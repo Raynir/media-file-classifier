@@ -132,6 +132,7 @@ public sealed class DuplicateHistoryViewModelTests
         Assert.True(model.IsOpenGroupsShown);
         model.Deactivate();
         Assert.Empty(model.History.Entries);
+        Assert.False(model.IsHistoryShown);
     }
 
     private static DuplicateHistoryViewModel Create(HistorySender sender) => new(sender, TestLocalizer.EnUs(), NullLogger.Instance);

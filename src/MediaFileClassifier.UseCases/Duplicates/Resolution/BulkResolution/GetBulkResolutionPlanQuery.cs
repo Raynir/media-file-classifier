@@ -21,7 +21,13 @@ public sealed record GetBulkResolutionPlanQuery(IReadOnlyList<KeeperRule>? Keepe
 /// <param name="KeeperId">The suggested keeper.</param>
 /// <param name="OtherPaths">The paths of the other members, which are removed.</param>
 /// <param name="WastedBytes">The space the other members take.</param>
-public sealed record BulkResolutionGroup(Id<DuplicateGroup> GroupId, Id<MediaItem> KeeperId, IReadOnlyList<string> OtherPaths, long WastedBytes);
+/// <param name="MemberIds">Every member the plan showed; the group is skipped if its members differ when it is resolved.</param>
+public sealed record BulkResolutionGroup(
+    Id<DuplicateGroup> GroupId,
+    Id<MediaItem> KeeperId,
+    IReadOnlyList<string> OtherPaths,
+    long WastedBytes,
+    IReadOnlyList<Id<MediaItem>>? MemberIds = null);
 
 /// <summary>
 /// The plan of "Resolve all exact groups".
@@ -81,7 +87,8 @@ public sealed class GetBulkResolutionPlanQueryHandler(ILibrarySession session, I
                 summary.Id,
                 suggestion.ItemId,
                 [.. others.Select(id => paths.TryGetValue(id, out var path) ? path.DisplayPath : string.Empty)],
-                detail.Members.Where(member => member.ItemId != suggestion.ItemId).Sum(member => member.SizeBytes)));
+                detail.Members.Where(member => member.ItemId != suggestion.ItemId).Sum(member => member.SizeBytes),
+                [.. detail.Members.Select(member => member.ItemId)]));
         }
 
         return new BulkResolutionPlan(groups, skipped);

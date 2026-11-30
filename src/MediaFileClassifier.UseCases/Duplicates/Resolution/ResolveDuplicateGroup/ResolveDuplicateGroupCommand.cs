@@ -23,11 +23,13 @@ namespace MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGro
 /// <param name="KeeperId">The member to keep.</param>
 /// <param name="Options">What the user chose.</param>
 /// <param name="Choices">The value the user picked per conflicting field; none keeps the keeper's values (D594).</param>
+/// <param name="ExpectedMembers">The members the user saw (a bulk plan); the group is refused if its members differ now. None skips the check.</param>
 public sealed record ResolveDuplicateGroupCommand(
     Id<DuplicateGroup> GroupId,
     Id<MediaItem> KeeperId,
     DuplicateResolutionOptions Options,
-    IReadOnlyDictionary<DescriptiveField, FieldValue>? Choices = null) : IRequest<ResolveDuplicateGroupResult>;
+    IReadOnlyDictionary<DescriptiveField, FieldValue>? Choices = null,
+    IReadOnlyCollection<Id<MediaItem>>? ExpectedMembers = null) : IRequest<ResolveDuplicateGroupResult>;
 
 /// <summary>
 /// Whether a group was resolved, or why not.
@@ -116,6 +118,12 @@ public sealed class ResolveDuplicateGroupCommandHandler(
         if (!memberIds.Contains(request.KeeperId))
         {
             return ResolveDuplicateGroupResult.NotResolved(ResolveDuplicateGroupStatus.KeeperNotMember);
+        }
+
+        // A bulk plan lists the members it shows the user; a member that joined since is never removed or trashed unseen.
+        if (request.ExpectedMembers is not null && !memberIds.ToHashSet().SetEquals(request.ExpectedMembers))
+        {
+            return ResolveDuplicateGroupResult.NotResolved(ResolveDuplicateGroupStatus.GroupNotOpen);
         }
 
         if (memberIds.Count < 2)

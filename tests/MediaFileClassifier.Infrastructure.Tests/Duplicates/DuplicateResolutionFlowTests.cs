@@ -559,6 +559,22 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Bulk_AMemberJoinedSinceThePlan_TheGroupIsSkipped_AndNothingIsRemoved()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        var plan = await bed.Sender.Send(new GetBulkResolutionPlanQuery(), Token);
+        var extra = await AddCopiesAsync(1, hash: 7, first: 20);
+
+        var result = await bed.Sender.Send(new ResolveExactGroupsCommand(plan.Groups, new DuplicateResolutionOptions(MoveToTrash: true)), Token);
+
+        Assert.Equal(0, result.ResolvedGroups);
+        Assert.Equal(1, result.SkippedGroups);
+        Assert.Empty(trash.Calls);
+        var summaries = await bed.Library.Items.GetSummariesByIdsAsync([.. items.Concat(extra).Select(item => item.Id)], Token);
+        Assert.All(summaries, summary => Assert.NotEqual(MediaItemStatus.Excluded, summary.Status));
+    }
+
+    [Fact]
     public async Task BulkPlan_LeavesOutAGroupWithNoMemberToKeep_AndWritesNothing()
     {
         var items = await AddCopiesAsync(2, hash: 7);

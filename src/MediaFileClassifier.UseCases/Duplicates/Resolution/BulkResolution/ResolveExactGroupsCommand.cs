@@ -67,7 +67,23 @@ public sealed class ResolveExactGroupsCommandHandler(ISender sender, ILogger<Res
                 break;
             }
 
-            var result = await sender.Send(new ResolveDuplicateGroupCommand(group.GroupId, group.KeeperId, request.Options), cancellationToken).ConfigureAwait(false);
+            ResolveDuplicateGroupResult result;
+            try
+            {
+                result = await sender.Send(new ResolveDuplicateGroupCommand(group.GroupId, group.KeeperId, request.Options, ExpectedMembers: group.MemberIds), cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // One failing group doesn't discard what the others did: the result keeps them.
+                logger.LogWarning(ex, "Resolving duplicate group {GroupId} in bulk failed", group.GroupId);
+                skipped++;
+                continue;
+            }
+
             if (result is { Status: ResolveDuplicateGroupStatus.Resolved, ResolutionId: { } id })
             {
                 resolved.Add(id);

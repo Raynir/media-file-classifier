@@ -197,6 +197,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
         ClearGroups();
         SelectedGroup = null;
         History.Clear();
+        IsHistoryShown = false;
     }
 
     /// <summary>

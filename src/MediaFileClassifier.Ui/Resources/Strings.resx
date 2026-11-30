@@ -3698,6 +3698,51 @@
   <data name="Duplicates_History_Action_Retained" xml:space="preserve">
     <value>Left in the library</value>
   </data>
+  <data name="Duplicates_Bulk_Open" xml:space="preserve">
+    <value>Resolve all exact groups…</value>
+  </data>
+  <data name="Duplicates_Bulk_OpenTip" xml:space="preserve">
+    <value>Resolve every exact group at once, each with its suggested keeper</value>
+  </data>
+  <data name="Duplicates_Bulk_Title" xml:space="preserve">
+    <value>Resolve all exact groups</value>
+  </data>
+  <data name="Duplicates_Bulk_Summary" xml:space="preserve">
+    <value>{0} groups · {1} files to remove · {2} wasted</value>
+  </data>
+  <data name="Duplicates_Bulk_Skipped" xml:space="preserve">
+    <value>{0} groups have no file that can be kept and are left out.</value>
+  </data>
+  <data name="Duplicates_Bulk_Keeper" xml:space="preserve">
+    <value>Keeper: the suggested one in each group</value>
+  </data>
+  <data name="Duplicates_Bulk_Merge" xml:space="preserve">
+    <value>Merge metadata (conflicts: the keeper's value wins)</value>
+  </data>
+  <data name="Duplicates_Bulk_ShowPaths" xml:space="preserve">
+    <value>Show all {0} file paths</value>
+  </data>
+  <data name="Duplicates_Bulk_Button" xml:space="preserve">
+    <value>Resolve all</value>
+  </data>
+  <data name="Duplicates_Bulk_ButtonTrash" xml:space="preserve">
+    <value>Resolve all and move {0} files to trash</value>
+  </data>
+  <data name="Duplicates_Bulk_None" xml:space="preserve">
+    <value>There are no exact groups to resolve.</value>
+  </data>
+  <data name="Duplicates_Bulk_Done" xml:space="preserve">
+    <value>Resolved {0} groups: {1} files removed from the library.</value>
+  </data>
+  <data name="Duplicates_Bulk_DoneKept" xml:space="preserve">
+    <value>Resolved {0} groups; every file stays in the library.</value>
+  </data>
+  <data name="Duplicates_Bulk_DoneTrash" xml:space="preserve">
+    <value>Resolved {0} groups: {1} files moved to the trash.</value>
+  </data>
+  <data name="Duplicates_Bulk_DoneSkipped" xml:space="preserve">
+    <value>{0} groups changed meanwhile and were left alone.</value>
+  </data>
   <data name="Duplicates_FiltersLabel" xml:space="preserve">
     <value>Group types</value>
   </data>

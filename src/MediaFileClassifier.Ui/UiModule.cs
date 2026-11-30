@@ -93,6 +93,7 @@ public static class UiModule
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
+            .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
             .Register<TrashReportViewModel, TrashReportView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()

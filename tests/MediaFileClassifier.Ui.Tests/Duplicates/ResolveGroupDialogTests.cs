@@ -292,6 +292,8 @@ public sealed class ResolveGroupDialogTests
             Shown++;
             return Task.FromResult(answer(dialog));
         }
+
+        public Task<bool> ResolveAllAsync(BulkResolveDialogViewModel dialog) => Task.FromResult(false);
     }
 
     private sealed class ResolveSender(GroupFixture group) : FakeSender

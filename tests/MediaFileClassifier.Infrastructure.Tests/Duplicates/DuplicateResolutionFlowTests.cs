@@ -12,6 +12,7 @@ using MediaFileClassifier.UseCases.Duplicates.Resolution;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
 using MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.BulkResolution;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionHistory;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.UndoDuplicateResolution;
@@ -460,6 +461,78 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
         Assert.Equal(MediaItemStatus.Excluded, afterScan);
         Assert.NotEqual(MediaItemStatus.Excluded, await StatusAsync(other));
         Assert.NotEqual(MediaItemStatus.Missing, await StatusAsync(other));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Bulk_ResolvesEveryExactGroupWithItsSuggestedKeeper_WithAndWithoutTheTrash(bool moveToTrash)
+    {
+        var first = await AddCopiesAsync(3, hash: 7);
+        var second = await AddCopiesAsync(2, hash: 8, first: 10);
+        await SetTitleAsync(first[0], "Rex");
+        await SetTitleAsync(first[1], "Max");
+
+        var plan = await bed.Sender.Send(new GetBulkResolutionPlanQuery(), Token);
+        var result = await bed.Sender.Send(new ResolveExactGroupsCommand(plan.Groups, new DuplicateResolutionOptions(MoveToTrash: moveToTrash)), Token);
+
+        Assert.Equal(2, plan.Groups.Count);
+        Assert.Equal(3, plan.FileCount);
+        Assert.Equal(2, result.ResolvedGroups);
+        Assert.Equal(0, result.SkippedGroups);
+        Assert.Equal(0, await bed.Library.Duplicates.CountAsync(DuplicateGroupState.Open, Token));
+        Assert.Equal(2, await bed.Library.DuplicateResolutions.CountAsync(Token));
+        var keepers = plan.Groups.Select(group => group.KeeperId).ToHashSet();
+        var summaries = await bed.Library.Items.GetSummariesByIdsAsync([.. first.Concat(second).Select(item => item.Id)], Token);
+        Assert.Equal(keepers, summaries.Where(summary => summary.Status != MediaItemStatus.Excluded).Select(summary => summary.Id).ToHashSet());
+        if (moveToTrash)
+        {
+            Assert.Equal(plan.Paths.Order(), trash.Moved.Order());
+            Assert.Equal(3, result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed));
+        }
+        else
+        {
+            Assert.Empty(trash.Calls);
+            Assert.Equal(3, result.Members.Count(member => member.Action == DuplicateMemberAction.Removed));
+        }
+
+        // Conflicts keep the keeper's value (D594): "Rex" and "Max" were both edits, and the keeper keeps its own.
+        var firstKeeper = first.Single(item => keepers.Contains(item.Id));
+        var keeperTitle = await TitleAsync(firstKeeper);
+        Assert.Equal(firstKeeper == first[1] ? FieldValue.FromText("Max") : FieldValue.FromText("Rex"), keeperTitle);
+    }
+
+    [Fact]
+    public async Task Bulk_GroupChangedSinceThePlan_IsSkipped()
+    {
+        await AddCopiesAsync(2, hash: 7);
+        await AddCopiesAsync(2, hash: 8, first: 10);
+        var plan = await bed.Sender.Send(new GetBulkResolutionPlanQuery(), Token);
+        await bed.Sender.Send(new IgnoreDuplicateGroupCommand(plan.Groups[0].GroupId), Token);
+
+        var result = await bed.Sender.Send(new ResolveExactGroupsCommand(plan.Groups, DuplicateResolutionOptions.Default), Token);
+
+        Assert.Equal(1, result.ResolvedGroups);
+        Assert.Equal(1, result.SkippedGroups);
+        Assert.Equal(DuplicateGroupState.Ignored, (await bed.Library.Duplicates.GetAsync(plan.Groups[0].GroupId, Token))!.State);
+    }
+
+    [Fact]
+    public async Task BulkPlan_LeavesOutAGroupWithNoMemberToKeep_AndWritesNothing()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        await AddCopiesAsync(2, hash: 8, first: 10);
+        foreach (var item in items)
+        {
+            item.ChangeStatus(MediaItemStatus.Missing, DateTimeOffset.UtcNow);
+            await bed.Library.Items.UpdateAsync(item, Token);
+        }
+
+        var plan = await bed.Sender.Send(new GetBulkResolutionPlanQuery(), Token);
+
+        Assert.Single(plan.Groups);
+        Assert.Equal(1, plan.SkippedGroups);
+        Assert.Equal(0, await bed.Library.DuplicateResolutions.CountAsync(Token));
     }
 
     private async Task<MediaItemStatus> StatusAsync(MediaItem item) =>

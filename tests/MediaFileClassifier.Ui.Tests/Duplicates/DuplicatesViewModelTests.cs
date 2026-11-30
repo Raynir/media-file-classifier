@@ -192,6 +192,8 @@ public sealed class DuplicatesViewModelTests
     {
         public Task<ResolveGroupAnswer> ResolveAsync(ResolveGroupDialogViewModel dialog) => Task.FromResult(ResolveGroupAnswer.Cancel);
 
+        public Task<bool> ResolveAllAsync(BulkResolveDialogViewModel dialog) => Task.FromResult(false);
+
         public Task ShowReportAsync(TrashReportViewModel report) => Task.CompletedTask;
     }
 }

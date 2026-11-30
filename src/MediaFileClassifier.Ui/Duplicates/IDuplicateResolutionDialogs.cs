@@ -19,6 +19,13 @@ public interface IDuplicateResolutionDialogs
     Task<ResolveGroupAnswer> ResolveAsync(ResolveGroupDialogViewModel dialog);
 
     /// <summary>
+    /// Shows the "Resolve all exact groups" dialog.
+    /// </summary>
+    /// <param name="dialog">The dialog; its options hold the user's choice afterwards.</param>
+    /// <returns>Whether the user chose to resolve.</returns>
+    Task<bool> ResolveAllAsync(BulkResolveDialogViewModel dialog);
+
+    /// <summary>
     /// Shows the report of the files that were handed to the trash.
     /// </summary>
     /// <param name="report">The report.</param>
@@ -53,6 +60,29 @@ public sealed class DuplicateResolutionDialogs(Localizer localizer) : IDuplicate
         };
         dialog.Answered += (_, answer) => window.Close(answer);
         return window.ShowDialog<ResolveGroupAnswer>(owner);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> ResolveAllAsync(BulkResolveDialogViewModel dialog)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+        {
+            return Task.FromResult(false);
+        }
+
+        var window = new Window
+        {
+            Title = localizer["Duplicates_Bulk_Title"],
+            Content = dialog,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        dialog.Answered += (_, resolve) => window.Close(resolve);
+        return window.ShowDialog<bool>(owner);
     }
 
     /// <inheritdoc />

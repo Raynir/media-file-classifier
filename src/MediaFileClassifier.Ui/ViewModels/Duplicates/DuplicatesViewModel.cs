@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.BulkResolution;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
@@ -390,6 +391,64 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
         await RefreshAsync().ConfigureAwait(true);
 
         // The report lists every file handed to the trash, and is shown only when one of them stayed (D593).
+        if (result.Problems.Count > 0)
+        {
+            await dialogs.ShowReportAsync(new TrashReportViewModel(result.Members, localizer)).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Resolves every open exact group with its suggested keeper (E12-S04-T05): shows the plan in the bulk dialog and
+    /// does what the user chooses there. Conflicting fields keep the keeper's value (D594).
+    /// </summary>
+    /// <returns>A task.</returns>
+    [RelayCommand]
+    public async Task ResolveAllExactAsync()
+    {
+        ResolveExactGroupsResult result;
+        BulkResolveDialogViewModel dialog;
+        try
+        {
+            IReadOnlyList<KeeperRule>? order = Comparison.Rules.Count > 0 ? [.. Comparison.Rules.Select(rule => rule.Rule)] : null;
+            var plan = await sender.Send(new GetBulkResolutionPlanQuery(order)).ConfigureAwait(true);
+            if (plan.Groups.Count == 0)
+            {
+                Status = localizer.Get("Duplicates_Bulk_None");
+                return;
+            }
+
+            dialog = new BulkResolveDialogViewModel(plan, localizer);
+            if (!await dialogs.ResolveAllAsync(dialog).ConfigureAwait(true))
+            {
+                return;
+            }
+
+            result = await sender.Send(new ResolveExactGroupsCommand(plan.Groups, dialog.Options)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            logger.LogError(ex, "Resolving all exact duplicate groups failed");
+            Status = localizer.Get("Duplicates_Resolve_Failed");
+            await RefreshAsync().ConfigureAwait(true);
+            return;
+        }
+
+        var options = dialog.Options;
+        var groups = Format.Number(result.ResolvedGroups);
+        Status = options switch
+        {
+            { MoveToTrash: true } => localizer.Format("Duplicates_Bulk_DoneTrash", groups, Format.Number(result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed))),
+            { RemoveFromLibrary: true } => localizer.Format("Duplicates_Bulk_Done", groups, Format.Number(result.Members.Count(member => member.Action == DuplicateMemberAction.Removed))),
+            _ => localizer.Format("Duplicates_Bulk_DoneKept", groups),
+        };
+        if (result.SkippedGroups > 0)
+        {
+            Status += " " + localizer.Format("Duplicates_Bulk_DoneSkipped", Format.Number(result.SkippedGroups));
+        }
+
+        await RefreshAsync().ConfigureAwait(true);
+
+        // Like a single resolution, the report is shown only when a file stayed where it was (D593).
         if (result.Problems.Count > 0)
         {
             await dialogs.ShowReportAsync(new TrashReportViewModel(result.Members, localizer)).ConfigureAwait(true);

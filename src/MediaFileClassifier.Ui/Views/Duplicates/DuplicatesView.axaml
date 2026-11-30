@@ -23,12 +23,18 @@
         <TextBlock Classes="Title" Text="{Binding Header}" TextTrimming="CharacterEllipsis" />
         <TextBlock Classes="Secondary" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
-      <Button Grid.Column="1"
-              x:Name="FindDuplicatesButton"
-              Content="{l:Loc Duplicates_Find}"
-              Command="{Binding FindDuplicatesCommand}"
-              VerticalAlignment="Center"
-              AutomationProperties.Name="{l:Loc Duplicates_Find}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
+        <Button x:Name="ResolveAllButton"
+                Content="{l:Loc Duplicates_Bulk_Open}"
+                Command="{Binding ResolveAllExactCommand}"
+                IsVisible="{Binding ShowsGroupTools}"
+                ToolTip.Tip="{l:Loc Duplicates_Bulk_OpenTip}"
+                AutomationProperties.Name="{l:Loc Duplicates_Bulk_Open}" />
+        <Button x:Name="FindDuplicatesButton"
+                Content="{l:Loc Duplicates_Find}"
+                Command="{Binding FindDuplicatesCommand}"
+                AutomationProperties.Name="{l:Loc Duplicates_Find}" />
+      </StackPanel>
     </Grid>
 
     <!-- Open groups / History switch (E12-S04-T06). -->

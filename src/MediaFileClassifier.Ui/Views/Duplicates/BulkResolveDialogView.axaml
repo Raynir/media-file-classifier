@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Duplicates"
+             x:Class="MediaFileClassifier.Ui.Views.Duplicates.BulkResolveDialogView"
+             x:DataType="vm:BulkResolveDialogViewModel"
+             Width="560">
+  <UserControl.Styles>
+    <!-- The same danger button as the resolve dialog (D593). -->
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Resolve all exact groups (E12-S04-T05): totals, options, every path in a virtualised list. -->
+  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.L}">
+    <StackPanel Spacing="{DynamicResource Space.M}">
+      <TextBlock x:Name="BulkSummary" Classes="Title" Text="{Binding SummaryText}" TextWrapping="Wrap" />
+      <TextBlock Classes="Secondary" Text="{Binding SkippedText}" IsVisible="{Binding HasSkipped}" TextWrapping="Wrap" />
+      <TextBlock Text="{l:Loc Duplicates_Bulk_Keeper}" TextWrapping="Wrap" />
+      <CheckBox x:Name="BulkMergeCheckBox" Content="{l:Loc Duplicates_Bulk_Merge}" IsChecked="{Binding MergeMetadata}" />
+      <CheckBox x:Name="BulkRemoveCheckBox" Content="{l:Loc Duplicates_Resolve_Remove}" IsChecked="{Binding RemoveFromLibrary}" />
+      <CheckBox x:Name="BulkTrashCheckBox"
+                Content="{l:Loc Duplicates_Resolve_Trash}"
+                IsChecked="{Binding MoveToTrash}"
+                IsEnabled="{Binding CanMoveToTrash}"
+                ToolTip.Tip="{l:Loc Duplicates_Resolve_TrashTip}" />
+      <Border x:Name="BulkTrashWarning"
+              IsVisible="{Binding MoveToTrash}"
+              Background="{DynamicResource Brush.Status.Error.Background}"
+              CornerRadius="{DynamicResource Radius.Control}"
+              Padding="{DynamicResource Padding.Callout}">
+        <TextBlock Text="{Binding TrashWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+      </Border>
+      <Expander x:Name="BulkPaths" Header="{Binding PathsHeader}" IsExpanded="{Binding IsPathListOpen}" HorizontalAlignment="Stretch">
+        <ListBox x:Name="BulkPathList" ItemsSource="{Binding Paths}" MaxHeight="240" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Expander>
+    </StackPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
+      <Button x:Name="BulkCancelButton" Grid.Column="1" Content="{l:Loc Duplicates_Resolve_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button x:Name="BulkResolveButton"
+              Grid.Column="2"
+              Classes.accent="{Binding !MoveToTrash}"
+              Classes.danger="{Binding MoveToTrash}"
+              Content="{Binding ResolveText}"
+              Command="{Binding ResolveCommand}"
+              IsDefault="{Binding !MoveToTrash}" />
+    </Grid>
+  </Grid>
+</UserControl>

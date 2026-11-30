@@ -1,0 +1,62 @@
+# UI smoke script for duplicate resolution (MFC-144 part B): the resolve dialog, the trash warning, History with Undo and the bulk dialog.
+# The seeded groups are two Exact groups; nothing is moved to the trash (the danger button is never clicked).
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/duplicate-resolution.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-dark
+
+library sample
+seed-duplicates
+wait 1500ms
+nav duplicates
+wait-for visible ComparisonPane
+wait 1000ms
+shot 01-duplicates-with-resolve-buttons
+
+# The resolve dialog, then its trash warning.
+focus ResolveButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-shot 02-resolve-dialog
+dialog-click TrashCheckBox
+wait 300ms
+dialog-shot 03-resolve-trash-warning
+dialog-click TrashCheckBox
+wait 300ms
+
+# Resolve without the trash, then look at History.
+dialog-click ResolveButton
+wait-for no-dialog
+wait 1000ms
+shot 04-after-resolve
+focus HistoryTab
+key Space
+wait 1000ms
+shot 05-history
+
+# Undo the resolution.
+focus UndoButton
+key Space
+wait 1000ms
+shot 06-history-after-undo
+
+# The bulk dialog.
+focus OpenGroupsTab
+key Space
+wait 800ms
+focus ResolveAllButton
+key Space
+wait-for dialog
+wait 800ms
+dialog-shot 07-bulk-dialog
+dialog-click BulkTrashCheckBox
+wait 300ms
+dialog-shot 08-bulk-trash-warning
+dialog-click BulkTrashCheckBox
+dialog-click BulkCancelButton
+wait-for no-dialog
+
+nav all
+wait-for hidden ComparisonPane

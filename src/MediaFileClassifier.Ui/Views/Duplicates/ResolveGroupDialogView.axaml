@@ -1,0 +1,114 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Duplicates"
+             x:Class="MediaFileClassifier.Ui.Views.Duplicates.ResolveGroupDialogView"
+             x:DataType="vm:ResolveGroupDialogViewModel"
+             Width="560">
+  <UserControl.Styles>
+    <!-- No shared danger style exists yet: the trash button uses the error colours (D593). -->
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Resolve dialog (E12-S04-T03, D592): keeper, merge with conflicts, remove from library, Not duplicates. -->
+  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.L}">
+    <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="{DynamicResource Space.M}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Title" Text="{l:Loc Duplicates_Resolve_Keep}" VerticalAlignment="Center" />
+          <TextBlock x:Name="KeeperLabel" Grid.Column="1" Text="{Binding KeeperText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button x:Name="ChangeKeeperButton"
+                  Grid.Column="2"
+                  Content="{l:Loc Duplicates_Resolve_ChangeKeeper}"
+                  Command="{Binding ToggleChangeKeeperCommand}"
+                  IsVisible="{Binding CanChangeKeeper}" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding KeeperChoices}" IsVisible="{Binding IsChangingKeeper}" Margin="{DynamicResource Margin.IndentList}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:KeeperChoiceViewModel">
+              <RadioButton GroupName="Keeper"
+                           Content="{Binding Label}"
+                           IsChecked="{Binding IsKeeper, Mode=OneWay}"
+                           Command="{Binding $parent[ItemsControl].((vm:ResolveGroupDialogViewModel)DataContext).PickKeeperCommand}"
+                           CommandParameter="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="OthersLabel" Classes="Secondary" Text="{Binding OthersText}" TextWrapping="Wrap" />
+
+        <StackPanel Spacing="{DynamicResource Space.XS}">
+          <CheckBox x:Name="MergeCheckBox" Content="{l:Loc Duplicates_Resolve_Merge}" IsChecked="{Binding MergeMetadata}" />
+          <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.Indent}" Text="{l:Loc Duplicates_Resolve_MergeHint}" TextWrapping="Wrap" />
+          <Expander x:Name="ConflictsExpander"
+                    Margin="{DynamicResource Margin.Indent}"
+                    Header="{Binding ConflictsHeader}"
+                    IsVisible="{Binding HasConflicts}"
+                    IsEnabled="{Binding MergeMetadata}"
+                    HorizontalAlignment="Stretch">
+            <ItemsControl ItemsSource="{Binding Conflicts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MergeConflictViewModel">
+                  <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Padding.Field}">
+                    <TextBlock Text="{Binding Label}" FontWeight="{DynamicResource FontWeight.Label}" />
+                    <ItemsControl ItemsSource="{Binding Options}" Tag="{Binding Field}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MergeConflictOptionViewModel">
+                          <RadioButton GroupName="{Binding $parent[ItemsControl].Tag, StringFormat=Conflict_{0}}"
+                                       IsChecked="{Binding IsSelected}">
+                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                          </RadioButton>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+        </StackPanel>
+
+        <CheckBox x:Name="RemoveCheckBox" Content="{l:Loc Duplicates_Resolve_Remove}" IsChecked="{Binding RemoveFromLibrary}" />
+        <CheckBox x:Name="TrashCheckBox"
+                  Content="{l:Loc Duplicates_Resolve_Trash}"
+                  IsChecked="{Binding MoveToTrash}"
+                  IsEnabled="{Binding CanMoveToTrash}"
+                  ToolTip.Tip="{l:Loc Duplicates_Resolve_TrashTip}" />
+        <Border x:Name="TrashWarningPanel"
+                IsVisible="{Binding MoveToTrash}"
+                Background="{DynamicResource Brush.Status.Error.Background}"
+                CornerRadius="{DynamicResource Radius.Control}"
+                Padding="{DynamicResource Padding.Callout}">
+          <StackPanel Spacing="{DynamicResource Space.XS}">
+            <TextBlock Text="{Binding TrashWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+            <ItemsControl x:Name="TrashPathList" ItemsSource="{Binding TrashPaths}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
+      <Button x:Name="NotDuplicatesButton" Content="{l:Loc Duplicates_NotDuplicates}" Command="{Binding NotDuplicatesCommand}" />
+      <Button x:Name="CancelButton" Grid.Column="2" Content="{l:Loc Duplicates_Resolve_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button x:Name="ResolveButton"
+              Grid.Column="3"
+              Classes.accent="{Binding !MoveToTrash}"
+              Classes.danger="{Binding MoveToTrash}"
+              Content="{Binding ResolveText}"
+              Command="{Binding ResolveCommand}"
+              IsDefault="{Binding !MoveToTrash}" />
+    </Grid>
+  </Grid>
+</UserControl>

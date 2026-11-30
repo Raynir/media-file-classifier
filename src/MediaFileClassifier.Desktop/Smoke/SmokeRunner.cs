@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
@@ -24,8 +25,10 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Details;
+using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
@@ -127,6 +130,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SelectAsync(step.Argument);
             case "seed-activity":
                 return await SeedActivityAsync();
+            case "seed-duplicates":
+                return await SeedDuplicatesAsync();
+            case "seed-visual-duplicates":
+                return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
                 return await SeedKeyframesAsync(step.Argument);
             case "choose-keyframe":
@@ -195,6 +202,19 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 if (!button.IsEffectivelyEnabled)
                 {
                     throw new SmokeStepException($"the button '{step.Argument}' is disabled");
+                }
+
+                // Raising Click doesn't check a radio button; clicking it does (MFC-830). A check box toggles (MFC-144).
+                if (button is RadioButton radio)
+                {
+                    radio.IsChecked = true;
+                    return null;
+                }
+
+                if (button is CheckBox box)
+                {
+                    box.IsChecked = box.IsChecked != true;
+                    return null;
                 }
 
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -266,6 +286,14 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 }
 
                 return null;
+            case "dialog-scroll":
+                // Scrolls the open dialog until the control with this x:Name is in view, for a long page (MFC-830).
+                var scrollTarget = (Dialog() ?? throw new SmokeStepException("no dialog is open")).GetVisualDescendants()
+                    .OfType<Control>()
+                    .FirstOrDefault(candidate => candidate.Name == step.Argument && candidate.IsEffectivelyVisible)
+                    ?? throw new SmokeStepException($"the dialog has no visible control '{step.Argument}'");
+                scrollTarget.BringIntoView();
+                return null;
             case "popup-key":
                 // Presses a key in the open popup (flyout, context menu or combo drop-down), on its focused control (MFC-1013).
                 var keyPopup = OpenPopup() ?? throw new SmokeStepException("no popup is open");
@@ -296,6 +324,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SwapDriveAsync();
             case "folder-mode":
                 return await SetFolderModeAsync(Enum.Parse<MonitoringMode>(step.Argument));
+            case "nav":
+                return SelectNavigationEntry(step.Argument);
             case "allow-error":
                 log.AllowErrors(step.Argument);
                 return null;
@@ -536,6 +566,80 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         services.GetRequiredService<ActivityChanges>().Raise();
         return $"{events.Length} events";
+    }
+
+    // Picks a navigation entry by its key, as a click does (E12-S05-T03).
+    private string SelectNavigationEntry(string key)
+    {
+        var navigation = services.GetRequiredService<NavigationPanelViewModel>();
+        var entry = navigation.Sections.SelectMany(section => section.Entries).Select(candidate => candidate.Find(found => found.Key == key)).FirstOrDefault(found => found is not null)
+            ?? throw new SmokeStepException($"no navigation entry has the key '{key}'");
+        navigation.Select(entry);
+        return entry.Label;
+    }
+
+    // The sample files are all different. This gives the first four items two shared content hashes and groups them, so
+    // the library has two Open duplicate groups (E12-S05).
+    private async Task<string> SeedDuplicatesAsync()
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var items = (await library.Items.GetPageAsync(0, 4, CancellationToken.None)).ToList();
+        if (items.Count < 4)
+        {
+            throw new SmokeStepException("the library needs four items");
+        }
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            items[i].SetHashes(items[i].Hashes with { ContentHash = (UInt128)(i / 2) + 1 });
+        }
+
+        await library.Items.UpdateRangeAsync(items, CancellationToken.None);
+        while (await library.Duplicates.ReconcileAsync(100, DateTimeOffset.UtcNow, CancellationToken.None) is { Hashes: > 0 })
+        {
+        }
+
+        return $"{await library.Duplicates.CountAsync(null, CancellationToken.None)} groups";
+    }
+
+    // Gives the first two sample images perceptual hashes two bits apart and checks them, so the library has a visual
+    // near-duplicate group (E12-S02).
+    private async Task<string> SeedVisualDuplicatesAsync()
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var images = (await library.Items.GetPageAsync(0, 1000, CancellationToken.None)).Where(item => item.MediaType == MediaType.Image).Take(2).ToList();
+        if (images.Count < 2)
+        {
+            throw new SmokeStepException("the library needs two images");
+        }
+
+        var hash = images[0].Hashes.PerceptualHash ?? 0x0123_4567_89AB_CDEFUL;
+        images[0].SetHashes(images[0].Hashes with { PerceptualHash = hash });
+        images[1].SetHashes(images[1].Hashes with { PerceptualHash = hash ^ 0b101UL });
+        await library.Items.UpdateRangeAsync(images, CancellationToken.None);
+        var detector = services.GetRequiredService<VisualDuplicateDetector>();
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            var result = await detector.ReconcileAsync(library, VisualDuplicateDetector.BatchSize, CancellationToken.None);
+            if (result is { Items: 0 })
+            {
+                // Strict also needs a cosine of 0.80 when both images have embeddings, so check the group was made.
+                if ((await library.VisualDuplicates.GetGroupsOfAsync([images[0].Id], CancellationToken.None)).Count == 0)
+                {
+                    throw new SmokeStepException("the two images weren't grouped; their embeddings may be too far apart");
+                }
+
+                return $"{await library.Duplicates.CountAsync(null, CancellationToken.None)} groups";
+            }
+
+            if (result is null)
+            {
+                // The vector index is still loading.
+                await Task.Delay(100);
+            }
+        }
+
+        throw new SmokeStepException("the visual duplicate queue didn't empty");
     }
 
     // Keyframes exist only after AI analysis, which needs the model. This does what the analysis does for them: it

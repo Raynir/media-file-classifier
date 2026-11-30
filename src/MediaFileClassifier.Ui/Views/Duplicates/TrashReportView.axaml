@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Duplicates"
+             x:Class="MediaFileClassifier.Ui.Views.Duplicates.TrashReportView"
+             x:DataType="vm:TrashReportViewModel"
+             Width="560">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.Problem">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Trash report (E12-S04-T04, D593): every file handed to the trash, shown only when one stayed. -->
+  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Space.L}">
+    <TextBlock x:Name="IntroLabel" Text="{Binding Intro}" TextWrapping="Wrap" />
+    <ScrollViewer Grid.Row="1" MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl x:Name="FileList" ItemsSource="{Binding Files}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TrashReportLine">
+            <StackPanel Margin="{DynamicResource Padding.Field}">
+              <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" />
+              <TextBlock Classes="Secondary" Classes.Problem="{Binding IsProblem}" Text="{Binding Outcome}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <Button x:Name="CloseButton" Grid.Row="2" HorizontalAlignment="Right" Classes="accent" Content="{l:Loc Duplicates_Report_Close}" Command="{Binding CloseCommand}" IsDefault="True" IsCancel="True" />
+  </Grid>
+</UserControl>

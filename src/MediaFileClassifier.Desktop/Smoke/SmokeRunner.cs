@@ -204,10 +204,16 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     throw new SmokeStepException($"the button '{step.Argument}' is disabled");
                 }
 
-                // Raising Click doesn't check a radio button; clicking it does (MFC-830).
+                // Raising Click doesn't check a radio button; clicking it does (MFC-830). A check box toggles (MFC-144).
                 if (button is RadioButton radio)
                 {
                     radio.IsChecked = true;
+                    return null;
+                }
+
+                if (button is CheckBox box)
+                {
+                    box.IsChecked = box.IsChecked != true;
                     return null;
                 }
 

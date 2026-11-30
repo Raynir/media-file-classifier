@@ -63,6 +63,9 @@ public partial class DuplicatesView : UserControl
             case Key.Space when !onButton:
                 comparison.SetFocusedKeeperCommand.Execute(null);
                 break;
+            case Key.Enter when !onButton:
+                model.ResolveSelectedCommand.Execute(null);
+                break;
             case Key.Escape when comparison.IsZoomMode:
                 comparison.LeaveZoomCommand.Execute(null);
                 break;
@@ -70,6 +73,12 @@ public partial class DuplicatesView : UserControl
                 if (e.PhysicalKey == PhysicalKey.Z && !onButton)
                 {
                     comparison.ToggleZoomCommand.Execute(null);
+                    break;
+                }
+
+                if (e.PhysicalKey == PhysicalKey.I && !onButton)
+                {
+                    model.IgnoreSelectedCommand.Execute(null);
                     break;
                 }
 

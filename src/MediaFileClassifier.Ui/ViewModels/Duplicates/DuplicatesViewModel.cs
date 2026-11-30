@@ -2,12 +2,20 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.BulkResolution;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Review;
 using MediatR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Ui.ViewModels.Duplicates;
 
@@ -20,6 +28,8 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     private readonly ISender sender;
     private readonly ILibrarySession session;
     private readonly Localizer localizer;
+    private readonly IDuplicateResolutionDialogs dialogs;
+    private readonly ILogger logger;
     private IDuplicateGroupRepository? watched;
     private int generation;
     private bool constructed;
@@ -32,7 +42,15 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     /// <param name="session">Holds the open library.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="comparison">The comparison of the selected group.</param>
-    public DuplicatesViewModel(ISender sender, ILibrarySession session, Localizer localizer, DuplicateComparisonViewModel comparison)
+    /// <param name="dialogs">Shows the resolve dialog.</param>
+    /// <param name="logger">Logs a resolution or undo that failed.</param>
+    public DuplicatesViewModel(
+        ISender sender,
+        ILibrarySession session,
+        Localizer localizer,
+        DuplicateComparisonViewModel comparison,
+        IDuplicateResolutionDialogs dialogs,
+        ILogger<DuplicatesViewModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(comparison);
@@ -41,6 +59,9 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
         this.sender = sender;
         this.session = session;
         this.localizer = localizer;
+        this.dialogs = dialogs;
+        this.logger = logger ?? (ILogger)NullLogger.Instance;
+        History = new DuplicateHistoryViewModel(sender, localizer, this.logger);
         SortOptions =
         [
             new(DuplicateGroupSort.WastedSpace, localizer.Get("Duplicates_Sort_Wasted")),
@@ -73,6 +94,28 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     /// Gets the comparison of the selected group.
     /// </summary>
     public DuplicateComparisonViewModel Comparison { get; }
+
+    /// <summary>
+    /// Gets the History: the resolution log with undo (E12-S04-T06).
+    /// </summary>
+    public DuplicateHistoryViewModel History { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the History is shown instead of the open groups.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpenGroupsShown), nameof(ShowsGroupTools))]
+    public partial bool IsHistoryShown { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the open groups are shown.
+    /// </summary>
+    public bool IsOpenGroupsShown => !IsHistoryShown;
+
+    /// <summary>
+    /// Gets a value indicating whether the type chips and the order are shown: on the open groups, when there are some.
+    /// </summary>
+    public bool ShowsGroupTools => !IsHistoryShown && !IsEmpty;
 
     /// <summary>
     /// Gets the groups shown, in the chosen order.
@@ -114,7 +157,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     /// Gets a value indicating whether there are no open groups at all.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasGroups))]
+    [NotifyPropertyChangedFor(nameof(HasGroups), nameof(ShowsGroupTools))]
     public partial bool IsEmpty { get; private set; }
 
     /// <summary>
@@ -149,10 +192,37 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
             watched = null;
         }
 
-        // Nothing of the old library or view stays loaded: no group, no previews.
+        // Nothing of the old library or view stays loaded: no group, no previews, no history.
         generation++;
         ClearGroups();
         SelectedGroup = null;
+        History.Clear();
+        IsHistoryShown = false;
+    }
+
+    /// <summary>
+    /// Shows the open groups (the switch above the list).
+    /// </summary>
+    /// <returns>A task that completes when the list is loaded.</returns>
+    [RelayCommand]
+    public async Task ShowOpenGroupsAsync()
+    {
+        if (IsHistoryShown)
+        {
+            IsHistoryShown = false;
+            await RefreshAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Shows the History (the switch above the list) and loads its newest entries.
+    /// </summary>
+    /// <returns>A task that completes when the History is loaded.</returns>
+    [RelayCommand]
+    public async Task ShowHistoryAsync()
+    {
+        IsHistoryShown = true;
+        await History.LoadAsync().ConfigureAwait(true);
     }
 
     /// <summary>
@@ -236,6 +306,154 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
             ? localizer.Get("Duplicates_Title")
             : localizer.Format("Duplicates_Header", list.TotalGroups, Format.FileSize(list.TotalWastedBytes));
         IsLoading = false;
+    }
+
+    /// <summary>
+    /// Marks the selected group as not duplicates (E12-S04-T01, key I): it leaves the list and isn't suggested again.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [RelayCommand]
+    public async Task IgnoreSelectedAsync()
+    {
+        if (SelectedGroup?.Summary.Id is not { } groupId)
+        {
+            return;
+        }
+
+        var ignored = await sender.Send(new IgnoreDuplicateGroupCommand(groupId)).ConfigureAwait(true);
+        Status = localizer.Get(ignored is null ? "Duplicates_Ignore_Failed" : "Duplicates_Ignore_Done");
+        await RefreshAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Opens the resolve dialog of the selected group with the comparison's keeper (E12-S04-T03, Enter) and does what
+    /// the user chooses there.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [RelayCommand]
+    public async Task ResolveSelectedAsync()
+    {
+        if (SelectedGroup?.Summary.Id is not { } groupId)
+        {
+            return;
+        }
+
+        if (Comparison.Keeper is not { IsUnavailable: false } keeper || Comparison.GroupId != groupId)
+        {
+            Status = localizer.Get("Duplicates_Resolve_NoKeeper");
+            return;
+        }
+
+        ResolveGroupDialogViewModel dialog;
+        ResolveDuplicateGroupResult result;
+        try
+        {
+            var preview = await sender.Send(new GetDuplicateResolutionPreviewQuery(groupId, keeper.Detail.ItemId)).ConfigureAwait(true);
+            if (preview is null)
+            {
+                Status = localizer.Get("Duplicates_Ignore_Failed");
+                await RefreshAsync().ConfigureAwait(true);
+                return;
+            }
+
+            dialog = new ResolveGroupDialogViewModel(
+                preview,
+                localizer,
+                keeperId => sender.Send(new GetDuplicateResolutionPreviewQuery(groupId, keeperId)));
+            switch (await dialogs.ResolveAsync(dialog).ConfigureAwait(true))
+            {
+                case ResolveGroupAnswer.NotDuplicates:
+                    await IgnoreSelectedAsync().ConfigureAwait(true);
+                    return;
+                case ResolveGroupAnswer.Resolve:
+                    break;
+                default:
+                    return;
+            }
+
+            result = await sender.Send(new ResolveDuplicateGroupCommand(groupId, dialog.Preview.KeeperId, dialog.Options, dialog.Choices)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // E.g. the library closed while the dialog was open.
+            logger.LogError(ex, "Resolving duplicate group {Group} failed", groupId);
+            Status = localizer.Get("Duplicates_Resolve_Failed");
+            return;
+        }
+
+        var trashed = result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed);
+        Status = result.Status switch
+        {
+            ResolveDuplicateGroupStatus.Resolved when dialog.Options.MoveToTrash => localizer.Format("Duplicates_Resolve_DoneTrash", Format.Number(trashed)),
+            ResolveDuplicateGroupStatus.Resolved => localizer.Format("Duplicates_Resolve_Done", Format.Number(result.Members.Count - 1)),
+            ResolveDuplicateGroupStatus.KeeperUnavailable => localizer.Get("Duplicates_Resolve_NoKeeper"),
+            _ => localizer.Get("Duplicates_Ignore_Failed"),
+        };
+        await RefreshAsync().ConfigureAwait(true);
+
+        // The report lists every file handed to the trash, and is shown only when one of them stayed (D593).
+        if (result.Problems.Count > 0)
+        {
+            await dialogs.ShowReportAsync(new TrashReportViewModel(result.Members, localizer)).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Resolves every open exact group with its suggested keeper (E12-S04-T05): shows the plan in the bulk dialog and
+    /// does what the user chooses there. Conflicting fields keep the keeper's value (D594).
+    /// </summary>
+    /// <returns>A task.</returns>
+    [RelayCommand]
+    public async Task ResolveAllExactAsync()
+    {
+        ResolveExactGroupsResult result;
+        BulkResolveDialogViewModel dialog;
+        try
+        {
+            IReadOnlyList<KeeperRule>? order = Comparison.Rules.Count > 0 ? [.. Comparison.Rules.Select(rule => rule.Rule)] : null;
+            var plan = await sender.Send(new GetBulkResolutionPlanQuery(order)).ConfigureAwait(true);
+            if (plan.Groups.Count == 0)
+            {
+                Status = localizer.Get("Duplicates_Bulk_None");
+                return;
+            }
+
+            dialog = new BulkResolveDialogViewModel(plan, localizer);
+            if (!await dialogs.ResolveAllAsync(dialog).ConfigureAwait(true))
+            {
+                return;
+            }
+
+            result = await sender.Send(new ResolveExactGroupsCommand(plan.Groups, dialog.Options)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            logger.LogError(ex, "Resolving all exact duplicate groups failed");
+            Status = localizer.Get("Duplicates_Resolve_Failed");
+            await RefreshAsync().ConfigureAwait(true);
+            return;
+        }
+
+        var options = dialog.Options;
+        var groups = Format.Number(result.ResolvedGroups);
+        Status = options switch
+        {
+            { MoveToTrash: true } => localizer.Format("Duplicates_Bulk_DoneTrash", groups, Format.Number(result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed))),
+            { RemoveFromLibrary: true } => localizer.Format("Duplicates_Bulk_Done", groups, Format.Number(result.Members.Count(member => member.Action == DuplicateMemberAction.Removed))),
+            _ => localizer.Format("Duplicates_Bulk_DoneKept", groups),
+        };
+        if (result.SkippedGroups > 0)
+        {
+            Status += " " + localizer.Format("Duplicates_Bulk_DoneSkipped", Format.Number(result.SkippedGroups));
+        }
+
+        await RefreshAsync().ConfigureAwait(true);
+
+        // Like a single resolution, the report is shown only when a file stayed where it was (D593).
+        if (result.Problems.Count > 0)
+        {
+            await dialogs.ShowReportAsync(new TrashReportViewModel(result.Members, localizer)).ConfigureAwait(true);
+        }
     }
 
     /// <summary>

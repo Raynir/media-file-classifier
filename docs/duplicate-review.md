@@ -26,10 +26,29 @@ Keyboard (physical keys, D049): Up and Down change the group, Left and Right mov
 
 The order is per library and lives in `settings.json` under `duplicates.keeperRules.<library ID>` as a JSON array of rule names (`KeeperRuleSettings`); the default order removes the key, and a saved order that lacks a rule gets the missing rules appended. A library moved to another machine uses the default order. The "Keeper rules" popover moves a rule up or down, resets to the default, and re-runs the suggestion.
 
+## Resolving a group (E12-S04)
+
+The **Resolve group...** button (Enter) opens a dialog for the selected group; **Not duplicates** (I) ignores it. Every action is written to the resolution log, which the History view lists.
+
+- **Keeper:** the suggested member is pre-picked; **Change...** lists the members. An offline, Missing or Excluded member can't be the keeper.
+- **Merge metadata** (on by default): the keeper takes the members' user metadata (`MetadataMerge`, see MFC-839). A value that differs from the keeper's is a conflict; the expander shows a radio per value, with the keeper's value picked. Only a value some member has can be picked.
+- **Remove from library** (on by default): the other members become Excluded, so rescans leave them alone (`docs/rescan.md`). With it off the group is marked Resolved and every member stays.
+- **Move files to the trash** (off by default, needs removal): ticking it shows every path and turns the button into the danger button "Resolve and move N files to trash"; Enter never triggers it. Files go to the system trash only (D024), never deleted permanently. A member whose folder is offline or whose item is Missing is never handed to the trash. A file the trash refuses (no trash at its location, read-only, no full path) or fails on stays on disk and its item stays removed; a report dialog lists every file, the ones that stayed first, and appears only when a file stayed.
+- **Plan:** `DuplicateResolutionPlan` decides which members are removed and trashed. The keeper is never removed or trashed, a group has at least two members, and trash without removal is refused.
+- **Order:** the merge is written first, then the log entry together with the group state (Open only: one resolution per group), then the items are excluded, then the files are trashed. The log entry exists before any file moves. If the log refuses (the group changed meanwhile), the merge is reverted.
+
+### Undo and History
+
+**History** (next to Open groups) lists resolutions newest first, 100 at a time with **Show more**: date, keeper, each member's action, and the trashed paths in an expander. **Undo** re-includes the removed members, reverts the merge and sets the group Open again if it still exists. A trashed file isn't on disk, so its item turns Missing and comes back when the file is restored from the Recycle Bin. The merge revert (`MetadataMergeRevert`) undoes only what the merge did, and only where the keeper still holds the merged value: added tags (tags the keeper had rejected are rejected again), copied or chosen fields, and the favorite. Later edits stay. An ignored group has **Mark as duplicates again**. The entry is marked undone first, in the same transaction as the group state, so it can't be undone twice. Entries are kept forever.
+
+### Resolve all exact groups
+
+The header button opens a dialog with every open Exact group's suggested keeper (the library's keeper rule order), the file count, the wasted space and a virtualised list of all paths, with the same remove and trash options. Conflicts keep the keeper's value (D594). Groups with no keepable member are left out, and groups that changed since the dialog opened are skipped. Each group gets its own log entry and can be undone on its own.
+
 ## Zoom compare
 
 Only groups that are not Exact have it (exact copies look the same). The attribute rows give way to large previews. All previews bind to one `ZoomState` (scale and centre as fractions of the image), so the mouse wheel, dragging and the double-click reset act on every member at the same area, whatever their resolutions. `ZoomImage` is the control: it draws the part of its image that the state names.
 
 ## Tests
 
-`GetDuplicateGroupQueryTests` (real library), `DuplicateGroupListTests`, `KeeperSuggesterTests`, `DuplicatesViewModelTests`, `DuplicateComparisonViewModelTests`, `ZoomStateTests`, `ZoomImageTests` and `NavigationPanelTests`. The real-app script is `tools/ui-smoke/duplicates.smoke`.
+`GetDuplicateGroupQueryTests` (real library), `DuplicateGroupListTests`, `KeeperSuggesterTests`, `DuplicatesViewModelTests`, `DuplicateComparisonViewModelTests`, `ZoomStateTests`, `ZoomImageTests` and `NavigationPanelTests`. Resolution: `DuplicateResolutionPlanTests`, `MetadataMergeRevertTests`, `DuplicateResolutionFlowTests` (real library, fake trash), `DuplicateResolutionRepositoryTests`, `ResolveGroupDialogTests`, `BulkResolveDialogTests`, `DuplicateHistoryViewModelTests`. The real-app script is `tools/ui-smoke/duplicates.smoke`.

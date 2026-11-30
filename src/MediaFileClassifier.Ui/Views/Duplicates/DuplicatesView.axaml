@@ -368,7 +368,8 @@
                           </ItemsControl>
                         </Expander>
                       </StackPanel>
-                      <Button Grid.Column="1"
+                      <Button x:Name="UndoButton"
+                              Grid.Column="1"
                               VerticalAlignment="Top"
                               Content="{Binding UndoLabel}"
                               IsVisible="{Binding CanUndo}"

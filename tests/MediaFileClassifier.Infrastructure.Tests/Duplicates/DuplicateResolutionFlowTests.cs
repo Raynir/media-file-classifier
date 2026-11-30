@@ -274,6 +274,23 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
         Assert.All(summaries, summary => Assert.Equal(MediaItemStatus.Excluded, summary.Status));
     }
 
+    [Fact]
+    public async Task Resolve_WithTheTrashOption_AMissingMembersPathIsNeverHandedToTheTrash()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        var group = await SingleGroupAsync();
+        items[2].ChangeStatus(MediaItemStatus.Missing, DateTimeOffset.UtcNow);
+        await bed.Library.Items.UpdateAsync(items[2], Token);
+
+        var result = await ResolveAsync(group, items[0], new DuplicateResolutionOptions(MoveToTrash: true));
+
+        var call = Assert.Single(trash.Calls);
+        Assert.Single(call);
+        var missing = result.Members.Single(member => member.ItemId == items[2].Id);
+        Assert.Equal((DuplicateMemberAction.TrashSkipped, "NotFound"), (missing.Action, missing.Reason));
+        Assert.DoesNotContain(missing.Path, call);
+    }
+
     private async Task<IReadOnlyList<MediaItem>> AddCopiesAsync(int count, UInt128 hash, int first = 1)
     {
         var items = Enumerable.Range(first, count).Select(number =>

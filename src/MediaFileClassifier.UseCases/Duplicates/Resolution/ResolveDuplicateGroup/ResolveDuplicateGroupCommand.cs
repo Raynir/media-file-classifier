@@ -121,8 +121,8 @@ public sealed class ResolveDuplicateGroupCommandHandler(
             return ResolveDuplicateGroupResult.NotResolved(ResolveDuplicateGroupStatus.GroupNotOpen);
         }
 
-        var keeper = (await library.Items.GetSummariesByIdsAsync([request.KeeperId], cancellationToken).ConfigureAwait(false)).FirstOrDefault();
-        if (keeper is null || keeper.Status is MediaItemStatus.Missing or MediaItemStatus.Excluded || keeper.IsFolderOffline)
+        var summaries = (await library.Items.GetSummariesByIdsAsync(memberIds, cancellationToken).ConfigureAwait(false)).ToDictionary(summary => summary.Id);
+        if (!summaries.TryGetValue(request.KeeperId, out var keeper) || keeper.Status is MediaItemStatus.Missing or MediaItemStatus.Excluded || keeper.IsFolderOffline)
         {
             return ResolveDuplicateGroupResult.NotResolved(ResolveDuplicateGroupStatus.KeeperUnavailable);
         }
@@ -161,7 +161,13 @@ public sealed class ResolveDuplicateGroupCommandHandler(
 
         if (plan.ToTrash.Count > 0)
         {
-            rows = await MoveToTrashAsync(library, plan, paths, rows).ConfigureAwait(false);
+            // A member whose folder is offline or whose file was missing at the last scan isn't trashed: whatever is at
+            // its path now may be another file, e.g. on another drive with the same letter.
+            HashSet<Id<MediaItem>> unreachable =
+            [
+                .. summaries.Values.Where(summary => summary.IsFolderOffline || summary.Status == MediaItemStatus.Missing).Select(summary => summary.Id),
+            ];
+            rows = await MoveToTrashAsync(library, plan, paths, unreachable, rows).ConfigureAwait(false);
         }
 
         logger.LogInformation(
@@ -187,6 +193,7 @@ public sealed class ResolveDuplicateGroupCommandHandler(
         IOpenLibrary library,
         DuplicateResolutionPlan plan,
         IReadOnlyDictionary<Id<MediaItem>, DuplicateMemberPath> paths,
+        HashSet<Id<MediaItem>> unreachable,
         List<DuplicateResolutionMember> rows)
     {
         var updated = new Dictionary<Id<MediaItem>, DuplicateResolutionMember>();
@@ -194,7 +201,11 @@ public sealed class ResolveDuplicateGroupCommandHandler(
         foreach (var row in rows.Where(row => plan.ToTrash.Contains(row.ItemId)))
         {
             // A file with no full path (Android folders) or on a platform without a trash is skipped, never deleted.
-            if (trash is null || !paths.TryGetValue(row.ItemId, out var path) || path.FullPath is null)
+            if (unreachable.Contains(row.ItemId))
+            {
+                updated[row.ItemId] = row with { Action = DuplicateMemberAction.TrashSkipped, Reason = nameof(TrashSkipReason.NotFound) };
+            }
+            else if (trash is null || !paths.TryGetValue(row.ItemId, out var path) || path.FullPath is null)
             {
                 updated[row.ItemId] = row with { Action = DuplicateMemberAction.TrashSkipped, Reason = nameof(TrashSkipReason.NoTrash) };
             }
@@ -217,8 +228,9 @@ public sealed class ResolveDuplicateGroupCommandHandler(
                         : row with { Action = DuplicateMemberAction.TrashFailed, Reason = "No answer from the trash" };
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                // Whatever went wrong, every file gets an answer in the log and none stays "handed to the trash".
                 logger.LogError(ex, "Moving {Count} duplicate files to the trash failed", toMove.Count);
                 foreach (var (row, _) in toMove)
                 {

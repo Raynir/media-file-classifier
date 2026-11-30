@@ -42,7 +42,8 @@ internal sealed partial class DuplicateResolutionRepository(
             async (db, token) =>
             {
                 var group = await db.DuplicateGroups.SingleOrDefaultAsync(group => group.Id == resolution.GroupId, token).ConfigureAwait(false);
-                if (group is null)
+                // Only an open group is resolved or ignored, so two resolutions of one group can't both be logged.
+                if (group is not { State: DuplicateGroupState.Open })
                 {
                     return false;
                 }

@@ -87,23 +87,26 @@ public sealed class DuplicateResolutionRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetPage_NewestFirst_AndMarkUndoneOnce()
+    public async Task GetPage_NewestFirst_AndMarkUndoneOnce_AndOnlyAnOpenGroupIsLogged()
     {
         var (group, items) = await GroupAsync();
         var older = DuplicateResolution.Ignored(group, LibraryTestBed.Start);
         await Log.AddAsync(older, Members(older, items), DuplicateGroupState.Ignored, Token);
-        var newer = DuplicateResolution.Ignored(group, LibraryTestBed.Start.AddMinutes(1));
+        var twice = DuplicateResolution.Ignored(group, LibraryTestBed.Start.AddSeconds(30));
+        var addedTwice = await Log.AddAsync(twice, Members(twice, items), DuplicateGroupState.Ignored, Token);
+        var first = await Log.MarkUndoneAsync(older.Id, DuplicateGroupState.Open, LibraryTestBed.Start.AddMinutes(2), Token);
+        var second = await Log.MarkUndoneAsync(older.Id, DuplicateGroupState.Open, LibraryTestBed.Start.AddMinutes(3), Token);
+        var newer = DuplicateResolution.Ignored(group, LibraryTestBed.Start.AddMinutes(4));
         await Log.AddAsync(newer, Members(newer, items), DuplicateGroupState.Ignored, Token);
 
         var page = await Log.GetPageAsync(0, 10, Token);
-        var first = await Log.MarkUndoneAsync(older.Id, DuplicateGroupState.Open, LibraryTestBed.Start.AddMinutes(2), Token);
-        var second = await Log.MarkUndoneAsync(older.Id, DuplicateGroupState.Open, LibraryTestBed.Start.AddMinutes(3), Token);
 
+        Assert.False(addedTwice);
         Assert.Equal([newer.Id, older.Id], page.Select(entry => entry.Resolution.Id));
         Assert.True(first);
         Assert.False(second);
         Assert.Equal(LibraryTestBed.Start.AddMinutes(2), (await Log.GetAsync(older.Id, Token))!.Resolution.UndoneAt);
-        Assert.Equal(DuplicateGroupState.Open, (await bed.Library.Duplicates.GetAsync(group.Id, Token))!.State);
+        Assert.Equal(DuplicateGroupState.Ignored, (await bed.Library.Duplicates.GetAsync(group.Id, Token))!.State);
     }
 
     private static List<DuplicateResolutionMember> Members(DuplicateResolution resolution, IReadOnlyList<MediaItem> items) =>

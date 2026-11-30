@@ -22,7 +22,8 @@ public interface IDuplicateResolutionRepository
     /// <param name="members">What happens to each member.</param>
     /// <param name="groupState">The state to give the group.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Whether it was added: <c>false</c> when the group no longer exists, and then nothing is written.</returns>
+    /// <returns>Whether it was added: <c>false</c> when the group no longer exists or isn't open any more, and then
+    /// nothing is written.</returns>
     Task<bool> AddAsync(DuplicateResolution resolution, IReadOnlyList<DuplicateResolutionMember> members, DuplicateGroupState groupState, CancellationToken cancellationToken = default);
 
     /// <summary>

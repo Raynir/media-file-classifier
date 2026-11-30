@@ -17,7 +17,7 @@
       <ItemsControl x:Name="FileList" ItemsSource="{Binding Files}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:TrashReportLine">
-            <StackPanel Margin="0,0,0,8">
+            <StackPanel Margin="{DynamicResource Padding.Field}">
               <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" />
               <TextBlock Classes="Secondary" Classes.Problem="{Binding IsProblem}" Text="{Binding Outcome}" TextWrapping="Wrap" />
             </StackPanel>

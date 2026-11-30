@@ -33,8 +33,8 @@
       <Border x:Name="BulkTrashWarning"
               IsVisible="{Binding MoveToTrash}"
               Background="{DynamicResource Brush.Status.Error.Background}"
-              CornerRadius="4"
-              Padding="12,8">
+              CornerRadius="{DynamicResource Radius.Control}"
+              Padding="{DynamicResource Padding.Callout}">
         <TextBlock Text="{Binding TrashWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
       </Border>
       <Expander x:Name="BulkPaths" Header="{Binding PathsHeader}" IsExpanded="{Binding IsPathListOpen}" HorizontalAlignment="Stretch">

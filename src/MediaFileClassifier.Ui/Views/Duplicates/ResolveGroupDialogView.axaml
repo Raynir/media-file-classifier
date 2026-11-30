@@ -30,7 +30,7 @@
                   Command="{Binding ToggleChangeKeeperCommand}"
                   IsVisible="{Binding CanChangeKeeper}" />
         </Grid>
-        <ItemsControl ItemsSource="{Binding KeeperChoices}" IsVisible="{Binding IsChangingKeeper}" Margin="16,0,0,0">
+        <ItemsControl ItemsSource="{Binding KeeperChoices}" IsVisible="{Binding IsChangingKeeper}" Margin="{DynamicResource Margin.IndentList}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:KeeperChoiceViewModel">
               <RadioButton GroupName="Keeper"
@@ -45,9 +45,9 @@
 
         <StackPanel Spacing="{DynamicResource Space.XS}">
           <CheckBox x:Name="MergeCheckBox" Content="{l:Loc Duplicates_Resolve_Merge}" IsChecked="{Binding MergeMetadata}" />
-          <TextBlock Classes="Secondary" Margin="28,0,0,0" Text="{l:Loc Duplicates_Resolve_MergeHint}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.Indent}" Text="{l:Loc Duplicates_Resolve_MergeHint}" TextWrapping="Wrap" />
           <Expander x:Name="ConflictsExpander"
-                    Margin="28,0,0,0"
+                    Margin="{DynamicResource Margin.Indent}"
                     Header="{Binding ConflictsHeader}"
                     IsVisible="{Binding HasConflicts}"
                     IsEnabled="{Binding MergeMetadata}"
@@ -55,8 +55,8 @@
             <ItemsControl ItemsSource="{Binding Conflicts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:MergeConflictViewModel">
-                  <StackPanel Spacing="{DynamicResource Space.XS}" Margin="0,0,0,8">
-                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                  <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Padding.Field}">
+                    <TextBlock Text="{Binding Label}" FontWeight="{DynamicResource FontWeight.Label}" />
                     <ItemsControl ItemsSource="{Binding Options}" Tag="{Binding Field}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:MergeConflictOptionViewModel">
@@ -83,8 +83,8 @@
         <Border x:Name="TrashWarningPanel"
                 IsVisible="{Binding MoveToTrash}"
                 Background="{DynamicResource Brush.Status.Error.Background}"
-                CornerRadius="4"
-                Padding="12,8">
+                CornerRadius="{DynamicResource Radius.Control}"
+                Padding="{DynamicResource Padding.Callout}">
           <StackPanel Spacing="{DynamicResource Space.XS}">
             <TextBlock Text="{Binding TrashWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
             <ItemsControl x:Name="TrashPathList" ItemsSource="{Binding TrashPaths}">

@@ -162,6 +162,43 @@ internal sealed partial class DuplicateResolutionRepository(
         return marked;
     }
 
+    /// <inheritdoc />
+    public async Task<bool> UnmarkUndoneAsync(Id<DuplicateResolution> id, DuplicateGroupState? groupState, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var (unmarked, groupChanged) = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var resolution = await db.DuplicateResolutions.SingleOrDefaultAsync(row => row.Id == id, token).ConfigureAwait(false);
+                if (resolution is null || !resolution.ClearUndone())
+                {
+                    return (false, false);
+                }
+
+                var changed = false;
+                if (groupState is { } state
+                    && await db.DuplicateGroups.SingleOrDefaultAsync(group => group.Id == resolution.GroupId, token).ConfigureAwait(false) is { } group
+                    && DuplicateGroupStateTransitions.IsAllowed(group.State, state))
+                {
+                    changed = group.ChangeState(state, now);
+                }
+
+                await db.SaveChangesAsync(token).ConfigureAwait(false);
+                return (true, changed);
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (groupChanged)
+        {
+            groups.RaiseChanged();
+        }
+
+        if (unmarked)
+        {
+            RaiseChanged();
+        }
+
+        return unmarked;
+    }
+
     private static async Task<List<DuplicateResolutionEntry>> WithMembersAsync(LibraryDbContext db, List<DuplicateResolution> resolutions, CancellationToken cancellationToken)
     {
         List<Id<DuplicateResolution>> ids = [.. resolutions.Select(resolution => resolution.Id)];

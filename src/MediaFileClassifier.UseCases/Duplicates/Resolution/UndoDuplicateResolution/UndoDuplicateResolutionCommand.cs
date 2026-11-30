@@ -91,16 +91,26 @@ public sealed class UndoDuplicateResolutionCommandHandler(
 
         // Not cancellable from here on: the entry says undone, so every part must follow.
         RestoreExcludedItemsResult? restored = null;
-        List<Id<MediaItem>> removed = [.. entry.Members.Where(member => WasRemoved(member.Action)).Select(member => member.ItemId)];
-        if (removed.Count > 0)
-        {
-            restored = await sender.Send(new RestoreExcludedItemsCommand(removed), CancellationToken.None).ConfigureAwait(false);
-        }
-
         MetadataMergeRevertOutcome? revert = null;
-        if (resolution.Merge is { } record && resolution.KeeperId is { } keeperId)
+        List<Id<MediaItem>> removed = [.. entry.Members.Where(member => WasRemoved(member.Action)).Select(member => member.ItemId)];
+        try
         {
-            revert = await DuplicateMergeRevert.RevertAsync(library, publisher, keeperId, record, now).ConfigureAwait(false);
+            if (removed.Count > 0)
+            {
+                restored = await sender.Send(new RestoreExcludedItemsCommand(removed), CancellationToken.None).ConfigureAwait(false);
+            }
+
+            if (resolution.Merge is { } record && resolution.KeeperId is { } keeperId)
+            {
+                revert = await DuplicateMergeRevert.RevertAsync(library, publisher, keeperId, record, now).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Half an undo must not stay marked as done: put the entry and its group back so the user can try again.
+            logger.LogError(ex, "Undoing the resolution of duplicate group {Group} failed; the entry is marked as not undone", resolution.GroupId);
+            await library.DuplicateResolutions.UnmarkUndoneAsync(resolution.Id, GroupStateBeforeUndo(resolution.Kind), clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            throw;
         }
 
         logger.LogInformation(
@@ -111,6 +121,9 @@ public sealed class UndoDuplicateResolutionCommandHandler(
             revert?.KeptFields.Count ?? 0);
         return new UndoDuplicateResolutionResult(UndoDuplicateResolutionStatus.Undone, restored, revert);
     }
+
+    private static DuplicateGroupState GroupStateBeforeUndo(DuplicateResolutionKind kind) =>
+        kind == DuplicateResolutionKind.Ignored ? DuplicateGroupState.Ignored : DuplicateGroupState.Resolved;
 
     private static bool WasRemoved(DuplicateMemberAction action) => action is DuplicateMemberAction.Removed
         or DuplicateMemberAction.Trashed

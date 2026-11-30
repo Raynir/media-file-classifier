@@ -67,6 +67,16 @@ public interface IDuplicateResolutionRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Whether the entry existed and wasn't undone before.</returns>
     Task<bool> MarkUndoneAsync(Id<DuplicateResolution> id, DuplicateGroupState? groupState, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes the undone mark off an entry whose undo failed half way, and sets its group's state back if the group still exists.
+    /// </summary>
+    /// <param name="id">The entry's ID.</param>
+    /// <param name="groupState">The state to give the group, or <c>null</c> to leave it.</param>
+    /// <param name="now">Current time.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Whether the entry was undone.</returns>
+    Task<bool> UnmarkUndoneAsync(Id<DuplicateResolution> id, DuplicateGroupState? groupState, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

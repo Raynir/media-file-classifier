@@ -17,6 +17,7 @@ using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionHistory;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.UndoDuplicateResolution;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
+using MediaFileClassifier.UseCases.Exclusions.RestoreExcludedItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -559,6 +560,27 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Undo_RestoringFails_TheEntryIsNotMarkedUndone_AndCanBeUndoneAgain()
+    {
+        var fail = new FailRestore();
+        await bed.DisposeAsync();
+        bed = await ImportTestBed.CreateAsync(configure: services => services
+            .AddSingleton<IFileTrash>(trash)
+            .AddSingleton<IPipelineBehavior<RestoreExcludedItemsCommand, RestoreExcludedItemsResult>>(fail));
+        var items = await AddCopiesAsync(2, hash: 7);
+        var resolved = await ResolveAsync(await SingleGroupAsync(), items[0], DuplicateResolutionOptions.Default);
+        fail.Active = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token));
+
+        var entry = (await bed.Library.DuplicateResolutions.GetAsync(resolved.ResolutionId!.Value, Token))!;
+        Assert.Null(entry.Resolution.UndoneAt);
+        fail.Active = false;
+        var retry = await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token);
+        Assert.Equal(UndoDuplicateResolutionStatus.Undone, retry.Status);
+    }
+
+    [Fact]
     public async Task Bulk_AMemberJoinedSinceThePlan_TheGroupIsSkipped_AndNothingIsRemoved()
     {
         var items = await AddCopiesAsync(2, hash: 7);
@@ -635,6 +657,14 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 
     private async Task<IReadOnlyList<Id<MediaItem>>> FoundAsync(string word) =>
         [.. (await bed.Library.Search.FindKeywordMatchesAsync(SearchStoreTests.Search(word), Token)).Matches.Select(match => match.ItemId)];
+
+    private sealed class FailRestore : IPipelineBehavior<RestoreExcludedItemsCommand, RestoreExcludedItemsResult>
+    {
+        public bool Active { get; set; }
+
+        public Task<RestoreExcludedItemsResult> Handle(RestoreExcludedItemsCommand request, RequestHandlerDelegate<RestoreExcludedItemsResult> next, CancellationToken cancellationToken) =>
+            Active ? throw new InvalidOperationException("disk error") : next();
+    }
 
     // Runs after the merge, before the resolution is logged: a way to change the group in between.
     private sealed class AfterMerge : IPipelineBehavior<MergeMetadataCommand, MergeMetadataResult>

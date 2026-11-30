@@ -152,6 +152,21 @@ public sealed class DuplicateResolution
         UndoneAt = now;
         return true;
     }
+
+    /// <summary>
+    /// Clears the undone mark, for an undo that failed half way so it can be tried again.
+    /// </summary>
+    /// <returns>Whether it was undone.</returns>
+    public bool ClearUndone()
+    {
+        if (UndoneAt is null)
+        {
+            return false;
+        }
+
+        UndoneAt = null;
+        return true;
+    }
 }
 
 /// <summary>

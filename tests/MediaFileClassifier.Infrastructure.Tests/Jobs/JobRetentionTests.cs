@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Jobs;
@@ -16,6 +17,7 @@ public sealed class JobRetentionTests : IAsyncLifetime
 {
     private static readonly JobRetention KeepOne = new(1, TimeSpan.FromDays(30));
 
+    private readonly ManualClock clock = new(LibraryTestBed.Start.AddHours(1));
     private LibraryTestBed bed = null!;
     private JobScheduler? scheduler;
 
@@ -39,7 +41,7 @@ public sealed class JobRetentionTests : IAsyncLifetime
         var old = await AddFinishedJobAsync(LibraryTestBed.Start);
         var older = await AddFinishedJobAsync(LibraryTestBed.Start.AddMinutes(-5));
         var handler = new TestStageHandler("stage", ResourcePool.Cpu);
-        scheduler = new JobScheduler(bed.Library, [handler], new Dictionary<ResourcePool, int> { [ResourcePool.Cpu] = 1 }, new JobProgressTracker(TimeProvider.System), TimeProvider.System, NullLogger.Instance, retention: KeepOne);
+        scheduler = new JobScheduler(bed.Library, [handler], new Dictionary<ResourcePool, int> { [ResourcePool.Cpu] = 1 }, new JobProgressTracker(clock), clock, NullLogger.Instance, retention: KeepOne);
         scheduler.Start(startPaused: false);
 
         var jobId = await scheduler.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
@@ -59,8 +61,8 @@ public sealed class JobRetentionTests : IAsyncLifetime
             [new TestStageHandler("stage", ResourcePool.Cpu)],
             () => new InMemorySettingsStore(),
             new ProcessingSettings(1),
-            new JobProgressTracker(TimeProvider.System),
-            TimeProvider.System,
+            new JobProgressTracker(clock),
+            clock,
             NullLogger<JobSystem>.Instance,
             retention: KeepOne);
 
@@ -70,6 +72,29 @@ public sealed class JobRetentionTests : IAsyncLifetime
         Assert.Null(await bed.Library.Jobs.GetJobAsync(old, Token));
         Assert.NotNull(await bed.Library.Jobs.GetJobAsync(newest, Token));
         Assert.NotNull(await bed.Library.Jobs.GetJobAsync(waiting.Id, Token));
+    }
+
+    [Fact]
+    public async Task OpeningALibrary_PrunesJobsFinishedOverTheMaxAgeAgo_AndKeepsTheRest()
+    {
+        var keepMany = new JobRetention(100, TimeSpan.FromDays(30));
+        var now = clock.GetUtcNow();
+        var tooOld = await AddFinishedJobAsync(now - TimeSpan.FromDays(30) - TimeSpan.FromMinutes(1));
+        var justInside = await AddFinishedJobAsync(now - TimeSpan.FromDays(30) + TimeSpan.FromMinutes(1));
+        using var system = new JobSystem(
+            [new TestStageHandler("stage", ResourcePool.Cpu)],
+            () => new InMemorySettingsStore(),
+            new ProcessingSettings(1),
+            new JobProgressTracker(clock),
+            clock,
+            NullLogger<JobSystem>.Instance,
+            retention: keepMany);
+
+        await system.StartAsync(bed.Library, Token);
+        await system.StopAsync();
+
+        Assert.Null(await bed.Library.Jobs.GetJobAsync(tooOld, Token));
+        Assert.NotNull(await bed.Library.Jobs.GetJobAsync(justInside, Token));
     }
 
     private async Task<Id<ProcessingJob>> AddFinishedJobAsync(DateTimeOffset finishedAt)

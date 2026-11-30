@@ -27,7 +27,9 @@ public enum ResolveGroupAnswer
 
 /// <summary>
 /// The resolve dialog of one duplicate group (E12-S04-T03, D592): the keeper, which can be changed, merge metadata (on)
-/// with the conflicts to pick a value for, remove the others from the library (on), and "Not duplicates".
+/// with the conflicts to pick a value for, remove the others from the library (on), move their files to the system trash
+/// (off, needs removal), and "Not duplicates". Ticking the trash option shows a warning with every path and turns the
+/// primary button into a danger-styled "Resolve and move N files to trash" (E12-S04-T04, D593).
 /// </summary>
 public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
 {
@@ -69,6 +71,8 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
         KeeperText = string.Empty;
         OthersText = string.Empty;
         ConflictsHeader = string.Empty;
+        TrashWarning = string.Empty;
+        ResolveText = string.Empty;
         Apply(preview);
     }
 
@@ -137,12 +141,42 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
     /// Gets or sets a value indicating whether the others are removed from the library.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanMoveToTrash))]
     public partial bool RemoveFromLibrary { get; set; } = true;
 
     /// <summary>
-    /// Gets the options the user chose.
+    /// Gets or sets a value indicating whether the others' files are moved to the system trash. It is off unless the
+    /// user ticks it, and only possible while the others are removed from the library (D024).
     /// </summary>
-    public DuplicateResolutionOptions Options => new(MergeMetadata, RemoveFromLibrary, MoveToTrash: false);
+    [ObservableProperty]
+    public partial bool MoveToTrash { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the trash option can be ticked: only while the others are removed.
+    /// </summary>
+    public bool CanMoveToTrash => RemoveFromLibrary;
+
+    /// <summary>
+    /// Gets the paths of the files that would go to the trash, every one of them.
+    /// </summary>
+    public ObservableCollection<string> TrashPaths { get; } = [];
+
+    /// <summary>
+    /// Gets the warning shown while the trash option is ticked.
+    /// </summary>
+    [ObservableProperty]
+    public partial string TrashWarning { get; private set; }
+
+    /// <summary>
+    /// Gets the primary button's text: "Resolve", or "Resolve and move N files to trash".
+    /// </summary>
+    [ObservableProperty]
+    public partial string ResolveText { get; private set; }
+
+    /// <summary>
+    /// Gets the options the user chose. Trash is never asked without removal.
+    /// </summary>
+    public DuplicateResolutionOptions Options => new(MergeMetadata, RemoveFromLibrary, MoveToTrash && RemoveFromLibrary);
 
     /// <summary>
     /// Gets the value the user picked for each conflict where it isn't the keeper's.
@@ -181,6 +215,21 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
             IsChangingKeeper = false;
         }
     }
+
+    partial void OnRemoveFromLibraryChanged(bool value)
+    {
+        if (!value)
+        {
+            MoveToTrash = false;
+        }
+    }
+
+    partial void OnMoveToTrashChanged(bool value) => UpdateResolveText();
+
+    private void UpdateResolveText() =>
+        ResolveText = MoveToTrash
+            ? localizer.Format("Duplicates_Resolve_ButtonTrash", Format.Number(TrashPaths.Count))
+            : localizer.Get("Duplicates_Resolve_Button");
 
     [RelayCommand]
     private void ToggleChangeKeeper() => IsChangingKeeper = !IsChangingKeeper;
@@ -227,6 +276,14 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
         }
 
         ConflictsHeader = localizer.Format("Duplicates_Resolve_Conflicts", Format.Number(Conflicts.Count));
+        TrashPaths.Clear();
+        foreach (var member in preview.Others)
+        {
+            TrashPaths.Add(member.FullPath ?? member.DisplayPath);
+        }
+
+        TrashWarning = localizer.Format("Duplicates_Resolve_TrashWarning", Format.Number(TrashPaths.Count));
+        UpdateResolveText();
         OnPropertyChanged(nameof(HasConflicts));
         OnPropertyChanged(nameof(CanChangeKeeper));
     }

@@ -191,5 +191,7 @@ public sealed class DuplicatesViewModelTests
     private sealed class NoDialogs : MediaFileClassifier.Ui.Duplicates.IDuplicateResolutionDialogs
     {
         public Task<ResolveGroupAnswer> ResolveAsync(ResolveGroupDialogViewModel dialog) => Task.FromResult(ResolveGroupAnswer.Cancel);
+
+        public Task ShowReportAsync(TrashReportViewModel report) => Task.CompletedTask;
     }
 }

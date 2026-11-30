@@ -3575,6 +3575,51 @@
   <data name="Duplicates_Resolve_Done" xml:space="preserve">
     <value>Group resolved: {0} other members handled.</value>
   </data>
+  <data name="Duplicates_Resolve_Trash" xml:space="preserve">
+    <value>Also move the other files to the system trash</value>
+  </data>
+  <data name="Duplicates_Resolve_TrashTip" xml:space="preserve">
+    <value>Only while the others are removed from the library. Files that can't go to the trash are skipped, never deleted.</value>
+  </data>
+  <data name="Duplicates_Resolve_TrashWarning" xml:space="preserve">
+    <value>These {0} files will be moved to the trash. You can restore them from the trash. Files on read-only or no-trash locations are skipped, never deleted.</value>
+  </data>
+  <data name="Duplicates_Resolve_ButtonTrash" xml:space="preserve">
+    <value>Resolve and move {0} files to trash</value>
+  </data>
+  <data name="Duplicates_Resolve_DoneTrash" xml:space="preserve">
+    <value>Group resolved: {0} files moved to the trash.</value>
+  </data>
+  <data name="Duplicates_Report_Title" xml:space="preserve">
+    <value>Some files were not moved to the trash</value>
+  </data>
+  <data name="Duplicates_Report_Intro" xml:space="preserve">
+    <value>{0} of {1} files stayed where they are. They are removed from the library; nothing was deleted.</value>
+  </data>
+  <data name="Duplicates_Report_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Duplicates_Report_Trashed" xml:space="preserve">
+    <value>Moved to the trash</value>
+  </data>
+  <data name="Duplicates_Report_Reason_NoTrash" xml:space="preserve">
+    <value>Skipped: this location has no trash, or the file is too big for it</value>
+  </data>
+  <data name="Duplicates_Report_Reason_ReadOnly" xml:space="preserve">
+    <value>Skipped: the file or its drive is read-only</value>
+  </data>
+  <data name="Duplicates_Report_Reason_NotFound" xml:space="preserve">
+    <value>Skipped: the file isn't there any more</value>
+  </data>
+  <data name="Duplicates_Report_Reason_NotAFile" xml:space="preserve">
+    <value>Skipped: not a file</value>
+  </data>
+  <data name="Duplicates_Report_Reason_Cancelled" xml:space="preserve">
+    <value>Skipped: cancelled</value>
+  </data>
+  <data name="Duplicates_Report_Failed" xml:space="preserve">
+    <value>Failed: {0}</value>
+  </data>
   <data name="Duplicates_FiltersLabel" xml:space="preserve">
     <value>Group types</value>
   </data>

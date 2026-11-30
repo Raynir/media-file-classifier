@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
@@ -12,9 +13,11 @@ namespace MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGro
 
 /// <summary>
 /// Resolves an open duplicate group with a keeper (E12-S04-T03): optionally merges the others' metadata into the keeper,
-/// marks the group Resolved and logs what happens to each member, then removes the others from the library if asked.
-/// The log entry is written before anything else changes the others, so it names every member even if the app stops
-/// half way. The keeper is never removed (<see cref="DuplicateResolutionPlan"/>).
+/// marks the group Resolved and logs what happens to each member, then removes the others from the library if asked and,
+/// only when the user opted in, moves their files to the system trash (E12-S04-T04, D024). The log entry is written
+/// before anything else changes the others or their files, so it names every member and every file handed to the trash
+/// even if the app stops half way. The keeper is never removed or trashed (<see cref="DuplicateResolutionPlan"/>), and
+/// a file the trash refuses stays where it is: nothing is ever deleted permanently.
 /// </summary>
 /// <param name="GroupId">The group.</param>
 /// <param name="KeeperId">The member to keep.</param>
@@ -78,11 +81,14 @@ public sealed record ResolveDuplicateGroupResult(
 /// <param name="sender">Sends the merge and the removal.</param>
 /// <param name="clock">Gives the time.</param>
 /// <param name="logger">Logs what was resolved.</param>
+/// <param name="trash">Moves files to the system trash; <see langword="null"/> on a platform without one, and then every
+/// file to trash is skipped.</param>
 public sealed class ResolveDuplicateGroupCommandHandler(
     ILibrarySession session,
     ISender sender,
     TimeProvider clock,
-    ILogger<ResolveDuplicateGroupCommandHandler> logger) : IRequestHandler<ResolveDuplicateGroupCommand, ResolveDuplicateGroupResult>
+    ILogger<ResolveDuplicateGroupCommandHandler> logger,
+    IFileTrash? trash = null) : IRequestHandler<ResolveDuplicateGroupCommand, ResolveDuplicateGroupResult>
 {
     /// <summary>
     /// Resolves the group.
@@ -153,6 +159,11 @@ public sealed class ResolveDuplicateGroupCommandHandler(
             await sender.Send(new ExcludeItemsCommand(plan.ToRemove), CancellationToken.None).ConfigureAwait(false);
         }
 
+        if (plan.ToTrash.Count > 0)
+        {
+            rows = await MoveToTrashAsync(library, plan, paths, rows).ConfigureAwait(false);
+        }
+
         logger.LogInformation(
             "Resolved duplicate group {Group}: kept {Keeper}, removed {Removed} of {Count} members, merged metadata: {Merged}",
             group.Id,
@@ -161,5 +172,64 @@ public sealed class ResolveDuplicateGroupCommandHandler(
             ordered.Length,
             request.Options.MergeMetadata);
         return new ResolveDuplicateGroupResult(ResolveDuplicateGroupStatus.Resolved, resolution.Id, rows, merge);
+    }
+
+    private static DuplicateResolutionMember ToRow(DuplicateResolutionMember row, TrashResult result) => result.Outcome switch
+    {
+        TrashOutcome.Moved => row with { Action = DuplicateMemberAction.Trashed, Reason = null },
+        TrashOutcome.Skipped => row with { Action = DuplicateMemberAction.TrashSkipped, Reason = result.SkipReason.ToString() },
+        _ => row with { Action = DuplicateMemberAction.TrashFailed, Reason = result.Error ?? "Unknown error" },
+    };
+
+    // Runs with no cancellation once started: the log already says the files were handed to the trash, and each answer
+    // must reach it.
+    private async Task<List<DuplicateResolutionMember>> MoveToTrashAsync(
+        IOpenLibrary library,
+        DuplicateResolutionPlan plan,
+        IReadOnlyDictionary<Id<MediaItem>, DuplicateMemberPath> paths,
+        List<DuplicateResolutionMember> rows)
+    {
+        var updated = new Dictionary<Id<MediaItem>, DuplicateResolutionMember>();
+        var toMove = new List<(DuplicateResolutionMember Row, string FullPath)>();
+        foreach (var row in rows.Where(row => plan.ToTrash.Contains(row.ItemId)))
+        {
+            // A file with no full path (Android folders) or on a platform without a trash is skipped, never deleted.
+            if (trash is null || !paths.TryGetValue(row.ItemId, out var path) || path.FullPath is null)
+            {
+                updated[row.ItemId] = row with { Action = DuplicateMemberAction.TrashSkipped, Reason = nameof(TrashSkipReason.NoTrash) };
+            }
+            else
+            {
+                toMove.Add((row, path.FullPath));
+            }
+        }
+
+        if (toMove.Count > 0)
+        {
+            try
+            {
+                var results = await trash!.MoveToTrashAsync([.. toMove.Select(file => file.FullPath)], CancellationToken.None).ConfigureAwait(false);
+                for (var index = 0; index < toMove.Count; index++)
+                {
+                    var row = toMove[index].Row;
+                    updated[row.ItemId] = index < results.Count
+                        ? ToRow(row, results[index])
+                        : row with { Action = DuplicateMemberAction.TrashFailed, Reason = "No answer from the trash" };
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                logger.LogError(ex, "Moving {Count} duplicate files to the trash failed", toMove.Count);
+                foreach (var (row, _) in toMove)
+                {
+                    updated.TryAdd(row.ItemId, row with { Action = DuplicateMemberAction.TrashFailed, Reason = ex.Message });
+                }
+            }
+        }
+
+        await library.DuplicateResolutions.UpdateMembersAsync([.. updated.Values], CancellationToken.None).ConfigureAwait(false);
+        var trashed = updated.Values.Count(row => row.Action == DuplicateMemberAction.Trashed);
+        logger.LogInformation("Moved {Trashed} of {Count} duplicate files to the trash", trashed, updated.Count);
+        return [.. rows.Select(row => updated.GetValueOrDefault(row.ItemId) ?? row)];
     }
 }

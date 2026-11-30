@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Duplicates;
@@ -310,13 +311,21 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
         }
 
         var result = await sender.Send(new ResolveDuplicateGroupCommand(groupId, dialog.Preview.KeeperId, dialog.Options, dialog.Choices)).ConfigureAwait(true);
+        var trashed = result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed);
         Status = result.Status switch
         {
+            ResolveDuplicateGroupStatus.Resolved when dialog.Options.MoveToTrash => localizer.Format("Duplicates_Resolve_DoneTrash", Format.Number(trashed)),
             ResolveDuplicateGroupStatus.Resolved => localizer.Format("Duplicates_Resolve_Done", Format.Number(result.Members.Count - 1)),
             ResolveDuplicateGroupStatus.KeeperUnavailable => localizer.Get("Duplicates_Resolve_NoKeeper"),
             _ => localizer.Get("Duplicates_Ignore_Failed"),
         };
         await RefreshAsync().ConfigureAwait(true);
+
+        // The report lists every file handed to the trash, and is shown only when one of them stayed (D593).
+        if (result.Problems.Count > 0)
+        {
+            await dialogs.ShowReportAsync(new TrashReportViewModel(result.Members, localizer)).ConfigureAwait(true);
+        }
     }
 
     /// <summary>

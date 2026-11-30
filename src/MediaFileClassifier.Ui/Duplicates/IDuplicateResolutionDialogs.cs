@@ -17,6 +17,13 @@ public interface IDuplicateResolutionDialogs
     /// <param name="dialog">The dialog; its keeper and options hold the user's choice afterwards.</param>
     /// <returns>What the user chose.</returns>
     Task<ResolveGroupAnswer> ResolveAsync(ResolveGroupDialogViewModel dialog);
+
+    /// <summary>
+    /// Shows the report of the files that were handed to the trash.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    /// <returns>A task that completes when the user closes it.</returns>
+    Task ShowReportAsync(TrashReportViewModel report);
 }
 
 /// <summary>
@@ -46,5 +53,28 @@ public sealed class DuplicateResolutionDialogs(Localizer localizer) : IDuplicate
         };
         dialog.Answered += (_, answer) => window.Close(answer);
         return window.ShowDialog<ResolveGroupAnswer>(owner);
+    }
+
+    /// <inheritdoc />
+    public Task ShowReportAsync(TrashReportViewModel report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+        {
+            return Task.CompletedTask;
+        }
+
+        var window = new Window
+        {
+            Title = localizer["Duplicates_Report_Title"],
+            Content = report,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        report.Closed += (_, _) => window.Close();
+        return window.ShowDialog(owner);
     }
 }

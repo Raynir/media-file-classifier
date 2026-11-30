@@ -5,6 +5,18 @@
              x:Class="MediaFileClassifier.Ui.Views.Duplicates.ResolveGroupDialogView"
              x:DataType="vm:ResolveGroupDialogViewModel"
              Width="560">
+  <UserControl.Styles>
+    <!-- No shared danger style exists yet: the trash button uses the error colours (D593). -->
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+  </UserControl.Styles>
   <!-- Resolve dialog (E12-S04-T03, D592): keeper, merge with conflicts, remove from library, Not duplicates. -->
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.L}">
     <ScrollViewer MaxHeight="560" HorizontalScrollBarVisibility="Disabled">
@@ -63,13 +75,40 @@
         </StackPanel>
 
         <CheckBox x:Name="RemoveCheckBox" Content="{l:Loc Duplicates_Resolve_Remove}" IsChecked="{Binding RemoveFromLibrary}" />
+        <CheckBox x:Name="TrashCheckBox"
+                  Content="{l:Loc Duplicates_Resolve_Trash}"
+                  IsChecked="{Binding MoveToTrash}"
+                  IsEnabled="{Binding CanMoveToTrash}"
+                  ToolTip.Tip="{l:Loc Duplicates_Resolve_TrashTip}" />
+        <Border x:Name="TrashWarningPanel"
+                IsVisible="{Binding MoveToTrash}"
+                Background="{DynamicResource Brush.Status.Error.Background}"
+                CornerRadius="4"
+                Padding="12,8">
+          <StackPanel Spacing="{DynamicResource Space.XS}">
+            <TextBlock Text="{Binding TrashWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+            <ItemsControl x:Name="TrashPathList" ItemsSource="{Binding TrashPaths}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
 
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
       <Button x:Name="NotDuplicatesButton" Content="{l:Loc Duplicates_NotDuplicates}" Command="{Binding NotDuplicatesCommand}" />
       <Button x:Name="CancelButton" Grid.Column="2" Content="{l:Loc Duplicates_Resolve_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
-      <Button x:Name="ResolveButton" Grid.Column="3" Classes="accent" Content="{l:Loc Duplicates_Resolve_Button}" Command="{Binding ResolveCommand}" IsDefault="True" />
+      <Button x:Name="ResolveButton"
+              Grid.Column="3"
+              Classes.accent="{Binding !MoveToTrash}"
+              Classes.danger="{Binding MoveToTrash}"
+              Content="{Binding ResolveText}"
+              Command="{Binding ResolveCommand}"
+              IsDefault="{Binding !MoveToTrash}" />
     </Grid>
   </Grid>
 </UserControl>

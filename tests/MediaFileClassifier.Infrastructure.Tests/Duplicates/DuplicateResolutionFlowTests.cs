@@ -2,15 +2,19 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.UseCases.Duplicates;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
+using MediaFileClassifier.UseCases.Duplicates.Resolution;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Duplicates;
 
@@ -20,11 +24,13 @@ namespace MediaFileClassifier.Infrastructure.Tests.Duplicates;
 /// </summary>
 public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 {
+    private readonly FakeFileTrash trash = new();
     private ImportTestBed bed = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync() => bed = await ImportTestBed.CreateAsync();
+    public async ValueTask InitializeAsync() =>
+        bed = await ImportTestBed.CreateAsync(configure: services => services.AddSingleton<IFileTrash>(trash));
 
     public async ValueTask DisposeAsync() => await bed.DisposeAsync();
 
@@ -208,6 +214,64 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 
         Assert.Equal(ResolveDuplicateGroupStatus.GroupNotOpen, again.Status);
         Assert.Equal(1, await bed.Library.DuplicateResolutions.CountAsync(Token));
+    }
+
+    [Fact]
+    public async Task Resolve_WithoutTheTrashOption_NeverCallsTheTrash()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        await ResolveAsync(await SingleGroupAsync(), items[0], DuplicateResolutionOptions.Default);
+        await AddCopiesAsync(2, hash: 8, first: 10);
+        var second = (await bed.Library.Duplicates.GetGroupsAsync(DuplicateGroupState.Open, 0, 10, Token)).Single();
+        var secondKeeper = (await bed.Library.Duplicates.GetMembersAsync(second.Id, Token))[0].ItemId;
+
+        await bed.Sender.Send(new ResolveDuplicateGroupCommand(second.Id, secondKeeper, new DuplicateResolutionOptions(RemoveFromLibrary: false)), Token);
+
+        Assert.Empty(trash.Calls);
+    }
+
+    [Fact]
+    public async Task Resolve_WithTheTrashOption_TrashesOnlyTheOthers_AndLogsEachFile()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        var group = await SingleGroupAsync();
+        var keeper = items[2];
+
+        var result = await ResolveAsync(group, keeper, new DuplicateResolutionOptions(MoveToTrash: true));
+
+        var call = Assert.Single(trash.Calls);
+        Assert.Equal(2, call.Count);
+        Assert.DoesNotContain(call, path => path.EndsWith(keeper.Path.FileName, StringComparison.Ordinal));
+        Assert.Empty(result.Problems);
+        var entry = (await bed.Library.DuplicateResolutions.GetAsync(result.ResolutionId!.Value, Token))!;
+        Assert.True(entry.Resolution.TrashRequested);
+        Assert.Equal(DuplicateMemberAction.Kept, entry.Members.Single(member => member.ItemId == keeper.Id).Action);
+        Assert.Equal(2, entry.Members.Count(member => member.Action == DuplicateMemberAction.Trashed));
+        Assert.Equal(call.ToHashSet(), entry.Members.Where(member => member.Action == DuplicateMemberAction.Trashed).Select(member => member.Path).ToHashSet());
+    }
+
+    [Fact]
+    public async Task Resolve_TrashRefusesOrFails_FilesAreReportedWithTheirReason_AndStayRemoved()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        var group = await SingleGroupAsync();
+        var paths = await DuplicateMemberPaths.GetAsync(bed.Library, [items[1].Id, items[2].Id], Token);
+        var refused = paths[items[1].Id].FullPath!;
+        var failed = paths[items[2].Id].FullPath!;
+        trash.Results[refused] = TrashResult.Skipped(refused, TrashSkipReason.NoTrash);
+        trash.Results[failed] = TrashResult.Failed(failed, "In use");
+
+        var result = await ResolveAsync(group, items[0], new DuplicateResolutionOptions(MoveToTrash: true));
+
+        Assert.Empty(trash.Moved);
+        Assert.Equal(2, result.Problems.Count);
+        var entry = (await bed.Library.DuplicateResolutions.GetAsync(result.ResolutionId!.Value, Token))!;
+        var skipped = entry.Members.Single(member => member.ItemId == items[1].Id);
+        var error = entry.Members.Single(member => member.ItemId == items[2].Id);
+        Assert.Equal((DuplicateMemberAction.TrashSkipped, "NoTrash"), (skipped.Action, skipped.Reason));
+        Assert.Equal((DuplicateMemberAction.TrashFailed, "In use"), (error.Action, error.Reason));
+        var summaries = await bed.Library.Items.GetSummariesByIdsAsync([items[1].Id, items[2].Id], Token);
+        Assert.All(summaries, summary => Assert.Equal(MediaItemStatus.Excluded, summary.Status));
     }
 
     private async Task<IReadOnlyList<MediaItem>> AddCopiesAsync(int count, UInt128 hash, int first = 1)

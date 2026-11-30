@@ -127,6 +127,97 @@ public sealed class ResolveGroupDialogTests
         Assert.Equal("Choose a keeper whose file is available first.", model.Status);
     }
 
+    [Fact]
+    public void Dialog_TrashIsOffByDefault_AndNeedsRemoval()
+    {
+        var group = new GroupFixture();
+        var dialog = new ResolveGroupDialogViewModel(group.Preview(group.Keeper, withConflict: false), TestLocalizer.EnUs(), _ => Task.FromResult<DuplicateResolutionPreview?>(null));
+
+        Assert.False(dialog.MoveToTrash);
+        Assert.Equal("Resolve", dialog.ResolveText);
+
+        dialog.MoveToTrash = true;
+
+        Assert.True(dialog.Options.MoveToTrash);
+        Assert.Equal("Resolve and move 1 files to trash", dialog.ResolveText);
+        Assert.Equal(["D:\\Photos\\copy.jpg"], dialog.TrashPaths);
+        Assert.Contains("1 files will be moved to the trash", dialog.TrashWarning, StringComparison.Ordinal);
+
+        dialog.RemoveFromLibrary = false;
+
+        Assert.False(dialog.CanMoveToTrash);
+        Assert.False(dialog.MoveToTrash);
+        Assert.False(dialog.Options.MoveToTrash);
+        Assert.Equal("Resolve", dialog.ResolveText);
+    }
+
+    [Fact]
+    public async Task ResolveSelected_SomeFilesStayed_ShowsTheReportWithEveryFile()
+    {
+        var group = new GroupFixture();
+        var id = Id<DuplicateResolution>.New();
+        var third = Id<MediaItem>.New();
+        var sender = new ResolveSender(group)
+        {
+            Members = _ =>
+            [
+                new(id, group.Keeper, "D:\\keeper.jpg", DuplicateMemberAction.Kept),
+                new(id, group.Copy, "D:\\copy.jpg", DuplicateMemberAction.Trashed),
+                new(id, third, "N:\\share\\copy.jpg", DuplicateMemberAction.TrashSkipped, "NoTrash"),
+            ],
+        };
+        var dialogs = new FakeDialogs(dialog =>
+        {
+            dialog.MoveToTrash = true;
+            return ResolveGroupAnswer.Resolve;
+        });
+        var model = await CreateAsync(sender, dialogs);
+
+        await model.ResolveSelectedCommand.ExecuteAsync(null);
+
+        Assert.True(Assert.Single(sender.Resolved).Options.MoveToTrash);
+        var report = Assert.Single(dialogs.Reports);
+        Assert.Equal(["N:\\share\\copy.jpg", "D:\\copy.jpg"], report.Files.Select(file => file.Path));
+        Assert.Equal([true, false], report.Files.Select(file => file.IsProblem));
+        Assert.Equal("1 of 2 files stayed where they are. They are removed from the library; nothing was deleted.", report.Intro);
+        Assert.Equal("Group resolved: 1 files moved to the trash.", model.Status);
+    }
+
+    [Fact]
+    public async Task ResolveSelected_EveryFileTrashed_ShowsNoReport()
+    {
+        var group = new GroupFixture();
+        var id = Id<DuplicateResolution>.New();
+        var sender = new ResolveSender(group)
+        {
+            Members = _ => [new(id, group.Keeper, "k", DuplicateMemberAction.Kept), new(id, group.Copy, "c", DuplicateMemberAction.Trashed)],
+        };
+        var dialogs = new FakeDialogs(dialog =>
+        {
+            dialog.MoveToTrash = true;
+            return ResolveGroupAnswer.Resolve;
+        });
+        var model = await CreateAsync(sender, dialogs);
+
+        await model.ResolveSelectedCommand.ExecuteAsync(null);
+
+        Assert.Empty(dialogs.Reports);
+    }
+
+    [Theory]
+    [InlineData("ReadOnly", "Skipped: the file or its drive is read-only")]
+    [InlineData("NoTrash", "Skipped: this location has no trash, or the file is too big for it")]
+    [InlineData("Unexpected", "Skipped: this location has no trash, or the file is too big for it")]
+    public void Report_SkipReasons_AreDescribed(string reason, string expected)
+    {
+        var report = new TrashReportViewModel(
+            [new DuplicateResolutionMember(Id<DuplicateResolution>.New(), Id<MediaItem>.New(), "p", DuplicateMemberAction.TrashSkipped, reason)],
+            TestLocalizer.EnUs());
+
+        Assert.Equal(expected, Assert.Single(report.Files).Outcome);
+        Assert.True(report.HasProblems);
+    }
+
     private static async Task<DuplicatesViewModel> CreateAsync(ResolveSender sender, FakeDialogs dialogs)
     {
         var model = new DuplicatesViewModel(sender, new FakeBrowserSession(open: false), TestLocalizer.EnUs(), DuplicateTestBed.Comparison(sender), dialogs);
@@ -175,6 +266,14 @@ public sealed class ResolveGroupDialogTests
     {
         public int Shown { get; private set; }
 
+        public List<TrashReportViewModel> Reports { get; } = [];
+
+        public Task ShowReportAsync(TrashReportViewModel report)
+        {
+            Reports.Add(report);
+            return Task.CompletedTask;
+        }
+
         public Task<ResolveGroupAnswer> ResolveAsync(ResolveGroupDialogViewModel dialog)
         {
             Shown++;
@@ -187,6 +286,8 @@ public sealed class ResolveGroupDialogTests
         public List<ResolveDuplicateGroupCommand> Resolved { get; } = [];
 
         public int Ignored { get; private set; }
+
+        public Func<ResolveDuplicateGroupCommand, IReadOnlyList<DuplicateResolutionMember>>? Members { get; init; }
 
         protected override object? Handle(object request)
         {
@@ -203,7 +304,7 @@ public sealed class ResolveGroupDialogTests
                     return new ResolveDuplicateGroupResult(
                         ResolveDuplicateGroupStatus.Resolved,
                         Id<DuplicateResolution>.New(),
-                        [new DuplicateResolutionMember(Id<DuplicateResolution>.New(), group.Keeper, "k", DuplicateMemberAction.Kept), new DuplicateResolutionMember(Id<DuplicateResolution>.New(), group.Copy, "c", DuplicateMemberAction.Retained)],
+                        Members?.Invoke(resolve) ?? [new DuplicateResolutionMember(Id<DuplicateResolution>.New(), group.Keeper, "k", DuplicateMemberAction.Kept), new DuplicateResolutionMember(Id<DuplicateResolution>.New(), group.Copy, "c", DuplicateMemberAction.Retained)],
                         null);
                 case IgnoreDuplicateGroupCommand:
                     Ignored++;

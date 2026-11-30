@@ -297,6 +297,47 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Resolve_WithTheTrashOptionButNoTrashOnThePlatform_EveryFileIsSkipped_AndStaysOnDisk()
+    {
+        await bed.DisposeAsync();
+        bed = await ImportTestBed.CreateAsync();
+        var kept = bed.Copy(Testing.Media.SampleMedia.JpegWithExif, Path.Combine("a", "IMG_1.jpg"));
+        var other = bed.Copy(Testing.Media.SampleMedia.JpegWithExif, Path.Combine("b", "IMG_1.jpg"));
+        await bed.ImportAsync();
+        await bed.WaitUntilIdleAsync();
+        await ReconcileAsync();
+        var items = await bed.ItemsAsync();
+        var keeper = items.Single(item => item.Path.Value.StartsWith('a'));
+
+        var result = await ResolveAsync(await SingleGroupAsync(), keeper, new DuplicateResolutionOptions(MoveToTrash: true));
+
+        var skipped = Assert.Single(result.Members, member => member.Action != DuplicateMemberAction.Kept);
+        Assert.Equal((DuplicateMemberAction.TrashSkipped, "NoTrash"), (skipped.Action, skipped.Reason));
+        Assert.Single(result.Problems);
+        Assert.True(File.Exists(kept));
+        Assert.True(File.Exists(other));
+    }
+
+    [Fact]
+    public async Task Resolve_WithTheTrashOption_NothingIsEverDeletedPermanently_WhenTheTrashRefuses()
+    {
+        var kept = bed.Copy(Testing.Media.SampleMedia.JpegWithExif, Path.Combine("a", "IMG_1.jpg"));
+        var other = bed.Copy(Testing.Media.SampleMedia.JpegWithExif, Path.Combine("b", "IMG_1.jpg"));
+        trash.Results[other] = TrashResult.Skipped(other, TrashSkipReason.ReadOnly);
+        await bed.ImportAsync();
+        await bed.WaitUntilIdleAsync();
+        await ReconcileAsync();
+        var keeper = (await bed.ItemsAsync()).Single(item => item.Path.Value.StartsWith('a'));
+
+        var result = await ResolveAsync(await SingleGroupAsync(), keeper, new DuplicateResolutionOptions(MoveToTrash: true));
+
+        Assert.Empty(trash.Moved);
+        Assert.Single(result.Problems);
+        Assert.True(File.Exists(kept));
+        Assert.True(File.Exists(other));
+    }
+
+    [Fact]
     public async Task Undo_Resolved_RemovedMembersComeBack_TheMergeIsReverted_AndTheEntryIsUndone()
     {
         var items = await AddCopiesAsync(3, hash: 7);

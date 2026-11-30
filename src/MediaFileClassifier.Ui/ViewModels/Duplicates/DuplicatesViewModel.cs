@@ -4,9 +4,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Review;
 using MediatR;
 
@@ -21,6 +24,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     private readonly ISender sender;
     private readonly ILibrarySession session;
     private readonly Localizer localizer;
+    private readonly IDuplicateResolutionDialogs dialogs;
     private IDuplicateGroupRepository? watched;
     private int generation;
     private bool constructed;
@@ -33,7 +37,13 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     /// <param name="session">Holds the open library.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="comparison">The comparison of the selected group.</param>
-    public DuplicatesViewModel(ISender sender, ILibrarySession session, Localizer localizer, DuplicateComparisonViewModel comparison)
+    /// <param name="dialogs">Shows the resolve dialog.</param>
+    public DuplicatesViewModel(
+        ISender sender,
+        ILibrarySession session,
+        Localizer localizer,
+        DuplicateComparisonViewModel comparison,
+        IDuplicateResolutionDialogs dialogs)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(comparison);
@@ -42,6 +52,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
         this.sender = sender;
         this.session = session;
         this.localizer = localizer;
+        this.dialogs = dialogs;
         SortOptions =
         [
             new(DuplicateGroupSort.WastedSpace, localizer.Get("Duplicates_Sort_Wasted")),
@@ -240,9 +251,6 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Selects the next group in the list (Down).
-    /// </summary>
-    /// <summary>
     /// Marks the selected group as not duplicates (E12-S04-T01, key I): it leaves the list and isn't suggested again.
     /// </summary>
     /// <returns>A task.</returns>
@@ -259,6 +267,61 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
         await RefreshAsync().ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Opens the resolve dialog of the selected group with the comparison's keeper (E12-S04-T03, Enter) and does what
+    /// the user chooses there.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [RelayCommand]
+    public async Task ResolveSelectedAsync()
+    {
+        if (SelectedGroup?.Summary.Id is not { } groupId)
+        {
+            return;
+        }
+
+        if (Comparison.Keeper is not { IsUnavailable: false } keeper || Comparison.GroupId != groupId)
+        {
+            Status = localizer.Get("Duplicates_Resolve_NoKeeper");
+            return;
+        }
+
+        var preview = await sender.Send(new GetDuplicateResolutionPreviewQuery(groupId, keeper.Detail.ItemId)).ConfigureAwait(true);
+        if (preview is null)
+        {
+            Status = localizer.Get("Duplicates_Ignore_Failed");
+            await RefreshAsync().ConfigureAwait(true);
+            return;
+        }
+
+        var dialog = new ResolveGroupDialogViewModel(
+            preview,
+            localizer,
+            keeperId => sender.Send(new GetDuplicateResolutionPreviewQuery(groupId, keeperId)));
+        switch (await dialogs.ResolveAsync(dialog).ConfigureAwait(true))
+        {
+            case ResolveGroupAnswer.NotDuplicates:
+                await IgnoreSelectedAsync().ConfigureAwait(true);
+                return;
+            case ResolveGroupAnswer.Resolve:
+                break;
+            default:
+                return;
+        }
+
+        var result = await sender.Send(new ResolveDuplicateGroupCommand(groupId, dialog.Preview.KeeperId, dialog.Options, dialog.Choices)).ConfigureAwait(true);
+        Status = result.Status switch
+        {
+            ResolveDuplicateGroupStatus.Resolved => localizer.Format("Duplicates_Resolve_Done", Format.Number(result.Members.Count - 1)),
+            ResolveDuplicateGroupStatus.KeeperUnavailable => localizer.Get("Duplicates_Resolve_NoKeeper"),
+            _ => localizer.Get("Duplicates_Ignore_Failed"),
+        };
+        await RefreshAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Selects the next group in the list (Down).
+    /// </summary>
     [RelayCommand]
     public void SelectNext() => Step(1);
 

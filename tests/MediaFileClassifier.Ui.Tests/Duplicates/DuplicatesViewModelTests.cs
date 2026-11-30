@@ -144,7 +144,7 @@ public sealed class DuplicatesViewModelTests
     }
 
     private static DuplicatesViewModel Create(ListSender sender) =>
-        new(sender, new FakeBrowserSession(open: false), TestLocalizer.EnUs(), DuplicateTestBed.Comparison(sender));
+        new(sender, new FakeBrowserSession(open: false), TestLocalizer.EnUs(), DuplicateTestBed.Comparison(sender), new NoDialogs());
 
     private static DuplicateGroupSummary Group(int members, long wasted) =>
         new(Id<DuplicateGroup>.New(), DuplicateGroupType.Exact, members, wasted, Start);
@@ -186,5 +186,10 @@ public sealed class DuplicatesViewModelTests
                     return base.Handle(request);
             }
         }
+    }
+
+    private sealed class NoDialogs : MediaFileClassifier.Ui.Duplicates.IDuplicateResolutionDialogs
+    {
+        public Task<ResolveGroupAnswer> ResolveAsync(ResolveGroupDialogViewModel dialog) => Task.FromResult(ResolveGroupAnswer.Cancel);
     }
 }

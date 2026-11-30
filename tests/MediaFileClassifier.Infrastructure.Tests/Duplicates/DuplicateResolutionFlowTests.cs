@@ -1,10 +1,16 @@
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.UseCases.Duplicates;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
+using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
+using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Duplicates;
 
@@ -86,6 +92,124 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
         Assert.Equal(DuplicateGroupState.Open, (await bed.Library.Duplicates.GetAsync(group.Id, Token))!.State);
     }
 
+    [Fact]
+    public async Task Resolve_RemoveOthers_OnlyTheKeeperIsFoundInSearch_AndEveryMemberIsLogged()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        await TagAsync(items, "terrier");
+        var group = await SingleGroupAsync();
+        var keeper = items[1];
+
+        var result = await ResolveAsync(group, keeper, DuplicateResolutionOptions.Default);
+
+        Assert.Equal(ResolveDuplicateGroupStatus.Resolved, result.Status);
+        Assert.Equal([keeper.Id], await FoundAsync("terrier"));
+        var entry = (await bed.Library.DuplicateResolutions.GetAsync(result.ResolutionId!.Value, Token))!;
+        Assert.Equal(DuplicateResolutionKind.Resolved, entry.Resolution.Kind);
+        Assert.Equal(keeper.Id, entry.Resolution.KeeperId);
+        Assert.True(entry.Resolution.RemovedFromLibrary);
+        Assert.False(entry.Resolution.TrashRequested);
+        Assert.Equal(keeper.Id, entry.Members[0].ItemId);
+        Assert.Equal(DuplicateMemberAction.Kept, entry.Members[0].Action);
+        Assert.Equal(
+            items.Where(item => item.Id != keeper.Id).Select(item => item.Id).ToHashSet(),
+            entry.Members.Where(member => member.Action == DuplicateMemberAction.Removed).Select(member => member.ItemId).ToHashSet());
+        Assert.Empty(result.Problems);
+        var summaries = await bed.Library.Items.GetSummariesByIdsAsync([.. items.Select(item => item.Id)], Token);
+        Assert.Equal([keeper.Id], summaries.Where(summary => summary.Status != MediaItemStatus.Excluded).Select(summary => summary.Id));
+    }
+
+    [Fact]
+    public async Task Resolve_WithoutRemoval_KeepsEveryMember_MergesAndMarksTheGroupResolved()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        await TagAsync([items[1]], "terrier");
+        var group = await SingleGroupAsync();
+
+        var result = await ResolveAsync(group, items[0], new DuplicateResolutionOptions(RemoveFromLibrary: false));
+
+        Assert.Equal(ResolveDuplicateGroupStatus.Resolved, result.Status);
+        Assert.Equal(DuplicateGroupState.Resolved, (await bed.Library.Duplicates.GetAsync(group.Id, Token))!.State);
+        Assert.Equal([DuplicateMemberAction.Kept, DuplicateMemberAction.Retained], result.Members.Select(member => member.Action));
+        Assert.Equal(items.Select(item => item.Id).ToHashSet(), (await FoundAsync("terrier")).ToHashSet());
+        var entry = (await bed.Library.DuplicateResolutions.GetAsync(result.ResolutionId!.Value, Token))!;
+        Assert.Equal(["terrier"], entry.Resolution.Merge!.AddedTags.Select(tag => tag.Value));
+    }
+
+    [Fact]
+    public async Task Resolve_WithAConflictChoice_TheKeeperTakesThePickedValue()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        await SetTitleAsync(items[0], "Rex");
+        await SetTitleAsync(items[1], "Max");
+        var group = await SingleGroupAsync();
+        var preview = await bed.Sender.Send(new GetDuplicateResolutionPreviewQuery(group.Id, items[0].Id), Token);
+        var conflict = Assert.Single(preview!.Conflicts);
+
+        await bed.Sender.Send(
+            new ResolveDuplicateGroupCommand(
+                group.Id,
+                items[0].Id,
+                DuplicateResolutionOptions.Default,
+                new Dictionary<DescriptiveField, FieldValue> { [conflict.Field] = conflict.Alternatives[0].Value }),
+            Token);
+
+        Assert.Equal("Max", (await TitleAsync(items[0]))?.Text);
+    }
+
+    [Fact]
+    public async Task Preview_ListsTheKeeperFirstWithPathsAndConflicts_AndWritesNothing()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        await SetTitleAsync(items[0], "Rex");
+        await SetTitleAsync(items[2], "Max");
+        var group = await SingleGroupAsync();
+
+        var preview = await bed.Sender.Send(new GetDuplicateResolutionPreviewQuery(group.Id, items[2].Id), Token);
+
+        Assert.NotNull(preview);
+        Assert.Equal(items[2].Id, preview.Keeper.ItemId);
+        Assert.Equal(new HashSet<Id<MediaItem>> { items[0].Id, items[1].Id }, preview.Others.Select(member => member.ItemId).ToHashSet());
+        Assert.All(preview.Members, member => Assert.True(member.IsAvailable));
+        Assert.All(preview.Members, member => Assert.EndsWith(".jpg", member.FullPath, StringComparison.Ordinal));
+        var conflict = Assert.Single(preview.Conflicts);
+        Assert.Equal("Max", conflict.KeeperValue.Text);
+        Assert.Equal("Rex", Assert.Single(conflict.Alternatives).Value.Text);
+        Assert.Equal("Max", (await TitleAsync(items[2]))?.Text);
+        Assert.Null(await bed.Sender.Send(new GetDuplicateResolutionPreviewQuery(group.Id, Id<MediaItem>.New()), Token));
+    }
+
+    [Fact]
+    public async Task Resolve_InvalidRequests_ChangeNothing()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        var group = await SingleGroupAsync();
+        await bed.Sender.Send(new ExcludeItemsCommand([items[1].Id]), Token);
+
+        var notMember = await ResolveAsync(group, bed.LibraryBed.NewItem(50), DuplicateResolutionOptions.Default);
+        var unavailable = await ResolveAsync(group, items[1], DuplicateResolutionOptions.Default);
+        var unknown = await bed.Sender.Send(new ResolveDuplicateGroupCommand(Id<DuplicateGroup>.New(), items[0].Id, DuplicateResolutionOptions.Default), Token);
+
+        Assert.Equal(ResolveDuplicateGroupStatus.KeeperNotMember, notMember.Status);
+        Assert.Equal(ResolveDuplicateGroupStatus.KeeperUnavailable, unavailable.Status);
+        Assert.Equal(ResolveDuplicateGroupStatus.GroupNotOpen, unknown.Status);
+        Assert.Equal(0, await bed.Library.DuplicateResolutions.CountAsync(Token));
+        Assert.NotEqual(MediaItemStatus.Excluded, Assert.Single(await bed.Library.Items.GetSummariesByIdsAsync([items[0].Id], Token)).Status);
+    }
+
+    [Fact]
+    public async Task Resolve_AlreadyResolvedGroup_IsRefused()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        var group = await SingleGroupAsync();
+        await ResolveAsync(group, items[0], new DuplicateResolutionOptions(RemoveFromLibrary: false));
+
+        var again = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
+
+        Assert.Equal(ResolveDuplicateGroupStatus.GroupNotOpen, again.Status);
+        Assert.Equal(1, await bed.Library.DuplicateResolutions.CountAsync(Token));
+    }
+
     private async Task<IReadOnlyList<MediaItem>> AddCopiesAsync(int count, UInt128 hash, int first = 1)
     {
         var items = Enumerable.Range(first, count).Select(number =>
@@ -108,4 +232,19 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 
     private async Task<DuplicateGroup> SingleGroupAsync() =>
         Assert.Single(await bed.Library.Duplicates.GetGroupsAsync(null, 0, 10, Token));
+
+    private Task<ResolveDuplicateGroupResult> ResolveAsync(DuplicateGroup group, MediaItem keeper, DuplicateResolutionOptions options) =>
+        bed.Sender.Send(new ResolveDuplicateGroupCommand(group.Id, keeper.Id, options), Token);
+
+    private Task<EditMetadataResult> TagAsync(IEnumerable<MediaItem> items, string tag) =>
+        bed.Sender.Send(new EditMetadataCommand([.. items.Select(item => item.Id)], [new MetadataEdit.AddTag(tag)]), Token);
+
+    private Task<EditMetadataResult> SetTitleAsync(MediaItem item, string title) =>
+        bed.Sender.Send(new EditMetadataCommand([item.Id], [new MetadataEdit.SetField(DescriptiveField.Title, FieldValue.FromText(title))]), Token);
+
+    private async Task<FieldValue?> TitleAsync(MediaItem item) =>
+        (await bed.Library.Metadata.GetManyAsync([item.Id], Token))[item.Id].GetEffectiveValue(DescriptiveField.Title)?.Value;
+
+    private async Task<IReadOnlyList<Id<MediaItem>>> FoundAsync(string word) =>
+        [.. (await bed.Library.Search.FindKeywordMatchesAsync(SearchStoreTests.Search(word), Token)).Matches.Select(match => match.ItemId)];
 }

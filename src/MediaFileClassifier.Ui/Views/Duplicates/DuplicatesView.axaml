@@ -274,6 +274,12 @@
                         Command="{Binding IgnoreSelectedCommand}"
                         ToolTip.Tip="{l:Loc Duplicates_NotDuplicatesTip}"
                         AutomationProperties.Name="{l:Loc Duplicates_NotDuplicates}" />
+                <Button x:Name="ResolveButton"
+                        Classes="accent"
+                        Content="{l:Loc Duplicates_Resolve_Open}"
+                        Command="{Binding ResolveSelectedCommand}"
+                        ToolTip.Tip="{l:Loc Duplicates_Resolve_OpenTip}"
+                        AutomationProperties.Name="{l:Loc Duplicates_Resolve_Open}" />
               </StackPanel>
             </Grid>
           </Grid>

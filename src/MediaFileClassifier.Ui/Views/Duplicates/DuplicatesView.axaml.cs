@@ -63,6 +63,9 @@ public partial class DuplicatesView : UserControl
             case Key.Space when !onButton:
                 comparison.SetFocusedKeeperCommand.Execute(null);
                 break;
+            case Key.Enter when !onButton:
+                model.ResolveSelectedCommand.Execute(null);
+                break;
             case Key.Escape when comparison.IsZoomMode:
                 comparison.LeaveZoomCommand.Execute(null);
                 break;

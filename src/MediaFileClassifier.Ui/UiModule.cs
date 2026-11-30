@@ -2,6 +2,7 @@ using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
+using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Libraries.Statistics;
@@ -91,6 +92,7 @@ public static class UiModule
             .Register<ProcessingPanelViewModel, ProcessingPanelView>()
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
+            .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
             .Register<ToolbarViewModel, ToolbarView>()
@@ -297,6 +299,7 @@ public static class UiModule
         services.AddSingleton<KeeperRuleSettings>();
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
+        services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.AddSingleton<BrowserPages>();
 
         // Activity log (E15-S04).

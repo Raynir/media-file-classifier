@@ -118,11 +118,12 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
 
     private async Task PublishAsync(Id<MediaItem> keeperId, MetadataMergeOutcome outcome, bool favoriteAdded)
     {
-        var change = (outcome.CopiedFields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.AddedTags.Count > 0 ? ItemMetadataChange.Tags : 0);
+        HashSet<DescriptiveField> fields = [.. outcome.CopiedFields, .. outcome.ChosenFields];
+        var change = (fields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.AddedTags.Count > 0 ? ItemMetadataChange.Tags : 0);
         if (change != 0)
         {
             await publisher.Publish(
-                new ItemsMetadataChanged([keeperId], change) { Fields = outcome.CopiedFields.ToHashSet() },
+                new ItemsMetadataChanged([keeperId], change) { Fields = fields },
                 CancellationToken.None).ConfigureAwait(false);
         }
 

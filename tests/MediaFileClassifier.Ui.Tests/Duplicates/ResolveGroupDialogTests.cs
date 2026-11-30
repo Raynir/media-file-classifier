@@ -114,6 +114,19 @@ public sealed class ResolveGroupDialogTests
     }
 
     [Fact]
+    public async Task ResolveSelected_TheResolveFails_ReportsItAndShowsNoReport()
+    {
+        var sender = new ResolveSender(new GroupFixture()) { Fail = true };
+        var dialogs = new FakeDialogs(_ => ResolveGroupAnswer.Resolve);
+        var model = await CreateAsync(sender, dialogs);
+
+        await model.ResolveSelectedCommand.ExecuteAsync(null);
+
+        Assert.Equal("The group couldn't be resolved. The log has the details.", model.Status);
+        Assert.Empty(dialogs.Reports);
+    }
+
+    [Fact]
     public async Task ResolveSelected_KeeperUnavailable_OpensNoDialog()
     {
         var sender = new ResolveSender(new GroupFixture(keeperAvailable: false));
@@ -289,6 +302,8 @@ public sealed class ResolveGroupDialogTests
 
         public Func<ResolveDuplicateGroupCommand, IReadOnlyList<DuplicateResolutionMember>>? Members { get; init; }
 
+        public bool Fail { get; init; }
+
         protected override object? Handle(object request)
         {
             switch (request)
@@ -299,6 +314,8 @@ public sealed class ResolveGroupDialogTests
                     return group.Detail();
                 case GetDuplicateResolutionPreviewQuery preview:
                     return group.Preview(preview.KeeperId, withConflict: true);
+                case ResolveDuplicateGroupCommand when Fail:
+                    throw new InvalidOperationException("No library is open.");
                 case ResolveDuplicateGroupCommand resolve:
                     Resolved.Add(resolve);
                     return new ResolveDuplicateGroupResult(

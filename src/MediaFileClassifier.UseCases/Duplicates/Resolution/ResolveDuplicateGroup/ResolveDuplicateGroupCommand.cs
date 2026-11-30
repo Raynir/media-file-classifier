@@ -79,6 +79,7 @@ public sealed record ResolveDuplicateGroupResult(
 /// </summary>
 /// <param name="session">Holds the open library.</param>
 /// <param name="sender">Sends the merge and the removal.</param>
+/// <param name="publisher">Publishes the keeper's change when a merge is reverted.</param>
 /// <param name="clock">Gives the time.</param>
 /// <param name="logger">Logs what was resolved.</param>
 /// <param name="trash">Moves files to the system trash; <see langword="null"/> on a platform without one, and then every
@@ -86,6 +87,7 @@ public sealed record ResolveDuplicateGroupResult(
 public sealed class ResolveDuplicateGroupCommandHandler(
     ILibrarySession session,
     ISender sender,
+    IPublisher publisher,
     TimeProvider clock,
     ILogger<ResolveDuplicateGroupCommandHandler> logger,
     IFileTrash? trash = null) : IRequestHandler<ResolveDuplicateGroupCommand, ResolveDuplicateGroupResult>
@@ -149,9 +151,15 @@ public sealed class ResolveDuplicateGroupCommandHandler(
         ];
         if (!await library.DuplicateResolutions.AddAsync(resolution, rows, DuplicateGroupState.Resolved, CancellationToken.None).ConfigureAwait(false))
         {
-            // The group dissolved after it was read; the others stay in the library.
+            // The group dissolved or was resolved elsewhere after it was read; the others stay in the library. With no log
+            // entry the merge couldn't be undone, so it's reverted now.
             logger.LogWarning("Duplicate group {Group} disappeared while it was being resolved", group.Id);
-            return new ResolveDuplicateGroupResult(ResolveDuplicateGroupStatus.GroupNotOpen, null, [], merge);
+            if (merge?.Record is { } record)
+            {
+                await DuplicateMergeRevert.RevertAsync(library, publisher, plan.KeeperId, record, clock.GetUtcNow()).ConfigureAwait(false);
+            }
+
+            return ResolveDuplicateGroupResult.NotResolved(ResolveDuplicateGroupStatus.GroupNotOpen);
         }
 
         if (plan.ToRemove.Count > 0)

@@ -17,7 +17,7 @@
     </Style>
   </UserControl.Styles>
   <!-- Duplicates (E12-S03): the open groups on the left, sortable and filtered by type; the comparison of the selected group on the right. -->
-  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource Space.S}">
+  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="{DynamicResource Space.S}">
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
       <StackPanel Grid.Column="0">
         <TextBlock Classes="Title" Text="{Binding Header}" TextTrimming="CharacterEllipsis" />
@@ -31,7 +31,23 @@
               AutomationProperties.Name="{l:Loc Duplicates_Find}" />
     </Grid>
 
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasGroups}">
+    <!-- Open groups / History switch (E12-S04-T06). -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" AutomationProperties.Name="{l:Loc Duplicates_View_Label}">
+      <ToggleButton x:Name="OpenGroupsTab"
+                    Classes="FilterChip"
+                    Content="{l:Loc Duplicates_View_OpenGroups}"
+                    IsChecked="{Binding IsOpenGroupsShown, Mode=OneWay}"
+                    Command="{Binding ShowOpenGroupsCommand}"
+                    AutomationProperties.Name="{l:Loc Duplicates_View_OpenGroups}" />
+      <ToggleButton x:Name="HistoryTab"
+                    Classes="FilterChip"
+                    Content="{l:Loc Duplicates_View_History}"
+                    IsChecked="{Binding IsHistoryShown, Mode=OneWay}"
+                    Command="{Binding ShowHistoryCommand}"
+                    AutomationProperties.Name="{l:Loc Duplicates_View_History}" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding ShowsGroupTools}">
       <ItemsControl ItemsSource="{Binding TypeFilters}" AutomationProperties.Name="{l:Loc Duplicates_FiltersLabel}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -55,7 +71,7 @@
                 AutomationProperties.Name="{l:Loc Duplicates_Sort}" />
     </StackPanel>
 
-    <Panel Grid.Row="2">
+    <Panel Grid.Row="3" IsVisible="{Binding IsOpenGroupsShown}">
       <!-- Nothing to review. -->
       <StackPanel x:Name="EmptyState"
                   IsVisible="{Binding IsEmpty}"
@@ -284,6 +300,88 @@
             </Grid>
           </Grid>
         </Panel>
+      </Grid>
+    </Panel>
+
+    <!-- History: the resolution log with undo (E12-S04-T06). -->
+    <Panel Grid.Row="3" IsVisible="{Binding IsHistoryShown}">
+      <Grid x:Name="HistoryPane"
+            RowDefinitions="Auto,Auto,*"
+            RowSpacing="{DynamicResource Space.S}"
+            DataContext="{Binding History}"
+            x:DataType="vm:DuplicateHistoryViewModel">
+        <TextBlock Grid.Row="0" Classes="Secondary" Text="{l:Loc Duplicates_History_Note}" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" x:Name="HistoryStatus" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Grid.Row="2"
+                   x:Name="HistoryEmpty"
+                   Classes="Secondary"
+                   Text="{l:Loc Duplicates_History_Empty}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsVisible="{Binding IsEmpty}" />
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}">
+          <StackPanel Spacing="{DynamicResource Space.S}">
+            <ItemsControl x:Name="HistoryList" ItemsSource="{Binding Entries}" AutomationProperties.Name="{l:Loc Duplicates_History_Label}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="{DynamicResource Space.S}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DuplicateHistoryEntryViewModel">
+                  <Border Padding="{DynamicResource Padding.Control}"
+                          Background="{DynamicResource Brush.Surface.Tile}"
+                          BorderBrush="{DynamicResource Brush.Border.Divider}"
+                          BorderThickness="1"
+                          CornerRadius="{DynamicResource Radius.Control}"
+                          AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+                      <StackPanel Grid.Column="0" Spacing="{DynamicResource Space.XS}">
+                        <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource FontWeight.Title}" />
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                          <TextBlock Classes="Secondary" Text="{Binding DateText}" />
+                          <TextBlock Classes="Secondary" Text="{Binding UndoneText}" IsVisible="{Binding IsUndone}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Members}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DuplicateHistoryMemberLine">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}" Margin="{DynamicResource Padding.Row}">
+                                <TextBlock Grid.Column="0" Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding Action}" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Expander Header="{Binding TrashedText}" IsVisible="{Binding HasTrashed}" HorizontalAlignment="Stretch">
+                          <ItemsControl ItemsSource="{Binding TrashedPaths}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Expander>
+                      </StackPanel>
+                      <Button Grid.Column="1"
+                              VerticalAlignment="Top"
+                              Content="{Binding UndoLabel}"
+                              IsVisible="{Binding CanUndo}"
+                              Command="{Binding $parent[ItemsControl].((vm:DuplicateHistoryViewModel)DataContext).UndoCommand}"
+                              CommandParameter="{Binding}"
+                              AutomationProperties.Name="{Binding UndoLabel}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="ShowMoreButton"
+                    HorizontalAlignment="Center"
+                    Content="{l:Loc Duplicates_History_ShowMore}"
+                    Command="{Binding ShowMoreCommand}"
+                    IsVisible="{Binding HasMore}"
+                    AutomationProperties.Name="{l:Loc Duplicates_History_ShowMore}" />
+          </StackPanel>
+        </ScrollViewer>
       </Grid>
     </Panel>
   </Grid>

@@ -1,0 +1,59 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Metadata;
+using MediatR;
+
+namespace MediaFileClassifier.UseCases.Duplicates.Resolution;
+
+/// <summary>
+/// Reverts what a metadata merge did on the keeper (E12-S04-T06): the tags it added, the fields it set where the keeper
+/// still holds the merged value, and the favorite it added. Edits made after the merge stay.
+/// </summary>
+internal static class DuplicateMergeRevert
+{
+    /// <summary>
+    /// Reverts the merge and publishes the change. It isn't cancellable: once started, every part is reverted.
+    /// </summary>
+    /// <param name="library">The open library.</param>
+    /// <param name="publisher">Publishes <see cref="ItemsMetadataChanged"/> for the keeper.</param>
+    /// <param name="keeperId">The keeper.</param>
+    /// <param name="record">What the merge changed.</param>
+    /// <param name="now">Current time.</param>
+    /// <returns>What was reverted, or <see langword="null"/> when the keeper doesn't exist any more.</returns>
+    public static async Task<MetadataMergeRevertOutcome?> RevertAsync(
+        IOpenLibrary library,
+        IPublisher publisher,
+        Id<MediaItem> keeperId,
+        MetadataMergeRecord record,
+        DateTimeOffset now)
+    {
+        MetadataMergeRevertOutcome outcome;
+        try
+        {
+            (_, outcome) = await library.Metadata.UpdateAsync(keeperId, keeper => MetadataMergeRevert.Apply(keeper, record, now), CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (KeyNotFoundException)
+        {
+            return null;
+        }
+
+        var change = (outcome.RevertedFields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.RemovedTags.Count > 0 ? ItemMetadataChange.Tags : 0);
+        if (change != 0)
+        {
+            await publisher.Publish(
+                new ItemsMetadataChanged([keeperId], change) { Fields = outcome.RevertedFields.ToHashSet() },
+                CancellationToken.None).ConfigureAwait(false);
+        }
+
+        if (record.FavoriteAdded
+            && (await library.Items.SetFavoriteAsync([keeperId], false, now, CancellationToken.None).ConfigureAwait(false)).Count > 0)
+        {
+            await publisher.Publish(new ItemsMetadataChanged([keeperId], ItemMetadataChange.Favorite, false), CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return outcome;
+    }
+}

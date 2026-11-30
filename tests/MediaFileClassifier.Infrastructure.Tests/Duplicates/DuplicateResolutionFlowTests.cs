@@ -11,9 +11,13 @@ using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
 using MediaFileClassifier.UseCases.Duplicates.Resolution;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
+using MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionHistory;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.UndoDuplicateResolution;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Duplicates;
@@ -291,6 +295,179 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
         Assert.DoesNotContain(missing.Path, call);
     }
 
+    [Fact]
+    public async Task Undo_Resolved_RemovedMembersComeBack_TheMergeIsReverted_AndTheEntryIsUndone()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        await TagAsync([items[1]], "terrier");
+        await SetTitleAsync(items[2], "Beach");
+        await bed.Library.Items.SetFavoriteAsync([items[2].Id], true, DateTimeOffset.UtcNow, Token);
+        var group = await SingleGroupAsync();
+        var resolved = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
+        Assert.Equal(FieldValue.FromText("Beach"), await TitleAsync(items[0]));
+
+        var undo = await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token);
+
+        Assert.Equal(UndoDuplicateResolutionStatus.Undone, undo.Status);
+        Assert.Equal(2, undo.Restored!.Missing + undo.Restored.Imported);
+        var summaries = await bed.Library.Items.GetSummariesByIdsAsync([.. items.Select(item => item.Id)], Token);
+        Assert.DoesNotContain(summaries, summary => summary.Status == MediaItemStatus.Excluded);
+        Assert.False(summaries.Single(summary => summary.Id == items[0].Id).IsFavorite);
+        Assert.DoesNotContain("terrier", await UserTagsAsync(items[0]));
+        Assert.Null(await TitleAsync(items[0]));
+        Assert.True((await bed.Library.DuplicateResolutions.GetAsync(resolved.ResolutionId.Value, Token))!.Resolution.IsUndone);
+    }
+
+    [Fact]
+    public async Task Undo_EditsMadeAfterTheMerge_Stay()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        await SetTitleAsync(items[1], "Beach");
+        await TagAsync([items[1]], "terrier");
+        var group = await SingleGroupAsync();
+        var resolved = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
+        await SetTitleAsync(items[0], "Sunset");
+
+        var undo = await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token);
+
+        Assert.Equal([DescriptiveField.Title], undo.Revert!.KeptFields);
+        Assert.Equal(FieldValue.FromText("Sunset"), await TitleAsync(items[0]));
+        Assert.Single(undo.Revert.RemovedTags);
+    }
+
+    [Fact]
+    public async Task Undo_ResolvedWithoutRemoval_OpensTheGroupAgain()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        var group = await SingleGroupAsync();
+        var resolved = await ResolveAsync(group, items[0], new DuplicateResolutionOptions(RemoveFromLibrary: false));
+
+        var undo = await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token);
+
+        Assert.Equal(UndoDuplicateResolutionStatus.Undone, undo.Status);
+        Assert.Null(undo.Restored);
+        Assert.Equal(DuplicateGroupState.Open, (await bed.Library.Duplicates.GetAsync(group.Id, Token))!.State);
+    }
+
+    [Fact]
+    public async Task Undo_Ignored_MarksTheGroupAsDuplicatesAgain()
+    {
+        await AddCopiesAsync(2, hash: 7);
+        var group = await SingleGroupAsync();
+        var ignored = await bed.Sender.Send(new IgnoreDuplicateGroupCommand(group.Id), Token);
+
+        var undo = await bed.Sender.Send(new UndoDuplicateResolutionCommand(ignored!.Value), Token);
+
+        Assert.Equal(UndoDuplicateResolutionStatus.Undone, undo.Status);
+        Assert.Equal(DuplicateGroupState.Open, (await bed.Library.Duplicates.GetAsync(group.Id, Token))!.State);
+    }
+
+    [Fact]
+    public async Task Undo_TwiceOrUnknown_IsRefusedAndChangesNothing()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        var group = await SingleGroupAsync();
+        var resolved = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
+        await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token);
+        await bed.Sender.Send(new ExcludeItemsCommand([items[1].Id]), Token);
+
+        var again = await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId.Value), Token);
+        var unknown = await bed.Sender.Send(new UndoDuplicateResolutionCommand(Id<DuplicateResolution>.New()), Token);
+
+        Assert.Equal(UndoDuplicateResolutionStatus.AlreadyUndone, again.Status);
+        Assert.Equal(UndoDuplicateResolutionStatus.NotFound, unknown.Status);
+        Assert.Equal(MediaItemStatus.Excluded, (await bed.Library.Items.GetSummariesByIdsAsync([items[1].Id], Token)).Single().Status);
+    }
+
+    [Fact]
+    public async Task Undo_TrashedMember_TurnsMissing_AndTheHistoryKeepsItsPath()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        var group = await SingleGroupAsync();
+        var resolved = await ResolveAsync(group, items[0], new DuplicateResolutionOptions(MoveToTrash: true));
+
+        await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token);
+
+        Assert.Equal(MediaItemStatus.Missing, (await bed.Library.Items.GetSummariesByIdsAsync([items[1].Id], Token)).Single().Status);
+        var history = await bed.Sender.Send(new GetDuplicateResolutionHistoryQuery(), Token);
+        var entry = Assert.Single(history.Entries);
+        Assert.Equal(1, history.TotalCount);
+        Assert.True(entry.Resolution.IsUndone);
+        var trashed = entry.Members.Single(member => member.Action == DuplicateMemberAction.Trashed);
+        Assert.Equal(Assert.Single(trash.Moved), trashed.Path);
+    }
+
+    [Fact]
+    public async Task History_ListsEntriesNewestFirst_InPages()
+    {
+        await AddCopiesAsync(2, hash: 7);
+        await AddCopiesAsync(2, hash: 8, first: 10);
+        var groups = await bed.Library.Duplicates.GetGroupsAsync(null, 0, 10, Token);
+        var first = await bed.Sender.Send(new IgnoreDuplicateGroupCommand(groups[0].Id), Token);
+        var second = await bed.Sender.Send(new IgnoreDuplicateGroupCommand(groups[1].Id), Token);
+
+        var page = await bed.Sender.Send(new GetDuplicateResolutionHistoryQuery(0, 1), Token);
+        var next = await bed.Sender.Send(new GetDuplicateResolutionHistoryQuery(1, 1), Token);
+
+        Assert.Equal(2, page.TotalCount);
+        Assert.Equal(second, Assert.Single(page.Entries).Resolution.Id);
+        Assert.Equal(first, Assert.Single(next.Entries).Resolution.Id);
+    }
+
+    [Fact]
+    public async Task Resolve_GroupChangedElsewhereDuringTheMerge_TheMergeIsReverted_AndTheOthersStay()
+    {
+        var race = new AfterMerge();
+        await bed.DisposeAsync();
+        bed = await ImportTestBed.CreateAsync(configure: services => services
+            .AddSingleton<IFileTrash>(trash)
+            .AddSingleton<IPipelineBehavior<MergeMetadataCommand, MergeMetadataResult>>(race));
+        var items = await AddCopiesAsync(2, hash: 7);
+        await TagAsync([items[1]], "terrier");
+        var group = await SingleGroupAsync();
+        race.Then = () => bed.Sender.Send(new IgnoreDuplicateGroupCommand(group.Id), Token);
+
+        var result = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
+
+        Assert.Equal(ResolveDuplicateGroupStatus.GroupNotOpen, result.Status);
+        Assert.DoesNotContain("terrier", await UserTagsAsync(items[0]));
+        Assert.Equal(DuplicateResolutionKind.Ignored, Assert.Single((await bed.Sender.Send(new GetDuplicateResolutionHistoryQuery(), Token)).Entries).Resolution.Kind);
+        var summaries = await bed.Library.Items.GetSummariesByIdsAsync([.. items.Select(item => item.Id)], Token);
+        Assert.All(summaries, summary => Assert.NotEqual(MediaItemStatus.Excluded, summary.Status));
+    }
+
+    [Fact]
+    public async Task Trash_FileRestoredAtTheSamePath_StaysRemovedAfterAScan_UntilTheResolutionIsUndone()
+    {
+        bed.Copy(Testing.Media.SampleMedia.JpegWithExif, Path.Combine("a", "IMG_1.jpg"));
+        bed.Copy(Testing.Media.SampleMedia.JpegWithExif, Path.Combine("b", "IMG_1.jpg"));
+        await bed.ImportAsync();
+        await bed.WaitUntilIdleAsync();
+        await ReconcileAsync();
+        var group = await SingleGroupAsync();
+        var items = await bed.ItemsAsync();
+        var keeper = items.Single(item => item.Path.Value.StartsWith('a'));
+        var other = items.Single(item => item.Id != keeper.Id);
+        var resolved = await ResolveAsync(group, keeper, new DuplicateResolutionOptions(MoveToTrash: true));
+
+        // The fake trash leaves the file where it was: the same as restoring it from the system trash.
+        await bed.ImportAsync();
+        await bed.WaitUntilIdleAsync();
+        var afterScan = await StatusAsync(other);
+        await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value), Token);
+        await bed.WaitUntilIdleAsync();
+
+        Assert.Equal(MediaItemStatus.Excluded, afterScan);
+        Assert.NotEqual(MediaItemStatus.Excluded, await StatusAsync(other));
+        Assert.NotEqual(MediaItemStatus.Missing, await StatusAsync(other));
+    }
+
+    private async Task<MediaItemStatus> StatusAsync(MediaItem item) =>
+        (await bed.Library.Items.GetSummariesByIdsAsync([item.Id], Token)).Single().Status;
+
+    private async Task<IReadOnlyList<string>> UserTagsAsync(MediaItem item) =>
+        [.. (await bed.Library.Metadata.GetManyAsync([item.Id], Token))[item.Id].Tags.Where(tag => tag.Source == MetadataSource.User).Select(tag => tag.Tag.Value)];
+
     private async Task<IReadOnlyList<MediaItem>> AddCopiesAsync(int count, UInt128 hash, int first = 1)
     {
         var items = Enumerable.Range(first, count).Select(number =>
@@ -328,4 +505,21 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 
     private async Task<IReadOnlyList<Id<MediaItem>>> FoundAsync(string word) =>
         [.. (await bed.Library.Search.FindKeywordMatchesAsync(SearchStoreTests.Search(word), Token)).Matches.Select(match => match.ItemId)];
+
+    // Runs after the merge, before the resolution is logged: a way to change the group in between.
+    private sealed class AfterMerge : IPipelineBehavior<MergeMetadataCommand, MergeMetadataResult>
+    {
+        public Func<Task>? Then { get; set; }
+
+        public async Task<MergeMetadataResult> Handle(MergeMetadataCommand request, RequestHandlerDelegate<MergeMetadataResult> next, CancellationToken cancellationToken)
+        {
+            var result = await next();
+            if (Then is { } then)
+            {
+                await then();
+            }
+
+            return result;
+        }
+    }
 }

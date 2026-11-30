@@ -3620,6 +3620,84 @@
   <data name="Duplicates_Report_Failed" xml:space="preserve">
     <value>Failed: {0}</value>
   </data>
+  <data name="Duplicates_Resolve_Failed" xml:space="preserve">
+    <value>The group couldn't be resolved. The log has the details.</value>
+  </data>
+  <data name="Duplicates_View_Label" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Duplicates_View_OpenGroups" xml:space="preserve">
+    <value>Open groups</value>
+  </data>
+  <data name="Duplicates_View_History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="Duplicates_History_Label" xml:space="preserve">
+    <value>Resolution history</value>
+  </data>
+  <data name="Duplicates_History_Note" xml:space="preserve">
+    <value>Undo brings the removed files back into the library and reverts the merge; edits made after it stay. Files moved to the trash come back once you restore them from the system trash. A file restored only from the system trash stays out of the library until you undo here too.</value>
+  </data>
+  <data name="Duplicates_History_Empty" xml:space="preserve">
+    <value>No group has been resolved or marked as not duplicates yet.</value>
+  </data>
+  <data name="Duplicates_History_ShowMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="Duplicates_History_Resolved" xml:space="preserve">
+    <value>Resolved · {0} · {1} files</value>
+  </data>
+  <data name="Duplicates_History_Ignored" xml:space="preserve">
+    <value>Not duplicates · {0} · {1} files</value>
+  </data>
+  <data name="Duplicates_History_UndoneAt" xml:space="preserve">
+    <value>Undone {0}</value>
+  </data>
+  <data name="Duplicates_History_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Duplicates_History_MarkAgain" xml:space="preserve">
+    <value>Mark as duplicates again</value>
+  </data>
+  <data name="Duplicates_History_Trashed" xml:space="preserve">
+    <value>Files moved to the trash ({0})</value>
+  </data>
+  <data name="Duplicates_History_Undone" xml:space="preserve">
+    <value>Undone: the removed files are back in the library.</value>
+  </data>
+  <data name="Duplicates_History_UndoneKept" xml:space="preserve">
+    <value>Undone. {0} fields you edited after the merge were left as they are.</value>
+  </data>
+  <data name="Duplicates_History_MarkedAgain" xml:space="preserve">
+    <value>The group is suggested as duplicates again.</value>
+  </data>
+  <data name="Duplicates_History_UndoFailed" xml:space="preserve">
+    <value>It couldn't be undone. The log has the details.</value>
+  </data>
+  <data name="Duplicates_History_Action_Kept" xml:space="preserve">
+    <value>Kept</value>
+  </data>
+  <data name="Duplicates_History_Action_Removed" xml:space="preserve">
+    <value>Removed from the library</value>
+  </data>
+  <data name="Duplicates_History_Action_Trashed" xml:space="preserve">
+    <value>Removed from the library and moved to the trash</value>
+  </data>
+  <data name="Duplicates_History_Action_TrashSkipped" xml:space="preserve">
+    <value>Removed from the library. {0}</value>
+  </data>
+  <data name="Duplicates_History_Action_TrashFailed" xml:space="preserve">
+    <value>Removed from the library. Moving it to the trash failed: {0}</value>
+  </data>
+  <data name="Duplicates_History_Action_TrashRequested" xml:space="preserve">
+    <value>Removed from the library and handed to the trash; the app stopped before the answer</value>
+  </data>
+  <data name="Duplicates_History_Action_Ignored" xml:space="preserve">
+    <value>Not duplicates</value>
+  </data>
+  <data name="Duplicates_History_Action_Retained" xml:space="preserve">
+    <value>Left in the library</value>
+  </data>
   <data name="Duplicates_FiltersLabel" xml:space="preserve">
     <value>Group types</value>
   </data>

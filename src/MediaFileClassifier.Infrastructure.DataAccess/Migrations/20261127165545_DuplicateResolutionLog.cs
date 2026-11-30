@@ -5,7 +5,7 @@
 namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 {
     /// <summary>
-    /// Library schema 21: the duplicate resolution log (E12-S04, MFC-144). Adds <c>duplicate_resolution</c> (one entry per
+    /// Library schema 22: the duplicate resolution log (E12-S04, MFC-144). Adds <c>duplicate_resolution</c> (one entry per
     /// resolved or ignored group: keeper, options, time, undo time and what the metadata merge changed, as JSON) and
     /// <c>duplicate_resolution_member</c> (each member's action and the path its file had). The group and items are plain
     /// columns, since the log outlives them.

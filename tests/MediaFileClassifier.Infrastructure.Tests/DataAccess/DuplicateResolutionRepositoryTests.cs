@@ -9,7 +9,7 @@ using MediaFileClassifier.UseCases.Duplicates;
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
 /// <summary>
-/// Tests for <see cref="DuplicateResolutionRepository"/> and library schema 21 against a real library database (E12-S04).
+/// Tests for <see cref="DuplicateResolutionRepository"/> and library schema 22 against a real library database (E12-S04).
 /// </summary>
 public sealed class DuplicateResolutionRepositoryTests : IAsyncLifetime
 {

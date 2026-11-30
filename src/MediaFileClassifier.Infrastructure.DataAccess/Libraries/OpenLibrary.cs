@@ -49,8 +49,10 @@ internal sealed class OpenLibrary : IOpenLibrary
         Keyframes = new KeyframeRepository(connections, writer);
         AnalyzerStates = new AnalyzerStateRepository(connections, writer);
         Activity = new ActivityRepository(connections, writer);
-        Duplicates = new DuplicateGroupRepository(connections, writer, loggerFactory.CreateLogger<DuplicateGroupRepository>());
-        DuplicateResolutions = new DuplicateResolutionRepository(connections, writer, (DuplicateGroupRepository)Duplicates, loggerFactory.CreateLogger<DuplicateResolutionRepository>());
+        var duplicates = new DuplicateGroupRepository(connections, writer, loggerFactory.CreateLogger<DuplicateGroupRepository>());
+        Duplicates = duplicates;
+        VisualDuplicates = new VisualDuplicateRepository(connections, writer, duplicates);
+        DuplicateResolutions = new DuplicateResolutionRepository(connections, writer, duplicates, loggerFactory.CreateLogger<DuplicateResolutionRepository>());
         Embeddings = new EmbeddingRepository(connections, writer);
         Search = new SearchStore(connections, writer);
         Maintenance = new LibraryMaintenance(connections, writer);
@@ -91,6 +93,8 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IDuplicateResolutionRepository DuplicateResolutions { get; }
+
+    public IVisualDuplicateRepository VisualDuplicates { get; }
 
     /// <inheritdoc />
     public IEmbeddingRepository Embeddings { get; }

@@ -496,6 +496,7 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
         var startedAt = clock.GetUtcNow();
         ModelIdentity identity;
         string text;
+        double? confidence;
         var gate = new DetectorGate(context.Settings?.PreFilterWithDetector == true && provider is not ITextDetector
             ? registry.Providers.OfType<ITextDetector>().FirstOrDefault()
             : null);
@@ -508,6 +509,7 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
             }
 
             var texts = new List<string?>(frames.Frames.Count);
+            var regions = new List<OcrRegion>();
             identity = provider.Model;
             foreach (var frame in frames.Frames)
             {
@@ -520,7 +522,10 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
 
                 identity = output.Model;
                 texts.Add(output.Value.HasText ? output.Value.Text : null);
+                regions.AddRange(output.Value.Regions);
             }
+
+            confidence = OcrRegion.Combine(regions);
 
             text = string.Join('\n', KeyframeAggregation.MergeTextLines(texts));
             breaker?.RecordSuccess(provider.Id);
@@ -531,6 +536,7 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
             var output = await RecognizeAsync(provider, still.ToAiImage(context.ImageName), gate, cancellationToken).ConfigureAwait(false);
             identity = output?.Model ?? provider.Model;
             text = output is { Value.HasText: true } ? output.Value.Text : string.Empty;
+            confidence = output?.Value.Confidence;
             breaker?.RecordSuccess(provider.Id);
         }
 
@@ -539,10 +545,13 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
         var run = AnalysisRun.Start(context.Item.Id, Key, model, null, startedAt);
         run.Complete(now);
 
+        // Only a provider that declares confidence for the field has it stored (E08-S05-T01); otherwise none.
+        var reported = provider.ConfidenceFields.Contains(DescriptiveField.OcrText) ? confidence : null;
+
         // A run without text is still applied: it replaces the text of an earlier run.
         List<AiFieldValue> values = string.IsNullOrWhiteSpace(text)
             ? []
-            : [AiFieldValue.For(run, DescriptiveField.OcrText, FieldValue.FromText(text), null, now)];
+            : [AiFieldValue.For(run, DescriptiveField.OcrText, FieldValue.FromText(text), reported, now)];
         var state = AnalyzerState.Done(context.Item.Id, Key, run.Id, now);
         await context.Library.AnalyzerStates.ApplyRunAsync(run, values, [], context.Library.Library.Settings.RetainedPreviousRuns, state, cancellationToken)
             .ConfigureAwait(false);

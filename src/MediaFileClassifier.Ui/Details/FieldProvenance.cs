@@ -47,7 +47,7 @@ internal sealed class ProvenanceText(Localizer localizer)
     /// <summary>
     /// Gets or sets the confidence below which a value is low, from 0 to 1 (E08-S05-T02).
     /// </summary>
-    public double ConfidenceThreshold { get; set; } = 0.5;
+    public double ConfidenceThreshold { get; set; } = MediaFileClassifier.Domain.Libraries.LibrarySettings.DefaultConfidenceThreshold;
 
     /// <summary>
     /// Gets the confidence level of a field's effective value. Only an AI value has one.
@@ -66,7 +66,7 @@ internal sealed class ProvenanceText(Localizer localizer)
     public string ConfidenceTip(double confidence, Id<ModelRegistration>? modelId)
     {
         var level = localizer.Get("Confidence_Level_" + ConfidenceLevels.Of(confidence, ConfidenceThreshold)).ToLower(System.Globalization.CultureInfo.CurrentCulture);
-        var percent = Math.Round(confidence * 100);
+        var percent = Math.Round(confidence * 100, MidpointRounding.AwayFromZero);
         return Model(modelId) is { } model
             ? localizer.Format("Confidence_Tip", level, percent, model)
             : localizer.Format("Confidence_TipNoModel", level, percent);

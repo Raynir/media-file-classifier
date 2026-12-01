@@ -2,9 +2,11 @@ using System.Diagnostics.CodeAnalysis;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
+using MediaFileClassifier.Infrastructure.DataAccess.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Search;
 using Microsoft.Extensions.Logging;
 
@@ -47,11 +49,12 @@ internal sealed class OpenLibrary : IOpenLibrary
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);
-        AnalyzerStates = new AnalyzerStateRepository(connections, writer);
+        AnalyzerStates = new AnalyzerStateRepository(connections, writer, timeProvider);
         Activity = new ActivityRepository(connections, writer);
         var duplicates = new DuplicateGroupRepository(connections, writer, loggerFactory.CreateLogger<DuplicateGroupRepository>());
         Duplicates = duplicates;
         VisualDuplicates = new VisualDuplicateRepository(connections, writer, duplicates);
+        ReviewQueue = new ReviewQueue(connections);
         DuplicateResolutions = new DuplicateResolutionRepository(connections, writer, duplicates, loggerFactory.CreateLogger<DuplicateResolutionRepository>());
         Embeddings = new EmbeddingRepository(connections, writer);
         Search = new SearchStore(connections, writer);
@@ -95,6 +98,9 @@ internal sealed class OpenLibrary : IOpenLibrary
     public IDuplicateResolutionRepository DuplicateResolutions { get; }
 
     public IVisualDuplicateRepository VisualDuplicates { get; }
+
+    /// <inheritdoc />
+    public IReviewQueue ReviewQueue { get; }
 
     /// <inheritdoc />
     public IEmbeddingRepository Embeddings { get; }

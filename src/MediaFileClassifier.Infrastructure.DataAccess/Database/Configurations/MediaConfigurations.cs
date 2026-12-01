@@ -30,6 +30,7 @@ internal sealed class MediaItemConfiguration : IEntityTypeConfiguration<MediaIte
         builder.Property(item => item.StatusChangedAt);
         builder.Property(item => item.ReviewStatus);
         builder.Property(item => item.ReviewStatusChangedAt);
+        builder.Property(item => item.ReviewOutcome);
         builder.Property(item => item.IsFavorite);
         builder.Property(item => item.FavoriteChangedAt);
         builder.ComplexProperty(item => item.Hashes, hashes =>
@@ -48,6 +49,9 @@ internal sealed class MediaItemConfiguration : IEntityTypeConfiguration<MediaIte
         // Removing a folder's items is an explicit step (E02), never a side effect.
         builder.HasOne<IndexedFolder>().WithMany().HasForeignKey(item => item.FolderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(item => new { item.FolderId, item.Path }).IsUnique();
+
+        // The review queue (E08-S01-T02): unreviewed indexed items in import order, read from either end.
+        builder.HasIndex(item => new { item.ReviewStatus, item.Status, item.ImportedAt, item.Id }).HasDatabaseName("ix_media_item_review_queue");
     }
 }
 

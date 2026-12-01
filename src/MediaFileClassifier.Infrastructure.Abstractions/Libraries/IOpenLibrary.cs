@@ -86,6 +86,11 @@ public interface IOpenLibrary : IAsyncDisposable
     IVisualDuplicateRepository VisualDuplicates { get; }
 
     /// <summary>
+    /// Gets the review queue and progress (E08-S01).
+    /// </summary>
+    Review.IReviewQueue ReviewQueue { get; }
+
+    /// <summary>
     /// Gets the integrity check, backup and optimization services.
     /// </summary>
     ILibraryMaintenance Maintenance { get; }

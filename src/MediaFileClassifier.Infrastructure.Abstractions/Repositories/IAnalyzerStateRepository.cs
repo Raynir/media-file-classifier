@@ -49,7 +49,9 @@ public interface IAnalyzerStateRepository
 
     /// <summary>
     /// Applies an analyzer's completed run to the item's metadata (<see cref="ItemMetadata.ApplyRun"/>) and writes the
-    /// analyzer's state, in one write, so the result and its state are stored together or not at all.
+    /// analyzer's state, in one write, so the result and its state are stored together or not at all. When the run
+    /// changes the item's effective values, a reviewed item goes back to Unreviewed in the same write (D021,
+    /// E08-S01-T03), with the later of the run's completion and now as the change time.
     /// </summary>
     /// <param name="run">The completed run.</param>
     /// <param name="values">Field values the run produced.</param>

@@ -51,8 +51,7 @@ jobs:
         if: failure()
         with:
           name: test-results
-          path: |
-            TestResults/
+          path: TestResults/
           retention-days: 5
 
   # Shared projects must stay cross-platform for the Android app (D028), so build them on Linux.
@@ -78,7 +77,7 @@ jobs:
       - name: Build everything except the platform heads
         shell: bash
         run: |
-          for project in $(find src tests -name '*.csproj' ! -name 'MediaFileClassifier.Desktop.csproj' ! -name 'MediaFileClassifier.App.Android.csproj' | sort); do
+          for project in $(find src tests -name '*.csproj' ! -name 'MediaFileClassifier.Desktop.csproj' ! -name 'MediaFileClassifier.Desktop.Tests.csproj' ! -name 'MediaFileClassifier.App.Android.csproj' | sort); do
             dotnet build "$project" --configuration Release
           done
 

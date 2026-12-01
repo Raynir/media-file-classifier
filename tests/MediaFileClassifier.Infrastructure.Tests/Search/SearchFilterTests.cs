@@ -169,11 +169,12 @@ public sealed class SearchFilterTests(SearchFilterTests.Library library) : IClas
             photo.ChangeStatus(MediaItemStatus.Pending, Start);
             photo.ChangeStatus(MediaItemStatus.Indexed, Start);
             photo.SetFavorite(true, Start);
-            photo.MarkReviewed(ReviewOutcome.Accepted, Start);
             await Bed.Library.Library.Items.UpdateAsync(photo, Metadata(photo, 4000, 3000, new DateTime(2020, 6, 1, 12, 0, 0), null), Token);
 
-            // The metadata write keeps the user's marks as stored (MFC-1053), so they're stored on their own.
+            // The metadata write keeps the user's marks as stored (MFC-1053), so they're stored on their own; review
+            // state only through SetReviewAsync (E08-S01).
             await Bed.Library.Library.Items.UpdateAsync(photo, Token);
+            await Bed.Library.Library.Items.SetReviewAsync([photo.Id], ReviewOutcome.Accepted, Start, Token);
             await Bed.Library.Library.Metadata.AddTagAsync([photo.Id], TagName.From("trip"), Token);
             await Bed.Library.Library.Metadata.AddTagAsync([photo.Id], TagName.From("beach"), Token);
 

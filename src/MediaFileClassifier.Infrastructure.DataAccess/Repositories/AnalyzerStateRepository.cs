@@ -118,6 +118,11 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                if (application.EffectiveValuesChanged)
+                {
+                    await ReturnToReviewAsync(db, run, token).ConfigureAwait(false);
+                }
+
                 return application;
             },
             cancellationToken);
@@ -158,6 +163,23 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             .Where(itemId => !db.Embeddings.Any(embedding => embedding.ItemId == itemId && currentModels.Contains(embedding.ModelId)))
             .Where(itemId => db.MediaItems.Any(item => item.Id == itemId && item.Status != MediaItemStatus.Missing))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    // E08-S01-T03 (D021): a run that changed the effective values puts a reviewed item back in the review queue. It's
+    // the same transaction as the run, and only the review columns are written, so a favourite or file change made
+    // meanwhile is kept. The run's completion is the change time; an item that is already unreviewed keeps its time
+    // (D079), like MediaItem.MarkUnreviewed.
+    private static Task ReturnToReviewAsync(LibraryDbContext db, AnalysisRun run, CancellationToken cancellationToken)
+    {
+        var changedAt = run.CompletedAt ?? throw new InvalidOperationException($"Run {run.Id} isn't completed.");
+        return db.MediaItems
+            .Where(item => item.Id == run.ItemId && item.ReviewStatus == ReviewStatus.Reviewed)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(item => item.ReviewStatus, ReviewStatus.Unreviewed)
+                    .SetProperty(item => item.ReviewOutcome, (ReviewOutcome?)null)
+                    .SetProperty(item => item.ReviewStatusChangedAt, changedAt),
+                cancellationToken);
+    }
 
     private static async Task EnsureItemAsync(LibraryDbContext db, Id<MediaItem> itemId, CancellationToken cancellationToken)
     {

@@ -21,3 +21,9 @@ How review state, the review queue and re-analysis fit together. Decisions: D020
 - **Progress:** `GetProgressAsync(scope)` returns `Reviewed` (indexed and reviewed) and `Pending` (queued); `Total` is their sum.
 - **Index:** `ix_media_item_review_queue` on (`review_status`, `status`, `imported_at`, `id`).
 - **Speed** (`ReviewQueueBenchmarkTests`, 100,000 items, 50,000 queued, desktop dev machine): the next item takes 0.2–0.9 ms in every scope; progress for the whole library takes about 70 ms.
+
+## Re-analysis sends items back (E08-S01-T03)
+
+- `IAnalyzerStateRepository.ApplyRunAsync` is where every new run becomes active (E06-S07-T03). When `ItemMetadata.ApplyRun` reports `EffectiveValuesChanged`, a reviewed item goes back to Unreviewed with no outcome, in the same transaction as the run.
+- Only the review columns are written (`ExecuteUpdate`), so a concurrent favourite or file change is kept. The change time is the run's completion. An item that is already unreviewed keeps its time (D079).
+- A run that changes nothing effective (same values, or only user-owned fields, which become suggestions, D020) keeps the review. The first run of a reviewed item counts as a change.

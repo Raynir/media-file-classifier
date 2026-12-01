@@ -118,6 +118,53 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReAnalysis_WithChangedOutput_PutsAReviewedItemBackInTheQueue()
+    {
+        var item = await AddAsync(1, withRun: true, review: ReviewOutcome.Rejected);
+        item.SetFavorite(true, bed.Clock.Tick());
+        await bed.Library.Items.UpdateAsync(item, Token);
+        Assert.Null(await Queue.GetNextAsync(ReviewQueueScope.Library, cancellationToken: Token));
+
+        await ApplyRunAsync(item.Id, "Dog on a beach", ["dog"]);
+
+        var stored = await bed.Library.Items.GetAsync(item.Id, Token);
+        Assert.NotNull(stored);
+        Assert.Equal(ReviewStatus.Unreviewed, stored.ReviewStatus);
+        Assert.Null(stored.ReviewOutcome);
+        Assert.Equal(bed.Clock.GetUtcNow(), stored.ReviewStatusChangedAt);
+        Assert.True(stored.IsFavorite);
+        Assert.Equal(item.Id, (await Queue.GetNextAsync(ReviewQueueScope.Library, cancellationToken: Token))?.ItemId);
+    }
+
+    [Fact]
+    public async Task ReAnalysis_WithTheSameOutput_KeepsTheReview()
+    {
+        var item = await AddAsync(1, withRun: true, review: ReviewOutcome.Accepted);
+
+        await ApplyRunAsync(item.Id, "Dog", ["dog"]);
+
+        var stored = await bed.Library.Items.GetAsync(item.Id, Token);
+        Assert.NotNull(stored);
+        Assert.Equal(ReviewStatus.Reviewed, stored.ReviewStatus);
+        Assert.Equal(ReviewOutcome.Accepted, stored.ReviewOutcome);
+        Assert.Equal(item.ReviewStatusChangedAt, stored.ReviewStatusChangedAt);
+        Assert.Null(await Queue.GetNextAsync(ReviewQueueScope.Library, cancellationToken: Token));
+    }
+
+    [Fact]
+    public async Task ReAnalysis_OfAnUnreviewedItem_KeepsItsChangeTime()
+    {
+        var item = await AddAsync(1, withRun: true);
+
+        await ApplyRunAsync(item.Id, "Cat", ["cat"]);
+
+        var stored = await bed.Library.Items.GetAsync(item.Id, Token);
+        Assert.NotNull(stored);
+        Assert.Equal(ReviewStatus.Unreviewed, stored.ReviewStatus);
+        Assert.Null(stored.ReviewStatusChangedAt);
+    }
+
+    [Fact]
     public async Task WithSuggestionsScope_KeepsItemsWithAPendingSuggestion()
     {
         var suggested = await AddAsync(1, withRun: true);
@@ -155,15 +202,17 @@ public sealed class ReviewQueueTests : IAsyncLifetime
             item.ChangeStatus(MediaItemStatus.Indexed, at);
         }
 
-        if (review is { } outcome)
-        {
-            item.MarkReviewed(outcome, at);
-        }
-
         await bed.Library.Items.AddAsync(item, Token);
         if (withRun)
         {
             await ApplyRunAsync(item.Id, "Dog", ["dog"]);
+        }
+
+        // Reviewed after the run: the first run changes the effective values, so it would send the item back.
+        if (review is { } outcome)
+        {
+            item.MarkReviewed(outcome, at);
+            await bed.Library.Items.UpdateAsync(item, Token);
         }
 
         return item;

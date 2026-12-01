@@ -172,16 +172,25 @@ public sealed class FolderPollerTests
         await bed.AddFolderAsync(@"E:\First", MonitoringMode.Poll);
         await bed.AddFolderAsync(@"E:\Second", MonitoringMode.Poll);
         await bed.StartAsync();
-        bed.Sender.OnPoll = () => bed.Pause.Pause();
+        var pausedOnce = 0;
+        bed.Sender.OnPoll = () =>
+        {
+            if (Interlocked.Exchange(ref pausedOnce, 1) == 0)
+            {
+                bed.Pause.Pause();
+            }
+        };
 
         bed.Clock.Advance(Interval);
-        await WaitForAsync(() => bed.Sender.Polls.Any());
+
+        // Wait for the pause itself, not for the queued poll: the sender queues the poll before it runs OnPoll, and a
+        // Resume that comes before that Pause would leave the round waiting forever (MFC-1083).
+        await WaitForAsync(() => bed.Pause.IsPaused);
         Assert.False(bed.Poller.WaitForPollsAsync().IsCompleted);
         Assert.Single(bed.Sender.Polls);
 
-        bed.Sender.OnPoll = null;
         bed.Pause.Resume();
-        await bed.Poller.WaitForPollsAsync();
+        await bed.Poller.WaitForPollsAsync().WaitAsync(TimeSpan.FromSeconds(30), Token);
         Assert.Equal(2, bed.Sender.Polls.Count());
     }
 
@@ -307,7 +316,9 @@ public sealed class FolderPollerTests
         public async Task AdvanceAsync(TimeSpan time)
         {
             Clock.Advance(time);
-            await Poller.WaitForPollsAsync();
+
+            // Bounded, so a round that never ends fails the test instead of hanging the run (MFC-1083).
+            await Poller.WaitForPollsAsync().WaitAsync(TimeSpan.FromSeconds(30), Token);
         }
 
         public void Dispose() => Poller.Dispose();

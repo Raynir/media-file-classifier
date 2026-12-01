@@ -60,6 +60,31 @@ public sealed partial class TagChipViewModel : ViewModelBase
     public double? Confidence { get; }
 
     /// <summary>
+    /// Gets the confidence level of an AI tag (E08-S05-T02); <see cref="Details.ConfidenceLevel.None"/> when it has no score.
+    /// </summary>
+    public ConfidenceLevel ConfidenceLevel { get; init; }
+
+    /// <summary>
+    /// Gets the tooltip and accessible text of the confidence dot.
+    /// </summary>
+    public string ConfidenceTip { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether the chip shows a confidence dot: an AI tag with a score.
+    /// </summary>
+    public bool ShowsConfidence => ConfidenceLevel != ConfidenceLevel.None && Source == MetadataSource.AI;
+
+    /// <summary>
+    /// Gets a value indicating whether the chip is tinted as low confidence (DNEW-16).
+    /// </summary>
+    public bool IsLowConfidence => ShowsConfidence && ConfidenceLevel == ConfidenceLevel.Low;
+
+    /// <summary>
+    /// Gets the accessible name of the chip: the tag, with the confidence when it shows.
+    /// </summary>
+    public string AccessibleName => ShowsConfidence ? $"{Text}, {ConfidenceTip}" : Text;
+
+    /// <summary>
     /// Gets the tag's new AI suggestion: <see cref="TagSuggestionKind.Added"/> on an AI tag the user doesn't have,
     /// <see cref="TagSuggestionKind.Removed"/> on an accepted tag the AI no longer gives; or <see langword="null"/>.
     /// </summary>

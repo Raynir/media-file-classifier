@@ -135,6 +135,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `select <file name>` | Selects the item with that file name, as a click does. |
 | `command <id>` | Runs an app command by ID, e.g. `view.details-expanded`, `view.theme-dark`, `item.open` (see `CommandRegistry` and the `*Commands` classes). Fails if it's disabled. |
 | `focus <control>` | Focuses a control by `x:Name` or type name, e.g. `focus SearchBox`. |
+| `scroll-to <control>` | Scrolls the control with that `x:Name` or type name into view in its scroll viewer, e.g. `scroll-to TagInput` for a panel longer than the window. |
 | `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. |
 | `type <text>` | Types text into the focused control. |
 | `wait <duration>` | Waits, e.g. `wait 500ms`, `wait 2s`. |
@@ -144,6 +145,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `nav <key>` | Picks a navigation entry by its key, as a click does, e.g. `nav duplicates` or `nav favorites` (E12-S05-T03). Fails for an unknown key. |
 | `seed-visual-duplicates` | Gives the first two images perceptual hashes two bits apart and checks them, so the library has a visual near-duplicate group (E12-S02) for the Duplicates view. |
 | `seed-keyframes <file name>` | Samples the item's video or animation and stores its keyframes and their pictures, as the analysis does (keyframes otherwise need the AI model). The item's details must be reloaded to show them: select another item, then this one. |
+| `seed-confidence <file name>` | Stores one AI run for the item with confidence scores (a low title, a high summary, an unscored description, tags that are low, high, medium and unscored), as a scoring provider would; no describer reports scores yet. Reload the details (select another item, then this one) to show them (E08-S05). |
 | `choose-keyframe <n>` | Chooses the n-th keyframe in the preview's strip (from 1), as a click does. |
 | `setting <key> <value>` | Sets a registered setting through the settings store, e.g. `setting appearance.showFileNames false`; the value is JSON (`true`, `3`) or plain text for a choice or text setting. Fails for an unknown key or an invalid value. |
 | `start <id>` | Runs an app command without waiting for it, for a command that opens a modal dialog, e.g. `start item.remove`. |

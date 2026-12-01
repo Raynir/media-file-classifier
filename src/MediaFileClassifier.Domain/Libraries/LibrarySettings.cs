@@ -21,6 +21,12 @@ public sealed record LibrarySettings
     /// </summary>
     public const double DefaultEmbeddingSwitchThreshold = 0.95;
 
+    /// <summary>
+    /// The default <see cref="ConfidenceThreshold"/>: AI values below 50% confidence are highlighted.
+    /// </summary>
+    public const double DefaultConfidenceThreshold = 0.5;
+
+    private readonly double confidenceThreshold = DefaultConfidenceThreshold;
     private readonly AnalysisProfile analysisProfile = AnalysisProfile.Default;
     private readonly double embeddingSwitchThreshold = DefaultEmbeddingSwitchThreshold;
     private readonly string lastFilters = string.Empty;
@@ -119,6 +125,24 @@ public sealed record LibrarySettings
     /// turned off.
     /// </summary>
     public bool MonitoringEnabled { get; init; } = true;
+
+    /// <summary>
+    /// Gets the confidence below which an AI value is highlighted as low (E08-S05-T02, DNEW-16), from 0 to 1. It's stored
+    /// only when it isn't <see cref="DefaultConfidenceThreshold"/>.
+    /// </summary>
+    public double ConfidenceThreshold
+    {
+        get => confidenceThreshold;
+        init
+        {
+            if (!(value >= 0 && value <= 1))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The threshold must be from 0 to 1.");
+            }
+
+            confidenceThreshold = value;
+        }
+    }
 
     /// <summary>
     /// Gets whether all processing was paused when the library was last used (E05-S05-T03). It's restored when the

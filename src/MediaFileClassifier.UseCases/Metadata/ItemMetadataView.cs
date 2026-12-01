@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 
@@ -26,6 +27,11 @@ public sealed record ItemMetadataView(
     /// tooltips (E07-S11). A model that isn't listed has no name to show.
     /// </summary>
     public IReadOnlyDictionary<Id<ModelRegistration>, string> ModelNames { get; init; } = new Dictionary<Id<ModelRegistration>, string>();
+
+    /// <summary>
+    /// Gets the confidence below which an AI value is highlighted as low, from 0 to 1 (E08-S05-T02).
+    /// </summary>
+    public double ConfidenceThreshold { get; init; } = LibrarySettings.DefaultConfidenceThreshold;
 
     /// <summary>
     /// Gets one field's layers.

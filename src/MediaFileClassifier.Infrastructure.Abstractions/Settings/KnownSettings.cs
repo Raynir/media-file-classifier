@@ -72,6 +72,17 @@ public static class KnownSettings
     };
 
     /// <summary>
+    /// The percentage below which an AI value's confidence is highlighted as low (E08-S05-T02). Mirrors
+    /// <c>LibrarySettings.ConfidenceThreshold</c>, which holds it as a share from 0 to 1.
+    /// </summary>
+    public static readonly IntegerSetting ConfidenceThreshold = new(
+        "review.confidenceThreshold", SettingScope.Library, SettingCategories.Library, "Setting_ConfidenceThreshold", defaultValue: 50, minimum: 0, maximum: 100)
+    {
+        HelpKey = "Setting_ConfidenceThreshold_Help",
+        Order = 400,
+    };
+
+    /// <summary>
     /// The filters in force when the library was last used, as the search's filter-state JSON (D314). Mirrors
     /// <c>LibrarySettings.LastFilters</c>. It isn't registered, so the settings window doesn't list it.
     /// </summary>

@@ -763,6 +763,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("path");
 
+                    b.Property<int?>("ReviewOutcome")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("review_outcome");
+
                     b.Property<int>("ReviewStatus")
                         .HasColumnType("INTEGER")
                         .HasColumnName("review_status");
@@ -824,6 +828,9 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 
                     b.HasIndex("FolderId", "Path")
                         .IsUnique();
+
+                    b.HasIndex("ReviewStatus", "Status", "ImportedAt", "Id")
+                        .HasDatabaseName("ix_media_item_review_queue");
 
                     b.ToTable("media_item");
                 });

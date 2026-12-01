@@ -8,7 +8,8 @@ namespace MediaFileClassifier.Domain.Media;
 /// the root folder moving, and the same model works for Android folders.
 /// </summary>
 /// <remarks>
-/// Invariants: the size isn't negative, and status changes follow <see cref="MediaItemStatusTransitions"/>.
+/// Invariants: the size isn't negative, status changes follow <see cref="MediaItemStatusTransitions"/>, and a
+/// <see cref="ReviewStatus.Reviewed"/> item has a <see cref="ReviewOutcome"/> while an unreviewed one has none.
 /// Technical metadata, descriptive metadata, tags, analysis runs and embeddings reference the item by ID.
 /// </remarks>
 public sealed class MediaItem
@@ -29,9 +30,11 @@ public sealed class MediaItem
     /// <param name="statusReason">Error message or other reason for the status, if any.</param>
     /// <param name="statusChangedAt">When the status last changed.</param>
     /// <param name="reviewStatus">Whether the user reviewed the AI results (D021).</param>
-    /// <param name="reviewStatusChangedAt">When the review status last changed, or null if it never did.</param>
+    /// <param name="reviewStatusChangedAt">When the review status or outcome last changed, or null if it never did.</param>
     /// <param name="isFavorite">Whether the user marked the item as a favorite.</param>
     /// <param name="favoriteChangedAt">When the favorite mark last changed, or null if it never did.</param>
+    /// <param name="reviewOutcome">How the review ended: required when reviewed, null when unreviewed.</param>
+    /// <exception cref="ArgumentException">The review outcome doesn't match the review status.</exception>
     public MediaItem(
         Id<MediaItem> id,
         Id<IndexedFolder> folderId,
@@ -48,11 +51,16 @@ public sealed class MediaItem
         ReviewStatus reviewStatus,
         DateTimeOffset? reviewStatusChangedAt,
         bool isFavorite,
-        DateTimeOffset? favoriteChangedAt)
+        DateTimeOffset? favoriteChangedAt,
+        ReviewOutcome? reviewOutcome = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentOutOfRangeException.ThrowIfNegative(sizeBytes);
         ArgumentNullException.ThrowIfNull(hashes);
+        if ((reviewStatus == ReviewStatus.Reviewed) != reviewOutcome.HasValue)
+        {
+            throw new ArgumentException("A reviewed item needs a review outcome, and an unreviewed one has none.", nameof(reviewOutcome));
+        }
 
         Id = id;
         FolderId = folderId;
@@ -68,6 +76,7 @@ public sealed class MediaItem
         StatusChangedAt = statusChangedAt;
         ReviewStatus = reviewStatus;
         ReviewStatusChangedAt = reviewStatusChangedAt;
+        ReviewOutcome = reviewOutcome;
         IsFavorite = isFavorite;
         FavoriteChangedAt = favoriteChangedAt;
     }
@@ -125,10 +134,17 @@ public sealed class MediaItem
     public ReviewStatus ReviewStatus { get; private set; }
 
     /// <summary>
-    /// Gets when the review status last changed, or null if it never changed since the item was found. A
-    /// library package merge keeps the newer change (D076); null counts as older than any time.
+    /// Gets when the review status or outcome last changed, or null if it never changed since the item was found. For a
+    /// reviewed item this is the review date (E08-S01). A library package merge keeps the newer change (D076); null
+    /// counts as older than any time.
     /// </summary>
     public DateTimeOffset? ReviewStatusChangedAt { get; private set; }
+
+    /// <summary>
+    /// Gets how the review ended while the item is <see cref="ReviewStatus.Reviewed"/>; <c>null</c> while it's
+    /// unreviewed (E08-S01).
+    /// </summary>
+    public ReviewOutcome? ReviewOutcome { get; private set; }
 
     public bool IsFavorite { get; private set; }
 
@@ -275,16 +291,28 @@ public sealed class MediaItem
     }
 
     /// <summary>
-    /// Records that the user reviewed the AI results (D021).
+    /// Records that the user reviewed the AI results (D021), from either state. Reviewing a reviewed item again with
+    /// another outcome replaces the outcome and the review date; the same outcome keeps the date (D079).
     /// </summary>
+    /// <param name="outcome">How the review ended.</param>
     /// <param name="now">Current time.</param>
-    public void MarkReviewed(DateTimeOffset now) => SetReviewStatus(ReviewStatus.Reviewed, now);
+    /// <exception cref="ArgumentOutOfRangeException">The outcome isn't defined.</exception>
+    public void MarkReviewed(ReviewOutcome outcome, DateTimeOffset now)
+    {
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown review outcome.");
+        }
+
+        SetReview(ReviewStatus.Reviewed, outcome, now);
+    }
 
     /// <summary>
-    /// Sends the item back to review, e.g. when a new analysis run changed its effective values (D021).
+    /// Sends the item back to the review queue, e.g. when a new analysis run changed its effective values (D021). The
+    /// outcome is cleared. An unreviewed item keeps its change time (D079).
     /// </summary>
     /// <param name="now">Current time.</param>
-    public void MarkUnreviewed(DateTimeOffset now) => SetReviewStatus(ReviewStatus.Unreviewed, now);
+    public void MarkUnreviewed(DateTimeOffset now) => SetReview(ReviewStatus.Unreviewed, null, now);
 
     /// <summary>
     /// Marks or unmarks the item as a favorite. The change time stays the same when the value does.
@@ -301,13 +329,14 @@ public sealed class MediaItem
         IsFavorite = isFavorite;
     }
 
-    private void SetReviewStatus(ReviewStatus reviewStatus, DateTimeOffset now)
+    private void SetReview(ReviewStatus reviewStatus, ReviewOutcome? outcome, DateTimeOffset now)
     {
-        if (ReviewStatus != reviewStatus)
+        if (ReviewStatus != reviewStatus || ReviewOutcome != outcome)
         {
             ReviewStatusChangedAt = now;
         }
 
         ReviewStatus = reviewStatus;
+        ReviewOutcome = outcome;
     }
 }

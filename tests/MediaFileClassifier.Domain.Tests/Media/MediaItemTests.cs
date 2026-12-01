@@ -43,6 +43,7 @@ public sealed class MediaItemTests
 
         Assert.Equal(MediaItemStatus.Discovered, item.Status);
         Assert.Equal(ReviewStatus.Unreviewed, item.ReviewStatus);
+        Assert.Null(item.ReviewOutcome);
         Assert.Equal("jpg", item.FileFormat);
         Assert.Equal(Start, item.ImportedAt);
         Assert.Null(item.ReviewStatusChangedAt);
@@ -78,12 +79,14 @@ public sealed class MediaItemTests
     {
         var item = CreateItem();
 
-        item.MarkReviewed(Start.AddMinutes(1));
+        item.MarkReviewed(ReviewOutcome.Accepted, Start.AddMinutes(1));
         Assert.Equal(ReviewStatus.Reviewed, item.ReviewStatus);
+        Assert.Equal(ReviewOutcome.Accepted, item.ReviewOutcome);
         Assert.Equal(Start.AddMinutes(1), item.ReviewStatusChangedAt);
 
         item.MarkUnreviewed(Start.AddMinutes(2));
         Assert.Equal(ReviewStatus.Unreviewed, item.ReviewStatus);
+        Assert.Null(item.ReviewOutcome);
         Assert.Equal(Start.AddMinutes(2), item.ReviewStatusChangedAt);
     }
 
@@ -95,9 +98,59 @@ public sealed class MediaItemTests
         item.MarkUnreviewed(Start.AddMinutes(1));
         Assert.Null(item.ReviewStatusChangedAt);
 
-        item.MarkReviewed(Start.AddMinutes(2));
-        item.MarkReviewed(Start.AddMinutes(3));
+        item.MarkReviewed(ReviewOutcome.Edited, Start.AddMinutes(2));
+        item.MarkReviewed(ReviewOutcome.Edited, Start.AddMinutes(3));
         Assert.Equal(Start.AddMinutes(2), item.ReviewStatusChangedAt);
+    }
+
+    [Theory]
+    [InlineData(ReviewOutcome.Accepted, ReviewOutcome.Edited)]
+    [InlineData(ReviewOutcome.Edited, ReviewOutcome.Rejected)]
+    [InlineData(ReviewOutcome.Rejected, ReviewOutcome.Accepted)]
+    public void MarkReviewed_OtherOutcome_ReplacesOutcomeAndDate(ReviewOutcome first, ReviewOutcome second)
+    {
+        var item = CreateItem();
+
+        item.MarkReviewed(first, Start.AddMinutes(1));
+        item.MarkReviewed(second, Start.AddMinutes(2));
+
+        Assert.Equal(ReviewStatus.Reviewed, item.ReviewStatus);
+        Assert.Equal(second, item.ReviewOutcome);
+        Assert.Equal(Start.AddMinutes(2), item.ReviewStatusChangedAt);
+    }
+
+    [Fact]
+    public void MarkReviewed_UnknownOutcome_Throws()
+    {
+        var item = CreateItem();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => item.MarkReviewed((ReviewOutcome)99, Start));
+        Assert.Equal(ReviewStatus.Unreviewed, item.ReviewStatus);
+    }
+
+    [Theory]
+    [InlineData(ReviewStatus.Reviewed, null)]
+    [InlineData(ReviewStatus.Unreviewed, ReviewOutcome.Accepted)]
+    public void Constructor_OutcomeNotMatchingStatus_Throws(ReviewStatus status, ReviewOutcome? outcome)
+    {
+        Assert.Throws<ArgumentException>(() => new MediaItem(
+            Id<MediaItem>.New(),
+            Id<IndexedFolder>.New(),
+            RelativePath.From("a.jpg"),
+            MediaType.Image,
+            1,
+            Start,
+            Start,
+            Start,
+            new FileHashes(),
+            MediaItemStatus.Discovered,
+            null,
+            Start,
+            status,
+            null,
+            false,
+            null,
+            outcome));
     }
 
     [Fact]

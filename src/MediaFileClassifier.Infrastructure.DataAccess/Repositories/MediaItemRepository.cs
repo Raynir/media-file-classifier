@@ -787,6 +787,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             attached.Add(item.Id);
             entry.Property(row => row.ReviewStatus).IsModified = false;
             entry.Property(row => row.ReviewStatusChangedAt).IsModified = false;
+            entry.Property(row => row.ReviewOutcome).IsModified = false;
             entry.Property(row => row.IsFavorite).IsModified = false;
             entry.Property(row => row.FavoriteChangedAt).IsModified = false;
             if (keepExclusion && (status == MediaItemStatus.Excluded || item.Status == MediaItemStatus.Excluded))

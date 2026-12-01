@@ -248,7 +248,7 @@ public sealed class LibraryStoreTests
             await using var bed = await LibraryTestBed.CreateAsync();
             var item = bed.NewItem(1);
             item.SetFavorite(true, bed.Clock.Tick());
-            item.MarkReviewed(bed.Clock.Tick());
+            item.MarkReviewed(ReviewOutcome.Accepted, bed.Clock.Tick());
             await bed.Library.Items.AddAsync(item, Token);
             await bed.Library.DisposeAsync();
             var newColumns = ReadColumns(bed.Temporary);
@@ -269,6 +269,7 @@ public sealed class LibraryStoreTests
             Assert.NotNull(upgraded);
             Assert.True(upgraded.IsFavorite);
             Assert.Equal(ReviewStatus.Reviewed, upgraded.ReviewStatus);
+            Assert.Equal(ReviewOutcome.Accepted, upgraded.ReviewOutcome);
 
             upgraded.SetFavorite(false, bed.Clock.Tick());
             upgraded.MarkUnreviewed(bed.Clock.Tick());

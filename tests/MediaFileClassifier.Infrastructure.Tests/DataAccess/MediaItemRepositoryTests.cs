@@ -277,7 +277,7 @@ public sealed class MediaItemRepositoryTests : IAsyncLifetime
 
         item.ChangeStatus(MediaItemStatus.Pending, bed.Clock.Tick());
         item.SetFavorite(true, bed.Clock.Tick());
-        item.MarkReviewed(bed.Clock.Tick());
+        item.MarkReviewed(ReviewOutcome.Edited, bed.Clock.Tick());
         item.SetHashes(new FileHashes { Fingerprint = 1, ContentHash = 2, PerceptualHash = 3 });
         item.Relocate(bed.Folder.Id, RelativePath.From("moved/IMG_00001.jpg"));
         await bed.Library.Items.UpdateAsync(item, Token);

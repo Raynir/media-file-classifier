@@ -3905,4 +3905,91 @@
   <data name="Duplicates_CardsLabel" xml:space="preserve">
     <value>Files in the group</value>
   </data>
+  <data name="Compare_Open" xml:space="preserve">
+    <value>Compare AI runs</value>
+  </data>
+  <data name="Compare_OpenTip" xml:space="preserve">
+    <value>Compare the previous AI run with the new one, field by field</value>
+  </data>
+  <data name="Compare_Title" xml:space="preserve">
+    <value>Compare · {0}</value>
+  </data>
+  <data name="Compare_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Compare_PreviousRun" xml:space="preserve">
+    <value>Previous run: {0} · {1}</value>
+  </data>
+  <data name="Compare_PreviousRun_NotKept" xml:space="preserve">
+    <value>Previous run: {0}</value>
+  </data>
+  <data name="Compare_NewRun" xml:space="preserve">
+    <value>New run: {0} · {1}</value>
+  </data>
+  <data name="Compare_Column_Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="Compare_Column_Previous" xml:space="preserve">
+    <value>Previous AI</value>
+  </data>
+  <data name="Compare_Column_New" xml:space="preserve">
+    <value>New AI</value>
+  </data>
+  <data name="Compare_Column_User" xml:space="preserve">
+    <value>Your value</value>
+  </data>
+  <data name="Compare_Changed" xml:space="preserve">
+    <value>Changed</value>
+  </data>
+  <data name="Compare_Unchanged_One" xml:space="preserve">
+    <value>{0} field unchanged</value>
+  </data>
+  <data name="Compare_Unchanged_Other" xml:space="preserve">
+    <value>{0} fields unchanged</value>
+  </data>
+  <data name="Compare_NotKept" xml:space="preserve">
+    <value>Not kept</value>
+  </data>
+  <data name="Compare_None" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Compare_NoDifferences" xml:space="preserve">
+    <value>The two runs agree. No changes to review.</value>
+  </data>
+  <data name="Compare_BackToItem" xml:space="preserve">
+    <value>Back to the item</value>
+  </data>
+  <data name="Compare_NoRuns" xml:space="preserve">
+    <value>This item has no AI results to compare.</value>
+  </data>
+  <data name="Compare_LoadFailed" xml:space="preserve">
+    <value>The comparison couldn't be loaded.</value>
+  </data>
+  <data name="Compare_Loading" xml:space="preserve">
+    <value>Loading the comparison…</value>
+  </data>
+  <data name="Compare_Tag_AlreadyYours" xml:space="preserve">
+    <value>Already yours</value>
+  </data>
+  <data name="Compare_Row_Name" xml:space="preserve">
+    <value>{0}. Previous: {1}. New: {2}.</value>
+  </data>
+  <data name="Compare_Row_NameChanged" xml:space="preserve">
+    <value>{0}, changed. Previous: {1}. New: {2}.</value>
+  </data>
+  <data name="Compare_Row_UserEdited" xml:space="preserve">
+    <value>Your value: {0}, edited</value>
+  </data>
+  <data name="Compare_Row_UserAccepted" xml:space="preserve">
+    <value>Your value: {0}, accepted</value>
+  </data>
+  <data name="Compare_PreviewLabel" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Compare_RowsLabel" xml:space="preserve">
+    <value>Compared fields</value>
+  </data>
+  <data name="Editor_Field_People" xml:space="preserve">
+    <value>People</value>
+  </data>
 </root>

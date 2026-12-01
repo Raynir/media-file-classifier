@@ -20,7 +20,7 @@ namespace MediaFileClassifier.Domain.Metadata;
 /// Older runs are pruned with their values and tags. Accepted values keep a <see cref="RunReference"/> snapshot,
 /// so they stay meaningful after their run is pruned.</para>
 /// </remarks>
-public sealed class ItemMetadata
+public sealed partial class ItemMetadata
 {
     private readonly Dictionary<DescriptiveField, TechnicalFieldValue> technicalValues = [];
     private readonly Dictionary<DescriptiveField, UserFieldValue> userValues = [];

@@ -41,7 +41,7 @@ internal static class SmokeScript
     {
         "library", "window", "select", "command", "focus", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "choose-keyframe", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-duplicates", "seed-visual-duplicates",
-        "folder-mode", "swap-drive", "nav", "dialog-scroll",
+        "folder-mode", "swap-drive", "nav", "dialog-scroll", "seed-runs",
     };
 
     /// <summary>
@@ -171,6 +171,11 @@ internal static class SmokeScript
                 break;
             case "nav":
                 error = step.Argument.Length > 0 ? null : "expected a navigation entry key, e.g. duplicates";
+                break;
+            case "seed-runs":
+                error = step.Argument.StartsWith("differ ", StringComparison.Ordinal) || step.Argument.StartsWith("agree ", StringComparison.Ordinal)
+                    ? null
+                    : "expected differ or agree, then a file name, e.g. 'differ jpeg-exif.jpg'";
                 break;
             case "key" or "dialog-key" or "popup-key":
                 error = TryParseKey(step.Argument, out _) ? null : "expected a key such as Space, Right, Ctrl+2 or Ctrl+Shift+F";

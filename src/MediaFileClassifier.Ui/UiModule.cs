@@ -12,6 +12,7 @@ using MediaFileClassifier.Ui.Models;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.Platform;
@@ -34,6 +35,7 @@ using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Activity;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
 using MediaFileClassifier.Ui.ViewModels.Processing;
+using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Analysis;
@@ -46,6 +48,7 @@ using MediaFileClassifier.Ui.Views.Navigation;
 using MediaFileClassifier.Ui.Views.Activity;
 using MediaFileClassifier.Ui.Views.Duplicates;
 using MediaFileClassifier.Ui.Views.Processing;
+using MediaFileClassifier.Ui.Views.Review;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.Ui.Views.Settings;
 using MediaFileClassifier.Ui.Views.Toolbar;
@@ -95,6 +98,7 @@ public static class UiModule
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
             .Register<TrashReportViewModel, TrashReportView>()
+            .Register<RunComparisonViewModel, RunComparisonView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
             .Register<ToolbarViewModel, ToolbarView>()
@@ -303,6 +307,14 @@ public static class UiModule
         services.AddSingleton<DuplicatesViewModel>();
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.AddSingleton<BrowserPages>();
+
+        // Re-analysis comparison (E08-S06): a new page each time, which the host disposes when it closes.
+        services.AddSingleton<Func<RunComparisonViewModel>>(provider => () => new RunComparisonViewModel(
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
+            provider.GetService<ILogger<RunComparisonViewModel>>()));
+        services.AddSingleton<IRunComparisonHost>(provider => provider.GetRequiredService<BrowserPages>());
 
         // Activity log (E15-S04).
         services.AddSingleton<IActivityNavigator, ActivityNavigator>();

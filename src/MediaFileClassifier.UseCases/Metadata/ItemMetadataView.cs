@@ -28,6 +28,12 @@ public sealed record ItemMetadataView(
     public IReadOnlyDictionary<Id<ModelRegistration>, string> ModelNames { get; init; } = new Dictionary<Id<ModelRegistration>, string>();
 
     /// <summary>
+    /// Gets a value indicating whether an analyzer of the item kept a previous run to compare its active run with, so
+    /// Details offers Compare AI runs (E08-S06).
+    /// </summary>
+    public bool HasPreviousRun { get; init; }
+
+    /// <summary>
     /// Gets one field's layers.
     /// </summary>
     /// <param name="field">The field.</param>
@@ -54,7 +60,10 @@ public sealed record ItemMetadataView(
                 metadata.GetSuggestedValue(field)))],
             [.. metadata.GetEffectiveTags().Select(tag => new TagMetadataView(tag, metadata.GetTagSuggestion(tag.Tag)?.Kind))],
             [.. metadata.Rejections.OrderBy(rejection => rejection.RejectedAt)],
-            metadata.HasNewAiSuggestions);
+            metadata.HasNewAiSuggestions)
+        {
+            HasPreviousRun = metadata.CompareRuns()?.Runs.Any(pair => pair.PreviousRun is not null) == true,
+        };
     }
 }
 

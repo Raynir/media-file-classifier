@@ -1,0 +1,233 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Review"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Review.RunComparisonView"
+             x:DataType="vm:RunComparisonViewModel">
+  <!--
+    Re-analysis comparison (E08-S06-T01): the item's preview on the left, the previous AI run, the new AI run and the
+    user value field by field on the right. Changed rows are tinted and say "Changed"; unchanged ones collapse.
+    Under 800 px each field becomes a stacked card (the view swaps the row template).
+  -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.FieldLabel">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.Row">
+      <Setter Property="Padding" Value="{DynamicResource Padding.Control}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <!-- Changed rows take the duplicate comparison's tint. -->
+    <Style Selector="Border.Row.Changed">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    </Style>
+    <Style Selector="Border.Row:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.Chip">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Control}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Badge}" />
+      <Setter Property="Margin" Value="0,0,4,4" />
+    </Style>
+    <Style Selector="Border.Chip.Neutral">
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+    <Style Selector="TextBlock.Inserted">
+      <Setter Property="TextDecorations" Value="Underline" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.Removed">
+      <Setter Property="TextDecorations" Value="Strikethrough" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <x:Double x:Key="Compare.LabelWidth">130</x:Double>
+    <x:Double x:Key="Compare.UserWidth">200</x:Double>
+
+    <!-- A cell: a placeholder, a text with its word differences, or chips. -->
+    <DataTemplate x:Key="CellTemplate" x:DataType="vm:ComparisonCell">
+      <Panel>
+        <TextBlock Classes="Tertiary" Text="{Binding Placeholder}" IsVisible="{Binding IsPlaceholder}" TextWrapping="Wrap" />
+        <controls:DiffText Segments="{Binding Segments}" IsVisible="{Binding IsText}" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding IsChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ComparisonChip">
+              <Border Classes="Chip" Classes.Neutral="{Binding IsNeutral}" ToolTip.Tip="{Binding Tip}">
+                <TextBlock Text="{Binding Text}" Classes.Inserted="{Binding IsInserted}" Classes.Removed="{Binding IsRemoved}" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Panel>
+    </DataTemplate>
+
+    <!-- The user value: its Edited or Accepted pill, then the value or "—". -->
+    <DataTemplate x:Key="UserTemplate" x:DataType="vm:ComparisonRowViewModel">
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <Border Classes="Provenance Edited" HorizontalAlignment="Left" IsVisible="{Binding IsEdited}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+            <PathIcon Data="{StaticResource Icon.Provenance.Edited}" />
+            <TextBlock Text="{l:Loc Provenance_Edited}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="Provenance Accepted" HorizontalAlignment="Left" IsVisible="{Binding IsAccepted}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+            <PathIcon Data="{StaticResource Icon.Provenance.Accepted}" />
+            <TextBlock Text="{l:Loc Provenance_Accepted}" />
+          </StackPanel>
+        </Border>
+        <ContentControl Content="{Binding User}" ContentTemplate="{StaticResource CellTemplate}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <!-- Wide: one table row per field. The resolution choices (E08-S06-T02) go under the cells. -->
+    <DataTemplate x:Key="RowTemplate" x:DataType="vm:ComparisonRowViewModel">
+      <Border Classes="Row"
+              Classes.Changed="{Binding IsChanged}"
+              Focusable="True"
+              ToolTip.Tip="{Binding RunsTip}"
+              AutomationProperties.Name="{Binding AccessibleName}">
+        <Grid ColumnDefinitions="Auto,*,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+          <StackPanel Grid.Column="0" Width="{StaticResource Compare.LabelWidth}">
+            <TextBlock Classes="FieldLabel" Text="{Binding Label}" TextWrapping="Wrap" />
+            <TextBlock Classes="Secondary" Text="{l:Loc Compare_Changed}" IsVisible="{Binding IsChanged}" />
+          </StackPanel>
+          <ContentControl Grid.Column="1" Content="{Binding Previous}" ContentTemplate="{StaticResource CellTemplate}" />
+          <ContentControl Grid.Column="2" Content="{Binding New}" ContentTemplate="{StaticResource CellTemplate}" />
+          <ContentControl Grid.Column="3"
+                          Width="{StaticResource Compare.UserWidth}"
+                          Content="{Binding}"
+                          ContentTemplate="{StaticResource UserTemplate}"
+                          IsVisible="{Binding ShowsUserColumn}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <!-- Narrow: a stacked card per field, with Previous, New and Your value as labelled lines. -->
+    <DataTemplate x:Key="CardTemplate" x:DataType="vm:ComparisonRowViewModel">
+      <Border Classes="Row"
+              Classes.Changed="{Binding IsChanged}"
+              Focusable="True"
+              ToolTip.Tip="{Binding RunsTip}"
+              AutomationProperties.Name="{Binding AccessibleName}">
+        <StackPanel Spacing="{DynamicResource Space.XS}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+            <TextBlock Classes="FieldLabel" Text="{Binding Label}" />
+            <TextBlock Classes="Secondary" Text="{l:Loc Compare_Changed}" IsVisible="{Binding IsChanged}" />
+          </StackPanel>
+          <TextBlock Classes="Secondary" Text="{l:Loc Compare_Column_Previous}" />
+          <ContentControl Content="{Binding Previous}" ContentTemplate="{StaticResource CellTemplate}" />
+          <TextBlock Classes="Secondary" Text="{l:Loc Compare_Column_New}" />
+          <ContentControl Content="{Binding New}" ContentTemplate="{StaticResource CellTemplate}" />
+          <StackPanel Spacing="{DynamicResource Space.XS}"
+                      IsVisible="{Binding ShowsUserColumn}">
+            <TextBlock Classes="Secondary" Text="{l:Loc Compare_Column_User}" />
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource UserTemplate}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel x:Name="RunComparison" Margin="{DynamicResource Padding.Panel}">
+    <!-- Title and ✕. -->
+    <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Field}">
+      <Button x:Name="CloseButton"
+              DockPanel.Dock="Right"
+              Classes="Icon"
+              Command="{Binding CloseCommand}"
+              ToolTip.Tip="{l:Loc Compare_Close}"
+              AutomationProperties.Name="{l:Loc Compare_Close}">
+        <PathIcon Data="{StaticResource Icon.Close}" />
+      </Button>
+      <TextBlock Classes="Title" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+
+    <!-- The preview: 35 % on the left, 30 % from 800 to 1099 px, a strip on top under 800 px. -->
+    <Border x:Name="PreviewPane"
+            DockPanel.Dock="Left"
+            Background="{DynamicResource Brush.Surface.Tile}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            AutomationProperties.Name="{l:Loc Compare_PreviewLabel}">
+      <controls:MediaThumbnail Source="{Binding Preview}" />
+    </Border>
+
+    <Panel>
+      <TextBlock Classes="Secondary" Text="{l:Loc Compare_Loading}" IsVisible="{Binding IsLoading}" />
+      <TextBlock Classes="Secondary"
+                 Text="{Binding Message}"
+                 TextWrapping="Wrap"
+                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+      <!-- The runs agree. -->
+      <StackPanel x:Name="NoDifferencesPanel"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="{DynamicResource Space.S}"
+                  IsVisible="{Binding IsNoDifferences}">
+        <TextBlock Text="{l:Loc Compare_NoDifferences}" TextWrapping="Wrap" TextAlignment="Center" />
+        <HyperlinkButton x:Name="BackToItemLink"
+                         HorizontalAlignment="Center"
+                         Content="{l:Loc Compare_BackToItem}"
+                         Command="{Binding CloseCommand}"
+                         AutomationProperties.Name="{l:Loc Compare_BackToItem}" />
+      </StackPanel>
+
+      <DockPanel x:Name="ComparisonTable" IsVisible="{Binding HasDifferences}">
+        <!-- The two runs: model and date. -->
+        <WrapPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Field}">
+          <TextBlock Classes="Secondary" Text="{Binding PreviousRunText}" Margin="{DynamicResource Margin.InfoLabel}" />
+          <TextBlock Classes="Secondary" Text="{Binding NewRunText}" />
+        </WrapPanel>
+
+        <!-- Column headers, wide only. -->
+        <Border x:Name="ColumnHeaders"
+                DockPanel.Dock="Top"
+                Padding="{DynamicResource Padding.Control}"
+                BorderBrush="{DynamicResource Brush.Border.Divider}"
+                BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="Auto,*,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+            <TextBlock Grid.Column="0" Classes="FieldLabel" Width="{StaticResource Compare.LabelWidth}" Text="{l:Loc Compare_Column_Field}" />
+            <TextBlock Grid.Column="1" Classes="FieldLabel" Text="{l:Loc Compare_Column_Previous}" />
+            <TextBlock Grid.Column="2" Classes="FieldLabel" Text="{l:Loc Compare_Column_New}" />
+            <TextBlock Grid.Column="3" Classes="FieldLabel" Width="{StaticResource Compare.UserWidth}" Text="{l:Loc Compare_Column_User}" IsVisible="{Binding ShowsUserColumn}" />
+          </Grid>
+        </Border>
+
+        <ScrollViewer x:Name="Rows" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:Loc Compare_RowsLabel}">
+          <StackPanel>
+            <ItemsControl x:Name="ChangedList" ItemsSource="{Binding ChangedRows}" ItemTemplate="{StaticResource RowTemplate}" />
+            <ToggleButton x:Name="UnchangedToggle"
+                          Margin="{DynamicResource Padding.Field}"
+                          IsChecked="{Binding IsUnchangedExpanded}"
+                          IsVisible="{Binding HasUnchangedRows}"
+                          AutomationProperties.Name="{Binding UnchangedText}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+                <TextBlock Text="▸" IsVisible="{Binding !IsUnchangedExpanded}" />
+                <TextBlock Text="▾" IsVisible="{Binding IsUnchangedExpanded}" />
+                <TextBlock Text="{Binding UnchangedText}" />
+              </StackPanel>
+            </ToggleButton>
+            <ItemsControl x:Name="UnchangedList"
+                          ItemsSource="{Binding UnchangedRows}"
+                          ItemTemplate="{StaticResource RowTemplate}"
+                          IsVisible="{Binding IsUnchangedExpanded}" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

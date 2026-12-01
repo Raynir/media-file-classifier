@@ -1,3 +1,11 @@
 <Project>
   <Import Project="$(MSBuildThisFileDirectory)../tools/PruneNativeRuntimes.targets" />
+
+  <!-- MFC-1083: a test host sometimes doesn't exit after its tests (0 CPU). Every `dotnet test` run dumps the stacks of a
+       host that is still alive after the timeout and stops it, so the run ends by itself. Override with
+       -p:MfcHangDumpTimeout=30m, or -p:TestingPlatformCommandLineArguments= to switch it off. -->
+  <PropertyGroup>
+    <MfcHangDumpTimeout Condition="'$(MfcHangDumpTimeout)' == ''">10m</MfcHangDumpTimeout>
+    <TestingPlatformCommandLineArguments Condition="'$(TestingPlatformCommandLineArguments)' == ''">--hangdump --hangdump-timeout $(MfcHangDumpTimeout)</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
 </Project>

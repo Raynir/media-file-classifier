@@ -4,6 +4,11 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- Test runs end by themselves (MFC-1083): the hang that stalled full runs was a race in `FolderPollerTests.Pause_DuringARoundOfPolls` (it could resume before the pause happened and then wait forever), now fixed, and the waits of that class are bounded. Every test project also dumps a test host that is still alive 10 minutes after its tests (`-p:MfcHangDumpTimeout=` changes it), so a hung host can no longer stall a full `dotnet test` or CI. `docs/testing.md` has the real run time (7-10 minutes), how to read a hang and the `--` path option pitfall.
+- `THIRD_PARTY_NOTICES.md` lists Material Symbols (Apache-2.0), the source of the icon paths (MFC-1084).
+
 ## 1.2.0 — 2026-12-01
 
 ### Added

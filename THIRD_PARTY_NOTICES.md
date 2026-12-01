@@ -50,6 +50,7 @@ The third-party libraries, native binaries and AI models that Media File Classif
 | FFMpegCore | 5.5.0 | MIT | https://github.com/rosenbjerg/FFMpegCore | Runs the locally installed `ffprobe` and `ffmpeg` for video metadata and keyframes (D068, E03-S03). FFmpeg itself is not shipped |
 | Instances | 3.1.0 | MIT | https://github.com/rosenbjerg/Instances | Process runner, through FFMpegCore |
 | XmpCore | 6.1.10.1 | BSD-3-Clause (Adobe XMP Toolkit) | https://github.com/drewnoakes/xmp-core-dotnet | XMP parsing, through MetadataExtractor |
+| Material Symbols Outlined (icon path data from the npm package `@material-symbols/svg-400`, copied into `Ui/Theming/Icons.axaml`) | 0.40.2 | Apache-2.0 (Copyright Google LLC) | https://github.com/google/material-design-icons | Icons in the UI (E13-S06). The Apache-2.0 text is in `LICENSE`. A new icon set or package version updates this row (MFC-694) |
 
 ## Build and test only (not shipped)
 

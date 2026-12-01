@@ -88,7 +88,8 @@ internal sealed class LibrarySettingsConverter()
             settings.PausedPools.Count > 0 ? [.. settings.PausedPools.Select(pool => pool.ToString())] : null,
             settings.QuickSyncOnOpen ? null : false,
             settings.MonitoringEnabled ? null : false,
-            settings.VisualDuplicateSensitivity == VisualDuplicateSensitivity.Strict ? null : settings.VisualDuplicateSensitivity.ToString()),
+            settings.VisualDuplicateSensitivity == VisualDuplicateSensitivity.Strict ? null : settings.VisualDuplicateSensitivity.ToString(),
+            settings.ConfidenceThreshold == LibrarySettings.DefaultConfidenceThreshold ? null : settings.ConfidenceThreshold),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -109,6 +110,7 @@ internal sealed class LibrarySettingsConverter()
             ProcessingPaused = stored.ProcessingPaused ?? false,
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
+            ConfidenceThreshold = stored.ConfidenceThreshold is >= 0 and <= 1 and var confidence ? confidence : LibrarySettings.DefaultConfidenceThreshold,
 
             // A sensitivity this version doesn't know reads as the default.
             VisualDuplicateSensitivity = Enum.TryParse<VisualDuplicateSensitivity>(stored.VisualDuplicateSensitivity, out var sensitivity)
@@ -222,7 +224,8 @@ internal sealed record LibrarySettingsJson(
     string[]? PausedPools = null,
     bool? QuickSyncOnOpen = null,
     bool? MonitoringEnabled = null,
-    string? VisualDuplicateSensitivity = null);
+    string? VisualDuplicateSensitivity = null,
+    double? ConfidenceThreshold = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

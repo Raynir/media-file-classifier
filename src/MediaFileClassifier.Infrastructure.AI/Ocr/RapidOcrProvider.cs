@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.AI.Onnx;
@@ -58,6 +59,9 @@ public sealed class RapidOcrProvider : IOcrProvider, ITextDetector, IPreloadable
 
     /// <inheritdoc />
     public bool IsSupportedOnCurrentPlatform => true;
+
+    /// <inheritdoc />
+    public IReadOnlySet<DescriptiveField> ConfidenceFields { get; } = new HashSet<DescriptiveField> { DescriptiveField.OcrText };
 
     /// <inheritdoc />
     public async Task<ProviderHealth> CheckHealthAsync(CancellationToken cancellationToken)

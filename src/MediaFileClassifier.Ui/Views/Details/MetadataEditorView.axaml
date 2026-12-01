@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Details"
              xmlns:d="using:MediaFileClassifier.Ui.Details"
+             xmlns:v="using:MediaFileClassifier.Ui.Views.Details"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
              x:Class="MediaFileClassifier.Ui.Views.Details.MetadataEditorView"
@@ -16,11 +17,17 @@
   <UserControl.Resources>
     <!-- One field: its label, an Edited mark while it has an unsaved change, the text box and its validation error. -->
     <DataTemplate x:Key="FieldTemplate" x:DataType="d:EditableFieldViewModel">
-      <Border Classes="FieldDirty" Classes.Dirty="{Binding IsDirty}" Margin="{DynamicResource Padding.Field}">
+      <Border Classes="FieldDirty" Classes.Dirty="{Binding IsDirty}" Classes.LowConfidence="{Binding IsLowConfidence}" Margin="{DynamicResource Padding.Field}">
         <Border.Styles>
           <Style Selector="Border.FieldDirty:not(.Dirty)">
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="10,0,0,0" />
+          </Style>
+          <!-- A low-confidence AI value: an amber left bar, plus the text line under the value (DNEW-16). -->
+          <Style Selector="Border.FieldDirty.LowConfidence:not(.Dirty)">
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Confidence.Low.Foreground}" />
+            <Setter Property="BorderThickness" Value="2,0,0,0" />
+            <Setter Property="Padding" Value="8,0,0,0" />
           </Style>
         </Border.Styles>
         <StackPanel Spacing="{DynamicResource Space.XS}">
@@ -40,6 +47,7 @@
                 <TextBlock Text="{l:Loc Provenance_Ai}" />
               </StackPanel>
             </Border>
+            <v:ConfidenceDot Level="{Binding ConfidenceLevel}" IsVisible="{Binding ShowsConfidence}" ToolTip.Tip="{Binding ConfidenceTip}" />
             <Border Classes="Provenance Edited" IsVisible="{Binding IsEditedValue}" ToolTip.Tip="{Binding ProvenanceTip}">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
                 <PathIcon Data="{StaticResource Icon.Provenance.Edited}" />
@@ -80,7 +88,8 @@
                    AcceptsReturn="{Binding !IsSingleLine}"
                    TextWrapping="Wrap"
                    MaxHeight="160"
-                   AutomationProperties.Name="{Binding Label}" />
+                   AutomationProperties.Name="{Binding AccessibleName}" />
+          <TextBlock Classes="LowConfidenceLine" Text="{l:Loc Confidence_LowLine}" IsVisible="{Binding IsLowConfidence}" />
           <TextBlock Classes="FieldError"
                      Text="{Binding Error}"
                      IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -107,6 +116,14 @@
     <Style Selector="TextBlock.FieldLabel">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
       <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.LowConfidenceLine">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Confidence.Low.Foreground}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+    </Style>
+    <Style Selector="Border.Chip.LowConfidence">
+      <Setter Property="Background" Value="{DynamicResource Brush.Confidence.Low.Background}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Confidence.Low.Foreground}" />
     </Style>
     <Style Selector="TextBlock.EditedMark">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Provenance.Edited.Foreground}" />
@@ -222,12 +239,14 @@
                 <DataTemplate x:DataType="d:TagChipViewModel">
                   <Border Classes="Chip"
                           Classes.Added="{Binding IsAdded}"
+                          Classes.LowConfidence="{Binding IsLowConfidence}"
                           Focusable="True"
                           Margin="{DynamicResource Padding.Compact}"
-                          AutomationProperties.Name="{Binding Text}">
+                          AutomationProperties.Name="{Binding AccessibleName}">
                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
                       <TextBlock Classes="ChipSource" Text="{Binding Source, Converter={x:Static d:TagSourceConverters.Glyph}}"
                                  ToolTip.Tip="{Binding Source, Converter={x:Static d:TagSourceConverters.Description}}" />
+                      <v:ConfidenceDot Level="{Binding ConfidenceLevel}" IsVisible="{Binding ShowsConfidence}" ToolTip.Tip="{Binding ConfidenceTip}" />
                       <TextBlock Classes="ChipText"
                                  Classes.Struck="{Binding !CanReject}"
                                  Classes.Dropped="{Binding WillBeDropped}"

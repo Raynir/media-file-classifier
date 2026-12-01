@@ -1,0 +1,32 @@
+# Confidence indicators in the metadata editor (E08-S05-T02): a scored AI run is seeded, then the dot and the low-confidence
+# highlight show on the title and the tags, in both themes, and the library threshold moves the highlight.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/confidence.smoke --out artifacts/ui-smoke
+
+window 1400x1000
+library sample
+seed-confidence jpeg-exif.jpg
+select gif-animated.gif
+select jpeg-exif.jpg
+command view.details-expanded
+wait-for visible Preview
+
+command view.theme-dark
+wait 800ms
+shot 01-fields-dark
+scroll-to TagInput
+wait 400ms
+shot 02-tags-dark
+
+command view.theme-light
+wait 600ms
+shot 03-tags-light
+
+# The threshold is a library setting: at 70% the 65% tag and the objects value turn low too.
+setting review.confidenceThreshold 70
+select gif-animated.gif
+select jpeg-exif.jpg
+wait 600ms
+scroll-to TagInput
+wait 400ms
+shot 04-tags-threshold-70-light

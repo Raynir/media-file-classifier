@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
@@ -90,6 +91,29 @@ public sealed class LibraryOpenFlowTests
         Assert.Equal(1, reset.GetInt32());
         Assert.Throws<ArgumentException>(() => values.Apply(new Dictionary<string, System.Text.Json.JsonElement?> { ["appearance.theme"] = null }));
         await session.SetCurrentAsync(null);
+    }
+
+    [Fact]
+    public async Task ConfidenceThreshold_IsStoredInTheLibrary_AndTheDefaultIsRestoredByReset()
+    {
+        await using var bed = await LibraryTestBed.CreateAsync();
+        var session = new LibrarySession();
+        var values = new OpenLibrarySettingValues(session);
+        await session.SetCurrentAsync(bed.Library);
+        Assert.True(values.TryGet(KnownSettings.ConfidenceThreshold.Key, out var initial));
+        Assert.Equal(50, initial.GetInt32());
+
+        values.Apply(new Dictionary<string, System.Text.Json.JsonElement?> { [KnownSettings.ConfidenceThreshold.Key] = KnownSettings.ConfidenceThreshold.Serialize(65) });
+        await session.SetCurrentAsync(null);
+        await bed.OpenAgainAsync();
+
+        Assert.Equal(0.65, bed.Library.Library.Settings.ConfidenceThreshold);
+        await session.SetCurrentAsync(bed.Library);
+        values.Apply(new Dictionary<string, System.Text.Json.JsonElement?> { [KnownSettings.ConfidenceThreshold.Key] = null });
+        await session.SetCurrentAsync(null);
+        await bed.OpenAgainAsync();
+
+        Assert.Equal(LibrarySettings.DefaultConfidenceThreshold, bed.Library.Library.Settings.ConfidenceThreshold);
     }
 
     [Fact]

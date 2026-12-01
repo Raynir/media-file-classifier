@@ -31,6 +31,7 @@ public sealed class GetItemMetadataQueryHandler(ILibrarySession session) : IRequ
         return ItemMetadataView.From(metadata) with
         {
             ModelNames = models.ToDictionary(model => model.Id, model => model.ModelName),
+            ConfidenceThreshold = library.Library.Settings.ConfidenceThreshold,
         };
     }
 }

@@ -3905,4 +3905,30 @@
   <data name="Duplicates_CardsLabel" xml:space="preserve">
     <value>Files in the group</value>
   </data>
+  <data name="Confidence_Level_High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="Confidence_Level_Medium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Confidence_Level_Low" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="Confidence_Tip" xml:space="preserve">
+    <value>Confidence: {0}, {1}%. Reported by {2}.</value>
+    <comment>{0} is the level (high, medium or low), {1} the percentage, {2} the model.</comment>
+  </data>
+  <data name="Confidence_TipNoModel" xml:space="preserve">
+    <value>Confidence: {0}, {1}%.</value>
+    <comment>{0} is the level (high, medium or low), {1} the percentage.</comment>
+  </data>
+  <data name="Confidence_LowLine" xml:space="preserve">
+    <value>Low confidence</value>
+  </data>
+  <data name="Setting_ConfidenceThreshold" xml:space="preserve">
+    <value>Highlight values below (%)</value>
+  </data>
+  <data name="Setting_ConfidenceThreshold_Help" xml:space="preserve">
+    <value>AI values the analyzer is less sure of than this are highlighted in the editor as low confidence. Providers that don't report confidence show no indicator.</value>
+  </data>
 </root>

@@ -573,6 +573,33 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(true, 0.8, 0.8)]
+    [InlineData(false, 0.8, null)]
+    [InlineData(true, null, null)]
+    public async Task OcrConfidence_IsStoredOnlyWhenTheProviderDeclaresAndReportsIt(bool declares, double? reported, double? expected)
+    {
+        var ocr = new FakeOcrProvider(recognize: _ => "SIGN", confidence: reported, declaresConfidence: declares);
+        var items = await ImportAsync([new FakeEmbeddingProvider(), new FakeImageDescriber(), ocr], SampleMedia.JpegWithExif);
+
+        await AnalyzeAsync(items);
+
+        var metadata = await bed!.Library.Metadata.GetAsync(items[0].Id, Token);
+        Assert.Equal(expected, metadata.GetEffectiveValue(DescriptiveField.OcrText)?.Confidence);
+    }
+
+    [Fact]
+    public async Task DescriberValues_HaveNoConfidence_BecauseNoDescriberDeclaresIt()
+    {
+        var items = await ImportAsync([new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider()], SampleMedia.JpegWithExif);
+
+        await AnalyzeAsync(items);
+
+        var metadata = await bed!.Library.Metadata.GetAsync(items[0].Id, Token);
+        Assert.Null(metadata.GetEffectiveValue(DescriptiveField.Title)?.Confidence);
+        Assert.All(metadata.GetEffectiveTags(), tag => Assert.Null(tag.Confidence));
+    }
+
+    [Theory]
     [InlineData(true, "none", 0, "")]
     [InlineData(true, "some", 1, "SIGN")]
     [InlineData(true, "missing", 1, "SIGN")]

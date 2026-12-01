@@ -62,18 +62,20 @@ Build output keeps only the win-x64 natives and no native `.pdb` files (`tools/P
 Run from the repository root. Several `--filter-class` and `--filter-method` flags combine in one run:
 
 ```powershell
-dotnet test                                                              # everything, 1-2 minutes
+dotnet test                                                              # everything, 7-10 minutes (Infrastructure.Tests alone about 6.5)
 dotnet test --project tests/MediaFileClassifier.Ui.Tests -- --filter-class "*CreateLibraryFlowTests"
 dotnet test --project tests/MediaFileClassifier.Ui.Tests --no-build -- --filter-method "*.MethodName"
 ```
 
 - **Don't build while a test run holds the DLLs.** The test host locks them, and the build fails with MSB3021/MSB3027. Wait for the run to end, or stop it.
-- **Guard full runs with a timeout** (`timeout 900 dotnet test`). The summary prints only at the end, so a hung run is silent. A full run is 1-2 minutes and `Ui.Tests` about 20 seconds; much longer means a hang.
-- **Diagnosing a hang:** a test process with constant CPU and no summary is deadlocked. Run with `--no-build`, filter by class and then by method. To get the stacks, add `--hangdump`; the run then writes a dump into the test project's `bin/.../TestResults` after the timeout and stops:
+- **Full runs end by themselves.** Every test project runs with the hang dump on (`tests/Directory.Build.targets`, MFC-1083): a test host that is still alive after 10 minutes gets its stacks dumped to `<test project>/TestResults/*_hang.dmp` and is stopped. Change the timeout with `-p:MfcHangDumpTimeout=30m` (a project that really needs longer), or switch it off with `-p:TestingPlatformCommandLineArguments=`. The summary prints only at the end, so a run is silent while it works; expect 7-10 minutes for everything and about 20 seconds for `Ui.Tests`.
+- **Reading a hang:** if the summary shows 0 failed tests but a project "failed" with exit code -1 (or a hang dump exists), a test host did not exit after its tests (it sits at 0 CPU), and it is not a test failure. Re-run that project alone (`dotnet test --project tests/<Project>`) to confirm that its tests pass, and say so in the PR. Timeouts and failures under load while another worker runs a full suite are a different matter: see "Timing tests and parallelism".
+- **Diagnosing a hang:** a test process with constant CPU and no summary is deadlocked. Run with `--no-build`, filter by class and then by method. A shorter timeout for one run goes right after `dotnet test`:
 
   ```powershell
-  dotnet test --project tests/MediaFileClassifier.Ui.Tests -- --hangdump --hangdump-timeout 3m
+  dotnet test --project tests/MediaFileClassifier.Ui.Tests -p:MfcHangDumpTimeout=3m
   ```
+- **Options work with or without `--`** (`dotnet test --project X --filter-class "*Foo"` and `dotnet test --project X -- --filter-class "*Foo"` are the same), but never put a path-valued option such as `--results-directory <path>` after the `--`: `dotnet test` then reads the path as a project directory and fails at once. Put it before the `--`, or leave it out.
 - Slow or network tests are opt-in by environment variable; see [Opt-in tests](development-workflow.md#opt-in-tests).
 
 ## Timing tests and parallelism

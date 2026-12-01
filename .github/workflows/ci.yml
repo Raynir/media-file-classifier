@@ -51,7 +51,9 @@ jobs:
         if: failure()
         with:
           name: test-results
-          path: TestResults/
+          path: |
+            TestResults/
+            tests/**/TestResults/
           retention-days: 5
 
   # Shared projects must stay cross-platform for the Android app (D028), so build them on Linux.

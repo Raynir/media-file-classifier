@@ -8,7 +8,7 @@ How review state, the review queue and re-analysis fit together. Decisions: D020
 - `MarkReviewed(outcome, now)` works from either state. `MarkUnreviewed(now)` clears the outcome.
 - `ReviewStatusChangedAt` is the review date. It changes only when the status or the outcome changes (D079), so re-applying the same outcome keeps the date.
 - New items start Unreviewed. Schema 23 added `review_outcome`; items reviewed before it count as Accepted.
-- Scan, rescan and watcher writes never touch the review columns (`MediaItemRepository.AttachFileChangesAsync`).
+- **Writing review state:** only `IMediaItemRepository.SetReviewAsync(ids, outcome or null, now)` (review actions, MFC-148) and the re-analysis reset write it, each as a targeted update. `UpdateAsync`, `UpdateRangeAsync` and the scan, rescan and watcher writes leave the review columns alone, so a stage holding a stale item can't undo a review or a reset.
 
 ## Review queue (E08-S01-T02)
 
@@ -25,5 +25,5 @@ How review state, the review queue and re-analysis fit together. Decisions: D020
 ## Re-analysis sends items back (E08-S01-T03)
 
 - `IAnalyzerStateRepository.ApplyRunAsync` is where every new run becomes active (E06-S07-T03). When `ItemMetadata.ApplyRun` reports `EffectiveValuesChanged`, a reviewed item goes back to Unreviewed with no outcome, in the same transaction as the run.
-- Only the review columns are written (`ExecuteUpdate`), so a concurrent favourite or file change is kept. The change time is the run's completion. An item that is already unreviewed keeps its time (D079).
+- Only the review columns are written (`ExecuteUpdate`), so a concurrent favourite or file change is kept. The change time is the later of the run's completion and now, so it is never older than a review made meanwhile (D076). An item that is already unreviewed keeps its time (D079).
 - A run that changes nothing effective (same values, or only user-owned fields, which become suggestions, D020) keeps the review. The first run of a reviewed item counts as a change.

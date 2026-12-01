@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
@@ -520,7 +521,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         await writer.ExecuteAsync(
             (db, token) =>
             {
-                db.MediaItems.Update(item);
+                KeepReview(db.MediaItems.Update(item));
                 return db.SaveChangesAsync(token);
             },
             cancellationToken).ConfigureAwait(false);
@@ -537,7 +538,11 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             await writer.ExecuteAsync(
                 (db, token) =>
                 {
-                    db.MediaItems.UpdateRange(batch);
+                    foreach (var item in batch)
+                    {
+                        KeepReview(db.MediaItems.Update(item));
+                    }
+
                     return db.SaveChangesAsync(token);
                 },
                 cancellationToken).ConfigureAwait(false);
@@ -643,6 +648,53 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                                 setters => setters
                                     .SetProperty(item => item.IsFavorite, isFavorite)
                                     .SetProperty(item => item.FavoriteChangedAt, now),
+                                token)
+                            .ConfigureAwait(false);
+                    }
+
+                    return due;
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (done.Count > 0)
+            {
+                changed.AddRange(done);
+                RaiseChanged();
+            }
+        }
+
+        return changed;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Id<MediaItem>>> SetReviewAsync(IReadOnlyCollection<Id<MediaItem>> ids, ReviewOutcome? outcome, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (outcome is { } value && !Enum.IsDefined(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown review outcome.");
+        }
+
+        var status = outcome is null ? ReviewStatus.Unreviewed : ReviewStatus.Reviewed;
+        var changed = new List<Id<MediaItem>>();
+        foreach (var batch in ids.Distinct().Chunk(BatchSize))
+        {
+            var done = await writer.ExecuteAsync<IReadOnlyList<Id<MediaItem>>>(
+                async (db, token) =>
+                {
+                    var due = await db.MediaItems
+                        .Where(item => batch.Contains(item.Id) && (item.ReviewStatus != status || item.ReviewOutcome != outcome))
+                        .Select(item => item.Id)
+                        .ToListAsync(token)
+                        .ConfigureAwait(false);
+                    if (due.Count > 0)
+                    {
+                        await db.MediaItems
+                            .Where(item => due.Contains(item.Id))
+                            .ExecuteUpdateAsync(
+                                setters => setters
+                                    .SetProperty(item => item.ReviewStatus, status)
+                                    .SetProperty(item => item.ReviewOutcome, outcome)
+                                    .SetProperty(item => item.ReviewStatusChangedAt, now),
                                 token)
                             .ConfigureAwait(false);
                     }
@@ -785,9 +837,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
 
             var entry = db.MediaItems.Update(item);
             attached.Add(item.Id);
-            entry.Property(row => row.ReviewStatus).IsModified = false;
-            entry.Property(row => row.ReviewStatusChangedAt).IsModified = false;
-            entry.Property(row => row.ReviewOutcome).IsModified = false;
+            KeepReview(entry);
             entry.Property(row => row.IsFavorite).IsModified = false;
             entry.Property(row => row.FavoriteChangedAt).IsModified = false;
             if (keepExclusion && (status == MediaItemStatus.Excluded || item.Status == MediaItemStatus.Excluded))
@@ -805,6 +855,15 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     // Listeners run on the writing thread, often a job's. The items are written by now, so a listener that fails is
     // logged and the others still hear the change: one listener mustn't fail the import or rescan that wrote them
     // (MFC-1002).
+    // Review state is written only by SetReviewAsync and the re-analysis reset (E08-S01), each a targeted update, so a
+    // whole-item write from a stage that held the item meanwhile never undoes a review or a reset.
+    private static void KeepReview(EntityEntry<MediaItem> entry)
+    {
+        entry.Property(row => row.ReviewStatus).IsModified = false;
+        entry.Property(row => row.ReviewStatusChangedAt).IsModified = false;
+        entry.Property(row => row.ReviewOutcome).IsModified = false;
+    }
+
     private void RaiseChanged()
     {
         if (Changed is not { } changed)

@@ -277,12 +277,59 @@ public sealed class MediaItemRepositoryTests : IAsyncLifetime
 
         item.ChangeStatus(MediaItemStatus.Pending, bed.Clock.Tick());
         item.SetFavorite(true, bed.Clock.Tick());
-        item.MarkReviewed(ReviewOutcome.Edited, bed.Clock.Tick());
         item.SetHashes(new FileHashes { Fingerprint = 1, ContentHash = 2, PerceptualHash = 3 });
         item.Relocate(bed.Folder.Id, RelativePath.From("moved/IMG_00001.jpg"));
         await bed.Library.Items.UpdateAsync(item, Token);
 
         Assert.Equivalent(item, await bed.Library.Items.GetAsync(item.Id, Token));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AndUpdateRangeAsync_LeaveTheStoredReviewState()
+    {
+        // A stage that loaded the item before it was reviewed must not undo the review (E08-S01).
+        var item = bed.NewItem(1);
+        await bed.Library.Items.AddAsync(item, Token);
+        var reviewedAt = bed.Clock.Tick();
+        await bed.Library.Items.SetReviewAsync([item.Id], ReviewOutcome.Edited, reviewedAt, Token);
+
+        item.ChangeStatus(MediaItemStatus.Pending, bed.Clock.Tick());
+        await bed.Library.Items.UpdateAsync(item, Token);
+        await bed.Library.Items.UpdateRangeAsync([item], Token);
+
+        var stored = await bed.Library.Items.GetAsync(item.Id, Token);
+        Assert.NotNull(stored);
+        Assert.Equal(MediaItemStatus.Pending, stored.Status);
+        Assert.Equal(ReviewStatus.Reviewed, stored.ReviewStatus);
+        Assert.Equal(ReviewOutcome.Edited, stored.ReviewOutcome);
+        Assert.Equal(reviewedAt, stored.ReviewStatusChangedAt);
+    }
+
+    [Fact]
+    public async Task SetReviewAsync_ChangesOnlyItemsWithAnotherState()
+    {
+        var first = bed.NewItem(1);
+        var second = bed.NewItem(2);
+        await bed.Library.Items.AddRangeAsync([first, second], Token);
+        var acceptedAt = bed.Clock.Tick();
+        await bed.Library.Items.SetReviewAsync([first.Id], ReviewOutcome.Accepted, acceptedAt, Token);
+
+        var changed = await bed.Library.Items.SetReviewAsync([first.Id, second.Id, Id<MediaItem>.New()], ReviewOutcome.Accepted, bed.Clock.Tick(), Token);
+        var rejectedAt = bed.Clock.Tick();
+        var rejected = await bed.Library.Items.SetReviewAsync([first.Id], ReviewOutcome.Rejected, rejectedAt, Token);
+        var unreviewedAt = bed.Clock.Tick();
+        var unreviewed = await bed.Library.Items.SetReviewAsync([first.Id, first.Id], null, unreviewedAt, Token);
+
+        Assert.Equal([second.Id], changed);
+        Assert.Equal([first.Id], rejected);
+        Assert.Equal([first.Id], unreviewed);
+        var stored = await bed.Library.Items.GetAsync(first.Id, Token);
+        Assert.NotNull(stored);
+        Assert.Equal(ReviewStatus.Unreviewed, stored.ReviewStatus);
+        Assert.Null(stored.ReviewOutcome);
+        Assert.Equal(unreviewedAt, stored.ReviewStatusChangedAt);
+        Assert.Empty(await bed.Library.Items.SetReviewAsync([first.Id], null, bed.Clock.Tick(), Token));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => bed.Library.Items.SetReviewAsync([first.Id], (ReviewOutcome)9, bed.Clock.Tick(), Token));
     }
 
     [Fact]

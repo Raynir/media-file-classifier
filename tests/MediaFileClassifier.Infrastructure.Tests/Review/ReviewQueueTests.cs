@@ -76,8 +76,7 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     {
         var older = await AddAsync(1, withRun: true, importedAt: LibraryTestBed.Start.AddMinutes(1));
         var newer = await AddAsync(2, withRun: true, importedAt: LibraryTestBed.Start.AddMinutes(2));
-        newer.MarkReviewed(ReviewOutcome.Accepted, bed.Clock.Tick());
-        await bed.Library.Items.UpdateAsync(newer, Token);
+        await bed.Library.Items.SetReviewAsync([newer.Id], ReviewOutcome.Accepted, bed.Clock.Tick(), Token);
 
         var next = await Queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, ReviewQueuePosition.Of(newer), Token);
 
@@ -211,8 +210,8 @@ public sealed class ReviewQueueTests : IAsyncLifetime
         // Reviewed after the run: the first run changes the effective values, so it would send the item back.
         if (review is { } outcome)
         {
+            await bed.Library.Items.SetReviewAsync([item.Id], outcome, at, Token);
             item.MarkReviewed(outcome, at);
-            await bed.Library.Items.UpdateAsync(item, Token);
         }
 
         return item;

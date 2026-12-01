@@ -272,8 +272,10 @@ public sealed class LibraryStoreTests
             Assert.Equal(ReviewOutcome.Accepted, upgraded.ReviewOutcome);
 
             upgraded.SetFavorite(false, bed.Clock.Tick());
-            upgraded.MarkUnreviewed(bed.Clock.Tick());
+            var unreviewedAt = bed.Clock.Tick();
+            upgraded.MarkUnreviewed(unreviewedAt);
             await bed.Library.Items.UpdateAsync(upgraded, Token);
+            await bed.Library.Items.SetReviewAsync([upgraded.Id], null, unreviewedAt, Token);
             Assert.Equivalent(upgraded, await bed.Library.Items.GetAsync(item.Id, Token));
         }
     }

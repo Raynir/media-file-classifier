@@ -49,7 +49,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);
-        AnalyzerStates = new AnalyzerStateRepository(connections, writer);
+        AnalyzerStates = new AnalyzerStateRepository(connections, writer, timeProvider);
         Activity = new ActivityRepository(connections, writer);
         var duplicates = new DuplicateGroupRepository(connections, writer, loggerFactory.CreateLogger<DuplicateGroupRepository>());
         Duplicates = duplicates;

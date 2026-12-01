@@ -152,6 +152,25 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
         return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. changed.Select(item => item.Id)]);
     }
 
+    public Task<IReadOnlyList<Id<MediaItem>>> SetReviewAsync(IReadOnlyCollection<Id<MediaItem>> ids, ReviewOutcome? outcome, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var changed = Items.Where(item => ids.Contains(item.Id) && item.ReviewOutcome != outcome).ToList();
+        foreach (var item in changed)
+        {
+            if (outcome is { } value)
+            {
+                item.MarkReviewed(value, now);
+            }
+            else
+            {
+                item.MarkUnreviewed(now);
+            }
+        }
+
+        RaiseChanged();
+        return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. changed.Select(item => item.Id)]);
+    }
+
     public Task UpdateRangeAsync(IReadOnlyCollection<MediaItem> items, CancellationToken cancellationToken = default)
     {
         UpdatedRanges.Add([.. items]);

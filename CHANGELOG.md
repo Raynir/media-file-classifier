@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Review state and review queue, part A (MFC-146): a reviewed item now records how the review ended (Accepted, Edited or Rejected) and when. Items reviewed before this count as Accepted. A review queue holds the indexed, unreviewed items that have AI results, newest or oldest import first. It can be limited to a folder, chosen items such as search results, or items with new AI suggestions. Getting the next item takes under 1 ms at 100,000 items. A re-analysis that changes an item's effective values puts a reviewed item back in the queue. Review state is now written only through `SetReviewAsync` and that reset, so a background stage can't undo it. Nothing in the UI uses this yet: the Pending review entry, progress display and state filter come with part B. The library schema is now 23. Details: `docs/review-workflow.md`.
+
 ## 1.2.0 — 2026-12-01
 
 ### Added

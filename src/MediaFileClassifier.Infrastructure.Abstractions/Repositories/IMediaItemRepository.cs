@@ -175,6 +175,20 @@ public interface IMediaItemRepository
     Task<IReadOnlyList<Id<MediaItem>>> SetFavoriteAsync(IReadOnlyCollection<Id<MediaItem>> ids, bool isFavorite, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sets the review state of items (E08-S01, D021): reviewed with an outcome, or back to unreviewed. This is the only
+    /// way review state is written after an item is added; <see cref="UpdateAsync(MediaItem, CancellationToken)"/> leaves
+    /// it alone, so a stale item can't undo a review or a re-analysis reset. Batches of one transaction each, without
+    /// loading the items. Items that already have the state (status and outcome), or no longer exist, are left alone,
+    /// so their change time stays (D079).
+    /// </summary>
+    /// <param name="ids">The item IDs.</param>
+    /// <param name="outcome">The review outcome, or <c>null</c> for unreviewed.</param>
+    /// <param name="now">The change time, which becomes the review date.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The IDs of the items that changed.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> SetReviewAsync(IReadOnlyCollection<Id<MediaItem>> ids, ReviewOutcome? outcome, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds which of the given items still exist (E14-S03), e.g. to keep a selection across a refresh.
     /// </summary>
     /// <param name="ids">The item IDs.</param>
@@ -301,7 +315,8 @@ public interface IMediaItemRepository
     Task AddRangeAsync(IReadOnlyCollection<MediaItem> items, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stores the changes made to an item, e.g. by <see cref="MediaItem.ChangeStatus"/>.
+    /// Stores the changes made to an item, e.g. by <see cref="MediaItem.ChangeStatus"/>. The review state isn't written:
+    /// use <see cref="SetReviewAsync"/>.
     /// </summary>
     /// <param name="item">The changed item.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -309,7 +324,8 @@ public interface IMediaItemRepository
     Task UpdateAsync(MediaItem item, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stores the changes made to many items, in batches like <see cref="AddRangeAsync"/>.
+    /// Stores the changes made to many items, in batches like <see cref="AddRangeAsync"/>. The review state isn't
+    /// written: use <see cref="SetReviewAsync"/>.
     /// </summary>
     /// <param name="items">The changed items.</param>
     /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>

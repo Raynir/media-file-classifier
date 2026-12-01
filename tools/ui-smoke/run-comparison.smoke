@@ -1,5 +1,6 @@
 # UI smoke script for the re-analysis comparison (E08-S06-T01, MFC-678): the Compare AI runs link in Details > Overview,
-# the comparison in the browser's place (wide and narrow), the unchanged rows, and the no-differences state.
+# the comparison in the browser's place (wide and narrow), the unchanged rows, choosing and applying resolutions
+# (E08-S06-T02, MFC-680) with the unsaved-choices prompt, and the no-differences state.
 # Run from the repository root:
 #   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/run-comparison.smoke --out artifacts/ui-smoke/mfc-151
 
@@ -36,10 +37,37 @@ shot 04-comparison-narrow
 window 1600x900
 wait 500ms
 
-# Esc closes it and the browser comes back.
+# Choose with the keyboard (E08-S06-T02): 1 on Title is Accept new, Down then 3 on Description is Restore previous.
+focus RadioButton
+key 1
+key Down
+key 3
+wait 300ms
+shot 05-choices
+
+# Esc with choices not applied asks Save / Discard / Stay (D407); Stay keeps them.
 focus CloseButton
 key Escape
+wait-for dialog
+dialog-shot 06-unsaved-prompt
+dialog-click Stay
+wait-for no-dialog
+
+# Apply: the two rows are resolved, keep their accepted values and lose their radios; the rest stay to decide.
+focus ApplyButton
+key Enter
+wait 1000ms
+shot 07-after-apply
+
+# Accept all new, then Apply: nothing is left, so the comparison closes and Details shows the accepted values.
+key Shift+A
+wait 300ms
+shot 08-accept-all
+focus ApplyButton
+key Enter
 wait-for hidden ComparisonTable
+wait 500ms
+shot 09-applied-details
 
 # Runs that agree.
 select png-alpha.png
@@ -48,7 +76,7 @@ focus CompareRunsLink
 key Enter
 wait-for visible NoDifferencesPanel
 wait 500ms
-shot 05-no-differences
+shot 10-no-differences
 focus BackToItemLink
 key Enter
 wait-for hidden NoDifferencesPanel

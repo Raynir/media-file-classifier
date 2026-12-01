@@ -3992,4 +3992,79 @@
   <data name="Editor_Field_People" xml:space="preserve">
     <value>People</value>
   </data>
+  <data name="Compare_AcceptNew" xml:space="preserve">
+    <value>Accept new</value>
+  </data>
+  <data name="Compare_KeepCurrent" xml:space="preserve">
+    <value>Keep current</value>
+  </data>
+  <data name="Compare_RestorePrevious" xml:space="preserve">
+    <value>Restore previous</value>
+  </data>
+  <data name="Compare_AcceptNew_For" xml:space="preserve">
+    <value>Accept new for {0}</value>
+  </data>
+  <data name="Compare_KeepCurrent_For" xml:space="preserve">
+    <value>Keep current for {0}</value>
+  </data>
+  <data name="Compare_RestorePrevious_For" xml:space="preserve">
+    <value>Restore previous for {0}</value>
+  </data>
+  <data name="Compare_KeepNote" xml:space="preserve">
+    <value>Your value stays unless you choose Accept new.</value>
+  </data>
+  <data name="Compare_AcceptAllNew" xml:space="preserve">
+    <value>Accept all new</value>
+  </data>
+  <data name="Compare_KeepAllCurrent" xml:space="preserve">
+    <value>Keep all current</value>
+  </data>
+  <data name="Compare_Apply" xml:space="preserve">
+    <value>Apply choices</value>
+  </data>
+  <data name="Compare_Apply_One" xml:space="preserve">
+    <value>Apply {0} choice</value>
+  </data>
+  <data name="Compare_Apply_Other" xml:space="preserve">
+    <value>Apply {0} choices</value>
+  </data>
+  <data name="Compare_ApplyFailed" xml:space="preserve">
+    <value>The choices couldn't be applied. Try again.</value>
+  </data>
+  <data name="Compare_ActionsLabel" xml:space="preserve">
+    <value>Comparison actions</value>
+  </data>
+  <data name="Compare_ResolutionLabel" xml:space="preserve">
+    <value>Resolution</value>
+  </data>
+  <data name="Compare_Tag_Add" xml:space="preserve">
+    <value>✓ add</value>
+  </data>
+  <data name="Compare_Tag_Dismiss" xml:space="preserve">
+    <value>✕ dismiss</value>
+  </data>
+  <data name="Compare_Tag_Remove" xml:space="preserve">
+    <value>✓ remove</value>
+  </data>
+  <data name="Compare_Tag_Keep" xml:space="preserve">
+    <value>✕ keep</value>
+  </data>
+  <data name="Compare_Tag_AddName" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="Compare_Tag_DismissName" xml:space="preserve">
+    <value>Dismiss {0}</value>
+  </data>
+  <data name="Compare_Tag_RemoveName" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Compare_Tag_KeepName" xml:space="preserve">
+    <value>Keep {0}</value>
+  </data>
+  <data name="Compare_Tag_Settled" xml:space="preserve">
+    <value>Removal accepted</value>
+  </data>
+  <data name="Compare_GuardName" xml:space="preserve">
+    <value>Compare · {0}</value>
+  </data>
 </root>

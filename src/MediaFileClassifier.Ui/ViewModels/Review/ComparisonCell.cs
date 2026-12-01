@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Text;
 
@@ -6,12 +7,31 @@ namespace MediaFileClassifier.Ui.ViewModels.Review;
 /// <summary>
 /// One entry of a list or tag cell of the re-analysis comparison (E08-S06-T01): an object, a scene or a tag, marked
 /// "+entry" (underlined) when the new run added it and "−entry" (struck through) when it dropped it, so colour is never
-/// the only cue.
+/// the only cue. A decidable tag chip takes ✓ or ✕ (E08-S06-T02, D362, D413).
 /// </summary>
-/// <param name="Text">What the chip shows, with its + or − sign.</param>
-/// <param name="Kind">Same, Inserted (added by the new run) or Removed (dropped by it).</param>
-public sealed record ComparisonChip(string Text, DiffKind Kind)
+public sealed partial class ComparisonChip : ObservableObject
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ComparisonChip"/> class.
+    /// </summary>
+    /// <param name="text">What the chip shows, with its + or − sign.</param>
+    /// <param name="kind">Same, Inserted (added by the new run) or Removed (dropped by it).</param>
+    public ComparisonChip(string text, DiffKind kind)
+    {
+        Text = text;
+        Kind = kind;
+    }
+
+    /// <summary>
+    /// Gets what the chip shows, with its + or − sign.
+    /// </summary>
+    public string Text { get; }
+
+    /// <summary>
+    /// Gets whether the new run added or dropped the entry.
+    /// </summary>
+    public DiffKind Kind { get; }
+
     /// <summary>
     /// Gets a value indicating whether the new run added the entry.
     /// </summary>
@@ -37,6 +57,57 @@ public sealed record ComparisonChip(string Text, DiffKind Kind)
     /// Gets the tag change the chip shows, or <see langword="null"/> for a list entry or an unchanged tag.
     /// </summary>
     public TagComparison? Tag { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the chip offers ✓ and ✕.
+    /// </summary>
+    public bool IsDecidable => Tag is not null && !IsNeutral;
+
+    /// <summary>
+    /// Gets the ✓ button's text, e.g. "✓ add" or "✓ remove".
+    /// </summary>
+    public string AcceptLabel { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the ✕ button's text, e.g. "✕ dismiss" or "✕ keep".
+    /// </summary>
+    public string DismissLabel { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the ✓ button's accessible name, e.g. "Add dog".
+    /// </summary>
+    public string AcceptName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the ✕ button's accessible name, e.g. "Dismiss dog".
+    /// </summary>
+    public string DismissName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the choice: <see langword="true"/> for ✓ (follow the new run), <see langword="false"/> for ✕, or
+    /// <see langword="null"/> while undecided.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAccepted), nameof(IsDismissed))]
+    public partial bool? Decision { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether ✓ is chosen; unchecking it leaves the chip undecided.
+    /// </summary>
+    public bool IsAccepted
+    {
+        get => Decision == true;
+        set => Decision = value ? true : Decision == true ? null : Decision;
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether ✕ is chosen; unchecking it leaves the chip undecided.
+    /// </summary>
+    public bool IsDismissed
+    {
+        get => Decision == false;
+        set => Decision = value ? false : Decision == false ? null : Decision;
+    }
 }
 
 /// <summary>

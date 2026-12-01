@@ -39,6 +39,19 @@
     <Style Selector="Border.Chip.Neutral">
       <Setter Property="Opacity" Value="0.6" />
     </Style>
+    <Style Selector="Border.Chip.Decidable:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
+    </Style>
+    <Style Selector="ToggleButton.ChipChoice">
+      <Setter Property="Padding" Value="{DynamicResource Padding.Badge}" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+      <Setter Property="Margin" Value="4,1,0,1" />
+    </Style>
+    <Style Selector="TextBlock.FieldError">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
     <Style Selector="TextBlock.Inserted">
       <Setter Property="TextDecorations" Value="Underline" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -65,8 +78,26 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ComparisonChip">
-              <Border Classes="Chip" Classes.Neutral="{Binding IsNeutral}" ToolTip.Tip="{Binding Tip}">
-                <TextBlock Text="{Binding Text}" Classes.Inserted="{Binding IsInserted}" Classes.Removed="{Binding IsRemoved}" />
+              <!-- A decidable tag chip takes ✓ or ✕ (D362, D413): Enter accepts, Shift+Enter dismisses. -->
+              <Border Classes="Chip"
+                      Classes.Neutral="{Binding IsNeutral}"
+                      Classes.Decidable="{Binding IsDecidable}"
+                      Focusable="{Binding IsDecidable}"
+                      ToolTip.Tip="{Binding Tip}"
+                      AutomationProperties.Name="{Binding Text}">
+                <WrapPanel>
+                  <TextBlock Text="{Binding Text}" VerticalAlignment="Center" Classes.Inserted="{Binding IsInserted}" Classes.Removed="{Binding IsRemoved}" />
+                  <ToggleButton Classes="ChipChoice"
+                                Content="{Binding AcceptLabel}"
+                                IsVisible="{Binding IsDecidable}"
+                                IsChecked="{Binding IsAccepted}"
+                                AutomationProperties.Name="{Binding AcceptName}" />
+                  <ToggleButton Classes="ChipChoice"
+                                Content="{Binding DismissLabel}"
+                                IsVisible="{Binding IsDecidable}"
+                                IsChecked="{Binding IsDismissed}"
+                                AutomationProperties.Name="{Binding DismissName}" />
+                </WrapPanel>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -93,6 +124,29 @@
       </StackPanel>
     </DataTemplate>
 
+    <!-- The row's resolutions (E08-S06-T02): only those it offers, nothing preselected; 1, 2 and 3 pick them. -->
+    <DataTemplate x:Key="ResolutionTemplate" x:DataType="vm:ComparisonRowViewModel">
+      <StackPanel Spacing="{DynamicResource Space.XS}" IsVisible="{Binding IsDecidable}">
+        <ItemsControl ItemsSource="{Binding Options}" AutomationProperties.Name="{l:Loc Compare_ResolutionLabel}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ResolutionOptionViewModel">
+              <RadioButton Content="{Binding Label}"
+                           GroupName="{Binding GroupName}"
+                           IsChecked="{Binding IsChecked}"
+                           Margin="{DynamicResource Margin.InfoLabel}"
+                           AutomationProperties.Name="{Binding AccessibleName}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="Secondary" Text="{l:Loc Compare_KeepNote}" IsVisible="{Binding ShowsKeepNote}" TextWrapping="Wrap" />
+      </StackPanel>
+    </DataTemplate>
+
     <!-- Wide: one table row per field. The resolution choices (E08-S06-T02) go under the cells. -->
     <DataTemplate x:Key="RowTemplate" x:DataType="vm:ComparisonRowViewModel">
       <Border Classes="Row"
@@ -100,7 +154,7 @@
               Focusable="True"
               ToolTip.Tip="{Binding RunsTip}"
               AutomationProperties.Name="{Binding AccessibleName}">
-        <Grid ColumnDefinitions="Auto,*,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+        <Grid ColumnDefinitions="Auto,*,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
           <StackPanel Grid.Column="0" Width="{StaticResource Compare.LabelWidth}">
             <TextBlock Classes="FieldLabel" Text="{Binding Label}" TextWrapping="Wrap" />
             <TextBlock Classes="Secondary" Text="{l:Loc Compare_Changed}" IsVisible="{Binding IsChanged}" />
@@ -112,6 +166,12 @@
                           Content="{Binding}"
                           ContentTemplate="{StaticResource UserTemplate}"
                           IsVisible="{Binding ShowsUserColumn}" />
+          <ContentControl Grid.Row="1"
+                          Grid.Column="1"
+                          Grid.ColumnSpan="3"
+                          Content="{Binding}"
+                          ContentTemplate="{StaticResource ResolutionTemplate}"
+                          IsVisible="{Binding IsDecidable}" />
         </Grid>
       </Border>
     </DataTemplate>
@@ -137,6 +197,7 @@
             <TextBlock Classes="Secondary" Text="{l:Loc Compare_Column_User}" />
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource UserTemplate}" />
           </StackPanel>
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ResolutionTemplate}" IsVisible="{Binding IsDecidable}" />
         </StackPanel>
       </Border>
     </DataTemplate>
@@ -155,6 +216,40 @@
       </Button>
       <TextBlock Classes="Title" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
     </DockPanel>
+
+    <!-- Accept all new, Keep all current, and Apply with the number of choices (E08-S06-T02). -->
+    <Border x:Name="ActionBar"
+            DockPanel.Dock="Bottom"
+            BorderBrush="{DynamicResource Brush.Border.Divider}"
+            BorderThickness="0,1,0,0"
+            Padding="{DynamicResource Padding.Callout}"
+            IsVisible="{Binding HasDecidable}"
+            AutomationProperties.Name="{l:Loc Compare_ActionsLabel}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="ApplyButton"
+                  Classes="accent"
+                  Content="{Binding ApplyText}"
+                  Command="{Binding ApplyCommand}"
+                  AutomationProperties.Name="{Binding ApplyText}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="AcceptAllNewButton"
+                  Content="{l:Loc Compare_AcceptAllNew}"
+                  Command="{Binding AcceptAllNewCommand}"
+                  AutomationProperties.Name="{l:Loc Compare_AcceptAllNew}" />
+          <Button x:Name="KeepAllCurrentButton"
+                  Content="{l:Loc Compare_KeepAllCurrent}"
+                  Command="{Binding KeepAllCurrentCommand}"
+                  AutomationProperties.Name="{l:Loc Compare_KeepAllCurrent}" />
+          <TextBlock Classes="FieldError"
+                     VerticalAlignment="Center"
+                     TextWrapping="Wrap"
+                     Text="{Binding ApplyError}"
+                     IsVisible="{Binding ApplyError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
 
     <!-- The preview: 35 % on the left, 30 % from 800 to 1099 px, a strip on top under 800 px. -->
     <Border x:Name="PreviewPane"

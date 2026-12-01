@@ -313,7 +313,8 @@ public static class UiModule
             provider.GetRequiredService<ISender>(),
             provider.GetRequiredService<Localizer>(),
             provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
-            provider.GetService<ILogger<RunComparisonViewModel>>()));
+            provider.GetService<ILogger<RunComparisonViewModel>>(),
+            provider.GetService<UnsavedChangesGuard>()));
         services.AddSingleton<IRunComparisonHost>(provider => provider.GetRequiredService<BrowserPages>());
 
         // Activity log (E15-S04).

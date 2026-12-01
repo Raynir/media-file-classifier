@@ -1,10 +1,12 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using MediaFileClassifier.Domain.Metadata;
 
 namespace MediaFileClassifier.Ui.ViewModels.Review;
 
 /// <summary>
 /// A row of the re-analysis comparison (E08-S06-T01): a field, or the tags, with the previous run's value, the new
-/// run's value and the user value.
+/// run's value and the user value. A field row that needs a decision offers its resolutions as a radio group, with
+/// nothing preselected (E08-S06-T02).
 /// </summary>
 public sealed partial class ComparisonRowViewModel : ViewModelBase
 {
@@ -31,7 +33,8 @@ public sealed partial class ComparisonRowViewModel : ViewModelBase
     public string Label { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the row needs a decision: it is tinted and listed, not collapsed.
+    /// Gets a value indicating whether the runs differ or the user value has a suggestion: the row is tinted and
+    /// listed, not collapsed.
     /// </summary>
     public bool IsChanged { get; }
 
@@ -85,4 +88,121 @@ public sealed partial class ComparisonRowViewModel : ViewModelBase
     /// Gets the row's accessible name, e.g. "Title, changed. Previous: Beach. New: Beach day. Your value: Sunny day, edited".
     /// </summary>
     public string AccessibleName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the resolutions the row offers, in Accept new, Keep current, Restore previous order; empty when the row has
+    /// nothing to decide.
+    /// </summary>
+    public IReadOnlyList<ResolutionOptionViewModel> Options { get; private set; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether the row shows "Your value stays unless you choose Accept new.": it has a user
+    /// value and no Restore previous.
+    /// </summary>
+    public bool ShowsKeepNote { get; init; }
+
+    /// <summary>
+    /// Gets the radio group's name, unique to the row.
+    /// </summary>
+    public string GroupName { get; } = "Resolution-" + Guid.NewGuid().ToString("N");
+
+    /// <summary>
+    /// Gets a value indicating whether the row offers resolutions.
+    /// </summary>
+    public bool IsDecidable => Options.Count > 0;
+
+    /// <summary>
+    /// Gets the tag chips that take ✓ or ✕.
+    /// </summary>
+    public IEnumerable<ComparisonChip> DecidableChips => New.Chips.Where(chip => chip.IsDecidable);
+
+    /// <summary>
+    /// Gets or sets the chosen resolution, or <see langword="null"/> while undecided.
+    /// </summary>
+    [ObservableProperty]
+    public partial FieldResolution? Choice { get; set; }
+
+    /// <summary>
+    /// Chooses a resolution if the row offers it.
+    /// </summary>
+    /// <param name="resolution">The resolution.</param>
+    /// <returns><see langword="true"/> if the row offers it.</returns>
+    public bool Choose(FieldResolution resolution)
+    {
+        if (!Options.Any(option => option.Resolution == resolution))
+        {
+            return false;
+        }
+
+        Choice = resolution;
+        return true;
+    }
+
+    /// <summary>
+    /// Sets the resolutions the row offers.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    internal void Offer(IReadOnlyList<ResolutionOptionViewModel> options) => Options = options;
+
+    partial void OnChoiceChanged(FieldResolution? value)
+    {
+        foreach (var option in Options)
+        {
+            option.Refresh();
+        }
+    }
+}
+
+/// <summary>
+/// One radio of a comparison row's resolution group (E08-S06-T02): Accept new, Keep current or Restore previous.
+/// </summary>
+/// <param name="row">The row.</param>
+/// <param name="resolution">The resolution.</param>
+/// <param name="label">The radio's text, e.g. "Accept new".</param>
+/// <param name="accessibleName">The radio's accessible name, e.g. "Accept new for Title".</param>
+public sealed class ResolutionOptionViewModel(ComparisonRowViewModel row, FieldResolution resolution, string label, string accessibleName) : ObservableObject
+{
+    /// <summary>
+    /// Gets the resolution.
+    /// </summary>
+    public FieldResolution Resolution { get; } = resolution;
+
+    /// <summary>
+    /// Gets the radio's text.
+    /// </summary>
+    public string Label { get; } = label;
+
+    /// <summary>
+    /// Gets the radio's accessible name.
+    /// </summary>
+    public string AccessibleName { get; } = accessibleName;
+
+    /// <summary>
+    /// Gets the row's radio group name.
+    /// </summary>
+    public string GroupName => row.GroupName;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether this resolution is the row's choice.
+    /// </summary>
+    public bool IsChecked
+    {
+        get => row.Choice == Resolution;
+        set
+        {
+            if (value)
+            {
+                row.Choice = Resolution;
+            }
+            else if (row.Choice == Resolution)
+            {
+                row.Choice = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tells the radio the row's choice changed.
+    /// </summary>
+    internal void Refresh() => OnPropertyChanged(nameof(IsChecked));
 }

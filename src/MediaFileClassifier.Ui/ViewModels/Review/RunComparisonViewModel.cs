@@ -8,8 +8,10 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Text;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
+using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Review.CompareRuns;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -20,7 +22,8 @@ namespace MediaFileClassifier.Ui.ViewModels.Review;
 /// <summary>
 /// The re-analysis comparison of one item (E08-S06-T01): previous AI run, new AI run and the user value, field by
 /// field, with the item's preview. Whoever hosts it (the page that takes the browser's place, later Single review)
-/// gives it the item and what closing does.
+/// gives it the item and what closing does. Each changed row is resolved with a radio group and each tag change with
+/// ✓ or ✕; Apply writes the decided ones through <see cref="EditMetadataCommand"/> (E08-S06-T02).
 /// </summary>
 public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
 {
@@ -28,6 +31,10 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     private readonly Localizer localizer;
     private readonly ThumbnailLoader? thumbnails;
     private readonly ILogger logger;
+    private readonly UnsavedChangesGuard? guard;
+    private readonly HashSet<TagName> settledTags = [];
+    private IDisposable? guardRegistration;
+    private string fileName = string.Empty;
     private Action? close;
     private ThumbnailLease? lease;
     private CancellationTokenSource? loading;
@@ -40,13 +47,27 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     /// <param name="localizer">UI strings.</param>
     /// <param name="thumbnails">Loads the preview, or <see langword="null"/> for none.</param>
     /// <param name="logger">Logs a comparison that couldn't be loaded.</param>
-    public RunComparisonViewModel(ISender sender, Localizer localizer, ThumbnailLoader? thumbnails = null, ILogger<RunComparisonViewModel>? logger = null)
+    /// <param name="guard">Asks Save / Discard / Stay when the comparison closes with unapplied choices (D407), or
+    /// <see langword="null"/> to close without asking.</param>
+    public RunComparisonViewModel(
+        ISender sender,
+        Localizer localizer,
+        ThumbnailLoader? thumbnails = null,
+        ILogger<RunComparisonViewModel>? logger = null,
+        UnsavedChangesGuard? guard = null)
     {
+        this.guard = guard;
         this.sender = sender;
         this.localizer = localizer;
         this.thumbnails = thumbnails;
         this.logger = logger ?? NullLogger<RunComparisonViewModel>.Instance;
     }
+
+    /// <summary>
+    /// Raised when applied choices were written and the comparison shown again, so the view can put the keyboard on
+    /// what is left to decide.
+    /// </summary>
+    public event EventHandler? Applied;
 
     /// <summary>
     /// Gets the item compared, or <see langword="null"/> before <see cref="OpenAsync"/>.
@@ -129,6 +150,48 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     public partial string? Message { get; private set; }
 
     /// <summary>
+    /// Gets the number of decided rows and chips.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ApplyText), nameof(HasPendingChoices))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial int DecidedCount { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether choices are being applied.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial bool IsApplying { get; private set; }
+
+    /// <summary>
+    /// Gets why the last Apply failed, or <see langword="null"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? ApplyError { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a row or chip is left to decide: the action bar shows.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasDecidable { get; private set; }
+
+    /// <summary>
+    /// Gets the Apply button's text: "Apply choices", or "Apply 3 choices" with the decided count.
+    /// </summary>
+    public string ApplyText => DecidedCount switch
+    {
+        0 => localizer.Get("Compare_Apply"),
+        1 => localizer.Format("Compare_Apply_One", Format.Number(1)),
+        _ => localizer.Format("Compare_Apply_Other", Format.Number(DecidedCount)),
+    };
+
+    /// <summary>
+    /// Gets a value indicating whether choices are made and not applied yet.
+    /// </summary>
+    public bool HasPendingChoices => DecidedCount > 0;
+
+    /// <summary>
     /// Gets a value indicating whether the runs agree: the view says so and offers the way back.
     /// </summary>
     public bool IsNoDifferences => View is not null && !HasDifferences;
@@ -160,8 +223,24 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
 
         close = onClose;
         ItemId = itemId;
+        settledTags.Clear();
+        guardRegistration ??= guard?.Register(new PendingChoices(this));
         return Loading = LoadAsync(itemId);
     }
+
+    /// <summary>
+    /// Asks Save / Discard / Stay when choices are made and not applied (D407).
+    /// </summary>
+    /// <returns><see langword="true"/> if the comparison may close.</returns>
+    public Task<bool> ConfirmLeaveAsync() =>
+        !HasPendingChoices || guard is null ? Task.FromResult(true) : guard.ConfirmLeaveAsync(new PendingChoices(this));
+
+    /// <summary>
+    /// Applies the decided rows and chips, then shows the comparison again: the resolved ones have nothing left to
+    /// decide, and undecided ones keep their suggestions.
+    /// </summary>
+    /// <returns><see langword="true"/> if the choices were written.</returns>
+    public Task<bool> ApplyChoicesAsync() => ApplyCoreAsync(closeWhenDone: false);
 
     /// <inheritdoc />
     public void Dispose()
@@ -172,6 +251,9 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         }
 
         disposed = true;
+        guardRegistration?.Dispose();
+        guardRegistration = null;
+        Watch([]);
         loading?.Cancel();
         loading?.Dispose();
         loading = null;
@@ -182,7 +264,163 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     /// Closes the comparison (Esc, ✕, or the link back when the runs agree).
     /// </summary>
     [RelayCommand]
-    private void Close() => close?.Invoke();
+    private async Task CloseAsync()
+    {
+        if (await ConfirmLeaveAsync())
+        {
+            close?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Picks Accept new on every row that offers it and ✓ on every decidable chip. Nothing is applied yet.
+    /// </summary>
+    [RelayCommand]
+    private void AcceptAllNew()
+    {
+        foreach (var row in ChangedRows)
+        {
+            row.Choose(FieldResolution.AcceptNew);
+            foreach (var chip in row.DecidableChips)
+            {
+                chip.Decision = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Picks Keep current on every row that offers it and ✕ on every decidable chip; a row without a user value stays
+    /// undecided. Nothing is applied yet.
+    /// </summary>
+    [RelayCommand]
+    private void KeepAllCurrent()
+    {
+        foreach (var row in ChangedRows)
+        {
+            row.Choose(FieldResolution.KeepCurrent);
+            foreach (var chip in row.DecidableChips)
+            {
+                chip.Decision = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies the choices; when nothing is left to decide, the comparison closes (it advances, once there is a queue).
+    /// </summary>
+    /// <returns>A task that completes when the choices are applied.</returns>
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private Task ApplyAsync() => ApplyCoreAsync(closeWhenDone: true);
+
+    private bool CanApply() => DecidedCount > 0 && !IsApplying;
+
+    private async Task<bool> ApplyCoreAsync(bool closeWhenDone)
+    {
+        if (View is not { } view || ItemId is not { } id || IsApplying)
+        {
+            return false;
+        }
+
+        var fields = ChangedRows
+            .Where(row => row.Field is not null && row.Choice is not null)
+            .Select(row => new FieldChoice(row.Field!.Field, row.Choice!.Value))
+            .ToList();
+        var chips = ChangedRows.SelectMany(row => row.DecidableChips).Where(chip => chip.Decision is not null).ToList();
+        if (fields.Count == 0 && chips.Count == 0)
+        {
+            return true;
+        }
+
+        IsApplying = true;
+        ApplyError = null;
+        try
+        {
+            var edits = ComparisonChoices.ToEdits(view.Comparison, fields, chips.Select(chip => new TagChoice(chip.Tag!.Tag, chip.Decision!.Value)));
+            if (edits.Count > 0)
+            {
+                var result = await sender.Send(new EditMetadataCommand([id], edits));
+                if (result.Error is { } error)
+                {
+                    ApplyError = localizer.Format("Editor_Error_" + error.Code, error.Limit ?? 0, error.Tag ?? string.Empty);
+                    return false;
+                }
+            }
+
+            // ✓ on a tag the new run dropped and the user doesn't have writes nothing: the tag is gone already. It
+            // stays settled while the comparison is open, so it isn't asked again.
+            foreach (var chip in chips.Where(chip => chip.Decision == true && chip.Tag!.Change == TagChange.Removed && chip.Tag.UserOrigin is null))
+            {
+                settledTags.Add(chip.Tag!.Tag);
+            }
+
+            Show(await sender.Send(new GetRunComparisonQuery(id)));
+            if (closeWhenDone && !HasDecidable)
+            {
+                close?.Invoke();
+            }
+            else
+            {
+                Applied?.Invoke(this, EventArgs.Empty);
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogApplyFailed(logger, ex);
+            ApplyError = localizer.Get("Compare_ApplyFailed");
+            return false;
+        }
+        finally
+        {
+            IsApplying = false;
+        }
+    }
+
+    private void DiscardChoices()
+    {
+        foreach (var row in ChangedRows)
+        {
+            row.Choice = null;
+            foreach (var chip in row.DecidableChips)
+            {
+                chip.Decision = null;
+            }
+        }
+    }
+
+    // Counts the decided rows and chips whenever a choice changes.
+    private void Watch(IReadOnlyList<ComparisonRowViewModel> rows)
+    {
+        foreach (var row in ChangedRows)
+        {
+            row.PropertyChanged -= OnChoiceChanged;
+            foreach (var chip in row.DecidableChips)
+            {
+                chip.PropertyChanged -= OnChoiceChanged;
+            }
+        }
+
+        foreach (var row in rows)
+        {
+            row.PropertyChanged += OnChoiceChanged;
+            foreach (var chip in row.DecidableChips)
+            {
+                chip.PropertyChanged += OnChoiceChanged;
+            }
+        }
+    }
+
+    private void OnChoiceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ComparisonRowViewModel.Choice) or nameof(ComparisonChip.Decision))
+        {
+            Count();
+        }
+    }
+
+    private void Count() => DecidedCount =
+        ChangedRows.Count(row => row.Choice is not null) + ChangedRows.SelectMany(row => row.DecidableChips).Count(chip => chip.Decision is not null);
 
     /// <summary>
     /// Expands or collapses the unchanged rows.
@@ -201,7 +439,8 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         try
         {
             var details = await sender.Send(new GetItemDetailsQuery(itemId), token);
-            Title = localizer.Format("Compare_Title", details?.FileName ?? string.Empty);
+            fileName = details?.FileName ?? string.Empty;
+            Title = localizer.Format("Compare_Title", fileName);
             var view = await sender.Send(new GetRunComparisonQuery(itemId), token);
             if (token.IsCancellationRequested)
             {
@@ -238,7 +477,10 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         if (view is null)
         {
             Message = localizer.Get("Compare_NoRuns");
+            Watch([]);
             ChangedRows = [];
+            HasDecidable = false;
+            DecidedCount = 0;
             UnchangedRows = [];
             HasDifferences = false;
             ShowsUserColumn = false;
@@ -259,10 +501,15 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
             rows.Add(tags);
         }
 
-        ChangedRows = [.. rows.Where(row => row.IsChanged)];
+        var changed = rows.Where(row => row.IsChanged).ToList();
+        Watch(changed);
+        ChangedRows = changed;
         UnchangedRows = [.. rows.Where(row => !row.IsChanged)];
         ShowsUserColumn = showsUser;
         HasDifferences = comparison.HasDifferences;
+        HasDecidable = changed.Any(row => row.IsDecidable || row.DecidableChips.Any());
+        ApplyError = null;
+        Count();
         OnPropertyChanged(nameof(IsNoDifferences));
     }
 
@@ -277,7 +524,11 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
             : ComparisonCell.ForPlaceholder(localizer.Get("Compare_None"));
         var isEdited = field.UserValue?.Origin == UserValueOrigin.Edited;
         var isAccepted = field.UserValue?.Origin == UserValueOrigin.Accepted;
-        return new ComparisonRowViewModel(label, field.IsChanged, previous, next, user)
+
+        // A changed field needs a decision while it has no user value, or its user value has a suggestion. Once
+        // resolved it has a user value from a run and no suggestion, though the two runs still differ.
+        var resolutions = field.IsChanged && (field.UserValue is null || field.HasSuggestion) ? field.Resolutions : [];
+        var row = new ComparisonRowViewModel(label, field.IsChanged, previous, next, user)
         {
             Field = field,
             ShowsUserColumn = showsUser,
@@ -285,7 +536,14 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
             IsAccepted = isAccepted,
             RunsTip = ReferenceEquals(field.Runs, header) ? null : RunsTip(field.Runs, view),
             AccessibleName = AccessibleName(label, field.IsChanged, previous, next, field.UserValue is null ? null : user.Text, isEdited),
+            ShowsKeepNote = resolutions.Count > 0 && field.UserValue is not null && !resolutions.Contains(FieldResolution.RestorePrevious),
         };
+        row.Offer([.. resolutions.Select(resolution => new ResolutionOptionViewModel(
+            row,
+            resolution,
+            localizer.Get("Compare_" + resolution),
+            localizer.Format("Compare_" + resolution + "_For", label)))]);
+        return row;
     }
 
     // Text fields: the previous cell strikes the words the new run removed, the new cell underlines the ones it added.
@@ -349,12 +607,7 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
             .Concat(comparison.Tags.Where(tag => tag.Change == TagChange.Removed).Select(tag => new ComparisonChip(tag.Tag.Value, DiffKind.Same)))
             .ToList();
         var newChips = unchanged
-            .Concat(comparison.Tags.Select(tag => new ComparisonChip(Signed(tag.Tag.Value, tag.Change == TagChange.Added ? DiffKind.Inserted : DiffKind.Removed), tag.Change == TagChange.Added ? DiffKind.Inserted : DiffKind.Removed)
-            {
-                Tag = tag,
-                IsNeutral = !tag.IsDecidable,
-                Tip = tag.IsDecidable ? null : localizer.Get("Compare_Tag_AlreadyYours"),
-            }))
+            .Concat(comparison.Tags.Select(TagChip))
             .ToList();
         var none = localizer.Get("Compare_None");
         var previous = !kept
@@ -370,6 +623,24 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
             TagChanges = comparison.Tags,
             ShowsUserColumn = showsUser,
             AccessibleName = AccessibleName(label, isChanged, previous, next, null, false),
+        };
+    }
+
+    private ComparisonChip TagChip(TagComparison tag)
+    {
+        var added = tag.Change == TagChange.Added;
+        var kind = added ? DiffKind.Inserted : DiffKind.Removed;
+        var settled = settledTags.Contains(tag.Tag);
+        var name = tag.Tag.Value;
+        return new ComparisonChip(Signed(name, kind), kind)
+        {
+            Tag = tag,
+            IsNeutral = !tag.IsDecidable || settled,
+            Tip = settled ? localizer.Get("Compare_Tag_Settled") : tag.IsDecidable ? null : localizer.Get("Compare_Tag_AlreadyYours"),
+            AcceptLabel = localizer.Get(added ? "Compare_Tag_Add" : "Compare_Tag_Remove"),
+            DismissLabel = localizer.Get(added ? "Compare_Tag_Dismiss" : "Compare_Tag_Keep"),
+            AcceptName = localizer.Format(added ? "Compare_Tag_AddName" : "Compare_Tag_RemoveName", name),
+            DismissName = localizer.Format(added ? "Compare_Tag_DismissName" : "Compare_Tag_KeepName", name),
         };
     }
 
@@ -439,4 +710,22 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't load the run comparison")]
     private static partial void LogLoadFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't apply the comparison's choices")]
+    private static partial void LogApplyFailed(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// Lets the <see cref="UnsavedChangesGuard"/> apply or drop the choices made and not applied (D407).
+    /// </summary>
+    /// <param name="comparison">The comparison.</param>
+    private sealed class PendingChoices(RunComparisonViewModel comparison) : IStagedEditor
+    {
+        public bool HasUnsavedChanges => !comparison.disposed && comparison.HasPendingChoices;
+
+        public string Description => comparison.localizer.Format("Compare_GuardName", comparison.fileName);
+
+        public Task<bool> SaveAsync() => comparison.ApplyChoicesAsync();
+
+        public void Discard() => comparison.DiscardChoices();
+    }
 }

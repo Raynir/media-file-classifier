@@ -39,7 +39,11 @@ public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel dupli
     /// </summary>
     public void ShowDuplicates()
     {
-        CloseRunComparison();
+        if (!LeaveRunComparison(ShowDuplicates))
+        {
+            return;
+        }
+
         if (!IsDuplicatesShown)
         {
             replaced = regions.Browser;
@@ -54,7 +58,11 @@ public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel dupli
     /// </summary>
     public void ShowBrowser()
     {
-        CloseRunComparison();
+        if (!LeaveRunComparison(ShowBrowser))
+        {
+            return;
+        }
+
         if (!IsDuplicatesShown)
         {
             return;
@@ -73,7 +81,11 @@ public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel dupli
             return;
         }
 
-        CloseRunComparison();
+        if (!LeaveRunComparison(() => ShowRunComparison(itemId)))
+        {
+            return;
+        }
+
         var page = runComparison();
         beforeComparison = regions.Browser;
         regions.Browser = page;
@@ -90,6 +102,29 @@ public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel dupli
 
         CloseRunComparison();
         (regions.Browser as ThumbnailGridViewModel)?.RequestFocus();
+    }
+
+    // A comparison with choices not applied asks Save / Discard / Stay first (D407); the page that replaces it comes
+    // once the user chose to go on. Stay keeps the comparison.
+    private bool LeaveRunComparison(Action then)
+    {
+        if (regions.Browser is not RunComparisonViewModel { HasPendingChoices: true } page)
+        {
+            CloseRunComparison();
+            return true;
+        }
+
+        _ = LeaveAsync(page, then);
+        return false;
+    }
+
+    private async Task LeaveAsync(RunComparisonViewModel page, Action then)
+    {
+        if (await page.ConfirmLeaveAsync() && ReferenceEquals(regions.Browser, page))
+        {
+            CloseRunComparison();
+            then();
+        }
     }
 
     private void CloseRunComparison()

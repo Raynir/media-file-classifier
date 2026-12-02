@@ -2116,6 +2116,21 @@
   <data name="Filter_HideOffline" xml:space="preserve">
     <value>Hide offline items</value>
   </data>
+  <data name="Filter_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Filter_Review_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Filter_Review_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Filter_Review_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Filter_Review_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
   <data name="Filter_Status" xml:space="preserve">
     <value>Processing status</value>
   </data>

@@ -37,6 +37,7 @@ public sealed class FilterDefinitionTests
                 (DateFilter.FilterId, FilterValueKind.DateRange, typeof(DateRangeValue)),
                 (ResolutionFilter.FilterId, FilterValueKind.Resolution, typeof(ResolutionValue)),
                 (StatusFilter.FilterId, FilterValueKind.MultiSelect, typeof(MultiSelectValue)),
+                (ReviewStateFilter.FilterId, FilterValueKind.MultiSelect, typeof(MultiSelectValue)),
                 (OutdatedAnalysisFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (NewSuggestionsFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (HasDuplicatesFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),

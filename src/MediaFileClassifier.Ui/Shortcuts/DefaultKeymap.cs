@@ -2,6 +2,7 @@ using Avalonia.Input;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Libraries;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Rescan;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Settings;
@@ -26,6 +27,9 @@ public static class DefaultKeymap
 
         // Library (E03-S05): Import files, also on the toolbar.
         Bind(LibraryCommands.ImportFiles, PhysicalKey.I, KeyModifiers.Control | KeyModifiers.Shift),
+
+        // Library (E08-S01-T04): Review pending items. Ctrl+Shift+R is Reveal in the browser, so this takes Ctrl+Alt+R.
+        Bind(ReviewCommands.ReviewPending, PhysicalKey.R, KeyModifiers.Control | KeyModifiers.Alt),
 
         // View (E13-S01)
         Bind(ShellCommands.ToggleNavigation, PhysicalKey.Digit1, KeyModifiers.Control),

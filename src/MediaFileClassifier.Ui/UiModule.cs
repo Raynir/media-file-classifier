@@ -6,6 +6,7 @@ using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Libraries.Statistics;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Models;
@@ -34,6 +35,7 @@ using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Activity;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
 using MediaFileClassifier.Ui.ViewModels.Processing;
+using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Analysis;
@@ -46,6 +48,7 @@ using MediaFileClassifier.Ui.Views.Navigation;
 using MediaFileClassifier.Ui.Views.Activity;
 using MediaFileClassifier.Ui.Views.Duplicates;
 using MediaFileClassifier.Ui.Views.Processing;
+using MediaFileClassifier.Ui.Views.Review;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.Ui.Views.Settings;
 using MediaFileClassifier.Ui.Views.Toolbar;
@@ -92,6 +95,7 @@ public static class UiModule
             .Register<ProcessingPanelViewModel, ProcessingPanelView>()
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
+            .Register<ReviewPageViewModel, ReviewPageView>()
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
             .Register<TrashReportViewModel, TrashReportView>()
@@ -194,6 +198,8 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILibrarySession>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ExcludedItemsCommands>());
+        services.AddSingleton<PendingReviewCount>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ReviewCommands>());
         services.AddSingleton<RescanRunner>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RescanCommands>());
 
@@ -302,6 +308,7 @@ public static class UiModule
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
+        services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<BrowserPages>();
 
         // Activity log (E15-S04).

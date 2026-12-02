@@ -2,6 +2,7 @@ using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
+using MediaFileClassifier.Ui.ViewModels.Review;
 
 namespace MediaFileClassifier.Ui.Libraries;
 
@@ -13,7 +14,8 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="regions">The shell's regions.</param>
 /// <param name="duplicates">The Duplicates view model.</param>
 /// <param name="grid">Gets the media browser.</param>
-public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel duplicates, Func<ThumbnailGridViewModel> grid)
+/// <param name="review">The Review page view model.</param>
+public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel duplicates, Func<ThumbnailGridViewModel> grid, ReviewPageViewModel review)
 {
     private ViewModelBase? replaced;
 
@@ -23,13 +25,48 @@ public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel dupli
     public bool IsDuplicatesShown => ReferenceEquals(regions.Browser, duplicates);
 
     /// <summary>
+    /// Gets a value indicating whether the Review page is in the main content area.
+    /// </summary>
+    public bool IsReviewShown => ReferenceEquals(regions.Browser, review);
+
+    /// <summary>
+    /// Shows the Review page in place of the media browser, and loads it (E08-S01-T04).
+    /// </summary>
+    public void ShowReview()
+    {
+        if (!IsReviewShown)
+        {
+            if (IsDuplicatesShown)
+            {
+                duplicates.Deactivate();
+            }
+            else
+            {
+                replaced = regions.Browser;
+            }
+
+            regions.Browser = review;
+        }
+
+        _ = review.ActivateAsync();
+    }
+
+    /// <summary>
     /// Shows the Duplicates view in place of the media browser, and loads it.
     /// </summary>
     public void ShowDuplicates()
     {
         if (!IsDuplicatesShown)
         {
-            replaced = regions.Browser;
+            if (IsReviewShown)
+            {
+                review.Deactivate();
+            }
+            else
+            {
+                replaced = regions.Browser;
+            }
+
             regions.Browser = duplicates;
         }
 
@@ -41,12 +78,19 @@ public sealed class BrowserPages(ShellRegions regions, DuplicatesViewModel dupli
     /// </summary>
     public void ShowBrowser()
     {
-        if (!IsDuplicatesShown)
+        if (IsReviewShown)
+        {
+            review.Deactivate();
+        }
+        else if (IsDuplicatesShown)
+        {
+            duplicates.Deactivate();
+        }
+        else
         {
             return;
         }
 
-        duplicates.Deactivate();
         regions.Browser = replaced ?? grid();
         replaced = null;
     }

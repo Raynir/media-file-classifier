@@ -1,0 +1,208 @@
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Navigation;
+using MediaFileClassifier.Ui.Review;
+using MediaFileClassifier.Ui.Shell;
+using MediaFileClassifier.Ui.ViewModels.Navigation;
+using MediaFileClassifier.Ui.ViewModels.Review;
+using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MediaFileClassifier.Ui.Tests.Review;
+
+/// <summary>
+/// The Pending review entry and the Review page (E08-S01-T04) with real library storage in a temporary folder.
+/// </summary>
+public sealed class ReviewPageTests : IAsyncDisposable
+{
+    private readonly TestServices app = TestServices.Build(configure: services => services.AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress()));
+    private IndexedFolder? photos;
+    private ModelRegistration? model;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private IOpenLibrary Library => app.Services.GetRequiredService<ILibrarySession>().Current!;
+
+    [Fact]
+    public async Task PendingReviewEntry_CountsAnalysedUnreviewedItems_AndFollowsReviews()
+    {
+        var items = await CreateLibraryAsync(analysed: 3, unanalysed: 2);
+        var panel = app.Services.GetRequiredService<NavigationPanelViewModel>();
+        await panel.ActivateAsync();
+        var entry = panel.Sections[0].Entries.Single(candidate => candidate.Key == LibraryNavigation.PendingReviewKey);
+
+        Assert.Equal(3, entry.Count);
+        Assert.Equal("3", entry.CountText);
+
+        await Library.Items.SetReviewAsync([items[0].Id], ReviewOutcome.Accepted, DateTimeOffset.UtcNow, Token);
+        await panel.RefreshAsync();
+
+        Assert.Equal(2, entry.Count);
+    }
+
+    [Fact]
+    public async Task PendingReviewEntry_HidesTheCountAtZero_AndOpensTheReviewPage()
+    {
+        await CreateLibraryAsync(analysed: 0, unanalysed: 2);
+        var panel = app.Services.GetRequiredService<NavigationPanelViewModel>();
+        var regions = app.Services.GetRequiredService<ShellRegions>();
+        var grid = new StubPage();
+        regions.Browser = grid;
+        await panel.ActivateAsync();
+        var entry = panel.Sections[0].Entries.Single(candidate => candidate.Key == LibraryNavigation.PendingReviewKey);
+
+        Assert.Null(entry.CountText);
+
+        panel.Select(entry);
+        Assert.Same(app.Services.GetRequiredService<ReviewPageViewModel>(), regions.Browser);
+
+        // Another entry brings the browser back.
+        panel.Select(panel.Sections[0].Entries[0]);
+        Assert.Same(grid, regions.Browser);
+    }
+
+    [Fact]
+    public async Task Page_ShowsProgressOfTheLibrary_AndOfAFolder()
+    {
+        var items = await CreateLibraryAsync(analysed: 4, unanalysed: 1);
+        await Library.Items.SetReviewAsync([items[0].Id], ReviewOutcome.Edited, DateTimeOffset.UtcNow, Token);
+        var page = app.Services.GetRequiredService<ReviewPageViewModel>();
+
+        await page.ActivateAsync();
+
+        Assert.Equal(new ReviewProgress(1, 3), page.Progress);
+        Assert.True(page.HasWork);
+        Assert.Equal("3 left", page.LeftText);
+        Assert.Equal("1 of 4 reviewed (25%)", page.ProgressText);
+        Assert.Equal("Review progress, 1 of 4 reviewed", page.ProgressLabel);
+        Assert.Equal(25, page.ProgressPercent);
+        Assert.Equal(["Whole library", "Folder: photos"], page.ScopeOptions.Select(option => option.Label));
+
+        page.SelectedScope = page.ScopeOptions[1];
+        await WaitForAsync(() => page.Progress is not null);
+        Assert.Equal(new ReviewProgress(1, 3), page.Progress);
+        page.Deactivate();
+    }
+
+    [Fact]
+    public async Task Page_ShowsTheStates_ForAllReviewedAndAnEmptyScope()
+    {
+        var items = await CreateLibraryAsync(analysed: 1, unanalysed: 0);
+        var page = app.Services.GetRequiredService<ReviewPageViewModel>();
+        await page.ActivateAsync();
+        Assert.True(page.HasWork);
+        Assert.False(page.IsCaughtUp);
+
+        await Library.Items.SetReviewAsync([items[0].Id], ReviewOutcome.Rejected, DateTimeOffset.UtcNow, Token);
+        await page.RefreshAsync();
+        Assert.True(page.IsCaughtUp);
+        Assert.False(page.HasWork);
+        Assert.False(page.IsNothingAnalysed);
+
+        // A folder with nothing pending shows the empty-scope state, not "all caught up".
+        page.SelectedScope = page.ScopeOptions[1];
+        await WaitForAsync(() => page.Progress is not null);
+        Assert.True(page.IsScopeEmpty);
+        Assert.False(page.IsCaughtUp);
+        page.ShowWholeLibraryCommand.Execute(null);
+        await WaitForAsync(() => page.Progress is not null);
+        Assert.True(page.IsCaughtUp);
+        page.Deactivate();
+    }
+
+    [Fact]
+    public async Task Page_ShowsNothingToReviewYet_WhenNoItemIsAnalysed()
+    {
+        await CreateLibraryAsync(analysed: 0, unanalysed: 2);
+        var page = app.Services.GetRequiredService<ReviewPageViewModel>();
+
+        await page.ActivateAsync();
+
+        Assert.True(page.IsNothingAnalysed);
+        Assert.False(page.IsCaughtUp);
+        Assert.Equal(string.Empty, page.ProgressText);
+        page.Deactivate();
+    }
+
+    [Fact]
+    public async Task ReviewCommand_IsDisabledWithAReason_UntilSomethingWaits()
+    {
+        var items = await CreateLibraryAsync(analysed: 1, unanalysed: 0);
+        var pending = app.Services.GetRequiredService<PendingReviewCount>();
+        var command = app.Services.GetRequiredService<CommandRegistry>()[ReviewCommands.ReviewPending];
+        var panel = app.Services.GetRequiredService<NavigationPanelViewModel>();
+        await panel.ActivateAsync();
+
+        Assert.Equal(1, pending.Value);
+        command.Refresh();
+        Assert.True(command.IsEnabled);
+
+        await Library.Items.SetReviewAsync([items[0].Id], ReviewOutcome.Accepted, DateTimeOffset.UtcNow, Token);
+        await panel.RefreshAsync();
+        command.Refresh();
+
+        Assert.False(command.IsEnabled);
+        Assert.Equal("Nothing is waiting for review", command.DisabledReason);
+    }
+
+    public ValueTask DisposeAsync() => app.DisposeAsync();
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 200 && !condition(); attempt++)
+        {
+            await Task.Delay(25, Token);
+        }
+
+        Assert.True(condition());
+    }
+
+    private async Task<IReadOnlyList<MediaItem>> CreateLibraryAsync(int analysed, int unanalysed)
+    {
+        await app.Services.GetRequiredService<ISender>().Send(new CreateLibraryCommand("Family", app.Root), Token);
+        photos = IndexedFolder.Create(Library.Library.Id, Path.Combine(app.Root, "photos"), Path.Combine(app.Root, "photos"), DateTimeOffset.UtcNow);
+        await Library.Folders.AddAsync(photos, Token);
+        model = ModelRegistration.Create("local", "clip", "1", null, 4, DateTimeOffset.UtcNow);
+        await Library.Models.AddAsync(model, Token);
+        var now = DateTimeOffset.UtcNow;
+        var items = Enumerable.Range(0, analysed + unanalysed)
+            .Select(index =>
+            {
+                var item = MediaItem.Discover(photos.Id, RelativePath.From($"i{index}.jpg"), MediaType.Image, 1, now, now, null, now.AddMinutes(-index));
+                item.ChangeStatus(MediaItemStatus.Pending, now);
+                item.ChangeStatus(MediaItemStatus.Indexed, now);
+                return item;
+            })
+            .ToList();
+        await Library.Items.AddRangeAsync(items, Token);
+        foreach (var item in items.Take(analysed))
+        {
+            await ApplyRunAsync(item.Id);
+        }
+
+        return items;
+    }
+
+    private async Task ApplyRunAsync(Id<MediaItem> itemId)
+    {
+        var run = AnalysisRun.Start(itemId, AnalyzerKeys.Describer, model!, "p1", DateTimeOffset.UtcNow);
+        run.Complete(DateTimeOffset.UtcNow);
+        var now = DateTimeOffset.UtcNow;
+        await Library.AnalyzerStates.ApplyRunAsync(
+            run,
+            [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText("Dog"), null, now)],
+            [TagAssignment.Ai(run, TagName.From("dog"), null, now)],
+            1,
+            AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, now),
+            Token);
+    }
+
+    private sealed class StubPage : Ui.ViewModels.ViewModelBase;
+}

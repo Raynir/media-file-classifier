@@ -8,6 +8,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using MediaFileClassifier.Infrastructure.DataAccess.Review;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
@@ -866,6 +867,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         entry.Property(row => row.ReviewStatus).IsModified = false;
         entry.Property(row => row.ReviewStatusChangedAt).IsModified = false;
         entry.Property(row => row.ReviewOutcome).IsModified = false;
+        entry.Property<double>(LowestConfidence.Property).IsModified = false;
     }
 
     private void RaiseChanged()

@@ -9,7 +9,10 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Review;
 /// </summary>
 /// <param name="ItemId">The item.</param>
 /// <param name="ImportedAt">When the item was imported.</param>
-public sealed record ReviewQueuePosition(Id<MediaItem> ItemId, DateTimeOffset ImportedAt)
+/// <param name="Confidence">The item's stored lowest confidence, filled in by the queue for
+/// <see cref="ReviewQueueOrder.LowestConfidenceFirst"/> so the cursor stays exact when the item is deleted or re-scored;
+/// <c>null</c> in the other orders and in positions made by <see cref="Of"/>, where the queue looks it up.</param>
+public sealed record ReviewQueuePosition(Id<MediaItem> ItemId, DateTimeOffset ImportedAt, double? Confidence = null)
 {
     /// <summary>
     /// Gets the position of an item.

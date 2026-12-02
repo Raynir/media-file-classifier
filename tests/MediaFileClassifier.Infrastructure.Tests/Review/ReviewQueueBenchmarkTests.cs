@@ -57,6 +57,8 @@ public sealed class ReviewQueueBenchmarkTests : IAsyncLifetime
             ("library, oldest first, after the middle", () => queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.OldestImportFirst, middle, Token)),
             ("subfolder (1 in 10 items)", () => queue.GetNextAsync(ReviewQueueScope.Folder(bed.Folder.Id, "album/6"), ReviewQueueOrder.NewestImportFirst, middle, Token)),
             ("with suggestions (1 in 1,000 items)", () => queue.GetNextAsync(ReviewQueueScope.WithSuggestions, ReviewQueueOrder.NewestImportFirst, middle, Token)),
+            ("lowest confidence first, from the start", () => queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, null, Token)),
+            ("lowest confidence first, after the middle", () => queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, middle, Token)),
             ("search results (1,000 items)", () => queue.GetNextAsync(ReviewQueueScope.Items(searchResults), ReviewQueueOrder.NewestImportFirst, middle, Token)),
         };
 
@@ -123,6 +125,9 @@ public sealed class ReviewQueueBenchmarkTests : IAsyncLifetime
             command.CommandText = """
                 INSERT INTO "analysis_run" ("id", "item_id", "analyzer", "provider_id", "model_id", "started_at", "completed_at", "status", "is_active")
                 SELECT 'run-' || "id", "id", 'describer', $provider, $model, "imported_at", "imported_at", 1, 1 FROM "media_item";
+                INSERT INTO "ai_field_value" ("run_id", "field", "item_id", "value", "model_id", "confidence", "created_at")
+                SELECT 'run-' || "id", 0, "id", 'Title', $model, ("rowid" % 100) / 100.0, "imported_at" FROM "media_item" WHERE "rowid" % 5 <> 0;
+                UPDATE "media_item" SET "lowest_confidence" = ("rowid" % 100) / 100.0 WHERE "rowid" % 5 <> 0;
                 INSERT INTO "tag_suggestion" ("item_id", "tag_key", "tag", "run_id", "kind")
                 SELECT "id", 'DOG', 'dog', 'run-' || "id", 0 FROM "media_item" WHERE "rowid" % 1000 = 1;
                 """;

@@ -268,6 +268,24 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LowestConfidenceFirst_IgnoresValuesTheUserSetAndTagsTheUserRejected()
+    {
+        // Both of a's scores are hidden by the user (title edited, tag rejected), so a counts as unscored; b scores 0.6.
+        var a = await AddScoredAsync(1, titleConfidence: 0.1, tagConfidence: 0.15);
+        var b = await AddScoredAsync(2, titleConfidence: 0.6, tagConfidence: null);
+
+        await bed.Library.Metadata.UpdateAsync(a.Id, metadata =>
+        {
+            metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("My title"), bed.Clock.Tick());
+            metadata.RejectTag(TagName.From("dog"), bed.Clock.Tick());
+        }, Token);
+
+        var page = await Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, null, 10, Token);
+
+        Assert.Equal([b.Id, a.Id], page.Select(position => position.ItemId));
+    }
+
+    [Fact]
     public async Task HasConfidenceAsync_IsTrueOnlyOnceSomeAiResultHasAScore()
     {
         await AddScoredAsync(1, titleConfidence: null, tagConfidence: null);

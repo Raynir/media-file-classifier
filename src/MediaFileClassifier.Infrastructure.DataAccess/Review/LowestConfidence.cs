@@ -15,7 +15,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Review;
 /// </summary>
 /// <remarks>
 /// The value is the lowest confidence among the item's AI field values and AI tags from active, completed, unrejected
-/// runs, the runs that make up its AI results. It is rewritten whenever the item's metadata is written
+/// runs, the runs that make up its AI results, leaving out a field value the user has set and a tag the user has
+/// rejected (they don't show as AI values, D638). It is rewritten whenever the item's metadata is written
 /// (<see cref="RefreshAsync"/>), and <see cref="NoConfidence"/> stands for "no scored value". Whole-item writes leave
 /// the column alone, like the review columns (D621).
 /// </remarks>
@@ -51,10 +52,12 @@ internal static class LowestConfidence
             UPDATE "media_item" SET "lowest_confidence" = coalesce((SELECT min(c) FROM (
                 SELECT v."confidence" AS c FROM "ai_field_value" v JOIN "analysis_run" r ON r."id" = v."run_id"
                     WHERE v."item_id" = $id AND v."confidence" IS NOT NULL
+                        AND NOT EXISTS (SELECT 1 FROM "user_field_value" u WHERE u."item_id" = v."item_id" AND u."field" = v."field")
                         AND r."is_active" = 1 AND r."status" = {Completed} AND r."rejected_at" IS NULL
                 UNION ALL
                 SELECT t."confidence" FROM "tag_assignment" t JOIN "analysis_run" r ON r."id" = t."run_id"
                     WHERE t."item_id" = $id AND t."source" = {Ai} AND t."confidence" IS NOT NULL
+                        AND NOT EXISTS (SELECT 1 FROM "tag_rejection" x WHERE x."item_id" = t."item_id" AND x."tag_key" = t."tag_key")
                         AND r."is_active" = 1 AND r."status" = {Completed} AND r."rejected_at" IS NULL)), {NoConfidence.ToString(CultureInfo.InvariantCulture)})
             WHERE "id" = $id
             """,

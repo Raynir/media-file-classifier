@@ -224,32 +224,28 @@
             IsVisible="{Binding IsQueue}">
       <StackPanel Spacing="{DynamicResource Space.S}">
         <DockPanel>
-          <WrapPanel DockPanel.Dock="Right">
+          <WrapPanel DockPanel.Dock="Right" ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}">
             <Button x:Name="AcceptAllSuggestionsButton"
-                    Margin="4,0,0,4"
                     Content="{l:Loc Compare_AcceptAllSuggestions}"
                     Command="{Binding AcceptAllSuggestionsCommand}"
                     AutomationProperties.Name="{l:Loc Compare_AcceptAllSuggestions}" />
             <Button x:Name="DismissAllButton"
-                    Margin="4,0,0,4"
                     Content="{l:Loc Compare_DismissAll}"
                     Command="{Binding DismissAllSuggestionsCommand}"
                     AutomationProperties.Name="{l:Loc Compare_DismissAll}" />
             <Button x:Name="ApproveAllStagedButton"
-                    Margin="4,0,0,4"
                     Content="{l:Loc Compare_ApproveAllStaged}"
                     Command="{Binding ApproveAllStagedCommand}"
                     IsVisible="{Binding HasStagedItems}"
                     AutomationProperties.Name="{l:Loc Compare_ApproveAllStaged}" />
             <Button x:Name="DiscardAllStagedButton"
-                    Margin="4,0,0,4"
                     Content="{l:Loc Compare_DiscardAllStaged}"
                     Command="{Binding DiscardAllStagedCommand}"
                     IsVisible="{Binding HasStagedItems}"
                     AutomationProperties.Name="{l:Loc Compare_DiscardAllStaged}" />
           </WrapPanel>
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-            <TextBlock x:Name="QueueText" Text="{Binding QueueText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock x:Name="QueueText" Text="{Binding QueueText}" FontWeight="{DynamicResource FontWeight.Title}" VerticalAlignment="Center" />
             <Button x:Name="PreviousItemButton"
                     Content="‹"
                     Command="{Binding PreviousItemCommand}"

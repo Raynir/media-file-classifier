@@ -1,0 +1,50 @@
+# UI smoke script for the New suggestions queue (E08-S06-T04, MFC-682): the nav entry opens the comparison as a queue,
+# staged results (E08-S06-T03) with Approve / Keep current, Skip and ‹, the bulk actions' confirmation, and Apply moving on.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/suggestions-queue.smoke --out artifacts/ui-smoke/mfc-151-queue
+
+window 1600x900
+command view.theme-dark
+library sample
+
+# Two items with suggestions: one with a newer run applied over a user edit, one with a staged run.
+seed-runs differ jpeg-exif.jpg
+seed-runs staged png-alpha.png
+
+nav new-suggestions
+wait-for visible QueueBar
+wait-for visible ComparisonTable
+wait 1000ms
+shot 01-queue-first
+
+# Skip moves on to the next item: the staged one.
+focus SkipButton
+key Enter
+wait 1000ms
+shot 02-queue-staged
+
+# Approve all… asks first with the item count; Cancel changes nothing.
+focus ApproveAllStagedButton
+key Enter
+wait-for dialog
+dialog-shot 03-approve-all-confirm
+dialog-click Cancel
+wait-for no-dialog
+
+# Approve every row of the staged item and apply: it leaves the queue and the other item takes its place.
+focus RadioButton
+key Shift+A
+wait 300ms
+focus ApplyButton
+key Enter
+wait 1500ms
+shot 04-after-apply
+
+# Dismiss all… settles the rest; the queue says nothing is left.
+focus DismissAllButton
+key Enter
+wait-for dialog
+dialog-click Keep current 1
+wait-for no-dialog
+wait 1500ms
+shot 05-queue-empty

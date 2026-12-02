@@ -688,7 +688,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     private async Task<string> SeedRunsAsync(string argument)
     {
         var space = argument.IndexOf(' ', StringComparison.Ordinal);
-        var differ = argument[..space] == "differ";
+        var mode = argument[..space];
+        var staged = mode == "staged";
+        var differ = mode == "differ" || staged;
         var fileName = argument[(space + 1)..];
         var source = services.GetRequiredService<IMediaResultSource>();
         var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
@@ -730,9 +732,36 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Sunny day"), first.AddDays(1));
             }
 
-            Apply(metadata, newer, second, after, tagsAfter);
+            if (staged)
+            {
+                // A staged re-analysis (E08-S06-T03): the newer run is stored for review and changes nothing yet.
+                var run = AnalysisRun.Start(summary.Id, AnalyzerKeys.Describer, newer, "smoke", second);
+                run.Complete(second);
+                metadata.StageRun(
+                    run,
+                    after.Select(value => AiFieldValue.For(run, value.Item1, value.Item2, null, second)),
+                    tagsAfter.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.9, second)));
+            }
+            else
+            {
+                Apply(metadata, newer, second, after, tagsAfter);
+            }
         });
-        return differ ? "two runs that differ" : "two runs that agree";
+
+        // An analysed item is Indexed, so it is in the review and suggestions queues (E08-S01, E08-S06).
+        var item = await library.Items.GetAsync(summary.Id, CancellationToken.None) ?? throw new SmokeStepException($"item '{fileName}' is gone");
+        if (item.Status != MediaItemStatus.Indexed)
+        {
+            if (item.Status == MediaItemStatus.Discovered)
+            {
+                item.ChangeStatus(MediaItemStatus.Pending, second);
+            }
+
+            item.ChangeStatus(MediaItemStatus.Indexed, second);
+            await library.Items.UpdateAsync(item, CancellationToken.None);
+        }
+
+        return staged ? "a run and a staged run" : differ ? "two runs that differ" : "two runs that agree";
 
         void Apply(ItemMetadata metadata, ModelRegistration model, DateTimeOffset at, (DescriptiveField Field, FieldValue Value)[] values, string[] tags)
         {

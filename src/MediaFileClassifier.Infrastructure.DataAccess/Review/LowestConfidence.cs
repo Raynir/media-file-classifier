@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.Review;
@@ -57,7 +58,7 @@ internal static class LowestConfidence
                         AND r."is_active" = 1 AND r."status" = {Completed} AND r."rejected_at" IS NULL)), {NoConfidence.ToString(CultureInfo.InvariantCulture)})
             WHERE "id" = $id
             """,
-            [new Microsoft.Data.Sqlite.SqliteParameter("$id", itemId.Value.ToString())],
+            [new SqliteParameter("$id", itemId.Value.ToString())],
             cancellationToken);
 #pragma warning restore EF1002
     }

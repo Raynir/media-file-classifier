@@ -143,11 +143,11 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
 
     // Order: scored items by confidence ascending, then unscored ones (stored as LowestConfidence.NoConfidence); ties by
     // newest import, then larger ID. The cursor's score is read from its item by ID, so a position needs no score of its
-    // own; an item deleted since reads as unscored. ix_media_item_review_confidence gives this order.
+    // own; a position without one is looked up, and an item deleted since reads as unscored. ix_media_item_review_confidence gives this order.
     private static string BuildConfidencePageSql(DbCommand command, ReviewQueueScope scope, ReviewQueuePosition? after, int limit)
     {
         var sql = new StringBuilder($"""
-            SELECT m."id", m."imported_at" FROM "media_item" m
+            SELECT m."id", m."imported_at", m."lowest_confidence" FROM "media_item" m
             WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}
             """);
         AppendScope(sql, command, scope);
@@ -155,7 +155,9 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
         {
             var afterId = AddParameter(command, after.ItemId.Value.ToString());
             var afterAt = AddParameter(command, after.ImportedAt.ToUnixTimeMilliseconds());
-            var afterScore = $"""coalesce((SELECT a."lowest_confidence" FROM "media_item" a WHERE a."id" = {afterId}), {NoConfidence})""";
+            var afterScore = after.Confidence is { } score
+                ? AddParameter(command, score)
+                : $"""coalesce((SELECT a."lowest_confidence" FROM "media_item" a WHERE a."id" = {afterId}), {NoConfidence})""";
             sql.Append(CultureInfo.InvariantCulture, $"""
 
                 AND m."lowest_confidence" >= {afterScore}
@@ -181,7 +183,8 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
         {
             positions.Add(new ReviewQueuePosition(
                 new Id<MediaItem>(Guid.Parse(reader.GetString(0))),
-                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(1))));
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(1)),
+                reader.FieldCount > 2 ? reader.GetDouble(2) : null));
         }
 
         return positions;

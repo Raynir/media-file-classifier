@@ -217,6 +217,23 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LowestConfidenceFirst_PositionsCarryTheScore_SoTheCursorSurvivesItsItemGoingAway()
+    {
+        var low = await AddScoredAsync(1, titleConfidence: 0.1, tagConfidence: null);
+        var mid = await AddScoredAsync(2, titleConfidence: 0.5, tagConfidence: null);
+        var high = await AddScoredAsync(3, titleConfidence: 0.9, tagConfidence: null);
+
+        var first = await Queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, cancellationToken: Token);
+        // The cursor's item is unknown to the library (deleted since): only its own score places it.
+        var gone = new ReviewQueuePosition(Id<MediaItem>.New(), LibraryTestBed.Start, 0.4);
+        var afterGone = await Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, gone, 10, Token);
+
+        Assert.Equal(0.1, first?.Confidence);
+        Assert.Equal([mid.Id, high.Id], afterGone.Select(position => position.ItemId));
+        Assert.Equal(low.Id, first?.ItemId);
+    }
+
+    [Fact]
     public async Task LowestConfidenceFirst_UsesOnlyTheActiveRun_AndHonoursTheScope()
     {
         var replaced = await AddScoredAsync(1, titleConfidence: 0.1, tagConfidence: null);

@@ -45,6 +45,7 @@
       <StackPanel x:Name="LoadedState" IsVisible="{Binding HasWork}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="{DynamicResource Space.XS}">
         <TextBlock Classes="Secondary" Text="{l:Loc Review_ContentSoon}" HorizontalAlignment="Center" />
       </StackPanel>
+      <TextBlock x:Name="LoadFailedState" Classes="Secondary" Text="{l:Loc Review_LoadFailed}" IsVisible="{Binding LoadFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" />
       <StackPanel x:Name="CaughtUpState" IsVisible="{Binding IsCaughtUp}" VerticalAlignment="Center" Spacing="{DynamicResource Space.XS}">
         <TextBlock Text="{l:Loc Review_CaughtUp}" HorizontalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />
         <TextBlock Classes="Secondary" Text="{l:Loc Review_CaughtUpHint}" HorizontalAlignment="Center" TextWrapping="Wrap" />

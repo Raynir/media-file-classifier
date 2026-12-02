@@ -1,5 +1,7 @@
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
@@ -49,7 +51,7 @@ public sealed class ReviewStateFilterTests(ReviewStateFilterTests.Library librar
     }
 
     /// <summary>
-    /// Two unreviewed items and one each of Accepted, Edited and Rejected.
+    /// Two unreviewed items with AI results, one unreviewed item without, and one each of Accepted, Edited and Rejected.
     /// </summary>
     public sealed class Library : IAsyncLifetime
     {
@@ -67,8 +69,11 @@ public sealed class ReviewStateFilterTests(ReviewStateFilterTests.Library librar
         public async ValueTask InitializeAsync()
         {
             bed = await SearchTestBed.CreateAsync();
-            await AddAsync("unreviewed-1", null);
-            await AddAsync("unreviewed-2", null);
+            await AddAsync("unreviewed-1", null, analysed: true);
+            await AddAsync("unreviewed-2", null, analysed: true);
+
+            // Nothing to review: it isn't in the queue, so it has no state to filter by (D623).
+            await AddAsync("unanalysed", null);
             await AddAsync("accepted", ReviewOutcome.Accepted);
             await AddAsync("edited", ReviewOutcome.Edited);
             await AddAsync("rejected", ReviewOutcome.Rejected);
@@ -76,7 +81,7 @@ public sealed class ReviewStateFilterTests(ReviewStateFilterTests.Library librar
 
         public ValueTask DisposeAsync() => bed.DisposeAsync();
 
-        private async Task AddAsync(string name, ReviewOutcome? outcome)
+        private async Task AddAsync(string name, ReviewOutcome? outcome, bool analysed = false)
         {
             var item = await bed.AddItemAsync(
                 names.Count + 1,
@@ -90,6 +95,20 @@ public sealed class ReviewStateFilterTests(ReviewStateFilterTests.Library librar
                     }
                 });
             names[item.Id] = name;
+            if (analysed)
+            {
+                var run = AnalysisRun.Start(item.Id, AnalyzerKeys.Describer, bed.Library.Model, "p1", LibraryTestBed.Start);
+                run.Complete(LibraryTestBed.Start);
+                await bed.Library.Library.AnalyzerStates.ApplyRunAsync(
+                    run,
+                    [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText("Dog"), null, LibraryTestBed.Start)],
+                    [],
+                    1,
+                    AnalyzerState.Done(item.Id, AnalyzerKeys.Describer, run.Id, LibraryTestBed.Start),
+                    Token);
+
+                // The run's first application is a change, so a reviewed item would go back; these are unreviewed anyway.
+            }
         }
     }
 }

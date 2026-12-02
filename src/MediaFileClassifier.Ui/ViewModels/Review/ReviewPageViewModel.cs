@@ -9,6 +9,8 @@ using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Libraries.GetIndexedFolders;
 using MediaFileClassifier.UseCases.Review.GetReviewProgress;
 using MediatR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Ui.ViewModels.Review;
 
@@ -24,6 +26,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     private readonly ISender sender;
     private readonly ILibrarySession session;
     private readonly Localizer localizer;
+    private readonly ILogger logger;
     private IMediaItemRepository? watched;
     private IAnalyzerStateRepository? watchedAnalysis;
     private int generation;
@@ -35,13 +38,15 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// <param name="sender">Sends the queries.</param>
     /// <param name="session">Holds the open library.</param>
     /// <param name="localizer">UI strings.</param>
-    public ReviewPageViewModel(ISender sender, ILibrarySession session, Localizer localizer)
+    /// <param name="logger">Logs figures that could not be loaded.</param>
+    public ReviewPageViewModel(ISender sender, ILibrarySession session, Localizer localizer, ILogger<ReviewPageViewModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
         this.sender = sender;
         this.session = session;
         this.localizer = localizer;
+        this.logger = logger ?? (ILogger)NullLogger.Instance;
         OrderOptions =
         [
             new(ReviewQueueOrder.NewestImportFirst, localizer.Get("Review_Order_Newest")),
@@ -96,7 +101,14 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// <summary>
     /// Gets a value indicating whether the first figures are still loading.
     /// </summary>
-    public bool IsLoading => Progress is null;
+    public bool IsLoading => Progress is null && !LoadFailed;
+
+    /// <summary>
+    /// Gets a value indicating whether the progress could not be loaded.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoading))]
+    public partial bool LoadFailed { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether items wait for review.
@@ -171,9 +183,12 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
 
         generation++;
         Progress = null;
-        ScopeOptions.Clear();
-        ScopeOptions.Add(WholeLibrary);
+        LoadFailed = false;
         SelectedScope = WholeLibrary;
+        while (ScopeOptions.Count > 1)
+        {
+            ScopeOptions.RemoveAt(ScopeOptions.Count - 1);
+        }
     }
 
     /// <summary>
@@ -190,12 +205,29 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     {
         var current = generation;
         var scope = SelectedScope?.Scope ?? ReviewQueueScope.Library;
-        var progress = await sender.Send(new GetReviewProgressQuery(scope));
-        if (current == generation && Equals(scope, SelectedScope?.Scope))
+        try
         {
-            Progress = progress;
+            var progress = await sender.Send(new GetReviewProgressQuery(scope));
+            if (current == generation && Equals(scope, SelectedScope?.Scope))
+            {
+                Progress = progress;
+                LoadFailed = false;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Called without an awaiter from change events and the scope list, so a failure is logged and shown, not thrown.
+            LogRefreshFailed(logger, ex);
+            if (current == generation)
+            {
+                Progress = null;
+                LoadFailed = true;
+            }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not load the review progress")]
+    private static partial void LogRefreshFailed(ILogger logger, Exception exception);
 
     partial void OnSelectedScopeChanged(ReviewScopeOption? value)
     {
@@ -212,23 +244,46 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     private async Task LoadScopesAsync()
     {
         var current = generation;
-        var folders = await sender.Send(new GetIndexedFoldersQuery());
+        IReadOnlyList<IndexedFolderSummary> folders;
+        try
+        {
+            folders = await sender.Send(new GetIndexedFoldersQuery());
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogRefreshFailed(logger, ex);
+            folders = [];
+        }
+
         if (current != generation)
         {
             return;
         }
 
-        var selected = SelectedScope;
-        ScopeOptions.Clear();
-        ScopeOptions.Add(WholeLibrary);
-        foreach (var summary in folders)
-        {
-            ScopeOptions.Add(new ReviewScopeOption(
+        // Changed in place, so the list's selection isn't reset while the folders reload.
+        var wanted = folders
+            .Select(summary => new ReviewScopeOption(
                 ReviewQueueScope.Folder(summary.Folder.Id),
-                localizer.Format("Review_Scope_Folder", FolderName(summary.Folder.DisplayPath))));
+                localizer.Format("Review_Scope_Folder", FolderName(summary.Folder.DisplayPath))))
+            .ToList();
+        for (var index = ScopeOptions.Count - 1; index > 0; index--)
+        {
+            if (!wanted.Contains(ScopeOptions[index]))
+            {
+                ScopeOptions.RemoveAt(index);
+            }
         }
 
-        SelectedScope = ScopeOptions.FirstOrDefault(option => Equals(option.Scope, selected?.Scope)) ?? WholeLibrary;
+        foreach (var option in wanted.Where(option => !ScopeOptions.Contains(option)))
+        {
+            ScopeOptions.Add(option);
+        }
+
+        if (SelectedScope is null || !ScopeOptions.Contains(SelectedScope))
+        {
+            SelectedScope = WholeLibrary;
+        }
+
         await RefreshAsync();
     }
 

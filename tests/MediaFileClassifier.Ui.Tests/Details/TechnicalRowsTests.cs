@@ -37,7 +37,7 @@ public sealed class TechnicalRowsTests
             ExtractedAt = DateTimeOffset.UnixEpoch,
         });
 
-        var rows = Rows(item);
+        var rows = Rows(item with { AwaitsReview = true });
 
         Assert.Equal(
             ["Type", "Format", "Dimensions", "File size", "Status", "Date taken", "Camera", "Lens", "Color space", "Location", "Folder", "Path", "Imported", "Review"],
@@ -65,6 +65,14 @@ public sealed class TechnicalRowsTests
 
         Assert.StartsWith(expectedStart, value, StringComparison.Ordinal);
         Assert.Contains("2026", value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReviewRow_IsLeftOut_ForAnUnreviewedItemWithNothingToReview()
+    {
+        var item = Item(MediaType.Image, null) with { AwaitsReview = false };
+
+        Assert.DoesNotContain("Review", Rows(item).Keys);
     }
 
     [Fact]

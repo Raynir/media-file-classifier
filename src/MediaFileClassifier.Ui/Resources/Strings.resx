@@ -1321,6 +1321,9 @@
   <data name="Review_ScopeEmpty" xml:space="preserve">
     <value>Nothing to review in this scope</value>
   </data>
+  <data name="Review_LoadFailed" xml:space="preserve">
+    <value>Could not load the review progress.</value>
+  </data>
   <data name="Review_ShowWholeLibrary" xml:space="preserve">
     <value>Show whole library</value>
   </data>

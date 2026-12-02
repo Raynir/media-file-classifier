@@ -152,6 +152,32 @@ public sealed class ReviewPageTests : IAsyncDisposable
         Assert.Equal("Nothing is waiting for review", command.DisabledReason);
     }
 
+    [Fact]
+    public async Task ReviewCommand_SelectsThePendingReviewEntry_AndOpensThePage()
+    {
+        await CreateLibraryAsync(analysed: 1, unanalysed: 0);
+        var panel = app.Services.GetRequiredService<NavigationPanelViewModel>();
+        var regions = app.Services.GetRequiredService<ShellRegions>();
+        await panel.ActivateAsync();
+
+        await app.Services.GetRequiredService<CommandRegistry>()[ReviewCommands.ReviewPending].ExecuteAsync();
+
+        Assert.Equal(LibraryNavigation.PendingReviewKey, panel.SelectedEntry?.Key);
+        Assert.Same(app.Services.GetRequiredService<ReviewPageViewModel>(), regions.Browser);
+    }
+
+    [Fact]
+    public async Task Page_ShowsAFailure_WhenTheProgressCannotBeLoaded()
+    {
+        var page = new ReviewPageViewModel(new ThrowingSender(), app.Services.GetRequiredService<ILibrarySession>(), TestLocalizer.EnUs());
+
+        await page.RefreshAsync();
+
+        Assert.True(page.LoadFailed);
+        Assert.False(page.IsLoading);
+        Assert.Null(page.Progress);
+    }
+
     public ValueTask DisposeAsync() => app.DisposeAsync();
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -202,6 +228,12 @@ public sealed class ReviewPageTests : IAsyncDisposable
             1,
             AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, now),
             Token);
+    }
+
+    private sealed class ThrowingSender : MediaFileClassifier.Testing.UseCases.FakeSender
+    {
+        public override Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            Task.FromException<TResponse>(new InvalidOperationException("The library is busy."));
     }
 
     private sealed class StubPage : Ui.ViewModels.ViewModelBase;

@@ -98,7 +98,8 @@ public static class TechnicalRows
 
         if (item.ReviewStatus != ReviewStatus.Reviewed || item.ReviewOutcome is not { } outcome)
         {
-            return localizer.Get("Details_Review_Unreviewed");
+            // Without AI results there is nothing to review, so the item has no review state to show (D623).
+            return item.AwaitsReview ? localizer.Get("Details_Review_Unreviewed") : null;
         }
 
         var name = localizer.Get($"Details_Review_{outcome}");

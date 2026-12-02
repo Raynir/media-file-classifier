@@ -130,7 +130,12 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 return application;
             },
             cancellationToken).ConfigureAwait(false);
-        RaiseChanged();
+        // A run that changes nothing effective leaves the item where it was in the review queue.
+        if (applied.EffectiveValuesChanged)
+        {
+            RaiseChanged();
+        }
+
         return applied;
     }
 

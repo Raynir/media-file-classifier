@@ -40,7 +40,7 @@ public sealed class TechnicalRowsTests
         var rows = Rows(item);
 
         Assert.Equal(
-            ["Type", "Format", "Dimensions", "File size", "Status", "Date taken", "Camera", "Lens", "Color space", "Location", "Folder", "Path", "Imported"],
+            ["Type", "Format", "Dimensions", "File size", "Status", "Date taken", "Camera", "Lens", "Color space", "Location", "Folder", "Path", "Imported", "Review"],
             rows.Keys);
         Assert.Equal("Image", rows["Type"]);
         Assert.Equal("JPG", rows["Format"]);
@@ -50,6 +50,29 @@ public sealed class TechnicalRowsTests
         Assert.Equal("Canon EOS R5", rows["Camera"]);
         Assert.Equal("48.85660, 2.35220", rows["Location"]);
         Assert.Equal("trip/photo.jpg", rows["Path"]);
+        Assert.Equal("Unreviewed", rows["Review"]);
+    }
+
+    [Theory]
+    [InlineData(ReviewOutcome.Accepted, "Accepted · ")]
+    [InlineData(ReviewOutcome.Edited, "Edited · ")]
+    [InlineData(ReviewOutcome.Rejected, "Rejected · ")]
+    public void ReviewRow_NamesTheOutcomeAndItsDate_ForAReviewedItem(ReviewOutcome outcome, string expectedStart)
+    {
+        var item = Item(MediaType.Image, null) with { ReviewStatus = ReviewStatus.Reviewed, ReviewOutcome = outcome, ReviewedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero) };
+
+        var value = Rows(item)["Review"];
+
+        Assert.StartsWith(expectedStart, value, StringComparison.Ordinal);
+        Assert.Contains("2026", value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReviewRow_IsLeftOut_ForAnItemThatIsNotIndexedYet()
+    {
+        var item = Item(MediaType.Image, null, status: MediaItemStatus.Pending);
+
+        Assert.DoesNotContain("Review", Rows(item).Keys);
     }
 
     [Fact]

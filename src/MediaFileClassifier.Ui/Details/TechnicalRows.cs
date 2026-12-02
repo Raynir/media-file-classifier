@@ -72,6 +72,7 @@ public static class TechnicalRows
         Add("Details_Folder", item.Location.FolderName);
         Add("Details_Path", item.Location.Location.RelativePath);
         Add("Details_Imported", Format.DateTime(item.ImportedAt, culture));
+        Add("Details_Review", Review(item, localizer, culture));
         return rows;
     }
 
@@ -86,6 +87,23 @@ public static class TechnicalRows
 
     private static string? Dimensions(TechnicalMetadata? technical, Localizer localizer) =>
         ShownSize(technical) is { } size ? localizer.Format("Details_Dimensions_Value", size.Width, size.Height) : null;
+
+    // Unreviewed, or the outcome with its date: "Accepted · 1 Dec 2026" (D625). Items that aren't indexed yet have no review.
+    private static string? Review(ItemDetails item, Localizer localizer, CultureInfo culture)
+    {
+        if (item.Status != MediaItemStatus.Indexed)
+        {
+            return null;
+        }
+
+        if (item.ReviewStatus != ReviewStatus.Reviewed || item.ReviewOutcome is not { } outcome)
+        {
+            return localizer.Get("Details_Review_Unreviewed");
+        }
+
+        var name = localizer.Get($"Details_Review_{outcome}");
+        return item.ReviewedAt is { } at ? $"{name} · {Format.Date(at, culture)}" : name;
+    }
 
     private static string Status(ItemDetails item, Localizer localizer) => item.Location.Availability switch
     {

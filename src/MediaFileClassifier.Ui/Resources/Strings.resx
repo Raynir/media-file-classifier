@@ -1101,6 +1101,27 @@
   <data name="Browser_Empty" xml:space="preserve">
     <value>This library has no media yet. Add a folder to start indexing.</value>
   </data>
+  <data name="Tile_Badge_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Tile_Badge_UnreviewedTip" xml:space="preserve">
+    <value>Not reviewed yet</value>
+  </data>
+  <data name="Details_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Details_Review_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Details_Review_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Details_Review_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Details_Review_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
   <data name="Tile_Badge_Pending" xml:space="preserve">
     <value>Pending</value>
   </data>

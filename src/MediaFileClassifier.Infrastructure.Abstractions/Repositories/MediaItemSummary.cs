@@ -23,6 +23,7 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 /// <param name="Folder">The folder the file is in: the indexed folder's path and the file's subfolders.</param>
 /// <param name="IsFolderOffline">Whether the item's indexed folder is Offline (D025), e.g. on an unplugged drive.</param>
 /// <param name="VolumeLabel">The label of the drive the item's indexed folder is on, if known (E14-S07-T02).</param>
+/// <param name="AwaitsReview">Whether the item is in the review queue: indexed, unreviewed and with AI results to review (E08-S01-T04, D623).</param>
 public sealed record MediaItemSummary(
     Id<MediaItem> Id,
     string FileName,
@@ -40,4 +41,5 @@ public sealed record MediaItemSummary(
     int? Height = null,
     string? Folder = null,
     bool IsFolderOffline = false,
-    string? VolumeLabel = null);
+    string? VolumeLabel = null,
+    bool AwaitsReview = false);

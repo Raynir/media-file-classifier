@@ -117,6 +117,20 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Summaries_FlagExactlyTheItemsInTheQueue_ForTheUnreviewedBadge()
+    {
+        var queued = await AddAsync(1, withRun: true);
+        var reviewed = await AddAsync(2, withRun: true, review: ReviewOutcome.Accepted);
+        var unanalysed = await AddAsync(3, withRun: false);
+        var notIndexed = await AddAsync(4, withRun: true, indexed: false);
+
+        var summaries = await bed.Library.Items.GetSummariesByIdsAsync([queued.Id, reviewed.Id, unanalysed.Id, notIndexed.Id], Token);
+
+        Assert.Equal([queued.Id], summaries.Where(summary => summary.AwaitsReview).Select(summary => summary.Id));
+        Assert.Equal(1, (await Queue.GetProgressAsync(ReviewQueueScope.Library, Token)).Pending);
+    }
+
+    [Fact]
     public async Task ReAnalysis_WithChangedOutput_PutsAReviewedItemBackInTheQueue()
     {
         var item = await AddAsync(1, withRun: true, review: ReviewOutcome.Rejected);

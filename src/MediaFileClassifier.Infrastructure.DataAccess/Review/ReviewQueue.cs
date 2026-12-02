@@ -6,6 +6,7 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -28,6 +29,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
     private static readonly string Unreviewed = ((int)ReviewStatus.Unreviewed).ToString(CultureInfo.InvariantCulture);
     private static readonly string Reviewed = ((int)ReviewStatus.Reviewed).ToString(CultureInfo.InvariantCulture);
     private static readonly string Completed = ((int)AnalysisRunStatus.Completed).ToString(CultureInfo.InvariantCulture);
+    private static readonly string Ai = ((int)MetadataSource.AI).ToString(CultureInfo.InvariantCulture);
 
     // The item has AI results to review: an active, completed run that isn't rejected (AnalysisRun.ProvidesAiLayer).
     private static readonly string HasAiResults = $"""
@@ -58,6 +60,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
         {
             ReviewQueueOrder.NewestImportFirst => true,
             ReviewQueueOrder.OldestImportFirst => false,
+            ReviewQueueOrder.LowestConfidenceFirst => true,
             _ => throw new ArgumentOutOfRangeException(nameof(order), order, "Unknown review queue order."),
         };
 
@@ -65,6 +68,12 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             async (db, token) =>
             {
                 await using var command = db.Database.GetDbConnection().CreateCommand();
+                if (order == ReviewQueueOrder.LowestConfidenceFirst)
+                {
+                    command.CommandText = BuildConfidencePageSql(command, scope, after, limit);
+                    return await ReadPositionsAsync(command, token).ConfigureAwait(false);
+                }
+
                 var sql = new StringBuilder($"""
                     SELECT m."id", m."imported_at" FROM "media_item" m
                     WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}
@@ -87,20 +96,24 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
                     LIMIT {limit}
                     """);
                 command.CommandText = sql.ToString();
-
-                var positions = new List<ReviewQueuePosition>();
-                await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
-                while (await reader.ReadAsync(token).ConfigureAwait(false))
-                {
-                    positions.Add(new ReviewQueuePosition(
-                        new Id<MediaItem>(Guid.Parse(reader.GetString(0))),
-                        DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(1))));
-                }
-
-                return positions;
+                return await ReadPositionsAsync(command, token).ConfigureAwait(false);
             },
             cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<bool> HasConfidenceAsync(CancellationToken cancellationToken = default) =>
+        connections.ReadAsync(
+            async (db, token) =>
+            {
+                await using var command = db.Database.GetDbConnection().CreateCommand();
+                command.CommandText = $"""
+                    SELECT EXISTS (SELECT 1 FROM "ai_field_value" WHERE "confidence" IS NOT NULL)
+                        OR EXISTS (SELECT 1 FROM "tag_assignment" WHERE "source" = {Ai} AND "confidence" IS NOT NULL)
+                    """;
+                return Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture) != 0;
+            },
+            cancellationToken);
 
     /// <inheritdoc />
     public Task<ReviewProgress> GetProgressAsync(ReviewQueueScope scope, CancellationToken cancellationToken = default)
@@ -126,6 +139,69 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
                 return new ReviewProgress(reader.GetInt32(0), reader.GetInt32(1));
             },
             cancellationToken);
+    }
+
+    // The lowest confidence among the item's AI field values and AI tags from active, completed, unrejected runs
+    // (the runs HasAiResults looks at), or NULL when none of them has a score.
+    private static string LowestConfidenceOf(string itemId) => $"""
+        (SELECT min(c) FROM (
+            SELECT v."confidence" AS c FROM "ai_field_value" v JOIN "analysis_run" r ON r."id" = v."run_id"
+                WHERE v."item_id" = {itemId} AND v."confidence" IS NOT NULL
+                    AND r."is_active" = 1 AND r."status" = {Completed} AND r."rejected_at" IS NULL
+            UNION ALL
+            SELECT t."confidence" FROM "tag_assignment" t JOIN "analysis_run" r ON r."id" = t."run_id"
+                WHERE t."item_id" = {itemId} AND t."source" = {Ai} AND t."confidence" IS NOT NULL
+                    AND r."is_active" = 1 AND r."status" = {Completed} AND r."rejected_at" IS NULL))
+        """;
+
+    // Order: scored items by confidence ascending, then unscored ones; ties by newest import, then larger ID. The cursor's
+    // confidence is looked up by its item ID, so a position needs no score of its own. Nothing indexes the computed
+    // score, so this reads the whole queue of the scope (see ReviewQueueBenchmarkTests).
+    private static string BuildConfidencePageSql(DbCommand command, ReviewQueueScope scope, ReviewQueuePosition? after, int limit)
+    {
+        var inner = new StringBuilder($"""
+            SELECT m."id" AS id, m."imported_at" AS imported_at, {LowestConfidenceOf("m.\"id\"")} AS c FROM "media_item" m
+            WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}
+            """);
+        AppendScope(inner, command, scope);
+
+        var sql = new StringBuilder($"""
+            WITH q AS MATERIALIZED ({inner})
+            SELECT q.id, q.imported_at FROM q
+            """);
+        if (after is not null)
+        {
+            var afterId = AddParameter(command, after.ItemId.Value.ToString());
+            var afterAt = AddParameter(command, after.ImportedAt.ToUnixTimeMilliseconds());
+            var afterScore = LowestConfidenceOf(afterId);
+            sql.Append(CultureInfo.InvariantCulture, $"""
+
+                WHERE (q.c IS NULL) > ({afterScore} IS NULL)
+                    OR ((q.c IS NULL) = ({afterScore} IS NULL) AND (q.c > {afterScore}
+                        OR (q.c IS {afterScore} AND (q.imported_at < {afterAt} OR (q.imported_at = {afterAt} AND q.id < {afterId})))))
+                """);
+        }
+
+        sql.Append(CultureInfo.InvariantCulture, $"""
+
+            ORDER BY q.c IS NULL, q.c, q.imported_at DESC, q.id DESC
+            LIMIT {limit}
+            """);
+        return sql.ToString();
+    }
+
+    private static async Task<IReadOnlyList<ReviewQueuePosition>> ReadPositionsAsync(DbCommand command, CancellationToken token)
+    {
+        var positions = new List<ReviewQueuePosition>();
+        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+        {
+            positions.Add(new ReviewQueuePosition(
+                new Id<MediaItem>(Guid.Parse(reader.GetString(0))),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(1))));
+        }
+
+        return positions;
     }
 
     private static void AppendScope(StringBuilder sql, DbCommand command, ReviewQueueScope scope)

@@ -178,11 +178,83 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LowestConfidenceFirst_OrdersByTheItemsLowestScore_UnscoredLast_TiesByNewestImport()
+    {
+        // Lowest score per item: a 0.2, b 0.4 (tag), c 0.4 (title), d and e unscored. b and c tie, so the newer c comes first.
+        var a = await AddScoredAsync(1, titleConfidence: 0.2, tagConfidence: 0.9);
+        var b = await AddScoredAsync(2, titleConfidence: 0.8, tagConfidence: 0.4);
+        var c = await AddScoredAsync(3, titleConfidence: 0.4, tagConfidence: null);
+        var d = await AddScoredAsync(4, titleConfidence: null, tagConfidence: null);
+        var e = await AddScoredAsync(5, titleConfidence: null, tagConfidence: null);
+        var expected = new[] { a, c, b, e, d }.Select(item => item.Id).ToList();
+
+        var seen = new List<Id<MediaItem>>();
+        ReviewQueuePosition? after = null;
+        while (await Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, after, 2, Token) is { Count: > 0 } page)
+        {
+            seen.AddRange(page.Select(position => position.ItemId));
+            after = page[^1];
+        }
+
+        Assert.Equal(expected, seen);
+        Assert.Equal(a.Id, (await Queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, cancellationToken: Token))?.ItemId);
+    }
+
+    [Fact]
+    public async Task LowestConfidenceFirst_AfterAnItemThatLeftTheQueue_ContinuesFromItsScore()
+    {
+        var low = await AddScoredAsync(1, titleConfidence: 0.1, tagConfidence: null);
+        var mid = await AddScoredAsync(2, titleConfidence: 0.5, tagConfidence: null);
+        var unscored = await AddScoredAsync(3, titleConfidence: null, tagConfidence: null);
+        await bed.Library.Items.SetReviewAsync([mid.Id], ReviewOutcome.Accepted, bed.Clock.Tick(), Token);
+
+        var afterLow = await Queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, ReviewQueuePosition.Of(low), Token);
+        var afterMid = await Queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, ReviewQueuePosition.Of(mid), Token);
+
+        Assert.Equal(unscored.Id, afterLow?.ItemId);
+        Assert.Equal(unscored.Id, afterMid?.ItemId);
+        Assert.Null(await Queue.GetNextAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, afterMid, Token));
+    }
+
+    [Fact]
+    public async Task LowestConfidenceFirst_UsesOnlyTheActiveRun_AndHonoursTheScope()
+    {
+        var replaced = await AddScoredAsync(1, titleConfidence: 0.1, tagConfidence: null);
+        var other = await AddScoredAsync(2, titleConfidence: 0.3, tagConfidence: null, path: "other/b.jpg");
+
+        // The new run makes the first one inactive, so the old 0.1 no longer counts: the item now scores 0.7.
+        await ApplyRunAsync(replaced.Id, "Cat", ["cat"], titleConfidence: 0.7);
+
+        var library = await Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, null, 10, Token);
+        var scoped = await Queue.GetPageAsync(ReviewQueueScope.Folder(bed.Folder.Id, "album"), ReviewQueueOrder.LowestConfidenceFirst, null, 10, Token);
+
+        Assert.Equal([other.Id, replaced.Id], library.Select(position => position.ItemId));
+        Assert.Equal([replaced.Id], scoped.Select(position => position.ItemId));
+    }
+
+    [Fact]
+    public async Task HasConfidenceAsync_IsTrueOnlyOnceSomeAiResultHasAScore()
+    {
+        await AddScoredAsync(1, titleConfidence: null, tagConfidence: null);
+        Assert.False(await Queue.HasConfidenceAsync(Token));
+
+        await AddScoredAsync(2, titleConfidence: null, tagConfidence: 0.6);
+        Assert.True(await Queue.HasConfidenceAsync(Token));
+    }
+
+    [Fact]
     public async Task GetPageAsync_LimitOutOfRange_Throws()
     {
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, null, 0, Token));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, null, 1001, Token));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Queue.GetPageAsync(ReviewQueueScope.Library, (ReviewQueueOrder)9, null, 1, Token));
+    }
+
+    private async Task<MediaItem> AddScoredAsync(int number, double? titleConfidence, double? tagConfidence, string? path = null)
+    {
+        var item = await AddAsync(number, withRun: false, path: path);
+        await ApplyRunAsync(item.Id, "Dog", ["dog"], titleConfidence, tagConfidence);
+        return item;
     }
 
     private async Task<MediaItem> AddAsync(
@@ -217,15 +289,15 @@ public sealed class ReviewQueueTests : IAsyncLifetime
         return item;
     }
 
-    private async Task ApplyRunAsync(Id<MediaItem> itemId, string title, string[] tags)
+    private async Task ApplyRunAsync(Id<MediaItem> itemId, string title, string[] tags, double? titleConfidence = null, double? tagConfidence = null)
     {
         var run = AnalysisRun.Start(itemId, AnalyzerKeys.Describer, bed.Model, "p1", bed.Clock.Tick());
         run.Complete(bed.Clock.Tick());
         var now = bed.Clock.GetUtcNow();
         await bed.Library.AnalyzerStates.ApplyRunAsync(
             run,
-            [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText(title), null, now)],
-            [.. tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), null, now))],
+            [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText(title), titleConfidence, now)],
+            [.. tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), tagConfidence, now))],
             1,
             AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, now),
             Token);

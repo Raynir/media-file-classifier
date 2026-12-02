@@ -56,4 +56,12 @@ public interface IReviewQueue
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The counts.</returns>
     Task<ReviewProgress> GetProgressAsync(ReviewQueueScope scope, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tells whether any AI value or tag of the library has a confidence, so the Review page offers
+    /// <see cref="ReviewQueueOrder.LowestConfidenceFirst"/> only then (D638).
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns><c>true</c> if at least one AI result has a confidence.</returns>
+    Task<bool> HasConfidenceAsync(CancellationToken cancellationToken = default);
 }

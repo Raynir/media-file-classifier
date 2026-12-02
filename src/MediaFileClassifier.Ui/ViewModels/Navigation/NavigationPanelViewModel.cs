@@ -33,6 +33,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
     private readonly BrowserPages? pages;
     private IMediaItemRepository? watched;
     private IDuplicateGroupRepository? watchedDuplicates;
+    private IAnalyzerStateRepository? watchedAnalysis;
     private DispatcherTimer? refreshTimer;
     private bool refreshPending;
     private NavigationEntry? selected;
@@ -286,6 +287,18 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         if (watchedDuplicates is not null)
         {
             watchedDuplicates.Changed += OnItemsChanged;
+        }
+
+        // A new analysis run puts an item in the review queue, or sends it back (E08-S01-T04).
+        if (watchedAnalysis is not null)
+        {
+            watchedAnalysis.Changed -= OnItemsChanged;
+        }
+
+        watchedAnalysis = session.Current?.AnalyzerStates;
+        if (watchedAnalysis is not null)
+        {
+            watchedAnalysis.Changed += OnItemsChanged;
         }
     }
 

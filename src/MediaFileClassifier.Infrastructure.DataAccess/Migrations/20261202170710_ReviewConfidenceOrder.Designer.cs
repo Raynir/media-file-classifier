@@ -11,8 +11,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 {
     [DbContext(typeof(LibraryDbContext))]
-    [Migration("20261202171048_StagedRuns")]
-    partial class StagedRuns
+    [Migration("20261202170710_ReviewConfidenceOrder")]
+    partial class ReviewConfidenceOrder
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -86,10 +86,6 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_active");
-
-                    b.Property<bool>("IsStaged")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("is_staged");
 
                     b.Property<string>("ItemId")
                         .IsRequired()
@@ -761,6 +757,12 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_favorite");
 
+                    b.Property<double>("LowestConfidence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("REAL")
+                        .HasDefaultValue(2.0)
+                        .HasColumnName("lowest_confidence");
+
                     b.Property<int>("MediaType")
                         .HasColumnType("INTEGER")
                         .HasColumnName("media_type");
@@ -838,6 +840,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 
                     b.HasIndex("ReviewStatus", "Status", "ImportedAt", "Id")
                         .HasDatabaseName("ix_media_item_review_queue");
+
+                    b.HasIndex("ReviewStatus", "Status", "LowestConfidence", "ImportedAt", "Id")
+                        .IsDescending(false, false, false, true, true)
+                        .HasDatabaseName("ix_media_item_review_confidence");
 
                     b.ToTable("media_item");
                 });

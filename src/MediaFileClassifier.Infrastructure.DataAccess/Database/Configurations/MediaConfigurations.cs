@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
+using MediaFileClassifier.Infrastructure.DataAccess.Review;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -31,6 +32,11 @@ internal sealed class MediaItemConfiguration : IEntityTypeConfiguration<MediaIte
         builder.Property(item => item.ReviewStatus);
         builder.Property(item => item.ReviewStatusChangedAt);
         builder.Property(item => item.ReviewOutcome);
+
+        // The item's lowest AI confidence, for the review queue order (E08-S05-T03). A shadow column: the domain doesn't
+        // know it. It is kept by the metadata writer (LowestConfidence.RefreshAsync); NoConfidence (2) means no scored AI value,
+        // which sorts after every score.
+        builder.Property<double>(LowestConfidence.Property).HasColumnName("lowest_confidence").HasDefaultValue(LowestConfidence.NoConfidence);
         builder.Property(item => item.IsFavorite);
         builder.Property(item => item.FavoriteChangedAt);
         builder.ComplexProperty(item => item.Hashes, hashes =>
@@ -52,6 +58,9 @@ internal sealed class MediaItemConfiguration : IEntityTypeConfiguration<MediaIte
 
         // The review queue (E08-S01-T02): unreviewed indexed items in import order, read from either end.
         builder.HasIndex(item => new { item.ReviewStatus, item.Status, item.ImportedAt, item.Id }).HasDatabaseName("ix_media_item_review_queue");
+        builder.HasIndex(nameof(MediaItem.ReviewStatus), nameof(MediaItem.Status), LowestConfidence.Property, nameof(MediaItem.ImportedAt), nameof(MediaItem.Id))
+            .IsDescending(false, false, false, true, true)
+            .HasDatabaseName("ix_media_item_review_confidence");
     }
 }
 

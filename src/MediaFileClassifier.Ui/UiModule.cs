@@ -6,13 +6,13 @@ using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Libraries.Statistics;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Models;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
-using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.Platform;
@@ -95,6 +95,7 @@ public static class UiModule
             .Register<ProcessingPanelViewModel, ProcessingPanelView>()
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
+            .Register<ReviewPageViewModel, ReviewPageView>()
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
             .Register<TrashReportViewModel, TrashReportView>()
@@ -198,6 +199,8 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILibrarySession>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ExcludedItemsCommands>());
+        services.AddSingleton<PendingReviewCount>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ReviewCommands>());
         services.AddSingleton<RescanRunner>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RescanCommands>());
 
@@ -306,7 +309,9 @@ public static class UiModule
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
+        services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<BrowserPages>();
+        services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 
         // Re-analysis comparison (E08-S06): a new page each time, which the host disposes when it closes.
         services.AddSingleton<Func<RunComparisonViewModel>>(provider => () => new RunComparisonViewModel(

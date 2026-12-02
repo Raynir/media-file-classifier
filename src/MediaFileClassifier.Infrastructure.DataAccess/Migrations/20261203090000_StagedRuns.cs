@@ -5,7 +5,7 @@
 namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 {
     /// <summary>
-    /// Library schema 24: staged runs (E08-S06-T03, MFC-151). Adds <c>analysis_run.is_staged</c>: a completed run that is
+    /// Library schema 25: staged runs (E08-S06-T03, MFC-151). Adds <c>analysis_run.is_staged</c>: a completed run that is
     /// stored for review but neither active nor a previous run. Existing runs aren't staged. A partial index finds the
     /// items with a staged run for the New suggestions scope and count.
     /// </summary>

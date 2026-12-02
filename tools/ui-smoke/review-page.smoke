@@ -1,0 +1,24 @@
+# Review page and review state outside the queue (E08-S01). Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/review-page.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+
+# Two analysed items are Unreviewed: the Pending review entry counts them, and their tiles get the dot.
+library sample
+seed-confidence jpeg-exif.jpg
+select gif-animated.gif
+select jpeg-exif.jpg
+command view.details-expanded
+wait 2s
+shot 01-browse-unreviewed-dot
+
+# The Review page: progress, scope and order; the content comes with E08-S02/S04.
+command library.review-pending
+wait-for visible LeftLabel
+wait 500ms
+shot 02-review-page
+
+command view.theme-dark
+wait 300ms
+shot 03-review-page-dark

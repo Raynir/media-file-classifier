@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 using MediatR;
 
@@ -24,6 +25,10 @@ namespace MediaFileClassifier.UseCases.Browsing.ItemDetails;
 /// <param name="Title">The effective title, or <see langword="null"/>.</param>
 /// <param name="Description">The effective description, or <see langword="null"/>.</param>
 /// <param name="Tags">The effective tags.</param>
+/// <param name="ReviewStatus">Whether the item is reviewed (E08-S01).</param>
+/// <param name="ReviewOutcome">How it was reviewed, or <see langword="null"/> while unreviewed.</param>
+/// <param name="ReviewedAt">When the review state last changed, or <see langword="null"/> if it never did.</param>
+/// <param name="AwaitsReview">Whether the item is in the review queue (D623).</param>
 public sealed record ItemDetails(
     Id<MediaItem> Id,
     string FileName,
@@ -38,7 +43,11 @@ public sealed record ItemDetails(
     TechnicalMetadata? Technical,
     string? Title,
     string? Description,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string> Tags,
+    ReviewStatus ReviewStatus = ReviewStatus.Unreviewed,
+    ReviewOutcome? ReviewOutcome = null,
+    DateTimeOffset? ReviewedAt = null,
+    bool AwaitsReview = false);
 
 /// <summary>
 /// Gets what the details panel shows about an item (E14-S05).
@@ -78,6 +87,11 @@ public sealed class GetItemDetailsQueryHandler(ILibrarySession session) : IReque
             technical,
             metadata.GetEffectiveValue(DescriptiveField.Title)?.Value.Text,
             metadata.GetEffectiveValue(DescriptiveField.Description)?.Value.Text,
-            [.. metadata.GetEffectiveTags().Select(tag => tag.Tag.Value)]);
+            [.. metadata.GetEffectiveTags().Select(tag => tag.Tag.Value)],
+            item.ReviewStatus,
+            item.ReviewOutcome,
+            item.ReviewStatusChangedAt,
+            item.ReviewStatus == ReviewStatus.Unreviewed
+                && (await library.ReviewQueue.GetProgressAsync(ReviewQueueScope.Items([item.Id]), cancellationToken).ConfigureAwait(false)).Pending > 0);
     }
 }

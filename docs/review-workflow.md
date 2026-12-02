@@ -22,6 +22,13 @@ How review state, the review queue and re-analysis fit together. Decisions: D020
 - **Index:** `ix_media_item_review_queue` on (`review_status`, `status`, `imported_at`, `id`).
 - **Speed** (`ReviewQueueBenchmarkTests`, 100,000 items, 50,000 queued, desktop dev machine): the next item takes 0.2–0.9 ms in every scope; progress for the whole library takes about 70 ms.
 
+## Pending review entry and Review page (E08-S01-T04, T05)
+
+- **Entry:** `LibraryNavigation` has the Pending review entry (`GetReviewProgressQuery` for the whole library, count hidden at 0). It opens `ReviewPageViewModel` through `BrowserPages.ShowReview`, like Duplicates. `PendingReviewCount` keeps the last count for the Library menu command `library.review-pending` (Ctrl+Alt+R; Ctrl+Shift+R is Reveal in the browser).
+- **Live counts:** the nav panel and the page refresh on `IMediaItemRepository.Changed` and on `IAnalyzerStateRepository.Changed`, which `ApplyRunAsync` raises, at most once a second. Applying a run doesn't change any media item row, so the second event is needed for the count to follow analysis. It is raised only when the run changed the effective values. Rejecting an active run also takes an item out of the queue, so the review actions (MFC-148) that do it must raise a change too.
+- **Page:** progress, Scope (whole library, indexed folders) and Order (newest, oldest) and the empty states. Not built yet: the tiles and single mode (E08-S02, E08-S04), the other scopes and the scope chip, Lowest confidence order (MFC-674), the re-analysis notice, narrow-window layout and saving the order per library.
+- **Outside the queue:** the `review` filter (`ReviewStateFilter`, multi-select over status and outcome, D625); `MediaItemSummary.AwaitsReview` (same rule as the queue) drives the Unreviewed dot in `TileBadge`, last in the badge row; `ItemDetails` carries the review state for the Details > Technical Review row.
+
 ## Re-analysis sends items back (E08-S01-T03)
 
 - `IAnalyzerStateRepository.ApplyRunAsync` is where every new run becomes active (E06-S07-T03). When `ItemMetadata.ApplyRun` reports `EffectiveValuesChanged`, a reviewed item goes back to Unreviewed with no outcome, in the same transaction as the run.

@@ -6,7 +6,7 @@ The panel on the left of the main window (E13-S02) fills the shell's Navigation 
 
 | Section | Entries | Count |
 |---------|---------|-------|
-| Library | All media, Recently imported (the last 7 days, D053), Favorites (E11-S01), Duplicates (E12-S05-T03) | Items, Excluded ones not counted; Duplicates counts open groups and hides the count at 0 |
+| Library | All media, Recently imported (the last 7 days, D053), Favorites (E11-S01), Pending review (E08-S01-T04), Duplicates (E12-S05-T03) | Items, Excluded ones not counted; Pending review counts analysed unreviewed items and Duplicates open groups, and both hide the count at 0 |
 | Folders | The indexed folders and, below each, its subfolders | Items in the folder and everything inside it |
 
 - **Adding a section:** another Epic implements `INavigationContributor` and registers it with `TryAddEnumerable` in its module. The contributor creates its `NavigationSection` once and updates its entries in `RefreshAsync`, using `NavigationEntry.Merge` so the existing entries keep their expanded and selected state. Pending review (E08-S01), Collections, Saved searches and the library switcher come this way. Sections are ordered by `Order`: Library is 0 and Folders is 100.

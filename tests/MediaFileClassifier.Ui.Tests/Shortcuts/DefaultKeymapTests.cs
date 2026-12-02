@@ -21,6 +21,9 @@ public sealed class DefaultKeymapTests
 
     private static readonly (string CommandId, string Scope, PhysicalKey Key, KeyModifiers Modifiers)[] Rows =
     [
+        // Review pending items (E08-S01-T04).
+        (MediaFileClassifier.Ui.Review.ReviewCommands.ReviewPending, ShortcutScopes.Global, PhysicalKey.R, Ctrl | KeyModifiers.Alt),
+
         // Focus search, Refresh results / rescan library.
         (SearchCommands.FocusSearch, ShortcutScopes.Global, PhysicalKey.F, Ctrl),
         (SearchCommands.FocusSearch, ShortcutScopes.Global, PhysicalKey.Slash, KeyModifiers.None),

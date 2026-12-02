@@ -39,12 +39,12 @@ public sealed record TileBadge(string Kind, Geometry? Icon, string Label, string
             MediaItemStatus.Error => Create("Error", "Icon.Status.Error", "Tile_Badge_Error", item.StatusReason),
             _ => null,
         };
-        return (availability, status) switch
+        // Unreviewed comes last: it's the lowest priority when the badges don't all fit (D625).
+        var unreviewed = item.AwaitsReview ? Unreviewed() : null;
+        return (availability, status, unreviewed) switch
         {
-            (null, null) => [],
-            (null, { } only) => [only],
-            ({ } only, null) => [only],
-            ({ } first, { } second) => [first, second],
+            (null, null, null) => [],
+            _ => [.. new[] { availability, status, unreviewed }.OfType<TileBadge>()],
         };
     }
 
@@ -80,6 +80,9 @@ public sealed record TileBadge(string Kind, Geometry? Icon, string Label, string
             ? OfflineSource.Detail(folder, item.VolumeLabel, Localizer.Current)
             : OfflineSource.Describe(null, item.VolumeLabel, Localizer.Current);
     }
+
+    private static TileBadge Unreviewed() =>
+        Create("Unreviewed", "Icon.Status.Unreviewed", "Tile_Badge_Unreviewed", null) with { ToolTip = Localizer.Current["Tile_Badge_UnreviewedTip"] };
 
     private static TileBadge Create(string kind, string iconKey, string labelKey, string? detail)
     {

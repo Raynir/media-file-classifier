@@ -174,8 +174,9 @@ internal static class SmokeScript
                 break;
             case "seed-runs":
                 error = step.Argument.StartsWith("differ ", StringComparison.Ordinal) || step.Argument.StartsWith("agree ", StringComparison.Ordinal)
+                    || step.Argument.StartsWith("staged ", StringComparison.Ordinal)
                     ? null
-                    : "expected differ or agree, then a file name, e.g. 'differ jpeg-exif.jpg'";
+                    : "expected differ, agree or staged, then a file name, e.g. 'differ jpeg-exif.jpg'";
                 break;
             case "key" or "dialog-key" or "popup-key":
                 error = TryParseKey(step.Argument, out _) ? null : "expected a key such as Space, Right, Ctrl+2 or Ctrl+Shift+F";

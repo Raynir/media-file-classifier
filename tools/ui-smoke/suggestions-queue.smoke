@@ -17,7 +17,7 @@ wait-for visible ComparisonTable
 wait 1000ms
 shot 01-queue-first
 
-# Skip moves on to the next item: the staged one.
+# The newest import comes first (the staged png); Skip moves on to the next item.
 focus SkipButton
 key Enter
 wait 1000ms
@@ -31,7 +31,7 @@ dialog-shot 03-approve-all-confirm
 dialog-click Cancel
 wait-for no-dialog
 
-# Approve every row of the staged item and apply: it leaves the queue and the other item takes its place.
+# Accept every row of this item and apply: it leaves the queue and the staged item is all that is left.
 focus RadioButton
 key Shift+A
 wait 300ms
@@ -40,11 +40,11 @@ key Enter
 wait 1500ms
 shot 04-after-apply
 
-# Dismiss all… settles the rest; the queue says nothing is left.
-focus DismissAllButton
+# Dismiss all… only dismisses suggestions: staged results need Approve all… or Discard all…. Discard all… empties the queue.
+focus DiscardAllStagedButton
 key Enter
 wait-for dialog
-dialog-click Keep current 1
+dialog-click Discard 1
 wait-for no-dialog
 wait 1500ms
 shot 05-queue-empty

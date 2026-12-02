@@ -304,6 +304,12 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
 
     private void OnItemsChanged(object? sender, EventArgs e) => Post(RequestRefresh);
 
+    /// <summary>
+    /// Refreshes the counts within a second, e.g. after user values changed: resolving suggestions changes the New
+    /// suggestions count (E08-S06-T04). Call it on the UI thread.
+    /// </summary>
+    public void RequestCountsRefresh() => RequestRefresh();
+
     // At most one refresh a second: the first change starts the timer, and the refresh at its tick covers the
     // changes made meanwhile.
     private void RequestRefresh()

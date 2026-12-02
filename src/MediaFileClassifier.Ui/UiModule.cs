@@ -310,6 +310,7 @@ public static class UiModule
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<BrowserPages>();
+        services.AddSingleton<Func<BrowserPages>>(provider => provider.GetRequiredService<BrowserPages>);
 
         // Activity log (E15-S04).
         services.AddSingleton<IActivityNavigator, ActivityNavigator>();

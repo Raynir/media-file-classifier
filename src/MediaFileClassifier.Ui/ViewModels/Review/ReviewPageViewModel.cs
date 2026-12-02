@@ -121,7 +121,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// <summary>
     /// Gets the number of items left, as text: "1,760 left".
     /// </summary>
-    public string LeftText => localizer.Format("Review_Left", Progress?.Pending ?? 0);
+    public string LeftText => Progress is { } progress ? localizer.Format("Review_Left", progress.Pending) : string.Empty;
 
     /// <summary>
     /// Gets the reviewed count, as text: "1,240 of 3,000 reviewed (41%)".
@@ -138,7 +138,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// <summary>
     /// Gets the accessible name of the progress bar: "Review progress, 1,240 of 3,000 reviewed".
     /// </summary>
-    public string ProgressLabel => localizer.Format("Review_ProgressLabel", Progress?.Reviewed ?? 0, Progress?.Total ?? 0);
+    public string ProgressLabel => Progress is { } progress ? localizer.Format("Review_ProgressLabel", progress.Reviewed, progress.Total) : localizer.Get("Review_Title");
 
     private bool IsWholeLibrary => SelectedScope is null || ReferenceEquals(SelectedScope, WholeLibrary);
 

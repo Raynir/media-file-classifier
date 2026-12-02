@@ -20,10 +20,12 @@ public sealed record GetRunComparisonQuery(Id<MediaItem> ItemId) : IRequest<RunC
 /// <param name="ItemId">The item.</param>
 /// <param name="Comparison">The comparison.</param>
 /// <param name="ModelNames">Names of the models the runs used.</param>
+/// <param name="RetainedPreviousRuns">How many previous runs the library keeps, for approving a staged run.</param>
 public sealed record RunComparisonView(
     Id<MediaItem> ItemId,
     RunComparison Comparison,
-    IReadOnlyDictionary<Id<ModelRegistration>, string> ModelNames)
+    IReadOnlyDictionary<Id<ModelRegistration>, string> ModelNames,
+    int RetainedPreviousRuns = 0)
 {
     /// <summary>
     /// Gets the name of a run's model, or its ID when the model is no longer registered.
@@ -60,6 +62,6 @@ public sealed class GetRunComparisonQueryHandler(ILibrarySession session) : IReq
         }
 
         var models = await library.Models.GetAllAsync(cancellationToken).ConfigureAwait(false);
-        return new RunComparisonView(request.ItemId, comparison, models.ToDictionary(model => model.Id, model => model.ModelName));
+        return new RunComparisonView(request.ItemId, comparison, models.ToDictionary(model => model.Id, model => model.ModelName), library.Library.Settings.RetainedPreviousRuns);
     }
 }

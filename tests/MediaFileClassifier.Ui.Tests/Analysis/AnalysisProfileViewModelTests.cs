@@ -271,8 +271,21 @@ public sealed class AnalysisProfileViewModelTests
         var queued = Assert.Single(sender.Queued);
         Assert.Same(AnalysisScope.Outdated, queued.Scope);
         Assert.Null(queued.Analyzers);
+        Assert.False(queued.Staged);
         Assert.False(page.HasOutdated);
         Assert.False(page.HasError);
+    }
+
+    [Fact]
+    public async Task ReindexNow_WithStageResults_QueuesAStagedJob_AndUnticksTheOption()
+    {
+        var page = await WithPromptAsync();
+        page.StageResults = true;
+
+        await page.ReindexOutdatedCommand.ExecuteAsync(null);
+
+        Assert.True(Assert.Single(sender.Queued).Staged);
+        Assert.False(page.StageResults);
     }
 
     [Fact]

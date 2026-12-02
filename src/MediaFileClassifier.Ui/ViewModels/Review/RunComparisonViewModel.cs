@@ -112,6 +112,38 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     public partial string NewRunText { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Gets a value indicating whether the new results are staged (E08-S06-T03): nothing has changed yet, the rows are
+    /// approved or kept, and Apply needs every row decided (DNEW-B2).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AcceptAllText))]
+    public partial bool IsStaged { get; private set; }
+
+    /// <summary>
+    /// Gets the previous column's header: "Previous AI", or "Current" for staged results.
+    /// </summary>
+    [ObservableProperty]
+    public partial string PreviousColumnText { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the new column's header: "New AI", or "Staged (llava-1.6 · 12/1/2026)" for staged results.
+    /// </summary>
+    [ObservableProperty]
+    public partial string NewColumnText { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether staged choices are made but some row is still undecided, so Apply waits and the
+    /// action bar says why.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsStagedIncomplete { get; private set; }
+
+    /// <summary>
+    /// Gets the text of the button that picks the new value everywhere: "Accept all new", or "Approve all" when staged.
+    /// </summary>
+    public string AcceptAllText => localizer.Get(IsStaged ? "Compare_ApproveAll" : "Compare_AcceptAllNew");
+
+    /// <summary>
     /// Gets the rows that need a decision, tinted.
     /// </summary>
     [ObservableProperty]
@@ -312,7 +344,13 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(CanApply))]
     private Task ApplyAsync() => ApplyCoreAsync(closeWhenDone: true);
 
-    private bool CanApply() => DecidedCount > 0 && !IsApplying;
+    private bool CanApply() => DecidedCount > 0 && !IsApplying && !IsStagedIncomplete;
+
+    private List<FieldChoice> FieldChoices() => [.. ChangedRows
+        .Where(row => row.Field is not null && row.Choice is not null)
+        .Select(row => new FieldChoice(row.Field!.Field, row.Choice!.Value))];
+
+    private List<ComparisonChip> DecidedChips() => [.. ChangedRows.SelectMany(row => row.DecidableChips).Where(chip => chip.Decision is not null)];
 
     private async Task<bool> ApplyCoreAsync(bool closeWhenDone)
     {
@@ -321,21 +359,29 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
             return false;
         }
 
-        var fields = ChangedRows
-            .Where(row => row.Field is not null && row.Choice is not null)
-            .Select(row => new FieldChoice(row.Field!.Field, row.Choice!.Value))
-            .ToList();
-        var chips = ChangedRows.SelectMany(row => row.DecidableChips).Where(chip => chip.Decision is not null).ToList();
+        var fields = FieldChoices();
+        var chips = DecidedChips();
         if (fields.Count == 0 && chips.Count == 0)
         {
             return true;
         }
 
+        if (IsStagedIncomplete)
+        {
+            ApplyError = localizer.Get("Compare_StagedIncomplete");
+            return false;
+        }
+
+        var wasStaged = IsStaged;
         IsApplying = true;
         ApplyError = null;
         try
         {
-            var edits = ComparisonChoices.ToEdits(view.Comparison, fields, chips.Select(chip => new TagChoice(chip.Tag!.Tag, chip.Decision!.Value)));
+            var edits = ComparisonChoices.ToEdits(
+                view.Comparison,
+                fields,
+                chips.Select(chip => new TagChoice(chip.Tag!.Tag, chip.Decision!.Value)),
+                view.RetainedPreviousRuns);
             if (edits.Count > 0)
             {
                 var result = await sender.Send(new EditMetadataCommand([id], edits));
@@ -353,8 +399,10 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
                 settledTags.Add(chip.Tag!.Tag);
             }
 
+            // Staged results are settled in one go: once approved or discarded, what is left is an ordinary comparison
+            // of runs the user just decided on, so the comparison closes.
             Show(await sender.Send(new GetRunComparisonQuery(id)));
-            if (closeWhenDone && !HasDecidable)
+            if (closeWhenDone && (!HasDecidable || (wasStaged && !IsStaged)))
             {
                 close?.Invoke();
             }
@@ -419,8 +467,16 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void Count() => DecidedCount =
-        ChangedRows.Count(row => row.Choice is not null) + ChangedRows.SelectMany(row => row.DecidableChips).Count(chip => chip.Decision is not null);
+    private void Count()
+    {
+        var fields = FieldChoices();
+        var chips = DecidedChips();
+        IsStagedIncomplete = View?.Comparison is { IsStaged: true } comparison
+            && fields.Count + chips.Count > 0
+            && !ComparisonChoices.IsComplete(comparison, fields, chips.Select(chip => new TagChoice(chip.Tag!.Tag, chip.Decision!.Value)));
+        DecidedCount = fields.Count + chips.Count;
+        ApplyCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>
     /// Expands or collapses the unchanged rows.
@@ -477,6 +533,7 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         if (view is null)
         {
             Message = localizer.Get("Compare_NoRuns");
+            IsStaged = false;
             Watch([]);
             ChangedRows = [];
             HasDecidable = false;
@@ -488,11 +545,16 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         }
 
         var comparison = view.Comparison;
-        var header = comparison.Runs[0];
+        var header = comparison.Runs.FirstOrDefault(pair => pair.IsStaged) ?? comparison.Runs[0];
+        IsStaged = comparison.IsStaged;
         PreviousRunText = header.PreviousRun is { } previous
             ? localizer.Format("Compare_PreviousRun", view.ModelName(previous), RunDate(previous))
             : localizer.Format("Compare_PreviousRun_NotKept", localizer.Get("Compare_NotKept"));
         NewRunText = localizer.Format("Compare_NewRun", view.ModelName(header.NewRun), RunDate(header.NewRun));
+        PreviousColumnText = localizer.Get(IsStaged ? "Compare_Column_Current" : "Compare_Column_Previous");
+        NewColumnText = IsStaged
+            ? localizer.Format("Compare_Column_Staged", view.ModelName(header.NewRun), RunDate(header.NewRun))
+            : localizer.Get("Compare_Column_New");
 
         var showsUser = comparison.Fields.Any(field => field.UserValue is not null);
         var rows = comparison.Fields.Select(field => FieldRow(field, view, header, showsUser)).ToList();
@@ -526,23 +588,29 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         var isAccepted = field.UserValue?.Origin == UserValueOrigin.Accepted;
 
         // A changed field needs a decision while it has no user value, or its user value has a suggestion. Once
-        // resolved it has a user value from a run and no suggestion, though the two runs still differ.
-        var resolutions = field.IsChanged && (field.UserValue is null || field.HasSuggestion) ? field.Resolutions : [];
+        // resolved it has a user value from a run and no suggestion, though the two runs still differ. A staged row
+        // always needs one: approving or keeping is what settles the staged run (DNEW-B2).
+        var staged = field.Runs.IsStaged;
+        var resolutions = field.IsChanged && (staged || field.UserValue is null || field.HasSuggestion) ? field.Resolutions : [];
         var row = new ComparisonRowViewModel(label, field.IsChanged, previous, next, user)
         {
             Field = field,
             ShowsUserColumn = showsUser,
             IsEdited = isEdited,
             IsAccepted = isAccepted,
-            RunsTip = ReferenceEquals(field.Runs, header) ? null : RunsTip(field.Runs, view),
+            PreviousHeader = PreviousColumnText,
+            NewHeader = NewColumnText,
+            RunsTip = Equals(field.Runs, header) ? null : RunsTip(field.Runs, view),
             AccessibleName = AccessibleName(label, field.IsChanged, previous, next, field.UserValue is null ? null : user.Text, isEdited),
             ShowsKeepNote = resolutions.Count > 0 && field.UserValue is not null && !resolutions.Contains(FieldResolution.RestorePrevious),
+            KeepNote = localizer.Get(staged ? "Compare_KeepNote_Staged" : "Compare_KeepNote"),
         };
-        row.Offer([.. resolutions.Select(resolution => new ResolutionOptionViewModel(
-            row,
-            resolution,
-            localizer.Get("Compare_" + resolution),
-            localizer.Format("Compare_" + resolution + "_For", label)))]);
+        row.Offer([.. resolutions.Select(resolution =>
+        {
+            // A staged run's new value is approved rather than accepted.
+            var key = staged && resolution == FieldResolution.AcceptNew ? "Compare_Approve" : "Compare_" + resolution;
+            return new ResolutionOptionViewModel(row, resolution, localizer.Get(key), localizer.Format(key + "_For", label));
+        })]);
         return row;
     }
 
@@ -622,6 +690,8 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         {
             TagChanges = comparison.Tags,
             ShowsUserColumn = showsUser,
+            PreviousHeader = PreviousColumnText,
+            NewHeader = NewColumnText,
             AccessibleName = AccessibleName(label, isChanged, previous, next, null, false),
         };
     }

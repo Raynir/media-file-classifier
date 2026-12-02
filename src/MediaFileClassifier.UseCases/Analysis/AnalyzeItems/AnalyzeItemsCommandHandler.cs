@@ -47,7 +47,7 @@ public sealed partial class AnalyzeItemsCommandHandler(IJobSystem jobs, ILogger<
         var description = request.Description ?? (itemIds.Count == 1 ? "Analyze 1 item" : $"Analyze {itemIds.Count} items");
         if (request.Staged)
         {
-            description += " (staged)";
+            description += AnalysisStages.StagedSuffix;
         }
 
         return await scheduler.EnqueueJobAsync(

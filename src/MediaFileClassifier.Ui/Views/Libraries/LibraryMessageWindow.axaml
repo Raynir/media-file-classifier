@@ -11,6 +11,11 @@
   <!-- A question with two answers, e.g. restoring a backup after a failed migration (provisional, D095). -->
   <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
     <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+    <!-- An optional choice that goes with the answer, e.g. "Stage results for review" (E08-S06-T03). -->
+    <StackPanel x:Name="OptionPanel" IsVisible="False" Spacing="{DynamicResource Space.XS}">
+      <CheckBox x:Name="OptionCheck" />
+      <TextBlock x:Name="OptionHelp" Classes="Secondary" TextWrapping="Wrap" Margin="28,0,0,0" />
+    </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
       <Button x:Name="PrimaryButton" Classes="accent" IsDefault="True" Click="OnPrimary" />
       <Button x:Name="SecondaryButton" IsCancel="True" Click="OnSecondary" />

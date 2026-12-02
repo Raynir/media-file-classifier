@@ -143,7 +143,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Classes="Secondary" Text="{l:Loc Compare_KeepNote}" IsVisible="{Binding ShowsKeepNote}" TextWrapping="Wrap" />
+        <TextBlock Classes="Secondary" Text="{Binding KeepNote}" IsVisible="{Binding ShowsKeepNote}" TextWrapping="Wrap" />
       </StackPanel>
     </DataTemplate>
 
@@ -188,9 +188,9 @@
             <TextBlock Classes="FieldLabel" Text="{Binding Label}" />
             <TextBlock Classes="Secondary" Text="{l:Loc Compare_Changed}" IsVisible="{Binding IsChanged}" />
           </StackPanel>
-          <TextBlock Classes="Secondary" Text="{l:Loc Compare_Column_Previous}" />
+          <TextBlock Classes="Secondary" Text="{Binding PreviousHeader}" />
           <ContentControl Content="{Binding Previous}" ContentTemplate="{StaticResource CellTemplate}" />
-          <TextBlock Classes="Secondary" Text="{l:Loc Compare_Column_New}" />
+          <TextBlock Classes="Secondary" Text="{Binding NewHeader}" />
           <ContentControl Content="{Binding New}" ContentTemplate="{StaticResource CellTemplate}" />
           <StackPanel Spacing="{DynamicResource Space.XS}"
                       IsVisible="{Binding ShowsUserColumn}">
@@ -235,13 +235,18 @@
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="AcceptAllNewButton"
-                  Content="{l:Loc Compare_AcceptAllNew}"
+                  Content="{Binding AcceptAllText}"
                   Command="{Binding AcceptAllNewCommand}"
-                  AutomationProperties.Name="{l:Loc Compare_AcceptAllNew}" />
+                  AutomationProperties.Name="{Binding AcceptAllText}" />
           <Button x:Name="KeepAllCurrentButton"
                   Content="{l:Loc Compare_KeepAllCurrent}"
                   Command="{Binding KeepAllCurrentCommand}"
                   AutomationProperties.Name="{l:Loc Compare_KeepAllCurrent}" />
+          <TextBlock Classes="Secondary"
+                     VerticalAlignment="Center"
+                     TextWrapping="Wrap"
+                     Text="{l:Loc Compare_StagedIncomplete}"
+                     IsVisible="{Binding IsStagedIncomplete}" />
           <TextBlock Classes="FieldError"
                      VerticalAlignment="Center"
                      TextWrapping="Wrap"
@@ -282,8 +287,19 @@
       </StackPanel>
 
       <DockPanel x:Name="ComparisonTable" IsVisible="{Binding HasDifferences}">
-        <!-- The two runs: model and date. -->
-        <WrapPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Field}">
+        <!-- Staged results (E08-S06-T03): nothing has changed yet. -->
+        <Border x:Name="StagedInfo"
+                DockPanel.Dock="Top"
+                Background="{DynamicResource Brush.Status.Pending.Background}"
+                CornerRadius="{DynamicResource Radius.Control}"
+                Padding="{DynamicResource Padding.Callout}"
+                Margin="{DynamicResource Padding.Field}"
+                IsVisible="{Binding IsStaged}">
+          <TextBlock Text="{l:Loc Compare_StagedInfo}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Pending.Foreground}" />
+        </Border>
+
+        <!-- The two runs: model and date. Staged results name them in the column headers. -->
+        <WrapPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Field}" IsVisible="{Binding !IsStaged}">
           <TextBlock Classes="Secondary" Text="{Binding PreviousRunText}" Margin="{DynamicResource Margin.InfoLabel}" />
           <TextBlock Classes="Secondary" Text="{Binding NewRunText}" />
         </WrapPanel>
@@ -296,8 +312,8 @@
                 BorderThickness="0,0,0,1">
           <Grid ColumnDefinitions="Auto,*,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
             <TextBlock Grid.Column="0" Classes="FieldLabel" Width="{StaticResource Compare.LabelWidth}" Text="{l:Loc Compare_Column_Field}" />
-            <TextBlock Grid.Column="1" Classes="FieldLabel" Text="{l:Loc Compare_Column_Previous}" />
-            <TextBlock Grid.Column="2" Classes="FieldLabel" Text="{l:Loc Compare_Column_New}" />
+            <TextBlock Grid.Column="1" Classes="FieldLabel" Text="{Binding PreviousColumnText}" />
+            <TextBlock Grid.Column="2" Classes="FieldLabel" Text="{Binding NewColumnText}" />
             <TextBlock Grid.Column="3" Classes="FieldLabel" Width="{StaticResource Compare.UserWidth}" Text="{l:Loc Compare_Column_User}" IsVisible="{Binding ShowsUserColumn}" />
           </Grid>
         </Border>

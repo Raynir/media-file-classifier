@@ -2468,6 +2468,12 @@
   <data name="Analyze_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Analyze_Stage" xml:space="preserve">
+    <value>Stage results for review</value>
+  </data>
+  <data name="Analyze_StageHelp" xml:space="preserve">
+    <value>Nothing changes until you approve the new results in New suggestions. Use this to compare a new model.</value>
+  </data>
   <data name="Analyze_BacklogConfirm" xml:space="preserve">
     <value>{0} imported while automatic analysis was off are waiting to be analyzed. Analyze them now?</value>
     <comment>{0} is Folders_Items or Folders_ItemsOne.</comment>
@@ -2809,6 +2815,15 @@
   </data>
   <data name="Notification_AnalysisDone_Other" xml:space="preserve">
     <value>Analysis finished: {0} items</value>
+  </data>
+  <data name="Notification_StagedReady_One" xml:space="preserve">
+    <value>{0} staged result is ready to review</value>
+  </data>
+  <data name="Notification_StagedReady_Other" xml:space="preserve">
+    <value>{0} staged results are ready to review</value>
+  </data>
+  <data name="Notification_OpenNewSuggestions" xml:space="preserve">
+    <value>Open New suggestions</value>
   </data>
   <data name="Notification_AnalysisPartial" xml:space="preserve">
     <value>Analysis finished: {0} analysed, {1} failed</value>
@@ -4066,6 +4081,30 @@
   </data>
   <data name="Compare_GuardName" xml:space="preserve">
     <value>Compare · {0}</value>
+  </data>
+  <data name="Compare_StagedInfo" xml:space="preserve">
+    <value>Staged results — nothing has changed yet. Approving applies them.</value>
+  </data>
+  <data name="Compare_Column_Current" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="Compare_Column_Staged" xml:space="preserve">
+    <value>Staged ({0} · {1})</value>
+  </data>
+  <data name="Compare_Approve" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="Compare_Approve_For" xml:space="preserve">
+    <value>Approve for {0}</value>
+  </data>
+  <data name="Compare_ApproveAll" xml:space="preserve">
+    <value>Approve all</value>
+  </data>
+  <data name="Compare_KeepNote_Staged" xml:space="preserve">
+    <value>Your value stays unless you choose Approve.</value>
+  </data>
+  <data name="Compare_StagedIncomplete" xml:space="preserve">
+    <value>Decide every change to apply staged results, or keep all current to discard them.</value>
   </data>
   <data name="Confidence_Level_High" xml:space="preserve">
     <value>High</value>

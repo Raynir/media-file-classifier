@@ -1,8 +1,10 @@
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Tests.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Review.CompareRuns;
+using MediaFileClassifier.UseCases.Review.ResolveSuggestions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Review;
 
@@ -258,6 +260,27 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
 
         Assert.Throws<ArgumentException>(() =>
             ComparisonChoices.ToEdits(metadata.CompareRuns()!, [new FieldChoice(Title, FieldResolution.KeepCurrent)], []));
+    }
+
+    [Theory]
+    [InlineData(SuggestionBulkAction.ApproveStaged, "Beach day", ReviewStatus.Unreviewed)]
+    [InlineData(SuggestionBulkAction.DiscardStaged, "Beach", ReviewStatus.Reviewed)]
+    public async Task BulkStagedAction_AppliesOrDiscards_AndApprovingSendsAChangedReviewedItemBackToReview(
+        SuggestionBulkAction action,
+        string title,
+        ReviewStatus review)
+    {
+        await bed.ApplyRunAsync("Beach", []);
+        await StageAsync("Beach day", []);
+        await bed.Open.Items.SetReviewAsync([bed.Item.Id], ReviewOutcome.Accepted, bed.Library.Clock.Tick(), Token);
+
+        var result = await bed.Sender.Send(new ResolveSuggestionsCommand([bed.Item.Id], action), Token);
+
+        Assert.Equal([bed.Item.Id], result.ChangedItemIds);
+        var metadata = await bed.GetAsync();
+        Assert.False(metadata.HasStagedRun);
+        Assert.Equal(title, metadata.GetEffectiveValue(Title)!.Value.Text);
+        Assert.Equal(review, (await bed.Open.Items.GetAsync(bed.Item.Id, Token))!.ReviewStatus);
     }
 
     private async Task<AnalysisRun> StageAsync(string title, IReadOnlyList<string> tags)

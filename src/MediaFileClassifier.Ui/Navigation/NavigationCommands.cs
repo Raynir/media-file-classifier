@@ -18,6 +18,9 @@ public sealed class NavigationCommands(IServiceProvider services, Localizer loca
     /// <summary>Command ID: select the Recently imported entry, so the browser shows the latest imports.</summary>
     public const string ShowRecentlyImported = "library.show-recently-imported";
 
+    /// <summary>Command ID: open the New suggestions queue (E08-S06-T04), which the staged-results notification runs.</summary>
+    public const string ShowNewSuggestions = "library.show-new-suggestions";
+
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {

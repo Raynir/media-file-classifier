@@ -389,6 +389,83 @@ public sealed class RunComparisonViewModelTests
     }
 
     [Fact]
+    public async Task StagedRun_ShowsTheInfoBar_CurrentAndStagedColumns_AndApproveOrKeepCurrent()
+    {
+        var runs = new Runs();
+        runs.Apply([Text(DescriptiveField.Title, "Beach"), Text(DescriptiveField.Description, "Sea")]);
+        runs.Metadata.EditValue(DescriptiveField.Description, FieldValue.FromText("My sea"), runs.Tick());
+        runs.Stage([Text(DescriptiveField.Title, "Beach day"), Text(DescriptiveField.Description, "Sea view")]);
+
+        var model = await runs.OpenAsync();
+
+        Assert.True(model.IsStaged);
+        Assert.Equal("Current", model.PreviousColumnText);
+        Assert.StartsWith("Staged (llava · ", model.NewColumnText, StringComparison.Ordinal);
+        Assert.Equal("Approve all", model.AcceptAllText);
+        var rows = model.ChangedRows.ToDictionary(row => row.Label);
+
+        // Untouched and user-owned rows both need a decision; there is no Restore previous.
+        Assert.Equal([FieldResolution.AcceptNew, FieldResolution.KeepCurrent], rows["Title"].Options.Select(option => option.Resolution));
+        Assert.Equal(["Approve", "Keep current"], rows["Title"].Options.Select(option => option.Label));
+        Assert.Equal("Approve for Title", rows["Title"].Options[0].AccessibleName);
+        Assert.Equal([FieldResolution.AcceptNew, FieldResolution.KeepCurrent], rows["Description"].Options.Select(option => option.Resolution));
+        Assert.Equal("Your value stays unless you choose Approve.", rows["Description"].KeepNote);
+        Assert.Equal("Current", rows["Title"].PreviousHeader);
+    }
+
+    [Fact]
+    public async Task StagedRun_ApplyWaitsUntilEveryRowIsDecided_ThenSendsOneResolution_AndCloses()
+    {
+        var runs = new Runs();
+        runs.Apply([Text(DescriptiveField.Title, "Beach"), Text(DescriptiveField.Description, "Sea")], ["sea"]);
+        var staged = runs.Stage([Text(DescriptiveField.Title, "Beach day"), Text(DescriptiveField.Description, "Sea view")], ["dog"]);
+        var closed = 0;
+        var model = await runs.OpenAsync(() => closed++);
+        var rows = model.ChangedRows.ToDictionary(row => row.Label);
+
+        rows["Title"].Choose(FieldResolution.AcceptNew);
+        Assert.True(model.IsStagedIncomplete);
+        Assert.False(model.ApplyCommand.CanExecute(null));
+        Assert.False(await model.ApplyChoicesAsync());
+        Assert.Empty(runs.Sent);
+
+        rows["Description"].Choose(FieldResolution.KeepCurrent);
+        foreach (var chip in model.ChangedRows.SelectMany(row => row.DecidableChips))
+        {
+            chip.Decision = chip.Text == "+dog";
+        }
+
+        Assert.False(model.IsStagedIncomplete);
+        Assert.True(model.ApplyCommand.CanExecute(null));
+        await model.ApplyCommand.ExecuteAsync(null);
+
+        var resolve = Assert.IsType<MetadataEdit.ResolveStagedRun>(Assert.Single(Assert.Single(runs.Sent).Edits));
+        Assert.Equal(staged.Id, resolve.RunId);
+        Assert.Equal(3, resolve.RetainedPreviousRuns);
+        Assert.Equal([DescriptiveField.Title], resolve.Decision.ApprovedFields);
+        Assert.Equal([DescriptiveField.Description], resolve.Decision.KeptFields);
+        Assert.False(runs.Metadata.HasStagedRun);
+        Assert.Equal("Beach day", runs.Metadata.GetEffectiveValue(DescriptiveField.Title)?.Value.Text);
+        Assert.Equal("Sea", runs.Metadata.GetEffectiveValue(DescriptiveField.Description)?.Value.Text);
+        Assert.Equal(1, closed);
+    }
+
+    [Fact]
+    public async Task StagedRun_KeepAllCurrent_DiscardsTheStagedRun_AndChangesNothing()
+    {
+        var runs = new Runs();
+        runs.Apply([Text(DescriptiveField.Title, "Beach")]);
+        runs.Stage([Text(DescriptiveField.Title, "Beach day")]);
+        var model = await runs.OpenAsync();
+
+        model.KeepAllCurrentCommand.Execute(null);
+        await model.ApplyCommand.ExecuteAsync(null);
+
+        Assert.False(runs.Metadata.HasStagedRun);
+        Assert.Equal("Beach", runs.Metadata.GetEffectiveValue(DescriptiveField.Title)?.Value.Text);
+    }
+
+    [Fact]
     public async Task Apply_ShowsTheServicesError_AndKeepsTheChoices()
     {
         var runs = EditedTitle();
@@ -541,6 +618,18 @@ public sealed class RunComparisonViewModelTests
                 retained);
         }
 
+        public AnalysisRun Stage(IEnumerable<(DescriptiveField Field, FieldValue Value)> values, string[]? tags = null)
+        {
+            var at = Tick();
+            var run = AnalysisRun.Start(ItemId, AnalyzerKeys.Describer, model, "v1", at);
+            run.Complete(at);
+            Metadata.StageRun(
+                run,
+                values.Select(value => AiFieldValue.For(run, value.Field, value.Value, null, at)),
+                (tags ?? []).Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.8, at)));
+            return run;
+        }
+
         public async Task<RunComparisonViewModel> OpenAsync(Action? close = null)
         {
             var comparison = new RunComparisonViewModel(this, TestLocalizer.EnUs(), guard: Guard);
@@ -551,7 +640,7 @@ public sealed class RunComparisonViewModelTests
         protected override object? Handle(object request) => request switch
         {
             GetRunComparisonQuery => Metadata.CompareRuns() is { } comparison
-                ? new RunComparisonView(ItemId, comparison, new Dictionary<Id<ModelRegistration>, string> { [model.Id] = "llava" })
+                ? new RunComparisonView(ItemId, comparison, new Dictionary<Id<ModelRegistration>, string> { [model.Id] = "llava" }, RetainedPreviousRuns: 3)
                 : null,
             GetItemDetailsQuery => null,
             EditMetadataCommand command => Edit(command),
@@ -583,6 +672,12 @@ public sealed class RunComparisonViewModelTests
                         break;
                     case MetadataEdit.RejectTag reject:
                         Metadata.RejectTag(reject.Tag, at);
+                        break;
+                    case MetadataEdit.SettleRemovedTag settle:
+                        Metadata.RejectTag(settle.Tag, at);
+                        break;
+                    case MetadataEdit.ResolveStagedRun resolve:
+                        Metadata.ResolveStagedRun(resolve.RunId, resolve.Decision, resolve.RetainedPreviousRuns, at);
                         break;
                     default:
                         throw new NotSupportedException(edit.GetType().Name);

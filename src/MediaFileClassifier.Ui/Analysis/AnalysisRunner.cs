@@ -38,14 +38,29 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
             return null;
         }
 
-        if (!alreadyConfirmed && items.Count >= ConfirmFrom
-            && !await dialogs.ConfirmAsync(await ConfirmTextAsync(items), localizer.Get("Analyze_Start"), localizer.Get("Analyze_Cancel")))
+        // A re-analysis may be staged (DNEW-B5); analysing pending items for the first time has nothing to compare with.
+        var staged = false;
+        if (!alreadyConfirmed && items.Count >= ConfirmFrom)
         {
-            return null;
+            var text = await ConfirmTextAsync(items);
+            bool confirmed;
+            if (ReferenceEquals(scope, AnalysisScope.Pending))
+            {
+                confirmed = await dialogs.ConfirmAsync(text, localizer.Get("Analyze_Start"), localizer.Get("Analyze_Cancel"));
+            }
+            else
+            {
+                (confirmed, staged) = await dialogs.ConfirmStageableAsync(text, localizer.Get("Analyze_Start"), localizer.Get("Analyze_Cancel"));
+            }
+
+            if (!confirmed)
+            {
+                return null;
+            }
         }
 
         var description = AnalyzeScopeCommandHandler.Describe(scope, items.Count);
-        var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Items(items.ItemIds), analyzers, description));
+        var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Items(items.ItemIds), analyzers, description, staged));
         if (result.JobId is null)
         {
             await dialogs.ShowAsync(localizer.Get("Analyze_NotRunning"));

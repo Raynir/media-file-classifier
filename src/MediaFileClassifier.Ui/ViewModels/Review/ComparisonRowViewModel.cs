@@ -79,6 +79,21 @@ public sealed partial class ComparisonRowViewModel : ViewModelBase
     public bool ShowsUserColumn { get; init; }
 
     /// <summary>
+    /// Gets the previous column's header, for the stacked card: "Previous AI", or "Current" for staged results.
+    /// </summary>
+    public string PreviousHeader { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the new column's header, for the stacked card: "New AI", or "Staged (…)" for staged results.
+    /// </summary>
+    public string NewHeader { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the note under a user-owned row's resolutions, e.g. "Your value stays unless you choose Accept new.".
+    /// </summary>
+    public string KeepNote { get; init; } = string.Empty;
+
+    /// <summary>
     /// Gets the tooltip naming the runs of the row's analyzer when they aren't the ones in the header, or
     /// <see langword="null"/>.
     /// </summary>
@@ -96,8 +111,7 @@ public sealed partial class ComparisonRowViewModel : ViewModelBase
     public IReadOnlyList<ResolutionOptionViewModel> Options { get; private set; } = [];
 
     /// <summary>
-    /// Gets a value indicating whether the row shows "Your value stays unless you choose Accept new.": it has a user
-    /// value and no Restore previous.
+    /// Gets a value indicating whether the row shows <see cref="KeepNote"/>: it has a user value and no Restore previous.
     /// </summary>
     public bool ShowsKeepNote { get; init; }
 

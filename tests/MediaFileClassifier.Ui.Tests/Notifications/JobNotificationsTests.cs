@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
@@ -69,6 +70,18 @@ public sealed class JobNotificationsTests
         var notification = Assert.Single(raised);
         Assert.Equal(NotificationSeverity.Error, notification.Severity);
         Assert.Equal("Import failed: no item could be imported (5 failed)", notification.Message);
+    }
+
+    [Fact]
+    public void AStagedAnalysisJob_SaysItsResultsAreReadyToReview_WithOpenNewSuggestions()
+    {
+        progress.Finish(new JobFinishedEventArgs(
+            new JobProgress(Id<ProcessingJob>.New(), AnalysisStages.AnalysisJob, "Analyze 1240 items" + AnalysisStages.StagedSuffix, [Stage("describer", 1_240, 1_240, 0)], null),
+            ProcessingJobState.Completed));
+
+        var notification = Assert.Single(raised);
+        Assert.Equal($"{Format.Number(1_240)} staged results are ready to review", notification.Message);
+        Assert.Equal(new NotificationAction("Open New suggestions", NavigationCommands.ShowNewSuggestions), notification.Action);
     }
 
     [Fact]

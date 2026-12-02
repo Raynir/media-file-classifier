@@ -95,7 +95,10 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
     }
 
     /// <inheritdoc />
-    public Task<RunApplication> ApplyRunAsync(
+    public event EventHandler? Changed;
+
+    /// <inheritdoc />
+    public async Task<RunApplication> ApplyRunAsync(
         AnalysisRun run,
         IReadOnlyCollection<AiFieldValue> values,
         IReadOnlyCollection<TagAssignment> tags,
@@ -112,7 +115,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             throw new ArgumentException($"The state must be run {run.Id}'s item and analyzer.", nameof(state));
         }
 
-        return writer.ExecuteAsync(
+        var applied = await writer.ExecuteAsync(
             async (db, token) =>
             {
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
@@ -126,7 +129,27 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
 
                 return application;
             },
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+        // A run that changes nothing effective leaves the item where it was in the review queue.
+        if (applied.EffectiveValuesChanged)
+        {
+            RaiseChanged();
+        }
+
+        return applied;
+    }
+
+    // A listener's failure must not fail the write that already succeeded.
+    private void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Nothing to report: the next change tells the listener again.
+        }
     }
 
     // The registered models that match the provenance's model; the prompt version is compared on the run.

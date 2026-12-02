@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
@@ -288,6 +289,8 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                 item.Status,
                 item.StatusReason,
                 item.IsFavorite,
+                AwaitsReview = item.ReviewStatus == ReviewStatus.Unreviewed && item.Status == MediaItemStatus.Indexed
+                    && db.AnalysisRuns.Any(run => run.ItemId == item.Id && run.IsActive && run.Status == AnalysisRunStatus.Completed && run.RejectedAt == null),
                 Duration = metadata == null ? null : metadata.Duration,
                 Warnings = metadata == null ? null : metadata.Warnings,
                 DateTaken = metadata == null ? null : metadata.DateTaken,
@@ -312,7 +315,8 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             row.Orientation >= ImageOrientation.Transpose ? row.Width : row.Height,
             FolderOf(row.FolderPath, row.Path),
             row.FolderOffline,
-            row.VolumeLabel))];
+            row.VolumeLabel,
+            row.AwaitsReview))];
     }
 
     private static string? FolderOf(string? folderPath, RelativePath path)

@@ -710,6 +710,20 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         ];
         var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Describer, run.Id, now);
         await library.AnalyzerStates.ApplyRunAsync(run, values, tags, library.Library.Settings.RetainedPreviousRuns, state, CancellationToken.None);
+
+        // An analysed item is Indexed, so it is in the review queue too (E08-S01, D623).
+        var item = await library.Items.GetAsync(summary.Id, CancellationToken.None) ?? throw new SmokeStepException($"item '{fileName}' is gone");
+        if (item.Status != MediaItemStatus.Indexed)
+        {
+            if (item.Status == MediaItemStatus.Discovered)
+            {
+                item.ChangeStatus(MediaItemStatus.Pending, now);
+            }
+
+            item.ChangeStatus(MediaItemStatus.Indexed, now);
+            await library.Items.UpdateAsync(item, CancellationToken.None);
+        }
+
         return "4 values and 4 tags";
     }
 

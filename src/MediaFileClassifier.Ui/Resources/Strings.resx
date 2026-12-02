@@ -1101,6 +1101,27 @@
   <data name="Browser_Empty" xml:space="preserve">
     <value>This library has no media yet. Add a folder to start indexing.</value>
   </data>
+  <data name="Tile_Badge_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Tile_Badge_UnreviewedTip" xml:space="preserve">
+    <value>Not reviewed yet</value>
+  </data>
+  <data name="Details_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Details_Review_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Details_Review_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Details_Review_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Details_Review_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
   <data name="Tile_Badge_Pending" xml:space="preserve">
     <value>Pending</value>
   </data>
@@ -1245,6 +1266,72 @@
   </data>
   <data name="Navigation_Duplicates" xml:space="preserve">
     <value>Duplicates</value>
+  </data>
+  <data name="Navigation_PendingReview" xml:space="preserve">
+    <value>Pending review</value>
+  </data>
+  <data name="Review_Title" xml:space="preserve">
+    <value>Pending review</value>
+  </data>
+  <data name="Review_Left" xml:space="preserve">
+    <value>{0:N0} left</value>
+  </data>
+  <data name="Review_ProgressPercent" xml:space="preserve">
+    <value>{0:N0} of {1:N0} reviewed ({2}%)</value>
+  </data>
+  <data name="Review_ProgressLabel" xml:space="preserve">
+    <value>Review progress, {0:N0} of {1:N0} reviewed</value>
+  </data>
+  <data name="Review_Scope" xml:space="preserve">
+    <value>Scope</value>
+  </data>
+  <data name="Review_Scope_Library" xml:space="preserve">
+    <value>Whole library</value>
+  </data>
+  <data name="Review_Scope_Folder" xml:space="preserve">
+    <value>Folder: {0}</value>
+  </data>
+  <data name="Review_Order" xml:space="preserve">
+    <value>Order</value>
+  </data>
+  <data name="Review_Order_Newest" xml:space="preserve">
+    <value>Newest import first</value>
+  </data>
+  <data name="Review_Order_Oldest" xml:space="preserve">
+    <value>Oldest first</value>
+  </data>
+  <data name="Review_Start" xml:space="preserve">
+    <value>Start reviewing</value>
+  </data>
+  <data name="Review_ContentSoon" xml:space="preserve">
+    <value>The items to review will appear here.</value>
+  </data>
+  <data name="Review_CaughtUp" xml:space="preserve">
+    <value>You're all caught up</value>
+  </data>
+  <data name="Review_CaughtUpHint" xml:space="preserve">
+    <value>No items are waiting for review.</value>
+  </data>
+  <data name="Review_NothingYet" xml:space="preserve">
+    <value>Nothing to review yet</value>
+  </data>
+  <data name="Review_NothingYetHint" xml:space="preserve">
+    <value>Items appear here after they've been analysed.</value>
+  </data>
+  <data name="Review_ScopeEmpty" xml:space="preserve">
+    <value>Nothing to review in this scope</value>
+  </data>
+  <data name="Review_LoadFailed" xml:space="preserve">
+    <value>Could not load the review progress.</value>
+  </data>
+  <data name="Review_ShowWholeLibrary" xml:space="preserve">
+    <value>Show whole library</value>
+  </data>
+  <data name="Command_ReviewPending" xml:space="preserve">
+    <value>Re_view pending items</value>
+  </data>
+  <data name="Command_ReviewPending_Nothing" xml:space="preserve">
+    <value>Nothing is waiting for review</value>
   </data>
   <data name="Navigation_Favorites" xml:space="preserve">
     <value>Favorites</value>
@@ -2052,6 +2139,21 @@
   </data>
   <data name="Filter_HideOffline" xml:space="preserve">
     <value>Hide offline items</value>
+  </data>
+  <data name="Filter_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Filter_Review_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Filter_Review_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Filter_Review_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Filter_Review_Rejected" xml:space="preserve">
+    <value>Rejected</value>
   </data>
   <data name="Filter_Status" xml:space="preserve">
     <value>Processing status</value>

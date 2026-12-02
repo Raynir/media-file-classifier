@@ -145,6 +145,11 @@
     <Style Selector="Border.StatusBadge.Pending Path">
       <Setter Property="Fill" Value="{DynamicResource Brush.Status.Pending.Foreground}" />
     </Style>
+    <Style Selector="Border.StatusBadge.Unreviewed Path">
+      <Setter Property="Fill" Value="{DynamicResource Brush.Status.Pending.Foreground}" />
+      <Setter Property="Width" Value="8" />
+      <Setter Property="Height" Value="8" />
+    </Style>
     <Style Selector="Border.StatusBadge.Error Path">
       <Setter Property="Fill" Value="{DynamicResource Brush.Status.Error.Foreground}" />
     </Style>

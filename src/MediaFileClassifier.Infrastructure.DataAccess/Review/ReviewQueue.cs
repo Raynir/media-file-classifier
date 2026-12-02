@@ -35,6 +35,14 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             AND r."status" = {Completed} AND r."rejected_at" IS NULL)
         """;
 
+    // E08-S06 (DNEW-5): the New suggestions scope holds indexed items with a pending suggestion (a flagged user field
+    // value or a tag suggestion) or a staged run, whether or not they are reviewed.
+    private static readonly string HasSuggestions = """
+        (EXISTS (SELECT 1 FROM "tag_suggestion" s WHERE s."item_id" = m."id")
+            OR EXISTS (SELECT 1 FROM "user_field_value" u WHERE u."item_id" = m."id" AND u."suggestion_run_id" IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM "analysis_run" r WHERE r."item_id" = m."id" AND r."is_staged" = 1))
+        """;
+
     /// <inheritdoc />
     public async Task<ReviewQueuePosition?> GetNextAsync(
         ReviewQueueScope scope,
@@ -67,7 +75,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
                 await using var command = db.Database.GetDbConnection().CreateCommand();
                 var sql = new StringBuilder($"""
                     SELECT m."id", m."imported_at" FROM "media_item" m
-                    WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}
+                    WHERE {QueueCondition(scope)}
                     """);
                 AppendScope(sql, command, scope);
                 if (after is not null)
@@ -111,13 +119,19 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             async (db, token) =>
             {
                 await using var command = db.Database.GetDbConnection().CreateCommand();
-                var sql = new StringBuilder($"""
-                    SELECT
-                        count(*) FILTER (WHERE m."review_status" = {Reviewed}),
-                        count(*) FILTER (WHERE m."review_status" = {Unreviewed} AND {HasAiResults})
-                    FROM "media_item" m
-                    WHERE m."status" = {Indexed}
-                    """);
+                // The suggestions scope has no reviewed part: what's left is all there is.
+                var sql = new StringBuilder(scope is ReviewQueueScope.WithSuggestionsScope
+                    ? $"""
+                        SELECT 0, count(*) FROM "media_item" m
+                        WHERE {QueueCondition(scope)}
+                        """
+                    : $"""
+                        SELECT
+                            count(*) FILTER (WHERE m."review_status" = {Reviewed}),
+                            count(*) FILTER (WHERE m."review_status" = {Unreviewed} AND {HasAiResults})
+                        FROM "media_item" m
+                        WHERE m."status" = {Indexed}
+                        """);
                 AppendScope(sql, command, scope);
                 command.CommandText = sql.ToString();
 
@@ -128,6 +142,11 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             cancellationToken);
     }
 
+    // Which items are queued: unreviewed items with AI results, or for the suggestions scope, items with suggestions.
+    private static string QueueCondition(ReviewQueueScope scope) => scope is ReviewQueueScope.WithSuggestionsScope
+        ? $"""m."status" = {Indexed} AND {HasSuggestions}"""
+        : $"""m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}""";
+
     private static void AppendScope(StringBuilder sql, DbCommand command, ReviewQueueScope scope)
     {
         switch (scope)
@@ -136,11 +155,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
                 break;
 
             case ReviewQueueScope.WithSuggestionsScope:
-                sql.Append("""
-
-                    AND (EXISTS (SELECT 1 FROM "tag_suggestion" s WHERE s."item_id" = m."id")
-                        OR EXISTS (SELECT 1 FROM "user_field_value" u WHERE u."item_id" = m."id" AND u."suggestion_run_id" IS NOT NULL))
-                    """);
+                // QueueCondition is the whole scope.
                 break;
 
             case ReviewQueueScope.FolderScope folder:

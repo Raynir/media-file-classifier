@@ -11,6 +11,7 @@ namespace MediaFileClassifier.Domain.Analysis;
 /// <para>
 /// Each item has at most one <see cref="IsActive">active</see> run per analyzer, which provides the current AI layer.
 /// Re-analysis creates a new run that becomes active, and the previous run is kept so the results can be compared.
+/// A staged re-analysis (E08-S06-T03) stores its run as <see cref="IsStaged">staged</see> until the user approves it.
 /// The item's metadata aggregate decides which run is active and which runs are pruned.
 /// </para>
 /// <para>
@@ -36,6 +37,7 @@ public sealed class AnalysisRun
     /// <param name="error">Failure message, if the run failed.</param>
     /// <param name="isActive">Whether the run provides the item's current AI layer for its analyzer.</param>
     /// <param name="rejectedAt">When the user rejected the run's results in review (D021), if they did.</param>
+    /// <param name="isStaged">Whether the run is staged (E08-S06-T03): stored for review, not active until approved.</param>
     public AnalysisRun(
         Id<AnalysisRun> id,
         Id<MediaItem> itemId,
@@ -49,7 +51,8 @@ public sealed class AnalysisRun
         AnalysisRunStatus status,
         string? error,
         bool isActive,
-        DateTimeOffset? rejectedAt)
+        DateTimeOffset? rejectedAt,
+        bool isStaged = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(analyzer);
         ArgumentException.ThrowIfNullOrWhiteSpace(providerId);
@@ -61,6 +64,11 @@ public sealed class AnalysisRun
         if ((isActive || rejectedAt is not null) && status != AnalysisRunStatus.Completed)
         {
             throw new ArgumentException("Only a completed run can be active or rejected.", nameof(status));
+        }
+
+        if (isStaged && (isActive || status != AnalysisRunStatus.Completed))
+        {
+            throw new ArgumentException("Only a completed run that isn't active can be staged.", nameof(isStaged));
         }
 
         Id = id;
@@ -76,6 +84,7 @@ public sealed class AnalysisRun
         Error = error;
         IsActive = isActive;
         RejectedAt = rejectedAt;
+        IsStaged = isStaged;
     }
 
     public Id<AnalysisRun> Id { get; }
@@ -105,6 +114,12 @@ public sealed class AnalysisRun
     public DateTimeOffset? RejectedAt { get; private set; }
 
     public bool IsRejected => RejectedAt is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether the run is staged (E08-S06-T03, DNEW-B1): completed and stored, but neither active
+    /// nor a previous run. Its results change nothing until the user approves them.
+    /// </summary>
+    public bool IsStaged { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether the run's values are part of the item's effective AI layer:
@@ -171,6 +186,14 @@ public sealed class AnalysisRun
     {
         EnsureCompleted();
         IsActive = true;
+        IsStaged = false;
+    }
+
+    internal void Stage()
+    {
+        EnsureCompleted();
+        IsActive = false;
+        IsStaged = true;
     }
 
     internal void Deactivate() => IsActive = false;

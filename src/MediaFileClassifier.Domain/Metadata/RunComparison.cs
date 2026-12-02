@@ -37,8 +37,17 @@ public enum TagChange
 /// </summary>
 /// <param name="Analyzer">The analyzer.</param>
 /// <param name="NewRun">The active run.</param>
-/// <param name="PreviousRun">The newest retained previous run, or <see langword="null"/> when none is kept.</param>
-public sealed record RunPair(string Analyzer, AnalysisRun NewRun, AnalysisRun? PreviousRun);
+/// <param name="PreviousRun">The newest retained previous run, or <see langword="null"/> when none is kept. For a staged
+/// pair, the active run: the current results.</param>
+/// <remarks>A staged pair (E08-S06-T03) compares the analyzer's staged run (<paramref name="NewRun"/>) with its current
+/// active run (<paramref name="PreviousRun"/>).</remarks>
+public sealed record RunPair(string Analyzer, AnalysisRun NewRun, AnalysisRun? PreviousRun)
+{
+    /// <summary>
+    /// Gets a value indicating whether the new run is staged, so approving it is what changes the item.
+    /// </summary>
+    public bool IsStaged => NewRun.IsStaged;
+}
 
 /// <summary>
 /// One field of the re-analysis comparison (E08-S06-T01): the previous run's value, the new run's value and the user
@@ -64,12 +73,12 @@ public sealed record FieldComparison(DescriptiveField Field, RunPair Runs, Field
     /// <summary>
     /// Gets a value indicating whether the row needs a decision: the two runs differ, or the user value has a suggestion.
     /// </summary>
-    public bool IsChanged => (IsPreviousKept && Previous != New) || HasSuggestion;
+    public bool IsChanged => Runs.IsStaged ? Previous != New : (IsPreviousKept && Previous != New) || HasSuggestion;
 
     /// <summary>
     /// Gets what the field has now: the user value, or the new run's value.
     /// </summary>
-    public FieldValue? Current => UserValue?.Value ?? New;
+    public FieldValue? Current => UserValue?.Value ?? (Runs.IsStaged ? Previous : New);
 
     /// <summary>
     /// Gets the resolutions the row offers: Accept new when the new run gives a value, Keep current when there is a
@@ -79,6 +88,12 @@ public sealed record FieldComparison(DescriptiveField Field, RunPair Runs, Field
     {
         get
         {
+            // A staged row is approved or kept (DNEW-B2); keeping needs a current value to keep.
+            if (Runs.IsStaged)
+            {
+                return Current is null ? [FieldResolution.AcceptNew] : [FieldResolution.AcceptNew, FieldResolution.KeepCurrent];
+            }
+
             var result = new List<FieldResolution>();
             if (New is not null)
             {
@@ -112,9 +127,10 @@ public sealed record TagComparison(TagName Tag, TagChange Change, RunPair Runs, 
 {
     /// <summary>
     /// Gets a value indicating whether the chip offers ✓ and ✕. A user-owned tag without a pending suggestion is shown
-    /// for information only: the user already decided about it.
+    /// for information only: the user already decided about it. On a staged run, a user-owned tag the run drops is
+    /// decidable too, since approving it would raise a suggestion.
     /// </summary>
-    public bool IsDecidable => UserOrigin is null || Suggestion is not null;
+    public bool IsDecidable => UserOrigin is null || Suggestion is not null || (Runs.IsStaged && Change == TagChange.Removed);
 }
 
 /// <summary>
@@ -134,4 +150,9 @@ public sealed record RunComparison(
     /// Gets a value indicating whether anything needs a decision. When not, the view says the runs agree.
     /// </summary>
     public bool HasDifferences => Fields.Any(row => row.IsChanged) || Tags.Count > 0;
+
+    /// <summary>
+    /// Gets a value indicating whether the comparison is of staged runs against the current results (E08-S06-T03).
+    /// </summary>
+    public bool IsStaged => Runs.Any(pair => pair.IsStaged);
 }

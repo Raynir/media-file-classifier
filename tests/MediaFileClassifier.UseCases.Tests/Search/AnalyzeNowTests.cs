@@ -355,6 +355,14 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
             AnalyzerState state,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<RunApplication> StageRunAsync(
+            AnalysisRun run,
+            IReadOnlyCollection<AiFieldValue> values,
+            IReadOnlyCollection<TagAssignment> tags,
+            AnalyzerState state,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     /// <summary>

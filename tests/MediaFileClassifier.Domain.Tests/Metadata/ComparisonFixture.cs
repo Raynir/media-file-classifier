@@ -37,6 +37,21 @@ internal sealed class ComparisonFixture
         return run;
     }
 
+    public AnalysisRun Stage(
+        IEnumerable<(DescriptiveField Field, FieldValue Value)> values,
+        string[]? tags = null,
+        string analyzer = AnalyzerKeys.Describer)
+    {
+        var now = Tick();
+        var run = AnalysisRun.Start(ItemId, analyzer, model, "v1", now);
+        run.Complete(now);
+        Metadata.StageRun(
+            run,
+            values.Select(value => AiFieldValue.For(run, value.Field, value.Value, null, now)),
+            (tags ?? []).Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.8, now)));
+        return run;
+    }
+
     public DateTimeOffset Tick()
     {
         Now = Now.AddMinutes(1);

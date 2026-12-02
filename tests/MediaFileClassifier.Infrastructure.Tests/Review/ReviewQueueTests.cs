@@ -178,6 +178,26 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WithSuggestionsScope_IncludesReviewedItemsAndStagedRuns_AndTheyLeaveTheirReviewStateAlone()
+    {
+        var reviewed = await AddAsync(1, withRun: true, review: ReviewOutcome.Accepted);
+        var staged = await AddAsync(2, withRun: true, review: ReviewOutcome.Edited);
+        await AddAsync(3, withRun: true);
+        await ApplyRunAsync(reviewed.Id, "Dog", ["dog", "beach"]);
+        await bed.Library.Items.SetReviewAsync([reviewed.Id], ReviewOutcome.Accepted, bed.Clock.Tick(), Token);
+
+        await ApplyRunAsync(staged.Id, "Cat", ["cat"], stage: true);
+
+        var page = await Queue.GetPageAsync(ReviewQueueScope.WithSuggestions, ReviewQueueOrder.NewestImportFirst, null, 10, Token);
+        var progress = await Queue.GetProgressAsync(ReviewQueueScope.WithSuggestions, Token);
+
+        Assert.Equal([staged.Id, reviewed.Id], page.Select(position => position.ItemId));
+        Assert.Equal(new ReviewProgress(0, 2), progress);
+        Assert.Equal(ReviewStatus.Reviewed, (await bed.Library.Items.GetAsync(staged.Id, Token))!.ReviewStatus);
+        Assert.Equal("Dog", (await bed.Library.Metadata.GetAsync(staged.Id, Token)).GetEffectiveValue(DescriptiveField.Title)!.Value.Text);
+    }
+
+    [Fact]
     public async Task GetPageAsync_LimitOutOfRange_Throws()
     {
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, null, 0, Token));
@@ -217,11 +237,22 @@ public sealed class ReviewQueueTests : IAsyncLifetime
         return item;
     }
 
-    private async Task ApplyRunAsync(Id<MediaItem> itemId, string title, string[] tags)
+    private async Task ApplyRunAsync(Id<MediaItem> itemId, string title, string[] tags, bool stage = false)
     {
         var run = AnalysisRun.Start(itemId, AnalyzerKeys.Describer, bed.Model, "p1", bed.Clock.Tick());
         run.Complete(bed.Clock.Tick());
         var now = bed.Clock.GetUtcNow();
+        if (stage)
+        {
+            await bed.Library.AnalyzerStates.StageRunAsync(
+                run,
+                [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText(title), null, now)],
+                [.. tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), null, now))],
+                AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, now),
+                Token);
+            return;
+        }
+
         await bed.Library.AnalyzerStates.ApplyRunAsync(
             run,
             [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText(title), null, now)],

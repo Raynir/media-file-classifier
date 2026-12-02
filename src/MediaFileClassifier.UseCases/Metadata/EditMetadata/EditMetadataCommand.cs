@@ -89,7 +89,12 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
                     {
                         if (edit.ApplyTo(metadata, now))
                         {
-                            if (edit.ChangedField is { } field)
+                            if (edit.ChangesEverything)
+                            {
+                                fields.UnionWith(DescriptiveFields.All);
+                                tags = true;
+                            }
+                            else if (edit.ChangedField is { } field)
                             {
                                 fields.Add(field);
                             }
@@ -157,7 +162,8 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
         IReadOnlyList<MetadataEdit> edits,
         CancellationToken cancellationToken)
     {
-        if (!edits.Any(edit => edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion or MetadataEdit.AcceptRunTag))
+        if (!edits.Any(edit => edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion or MetadataEdit.AcceptRunTag
+            or MetadataEdit.ResolveStagedRun or MetadataEdit.AcceptAllSuggestions))
         {
             return null;
         }

@@ -106,11 +106,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(tags);
-        ArgumentNullException.ThrowIfNull(state);
-        if (state.ItemId != run.ItemId || !string.Equals(state.Analyzer, run.Analyzer, StringComparison.Ordinal))
-        {
-            throw new ArgumentException($"The state must be run {run.Id}'s item and analyzer.", nameof(state));
-        }
+        CheckState(run, state);
 
         return writer.ExecuteAsync(
             async (db, token) =>
@@ -127,6 +123,40 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 return application;
             },
             cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<RunApplication> StageRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        IReadOnlyCollection<TagAssignment> tags,
+        AnalyzerState state,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(tags);
+        CheckState(run, state);
+
+        return writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
+                var application = metadata.StageRun(run, values, tags);
+                await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                return application;
+            },
+            cancellationToken);
+    }
+
+    private static void CheckState(AnalysisRun run, AnalyzerState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.ItemId != run.ItemId || !string.Equals(state.Analyzer, run.Analyzer, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"The state must be run {run.Id}'s item and analyzer.", nameof(state));
+        }
     }
 
     // The registered models that match the provenance's model; the prompt version is compared on the run.

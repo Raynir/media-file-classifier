@@ -39,12 +39,17 @@ public sealed partial class AnalyzeItemsCommandHandler(IJobSystem jobs, ILogger<
             return null;
         }
 
-        var payload = AnalysisPayload.Serialize(request.Analyzers);
+        var payload = AnalysisPayload.Serialize(request.Analyzers, request.Staged);
         var work = itemIds.Select(itemId => new WorkItemRequest(
             AnalysisStages.Item,
             itemId,
-            perItem is not null && perItem.TryGetValue(itemId, out var analyzers) ? AnalysisPayload.Serialize(analyzers) : payload)).ToList();
+            perItem is not null && perItem.TryGetValue(itemId, out var analyzers) ? AnalysisPayload.Serialize(analyzers, request.Staged) : payload)).ToList();
         var description = request.Description ?? (itemIds.Count == 1 ? "Analyze 1 item" : $"Analyze {itemIds.Count} items");
+        if (request.Staged)
+        {
+            description += " (staged)";
+        }
+
         return await scheduler.EnqueueJobAsync(
             new JobRequest(AnalysisStages.AnalysisJob, description, request.Priority, work) { ItemIds = itemIds },
             cancellationToken).ConfigureAwait(false);

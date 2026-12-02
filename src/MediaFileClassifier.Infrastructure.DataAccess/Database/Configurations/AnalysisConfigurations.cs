@@ -29,6 +29,7 @@ internal sealed class AnalysisRunConfiguration : IEntityTypeConfiguration<Analys
         builder.Property(run => run.Error);
         builder.Property(run => run.IsActive);
         builder.Property(run => run.RejectedAt);
+        builder.Property(run => run.IsStaged);
         builder.HasOne<MediaItem>().WithMany().HasForeignKey(run => run.ItemId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ModelRegistration>().WithMany().HasForeignKey(run => run.ModelId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(run => new { run.ItemId, run.Analyzer });

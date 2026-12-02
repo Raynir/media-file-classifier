@@ -84,6 +84,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsStaged")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_staged");
+
                     b.Property<string>("ItemId")
                         .IsRequired()
                         .HasColumnType("TEXT")

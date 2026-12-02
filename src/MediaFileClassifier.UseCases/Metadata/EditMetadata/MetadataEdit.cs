@@ -9,7 +9,7 @@ namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
 /// methods, so the precedence rules hold (D020, D047). An edit that doesn't apply to an item, e.g. confirming a field
 /// that has no AI value, leaves that item as it is, so one list of edits can be applied to a whole selection.
 /// </summary>
-public abstract record MetadataEdit
+public abstract partial record MetadataEdit
 {
     private protected MetadataEdit()
     {

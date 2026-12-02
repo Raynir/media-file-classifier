@@ -20,7 +20,8 @@ public abstract record ReviewQueueScope
     public static ReviewQueueScope Library { get; } = new LibraryScope();
 
     /// <summary>
-    /// Gets the items with a new AI suggestion pending: a flagged user field value or a tag suggestion (D020, E08-S06).
+    /// Gets the items with a new AI suggestion pending: a flagged user field value, a tag suggestion or a staged run (D020,
+    /// E08-S06). Unlike the other scopes it includes reviewed items (DNEW-5).
     /// </summary>
     public static ReviewQueueScope WithSuggestions { get; } = new WithSuggestionsScope();
 

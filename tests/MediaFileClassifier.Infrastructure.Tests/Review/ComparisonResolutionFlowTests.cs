@@ -161,15 +161,59 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RemovedTag_AcceptOnAnUntouchedTag_WritesNothing()
+    public async Task RemovedTag_AcceptOnAnUntouchedTag_RejectsIt_SoTheChipIsSettled()
     {
         await bed.ApplyRunAsync("Beach", ["beach", "sea"]);
         await bed.ApplyRunAsync("Beach", ["beach"]);
 
         var result = await ResolveAsync([], [new TagChoice(TagName.From("sea"), true)]);
 
-        Assert.Empty(result.ChangedItemIds);
+        Assert.Single(result.ChangedItemIds);
         Assert.Null(await EffectiveTagAsync("sea"));
+        Assert.Contains((await bed.GetAsync()).Rejections, rejection => rejection.Tag.Value == "sea");
+        Assert.Empty((await bed.GetAsync()).CompareRuns()!.Tags);
+    }
+
+    [Fact]
+    public async Task StagedRun_ChangesNothingUntilApproved_ThenEveryChoiceLeavesProvenance()
+    {
+        var current = await bed.ApplyRunAsync("Beach", ["sea"]);
+        var staged = await StageAsync("Beach day", ["dog"]);
+        Assert.Equal("Beach", (await EffectiveTitleAsync()).Value.Text);
+        Assert.Null(await EffectiveTagAsync("dog"));
+        Assert.True(staged.IsStaged);
+
+        var comparison = (await bed.Sender.Send(new GetRunComparisonQuery(bed.Item.Id), Token))!.Comparison;
+        Assert.True(comparison.IsStaged);
+        Assert.False(ComparisonChoices.IsComplete(comparison, [new FieldChoice(Title, FieldResolution.AcceptNew)], []));
+        await bed.Sender.Send(
+            new EditMetadataCommand(
+                [bed.Item.Id],
+                ComparisonChoices.ToEdits(comparison, [new FieldChoice(Title, FieldResolution.AcceptNew)], [new TagChoice(TagName.From("dog"), true), new TagChoice(TagName.From("sea"), false)], 1)),
+            Token);
+
+        var metadata = await bed.GetAsync();
+        Assert.Equal(staged.Id, metadata.GetActiveRun("describe")!.Id);
+        Assert.Equal("Beach day", metadata.GetEffectiveValue(Title)!.Value.Text);
+        Assert.NotNull(await EffectiveTagAsync("dog"));
+        var sea = await EffectiveTagAsync("sea");
+        Assert.Equal((MetadataSource.User, UserValueOrigin.Accepted, current.Id), (sea?.Source, sea?.Origin, sea?.RunId));
+        Assert.False(metadata.HasStagedRun);
+    }
+
+    [Fact]
+    public async Task StagedRun_AllKept_IsDiscarded()
+    {
+        await bed.ApplyRunAsync("Beach", []);
+        var staged = await StageAsync("Beach day", []);
+        var comparison = (await bed.GetAsync()).CompareRuns()!;
+
+        await bed.Sender.Send(new EditMetadataCommand([bed.Item.Id], ComparisonChoices.ToEdits(comparison, [new FieldChoice(Title, FieldResolution.KeepCurrent)], [], 1)), Token);
+
+        var metadata = await bed.GetAsync();
+        Assert.DoesNotContain(metadata.Runs, run => run.Id == staged.Id);
+        Assert.Equal("Beach", metadata.GetEffectiveValue(Title)!.Value.Text);
+        Assert.Null(metadata.GetUserValue(Title));
     }
 
     [Theory]
@@ -214,6 +258,21 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
 
         Assert.Throws<ArgumentException>(() =>
             ComparisonChoices.ToEdits(metadata.CompareRuns()!, [new FieldChoice(Title, FieldResolution.KeepCurrent)], []));
+    }
+
+    private async Task<AnalysisRun> StageAsync(string title, IReadOnlyList<string> tags)
+    {
+        var run = AnalysisRun.Start(bed.Item.Id, "describe", bed.Library.Model, "p1", bed.Library.Clock.Tick());
+        run.Complete(bed.Library.Clock.Tick());
+        var now = bed.Library.Clock.GetUtcNow();
+        var state = AnalyzerState.Done(bed.Item.Id, "describe", run.Id, now);
+        await bed.Open.AnalyzerStates.StageRunAsync(
+            run,
+            [AiFieldValue.For(run, Title, FieldValue.FromText(title), 0.9, now)],
+            [.. tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.8, now))],
+            state,
+            Token);
+        return (await bed.GetAsync()).Runs.Single(stored => stored.Id == run.Id);
     }
 
     private static void AssertAccepted(ResolvedField field, string text, AnalysisRun run) =>

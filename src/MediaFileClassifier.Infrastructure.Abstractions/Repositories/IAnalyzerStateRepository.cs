@@ -68,4 +68,23 @@ public interface IAnalyzerStateRepository
         int retainedPreviousRuns,
         AnalyzerState state,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores an analyzer's completed run as staged for review (<see cref="ItemMetadata.StageRun"/>, E08-S06-T03) and
+    /// writes the analyzer's state, in one write. The item's effective values and review state don't change; an older
+    /// staged run of the analyzer is replaced.
+    /// </summary>
+    /// <param name="run">The completed run.</param>
+    /// <param name="values">Field values the run produced.</param>
+    /// <param name="tags">AI tag assignments the run produced.</param>
+    /// <param name="state">The analyzer's new state.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The replaced staged run, if any.</returns>
+    /// <exception cref="KeyNotFoundException">The item doesn't exist.</exception>
+    Task<RunApplication> StageRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        IReadOnlyCollection<TagAssignment> tags,
+        AnalyzerState state,
+        CancellationToken cancellationToken = default);
 }

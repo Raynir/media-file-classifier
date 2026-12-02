@@ -48,6 +48,25 @@ internal sealed record AnalyzerContext(IOpenLibrary Library, MediaItem Item, Ana
     /// Gets a name for the item's pictures, for provider logs.
     /// </summary>
     public string ImageName => Path.GetFileName(Item.Path.Value);
+
+    /// <summary>
+    /// Gets a value indicating whether the run is stored as staged for review instead of applied (E08-S06-T03).
+    /// </summary>
+    public bool Staged { get; init; }
+
+    /// <summary>
+    /// Stores an analyzer's completed run with its state: applied, or staged when the job stages its results.
+    /// </summary>
+    /// <param name="run">The completed run.</param>
+    /// <param name="values">Field values the run produced.</param>
+    /// <param name="tags">AI tag assignments the run produced.</param>
+    /// <param name="state">The analyzer's new state.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the run is stored.</returns>
+    public Task StoreRunAsync(AnalysisRun run, IReadOnlyCollection<AiFieldValue> values, IReadOnlyCollection<TagAssignment> tags, AnalyzerState state, CancellationToken cancellationToken) =>
+        Staged
+            ? Library.AnalyzerStates.StageRunAsync(run, values, tags, state, cancellationToken)
+            : Library.AnalyzerStates.ApplyRunAsync(run, values, tags, Library.Library.Settings.RetainedPreviousRuns, state, cancellationToken);
 }
 
 /// <summary>
@@ -333,8 +352,7 @@ internal sealed class DescriberItemAnalyzer(IAiProviderRegistry registry, IProvi
             : [];
 
         var state = AnalyzerState.Done(context.Item.Id, Key, run.Id, now);
-        await context.Library.AnalyzerStates.ApplyRunAsync(run, values, tags, context.Library.Library.Settings.RetainedPreviousRuns, state, cancellationToken)
-            .ConfigureAwait(false);
+        await context.StoreRunAsync(run, values, tags, state, cancellationToken).ConfigureAwait(false);
         return new AnalyzerResult(state, IsStored: true);
     }
 
@@ -553,8 +571,7 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
             ? []
             : [AiFieldValue.For(run, DescriptiveField.OcrText, FieldValue.FromText(text), reported, now)];
         var state = AnalyzerState.Done(context.Item.Id, Key, run.Id, now);
-        await context.Library.AnalyzerStates.ApplyRunAsync(run, values, [], context.Library.Library.Settings.RetainedPreviousRuns, state, cancellationToken)
-            .ConfigureAwait(false);
+        await context.StoreRunAsync(run, values, [], state, cancellationToken).ConfigureAwait(false);
         return new AnalyzerResult(state, IsStored: true);
     }
 

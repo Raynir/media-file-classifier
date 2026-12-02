@@ -12,6 +12,16 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 public interface IAnalyzerStateRepository
 {
     /// <summary>
+    /// Raised after a run was applied (<see cref="ApplyRunAsync"/>): the item's AI results, and with them its place in
+    /// the review queue, may have changed (E08-S01-T04). It's raised on the writing thread. The default does nothing.
+    /// </summary>
+    event EventHandler? Changed
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
     /// Gets an item's analyzer states.
     /// </summary>
     /// <param name="itemId">The item.</param>

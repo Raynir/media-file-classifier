@@ -117,6 +117,18 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyingARun_RaisesChanged_SoTheCountsCanFollow()
+    {
+        var item = await AddAsync(1, withRun: false);
+        var raised = 0;
+        bed.Library.AnalyzerStates.Changed += (_, _) => raised++;
+
+        await ApplyRunAsync(item.Id, "Dog", ["dog"]);
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
     public async Task Summaries_FlagExactlyTheItemsInTheQueue_ForTheUnreviewedBadge()
     {
         var queued = await AddAsync(1, withRun: true);

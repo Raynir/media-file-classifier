@@ -25,6 +25,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     private readonly ILibrarySession session;
     private readonly Localizer localizer;
     private IMediaItemRepository? watched;
+    private IAnalyzerStateRepository? watchedAnalysis;
     private int generation;
     private bool refreshPending;
 
@@ -162,6 +163,12 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
             watched = null;
         }
 
+        if (watchedAnalysis is not null)
+        {
+            watchedAnalysis.Changed -= OnItemsChanged;
+            watchedAnalysis = null;
+        }
+
         generation++;
         Progress = null;
         ScopeOptions.Clear();
@@ -248,6 +255,17 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         if (watched is not null)
         {
             watched.Changed += OnItemsChanged;
+        }
+
+        if (watchedAnalysis is not null)
+        {
+            watchedAnalysis.Changed -= OnItemsChanged;
+        }
+
+        watchedAnalysis = session.Current?.AnalyzerStates;
+        if (watchedAnalysis is not null)
+        {
+            watchedAnalysis.Changed += OnItemsChanged;
         }
     }
 

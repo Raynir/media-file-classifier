@@ -39,10 +39,14 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
 
     // E08-S06 (DNEW-5): the New suggestions scope holds indexed items with a pending suggestion (a flagged user field
     // value or a tag suggestion) or a staged run, whether or not they are reviewed.
-    private static readonly string HasSuggestions = """
+    private static readonly string HasStagedRun = """
+        EXISTS (SELECT 1 FROM "analysis_run" r WHERE r."item_id" = m."id" AND r."is_staged" = 1)
+        """;
+
+    private static readonly string HasSuggestions = $"""
         (EXISTS (SELECT 1 FROM "tag_suggestion" s WHERE s."item_id" = m."id")
             OR EXISTS (SELECT 1 FROM "user_field_value" u WHERE u."item_id" = m."id" AND u."suggestion_run_id" IS NOT NULL)
-            OR EXISTS (SELECT 1 FROM "analysis_run" r WHERE r."item_id" = m."id" AND r."is_staged" = 1))
+            OR {HasStagedRun})
         """;
 
     /// <inheritdoc />
@@ -155,10 +159,14 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             cancellationToken);
     }
 
-    // Which items are queued: unreviewed items with AI results, or for the suggestions scope, items with suggestions.
-    private static string QueueCondition(ReviewQueueScope scope) => scope is ReviewQueueScope.WithSuggestionsScope
-        ? $"""m."status" = {Indexed} AND {HasSuggestions}"""
-        : $"""m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}""";
+    // Which items are queued: unreviewed items with AI results, or for the suggestions scope, items with suggestions
+    // (only those with a staged run, for the staged part).
+    private static string QueueCondition(ReviewQueueScope scope) => scope switch
+    {
+        ReviewQueueScope.WithSuggestionsScope { StagedOnly: true } => $"""m."status" = {Indexed} AND {HasStagedRun}""",
+        ReviewQueueScope.WithSuggestionsScope => $"""m."status" = {Indexed} AND {HasSuggestions}""",
+        _ => $"""m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}""",
+    };
 
     // Order: scored items by confidence ascending, then unscored ones (stored as LowestConfidence.NoConfidence); ties by
     // newest import, then larger ID. The cursor's score is read from its item by ID, so a position needs no score of its

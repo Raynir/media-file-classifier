@@ -224,6 +224,24 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StagedScope_HoldsOnlyTheItemsWithAStagedRun_ReviewedOrNot()
+    {
+        var suggested = await AddAsync(1, withRun: true);
+        var staged = await AddAsync(2, withRun: true, review: ReviewOutcome.Accepted);
+        await ApplyRunAsync(suggested.Id, "Dog", ["dog"]);
+        await bed.Library.Metadata.UpdateAsync(suggested.Id, metadata => metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Mine"), bed.Clock.Tick()), Token);
+        await ApplyRunAsync(suggested.Id, "Dog park", ["dog"]);
+        await ApplyRunAsync(staged.Id, "Cat", ["cat"], stage: true);
+
+        var page = await Queue.GetPageAsync(ReviewQueueScope.Staged, ReviewQueueOrder.NewestImportFirst, null, 10, Token);
+        var all = await Queue.GetPageAsync(ReviewQueueScope.WithSuggestions, ReviewQueueOrder.NewestImportFirst, null, 10, Token);
+
+        Assert.Equal([staged.Id], page.Select(position => position.ItemId));
+        Assert.Equal(new ReviewProgress(0, 1), await Queue.GetProgressAsync(ReviewQueueScope.Staged, Token));
+        Assert.Equal([staged.Id, suggested.Id], all.Select(position => position.ItemId));
+    }
+
+    [Fact]
     public async Task LowestConfidenceFirst_OrdersByTheItemsLowestScore_UnscoredLast_TiesByNewestImport()
     {
         // Lowest score per item: a 0.2, b 0.4 (tag), c 0.4 (title), d and e unscored. b and c tie, so the newer c comes first.

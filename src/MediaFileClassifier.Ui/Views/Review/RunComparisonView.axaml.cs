@@ -145,6 +145,26 @@ public partial class RunComparisonView : UserControl
             return false;
         }
 
+        // The New suggestions queue (E08-S06-T04): S skips, ← and → step between items when no tag chip has the focus.
+        if (model.IsQueue && source is not TextBox)
+        {
+            switch (key)
+            {
+                case Key.Left when chip is null:
+                    ExecuteIfEnabled(model.PreviousItemCommand);
+                    return true;
+                case Key.Right when chip is null:
+                    ExecuteIfEnabled(model.SkipCommand);
+                    return true;
+            }
+
+            if (physical == PhysicalKey.S)
+            {
+                ExecuteIfEnabled(model.SkipCommand);
+                return true;
+            }
+        }
+
         switch (key)
         {
             case Key.Escape:
@@ -185,6 +205,14 @@ public partial class RunComparisonView : UserControl
         }
 
         return false;
+    }
+
+    private static void ExecuteIfEnabled(System.Windows.Input.ICommand command)
+    {
+        if (command.CanExecute(null))
+        {
+            command.Execute(null);
+        }
     }
 
     private static Border? RowOf(Control? source) =>

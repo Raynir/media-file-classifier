@@ -8,7 +8,8 @@ namespace MediaFileClassifier.Ui.Navigation;
 
 /// <summary>
 /// Commands that move the navigation panel (E15-S01-T03): "Recently imported" in the Library menu, which the import
-/// notification's "Show imported items" action also runs.
+/// notification's "Show imported items" action also runs, and "New suggestions" (E08-S06-T04), which the staged-results
+/// notification's "Open New suggestions" action runs.
 /// </summary>
 /// <param name="services">Provides the navigation panel when the command runs, so a head without one still registers the command.</param>
 /// <param name="localizer">UI strings.</param>
@@ -31,18 +32,30 @@ public sealed class NavigationCommands(IServiceProvider services, Localizer loca
             IconKey = "Icon.Status.Pending",
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
+        var suggestions = registry.Add(new AppCommand(ShowNewSuggestions, CommandGroups.Library, 135, "Command_ShowNewSuggestions", () => SelectEntry(LibraryNavigation.NewSuggestionsKey))
+        {
+            IconKey = "Icon.Provenance.NewSuggestion",
+            WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
+        });
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(command.Refresh);
+            session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                command.Refresh();
+                suggestions.Refresh();
+            });
         }
     }
 
-    private void ShowRecentlyImportedEntry()
+    private void ShowRecentlyImportedEntry() => SelectEntry(LibraryNavigation.RecentlyImportedKey);
+
+    // Selecting the entry opens what it shows and marks it, like a click.
+    private void SelectEntry(string key)
     {
         var navigation = services.GetRequiredService<NavigationPanelViewModel>();
         var entry = navigation.Sections
             .FirstOrDefault(section => section.Key == LibraryNavigation.SectionKey)?
-            .Entries.FirstOrDefault(candidate => candidate.Key == LibraryNavigation.RecentlyImportedKey);
+            .Entries.FirstOrDefault(candidate => candidate.Key == key);
         navigation.Select(entry);
     }
 }

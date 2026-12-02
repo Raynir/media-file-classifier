@@ -1270,6 +1270,9 @@
   <data name="Navigation_PendingReview" xml:space="preserve">
     <value>Pending review</value>
   </data>
+  <data name="Navigation_NewSuggestions" xml:space="preserve">
+    <value>New suggestions</value>
+  </data>
   <data name="Review_Title" xml:space="preserve">
     <value>Pending review</value>
   </data>
@@ -3110,6 +3113,9 @@
   <data name="Command_ShowRecentlyImported" xml:space="preserve">
     <value>Recently imported</value>
   </data>
+  <data name="Command_ShowNewSuggestions" xml:space="preserve">
+    <value>New suggestions</value>
+  </data>
   <data name="Command_ExcludedItems" xml:space="preserve">
     <value>E_xcluded items…</value>
   </data>
@@ -4207,6 +4213,74 @@
   </data>
   <data name="Compare_StagedIncomplete" xml:space="preserve">
     <value>Decide every change to apply staged results, or keep all current to discard them.</value>
+  </data>
+  <data name="Compare_QueueTitle" xml:space="preserve">
+    <value>Suggestions · {0} of {1}</value>
+  </data>
+  <data name="Compare_QueueEmpty" xml:space="preserve">
+    <value>No new suggestions. Every AI suggestion has been decided.</value>
+  </data>
+  <data name="Compare_PreviousItem" xml:space="preserve">
+    <value>Previous item</value>
+  </data>
+  <data name="Compare_NextItem" xml:space="preserve">
+    <value>Skip to the next item (S)</value>
+  </data>
+  <data name="Compare_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions" xml:space="preserve">
+    <value>Accept all new suggestions…</value>
+  </data>
+  <data name="Compare_DismissAll" xml:space="preserve">
+    <value>Dismiss all…</value>
+  </data>
+  <data name="Compare_ApproveAllStaged" xml:space="preserve">
+    <value>Approve all…</value>
+  </data>
+  <data name="Compare_DiscardAllStaged" xml:space="preserve">
+    <value>Discard all…</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions_Confirm" xml:space="preserve">
+    <value>Apply the new AI results to {0} items?
+Fields you edited or accepted get the new value too.</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions_Button" xml:space="preserve">
+    <value>Accept {0}</value>
+  </data>
+  <data name="Compare_DismissAll_Confirm" xml:space="preserve">
+    <value>Keep the current values of {0} items? The suggestions are dismissed.</value>
+  </data>
+  <data name="Compare_DismissAll_Button" xml:space="preserve">
+    <value>Keep current {0}</value>
+  </data>
+  <data name="Compare_ApproveAllStaged_Confirm" xml:space="preserve">
+    <value>Approve the staged results of {0} items?
+Their new values are applied; fields you edited or accepted get them as suggestions.</value>
+  </data>
+  <data name="Compare_ApproveAllStaged_Button" xml:space="preserve">
+    <value>Approve {0}</value>
+  </data>
+  <data name="Compare_DiscardAllStaged_Confirm" xml:space="preserve">
+    <value>Discard the staged results of {0} items? Nothing changes.</value>
+  </data>
+  <data name="Compare_DiscardAllStaged_Button" xml:space="preserve">
+    <value>Discard {0}</value>
+  </data>
+  <data name="Compare_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Compare_BulkProgress" xml:space="preserve">
+    <value>Applying {0} of {1} items…</value>
+  </data>
+  <data name="Compare_BulkStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Compare_BulkStopped" xml:space="preserve">
+    <value>Stopped. The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkFailed" xml:space="preserve">
+    <value>Couldn't finish. The items done so far keep their changes.</value>
   </data>
   <data name="Confidence_Level_High" xml:space="preserve">
     <value>High</value>

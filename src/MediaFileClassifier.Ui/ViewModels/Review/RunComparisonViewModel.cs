@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Text;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
@@ -32,6 +33,7 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     private readonly ThumbnailLoader? thumbnails;
     private readonly ILogger logger;
     private readonly UnsavedChangesGuard? guard;
+    private readonly IAnalysisDialogs? dialogs;
     private readonly HashSet<TagName> settledTags = [];
     private IDisposable? guardRegistration;
     private string fileName = string.Empty;
@@ -49,14 +51,17 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     /// <param name="logger">Logs a comparison that couldn't be loaded.</param>
     /// <param name="guard">Asks Save / Discard / Stay when the comparison closes with unapplied choices (D407), or
     /// <see langword="null"/> to close without asking.</param>
+    /// <param name="dialogs">Confirms the queue's bulk actions, or <see langword="null"/> to run them without asking.</param>
     public RunComparisonViewModel(
         ISender sender,
         Localizer localizer,
         ThumbnailLoader? thumbnails = null,
         ILogger<RunComparisonViewModel>? logger = null,
-        UnsavedChangesGuard? guard = null)
+        UnsavedChangesGuard? guard = null,
+        IAnalysisDialogs? dialogs = null)
     {
         this.guard = guard;
+        this.dialogs = dialogs;
         this.sender = sender;
         this.localizer = localizer;
         this.thumbnails = thumbnails;
@@ -285,6 +290,8 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         disposed = true;
         guardRegistration?.Dispose();
         guardRegistration = null;
+        bulk?.Cancel();
+        bulk?.Dispose();
         Watch([]);
         loading?.Cancel();
         loading?.Dispose();
@@ -338,7 +345,8 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Applies the choices; when nothing is left to decide, the comparison closes (it advances, once there is a queue).
+    /// Applies the choices; when nothing is left to decide, the comparison closes, or in the New suggestions queue moves
+    /// on to the next item.
     /// </summary>
     /// <returns>A task that completes when the choices are applied.</returns>
     [RelayCommand(CanExecute = nameof(CanApply))]
@@ -404,7 +412,14 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
             Show(await sender.Send(new GetRunComparisonQuery(id)));
             if (closeWhenDone && (!HasDecidable || (wasStaged && !IsStaged)))
             {
-                close?.Invoke();
+                if (IsQueue)
+                {
+                    await AdvanceAsync();
+                }
+                else
+                {
+                    close?.Invoke();
+                }
             }
             else
             {

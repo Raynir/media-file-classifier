@@ -145,6 +145,28 @@ public sealed class BrowserPages(
         _ = page.OpenAsync(itemId, () => Close(page));
     }
 
+    /// <summary>
+    /// Opens the New suggestions queue (E08-S06-T04): the comparison, stepping through every item with a pending suggestion
+    /// or a staged run. It takes the browser's place like a single comparison, and closing it brings back what was shown.
+    /// </summary>
+    public void ShowNewSuggestions()
+    {
+        if (runComparison is null || regions.Browser is RunComparisonViewModel { IsQueue: true })
+        {
+            return;
+        }
+
+        if (!LeaveRunComparison(ShowNewSuggestions))
+        {
+            return;
+        }
+
+        var page = runComparison();
+        beforeComparison = regions.Browser;
+        regions.Browser = page;
+        _ = page.OpenQueueAsync(() => Close(page));
+    }
+
     // Esc, ✕ or the link back: what was shown before comes back, and the browser takes the keyboard focus again.
     private void Close(RunComparisonViewModel page)
     {

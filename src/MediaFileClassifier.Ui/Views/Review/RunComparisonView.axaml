@@ -217,6 +217,70 @@
       <TextBlock Classes="Title" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
     </DockPanel>
 
+    <!-- New suggestions queue (E08-S06-T04): "Suggestions · 1 of 4", ‹ and Skip, and the bulk actions for the whole queue. -->
+    <Border x:Name="QueueBar"
+            DockPanel.Dock="Top"
+            Padding="{DynamicResource Padding.Field}"
+            IsVisible="{Binding IsQueue}">
+      <StackPanel Spacing="{DynamicResource Space.S}">
+        <DockPanel>
+          <WrapPanel DockPanel.Dock="Right">
+            <Button x:Name="AcceptAllSuggestionsButton"
+                    Margin="4,0,0,4"
+                    Content="{l:Loc Compare_AcceptAllSuggestions}"
+                    Command="{Binding AcceptAllSuggestionsCommand}"
+                    AutomationProperties.Name="{l:Loc Compare_AcceptAllSuggestions}" />
+            <Button x:Name="DismissAllButton"
+                    Margin="4,0,0,4"
+                    Content="{l:Loc Compare_DismissAll}"
+                    Command="{Binding DismissAllSuggestionsCommand}"
+                    AutomationProperties.Name="{l:Loc Compare_DismissAll}" />
+            <Button x:Name="ApproveAllStagedButton"
+                    Margin="4,0,0,4"
+                    Content="{l:Loc Compare_ApproveAllStaged}"
+                    Command="{Binding ApproveAllStagedCommand}"
+                    IsVisible="{Binding HasStagedItems}"
+                    AutomationProperties.Name="{l:Loc Compare_ApproveAllStaged}" />
+            <Button x:Name="DiscardAllStagedButton"
+                    Margin="4,0,0,4"
+                    Content="{l:Loc Compare_DiscardAllStaged}"
+                    Command="{Binding DiscardAllStagedCommand}"
+                    IsVisible="{Binding HasStagedItems}"
+                    AutomationProperties.Name="{l:Loc Compare_DiscardAllStaged}" />
+          </WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+            <TextBlock x:Name="QueueText" Text="{Binding QueueText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button x:Name="PreviousItemButton"
+                    Content="‹"
+                    Command="{Binding PreviousItemCommand}"
+                    IsVisible="{Binding HasQueueItems}"
+                    ToolTip.Tip="{l:Loc Compare_PreviousItem}"
+                    AutomationProperties.Name="{l:Loc Compare_PreviousItem}" />
+            <Button x:Name="SkipButton"
+                    Content="{l:Loc Compare_Skip}"
+                    Command="{Binding SkipCommand}"
+                    IsVisible="{Binding HasQueueItems}"
+                    ToolTip.Tip="{l:Loc Compare_NextItem}"
+                    AutomationProperties.Name="{l:Loc Compare_NextItem}" />
+          </StackPanel>
+        </DockPanel>
+        <!-- A bulk action over 500 items shows its progress with Stop; a stopped or failed one says so. -->
+        <StackPanel Orientation="Horizontal"
+                    Spacing="{DynamicResource Space.S}"
+                    IsVisible="{Binding BulkProgressText, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="Secondary" Text="{Binding BulkProgressText}" VerticalAlignment="Center" />
+          <Button x:Name="StopBulkButton"
+                  Content="{l:Loc Compare_BulkStop}"
+                  Command="{Binding StopBulkCommand}"
+                  AutomationProperties.Name="{l:Loc Compare_BulkStop}" />
+        </StackPanel>
+        <TextBlock Classes="FieldError"
+                   TextWrapping="Wrap"
+                   Text="{Binding BulkMessage}"
+                   IsVisible="{Binding BulkMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </Border>
+
     <!-- Accept all new, Keep all current, and Apply with the number of choices (E08-S06-T02). -->
     <Border x:Name="ActionBar"
             DockPanel.Dock="Bottom"

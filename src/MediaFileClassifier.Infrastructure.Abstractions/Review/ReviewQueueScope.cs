@@ -26,6 +26,12 @@ public abstract record ReviewQueueScope
     public static ReviewQueueScope WithSuggestions { get; } = new WithSuggestionsScope();
 
     /// <summary>
+    /// Gets the items with a staged run (E08-S06-T04): the part of <see cref="WithSuggestions"/> that Approve all and
+    /// Discard all act on. Like it, it includes reviewed items.
+    /// </summary>
+    public static ReviewQueueScope Staged { get; } = new WithSuggestionsScope(StagedOnly: true);
+
+    /// <summary>
     /// Creates the scope of an indexed folder with everything inside it, or of one of its subfolders.
     /// </summary>
     /// <param name="folderId">The indexed folder.</param>
@@ -54,7 +60,8 @@ public abstract record ReviewQueueScope
     /// <summary>
     /// Items with a pending AI suggestion.
     /// </summary>
-    public sealed record WithSuggestionsScope : ReviewQueueScope;
+    /// <param name="StagedOnly">Whether only the items with a staged run are covered.</param>
+    public sealed record WithSuggestionsScope(bool StagedOnly = false) : ReviewQueueScope;
 
     /// <summary>
     /// An indexed folder with its subfolders, or one subfolder.

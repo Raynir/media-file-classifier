@@ -233,6 +233,24 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LowestConfidenceFirst_KeepsTheScoreThroughWholeItemWrites_AndForgetsItWhenAiResultsAreRemoved()
+    {
+        var scored = await AddScoredAsync(1, titleConfidence: 0.2, tagConfidence: null);
+        var unscored = await AddScoredAsync(2, titleConfidence: null, tagConfidence: null);
+
+        // A whole-item write (a scan, a favourite) must not reset the stored score.
+        var stored = await bed.Library.Items.GetAsync(scored.Id, Token) ?? throw new InvalidOperationException();
+        await bed.Library.Items.UpdateAsync(stored, Token);
+        var afterWrite = await Queue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, null, 10, Token);
+
+        await bed.Library.Metadata.RemoveAiResultsAsync([scored.Id], Token);
+        await bed.Library.Metadata.UpdateAsync(scored.Id, metadata => { }, Token);
+
+        Assert.Equal([scored.Id, unscored.Id], afterWrite.Select(position => position.ItemId));
+        Assert.False(await Queue.HasConfidenceAsync(Token));
+    }
+
+    [Fact]
     public async Task HasConfidenceAsync_IsTrueOnlyOnceSomeAiResultHasAScore()
     {
         await AddScoredAsync(1, titleConfidence: null, tagConfidence: null);

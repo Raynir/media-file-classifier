@@ -6,7 +6,6 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
-using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -15,7 +14,8 @@ using Microsoft.EntityFrameworkCore;
 namespace MediaFileClassifier.Infrastructure.DataAccess.Review;
 
 /// <summary>
-/// Reads the review queue with keyset SQL on <c>ix_media_item_review_queue</c> (review_status, status, imported_at, id):
+/// Reads the review queue with keyset SQL on <c>ix_media_item_review_queue</c> (review_status, status, imported_at, id), or
+/// <c>ix_media_item_review_confidence</c> (…, lowest_confidence, …) for the confidence order:
 /// the index gives the queue order, so the next item is the first index entry that passes the AI-results and scope checks.
 /// </summary>
 /// <param name="connections">Connection factory of the library.</param>
@@ -29,7 +29,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
     private static readonly string Unreviewed = ((int)ReviewStatus.Unreviewed).ToString(CultureInfo.InvariantCulture);
     private static readonly string Reviewed = ((int)ReviewStatus.Reviewed).ToString(CultureInfo.InvariantCulture);
     private static readonly string Completed = ((int)AnalysisRunStatus.Completed).ToString(CultureInfo.InvariantCulture);
-    private static readonly string Ai = ((int)MetadataSource.AI).ToString(CultureInfo.InvariantCulture);
+    private static readonly string NoConfidence = LowestConfidence.NoConfidence.ToString(CultureInfo.InvariantCulture);
 
     // The item has AI results to review: an active, completed run that isn't rejected (AnalysisRun.ProvidesAiLayer).
     private static readonly string HasAiResults = $"""
@@ -108,8 +108,8 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             {
                 await using var command = db.Database.GetDbConnection().CreateCommand();
                 command.CommandText = $"""
-                    SELECT EXISTS (SELECT 1 FROM "ai_field_value" WHERE "confidence" IS NOT NULL)
-                        OR EXISTS (SELECT 1 FROM "tag_assignment" WHERE "source" = {Ai} AND "confidence" IS NOT NULL)
+                    SELECT EXISTS (SELECT 1 FROM "media_item" m
+                        WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND m."lowest_confidence" < {NoConfidence})
                     """;
                 return Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture) != 0;
             },
@@ -141,50 +141,33 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             cancellationToken);
     }
 
-    // The lowest confidence among the item's AI field values and AI tags from active, completed, unrejected runs
-    // (the runs HasAiResults looks at), or NULL when none of them has a score.
-    private static string LowestConfidenceOf(string itemId) => $"""
-        (SELECT min(c) FROM (
-            SELECT v."confidence" AS c FROM "ai_field_value" v JOIN "analysis_run" r ON r."id" = v."run_id"
-                WHERE v."item_id" = {itemId} AND v."confidence" IS NOT NULL
-                    AND r."is_active" = 1 AND r."status" = {Completed} AND r."rejected_at" IS NULL
-            UNION ALL
-            SELECT t."confidence" FROM "tag_assignment" t JOIN "analysis_run" r ON r."id" = t."run_id"
-                WHERE t."item_id" = {itemId} AND t."source" = {Ai} AND t."confidence" IS NOT NULL
-                    AND r."is_active" = 1 AND r."status" = {Completed} AND r."rejected_at" IS NULL))
-        """;
-
-    // Order: scored items by confidence ascending, then unscored ones; ties by newest import, then larger ID. The cursor's
-    // confidence is looked up by its item ID, so a position needs no score of its own. Nothing indexes the computed
-    // score, so this reads the whole queue of the scope (see ReviewQueueBenchmarkTests).
+    // Order: scored items by confidence ascending, then unscored ones (stored as LowestConfidence.NoConfidence); ties by
+    // newest import, then larger ID. The cursor's score is read from its item by ID, so a position needs no score of its
+    // own; an item deleted since reads as unscored. ix_media_item_review_confidence gives this order.
     private static string BuildConfidencePageSql(DbCommand command, ReviewQueueScope scope, ReviewQueuePosition? after, int limit)
     {
-        var inner = new StringBuilder($"""
-            SELECT m."id" AS id, m."imported_at" AS imported_at, {LowestConfidenceOf("m.\"id\"")} AS c FROM "media_item" m
+        var sql = new StringBuilder($"""
+            SELECT m."id", m."imported_at" FROM "media_item" m
             WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}
             """);
-        AppendScope(inner, command, scope);
-
-        var sql = new StringBuilder($"""
-            WITH q AS MATERIALIZED ({inner})
-            SELECT q.id, q.imported_at FROM q
-            """);
+        AppendScope(sql, command, scope);
         if (after is not null)
         {
             var afterId = AddParameter(command, after.ItemId.Value.ToString());
             var afterAt = AddParameter(command, after.ImportedAt.ToUnixTimeMilliseconds());
-            var afterScore = LowestConfidenceOf(afterId);
+            var afterScore = $"""coalesce((SELECT a."lowest_confidence" FROM "media_item" a WHERE a."id" = {afterId}), {NoConfidence})""";
             sql.Append(CultureInfo.InvariantCulture, $"""
 
-                WHERE (q.c IS NULL) > ({afterScore} IS NULL)
-                    OR ((q.c IS NULL) = ({afterScore} IS NULL) AND (q.c > {afterScore}
-                        OR (q.c IS {afterScore} AND (q.imported_at < {afterAt} OR (q.imported_at = {afterAt} AND q.id < {afterId})))))
+                AND m."lowest_confidence" >= {afterScore}
+                AND (m."lowest_confidence" > {afterScore}
+                    OR (m."lowest_confidence" = {afterScore}
+                        AND (m."imported_at" < {afterAt} OR (m."imported_at" = {afterAt} AND m."id" < {afterId}))))
                 """);
         }
 
         sql.Append(CultureInfo.InvariantCulture, $"""
 
-            ORDER BY q.c IS NULL, q.c, q.imported_at DESC, q.id DESC
+            ORDER BY m."lowest_confidence", m."imported_at" DESC, m."id" DESC
             LIMIT {limit}
             """);
         return sql.ToString();

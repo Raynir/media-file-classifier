@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
+using MediaFileClassifier.Infrastructure.DataAccess.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Search;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -211,6 +212,7 @@ internal sealed class ItemMetadataRepository(LibraryConnectionFactory connection
                     await db.AiFieldValues.Where(value => batch.Contains(value.ItemId)).ExecuteDeleteAsync(token).ConfigureAwait(false);
                     await db.AnalysisRuns.Where(run => batch.Contains(run.ItemId)).ExecuteDeleteAsync(token).ConfigureAwait(false);
                     await db.AnalyzerStates.Where(state => batch.Contains(state.ItemId)).ExecuteDeleteAsync(token).ConfigureAwait(false);
+                    await LowestConfidence.ResetAsync(db, batch, token).ConfigureAwait(false);
 
                     // The search text held the AI values; it's written again from the user and technical ones.
                     var existing = await db.MediaItems.Where(item => batch.Contains(item.Id)).Select(item => item.Id).ToListAsync(token).ConfigureAwait(false);
@@ -306,6 +308,7 @@ internal sealed class ItemMetadataRepository(LibraryConnectionFactory connection
         db.TagSuggestions.AddRange(metadata.TagSuggestions);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         db.ChangeTracker.Clear();
+        await LowestConfidence.RefreshAsync(db, itemId, cancellationToken).ConfigureAwait(false);
         await SearchStore.UpdateTextAsync(db, metadata, cancellationToken).ConfigureAwait(false);
     }
 

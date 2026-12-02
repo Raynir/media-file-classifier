@@ -127,6 +127,7 @@ public sealed class ReviewQueueBenchmarkTests : IAsyncLifetime
                 SELECT 'run-' || "id", "id", 'describer', $provider, $model, "imported_at", "imported_at", 1, 1 FROM "media_item";
                 INSERT INTO "ai_field_value" ("run_id", "field", "item_id", "value", "model_id", "confidence", "created_at")
                 SELECT 'run-' || "id", 0, "id", 'Title', $model, ("rowid" % 100) / 100.0, "imported_at" FROM "media_item" WHERE "rowid" % 5 <> 0;
+                UPDATE "media_item" SET "lowest_confidence" = ("rowid" % 100) / 100.0 WHERE "rowid" % 5 <> 0;
                 INSERT INTO "tag_suggestion" ("item_id", "tag_key", "tag", "run_id", "kind")
                 SELECT "id", 'DOG', 'dog', 'run-' || "id", 0 FROM "media_item" WHERE "rowid" % 1000 = 1;
                 """;

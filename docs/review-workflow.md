@@ -1,0 +1,29 @@
+# Review workflow (E08)
+
+How review state, the review queue and re-analysis fit together. Decisions: D020, D021, D079.
+
+## Review state (E08-S01-T01)
+
+- `MediaItem.ReviewStatus` is `Unreviewed` or `Reviewed`. A reviewed item has a `ReviewOutcome`: `Accepted`, `Edited` or `Rejected`. An unreviewed item has none; the constructor enforces it.
+- `MarkReviewed(outcome, now)` works from either state. `MarkUnreviewed(now)` clears the outcome.
+- `ReviewStatusChangedAt` is the review date. It changes only when the status or the outcome changes (D079), so re-applying the same outcome keeps the date.
+- New items start Unreviewed. Schema 23 added `review_outcome`; items reviewed before it count as Accepted.
+- **Writing review state:** only `IMediaItemRepository.SetReviewAsync(ids, outcome or null, now)` (review actions, MFC-148) and the re-analysis reset write it, each as a targeted update. `UpdateAsync`, `UpdateRangeAsync` and the scan, rescan and watcher writes leave the review columns alone, so a stage holding a stale item can't undo a review or a reset.
+
+## Review queue (E08-S01-T02)
+
+`IOpenLibrary.ReviewQueue` (`IReviewQueue`, in `Infrastructure.Abstractions.Review`).
+
+- **Membership:** `Indexed`, `Unreviewed`, and with AI results: at least one active, completed, unrejected analysis run (`AnalysisRun.ProvidesAiLayer`). Items without AI results are never queued (user choice, MFC-635).
+- **Scope** (`ReviewQueueScope`): `Library`, `Folder(folderId, subfolder)` (case-insensitive, like the browser, D310), `Items(ids)` (search results or selection; any number, passed as one JSON parameter), `WithSuggestions` (a flagged user value or a tag suggestion). A collection scope comes with E11-S02.
+- **Order** (`ReviewQueueOrder`): `NewestImportFirst` (default) or `OldestImportFirst`, by `imported_at` then item ID. Lowest confidence first comes with E08-S05.
+- **Paging:** keyset. `GetNextAsync(scope, order, after)` returns the next `ReviewQueuePosition`; pass it back as `after` for the one after it (Skip, D021). The position stays valid after its item leaves the queue. `null` means nothing follows; start over with `after: null` to wrap around. `GetPageAsync` returns up to 1000 positions.
+- **Progress:** `GetProgressAsync(scope)` returns `Reviewed` (indexed and reviewed) and `Pending` (queued); `Total` is their sum.
+- **Index:** `ix_media_item_review_queue` on (`review_status`, `status`, `imported_at`, `id`).
+- **Speed** (`ReviewQueueBenchmarkTests`, 100,000 items, 50,000 queued, desktop dev machine): the next item takes 0.2–0.9 ms in every scope; progress for the whole library takes about 70 ms.
+
+## Re-analysis sends items back (E08-S01-T03)
+
+- `IAnalyzerStateRepository.ApplyRunAsync` is where every new run becomes active (E06-S07-T03). When `ItemMetadata.ApplyRun` reports `EffectiveValuesChanged`, a reviewed item goes back to Unreviewed with no outcome, in the same transaction as the run.
+- Only the review columns are written (`ExecuteUpdate`), so a concurrent favourite or file change is kept. The change time is the later of the run's completion and now, so it is never older than a review made meanwhile (D076). An item that is already unreviewed keeps its time (D079).
+- A run that changes nothing effective (same values, or only user-owned fields, which become suggestions, D020) keeps the review. The first run of a reviewed item counts as a change.

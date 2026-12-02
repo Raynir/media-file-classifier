@@ -528,6 +528,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     private void Apply(ItemMetadataView? view)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
+        provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;
         foreach (var field in AllFields.Append(Transcript))
         {
             field.Load(view is null ? new FieldMetadataView(field.Field, null, null, null, null, null) : view[field.Field]);
@@ -553,7 +554,12 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         Tags.Clear();
         foreach (var tag in view?.Tags ?? [])
         {
-            AddChip(new TagChipViewModel(tag.Tag.Tag.Value, tag.Tag.Source, tag.Tag.Confidence, suggestion: tag.Suggestion));
+            var level = tag.Tag.Source == MetadataSource.AI ? ConfidenceLevels.Of(tag.Tag.Confidence, provenances.ConfidenceThreshold) : ConfidenceLevel.None;
+            AddChip(new TagChipViewModel(tag.Tag.Tag.Value, tag.Tag.Source, tag.Tag.Confidence, suggestion: tag.Suggestion)
+            {
+                ConfidenceLevel = level,
+                ConfidenceTip = level != ConfidenceLevel.None && tag.Tag.Confidence is { } score ? provenances.ConfidenceTip(score, tag.Tag.ModelId) : string.Empty,
+            });
         }
 
         HasTags = Tags.Count > 0;

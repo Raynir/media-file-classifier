@@ -133,14 +133,15 @@ public sealed class LibraryInfoTests : IAsyncDisposable
             ["Total: 3", "Images: 2", "Animated images: 0", "Videos: 1", "Indexed: 1", "Pending: 2", "Errors: 0", "Missing: 0", "Open duplicate groups: 0", $"Wasted space: {Format.FileSize(0)}", $"Media files: {Format.FileSize(300)}"],
             viewModel.Groups.SelectMany(group => group.Rows).Take(11).Select(row => row.AccessibleName));
 
-        // The disk usage is measured in the background, and matches the library's files.
+        // The disk usage is measured in the background. The database's size can't be compared with a second measurement: SQLite
+        // grows and checkpoints its write-ahead log on its own, so two measurements a moment apart differ (MFC-1085). The meter's
+        // own sums are tested in LibraryDiskUsageMeterTests; here the rows only have to show the database and the folders.
         var disk = viewModel.Groups[3].Rows;
         await WaitUntilAsync(() => disk[1].Value != "Calculating…");
         var actual = LibraryDiskUsageMeter.Measure(Library.Layout);
-        Assert.True(actual.DatabaseBytes > 0);
-        Assert.Equal(
-            [Format.FileSize(actual.DatabaseBytes), Format.FileSize(actual.ThumbnailsBytes), Format.FileSize(actual.BackupsBytes), Format.FileSize(actual.TotalBytes)],
-            disk.Skip(1).Select(row => row.Value));
+        Assert.NotEqual(Format.FileSize(0), disk[1].Value);
+        Assert.Equal([Format.FileSize(actual.ThumbnailsBytes), Format.FileSize(actual.BackupsBytes)], disk.Skip(2).Take(2).Select(row => row.Value));
+        Assert.NotEqual(Format.FileSize(0), disk[^1].Value);
 
         await Library.Items.AddAsync(Item(folder, "e.jpg", MediaType.Image), Token);
         clock.Advance(LibraryStatisticsMonitor.RefreshInterval);

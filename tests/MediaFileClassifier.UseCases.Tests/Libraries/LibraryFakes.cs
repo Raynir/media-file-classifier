@@ -136,6 +136,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
+    public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
+
     public IEmbeddingRepository? EmbeddingList { get; set; }
 
     public IEmbeddingRepository Embeddings => EmbeddingList ?? throw new NotSupportedException();

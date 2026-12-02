@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 
@@ -32,6 +33,11 @@ public sealed record ItemMetadataView(
     /// Details offers Compare AI runs (E08-S06).
     /// </summary>
     public bool HasPreviousRun { get; init; }
+
+    /// <summary>
+    /// Gets the confidence below which an AI value is highlighted as low, from 0 to 1 (E08-S05-T02).
+    /// </summary>
+    public double ConfidenceThreshold { get; init; } = LibrarySettings.DefaultConfidenceThreshold;
 
     /// <summary>
     /// Gets one field's layers.

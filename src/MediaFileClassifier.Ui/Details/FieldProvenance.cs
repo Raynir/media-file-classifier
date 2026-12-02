@@ -45,6 +45,34 @@ internal sealed class ProvenanceText(Localizer localizer)
     public DescriberFields? Producible { get; set; }
 
     /// <summary>
+    /// Gets or sets the confidence below which a value is low, from 0 to 1 (E08-S05-T02).
+    /// </summary>
+    public double ConfidenceThreshold { get; set; } = MediaFileClassifier.Domain.Libraries.LibrarySettings.DefaultConfidenceThreshold;
+
+    /// <summary>
+    /// Gets the confidence level of a field's effective value. Only an AI value has one.
+    /// </summary>
+    /// <param name="view">The field's layers.</param>
+    /// <returns>The level, <see cref="ConfidenceLevel.None"/> when there is no score to show.</returns>
+    public ConfidenceLevel LevelOf(FieldMetadataView view) =>
+        view.Effective is { Source: MetadataSource.AI } value ? ConfidenceLevels.Of(value.Confidence, ConfidenceThreshold) : ConfidenceLevel.None;
+
+    /// <summary>
+    /// Builds the tooltip and accessible text of a confidence mark: "Confidence: low, 32%. Reported by {model}.".
+    /// </summary>
+    /// <param name="confidence">The score from 0 to 1.</param>
+    /// <param name="modelId">The model that reported it.</param>
+    /// <returns>The text.</returns>
+    public string ConfidenceTip(double confidence, Id<ModelRegistration>? modelId)
+    {
+        var level = localizer.Get("Confidence_Level_" + ConfidenceLevels.Of(confidence, ConfidenceThreshold)).ToLower(System.Globalization.CultureInfo.CurrentCulture);
+        var percent = Math.Round(confidence * 100, MidpointRounding.AwayFromZero);
+        return Model(modelId) is { } model
+            ? localizer.Format("Confidence_Tip", level, percent, model)
+            : localizer.Format("Confidence_TipNoModel", level, percent);
+    }
+
+    /// <summary>
     /// Gets which mark a field's effective value gets.
     /// </summary>
     /// <param name="view">The field's layers.</param>

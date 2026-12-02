@@ -13,6 +13,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
@@ -140,6 +141,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedKeyframesAsync(step.Argument);
             case "seed-runs":
                 return await SeedRunsAsync(step.Argument);
+            case "seed-confidence":
+                return await SeedConfidenceAsync(step.Argument);
             case "choose-keyframe":
                 var strip = services.GetRequiredService<DetailsPanelViewModel>().Strip ?? throw new SmokeStepException("the details panel has no keyframe strip");
                 var number = int.Parse(step.Argument, CultureInfo.InvariantCulture);
@@ -273,6 +276,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     throw new SmokeStepException($"'{step.Argument}' can't take the focus");
                 }
 
+                return null;
+            case "scroll-to":
+                // Scrolls the control into view in its scroll viewer, for a panel longer than the window (E08-S05).
+                (FindVisible(step.Argument) ?? throw new SmokeStepException($"no visible control '{step.Argument}'")).BringIntoView();
                 return null;
             case "key":
                 return PressKey(step.Argument, FocusedOrWindow());
@@ -737,6 +744,39 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.9, at)),
                 retainedPreviousRuns: 1);
         }
+    }
+
+    // No describer reports confidence yet, so a smoke run can't get scored AI values by analysing. This stores one AI run
+    // for the item as a scoring provider would: a low title, a high summary, no score on the description, and tags that
+    // are low, high, medium and unscored (E08-S05).
+    private async Task<string> SeedConfidenceAsync(string fileName)
+    {
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{fileName}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var now = DateTimeOffset.UtcNow;
+        var model = await library.Models.GetOrAddAsync(new ModelIdentity(ProviderIds.Fake, "scoring-describer", "1", null), now, CancellationToken.None);
+        var run = AnalysisRun.Start(summary.Id, AnalyzerKeys.Describer, model, "smoke-1", now);
+        run.Complete(now);
+        List<AiFieldValue> values =
+        [
+            AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText("Beach day"), 0.32, now),
+            AiFieldValue.For(run, DescriptiveField.Description, FieldValue.FromText("Two people walking along the water."), null, now),
+            AiFieldValue.For(run, DescriptiveField.Summary, FieldValue.FromText("A calm afternoon at the shore."), 0.93, now),
+            AiFieldValue.For(run, DescriptiveField.Objects, FieldValue.FromList(["person", "boat"]), 0.65, now),
+        ];
+        List<TagAssignment> tags =
+        [
+            TagAssignment.Ai(run, TagName.From("sunset"), 0.32, now, null),
+            TagAssignment.Ai(run, TagName.From("beach"), 0.95, now, null),
+            TagAssignment.Ai(run, TagName.From("dog"), 0.65, now, null),
+            TagAssignment.Ai(run, TagName.From("sea"), null, now, null),
+        ];
+        var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Describer, run.Id, now);
+        await library.AnalyzerStates.ApplyRunAsync(run, values, tags, library.Library.Settings.RetainedPreviousRuns, state, CancellationToken.None);
+        return "4 values and 4 tags";
     }
 
     private async Task<string> SelectAsync(string fileName)

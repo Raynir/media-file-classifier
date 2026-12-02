@@ -52,6 +52,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Monitoring.ReconnectCatchUp>();
         services.AddSetting(KnownSettings.QuickSyncOnOpen);
         services.AddSetting(KnownSettings.MonitoringEnabled);
+        services.AddSetting(KnownSettings.ConfidenceThreshold);
         services.TryAddSingleton<LibraryItemsSource>();
         services.TryAddSingleton<Metadata.UndoBulkEdit.BulkUndoStore>();
         services.TryAddSingleton<Activity.ActivityChanges>();

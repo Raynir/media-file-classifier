@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Metadata;
+
 namespace MediaFileClassifier.Infrastructure.Abstractions.AI;
 
 /// <summary>
@@ -41,4 +43,19 @@ public interface IAiProvider
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The provider's health.</returns>
     Task<ProviderHealth> CheckHealthAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets the fields whose values this provider reports a calibrated confidence for (E08-S05-T01). The default is
+    /// none: a vision-language model's self-reported score isn't calibrated, so such a provider doesn't declare it, and
+    /// the pipeline stores no confidence for its values.
+    /// </summary>
+    IReadOnlySet<DescriptiveField> ConfidenceFields => EmptyConfidenceFields.Instance;
+}
+
+/// <summary>
+/// The shared empty set of <see cref="IAiProvider.ConfidenceFields"/>.
+/// </summary>
+internal static class EmptyConfidenceFields
+{
+    public static readonly IReadOnlySet<DescriptiveField> Instance = new HashSet<DescriptiveField>();
 }

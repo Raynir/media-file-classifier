@@ -58,6 +58,7 @@ public sealed partial class EditableFieldViewModel : ViewModelBase
     /// Gets or sets the label.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     public partial string Label { get; set; }
 
     /// <summary>
@@ -91,6 +92,7 @@ public sealed partial class EditableFieldViewModel : ViewModelBase
     /// Gets a value indicating whether the field has an unsaved change.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsConfidence), nameof(IsLowConfidence), nameof(AccessibleName))]
     public partial bool IsDirty { get; private set; }
 
     /// <summary>
@@ -112,8 +114,38 @@ public sealed partial class EditableFieldViewModel : ViewModelBase
     /// Gets the mark of the stored value: the AI's, the user's edit, or an accepted AI value (E07-S11-T01).
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAi), nameof(IsEditedValue), nameof(IsAccepted), nameof(CanConfirm))]
+    [NotifyPropertyChangedFor(nameof(IsAi), nameof(IsEditedValue), nameof(IsAccepted), nameof(CanConfirm), nameof(ShowsConfidence), nameof(IsLowConfidence), nameof(AccessibleName))]
     public partial FieldProvenance Provenance { get; private set; }
+
+    /// <summary>
+    /// Gets the confidence level of the stored AI value (E08-S05-T02), <see cref="ConfidenceLevel.None"/> when it has no score.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsConfidence), nameof(IsLowConfidence), nameof(AccessibleName))]
+    public partial ConfidenceLevel ConfidenceLevel { get; private set; }
+
+    /// <summary>
+    /// Gets the tooltip and accessible text of the confidence dot: the level, the percentage and the model.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    public partial string ConfidenceTip { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether the dot shows: the stored value is the AI's, it has a score and the user hasn't
+    /// started changing it. A value without a score has no mark at all (DNEW-17).
+    /// </summary>
+    public bool ShowsConfidence => ConfidenceLevel != ConfidenceLevel.None && IsAi && !IsDirty;
+
+    /// <summary>
+    /// Gets a value indicating whether the value is highlighted as low confidence (DNEW-16).
+    /// </summary>
+    public bool IsLowConfidence => ShowsConfidence && ConfidenceLevel == ConfidenceLevel.Low;
+
+    /// <summary>
+    /// Gets the accessible name of the field's editor: the label, with the confidence when it shows.
+    /// </summary>
+    public string AccessibleName => ShowsConfidence ? $"{Label}, {ConfidenceTip}" : Label;
 
     /// <summary>
     /// Gets the tooltip of the provenance mark: the model and the date.
@@ -141,7 +173,7 @@ public sealed partial class EditableFieldViewModel : ViewModelBase
     /// the user's accepted value.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAi), nameof(IsAccepted), nameof(CanConfirm), nameof(HasStagedAction))]
+    [NotifyPropertyChangedFor(nameof(IsAi), nameof(IsAccepted), nameof(CanConfirm), nameof(HasStagedAction), nameof(ShowsConfidence), nameof(IsLowConfidence), nameof(AccessibleName))]
     public partial bool IsConfirmed { get; private set; }
 
     /// <summary>
@@ -343,6 +375,10 @@ public sealed partial class EditableFieldViewModel : ViewModelBase
         Provenance = ProvenanceText.Of(view);
         ProvenanceTip = Provenances?.Tip(view) ?? string.Empty;
         IsNotAvailable = Provenances?.IsNotAvailable(view) ?? false;
+        ConfidenceLevel = Provenances?.LevelOf(view) ?? ConfidenceLevel.None;
+        ConfidenceTip = ConfidenceLevel != ConfidenceLevel.None && view.Effective?.Confidence is { } score
+            ? Provenances!.ConfidenceTip(score, view.Effective.ModelId)
+            : string.Empty;
         OnPropertyChanged(nameof(CanConfirm));
         ConfirmCommand.NotifyCanExecuteChanged();
         HasSuggestion = view.Suggestion is not null;

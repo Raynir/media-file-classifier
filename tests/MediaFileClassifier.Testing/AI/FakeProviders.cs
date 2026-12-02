@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 
 namespace MediaFileClassifier.Testing.AI;
@@ -127,15 +128,35 @@ public sealed class FakeMultiImageDescriber(int maxImages = 6, Func<IReadOnlyLis
 /// </summary>
 /// <param name="behavior">Latency, failures and health.</param>
 /// <param name="recognize">Produces the text, or <c>null</c> for none.</param>
-public sealed class FakeOcrProvider(FakeProviderBehavior? behavior = null, Func<AiImage, string>? recognize = null)
+/// <param name="confidence">The confidence it reports for the text, or <c>null</c> to report none.</param>
+/// <param name="declaresConfidence">Whether it declares confidence for the OCR text field.</param>
+public sealed class FakeOcrProvider(
+    FakeProviderBehavior? behavior = null,
+    Func<AiImage, string>? recognize = null,
+    double? confidence = null,
+    bool declaresConfidence = true)
     : FakeAiProvider("fake:ocr", new ModelIdentity(ProviderIds.Fake, "fake-ocr", "1"), behavior), IOcrProvider
 {
+    /// <inheritdoc />
+    public IReadOnlySet<DescriptiveField> ConfidenceFields { get; } = declaresConfidence
+        ? new HashSet<DescriptiveField> { DescriptiveField.OcrText }
+        : new HashSet<DescriptiveField>();
+
     /// <inheritdoc />
     public Task<AiOutput<OcrResult>> RecognizeTextAsync(AiImage image, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(image);
 
-        return RunAsync(() => new OcrResult(recognize?.Invoke(image) ?? string.Empty), cancellationToken);
+        return RunAsync(
+            () =>
+            {
+                var text = recognize?.Invoke(image) ?? string.Empty;
+                return new OcrResult(text)
+                {
+                    Regions = confidence is { } score && text.Length > 0 ? [new OcrRegion(text, score, [])] : [],
+                };
+            },
+            cancellationToken);
     }
 }
 

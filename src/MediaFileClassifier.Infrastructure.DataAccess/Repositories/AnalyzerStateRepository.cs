@@ -14,7 +14,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 /// </summary>
 /// <param name="connections">Connection factory of the library.</param>
 /// <param name="writer">Writer of the library.</param>
-internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connections, LibraryWriter writer) : IAnalyzerStateRepository
+/// <param name="timeProvider">Clock for the re-analysis review reset.</param>
+internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connections, LibraryWriter writer, TimeProvider timeProvider) : IAnalyzerStateRepository
 {
     /// <inheritdoc />
     public Task<IReadOnlyList<AnalyzerState>> GetForItemAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>
@@ -118,6 +119,11 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                if (application.EffectiveValuesChanged)
+                {
+                    await ReturnToReviewAsync(db, run, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
+                }
+
                 return application;
             },
             cancellationToken);
@@ -158,6 +164,25 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             .Where(itemId => !db.Embeddings.Any(embedding => embedding.ItemId == itemId && currentModels.Contains(embedding.ModelId)))
             .Where(itemId => db.MediaItems.Any(item => item.Id == itemId && item.Status != MediaItemStatus.Missing))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    // E08-S01-T03 (D021): a run that changed the effective values puts a reviewed item back in the review queue. It's
+    // the same transaction as the run, and only the review columns are written, so a favourite or file change made
+    // meanwhile is kept. The change time is the later of the run's completion and now, so it is never older than a review
+    // made while the run was applied (D076: the newer change wins). An item that is already unreviewed keeps its time
+    // (D079), like MediaItem.MarkUnreviewed.
+    private static Task ReturnToReviewAsync(LibraryDbContext db, AnalysisRun run, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var completedAt = run.CompletedAt ?? throw new InvalidOperationException($"Run {run.Id} isn't completed.");
+        var changedAt = completedAt > now ? completedAt : now;
+        return db.MediaItems
+            .Where(item => item.Id == run.ItemId && item.ReviewStatus == ReviewStatus.Reviewed)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(item => item.ReviewStatus, ReviewStatus.Unreviewed)
+                    .SetProperty(item => item.ReviewOutcome, (ReviewOutcome?)null)
+                    .SetProperty(item => item.ReviewStatusChangedAt, changedAt),
+                cancellationToken);
+    }
 
     private static async Task EnsureItemAsync(LibraryDbContext db, Id<MediaItem> itemId, CancellationToken cancellationToken)
     {

@@ -241,6 +241,28 @@ public sealed class ItemMetadataTests
     }
 
     [Fact]
+    public void RejectActiveRuns_HidesTheAiLayer_KeepsTheRun_AndSaysWhetherItRejectedAnything()
+    {
+        fixture.Analyze("Dog on a beach", ["dog"]);
+
+        Assert.True(Metadata.RejectActiveRuns(fixture.Tick()));
+        Assert.False(Metadata.RejectActiveRuns(fixture.Tick()));
+
+        Assert.Null(fixture.EffectiveTitle());
+        Assert.Empty(fixture.EffectiveTags());
+        Assert.True(Assert.Single(Metadata.Runs).IsRejected);
+    }
+
+    [Fact]
+    public void AcceptAll_SaysWhetherItAcceptedAnything()
+    {
+        fixture.Analyze("Dog on a beach", ["dog"]);
+
+        Assert.True(Metadata.AcceptAll(fixture.Tick()));
+        Assert.False(Metadata.AcceptAll(fixture.Tick()));
+    }
+
+    [Fact]
     public void Analyzers_EachHaveTheirOwnActiveRun()
     {
         var (caption, _) = fixture.Analyze("Dog on a beach");

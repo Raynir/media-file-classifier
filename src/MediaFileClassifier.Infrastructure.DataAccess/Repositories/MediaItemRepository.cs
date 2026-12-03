@@ -718,6 +718,73 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
+        IReadOnlyCollection<Id<MediaItem>> ids,
+        Func<ItemMetadata, bool> change,
+        ReviewOutcome outcome,
+        DateTimeOffset now,
+        Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(change);
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown review outcome.");
+        }
+
+        var handled = new List<Id<MediaItem>>();
+        foreach (var batch in ids.Distinct().Chunk(BatchSize))
+        {
+            var (existing, written, reviewed) = await writer.ExecuteAsync(
+                async (db, token) =>
+                {
+                    var existing = await db.MediaItems.AsNoTracking().Where(item => batch.Contains(item.Id)).Select(item => item.Id)
+                        .ToListAsync(token).ConfigureAwait(false);
+                    var loaded = await ItemMetadataRepository.LoadManyAsync(db, existing, token).ConfigureAwait(false);
+
+                    // Items without AI results are never queued and don't count in review progress (D620), so they aren't reviewed.
+                    existing = [.. existing.Where(id => loaded[id].HasActiveAiRun)];
+                    var written = new List<Id<MediaItem>>();
+                    foreach (var id in existing)
+                    {
+                        if (change(loaded[id]))
+                        {
+                            await ItemMetadataRepository.ReplaceAsync(db, loaded[id], token).ConfigureAwait(false);
+                            written.Add(id);
+                        }
+                    }
+
+                    var reviewed = await db.MediaItems
+                        .Where(item => existing.Contains(item.Id) && (item.ReviewStatus != ReviewStatus.Reviewed || item.ReviewOutcome != outcome))
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(item => item.ReviewStatus, ReviewStatus.Reviewed)
+                                .SetProperty(item => item.ReviewOutcome, outcome)
+                                .SetProperty(item => item.ReviewStatusChangedAt, now),
+                            token)
+                        .ConfigureAwait(false);
+                    return (existing, written, reviewed);
+                },
+                cancellationToken).ConfigureAwait(false);
+            handled.AddRange(existing);
+            if (written.Count > 0)
+            {
+                metadataWritten?.Invoke(written);
+            }
+
+            // The queue and the review counts follow both: a rejected run takes the item out of the queue even when its
+            // review state was already Rejected.
+            if (written.Count > 0 || reviewed > 0)
+            {
+                RaiseChanged();
+            }
+        }
+
+        return handled;
+    }
+
+    /// <inheritdoc />
     public async Task UpdateAsync(MediaItem item, TechnicalMetadata metadata, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);

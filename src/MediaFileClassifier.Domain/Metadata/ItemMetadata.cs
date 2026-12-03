@@ -128,6 +128,12 @@ public sealed partial class ItemMetadata
     public IReadOnlyCollection<TagSuggestion> TagSuggestions => tagSuggestions.Values;
 
     /// <summary>
+    /// Gets a value indicating whether the item has AI results to review: an active, completed run, rejected or not
+    /// (D620, D635). Review actions leave items without one alone.
+    /// </summary>
+    public bool HasActiveAiRun => runs.Any(run => run.IsActive && run.Status == AnalysisRunStatus.Completed);
+
+    /// <summary>
     /// Gets a value indicating whether a field or tag has a new AI suggestion (D020).
     /// </summary>
     public bool HasNewAiSuggestions => tagSuggestions.Count > 0 || userValues.Values.Any(value => value.HasNewAiSuggestion);
@@ -471,20 +477,29 @@ public sealed partial class ItemMetadata
     }
 
     /// <summary>
-    /// Confirms every effective AI value and tag (D021 "Accept").
+    /// Confirms every effective AI value and tag (D021 "Accept"): each becomes user-owned with origin Accepted and a
+    /// reference to the active run it came from, so a later re-analysis that differs flags a suggestion instead of
+    /// replacing it (D020). Fields and tags the user already owns are left as they are.
     /// </summary>
     /// <param name="now">Current time.</param>
-    public void AcceptAll(DateTimeOffset now)
+    /// <returns>Whether anything was accepted.</returns>
+    public bool AcceptAll(DateTimeOffset now)
     {
-        foreach (var field in GetEffectiveValues().Where(value => value.Source == MetadataSource.AI).Select(value => value.Field))
+        // Accept after Reject means "use these AI results": the active runs' rejection is taken back first.
+        var unrejected = runs.Where(run => run.IsActive && run.IsRejected).Count(run => run.Unreject());
+        var fields = GetEffectiveValues().Where(value => value.Source == MetadataSource.AI).Select(value => value.Field).ToList();
+        var aiTags = GetEffectiveTags().Where(tag => tag.Source == MetadataSource.AI).Select(tag => tag.Tag).ToList();
+        foreach (var field in fields)
         {
             AcceptAiValue(field, now);
         }
 
-        foreach (var tag in GetEffectiveTags().Where(tag => tag.Source == MetadataSource.AI).Select(tag => tag.Tag))
+        foreach (var tag in aiTags)
         {
             AcceptTag(tag, now);
         }
+
+        return unrejected > 0 || fields.Count > 0 || aiTags.Count > 0;
     }
 
     /// <summary>
@@ -555,6 +570,24 @@ public sealed partial class ItemMetadata
 
         run.Reject(now);
         ClearSuggestionsFrom([run.Id]);
+    }
+
+    /// <summary>
+    /// Rejects every active run that provides the AI layer (D021 "Reject", all analyzers): the item's AI text and tags
+    /// stop being effective, while user values, tag tombstones and the embedding stay. The runs are kept for comparison
+    /// (D020); a later re-analysis makes a new active run.
+    /// </summary>
+    /// <param name="now">Current time.</param>
+    /// <returns>Whether a run was rejected.</returns>
+    public bool RejectActiveRuns(DateTimeOffset now)
+    {
+        var active = runs.Where(run => run.ProvidesAiLayer).Select(run => run.Analyzer).ToList();
+        foreach (var analyzer in active)
+        {
+            RejectActiveRun(analyzer, now);
+        }
+
+        return active.Count > 0;
     }
 
     private static IEnumerable<AnalysisRun> NewestFirst(IEnumerable<AnalysisRun> source) =>

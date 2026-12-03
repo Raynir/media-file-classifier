@@ -171,6 +171,19 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
         return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. changed.Select(item => item.Id)]);
     }
 
+    public async Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
+        IReadOnlyCollection<Id<MediaItem>> ids,
+        Func<ItemMetadata, bool> change,
+        ReviewOutcome outcome,
+        DateTimeOffset now,
+        Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        CancellationToken cancellationToken = default)
+    {
+        // This fake keeps no metadata, so only the review state is written.
+        await SetReviewAsync(ids, outcome, now, cancellationToken);
+        return [.. Items.Where(item => ids.Contains(item.Id)).Select(item => item.Id)];
+    }
+
     public Task UpdateRangeAsync(IReadOnlyCollection<MediaItem> items, CancellationToken cancellationToken = default)
     {
         UpdatedRanges.Add([.. items]);

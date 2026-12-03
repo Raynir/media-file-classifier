@@ -189,6 +189,29 @@ public interface IMediaItemRepository
     Task<IReadOnlyList<Id<MediaItem>>> SetReviewAsync(IReadOnlyCollection<Id<MediaItem>> ids, ReviewOutcome? outcome, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Applies a review action to items (E08-S03, D021): a change to each item's metadata and the review outcome, in one
+    /// transaction per batch, so an item is never left with the action's metadata but not its review state, or the other
+    /// way round. Like <see cref="SetReviewAsync"/> it writes only the review columns of the item row, and an item that
+    /// already has the outcome keeps its change time (D079). The item's keyword index row is rewritten with its metadata.
+    /// Items that no longer exist, and items without an active, completed AI run (<see cref="ItemMetadata.HasActiveAiRun"/>,
+    /// never queued, D620), are skipped.
+    /// </summary>
+    /// <param name="ids">The item IDs.</param>
+    /// <param name="change">Changes one item's metadata, on the writer's thread; returns whether it changed anything.</param>
+    /// <param name="outcome">The review outcome every item gets.</param>
+    /// <param name="now">The change time, which becomes the review date.</param>
+    /// <param name="metadataWritten">Receives, after each batch is stored, the items whose metadata changed.</param>
+    /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
+    /// <returns>The IDs of the items reviewed: those that exist and have an active AI run.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
+        IReadOnlyCollection<Id<MediaItem>> ids,
+        Func<ItemMetadata, bool> change,
+        ReviewOutcome outcome,
+        DateTimeOffset now,
+        Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds which of the given items still exist (E14-S03), e.g. to keep a selection across a refresh.
     /// </summary>
     /// <param name="ids">The item IDs.</param>

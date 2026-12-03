@@ -21,11 +21,17 @@ namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
 /// <param name="CaptureUndo">Whether to keep what each changed item looked like before, for <see cref="UndoBulkEditCommand"/>
 /// (E07-S03-T03). It replaces the earlier undo; a cancelled or failed edit keeps what it wrote.</param>
 /// <param name="Progress">Receives the number of items handled so far, after each item. Called on the writer's thread.</param>
+/// <param name="Review">The review outcome of a review action (E08-S03, D021), written with the edits in the same
+/// transaction (<see cref="Infrastructure.Abstractions.Repositories.IMediaItemRepository.ReviewAsync"/>): Accepted for
+/// Accept, Rejected for Reject, Edited for a save from the editor in review mode. <see langword="null"/> (an edit outside
+/// review) leaves the review state alone. With an outcome, every existing item is reviewed, also when the edits change
+/// nothing.</param>
 public sealed record EditMetadataCommand(
     IReadOnlyCollection<Id<MediaItem>> ItemIds,
     IReadOnlyList<MetadataEdit> Edits,
     bool CaptureUndo = false,
-    IProgress<int>? Progress = null)
+    IProgress<int>? Progress = null,
+    ReviewOutcome? Review = null)
     : IRequest<EditMetadataResult>;
 
 /// <summary>
@@ -34,7 +40,14 @@ public sealed record EditMetadataCommand(
 /// <param name="ChangedItemIds">The items the edits changed.</param>
 /// <param name="Error">Why the edits were refused, or <see langword="null"/> if they were applied. Nothing is written
 /// when there is an error.</param>
-public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItemIds, MetadataValidationError? Error = null);
+public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItemIds, MetadataValidationError? Error = null)
+{
+    /// <summary>
+    /// Gets the items a review action reviewed (<see cref="EditMetadataCommand.Review"/>), whether or not their metadata
+    /// changed; empty for an edit outside review.
+    /// </summary>
+    public IReadOnlyList<Id<MediaItem>> ReviewedItemIds { get; init; } = [];
+}
 
 /// <summary>
 /// Handles <see cref="EditMetadataCommand"/> for the open library.
@@ -52,7 +65,7 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
     /// <inheritdoc />
     public async Task<EditMetadataResult> Handle(EditMetadataCommand request, CancellationToken cancellationToken)
     {
-        if (session.Current is not { } library || request.ItemIds.Count == 0 || request.Edits.Count == 0)
+        if (session.Current is not { } library || request.ItemIds.Count == 0 || (request.Edits.Count == 0 && request.Review is null))
         {
             return new EditMetadataResult([]);
         }
@@ -75,48 +88,54 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
         var before = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
         var handled = 0;
         var completed = false;
+        IReadOnlyList<Id<MediaItem>> reviewed = [];
         try
         {
-            await library.Metadata.UpdateManyAsync(
-                request.ItemIds,
-                metadata =>
+            Func<ItemMetadata, bool> change = metadata =>
+            {
+                var now = clock.GetUtcNow();
+                var fields = new HashSet<DescriptiveField>();
+                var tags = false;
+                var snapshot = request.CaptureUndo ? metadata.CaptureUserLayer() : null;
+                foreach (var edit in edits)
                 {
-                    var now = clock.GetUtcNow();
-                    var fields = new HashSet<DescriptiveField>();
-                    var tags = false;
-                    var snapshot = request.CaptureUndo ? metadata.CaptureUserLayer() : null;
-                    foreach (var edit in edits)
+                    if (edit.ApplyTo(metadata, now))
                     {
-                        if (edit.ApplyTo(metadata, now))
+                        if (edit.ChangesEverything)
                         {
-                            if (edit.ChangesEverything)
-                            {
-                                fields.UnionWith(DescriptiveFields.All);
-                                tags = true;
-                            }
-                            else if (edit.ChangedField is { } field)
-                            {
-                                fields.Add(field);
-                            }
-                            else
-                            {
-                                tags = true;
-                            }
+                            fields.UnionWith(DescriptiveFields.All);
+                            tags = true;
+                        }
+                        else if (edit.ChangedField is { } field)
+                        {
+                            fields.Add(field);
+                        }
+                        else
+                        {
+                            tags = true;
                         }
                     }
+                }
 
-                    changes[metadata.ItemId] = (fields, tags);
-                    var changed = fields.Count > 0 || tags;
-                    if (snapshot is not null && changed)
-                    {
-                        before[metadata.ItemId] = snapshot;
-                    }
+                changes[metadata.ItemId] = (fields, tags);
+                var changed = fields.Count > 0 || tags;
+                if (snapshot is not null && changed)
+                {
+                    before[metadata.ItemId] = snapshot;
+                }
 
-                    request.Progress?.Report(++handled);
-                    return changed;
-                },
-                written.AddRange,
-                cancellationToken).ConfigureAwait(false);
+                request.Progress?.Report(++handled);
+                return changed;
+            };
+            if (request.Review is { } outcome)
+            {
+                reviewed = await library.Items.ReviewAsync(request.ItemIds, change, outcome, clock.GetUtcNow(), written.AddRange, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, cancellationToken).ConfigureAwait(false);
+            }
+
             completed = true;
         }
         finally
@@ -139,8 +158,9 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
                     // The write's own failure is the one to report, not a handler's that ran because of it.
                 }
 
-                // An edit of several items is an event of its own (E15-S04); editing one item is not.
-                if (request.ItemIds.Count > 1 && sender is not null)
+                // An edit of several items is an event of its own (E15-S04); editing one item is not. Review actions get
+                // their own events with undo (E08-S03-T04).
+                if (request.ItemIds.Count > 1 && request.Review is null && sender is not null)
                 {
                     await sender.Send(
                         new RecordActivityCommand(
@@ -151,7 +171,7 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
             }
         }
 
-        return new EditMetadataResult(written);
+        return new EditMetadataResult(written) { ReviewedItemIds = reviewed };
     }
 
     // The 200-tag limit depends on what an item has, so the edits are tried on the loaded metadata first, without
@@ -163,7 +183,7 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
         CancellationToken cancellationToken)
     {
         if (!edits.Any(edit => edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion or MetadataEdit.AcceptRunTag
-            or MetadataEdit.ResolveStagedRun or MetadataEdit.AcceptAllSuggestions))
+            or MetadataEdit.ResolveStagedRun or MetadataEdit.AcceptAllSuggestions or MetadataEdit.AcceptAiResults))
         {
             return null;
         }

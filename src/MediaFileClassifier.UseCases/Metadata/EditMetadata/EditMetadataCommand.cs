@@ -21,11 +21,17 @@ namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
 /// <param name="CaptureUndo">Whether to keep what each changed item looked like before, for <see cref="UndoBulkEditCommand"/>
 /// (E07-S03-T03). It replaces the earlier undo; a cancelled or failed edit keeps what it wrote.</param>
 /// <param name="Progress">Receives the number of items handled so far, after each item. Called on the writer's thread.</param>
+/// <param name="Review">The review outcome of a review action (E08-S03, D021), written with the edits in the same
+/// transaction (<see cref="Infrastructure.Abstractions.Repositories.IMediaItemRepository.ReviewAsync"/>): Accepted for
+/// Accept, Rejected for Reject, Edited for a save from the editor in review mode. <see langword="null"/> (an edit outside
+/// review) leaves the review state alone. With an outcome, every existing item is reviewed, also when the edits change
+/// nothing.</param>
 public sealed record EditMetadataCommand(
     IReadOnlyCollection<Id<MediaItem>> ItemIds,
     IReadOnlyList<MetadataEdit> Edits,
     bool CaptureUndo = false,
-    IProgress<int>? Progress = null)
+    IProgress<int>? Progress = null,
+    ReviewOutcome? Review = null)
     : IRequest<EditMetadataResult>;
 
 /// <summary>
@@ -52,7 +58,7 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
     /// <inheritdoc />
     public async Task<EditMetadataResult> Handle(EditMetadataCommand request, CancellationToken cancellationToken)
     {
-        if (session.Current is not { } library || request.ItemIds.Count == 0 || request.Edits.Count == 0)
+        if (session.Current is not { } library || request.ItemIds.Count == 0 || (request.Edits.Count == 0 && request.Review is null))
         {
             return new EditMetadataResult([]);
         }
@@ -77,46 +83,51 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
         var completed = false;
         try
         {
-            await library.Metadata.UpdateManyAsync(
-                request.ItemIds,
-                metadata =>
+            Func<ItemMetadata, bool> change = metadata =>
+            {
+                var now = clock.GetUtcNow();
+                var fields = new HashSet<DescriptiveField>();
+                var tags = false;
+                var snapshot = request.CaptureUndo ? metadata.CaptureUserLayer() : null;
+                foreach (var edit in edits)
                 {
-                    var now = clock.GetUtcNow();
-                    var fields = new HashSet<DescriptiveField>();
-                    var tags = false;
-                    var snapshot = request.CaptureUndo ? metadata.CaptureUserLayer() : null;
-                    foreach (var edit in edits)
+                    if (edit.ApplyTo(metadata, now))
                     {
-                        if (edit.ApplyTo(metadata, now))
+                        if (edit.ChangesEverything)
                         {
-                            if (edit.ChangesEverything)
-                            {
-                                fields.UnionWith(DescriptiveFields.All);
-                                tags = true;
-                            }
-                            else if (edit.ChangedField is { } field)
-                            {
-                                fields.Add(field);
-                            }
-                            else
-                            {
-                                tags = true;
-                            }
+                            fields.UnionWith(DescriptiveFields.All);
+                            tags = true;
+                        }
+                        else if (edit.ChangedField is { } field)
+                        {
+                            fields.Add(field);
+                        }
+                        else
+                        {
+                            tags = true;
                         }
                     }
+                }
 
-                    changes[metadata.ItemId] = (fields, tags);
-                    var changed = fields.Count > 0 || tags;
-                    if (snapshot is not null && changed)
-                    {
-                        before[metadata.ItemId] = snapshot;
-                    }
+                changes[metadata.ItemId] = (fields, tags);
+                var changed = fields.Count > 0 || tags;
+                if (snapshot is not null && changed)
+                {
+                    before[metadata.ItemId] = snapshot;
+                }
 
-                    request.Progress?.Report(++handled);
-                    return changed;
-                },
-                written.AddRange,
-                cancellationToken).ConfigureAwait(false);
+                request.Progress?.Report(++handled);
+                return changed;
+            };
+            if (request.Review is { } outcome)
+            {
+                await library.Items.ReviewAsync(request.ItemIds, change, outcome, clock.GetUtcNow(), written.AddRange, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, cancellationToken).ConfigureAwait(false);
+            }
+
             completed = true;
         }
         finally
@@ -163,7 +174,7 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
         CancellationToken cancellationToken)
     {
         if (!edits.Any(edit => edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion or MetadataEdit.AcceptRunTag
-            or MetadataEdit.ResolveStagedRun or MetadataEdit.AcceptAllSuggestions))
+            or MetadataEdit.ResolveStagedRun or MetadataEdit.AcceptAllSuggestions or MetadataEdit.AcceptAiResults))
         {
             return null;
         }

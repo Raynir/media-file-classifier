@@ -551,6 +551,12 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
             LogActionFailed(logger, ex);
         }
 
+        // Leaving the review while the skip was written ends this step.
+        if (current != generation)
+        {
+            return;
+        }
+
         await AdvanceAsync();
     });
 

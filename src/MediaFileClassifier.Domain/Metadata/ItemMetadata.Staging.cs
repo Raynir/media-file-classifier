@@ -71,7 +71,7 @@ public sealed partial class ItemMetadata
     /// <summary>
     /// Applies the per-row choices of a staged comparison (E08-S06-T03, DNEW-B2). With nothing approved the staged run
     /// is discarded. Otherwise the run is approved, and what the user kept stays: an untouched field or a tag the new
-    /// run drops is pinned as Accepted from the current run, a tag the new run adds is rejected (DNEW-A3), and the
+    /// run drops is pinned as Accepted from the run whose value the item shows, a tag the new run adds is rejected (DNEW-A3), and the
     /// suggestions the approval raises on kept user values are dismissed. An approved row with a user value takes the
     /// new run's value, Accepted from it.
     /// </summary>
@@ -95,11 +95,12 @@ public sealed partial class ItemMetadata
         var current = GetCurrentRun(staged.Analyzer);
         var currentTags = current is null ? [] : GetRunTags(current.Id).Select(tag => tag.Tag).ToHashSet();
         var stagedTags = GetRunTags(staged.Id).Select(tag => tag.Tag).ToHashSet();
+        // Keep current pins the value the item shows now, which may come from another analyzer's newer run.
         foreach (var field in decision.KeptFields.Where(field => !userValues.ContainsKey(field)))
         {
-            if (current is not null && aiValues.Any(value => value.RunId == current.Id && value.Field == field))
+            if (GetLatestAiValue(field) is { } shown)
             {
-                AcceptRunValue(field, current.Id, now);
+                AcceptRunValue(field, shown.RunId, now);
             }
         }
 

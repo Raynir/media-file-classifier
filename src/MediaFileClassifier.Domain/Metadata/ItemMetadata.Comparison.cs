@@ -59,7 +59,7 @@ public sealed partial class ItemMetadata
             foreach (var (tag, change) in given.Except(before).Select(tag => (tag, TagChange.Added))
                 .Concat(before.Except(given).Select(tag => (tag, TagChange.Removed))))
             {
-                changes.TryAdd(tag, new TagComparison(tag, change, pair, GetUserTagOrigin(tag), GetTagSuggestion(tag)?.Kind));
+                changes.TryAdd(tag, new TagComparison(tag, change, pair, GetUserTag(tag)?.Origin, GetTagSuggestion(tag)?.Kind, GetUserTag(tag)?.AcceptedFrom?.Analyzer));
             }
         }
 
@@ -74,6 +74,6 @@ public sealed partial class ItemMetadata
     // The run whose results are effective now: the active run unless it was rejected.
     private AnalysisRun? GetCurrentRun(string analyzer) => GetActiveRun(analyzer) is { ProvidesAiLayer: true } run ? run : null;
 
-    private UserValueOrigin? GetUserTagOrigin(TagName tag) =>
-        tags.FirstOrDefault(assignment => assignment.Source == MetadataSource.User && assignment.Tag == tag)?.Origin;
+    private TagAssignment? GetUserTag(TagName tag) =>
+        tags.FirstOrDefault(assignment => assignment.Source == MetadataSource.User && assignment.Tag == tag);
 }

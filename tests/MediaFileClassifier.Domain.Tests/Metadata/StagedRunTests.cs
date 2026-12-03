@@ -168,4 +168,54 @@ public sealed class StagedRunTests
 
         Assert.Equal([FieldResolution.AcceptNew], summary.Resolutions);
     }
+
+    [Fact]
+    public void CompareRuns_StagedRunDropsAUserOwnedValue_OffersOnlyKeepCurrent()
+    {
+        fixture.Run([(DescriptiveField.Title, FieldValue.FromText("Beach")), (DescriptiveField.Description, FieldValue.FromText("Old"))]);
+        Metadata.EditValue(DescriptiveField.Description, FieldValue.FromText("Mine"), fixture.Tick());
+        fixture.Stage([(DescriptiveField.Title, FieldValue.FromText("Beach day"))]);
+
+        var description = Metadata.CompareRuns()!.Fields.Single(row => row.Field == DescriptiveField.Description);
+
+        Assert.True(description.IsChanged);
+        Assert.Equal([FieldResolution.KeepCurrent], description.Resolutions);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void CompareRuns_StagedRunDropsAUserTag_IsDecidableOnlyWhenTheUserAcceptedIt(bool accepted, bool decidable)
+    {
+        fixture.Run([], ["sea"]);
+        if (accepted)
+        {
+            Metadata.AcceptTag(Sea, fixture.Tick());
+        }
+        else
+        {
+            Metadata.AddTag(Sea, fixture.Tick());
+        }
+
+        fixture.Stage([]);
+
+        var chip = Assert.Single(Metadata.CompareRuns()!.Tags);
+        Assert.Equal(TagChange.Removed, chip.Change);
+        Assert.Equal(decidable, chip.IsDecidable);
+    }
+
+    [Fact]
+    public void ResolveStagedRun_KeepCurrent_PinsTheValueTheItemShows_FromAnotherAnalyzer()
+    {
+        fixture.Run([(DescriptiveField.Title, FieldValue.FromText("Beach")), (DescriptiveField.Summary, FieldValue.FromText("Calm"))]);
+        var ocr = fixture.Run([(DescriptiveField.Title, FieldValue.FromText("EXIT"))], analyzer: AnalyzerKeys.Ocr);
+        var staged = fixture.Stage([(DescriptiveField.Title, FieldValue.FromText("Beach day")), (DescriptiveField.Summary, FieldValue.FromText("Windy"))]);
+        Assert.Equal("EXIT", Metadata.GetEffectiveValue(DescriptiveField.Title)!.Value.Text);
+
+        Assert.True(Metadata.ResolveStagedRun(staged.Id, new StagedRunDecision([DescriptiveField.Summary], [DescriptiveField.Title], [], []), 1, fixture.Tick()));
+
+        var title = Metadata.GetUserValue(DescriptiveField.Title)!;
+        Assert.Equal(("EXIT", UserValueOrigin.Accepted, ocr.Id), (title.Value.Text, title.Origin, title.AcceptedFrom!.RunId));
+        Assert.Equal("Windy", Metadata.GetEffectiveValue(DescriptiveField.Summary)!.Value.Text);
+    }
 }

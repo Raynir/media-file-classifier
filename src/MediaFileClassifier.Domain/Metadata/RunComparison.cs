@@ -88,10 +88,13 @@ public sealed record FieldComparison(DescriptiveField Field, RunPair Runs, Field
     {
         get
         {
-            // A staged row is approved or kept (DNEW-B2); keeping needs a current value to keep.
+            // A staged row is approved or kept (DNEW-B2); keeping needs a current value to keep. Approving a value the
+            // run dropped changes nothing on a user-owned field, so that row is only kept.
             if (Runs.IsStaged)
             {
-                return Current is null ? [FieldResolution.AcceptNew] : [FieldResolution.AcceptNew, FieldResolution.KeepCurrent];
+                return Current is null ? [FieldResolution.AcceptNew]
+                    : New is null && UserValue is not null ? [FieldResolution.KeepCurrent]
+                    : [FieldResolution.AcceptNew, FieldResolution.KeepCurrent];
             }
 
             var result = new List<FieldResolution>();
@@ -123,14 +126,16 @@ public sealed record FieldComparison(DescriptiveField Field, RunPair Runs, Field
 /// <param name="Runs">The analyzer's runs.</param>
 /// <param name="UserOrigin">How the user owns the tag, or <see langword="null"/> when they don't.</param>
 /// <param name="Suggestion">The tag's pending suggestion, if any (D362).</param>
-public sealed record TagComparison(TagName Tag, TagChange Change, RunPair Runs, UserValueOrigin? UserOrigin, TagSuggestionKind? Suggestion)
+/// <param name="AcceptedFrom">The analyzer the user's tag was accepted from, if the user accepted it from a run.</param>
+public sealed record TagComparison(TagName Tag, TagChange Change, RunPair Runs, UserValueOrigin? UserOrigin, TagSuggestionKind? Suggestion, string? AcceptedFrom = null)
 {
     /// <summary>
     /// Gets a value indicating whether the chip offers ✓ and ✕. A user-owned tag without a pending suggestion is shown
     /// for information only: the user already decided about it. On a staged run, a user-owned tag the run drops is
-    /// decidable too, since approving it would raise a suggestion.
+    /// decidable too when the user accepted it from that analyzer, since approving the run raises a Removed suggestion
+    /// on it; a tag the user typed gets none, so it stays for information.
     /// </summary>
-    public bool IsDecidable => UserOrigin is null || Suggestion is not null || (Runs.IsStaged && Change == TagChange.Removed);
+    public bool IsDecidable => UserOrigin is null || Suggestion is not null || (Runs.IsStaged && Change == TagChange.Removed && AcceptedFrom == Runs.Analyzer);
 }
 
 /// <summary>

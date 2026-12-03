@@ -26,6 +26,7 @@ using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Review.ReanalyzeItems;
 using MediaFileClassifier.UseCases.Review.ReviewItems;
+using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -715,6 +716,28 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         Assert.Equal(ReviewStatus.Unreviewed, item.ReviewStatus);
         Assert.Null(item.ReviewOutcome);
         Assert.NotEqual(before.GetActiveRun(AnalyzerKeys.Describer)!.Id, after.GetActiveRun(AnalyzerKeys.Describer)!.Id);
+    }
+
+    [Fact]
+    public async Task UndoReanalyzeFromReview_BeforeItRuns_CancelsTheJob_AndTheItemStaysAsItWas()
+    {
+        var items = await ImportAsync([new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider(recognize: _ => "text")], SampleMedia.JpegWithExif);
+        await AnalyzeAsync(items);
+        await bed!.Sender.Send(new ReviewItemsCommand([items[0].Id], ReviewAction.Accept), Token);
+        var before = await bed.Library.Metadata.GetAsync(items[0].Id, Token);
+        var scheduler = bed.Jobs.Current!;
+        scheduler.Pause();
+
+        var queued = await bed.Sender.Send(new ReanalyzeItemsCommand([items[0].Id]), Token);
+        var undone = await bed.Sender.Send(new UndoReviewActionCommand(), Token);
+        scheduler.Resume();
+        await bed.WaitUntilIdleAsync();
+
+        Assert.Equal(ReviewUndoAction.Reanalyze, undone.Action);
+        Assert.Equal(ProcessingJobState.Cancelled, (await bed.Library.Jobs.GetJobAsync(queued.JobId!.Value, Token))!.State);
+        var item = (await bed.Library.Items.GetAsync(items[0].Id, Token))!;
+        Assert.Equal((ReviewStatus.Reviewed, ReviewOutcome.Accepted), (item.ReviewStatus, item.ReviewOutcome));
+        Assert.Equal(before.GetActiveRun(AnalyzerKeys.Describer)!.Id, (await bed.Library.Metadata.GetAsync(items[0].Id, Token)).GetActiveRun(AnalyzerKeys.Describer)!.Id);
     }
 
     [Fact]

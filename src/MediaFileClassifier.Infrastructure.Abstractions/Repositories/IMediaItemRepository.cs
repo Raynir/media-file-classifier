@@ -201,6 +201,8 @@ public interface IMediaItemRepository
     /// <param name="outcome">The review outcome every item gets.</param>
     /// <param name="now">The change time, which becomes the review date.</param>
     /// <param name="metadataWritten">Receives, after each batch is stored, the items whose metadata changed.</param>
+    /// <param name="reviewedBefore">Receives, after each batch is stored, the items it reviewed with their review state
+    /// before the action, for the action's undo (E08-S03-T04).</param>
     /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
     /// <returns>The IDs of the items reviewed: those that exist and have an active AI run.</returns>
     Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
@@ -209,6 +211,23 @@ public interface IMediaItemRepository
         ReviewOutcome outcome,
         DateTimeOffset now,
         Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        Action<IReadOnlyDictionary<Id<MediaItem>, ReviewState>>? reviewedBefore = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Undoes review actions (E08-S03-T04): a change to each item's metadata and its review columns set back to the given
+    /// state, date included, in one transaction per batch (like <see cref="ReviewAsync"/>). The keyword index row is
+    /// rewritten with the metadata. Items that no longer exist are skipped.
+    /// </summary>
+    /// <param name="states">Each item with the review state to put back.</param>
+    /// <param name="change">Changes one item's metadata, on the writer's thread; returns whether it changed anything.</param>
+    /// <param name="restored">Receives, after each batch is stored, the items it put back.</param>
+    /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
+    /// <returns>The IDs of the items put back.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
+        IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        Func<ItemMetadata, bool> change,
+        Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

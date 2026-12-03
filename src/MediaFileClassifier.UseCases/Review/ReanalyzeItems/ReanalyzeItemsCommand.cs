@@ -1,7 +1,10 @@
+using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
+using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Review.ReanalyzeItems;
@@ -9,7 +12,8 @@ namespace MediaFileClassifier.UseCases.Review.ReanalyzeItems;
 /// <summary>
 /// The review action Re-analyze (E08-S03-T03, D021): queues a whole-profile analysis of the items with user priority.
 /// Nothing changes until a run lands; then the item returns to the review queue with the new results, also when they
-/// equal the old ones. Never staged (D642).
+/// equal the old ones. Never staged (D642). The action goes on the review undo stack, whose undo cancels the job
+/// (E08-S03-T04), and into the activity log.
 /// </summary>
 /// <param name="ItemIds">The items. Items that don't exist or can't be analysed are skipped by the job.</param>
 public sealed record ReanalyzeItemsCommand(IReadOnlyCollection<Id<MediaItem>> ItemIds) : IRequest<ReanalyzeItemsResult>;
@@ -25,8 +29,9 @@ public sealed record ReanalyzeItemsResult(Id<ProcessingJob>? JobId, IReadOnlyLis
 /// <summary>
 /// Handles <see cref="ReanalyzeItemsCommand"/>.
 /// </summary>
-/// <param name="sender">Sends the analysis command.</param>
-public sealed class ReanalyzeItemsCommandHandler(ISender sender) : IRequestHandler<ReanalyzeItemsCommand, ReanalyzeItemsResult>
+/// <param name="sender">Sends the analysis command and records the activity.</param>
+/// <param name="undo">Keeps the action for its undo, or <see langword="null"/> for none.</param>
+public sealed class ReanalyzeItemsCommandHandler(ISender sender, ReviewUndoStack? undo = null) : IRequestHandler<ReanalyzeItemsCommand, ReanalyzeItemsResult>
 {
     /// <inheritdoc />
     public async Task<ReanalyzeItemsResult> Handle(ReanalyzeItemsCommand request, CancellationToken cancellationToken)
@@ -44,6 +49,18 @@ public sealed class ReanalyzeItemsCommandHandler(ISender sender) : IRequestHandl
         var jobId = await sender.Send(
             new AnalyzeItemsCommand(itemIds, Description: description, Priority: JobPriority.UserAction) { ReturnToReview = true },
             cancellationToken).ConfigureAwait(false);
-        return new ReanalyzeItemsResult(jobId, jobId is null ? [] : itemIds);
+        if (jobId is null)
+        {
+            return new ReanalyzeItemsResult(null, []);
+        }
+
+        undo?.Push(new ReviewUndoEntry(ReviewUndoAction.Reanalyze, itemIds) { JobId = jobId });
+        await sender.Send(
+            new RecordActivityCommand(
+                ActivityEventType.Review,
+                Counts: new Dictionary<string, long> { [ActivityCounts.Reanalyzed] = itemIds.Count },
+                ItemId: itemIds.Count == 1 ? itemIds[0] : null),
+            CancellationToken.None).ConfigureAwait(false);
+        return new ReanalyzeItemsResult(jobId, itemIds);
     }
 }

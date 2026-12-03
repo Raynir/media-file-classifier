@@ -93,6 +93,23 @@ public sealed class ActivityLogViewModelTests
     }
 
     [Fact]
+    public async Task ReviewChip_ListsReviewActions_AndTheirUndo()
+    {
+        Add(ActivityEventType.Review, Now, counts: new() { [ActivityCounts.Accepted] = 12 });
+        Add(ActivityEventType.Review, Now.AddMinutes(-1), counts: new() { [ActivityCounts.Restored] = 3 });
+        Add(ActivityEventType.Review, Now.AddMinutes(-2), counts: new() { [ActivityCounts.Reanalyzed] = 40 });
+        Add(ActivityEventType.Import, Now.AddMinutes(-3));
+        var model = CreateModel();
+        await model.RefreshAsync(Token);
+
+        await model.SelectChipAsync(model.Chips.Single(chip => chip.Key == "Review"));
+
+        Assert.Equal(
+            [("Review action", "Accepted: 12"), ("Review action undone", "Restored: 3"), ("Review action", "Re-analysis queued: 40")],
+            model.Rows.Where(row => row.IsEvent).Select(row => (row.Title, row.Detail)));
+    }
+
+    [Fact]
     public async Task SelectChip_WithNoMatch_ShowsTheFilteredEmptyState()
     {
         Add(ActivityEventType.Import, Now);

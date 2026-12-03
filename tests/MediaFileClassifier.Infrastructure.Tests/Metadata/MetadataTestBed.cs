@@ -47,6 +47,8 @@ internal sealed class MetadataTestBed : IAsyncDisposable
 
     public ILibrarySession Session => services.GetRequiredService<ILibrarySession>();
 
+    public IServiceProvider Services => services;
+
     /// <summary>
     /// Gets or sets whether the recording handler throws, as a failing view would.
     /// </summary>

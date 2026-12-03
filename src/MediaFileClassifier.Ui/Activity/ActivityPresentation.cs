@@ -20,7 +20,10 @@ public sealed class ActivityPresentation(Localizer localizer)
         ActivityCounts.Missing,
         ActivityCounts.Folders,
         ActivityCounts.Offline,
+        ActivityCounts.Accepted,
         ActivityCounts.Edited,
+        ActivityCounts.Rejected,
+        ActivityCounts.Reanalyzed,
         ActivityCounts.Restored,
         ActivityCounts.Failed,
     ];
@@ -44,6 +47,7 @@ public sealed class ActivityPresentation(Localizer localizer)
         ActivityEventType.FolderMonitoring => "Icon.Status.Pending",
         ActivityEventType.FolderRelinked => "Icon.FolderOpen",
         ActivityEventType.FolderDriveReplaced => "Icon.FolderOpen",
+        ActivityEventType.Review => "Icon.Review",
         _ => "Icon.Info",
     };
 
@@ -59,6 +63,11 @@ public sealed class ActivityPresentation(Localizer localizer)
         if (activity.Type == ActivityEventType.BulkEdit && activity.Count(ActivityCounts.Restored) > 0 && activity.Count(ActivityCounts.Edited) == 0)
         {
             return localizer.Get("Activity_Title_BulkEditUndone");
+        }
+
+        if (activity.Type == ActivityEventType.Review && activity.Count(ActivityCounts.Restored) > 0)
+        {
+            return localizer.Get("Activity_Title_ReviewUndone");
         }
 
         return localizer.Find($"Activity_Title_{activity.Type}") ?? localizer.Get("Activity_Title_Other");

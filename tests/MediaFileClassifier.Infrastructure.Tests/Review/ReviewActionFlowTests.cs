@@ -1,6 +1,8 @@
+using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.Tests.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -130,6 +132,49 @@ public sealed partial class ReviewActionFlowTests : IAsyncLifetime
         Assert.Equal(new[] { bed.Item.Id, other.Id }.ToHashSet(), result.ChangedItemIds.ToHashSet());
         await AssertReviewAsync(ReviewOutcome.Accepted);
         await AssertReviewAsync(ReviewOutcome.Accepted, other);
+    }
+
+    [Fact]
+    public async Task Accept_SkipsItemsWithoutAnAiRun_AndNamesTheReviewedItems()
+    {
+        // Items without AI results are never queued and don't count in review progress (D620).
+        var plain = await bed.AddItemAsync(2);
+        await ApplyAsync("Beach", null, []);
+
+        var result = await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id, plain.Id], ReviewAction.Accept), Token);
+
+        Assert.Equal([bed.Item.Id], result.ReviewedItemIds);
+        await AssertReviewAsync(ReviewOutcome.Accepted);
+        await AssertReviewAsync(null, plain);
+    }
+
+    [Fact]
+    public async Task Accept_ManyItems_IsNotLoggedAsABulkEdit()
+    {
+        var other = await bed.AddItemAsync(2);
+        await ApplyAsync("Beach", null, ["sea"]);
+        await ApplyAsync("Dog", null, ["dog"], other);
+
+        await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id, other.Id], ReviewAction.Accept), Token);
+
+        Assert.Equal(0, await bed.Open.Activity.CountAsync(new ActivityFilter([ActivityEventType.BulkEdit]), Token));
+    }
+
+    [Fact]
+    public async Task Accept_AfterReject_TakesTheRejectionBack_AndAcceptsTheRunsValues()
+    {
+        var run = await ApplyAsync("Beach", null, ["sea"]);
+        await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id], ReviewAction.Reject), Token);
+
+        await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id], ReviewAction.Accept), Token);
+
+        var metadata = await bed.GetAsync();
+        Assert.False(Assert.Single(metadata.Runs).IsRejected);
+        var title = metadata.GetEffectiveValue(Title)!;
+        AssertAcceptedFrom(run, title.Source, title.Origin, title.RunId);
+        Assert.Equal("Beach", title.Value.Text);
+        Assert.Equal(UserValueOrigin.Accepted, Assert.Single(metadata.GetEffectiveTags()).Origin);
+        await AssertReviewAsync(ReviewOutcome.Accepted);
     }
 
     [Fact]

@@ -742,6 +742,9 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                     var existing = await db.MediaItems.AsNoTracking().Where(item => batch.Contains(item.Id)).Select(item => item.Id)
                         .ToListAsync(token).ConfigureAwait(false);
                     var loaded = await ItemMetadataRepository.LoadManyAsync(db, existing, token).ConfigureAwait(false);
+
+                    // Items without AI results are never queued and don't count in review progress (D620), so they aren't reviewed.
+                    existing = [.. existing.Where(id => loaded[id].HasActiveAiRun)];
                     var written = new List<Id<MediaItem>>();
                     foreach (var id in existing)
                     {

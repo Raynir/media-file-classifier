@@ -182,6 +182,17 @@ public sealed class AnalysisRun
         RejectedAt ??= now;
     }
 
+    /// <summary>
+    /// Takes back the run's rejection (Accept after Reject, D021): its AI text and tags become effective again.
+    /// </summary>
+    /// <returns>Whether the run was rejected.</returns>
+    internal bool Unreject()
+    {
+        var wasRejected = RejectedAt is not null;
+        RejectedAt = null;
+        return wasRejected;
+    }
+
     internal void Activate()
     {
         EnsureCompleted();

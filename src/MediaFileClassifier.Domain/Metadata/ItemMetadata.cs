@@ -128,6 +128,12 @@ public sealed partial class ItemMetadata
     public IReadOnlyCollection<TagSuggestion> TagSuggestions => tagSuggestions.Values;
 
     /// <summary>
+    /// Gets a value indicating whether the item has AI results to review: an active, completed run, rejected or not
+    /// (D620, D635). Review actions leave items without one alone.
+    /// </summary>
+    public bool HasActiveAiRun => runs.Any(run => run.IsActive && run.Status == AnalysisRunStatus.Completed);
+
+    /// <summary>
     /// Gets a value indicating whether a field or tag has a new AI suggestion (D020).
     /// </summary>
     public bool HasNewAiSuggestions => tagSuggestions.Count > 0 || userValues.Values.Any(value => value.HasNewAiSuggestion);
@@ -479,6 +485,8 @@ public sealed partial class ItemMetadata
     /// <returns>Whether anything was accepted.</returns>
     public bool AcceptAll(DateTimeOffset now)
     {
+        // Accept after Reject means "use these AI results": the active runs' rejection is taken back first.
+        var unrejected = runs.Where(run => run.IsActive && run.IsRejected).Count(run => run.Unreject());
         var fields = GetEffectiveValues().Where(value => value.Source == MetadataSource.AI).Select(value => value.Field).ToList();
         var aiTags = GetEffectiveTags().Where(tag => tag.Source == MetadataSource.AI).Select(tag => tag.Tag).ToList();
         foreach (var field in fields)
@@ -491,7 +499,7 @@ public sealed partial class ItemMetadata
             AcceptTag(tag, now);
         }
 
-        return fields.Count > 0 || aiTags.Count > 0;
+        return unrejected > 0 || fields.Count > 0 || aiTags.Count > 0;
     }
 
     /// <summary>

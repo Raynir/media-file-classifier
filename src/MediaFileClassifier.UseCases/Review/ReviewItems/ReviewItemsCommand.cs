@@ -26,9 +26,10 @@ public enum ReviewAction
 
 /// <summary>
 /// Applies Accept or Reject to items (E08-S03-T01, T02) through <see cref="EditMetadataCommand"/>, so each item's
-/// metadata, keyword index row and review state are written in one transaction, and the views hear about it.
+/// metadata, keyword index row and review state are written in one transaction, and the views hear about it. Accept on
+/// a rejected item takes the rejection back first. <see cref="EditMetadataResult.ReviewedItemIds"/> names the items reviewed.
 /// </summary>
-/// <param name="ItemIds">The items. Items that don't exist are skipped.</param>
+/// <param name="ItemIds">The items. Items that don't exist or have no active AI run (never queued, D620) are skipped.</param>
 /// <param name="Action">The action.</param>
 /// <param name="Progress">Receives the number of items handled so far.</param>
 public sealed record ReviewItemsCommand(
@@ -36,24 +37,3 @@ public sealed record ReviewItemsCommand(
     ReviewAction Action,
     IProgress<int>? Progress = null)
     : IRequest<EditMetadataResult>;
-
-/// <summary>
-/// Handles <see cref="ReviewItemsCommand"/>.
-/// </summary>
-/// <param name="sender">Sends the metadata edit.</param>
-public sealed class ReviewItemsCommandHandler(ISender sender) : IRequestHandler<ReviewItemsCommand, EditMetadataResult>
-{
-    /// <inheritdoc />
-    public Task<EditMetadataResult> Handle(ReviewItemsCommand request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var (edit, outcome) = request.Action switch
-        {
-            ReviewAction.Accept => ((MetadataEdit)new MetadataEdit.AcceptAiResults(), ReviewOutcome.Accepted),
-            ReviewAction.Reject => (new MetadataEdit.RejectAiResults(), ReviewOutcome.Rejected),
-            _ => throw new ArgumentOutOfRangeException(nameof(request), request.Action, "Unknown review action."),
-        };
-        return sender.Send(new EditMetadataCommand(request.ItemIds, [edit], Progress: request.Progress, Review: outcome), cancellationToken);
-    }
-}

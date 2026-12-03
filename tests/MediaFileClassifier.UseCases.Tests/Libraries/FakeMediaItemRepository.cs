@@ -177,12 +177,26 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
         ReviewOutcome outcome,
         DateTimeOffset now,
         Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        Action<IReadOnlyDictionary<Id<MediaItem>, ReviewState>>? reviewedBefore = null,
         CancellationToken cancellationToken = default)
     {
         // This fake keeps no metadata, so only the review state is written.
+        var before = Items.Where(item => ids.Contains(item.Id))
+            .ToDictionary(item => item.Id, item => new ReviewState(item.ReviewStatus, item.ReviewOutcome, item.ReviewStatusChangedAt));
         await SetReviewAsync(ids, outcome, now, cancellationToken);
-        return [.. Items.Where(item => ids.Contains(item.Id)).Select(item => item.Id)];
+        if (before.Count > 0)
+        {
+            reviewedBefore?.Invoke(before);
+        }
+
+        return [.. before.Keys];
     }
+
+    public Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
+        IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        Func<ItemMetadata, bool> change,
+        Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task UpdateRangeAsync(IReadOnlyCollection<MediaItem> items, CancellationToken cancellationToken = default)
     {

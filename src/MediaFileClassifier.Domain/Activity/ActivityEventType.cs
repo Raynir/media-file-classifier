@@ -43,4 +43,7 @@ public enum ActivityEventType
 
     /// <summary>The user accepted the drive with a new identity at an Offline folder's root as its drive (MFC-1051).</summary>
     FolderDriveReplaced = 13,
+
+    /// <summary>The user took a review action, or undid one (E08-S03-T04, D630).</summary>
+    Review = 14,
 }

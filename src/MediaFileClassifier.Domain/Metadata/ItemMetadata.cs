@@ -722,6 +722,45 @@ public sealed partial class ItemMetadata
         }
     }
 
+    /// <summary>
+    /// Takes a snapshot of what a review action can change (E08-S03-T04): the user's layer and the rejection of the
+    /// active runs.
+    /// </summary>
+    /// <returns>The snapshot, which later changes of this metadata don't affect.</returns>
+    public ReviewLayerSnapshot CaptureReviewLayer() => new(
+        CaptureUserLayer(),
+        runs.Where(run => run.IsActive).ToDictionary(run => run.Id, run => run.RejectedAt));
+
+    /// <summary>
+    /// Puts back what a review action changed (E08-S03-T04): the rejection of the runs as the snapshot had them, then the
+    /// user's layer, so suggestions a rejection cleared come back. A run that is gone since is left out; a run that
+    /// isn't completed is never rejected.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    public void RestoreReviewLayer(ReviewLayerSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        foreach (var (runId, rejectedAt) in snapshot.RunRejections)
+        {
+            if (runs.FirstOrDefault(run => run.Id == runId) is not { } run)
+            {
+                continue;
+            }
+
+            if (rejectedAt is null)
+            {
+                run.Unreject();
+            }
+            else if (run.Status == AnalysisRunStatus.Completed && !run.IsRejected)
+            {
+                run.Reject(rejectedAt.Value);
+            }
+        }
+
+        RestoreUserLayer(snapshot.UserLayer);
+    }
+
     private void EnsureRetained(Id<AnalysisRun> runId)
     {
         if (!runs.Any(run => run.Id == runId))

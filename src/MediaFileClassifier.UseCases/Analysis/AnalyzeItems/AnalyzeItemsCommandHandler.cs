@@ -39,11 +39,11 @@ public sealed partial class AnalyzeItemsCommandHandler(IJobSystem jobs, ILogger<
             return null;
         }
 
-        var payload = AnalysisPayload.Serialize(request.Analyzers, request.Staged);
+        var payload = AnalysisPayload.Serialize(request.Analyzers, request.Staged, request.ReturnToReview);
         var work = itemIds.Select(itemId => new WorkItemRequest(
             AnalysisStages.Item,
             itemId,
-            perItem is not null && perItem.TryGetValue(itemId, out var analyzers) ? AnalysisPayload.Serialize(analyzers, request.Staged) : payload)).ToList();
+            perItem is not null && perItem.TryGetValue(itemId, out var analyzers) ? AnalysisPayload.Serialize(analyzers, request.Staged, request.ReturnToReview) : payload)).ToList();
         var description = request.Description ?? (itemIds.Count == 1 ? "Analyze 1 item" : $"Analyze {itemIds.Count} items");
         if (request.Staged)
         {

@@ -3533,6 +3533,9 @@
   <data name="Activity_Chip_Folders" xml:space="preserve">
     <value>Folders</value>
   </data>
+  <data name="Activity_Chip_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
   <data name="Activity_Chip_Duplicates" xml:space="preserve">
     <value>Duplicates</value>
   </data>
@@ -3559,6 +3562,12 @@
   </data>
   <data name="Activity_Title_BulkEditUndone" xml:space="preserve">
     <value>Edit undone</value>
+  </data>
+  <data name="Activity_Title_Review" xml:space="preserve">
+    <value>Review action</value>
+  </data>
+  <data name="Activity_Title_ReviewUndone" xml:space="preserve">
+    <value>Review action undone</value>
   </data>
   <data name="Activity_Title_DuplicateResolution" xml:space="preserve">
     <value>Duplicates resolved</value>
@@ -3610,6 +3619,15 @@
   </data>
   <data name="Activity_Count_edited" xml:space="preserve">
     <value>Edited: {0}</value>
+  </data>
+  <data name="Activity_Count_accepted" xml:space="preserve">
+    <value>Accepted: {0}</value>
+  </data>
+  <data name="Activity_Count_rejected" xml:space="preserve">
+    <value>Rejected: {0}</value>
+  </data>
+  <data name="Activity_Count_reanalyzed" xml:space="preserve">
+    <value>Re-analysis queued: {0}</value>
   </data>
   <data name="Activity_Count_restored" xml:space="preserve">
     <value>Restored: {0}</value>

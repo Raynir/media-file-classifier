@@ -157,6 +157,8 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         }
 
         var staged = AnalysisPayload.ReadStaged(context.WorkItem.Payload);
+        var returnToReview = AnalysisPayload.ReadReturnToReview(context.WorkItem.Payload);
+        var analyzed = false;
         AnalysisInputs? inputs = null;
         var previous = (await library.AnalyzerStates.GetForItemAsync(itemId, cancellationToken).ConfigureAwait(false))
             .ToDictionary(state => state.Analyzer, StringComparer.Ordinal);
@@ -192,6 +194,10 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
                 {
                     failures.Add((key, Tag(failure, key), IsTransient(failure)));
                 }
+                else
+                {
+                    analyzed = true;
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -218,6 +224,14 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         }
 
         await UpdateItemStatusAsync(library, itemId, states, cancellationToken).ConfigureAwait(false);
+
+        // Re-analyze from review (E08-S03-T03, D021): the item returns to the review queue with the new results, also
+        // when they equal the old ones (a changed result already sends it back, D621). Not when nothing ran, e.g. every
+        // analyzer failed, so a reviewed item isn't queued again with its old results.
+        if (returnToReview && analyzed)
+        {
+            await library.Items.SetReviewAsync([itemId], null, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        }
 
         // Only when an analyzer ran: that's when keyframes and results change. A partial run announces too, since its
         // results are stored.

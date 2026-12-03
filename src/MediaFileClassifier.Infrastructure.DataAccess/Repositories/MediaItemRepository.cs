@@ -724,6 +724,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         ReviewOutcome outcome,
         DateTimeOffset now,
         Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        Action<IReadOnlyDictionary<Id<MediaItem>, ReviewState>>? reviewedBefore = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -736,15 +737,18 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         var handled = new List<Id<MediaItem>>();
         foreach (var batch in ids.Distinct().Chunk(BatchSize))
         {
-            var (existing, written, reviewed) = await writer.ExecuteAsync(
+            var (existing, written, reviewed, before) = await writer.ExecuteAsync(
                 async (db, token) =>
                 {
-                    var existing = await db.MediaItems.AsNoTracking().Where(item => batch.Contains(item.Id)).Select(item => item.Id)
+                    var states = await db.MediaItems.AsNoTracking().Where(item => batch.Contains(item.Id))
+                        .Select(item => new { item.Id, item.ReviewStatus, item.ReviewOutcome, item.ReviewStatusChangedAt })
                         .ToListAsync(token).ConfigureAwait(false);
-                    var loaded = await ItemMetadataRepository.LoadManyAsync(db, existing, token).ConfigureAwait(false);
+                    var loaded = await ItemMetadataRepository.LoadManyAsync(db, [.. states.Select(state => state.Id)], token).ConfigureAwait(false);
 
                     // Items without AI results are never queued and don't count in review progress (D620), so they aren't reviewed.
-                    existing = [.. existing.Where(id => loaded[id].HasActiveAiRun)];
+                    var existing = states.Where(state => loaded[state.Id].HasActiveAiRun).Select(state => state.Id).ToList();
+                    var before = states.Where(state => loaded[state.Id].HasActiveAiRun)
+                        .ToDictionary(state => state.Id, state => new ReviewState(state.ReviewStatus, state.ReviewOutcome, state.ReviewStatusChangedAt));
                     var written = new List<Id<MediaItem>>();
                     foreach (var id in existing)
                     {
@@ -764,7 +768,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                                 .SetProperty(item => item.ReviewStatusChangedAt, now),
                             token)
                         .ConfigureAwait(false);
-                    return (existing, written, reviewed);
+                    return (existing, written, reviewed, before);
                 },
                 cancellationToken).ConfigureAwait(false);
             handled.AddRange(existing);
@@ -773,10 +777,67 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                 metadataWritten?.Invoke(written);
             }
 
+            if (before.Count > 0)
+            {
+                reviewedBefore?.Invoke(before);
+            }
+
             // The queue and the review counts follow both: a rejected run takes the item out of the queue even when its
             // review state was already Rejected.
             if (written.Count > 0 || reviewed > 0)
             {
+                RaiseChanged();
+            }
+        }
+
+        return handled;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
+        IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        Func<ItemMetadata, bool> change,
+        Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(change);
+
+        var handled = new List<Id<MediaItem>>();
+        foreach (var batch in states.Keys.Chunk(BatchSize))
+        {
+            var existing = await writer.ExecuteAsync<IReadOnlyList<Id<MediaItem>>>(
+                async (db, token) =>
+                {
+                    var existing = await db.MediaItems.AsNoTracking().Where(item => batch.Contains(item.Id)).Select(item => item.Id)
+                        .ToListAsync(token).ConfigureAwait(false);
+                    var loaded = await ItemMetadataRepository.LoadManyAsync(db, existing, token).ConfigureAwait(false);
+                    foreach (var id in existing)
+                    {
+                        if (change(loaded[id]))
+                        {
+                            await ItemMetadataRepository.ReplaceAsync(db, loaded[id], token).ConfigureAwait(false);
+                        }
+
+                        var state = states[id];
+                        await db.MediaItems
+                            .Where(item => item.Id == id)
+                            .ExecuteUpdateAsync(
+                                setters => setters
+                                    .SetProperty(item => item.ReviewStatus, state.Status)
+                                    .SetProperty(item => item.ReviewOutcome, state.Outcome)
+                                    .SetProperty(item => item.ReviewStatusChangedAt, state.ChangedAt),
+                                token)
+                            .ConfigureAwait(false);
+                    }
+
+                    return existing;
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (existing.Count > 0)
+            {
+                handled.AddRange(existing);
+                restored?.Invoke(existing);
                 RaiseChanged();
             }
         }

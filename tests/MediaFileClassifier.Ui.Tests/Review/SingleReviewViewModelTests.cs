@@ -10,6 +10,7 @@ using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.UseCases.Review.ReanalyzeItems;
+using MediaFileClassifier.UseCases.Review.SkipReviewItem;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -81,11 +82,17 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     public async Task Leave_WhileAStepIsRunning_DoesNotLetTheStepShowTheEndScreen()
     {
         await CreateLibraryAsync(2);
-        var review = await OpenAsync();
+        var sender = new GatedSkipSender(app.Services.GetRequiredService<ISender>());
+        var review = new SingleReviewViewModel(sender, app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
+        await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
         await review.SkipCommand.ExecuteAsync(null);
+        sender.Arm();
 
+        // The second skip is held while its undo entry is written; the review is left meanwhile.
         var skipping = review.SkipCommand.ExecuteAsync(null);
+        await sender.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
         review.Deactivate();
+        sender.Release();
         await skipping;
 
         Assert.False(review.IsEnded);
@@ -439,6 +446,30 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
             }
 
             return await base.Send(request, cancellationToken);
+        }
+    }
+
+    // Holds the write of a skip until the test lets it go, so the step is stopped at a known point.
+    private sealed class GatedSkipSender(ISender inner) : MediaFileClassifier.Testing.UseCases.ForwardingSender(inner)
+    {
+        private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool armed;
+
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Arm() => armed = true;
+
+        public void Release() => release.TrySetResult();
+
+        public override async Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
+        {
+            if (armed && request is SkipReviewItemCommand)
+            {
+                Entered.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+            }
+
+            await base.Send(request, cancellationToken);
         }
     }
 }

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -15,6 +16,11 @@ namespace MediaFileClassifier.Ui.Views.Details;
 public sealed partial class MetadataEditorView : UserControl
 {
     /// <summary>
+    /// Identifies <see cref="IsReadOnlyMode"/>.
+    /// </summary>
+    public static readonly StyledProperty<bool> IsReadOnlyModeProperty = AvaloniaProperty.Register<MetadataEditorView, bool>(nameof(IsReadOnlyMode));
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="MetadataEditorView"/> class.
     /// </summary>
     public MetadataEditorView()
@@ -24,6 +30,27 @@ public sealed partial class MetadataEditorView : UserControl
         TagInput.SelectionChanged += OnSuggestionChosen;
         TagList.AddHandler(KeyDownEvent, OnChipKeyDown);
         TagList.AddHandler(Button.ClickEvent, OnChipButtonClick);
+        EditorRoot.Classes.Set("ReadOnlyMode", false);
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the editor only shows the values: no typing and no per-field buttons.
+    /// Single review shows the AI result this way until Edit (E08-S02, D628).
+    /// </summary>
+    public bool IsReadOnlyMode
+    {
+        get => GetValue(IsReadOnlyModeProperty);
+        set => SetValue(IsReadOnlyModeProperty, value);
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsReadOnlyModeProperty)
+        {
+            EditorRoot.Classes.Set("ReadOnlyMode", change.GetNewValue<bool>());
+        }
     }
 
     /// <summary>

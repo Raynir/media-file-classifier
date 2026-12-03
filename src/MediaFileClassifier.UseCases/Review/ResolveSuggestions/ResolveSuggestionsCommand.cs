@@ -3,6 +3,8 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediatR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.UseCases.Review.ResolveSuggestions;
 
@@ -52,7 +54,12 @@ public sealed record ResolveSuggestionsCommand(
 /// <param name="session">Holds the open library.</param>
 /// <param name="sender">Sends the metadata edit.</param>
 /// <param name="clock">The clock, for the review change time.</param>
-public sealed class ResolveSuggestionsCommandHandler(ILibrarySession session, ISender sender, TimeProvider clock)
+/// <param name="logger">Logs items that couldn't go back to review after a stopped approval, or <see langword="null"/>.</param>
+public sealed partial class ResolveSuggestionsCommandHandler(
+    ILibrarySession session,
+    ISender sender,
+    TimeProvider clock,
+    ILogger<ResolveSuggestionsCommandHandler>? logger = null)
     : IRequestHandler<ResolveSuggestionsCommand, EditMetadataResult>
 {
     /// <inheritdoc />
@@ -92,8 +99,17 @@ public sealed class ResolveSuggestionsCommandHandler(ILibrarySession session, IS
         catch (Exception) when (Snapshot(valuesChanged, null) is { Count: > 0 } touched)
         {
             // Stopped or failed part-way: the batches written so far stay written. Which ones isn't known here, so every
-            // item the approval touched goes back to review; one more review beats a changed item left as reviewed.
-            await library.Items.SetReviewAsync(touched, null, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            // item the approval touched goes back to review; one more review beats a changed item left as reviewed. A failure
+            // here is logged, so the caller still sees why the action stopped (e.g. Stop).
+            try
+            {
+                await library.Items.SetReviewAsync(touched, null, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception resetFailure) when (resetFailure is not OutOfMemoryException)
+            {
+                LogResetFailed(logger ?? (ILogger)NullLogger.Instance, resetFailure, touched.Count);
+            }
+
             throw;
         }
 
@@ -104,6 +120,9 @@ public sealed class ResolveSuggestionsCommandHandler(ILibrarySession session, IS
 
         return result;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't send {Count} items back to review after a bulk approval stopped")]
+    private static partial void LogResetFailed(ILogger logger, Exception exception, int count);
 
     private static List<Id<MediaItem>> Snapshot(HashSet<Id<MediaItem>> changed, IReadOnlyList<Id<MediaItem>>? written)
     {

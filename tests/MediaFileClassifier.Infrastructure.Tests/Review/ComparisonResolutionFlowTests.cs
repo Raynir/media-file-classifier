@@ -1,6 +1,9 @@
+using System.Reflection;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Review.CompareRuns;
@@ -296,6 +299,20 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BulkApproval_FailingPartWay_RethrowsTheCause_EvenWhenSendingItemsBackToReviewFails()
+    {
+        await bed.ApplyRunAsync("Beach", []);
+        await StageAsync("Beach day", []);
+        var library = ForwardingProxy<IOpenLibrary>.Wrap(bed.Open, "Items", ForwardingProxy<IMediaItemRepository>.Wrap(bed.Open.Items, "SetReviewAsync", null));
+        var handler = new ResolveSuggestionsCommandHandler(new FixedSession(library), new FailingAfterSend(bed.Sender), TimeProvider.System);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(new ResolveSuggestionsCommand([bed.Item.Id], SuggestionBulkAction.ApproveStaged), Token));
+
+        Assert.Equal("The edit stopped part-way.", thrown.Message);
+        Assert.False((await bed.GetAsync()).HasStagedRun);
+    }
+
+    [Fact]
     public void ToEdits_ResolutionTheRowDoesNotOffer_Throws()
     {
         var metadata = new ItemMetadata(bed.Item.Id);
@@ -394,4 +411,70 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
 
     private async Task<ResolvedTag?> EffectiveTagAsync(string tag) =>
         (await bed.GetAsync()).GetEffectiveTags().FirstOrDefault(resolved => resolved.Tag.Value == tag);
+
+    /// <summary>
+    /// Forwards every call to a target, except one member: a property returns a replacement, a method throws.
+    /// </summary>
+    /// <typeparam name="T">The interface.</typeparam>
+    public class ForwardingProxy<T> : DispatchProxy
+        where T : class
+    {
+        private T target = null!;
+        private string member = string.Empty;
+        private object? replacement;
+
+        public static T Wrap(T target, string member, object? replacement)
+        {
+            var proxy = Create<T, ForwardingProxy<T>>();
+            var forwarding = (ForwardingProxy<T>)(object)proxy;
+            (forwarding.target, forwarding.member, forwarding.replacement) = (target, member, replacement);
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            ArgumentNullException.ThrowIfNull(targetMethod);
+            if (targetMethod.Name == "get_" + member)
+            {
+                return replacement;
+            }
+
+            if (targetMethod.Name == member)
+            {
+                throw new IOException("The library is busy.");
+            }
+
+            try
+            {
+                return targetMethod.Invoke(target, args);
+            }
+            catch (TargetInvocationException exception) when (exception.InnerException is not null)
+            {
+                throw exception.InnerException;
+            }
+        }
+    }
+
+    private sealed class FixedSession(IOpenLibrary library) : ILibrarySession
+    {
+        public event EventHandler? CurrentChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public IOpenLibrary? Current => library;
+
+        public Task SetCurrentAsync(IOpenLibrary? library) => Task.CompletedTask;
+    }
+
+    // Writes the edit, then fails as a stopped or failed bulk action does after some batches were written.
+    private sealed class FailingAfterSend(MediatR.ISender inner) : MediaFileClassifier.Testing.UseCases.FakeSender
+    {
+        public override async Task<TResponse> Send<TResponse>(MediatR.IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            await inner.Send(request, cancellationToken);
+            throw new InvalidOperationException("The edit stopped part-way.");
+        }
+    }
 }

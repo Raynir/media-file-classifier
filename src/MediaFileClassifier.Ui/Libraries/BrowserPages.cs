@@ -19,14 +19,18 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="grid">Gets the media browser.</param>
 /// <param name="review">The Review page view model.</param>
 /// <param name="runComparison">Creates a re-analysis comparison, or <see langword="null"/> when it isn't offered.</param>
+/// <param name="singleReview">Single-item review (E08-S02), or <see langword="null"/> when it isn't offered.</param>
 public sealed class BrowserPages(
     ShellRegions regions,
     DuplicatesViewModel duplicates,
     Func<ThumbnailGridViewModel> grid,
     ReviewPageViewModel review,
-    Func<RunComparisonViewModel>? runComparison = null)
+    Func<RunComparisonViewModel>? runComparison = null,
+    SingleReviewViewModel? singleReview = null)
     : IRunComparisonHost
 {
+    private ViewModelBase? beforeSingleReview;
+    private bool singleReviewWired;
     private ViewModelBase? replaced;
     private ViewModelBase? beforeComparison;
 
@@ -46,6 +50,11 @@ public sealed class BrowserPages(
     public bool IsRunComparisonShown => regions.Browser is RunComparisonViewModel;
 
     /// <summary>
+    /// Gets a value indicating whether Single review fills the window (E08-S02, D627).
+    /// </summary>
+    public bool IsSingleReviewShown => singleReview is not null && ReferenceEquals(regions.Browser, singleReview);
+
+    /// <summary>
     /// Raised when the re-analysis comparison or the New suggestions queue closed, so the navigation panel can show
     /// what is in the main content area again.
     /// </summary>
@@ -56,6 +65,12 @@ public sealed class BrowserPages(
     /// </summary>
     public void ShowReview()
     {
+        if (singleReview is not null && !singleReviewWired)
+        {
+            singleReviewWired = true;
+            review.StartRequested += (_, request) => ShowSingleReview(request);
+        }
+
         if (!LeaveRunComparison(ShowReview))
         {
             return;
@@ -198,6 +213,11 @@ public sealed class BrowserPages(
     /// </summary>
     public void CloseForLibraryChange()
     {
+        if (IsSingleReviewShown)
+        {
+            CloseSingleReview();
+        }
+
         CloseRunComparison();
         ShowBrowser();
     }
@@ -212,6 +232,12 @@ public sealed class BrowserPages(
     public bool LeaveRunComparison(Action then)
     {
         ArgumentNullException.ThrowIfNull(then);
+        if (IsSingleReviewShown)
+        {
+            _ = LeaveSingleReviewAsync(then);
+            return false;
+        }
+
         if (regions.Browser is not RunComparisonViewModel page || !(page.HasPendingChoices || page.IsBulkRunning))
         {
             CloseRunComparison();
@@ -220,6 +246,47 @@ public sealed class BrowserPages(
 
         _ = LeaveAsync(page, then);
         return false;
+    }
+
+    // Single review fills the window; a command that opens another page leaves it first, asking about staged edits.
+    private async Task LeaveSingleReviewAsync(Action then)
+    {
+        if (singleReview is not null && await singleReview.ConfirmLeaveItemAsync() && IsSingleReviewShown)
+        {
+            CloseSingleReview();
+            then();
+        }
+    }
+
+    private void ShowSingleReview(ReviewStartRequest request)
+    {
+        if (singleReview is null || IsSingleReviewShown)
+        {
+            return;
+        }
+
+        beforeSingleReview = regions.Browser;
+        regions.Browser = singleReview;
+        regions.IsFullWindow = true;
+        _ = singleReview.OpenAsync(request.Scope, request.Order, CloseSingleReview);
+    }
+
+    // Esc, Grid or ✕: the Review page comes back at the same place, with its figures read again.
+    private void CloseSingleReview()
+    {
+        if (singleReview is null || !IsSingleReviewShown)
+        {
+            return;
+        }
+
+        singleReview.Deactivate();
+        regions.IsFullWindow = false;
+        regions.Browser = beforeSingleReview ?? review;
+        beforeSingleReview = null;
+        if (IsReviewShown)
+        {
+            _ = review.ActivateAsync();
+        }
     }
 
     private async Task LeaveAsync(RunComparisonViewModel page, Action then)

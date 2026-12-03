@@ -1,0 +1,49 @@
+# Single-item review (E08-S02). Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/single-review.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+
+# Three analysed items are Unreviewed and form the queue.
+library sample
+seed-confidence jpeg-exif.jpg
+seed-confidence gif-animated.gif
+seed-confidence webp-animated.webp
+wait 2s
+command library.review-pending
+wait-for visible StartButton
+wait 500ms
+focus StartButton
+key Enter
+wait-for visible AcceptButton
+wait-for visible PositionLabel
+wait 1500ms
+shot 01-single-review
+
+# Skip with the key, step back with the left arrow, and look at the editor (E): typing never triggers an action.
+key S
+wait 600ms
+shot 02-second-item
+key Left
+wait 600ms
+key E
+wait 600ms
+shot 03-editing
+
+# Esc cancels the edit; A accepts and moves on; X rejects; the end screen shows after the last item.
+key Escape
+wait 300ms
+key A
+wait 800ms
+shot 04-after-accept
+key X
+wait 800ms
+shot 05-after-reject
+key S
+wait 800ms
+shot 06-end-or-next
+
+# Esc leaves back to the Review page.
+key Escape
+wait-for visible StartButton
+shot 07-back-on-review-page

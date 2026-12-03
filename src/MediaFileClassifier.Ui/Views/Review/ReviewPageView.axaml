@@ -37,8 +37,8 @@
                   SelectedItem="{Binding SelectedOrder}"
                   AutomationProperties.Name="{l:Loc Review_Order}" />
       </StackPanel>
-      <!-- Grid | Single and Start reviewing wait for the review modes (E08-S02, E08-S04). -->
-      <Button x:Name="StartButton" Content="{l:Loc Review_Start}" IsEnabled="False" AutomationProperties.Name="{l:Loc Review_Start}" />
+      <!-- Start reviewing opens Single review (E08-S02); the Grid mode comes with E08-S04. -->
+      <Button x:Name="StartButton" Classes="accent" Content="{l:Loc Review_Start}" Command="{Binding StartReviewingCommand}" AutomationProperties.Name="{l:Loc Review_Start}" />
     </WrapPanel>
 
     <Panel Grid.Row="2">

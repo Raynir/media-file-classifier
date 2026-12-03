@@ -100,6 +100,7 @@ public static class UiModule
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
             .Register<TrashReportViewModel, TrashReportView>()
             .Register<RunComparisonViewModel, RunComparisonView>()
+            .Register<SingleReviewViewModel, SingleReviewView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
             .Register<ToolbarViewModel, ToolbarView>()
@@ -310,6 +311,8 @@ public static class UiModule
         services.AddSingleton<DuplicatesViewModel>();
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.AddSingleton<ReviewPageViewModel>();
+        services.AddSingleton<SingleReviewViewModel>();
+        services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<SingleReviewViewModel>));
         services.AddSingleton<BrowserPages>();
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 

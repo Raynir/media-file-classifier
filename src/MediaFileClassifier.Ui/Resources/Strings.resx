@@ -4323,4 +4323,142 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Setting_ConfidenceThreshold_Help" xml:space="preserve">
     <value>AI values the analyzer is less sure of than this are highlighted in the editor as low confidence. Providers that don't report confidence show no indicator.</value>
   </data>
+  <data name="Single_Progress" xml:space="preserve">
+    <value>{0} of {1} reviewed</value>
+  </data>
+  <data name="Single_Position" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Single_Accept" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="Single_Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Single_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Single_Reanalyze" xml:space="preserve">
+    <value>Re-analyze</value>
+  </data>
+  <data name="Single_Reject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="Single_Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Single_Grid" xml:space="preserve">
+    <value>Grid</value>
+  </data>
+  <data name="Single_Leave" xml:space="preserve">
+    <value>Leave review</value>
+  </data>
+  <data name="Single_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Single_Accept_Name" xml:space="preserve">
+    <value>Accept, A</value>
+  </data>
+  <data name="Single_Edit_Name" xml:space="preserve">
+    <value>Edit, E</value>
+  </data>
+  <data name="Single_Skip_Name" xml:space="preserve">
+    <value>Skip, S</value>
+  </data>
+  <data name="Single_Reanalyze_Name" xml:space="preserve">
+    <value>Re-analyze, R</value>
+  </data>
+  <data name="Single_Reject_Name" xml:space="preserve">
+    <value>Reject, X</value>
+  </data>
+  <data name="Single_ReanalyzeSoon" xml:space="preserve">
+    <value>Re-analyze from review comes with a later update.</value>
+  </data>
+  <data name="Single_UndoSoon" xml:space="preserve">
+    <value>Undo comes with a later update.</value>
+  </data>
+  <data name="Single_EditingDisabled" xml:space="preserve">
+    <value>Finish editing first: Save or Cancel.</value>
+  </data>
+  <data name="Single_Accepted" xml:space="preserve">
+    <value>Accepted "{0}"</value>
+  </data>
+  <data name="Single_Edited" xml:space="preserve">
+    <value>Edited "{0}"</value>
+  </data>
+  <data name="Single_Rejected" xml:space="preserve">
+    <value>Rejected "{0}"</value>
+  </data>
+  <data name="Single_Skipped" xml:space="preserve">
+    <value>Skipped "{0}"</value>
+  </data>
+  <data name="Single_ReviewedLine" xml:space="preserve">
+    <value>Reviewed · {0} · {1}</value>
+  </data>
+  <data name="Single_Outcome_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Single_Outcome_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Single_Outcome_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="Single_AiRejected" xml:space="preserve">
+    <value>AI results rejected</value>
+  </data>
+  <data name="Single_EndTitle" xml:space="preserve">
+    <value>That's the end of the queue</value>
+  </data>
+  <data name="Single_EndCounts" xml:space="preserve">
+    <value>{0} reviewed in this session · {1} skipped are still waiting</value>
+  </data>
+  <data name="Single_ReviewSkipped" xml:space="preserve">
+    <value>Review skipped items ({0})</value>
+  </data>
+  <data name="Single_BackToPending" xml:space="preserve">
+    <value>Back to Pending review</value>
+  </data>
+  <data name="Single_AllCaughtUp" xml:space="preserve">
+    <value>All caught up</value>
+  </data>
+  <data name="Single_LoadFailed" xml:space="preserve">
+    <value>Couldn't load this item.</value>
+  </data>
+  <data name="Single_SaveFailed" xml:space="preserve">
+    <value>The review action failed. Nothing was changed.</value>
+  </data>
+  <data name="Single_ItemName" xml:space="preserve">
+    <value>Item {0} of {1}</value>
+  </data>
+  <data name="Single_ToggleZoom" xml:space="preserve">
+    <value>Fit or 1:1</value>
+  </data>
+  <data name="Single_Offline" xml:space="preserve">
+    <value>The file isn't available right now. Accept still works; Re-analyze doesn't.</value>
+  </data>
+  <data name="Command_Single_Accept" xml:space="preserve">
+    <value>Accept AI results</value>
+  </data>
+  <data name="Command_Single_Edit" xml:space="preserve">
+    <value>Edit review item</value>
+  </data>
+  <data name="Command_Single_Skip" xml:space="preserve">
+    <value>Skip review item</value>
+  </data>
+  <data name="Command_Single_Reject" xml:space="preserve">
+    <value>Reject AI results</value>
+  </data>
+  <data name="Command_Single_Previous" xml:space="preserve">
+    <value>Previous review item</value>
+  </data>
+  <data name="Command_Single_Grid" xml:space="preserve">
+    <value>Back to the review page</value>
+  </data>
+  <data name="Command_Single_ToggleZoom" xml:space="preserve">
+    <value>Fit or 1:1 (review)</value>
+  </data>
+  <data name="Command_Single_Play" xml:space="preserve">
+    <value>Play or pause (review)</value>
+  </data>
 </root>

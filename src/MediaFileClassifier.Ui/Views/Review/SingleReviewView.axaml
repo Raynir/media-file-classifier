@@ -1,0 +1,220 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Review"
+             xmlns:vd="using:MediaFileClassifier.Ui.Views.Details"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
+             x:Class="MediaFileClassifier.Ui.Views.Review.SingleReviewView"
+             x:DataType="vm:SingleReviewViewModel"
+             Focusable="True"
+             sc:Shortcuts.Scope="review">
+  <!--
+    Single-item review (E08-S02, D627 to D629, designs/E08-S02-single-item-review.md): a top bar with the scope title,
+    progress, position and Grid / leave, the large preview on the left, the AI result pane on the right (read-only, E
+    swaps in the editor) and the action bar at the bottom. It fills the window; the shell hides its side panels.
+  -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.Hint">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.Reject">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <!-- Top bar -->
+    <Border DockPanel.Dock="Top" Classes="Panel" BorderThickness="0,0,0,1" Padding="{DynamicResource Padding.Header}">
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="PreviousButton"
+                  Classes="Icon"
+                  Content="‹"
+                  Command="{Binding PreviousCommand}"
+                  ToolTip.Tip="{l:Loc Single_Previous}"
+                  AutomationProperties.Name="{l:Loc Single_Previous}" />
+          <TextBlock x:Name="PositionLabel"
+                     Text="{Binding PositionText}"
+                     VerticalAlignment="Center"
+                     AutomationProperties.Name="{Binding ItemAccessibleName}" />
+          <Button x:Name="NextButton"
+                  Classes="Icon"
+                  Content="›"
+                  Command="{Binding SkipCommand}"
+                  ToolTip.Tip="{l:Loc Single_Skip}"
+                  AutomationProperties.Name="{l:Loc Single_Skip}" />
+          <Button x:Name="GridButton" Content="{l:Loc Single_Grid}" Command="{Binding LeaveCommand}" AutomationProperties.Name="{l:Loc Single_Grid}" />
+          <Button x:Name="CloseButton"
+                  Classes="Icon"
+                  Command="{Binding LeaveCommand}"
+                  ToolTip.Tip="{l:Loc Single_Leave}"
+                  AutomationProperties.Name="{l:Loc Single_Leave}">
+            <PathIcon Data="{StaticResource Icon.Close}" />
+          </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" VerticalAlignment="Center">
+          <TextBlock Classes="Title" Text="{Binding Title}" VerticalAlignment="Center" />
+          <ProgressBar x:Name="ProgressBar"
+                       Width="160"
+                       Minimum="0"
+                       Maximum="100"
+                       Value="{Binding ProgressPercent}"
+                       VerticalAlignment="Center"
+                       AutomationProperties.Name="{Binding ProgressText}" />
+          <TextBlock x:Name="ProgressLabel" Classes="Secondary" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Action bar -->
+    <Border DockPanel.Dock="Bottom" x:Name="ActionBar" Classes="Panel" BorderThickness="0,1,0,0" Padding="{DynamicResource Padding.Header}">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top"
+                   x:Name="ActionError"
+                   Classes="Secondary"
+                   Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                   Text="{Binding ActionError}"
+                   IsVisible="{Binding ActionError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
+          <TextBlock x:Name="UndoText"
+                     Classes="Secondary"
+                     Text="{Binding UndoText}"
+                     IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     VerticalAlignment="Center" />
+          <!-- Undo comes with MFC-148 part B. -->
+          <Button x:Name="UndoButton"
+                  Content="{l:Loc Single_Undo}"
+                  IsEnabled="False"
+                  IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  ToolTip.Tip="{l:Loc Single_UndoSoon}"
+                  AutomationProperties.Name="{l:Loc Single_Undo}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="AcceptButton" Classes="accent" Command="{Binding AcceptCommand}" AutomationProperties.Name="{l:Loc Single_Accept_Name}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Text="✓" />
+              <TextBlock Text="{l:Loc Single_Accept}" />
+              <TextBlock Classes="Hint" Text="A" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="EditButton" Command="{Binding EditCommand}" AutomationProperties.Name="{l:Loc Single_Edit_Name}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Text="✎" />
+              <TextBlock Text="{l:Loc Single_Edit}" />
+              <TextBlock Classes="Hint" Text="E" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="SkipButton" Command="{Binding SkipCommand}" AutomationProperties.Name="{l:Loc Single_Skip_Name}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Text="→" />
+              <TextBlock Text="{l:Loc Single_Skip}" />
+              <TextBlock Classes="Hint" Text="S" />
+            </StackPanel>
+          </Button>
+          <!-- Re-analyze comes with MFC-148 part B. -->
+          <Button x:Name="ReanalyzeButton" IsEnabled="False" ToolTip.Tip="{l:Loc Single_ReanalyzeSoon}" AutomationProperties.Name="{l:Loc Single_Reanalyze_Name}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Text="↻" />
+              <TextBlock Text="{l:Loc Single_Reanalyze}" />
+              <TextBlock Classes="Hint" Text="R" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="RejectButton" Classes="Reject" Command="{Binding RejectCommand}" AutomationProperties.Name="{l:Loc Single_Reject_Name}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Text="⊘" />
+              <TextBlock Text="{l:Loc Single_Reject}" />
+              <TextBlock Classes="Hint" Text="X" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Content -->
+    <Panel>
+      <DockPanel x:Name="ItemArea" IsVisible="{Binding HasItem}" Margin="{DynamicResource Padding.Panel}">
+        <Border x:Name="PreviewPane"
+                DockPanel.Dock="Left"
+                Background="{DynamicResource Brush.Surface.Tile}"
+                CornerRadius="{DynamicResource Radius.Control}"
+                Margin="0,0,16,0"
+                ClipToBounds="True">
+          <Panel>
+            <TextBlock x:Name="PreviewPlaceholder"
+                       Classes="Tertiary"
+                       Text="{Binding Heading}"
+                       IsVisible="{Binding !IsPreviewLoading}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <vd:ZoomImage x:Name="Preview"
+                          Source="{Binding PreviewBitmap}"
+                          Orientation="{Binding PreviewOrientation}"
+                          ImageSize="{Binding PreviewImageSize}"
+                          RenderOptions.BitmapInterpolationMode="HighQuality"
+                          AutomationProperties.Name="{l:Loc Details_Preview}" />
+            <vd:VideoPlayerView DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
+            <ProgressBar x:Name="PreviewSpinner"
+                         IsIndeterminate="True"
+                         IsVisible="{Binding IsPreviewLoading}"
+                         VerticalAlignment="Bottom" />
+          </Panel>
+        </Border>
+        <ScrollViewer>
+          <StackPanel Spacing="{DynamicResource Space.S}">
+            <TextBlock x:Name="Heading" Classes="Title" Text="{Binding Heading}" TextWrapping="Wrap" />
+            <TextBlock x:Name="Subheading" Classes="Secondary" Text="{Binding Subheading}" TextWrapping="Wrap" />
+            <TextBlock x:Name="ReviewedLine"
+                       Classes="Secondary"
+                       Text="{Binding ReviewedLine}"
+                       IsVisible="{Binding ReviewedLine, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock x:Name="AiRejectedLine"
+                       Classes="Tertiary"
+                       FontStyle="Italic"
+                       Text="{l:Loc Single_AiRejected}"
+                       IsVisible="{Binding IsAiRejected}" />
+            <TextBlock x:Name="OfflineLine" Classes="Tertiary" Text="{l:Loc Single_Offline}" TextWrapping="Wrap" IsVisible="{Binding IsOffline}" />
+            <vd:MetadataEditorView x:Name="EditorView" DataContext="{Binding Editor}" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+
+      <TextBlock x:Name="LoadingState"
+                 Classes="Secondary"
+                 Text="{l:Loc Compare_Loading}"
+                 IsVisible="{Binding IsLoading}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center" />
+      <TextBlock x:Name="LoadFailedState"
+                 Classes="Secondary"
+                 Text="{l:Loc Single_LoadFailed}"
+                 IsVisible="{Binding LoadFailed}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center" />
+
+      <!-- End of the queue (D629). -->
+      <StackPanel x:Name="EndState"
+                  IsVisible="{Binding IsEnded}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="{DynamicResource Space.S}">
+        <TextBlock Text="✓" FontSize="32" HorizontalAlignment="Center" />
+        <TextBlock x:Name="EndTitle" Classes="Title" Text="{l:Loc Single_EndTitle}" HorizontalAlignment="Center" IsVisible="{Binding !IsAllCaughtUp}" />
+        <TextBlock x:Name="AllCaughtUp" Classes="Title" Text="{l:Loc Single_AllCaughtUp}" HorizontalAlignment="Center" IsVisible="{Binding IsAllCaughtUp}" />
+        <TextBlock x:Name="EndCounts" Classes="Secondary" Text="{Binding EndCounts}" HorizontalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Center">
+          <Button x:Name="ReviewSkippedButton"
+                  Classes="accent"
+                  Content="{Binding ReviewSkippedText}"
+                  Command="{Binding ReviewSkippedCommand}"
+                  IsVisible="{Binding CanReviewSkipped}" />
+          <Button x:Name="BackButton" Content="{l:Loc Single_BackToPending}" Command="{Binding LeaveCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

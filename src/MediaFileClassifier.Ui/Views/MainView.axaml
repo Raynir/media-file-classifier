@@ -77,9 +77,14 @@
               Width="{DynamicResource Size.Navigation.Collapsed}"
               IsVisible="{Binding Layout.Navigation.KeepsRailColumn}" />
       <Panel x:Name="NavigationHost"
-             IsVisible="{Binding Layout.Navigation.IsShown}"
              Classes.Collapsed="{Binding Layout.Navigation.IsRail}"
              Classes.Drawer="{Binding Layout.Navigation.IsDrawer}">
+        <Panel.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="Layout.Navigation.IsShown" />
+            <Binding Path="Regions.IsChromeVisible" />
+          </MultiBinding>
+        </Panel.IsVisible>
         <Border x:Name="NavigationPanel" Classes="Panel" BorderThickness="0,0,1,0">
           <Border.ContextMenu>
             <ContextMenu Classes="Commands" ItemsSource="{Binding NavigationContextMenu}" />
@@ -130,7 +135,7 @@
               Classes="Panel"
               Height="{DynamicResource Size.Toolbar}"
               BorderThickness="0,0,0,1"
-              IsVisible="{Binding Regions.Toolbar, Converter={x:Static ObjectConverters.IsNotNull}}">
+              IsVisible="{Binding Regions.IsToolbarShown}">
         <ContentControl Content="{Binding Regions.Toolbar}" />
       </Border>
 
@@ -189,9 +194,14 @@
 
       <!-- Preview and details -->
       <Panel x:Name="DetailsHost"
-             IsVisible="{Binding Layout.Details.IsShown}"
              Classes.Collapsed="{Binding Layout.Details.IsRail}"
              Classes.Drawer="{Binding Layout.Details.IsDrawer}">
+        <Panel.IsVisible>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="Layout.Details.IsShown" />
+            <Binding Path="Regions.IsChromeVisible" />
+          </MultiBinding>
+        </Panel.IsVisible>
         <Border x:Name="DetailsPanel" Classes="Panel" BorderThickness="1,0,0,0">
           <Border.ContextMenu>
             <ContextMenu Classes="Commands" ItemsSource="{Binding DetailsContextMenu}" />

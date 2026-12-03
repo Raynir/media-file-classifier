@@ -117,7 +117,9 @@ public sealed class SuggestionQueueTests
 
         await Command(model, action).ExecuteAsync(null);
 
-        Assert.Equal((message, confirm), Assert.Single(items.Dialogs.Asked));
+        // The two-line messages come from Strings.resx, whose line ending follows the checkout.
+        var asked = Assert.Single(items.Dialogs.Asked);
+        Assert.Equal((message, confirm), (asked.Message.ReplaceLineEndings("\n"), asked.Confirm));
         var sent = Assert.Single(items.Bulk);
         Assert.Equal(action, sent.Action);
         Assert.Equal(action is SuggestionBulkAction.ApproveStaged or SuggestionBulkAction.DiscardStaged ? [staged] : items.Order, sent.ItemIds);

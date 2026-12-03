@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
@@ -7,6 +9,7 @@ using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.ViewModels.Review;
+using MediaFileClassifier.UseCases.Review.ReanalyzeItems;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -88,6 +91,81 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.False(review.IsEnded);
         Assert.False(review.IsActive);
         Assert.Null(review.Item);
+    }
+
+    [Fact]
+    public async Task Undo_AfterAccept_StepsBackToTheItem_AsItWasBefore()
+    {
+        var items = await CreateLibraryAsync(3);
+        var review = await OpenAsync();
+        await review.AcceptCommand.ExecuteAsync(null);
+        Assert.True(review.UndoCommand.CanExecute(null));
+
+        await review.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
+        Assert.Equal(0, review.SessionReviewed);
+        Assert.Equal(new ReviewProgress(0, 3), review.Progress);
+        Assert.Null(review.UndoText);
+        Assert.False(review.UndoCommand.CanExecute(null));
+        Assert.True(review.AcceptCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Undo_AfterSkip_StepsBackWithoutChangingAnything()
+    {
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
+        await review.SkipCommand.ExecuteAsync(null);
+
+        await review.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Null(review.UndoText);
+    }
+
+    [Fact]
+    public async Task Undo_OnTheEndScreen_StepsBackToTheLastItem()
+    {
+        var items = await CreateLibraryAsync(1);
+        var review = await OpenAsync();
+        await review.RejectCommand.ExecuteAsync(null);
+        Assert.True(review.IsEnded);
+
+        await review.UndoCommand.ExecuteAsync(null);
+
+        Assert.False(review.IsEnded);
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
+    }
+
+    [Fact]
+    public async Task Reanalyze_WhenQueued_LeavesTheItemAndMovesOn_LikeASkip()
+    {
+        var items = await CreateLibraryAsync(2);
+        var sender = new QueuingSender(app.Services.GetRequiredService<ISender>());
+        var review = new SingleReviewViewModel(sender, app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
+        await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
+
+        await review.ReanalyzeCommand.ExecuteAsync(null);
+
+        Assert.Equal([items[0].Id], sender.Reanalyzed);
+        Assert.Equal(items[1].Id, review.Item?.Id);
+        Assert.Contains("Re-analysing", review.UndoText, StringComparison.Ordinal);
+        Assert.Equal(0, review.SessionReviewed);
+    }
+
+    [Fact]
+    public async Task Reanalyze_WhenNothingCanBeQueued_ShowsAnErrorAndStaysOnTheItem()
+    {
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
+
+        await review.ReanalyzeCommand.ExecuteAsync(null);
+
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.NotNull(review.ActionError);
     }
 
     [Fact]
@@ -345,5 +423,22 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     {
         public Task<DecodedImage> DecodeAsync(MediaContent content, int? maxLongestEdge, CancellationToken cancellationToken) =>
             throw new FileNotFoundException("The file is not there.");
+    }
+
+    // Answers Re-analyze as the job system would, which the test app does not have.
+    private sealed class QueuingSender(ISender inner) : MediaFileClassifier.Testing.UseCases.ForwardingSender(inner)
+    {
+        public List<Id<MediaItem>> Reanalyzed { get; } = [];
+
+        public override async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            if (request is ReanalyzeItemsCommand command)
+            {
+                Reanalyzed.AddRange(command.ItemIds);
+                return (TResponse)(object)new ReanalyzeItemsResult(Id<ProcessingJob>.New(), [.. command.ItemIds]);
+            }
+
+            return await base.Send(request, cancellationToken);
+        }
     }
 }

@@ -85,12 +85,10 @@
                      Text="{Binding UndoText}"
                      IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}"
                      VerticalAlignment="Center" />
-          <!-- Undo comes with MFC-148 part B. -->
           <Button x:Name="UndoButton"
                   Content="{l:Loc Single_Undo}"
-                  IsEnabled="False"
+                  Command="{Binding UndoCommand}"
                   IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                  ToolTip.Tip="{l:Loc Single_UndoSoon}"
                   AutomationProperties.Name="{l:Loc Single_Undo}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
@@ -115,8 +113,7 @@
               <TextBlock Classes="Hint" Text="{l:Loc Single_Key_Skip}" />
             </StackPanel>
           </Button>
-          <!-- Re-analyze comes with MFC-148 part B. -->
-          <Button x:Name="ReanalyzeButton" IsEnabled="False" ToolTip.Tip="{l:Loc Single_ReanalyzeSoon}" AutomationProperties.Name="{l:Loc Single_Reanalyze_Name}">
+          <Button x:Name="ReanalyzeButton" Command="{Binding ReanalyzeCommand}" AutomationProperties.Name="{l:Loc Single_Reanalyze_Name}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="↻" />
               <TextBlock Text="{l:Loc Single_Reanalyze}" />

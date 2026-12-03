@@ -4389,11 +4389,14 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Single_Reject_Name" xml:space="preserve">
     <value>Reject, X</value>
   </data>
-  <data name="Single_ReanalyzeSoon" xml:space="preserve">
-    <value>Re-analyze from review comes with a later update.</value>
+  <data name="Single_Reanalyzing" xml:space="preserve">
+    <value>Re-analysing "{0}"</value>
   </data>
-  <data name="Single_UndoSoon" xml:space="preserve">
-    <value>Undo comes with a later update.</value>
+  <data name="Command_Single_Reanalyze" xml:space="preserve">
+    <value>Re-analyze</value>
+  </data>
+  <data name="Command_Single_Undo" xml:space="preserve">
+    <value>Undo review action</value>
   </data>
   <data name="Single_EditingDisabled" xml:space="preserve">
     <value>Finish editing first: Save or Cancel.</value>

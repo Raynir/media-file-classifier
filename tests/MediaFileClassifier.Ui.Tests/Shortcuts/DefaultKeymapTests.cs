@@ -32,6 +32,8 @@ public sealed class DefaultKeymapTests
         (SingleReviewCommands.Skip, ShortcutScopes.Review, PhysicalKey.ArrowRight, KeyModifiers.None),
         (SingleReviewCommands.Reject, ShortcutScopes.Review, PhysicalKey.X, KeyModifiers.None),
         (SingleReviewCommands.Previous, ShortcutScopes.Review, PhysicalKey.ArrowLeft, KeyModifiers.None),
+        (SingleReviewCommands.Reanalyze, ShortcutScopes.Review, PhysicalKey.R, KeyModifiers.None),
+        (SingleReviewCommands.Undo, ShortcutScopes.Review, PhysicalKey.Z, Ctrl),
         (SingleReviewCommands.Leave, ShortcutScopes.Review, PhysicalKey.Escape, KeyModifiers.None),
         (SingleReviewCommands.Grid, ShortcutScopes.Review, PhysicalKey.G, KeyModifiers.None),
         (SingleReviewCommands.Save, ShortcutScopes.Review, PhysicalKey.Enter, Ctrl),

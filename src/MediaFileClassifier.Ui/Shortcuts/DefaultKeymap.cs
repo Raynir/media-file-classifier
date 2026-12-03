@@ -61,6 +61,8 @@ public static class DefaultKeymap
         Bind(SingleReviewCommands.Skip, PhysicalKey.ArrowRight, scope: ShortcutScopes.Review),
         Bind(SingleReviewCommands.Reject, PhysicalKey.X, scope: ShortcutScopes.Review),
         Bind(SingleReviewCommands.Previous, PhysicalKey.ArrowLeft, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Reanalyze, PhysicalKey.R, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Undo, PhysicalKey.Z, KeyModifiers.Control, ShortcutScopes.Review),
         Bind(SingleReviewCommands.Leave, PhysicalKey.Escape, scope: ShortcutScopes.Review),
         Bind(SingleReviewCommands.Grid, PhysicalKey.G, scope: ShortcutScopes.Review),
         Bind(SingleReviewCommands.Save, PhysicalKey.Enter, KeyModifiers.Control, ShortcutScopes.Review),

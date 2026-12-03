@@ -36,6 +36,9 @@ wait 300ms
 key A
 wait 800ms
 shot 04-after-accept
+key Ctrl+Z
+wait 800ms
+shot 04b-after-undo
 key X
 wait 800ms
 shot 05-after-reject

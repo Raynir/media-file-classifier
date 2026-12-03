@@ -26,6 +26,12 @@ public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review) : I
     /// <summary>The Previous command ID.</summary>
     public const string Previous = "review.previous";
 
+    /// <summary>The Re-analyze command ID.</summary>
+    public const string Reanalyze = "review.reanalyze";
+
+    /// <summary>The Undo command ID (Ctrl+Z).</summary>
+    public const string Undo = "review.undo";
+
     /// <summary>The leave command ID (Esc).</summary>
     public const string Leave = "review.leave";
 
@@ -51,6 +57,8 @@ public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review) : I
         Add(registry, Skip, 30, "Command_Single_Skip", () => Model.SkipCommand.ExecuteAsync(null), () => Open is { } m && m.SkipCommand.CanExecute(null));
         Add(registry, Reject, 40, "Command_Single_Reject", () => Model.RejectCommand.ExecuteAsync(null), () => Open is { } m && m.RejectCommand.CanExecute(null));
         Add(registry, Previous, 50, "Command_Single_Previous", () => Model.PreviousCommand.ExecuteAsync(null), () => Open is { } m && m.PreviousCommand.CanExecute(null));
+        Add(registry, Reanalyze, 45, "Command_Single_Reanalyze", () => Model.ReanalyzeCommand.ExecuteAsync(null), () => Open is { } m && m.ReanalyzeCommand.CanExecute(null));
+        Add(registry, Undo, 48, "Command_Single_Undo", () => Model.UndoCommand.ExecuteAsync(null), () => Open is { } m && m.UndoCommand.CanExecute(null));
         Add(registry, Leave, 60, "Command_Single_Grid", () => Model.EscapeAsync(), () => Open is not null);
         Add(registry, Grid, 70, "Command_Single_Grid", () => Model.LeaveAsync(), () => Open is { IsEditing: false });
         Add(registry, Save, 80, "Command_SaveMetadata", () => Model.SaveEditAsync(), () => Open is { IsEditing: true });

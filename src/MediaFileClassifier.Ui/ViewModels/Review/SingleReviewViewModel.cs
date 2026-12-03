@@ -15,7 +15,10 @@ using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 using MediaFileClassifier.UseCases.Review.GetReviewProgress;
 using MediaFileClassifier.UseCases.Review.GetReviewQueuePage;
+using MediaFileClassifier.UseCases.Review.ReanalyzeItems;
 using MediaFileClassifier.UseCases.Review.ReviewItems;
+using MediaFileClassifier.UseCases.Review.SkipReviewItem;
+using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -45,8 +48,7 @@ public enum ReviewDecision
 
 /// <summary>
 /// Single-item review (E08-S02, D627 to D629): one item at a time from the review queue with a large preview, the AI
-/// result pane and the action bar. Accept, Edit, Skip and Reject are wired here; Re-analyze and Undo come with MFC-148
-/// part B.
+/// result pane and the action bar, with Accept, Edit, Skip, Re-analyze, Reject and Undo.
 /// </summary>
 public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
 {
@@ -206,6 +208,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// Gets the line for the last action, e.g. <c>Accepted "IMG_0411"</c>, or <see langword="null"/>.
     /// </summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
     public partial string? UndoText { get; private set; }
 
     /// <summary>
@@ -498,6 +501,11 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// </summary>
     internal bool CanGoBack => IsActive && !IsBusy && cursor > 0;
 
+    /// <summary>
+    /// Gets a value indicating whether Undo can run now: there is a last action to take back.
+    /// </summary>
+    internal bool CanUndo => IsActive && !IsBusy && !IsEditing && UndoText is not null;
+
     [RelayCommand(CanExecute = nameof(CanAct))]
     private Task AcceptAsync() => ReviewCurrentAsync(ReviewAction.Accept, ReviewDecision.Accepted, "Single_Accepted");
 
@@ -534,8 +542,109 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         }
 
         UndoText = localizer.Format("Single_Skipped", Heading);
+        try
+        {
+            await sender.Send(new SkipReviewItemCommand(entry.Position.ItemId));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogActionFailed(logger, ex);
+        }
+
         await AdvanceAsync();
     });
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private Task ReanalyzeAsync() => StepAsync(async () =>
+    {
+        if (Item is not { } item || cursor < 0 || cursor >= history.Count)
+        {
+            return;
+        }
+
+        var entry = history[cursor];
+        var current = generation;
+        ActionError = null;
+        try
+        {
+            var result = await sender.Send(new ReanalyzeItemsCommand([item.Id]));
+            if (result.JobId is null)
+            {
+                ActionError = localizer.Get("Single_SaveFailed");
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogActionFailed(logger, ex);
+            ActionError = localizer.Get("Single_SaveFailed");
+            return;
+        }
+
+        // The item leaves the queue now and comes back when the run is done, so it is walked on like a skipped one.
+        entry.Decision = ReviewDecision.Skipped;
+        UndoText = localizer.Format("Single_Reanalyzing", Heading);
+        if (current == generation)
+        {
+            await AdvanceAsync();
+        }
+    });
+
+    // Takes back the last review action (D615, D616) and steps back to its item, as it was before.
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private Task UndoAsync() => StepAsync(async () =>
+    {
+        UndoReviewActionResult result;
+        ActionError = null;
+        try
+        {
+            result = await sender.Send(new UndoReviewActionCommand());
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogActionFailed(logger, ex);
+            ActionError = localizer.Get("Single_SaveFailed");
+            return;
+        }
+
+        UndoText = null;
+        if (result.Action is null)
+        {
+            return;
+        }
+
+        var index = result.ItemIds.Count == 1 ? history.FindLastIndex(entry => entry.Position.ItemId == result.ItemIds[0]) : -1;
+        if (index < 0)
+        {
+            // The item is not in this walk (an action taken on the Review page): only the figures change.
+            await RefreshProgressAsync();
+            return;
+        }
+
+        var back = history[index];
+        if (back.Decision is ReviewDecision.Accepted or ReviewDecision.Edited or ReviewDecision.Rejected)
+        {
+            SessionReviewed = Math.Max(0, SessionReviewed - 1);
+            Progress = Progress is { } progress ? new ReviewProgress(Math.Max(0, progress.Reviewed - 1), progress.Pending + 1) : null;
+        }
+
+        back.Decision = ReviewDecision.None;
+        RefreshDetails(back.Position.ItemId);
+        cursor = index;
+        await ShowCurrentAsync();
+    });
+
+    private async Task RefreshProgressAsync()
+    {
+        try
+        {
+            Progress = await sender.Send(new GetReviewProgressQuery(scope));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoadFailed(logger, ex);
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private Task PreviousAsync() => StepAsync(async () =>
@@ -846,6 +955,8 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         EditCommand.NotifyCanExecuteChanged();
         SkipCommand.NotifyCanExecuteChanged();
         PreviousCommand.NotifyCanExecuteChanged();
+        ReanalyzeCommand.NotifyCanExecuteChanged();
+        UndoCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanAct));
         OnPropertyChanged(nameof(CanGoBack));
     }

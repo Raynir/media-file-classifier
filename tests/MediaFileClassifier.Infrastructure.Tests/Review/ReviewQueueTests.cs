@@ -129,6 +129,21 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StagingARun_AndReplacingItWithARunThatChangesNothing_RaiseChanged_SoTheNewSuggestionsCountFollows()
+    {
+        var item = await AddAsync(1, withRun: false);
+        await ApplyRunAsync(item.Id, "Dog", ["dog"]);
+        var raised = 0;
+        bed.Library.AnalyzerStates.Changed += (_, _) => raised++;
+
+        await ApplyRunAsync(item.Id, "Dog park", ["dog"], stage: true);
+        Assert.Equal(1, raised);
+
+        await ApplyRunAsync(item.Id, "Dog", ["dog"]);
+        Assert.Equal(2, raised);
+    }
+
+    [Fact]
     public async Task Summaries_FlagExactlyTheItemsInTheQueue_ForTheUnreviewedBadge()
     {
         var queued = await AddAsync(1, withRun: true);

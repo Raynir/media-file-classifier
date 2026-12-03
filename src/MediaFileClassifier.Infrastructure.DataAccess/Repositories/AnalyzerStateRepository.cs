@@ -111,10 +111,11 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         ArgumentNullException.ThrowIfNull(tags);
         CheckState(run, state);
 
-        var applied = await writer.ExecuteAsync(
+        var (applied, supersededStaged) = await writer.ExecuteAsync(
             async (db, token) =>
             {
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
+                var hadStaged = metadata.GetStagedRun(run.Analyzer) is not null;
                 var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
@@ -123,11 +124,12 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                     await ReturnToReviewAsync(db, run, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                 }
 
-                return application;
+                return (application, hadStaged);
             },
             cancellationToken).ConfigureAwait(false);
-        // A run that changes nothing effective leaves the item where it was in the review queue.
-        if (applied.EffectiveValuesChanged)
+        // A run that changes nothing effective leaves the item where it was in the review queue, but one that replaced
+        // a staged run takes it out of the New suggestions queue (DNEW-B4).
+        if (applied.EffectiveValuesChanged || supersededStaged)
         {
             RaiseChanged();
         }
@@ -149,7 +151,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
     }
 
     /// <inheritdoc />
-    public Task<RunApplication> StageRunAsync(
+    public async Task<RunApplication> StageRunAsync(
         AnalysisRun run,
         IReadOnlyCollection<AiFieldValue> values,
         IReadOnlyCollection<TagAssignment> tags,
@@ -161,7 +163,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         ArgumentNullException.ThrowIfNull(tags);
         CheckState(run, state);
 
-        return writer.ExecuteAsync(
+        var staged = await writer.ExecuteAsync(
             async (db, token) =>
             {
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
@@ -170,7 +172,11 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
                 return application;
             },
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+
+        // The item joins the New suggestions queue, or stays in it with the newer staged run.
+        RaiseChanged();
+        return staged;
     }
 
     private static void CheckState(AnalysisRun run, AnalyzerState state)

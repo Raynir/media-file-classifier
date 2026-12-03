@@ -12,8 +12,9 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 public interface IAnalyzerStateRepository
 {
     /// <summary>
-    /// Raised after a run was applied (<see cref="ApplyRunAsync"/>): the item's AI results, and with them its place in
-    /// the review queue, may have changed (E08-S01-T04). It's raised on the writing thread. The default does nothing.
+    /// Raised after a run was applied (<see cref="ApplyRunAsync"/>) or staged (<see cref="StageRunAsync"/>): the item's AI
+    /// results, and with them its place in the review queue or the New suggestions queue, may have changed (E08-S01-T04,
+    /// E08-S06-T04). It's raised on the writing thread. The default does nothing.
     /// </summary>
     event EventHandler? Changed
     {

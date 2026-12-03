@@ -24,6 +24,9 @@ using MediaFileClassifier.UseCases.Analysis.UpdateAnalysisProfile;
 using MediaFileClassifier.UseCases.Import.RetryFailedItems;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Review.ReanalyzeItems;
+using MediaFileClassifier.UseCases.Review.ReviewItems;
+using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -691,6 +694,65 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         Assert.Equal(before.GetActiveRun(AnalyzerKeys.Describer)!.Id, after.GetActiveRun(AnalyzerKeys.Describer)!.Id);
         Assert.Equal(before.GetEffectiveValues(), after.GetEffectiveValues());
         Assert.Equal(before.GetEffectiveTags(), after.GetEffectiveTags());
+    }
+
+    [Fact]
+    public async Task ReanalyzeFromReview_PutsAnAcceptedItemBackInTheQueue_WithTheNewRun_EvenWhenNothingChanged()
+    {
+        var items = await ImportAsync([new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider(recognize: _ => "text")], SampleMedia.JpegWithExif);
+        await AnalyzeAsync(items);
+        await bed!.Sender.Send(new ReviewItemsCommand([items[0].Id], ReviewAction.Accept), Token);
+        var before = await bed.Library.Metadata.GetAsync(items[0].Id, Token);
+        Assert.Equal(ReviewStatus.Reviewed, (await bed.Library.Items.GetAsync(items[0].Id, Token))!.ReviewStatus);
+
+        var result = await bed.Sender.Send(new ReanalyzeItemsCommand([items[0].Id]), Token);
+        await bed.WaitUntilIdleAsync();
+
+        var job = (await bed.Library.Jobs.GetJobAsync(result.JobId!.Value, Token))!;
+        var item = (await bed.Library.Items.GetAsync(items[0].Id, Token))!;
+        var after = await bed.Library.Metadata.GetAsync(items[0].Id, Token);
+        Assert.Equal((int)JobPriority.UserAction, job.Priority);
+        Assert.Equal([items[0].Id], result.ItemIds);
+        Assert.Equal(ReviewStatus.Unreviewed, item.ReviewStatus);
+        Assert.Null(item.ReviewOutcome);
+        Assert.NotEqual(before.GetActiveRun(AnalyzerKeys.Describer)!.Id, after.GetActiveRun(AnalyzerKeys.Describer)!.Id);
+    }
+
+    [Fact]
+    public async Task UndoReanalyzeFromReview_BeforeItRuns_CancelsTheJob_AndTheItemStaysAsItWas()
+    {
+        var items = await ImportAsync([new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider(recognize: _ => "text")], SampleMedia.JpegWithExif);
+        await AnalyzeAsync(items);
+        await bed!.Sender.Send(new ReviewItemsCommand([items[0].Id], ReviewAction.Accept), Token);
+        var before = await bed.Library.Metadata.GetAsync(items[0].Id, Token);
+        var scheduler = bed.Jobs.Current!;
+        scheduler.Pause();
+
+        var queued = await bed.Sender.Send(new ReanalyzeItemsCommand([items[0].Id]), Token);
+        var undone = await bed.Sender.Send(new UndoReviewActionCommand(), Token);
+        scheduler.Resume();
+        await bed.WaitUntilIdleAsync();
+
+        Assert.Equal(ReviewUndoAction.Reanalyze, undone.Action);
+        Assert.Equal(ProcessingJobState.Cancelled, (await bed.Library.Jobs.GetJobAsync(queued.JobId!.Value, Token))!.State);
+        var item = (await bed.Library.Items.GetAsync(items[0].Id, Token))!;
+        Assert.Equal((ReviewStatus.Reviewed, ReviewOutcome.Accepted), (item.ReviewStatus, item.ReviewOutcome));
+        Assert.Equal(before.GetActiveRun(AnalyzerKeys.Describer)!.Id, (await bed.Library.Metadata.GetAsync(items[0].Id, Token)).GetActiveRun(AnalyzerKeys.Describer)!.Id);
+    }
+
+    [Fact]
+    public async Task PlainReanalysis_WithTheSameResults_LeavesAnAcceptedItemReviewed()
+    {
+        var items = await ImportAsync([new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider(recognize: _ => "text")], SampleMedia.JpegWithExif);
+        await AnalyzeAsync(items);
+        await bed!.Sender.Send(new ReviewItemsCommand([items[0].Id], ReviewAction.Accept), Token);
+
+        await bed.Sender.Send(new AnalyzeItemsCommand([items[0].Id]), Token);
+        await bed.WaitUntilIdleAsync();
+
+        var item = (await bed.Library.Items.GetAsync(items[0].Id, Token))!;
+        Assert.Equal(ReviewStatus.Reviewed, item.ReviewStatus);
+        Assert.Equal(ReviewOutcome.Accepted, item.ReviewOutcome);
     }
 
     [Fact]

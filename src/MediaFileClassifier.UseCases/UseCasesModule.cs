@@ -55,6 +55,7 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.ConfidenceThreshold);
         services.TryAddSingleton<LibraryItemsSource>();
         services.TryAddSingleton<Metadata.UndoBulkEdit.BulkUndoStore>();
+        services.TryAddSingleton<Review.UndoReviewAction.ReviewUndoStack>();
         services.TryAddSingleton<Activity.ActivityChanges>();
         services.TryAddSingleton<Activity.ActivityJobRecorder>();
         services.TryAddSingleton<Duplicates.Visual.VisualDuplicateDetector>();

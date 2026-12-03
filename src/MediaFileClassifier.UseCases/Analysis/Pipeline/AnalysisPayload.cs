@@ -10,20 +10,24 @@ namespace MediaFileClassifier.UseCases.Analysis.Pipeline;
 /// </summary>
 /// <param name="Analyzers">Analyzer keys, e.g. only <c>ocr</c> to retry OCR, or <c>null</c> for every analyzer.</param>
 /// <param name="Staged">Whether the describer and OCR results are stored as staged runs instead of applied.</param>
+/// <param name="ReturnToReview">Whether the item goes back to the review queue once analysed (Re-analyze from review,
+/// E08-S03-T03), also when the results didn't change.</param>
 public sealed record AnalysisPayload(
     [property: JsonPropertyName("analyzers")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Analyzers,
-    [property: JsonPropertyName("staged")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Staged = false)
+    [property: JsonPropertyName("staged")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Staged = false,
+    [property: JsonPropertyName("review")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ReturnToReview = false)
 {
     /// <summary>
     /// Writes a payload, or none for every analyzer with the results applied.
     /// </summary>
     /// <param name="analyzers">Analyzer keys, or <c>null</c> for every analyzer.</param>
     /// <param name="staged">Whether the results are staged for review.</param>
+    /// <param name="returnToReview">Whether the item goes back to the review queue once analysed.</param>
     /// <returns>The JSON, or <c>null</c>.</returns>
-    public static string? Serialize(IReadOnlyCollection<string>? analyzers, bool staged = false) =>
-        analyzers is null && !staged
+    public static string? Serialize(IReadOnlyCollection<string>? analyzers, bool staged = false, bool returnToReview = false) =>
+        analyzers is null && !staged && !returnToReview
             ? null
-            : JsonSerializer.Serialize(new AnalysisPayload(analyzers is null ? null : [.. analyzers.Distinct(StringComparer.Ordinal)], staged));
+            : JsonSerializer.Serialize(new AnalysisPayload(analyzers is null ? null : [.. analyzers.Distinct(StringComparer.Ordinal)], staged, returnToReview));
 
     /// <summary>
     /// Reads the analyzer keys from a payload.
@@ -40,6 +44,14 @@ public sealed record AnalysisPayload(
     /// <returns>Whether the results are staged.</returns>
     /// <exception cref="JsonException">The payload isn't an analysis payload.</exception>
     public static bool ReadStaged(string? payload) => Read(payload)?.Staged ?? false;
+
+    /// <summary>
+    /// Reads whether a payload sends the item back to the review queue once analysed.
+    /// </summary>
+    /// <param name="payload">The work item's payload.</param>
+    /// <returns>Whether the item returns to review.</returns>
+    /// <exception cref="JsonException">The payload isn't an analysis payload.</exception>
+    public static bool ReadReturnToReview(string? payload) => Read(payload)?.ReturnToReview ?? false;
 
     private static AnalysisPayload? Read(string? payload) =>
         string.IsNullOrWhiteSpace(payload) ? null : JsonSerializer.Deserialize<AnalysisPayload>(payload);

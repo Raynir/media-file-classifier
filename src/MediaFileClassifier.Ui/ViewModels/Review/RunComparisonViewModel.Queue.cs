@@ -113,6 +113,14 @@ public sealed partial class RunComparisonViewModel
         return Loading = ReloadQueueAsync(null);
     }
 
+    /// <summary>
+    /// Reads the queue again, e.g. when a job added items, and stays on the item shown. Nothing happens while a bulk
+    /// action runs (it reloads when done) or while choices on the item aren't applied, so none are lost.
+    /// </summary>
+    /// <returns>A task that completes when the queue is read.</returns>
+    public Task RefreshQueueAsync() =>
+        !IsQueue || disposed || IsBulkRunning || HasPendingChoices ? Task.CompletedTask : Loading = ReloadQueueAsync(ItemId);
+
     // Reads the queue again and shows the item asked for, or the one at the same place when it left the queue.
     private async Task ReloadQueueAsync(Id<MediaItem>? show)
     {
@@ -241,7 +249,7 @@ public sealed partial class RunComparisonViewModel
     private async Task RunBulkAsync(SuggestionBulkAction action, IReadOnlyList<Id<MediaItem>> items)
     {
         var ids = items.ToList();
-        if (ids.Count == 0 || IsBulkRunning || !await ConfirmLeaveAsync())
+        if (ids.Count == 0 || IsBulkRunning)
         {
             return;
         }
@@ -254,7 +262,8 @@ public sealed partial class RunComparisonViewModel
             SuggestionBulkAction.ApproveStaged => (localizer.Format("Compare_ApproveAllStaged_Confirm", count), localizer.Format("Compare_ApproveAllStaged_Button", count)),
             _ => (localizer.Format("Compare_DiscardAllStaged_Confirm", count), localizer.Format("Compare_DiscardAllStaged_Button", count)),
         };
-        if (dialogs is not null && !await dialogs.ConfirmAsync(message, confirm, localizer.Get("Compare_Cancel")))
+        // The action is confirmed first, so Cancel leaves the choices on the item as they are.
+        if ((dialogs is not null && !await dialogs.ConfirmAsync(message, confirm, localizer.Get("Compare_Cancel"))) || !await ConfirmLeaveAsync())
         {
             return;
         }

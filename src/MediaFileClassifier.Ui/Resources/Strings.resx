@@ -4279,6 +4279,18 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Compare_BulkStopped" xml:space="preserve">
     <value>Stopped. The items done so far keep their changes.</value>
   </data>
+  <data name="Compare_BulkLeave_Confirm" xml:space="preserve">
+    <value>A bulk action is running. Stop it and leave? The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkLeave_Button" xml:space="preserve">
+    <value>Stop and leave</value>
+  </data>
+  <data name="Compare_BulkLeave_Stay" xml:space="preserve">
+    <value>Stay</value>
+  </data>
+  <data name="Compare_BulkStoppedOnLeave" xml:space="preserve">
+    <value>The bulk action on new suggestions stopped. The items done so far keep their changes.</value>
+  </data>
   <data name="Compare_BulkFailed" xml:space="preserve">
     <value>Couldn't finish. The items done so far keep their changes.</value>
   </data>

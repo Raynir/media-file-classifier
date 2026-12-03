@@ -9,6 +9,7 @@ using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Review.CompareRuns;
 using MediaFileClassifier.UseCases.Review.GetSuggestionQueue;
@@ -182,6 +183,77 @@ public sealed class SuggestionQueueTests
     }
 
     [Fact]
+    public async Task LeavingDuringABulkAction_AsksToStopIt_StayKeepsItRunning_StopAndLeaveStopsIt()
+    {
+        var items = new Items { HoldBulk = true };
+        items.AddChanged("Beach", "Beach day");
+        var model = await items.OpenAsync();
+        var running = model.AcceptAllSuggestionsCommand.ExecuteAsync(null);
+        items.Dialogs.Asked.Clear();
+
+        items.Dialogs.Answer = false;
+        Assert.False(await model.ConfirmLeaveAsync());
+        Assert.True(model.IsBulkRunning);
+        Assert.Equal(("A bulk action is running. Stop it and leave? The items done so far keep their changes.", "Stop and leave"), Assert.Single(items.Dialogs.Asked));
+
+        items.Dialogs.Answer = true;
+        Assert.True(await model.ConfirmLeaveAsync());
+        await running;
+        Assert.False(model.IsBulkRunning);
+        Assert.Equal("Stopped. The items done so far keep their changes.", model.BulkMessage);
+    }
+
+    [Fact]
+    public async Task ClosingThePageDuringABulkAction_StopsIt_AndSaysSo()
+    {
+        var items = new Items { HoldBulk = true };
+        items.AddChanged("Beach", "Beach day");
+        var model = await items.OpenAsync();
+        var running = model.AcceptAllSuggestionsCommand.ExecuteAsync(null);
+
+        model.Dispose();
+        await running;
+
+        var notification = Assert.Single(items.Notifications.Raised);
+        Assert.Equal(("The bulk action on new suggestions stopped. The items done so far keep their changes.", NotificationSeverity.Warning), (notification.Message, notification.Severity));
+    }
+
+    [Fact]
+    public async Task BulkAction_WithChoicesNotApplied_IsConfirmedBeforeTheyAreAskedAbout()
+    {
+        var items = new Items();
+        items.AddChanged("Beach", "Beach day");
+        var asked = 0;
+        items.Guard.Ask = _ =>
+        {
+            asked++;
+            return Task.FromResult(UnsavedChangesChoice.Discard);
+        };
+        var model = await items.OpenAsync();
+        Assert.Single(model.ChangedRows).Choose(FieldResolution.AcceptNew);
+
+        items.Dialogs.Answer = false;
+        await model.AcceptAllSuggestionsCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, asked);
+        Assert.True(model.HasPendingChoices);
+        Assert.Empty(items.Bulk);
+    }
+
+    [Fact]
+    public async Task RefreshQueue_ReadsNewItems_AndStaysOnTheItemShown()
+    {
+        var items = new Items();
+        var first = items.AddChanged("Beach", "Beach day");
+        var model = await items.OpenAsync();
+        items.AddChanged("Dog", "Dog park");
+
+        await model.RefreshQueueAsync();
+
+        Assert.Equal((2, first), (model.QueueCount, model.ItemId));
+    }
+
+    [Fact]
     public async Task BrowserPages_ShowNewSuggestions_OpensTheQueueInTheBrowsersPlace_AndClosingBringsTheBrowserBack()
     {
         await using var app = TestServices.Build(fullStack: true);
@@ -230,6 +302,8 @@ public sealed class SuggestionQueueTests
 
         public FakeDialogs Dialogs { get; } = new();
 
+        public FakeNotifications Notifications { get; } = new();
+
         public UnsavedChangesGuard Guard { get; } = new(TestLocalizer.EnUs());
 
         public bool HoldBulk { get; init; }
@@ -240,7 +314,7 @@ public sealed class SuggestionQueueTests
 
         public async Task<RunComparisonViewModel> OpenAsync(Action? close = null)
         {
-            var comparison = new RunComparisonViewModel(this, TestLocalizer.EnUs(), guard: Guard, dialogs: Dialogs);
+            var comparison = new RunComparisonViewModel(this, TestLocalizer.EnUs(), guard: Guard, dialogs: Dialogs, notifications: Notifications);
             await comparison.OpenQueueAsync(close ?? (() => { }));
             return comparison;
         }
@@ -337,6 +411,13 @@ public sealed class SuggestionQueueTests
 
             return new EditMetadataResult([.. command.ItemIds]);
         }
+    }
+
+    private sealed class FakeNotifications : INotificationService
+    {
+        public List<Notification> Raised { get; } = [];
+
+        public void Notify(Notification notification) => Raised.Add(notification);
     }
 
     private sealed class FakeDialogs : IAnalysisDialogs

@@ -46,6 +46,12 @@ public sealed class BrowserPages(
     public bool IsRunComparisonShown => regions.Browser is RunComparisonViewModel;
 
     /// <summary>
+    /// Raised when the re-analysis comparison or the New suggestions queue closed, so the navigation panel can show
+    /// what is in the main content area again.
+    /// </summary>
+    public event EventHandler? RunComparisonClosed;
+
+    /// <summary>
     /// Shows the Review page in place of the media browser, and loads it (E08-S01-T04).
     /// </summary>
     public void ShowReview()
@@ -151,8 +157,15 @@ public sealed class BrowserPages(
     /// </summary>
     public void ShowNewSuggestions()
     {
-        if (runComparison is null || regions.Browser is RunComparisonViewModel { IsQueue: true })
+        if (runComparison is null)
         {
+            return;
+        }
+
+        // Open already, e.g. from a finished job's toast: read the queue again for the new items.
+        if (regions.Browser is RunComparisonViewModel { IsQueue: true } open)
+        {
+            _ = open.RefreshQueueAsync();
             return;
         }
 
@@ -179,11 +192,27 @@ public sealed class BrowserPages(
         (regions.Browser as ThumbnailGridViewModel)?.RequestFocus();
     }
 
-    // A comparison with choices not applied asks Save / Discard / Stay first (D407); the page that replaces it comes
-    // once the user chose to go on. Stay keeps the comparison.
-    private bool LeaveRunComparison(Action then)
+    /// <summary>
+    /// Closes the comparison or the queue when a library change takes its place, without asking: the library it
+    /// belongs to has been left already (its choices were asked about then). A running bulk action stops.
+    /// </summary>
+    public void CloseForLibraryChange()
     {
-        if (regions.Browser is not RunComparisonViewModel { HasPendingChoices: true } page)
+        CloseRunComparison();
+        ShowBrowser();
+    }
+
+    /// <summary>
+    /// Leaves the comparison before something else takes its place. A comparison with choices not applied asks Save /
+    /// Discard / Stay first (D407), and a running bulk action asks whether to stop it; what replaces it comes once the
+    /// user chose to go on. Stay keeps the comparison.
+    /// </summary>
+    /// <param name="then">What runs once the comparison is left after asking.</param>
+    /// <returns><see langword="true"/> if nothing had to be asked, so the caller can go on now.</returns>
+    public bool LeaveRunComparison(Action then)
+    {
+        ArgumentNullException.ThrowIfNull(then);
+        if (regions.Browser is not RunComparisonViewModel page || !(page.HasPendingChoices || page.IsBulkRunning))
         {
             CloseRunComparison();
             return true;
@@ -212,5 +241,13 @@ public sealed class BrowserPages(
         regions.Browser = beforeComparison ?? grid();
         beforeComparison = null;
         page.Dispose();
+
+        // The comparison may have changed what the Review page lists.
+        if (IsReviewShown)
+        {
+            _ = review.ActivateAsync();
+        }
+
+        RunComparisonClosed?.Invoke(this, EventArgs.Empty);
     }
 }

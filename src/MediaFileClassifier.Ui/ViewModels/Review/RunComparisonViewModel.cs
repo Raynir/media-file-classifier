@@ -12,6 +12,7 @@ using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Review.CompareRuns;
 using MediatR;
@@ -34,6 +35,7 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     private readonly ILogger logger;
     private readonly UnsavedChangesGuard? guard;
     private readonly IAnalysisDialogs? dialogs;
+    private readonly INotificationService? notifications;
     private readonly HashSet<TagName> settledTags = [];
     private IDisposable? guardRegistration;
     private string fileName = string.Empty;
@@ -52,16 +54,19 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     /// <param name="guard">Asks Save / Discard / Stay when the comparison closes with unapplied choices (D407), or
     /// <see langword="null"/> to close without asking.</param>
     /// <param name="dialogs">Confirms the queue's bulk actions, or <see langword="null"/> to run them without asking.</param>
+    /// <param name="notifications">Tells that a bulk action stopped because the page closed, or <see langword="null"/>.</param>
     public RunComparisonViewModel(
         ISender sender,
         Localizer localizer,
         ThumbnailLoader? thumbnails = null,
         ILogger<RunComparisonViewModel>? logger = null,
         UnsavedChangesGuard? guard = null,
-        IAnalysisDialogs? dialogs = null)
+        IAnalysisDialogs? dialogs = null,
+        INotificationService? notifications = null)
     {
         this.guard = guard;
         this.dialogs = dialogs;
+        this.notifications = notifications;
         this.sender = sender;
         this.localizer = localizer;
         this.thumbnails = thumbnails;
@@ -266,11 +271,26 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Asks Save / Discard / Stay when choices are made and not applied (D407).
+    /// Asks Save / Discard / Stay when choices are made and not applied (D407). While a bulk action runs, it asks
+    /// whether to stop it instead, and Stop and leave stops it: the items written already stay written.
     /// </summary>
     /// <returns><see langword="true"/> if the comparison may close.</returns>
-    public Task<bool> ConfirmLeaveAsync() =>
-        !HasPendingChoices || guard is null ? Task.FromResult(true) : guard.ConfirmLeaveAsync(new PendingChoices(this));
+    public async Task<bool> ConfirmLeaveAsync()
+    {
+        if (IsBulkRunning)
+        {
+            if (dialogs is not null
+                && !await dialogs.ConfirmAsync(localizer.Get("Compare_BulkLeave_Confirm"), localizer.Get("Compare_BulkLeave_Button"), localizer.Get("Compare_BulkLeave_Stay")))
+            {
+                return false;
+            }
+
+            StopBulk();
+            return true;
+        }
+
+        return !HasPendingChoices || guard is null || await guard.ConfirmLeaveAsync(new PendingChoices(this));
+    }
 
     /// <summary>
     /// Applies the decided rows and chips, then shows the comparison again: the resolved ones have nothing left to
@@ -290,6 +310,12 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
         disposed = true;
         guardRegistration?.Dispose();
         guardRegistration = null;
+        if (bulk is not null)
+        {
+            // The page closed under a running bulk action, e.g. another library opened: say so rather than stop quietly.
+            notifications?.Warning(localizer.Get("Compare_BulkStoppedOnLeave"));
+        }
+
         bulk?.Cancel();
         bulk?.Dispose();
         Watch([]);

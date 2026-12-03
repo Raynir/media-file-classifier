@@ -125,7 +125,8 @@ public static class ComparisonChoices
                 : throw new ArgumentException($"The tag '{choice.Tag}' has nothing to decide.", nameof(tags));
         })];
 
-    // One resolution per staged run with its rows and chips; a run with nothing approved is discarded (DNEW-B2).
+    // One resolution per staged run with its rows and chips; a run with nothing approved is discarded (DNEW-B2). A run
+    // with nothing to decide changes no value, so it is approved with the others, or discarded when nothing is approved.
     private static List<MetadataEdit> StagedEdits(
         RunComparison comparison,
         List<(FieldComparison Row, FieldResolution Resolution)> rows,
@@ -137,7 +138,11 @@ public static class ComparisonChoices
             throw new ArgumentException("A staged comparison is applied only when every change is decided.", nameof(rows));
         }
 
-        return [.. comparison.Runs.Where(pair => pair.IsStaged).Select(pair => (MetadataEdit)new MetadataEdit.ResolveStagedRun(
+        var approves = rows.Any(row => row.Resolution == FieldResolution.AcceptNew) || chips.Any(chip => chip.Accept);
+        return [.. comparison.Runs.Where(pair => pair.IsStaged).Select(pair => approves
+            && !rows.Any(row => row.Row.Runs == pair) && !chips.Any(chip => chip.Chip.Runs == pair)
+            ? new MetadataEdit.ApproveStagedRun(pair.NewRun.Id, retainedPreviousRuns)
+            : (MetadataEdit)new MetadataEdit.ResolveStagedRun(
             pair.NewRun.Id,
             new StagedRunDecision(
                 [.. rows.Where(row => row.Row.Runs == pair && row.Resolution == FieldResolution.AcceptNew).Select(row => row.Row.Field)],
@@ -153,7 +158,7 @@ public static class ComparisonChoices
     private static MetadataEdit ToEdit(TagComparison chip, bool accept) => (chip.Change, accept, chip.UserOrigin is null) switch
     {
         (TagChange.Added, true, _) => new MetadataEdit.AcceptRunTag(chip.Tag, chip.Runs.NewRun.Id),
-        (TagChange.Added, false, _) => new MetadataEdit.RejectTag(chip.Tag),
+        (TagChange.Added, false, true) => new MetadataEdit.RejectTag(chip.Tag),
         (TagChange.Removed, true, true) => new MetadataEdit.SettleRemovedTag(chip.Tag),
         (TagChange.Removed, false, true) => new MetadataEdit.AcceptRunTag(chip.Tag, chip.Runs.PreviousRun!.Id),
         (TagChange.Removed, true, false) => new MetadataEdit.AcceptTagSuggestion(chip.Tag),

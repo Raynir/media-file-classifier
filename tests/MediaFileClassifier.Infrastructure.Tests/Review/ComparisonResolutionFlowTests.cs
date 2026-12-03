@@ -252,6 +252,50 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RemovedTag_AcceptOnATagTheFileStillGives_LeavesNoTombstone()
+    {
+        await bed.Open.Metadata.UpdateAsync(bed.Item.Id, metadata => metadata.SetTechnicalTags([TagName.From("sea")], bed.Library.Clock.Tick()), Token);
+        await bed.ApplyRunAsync("Beach", ["beach", "sea"]);
+        await bed.ApplyRunAsync("Beach", ["beach"]);
+
+        await ResolveAsync([], [new TagChoice(TagName.From("sea"), true)]);
+
+        Assert.Empty((await bed.GetAsync()).Rejections);
+        Assert.Equal(MetadataSource.Technical, (await EffectiveTagAsync("sea"))?.Source);
+    }
+
+    [Fact]
+    public async Task StagedRuns_OneWithNothingToDecide_IsApprovedWithTheOthers()
+    {
+        await bed.ApplyRunAsync("Beach", []);
+        await ApplyOcrRunAsync("EXIT");
+        var describer = await StageAsync("Beach day", []);
+        var ocr = await StageAsync("EXIT", [], AnalyzerKeys.Ocr, DescriptiveField.OcrText);
+        var comparison = (await bed.GetAsync()).CompareRuns()!;
+        Assert.Equal(2, comparison.Runs.Count);
+
+        await bed.Sender.Send(new EditMetadataCommand([bed.Item.Id], ComparisonChoices.ToEdits(comparison, [new FieldChoice(Title, FieldResolution.AcceptNew)], [], 1)), Token);
+
+        var metadata = await bed.GetAsync();
+        Assert.False(metadata.HasStagedRun);
+        Assert.Equal(describer.Id, metadata.GetActiveRun("describe")!.Id);
+        Assert.Equal(ocr.Id, metadata.GetActiveRun(AnalyzerKeys.Ocr)!.Id);
+    }
+
+    [Fact]
+    public void ToEdits_DismissOnAnAddedTagTheUserOwns_DismissesTheSuggestion_AndKeepsTheTag()
+    {
+        var run = AnalysisRun.Start(bed.Item.Id, "describe", bed.Library.Model, null, DateTimeOffset.UnixEpoch);
+        var pair = new RunPair("describe", run, run);
+        var dog = TagName.From("dog");
+        var comparison = new RunComparison([pair], [], [new TagComparison(dog, TagChange.Added, pair, UserValueOrigin.Accepted, TagSuggestionKind.Added)], []);
+
+        var edit = Assert.Single(ComparisonChoices.ToEdits(comparison, [], [new TagChoice(dog, false)]));
+
+        Assert.Equal(new MetadataEdit.DismissTagSuggestion(dog), edit);
+    }
+
+    [Fact]
     public void ToEdits_ResolutionTheRowDoesNotOffer_Throws()
     {
         var metadata = new ItemMetadata(bed.Item.Id);
@@ -306,19 +350,30 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
         Assert.Empty(after.StagedItems);
     }
 
-    private async Task<AnalysisRun> StageAsync(string title, IReadOnlyList<string> tags)
+    private async Task<AnalysisRun> StageAsync(string title, IReadOnlyList<string> tags, string analyzer = "describe", DescriptiveField? field = null)
     {
-        var run = AnalysisRun.Start(bed.Item.Id, "describe", bed.Library.Model, "p1", bed.Library.Clock.Tick());
+        var run = AnalysisRun.Start(bed.Item.Id, analyzer, bed.Library.Model, "p1", bed.Library.Clock.Tick());
         run.Complete(bed.Library.Clock.Tick());
         var now = bed.Library.Clock.GetUtcNow();
-        var state = AnalyzerState.Done(bed.Item.Id, "describe", run.Id, now);
+        var state = AnalyzerState.Done(bed.Item.Id, analyzer, run.Id, now);
         await bed.Open.AnalyzerStates.StageRunAsync(
             run,
-            [AiFieldValue.For(run, Title, FieldValue.FromText(title), 0.9, now)],
+            [AiFieldValue.For(run, field ?? Title, FieldValue.FromText(title), 0.9, now)],
             [.. tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.8, now))],
             state,
             Token);
         return (await bed.GetAsync()).Runs.Single(stored => stored.Id == run.Id);
+    }
+
+    private async Task ApplyOcrRunAsync(string text)
+    {
+        var run = AnalysisRun.Start(bed.Item.Id, AnalyzerKeys.Ocr, bed.Library.Model, "p1", bed.Library.Clock.Tick());
+        run.Complete(bed.Library.Clock.Tick());
+        var now = bed.Library.Clock.GetUtcNow();
+        await bed.Open.Metadata.UpdateAsync(
+            bed.Item.Id,
+            metadata => metadata.ApplyRun(run, [AiFieldValue.For(run, DescriptiveField.OcrText, FieldValue.FromText(text), 0.9, now)], [], 1),
+            Token);
     }
 
     private static void AssertAccepted(ResolvedField field, string text, AnalysisRun run) =>

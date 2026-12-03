@@ -40,15 +40,39 @@ public abstract partial record MetadataEdit
     }
 
     /// <summary>
+    /// Approves one staged run as a whole, as a normal re-analysis (a staged run with nothing to decide, applied with
+    /// the comparison's other choices). Like <see cref="ResolveStagedRun"/>, it leaves the review state alone.
+    /// </summary>
+    /// <param name="RunId">The staged run.</param>
+    /// <param name="RetainedPreviousRuns">How many previous runs of the analyzer to keep.</param>
+    public sealed record ApproveStagedRun(Id<AnalysisRun> RunId, int RetainedPreviousRuns) : MetadataEdit
+    {
+        internal override bool ChangesEverything => true;
+
+        internal override bool ApplyTo(ItemMetadata metadata, DateTimeOffset now)
+        {
+            if (metadata.Runs.FirstOrDefault(run => run.Id == RunId && run.IsStaged) is not { } staged)
+            {
+                return false;
+            }
+
+            metadata.ApproveStagedRun(staged.Analyzer, RetainedPreviousRuns);
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Settles a tag the new run dropped by rejecting it (✓ on an untouched −removed chip, DNEW-B7): the tombstone keeps
-    /// later runs from adding it again. Unlike <see cref="RejectTag"/> it applies to a tag the item no longer shows.
+    /// later runs from adding it again. Unlike <see cref="RejectTag"/> it applies to a tag the item no longer shows. A tag
+    /// the file still gives is left alone, since a tombstone would hide it from the file too.
     /// </summary>
     /// <param name="Tag">The tag.</param>
     public sealed record SettleRemovedTag(TagName Tag) : MetadataEdit
     {
         internal override bool ApplyTo(ItemMetadata metadata, DateTimeOffset now)
         {
-            if (metadata.Rejections.Any(rejection => rejection.Tag == Tag))
+            if (metadata.Rejections.Any(rejection => rejection.Tag == Tag)
+                || metadata.Tags.Any(assignment => assignment.Source == MetadataSource.Technical && assignment.Tag == Tag))
             {
                 return false;
             }

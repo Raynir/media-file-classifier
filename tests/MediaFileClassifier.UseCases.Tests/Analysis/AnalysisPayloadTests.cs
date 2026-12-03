@@ -23,6 +23,17 @@ public sealed class AnalysisPayloadTests
     }
 
     [Fact]
+    public void Serialize_RoundTripsTheReturnToReviewFlag()
+    {
+        var payload = AnalysisPayload.Serialize(null, returnToReview: true);
+
+        Assert.Null(AnalysisPayload.ReadAnalyzers(payload));
+        Assert.False(AnalysisPayload.ReadStaged(payload));
+        Assert.True(AnalysisPayload.ReadReturnToReview(payload));
+        Assert.False(AnalysisPayload.ReadReturnToReview("""{"analyzers":["ocr"]}"""));
+    }
+
+    [Fact]
     public void Read_APayloadFromBeforeStaging_IsNotStaged()
     {
         const string Old = """{"analyzers":["ocr"]}""";

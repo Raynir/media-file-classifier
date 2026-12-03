@@ -98,21 +98,21 @@
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="✓" />
               <TextBlock Text="{l:Loc Single_Accept}" />
-              <TextBlock Classes="Hint" Text="A" />
+              <TextBlock Classes="Hint" Text="{l:Loc Single_Key_Accept}" />
             </StackPanel>
           </Button>
           <Button x:Name="EditButton" Command="{Binding EditCommand}" AutomationProperties.Name="{l:Loc Single_Edit_Name}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="✎" />
               <TextBlock Text="{l:Loc Single_Edit}" />
-              <TextBlock Classes="Hint" Text="E" />
+              <TextBlock Classes="Hint" Text="{l:Loc Single_Key_Edit}" />
             </StackPanel>
           </Button>
           <Button x:Name="SkipButton" Command="{Binding SkipCommand}" AutomationProperties.Name="{l:Loc Single_Skip_Name}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="→" />
               <TextBlock Text="{l:Loc Single_Skip}" />
-              <TextBlock Classes="Hint" Text="S" />
+              <TextBlock Classes="Hint" Text="{l:Loc Single_Key_Skip}" />
             </StackPanel>
           </Button>
           <!-- Re-analyze comes with MFC-148 part B. -->
@@ -120,14 +120,14 @@
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="↻" />
               <TextBlock Text="{l:Loc Single_Reanalyze}" />
-              <TextBlock Classes="Hint" Text="R" />
+              <TextBlock Classes="Hint" Text="{l:Loc Single_Key_Reanalyze}" />
             </StackPanel>
           </Button>
           <Button x:Name="RejectButton" Classes="Reject" Command="{Binding RejectCommand}" AutomationProperties.Name="{l:Loc Single_Reject_Name}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="⊘" />
               <TextBlock Text="{l:Loc Single_Reject}" />
-              <TextBlock Classes="Hint" Text="X" />
+              <TextBlock Classes="Hint" Text="{l:Loc Single_Key_Reject}" />
             </StackPanel>
           </Button>
         </StackPanel>
@@ -141,7 +141,7 @@
                 DockPanel.Dock="Left"
                 Background="{DynamicResource Brush.Surface.Tile}"
                 CornerRadius="{DynamicResource Radius.Control}"
-                Margin="0,0,16,0"
+                Margin="{DynamicResource Margin.SinglePreview}"
                 ClipToBounds="True">
           <Panel>
             <TextBlock x:Name="PreviewPlaceholder"
@@ -202,7 +202,7 @@
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center"
                   Spacing="{DynamicResource Space.S}">
-        <TextBlock Text="✓" FontSize="32" HorizontalAlignment="Center" />
+        <TextBlock Text="✓" FontSize="{DynamicResource FontSize.Display}" HorizontalAlignment="Center" />
         <TextBlock x:Name="EndTitle" Classes="Title" Text="{l:Loc Single_EndTitle}" HorizontalAlignment="Center" IsVisible="{Binding !IsAllCaughtUp}" />
         <TextBlock x:Name="AllCaughtUp" Classes="Title" Text="{l:Loc Single_AllCaughtUp}" HorizontalAlignment="Center" IsVisible="{Binding IsAllCaughtUp}" />
         <TextBlock x:Name="EndCounts" Classes="Secondary" Text="{Binding EndCounts}" HorizontalAlignment="Center" />

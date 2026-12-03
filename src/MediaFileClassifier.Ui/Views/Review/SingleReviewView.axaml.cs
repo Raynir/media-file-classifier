@@ -152,7 +152,7 @@ public partial class SingleReviewView : UserControl
         // The focus is lost when its control goes disabled or hidden, or a reload elsewhere clears it: it comes back
         // to the view, so the shortcuts keep working. A menu or a dialog that holds it is left alone.
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        if (focused is null || !this.IsVisualAncestorOf(focused) || !focused.IsEffectivelyEnabled || !focused.IsEffectivelyVisible)
+        if (focused is null || (this.IsVisualAncestorOf(focused) && (!focused.IsEffectivelyEnabled || !focused.IsEffectivelyVisible)))
         {
             Focus(NavigationMethod.Directional);
         }

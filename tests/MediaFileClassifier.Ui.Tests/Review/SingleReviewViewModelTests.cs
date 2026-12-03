@@ -60,6 +60,37 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Accept_PressedTwiceAtOnce_ReviewsOnlyTheShownItem_AndDoesNotSkipTheNextOne()
+    {
+        var items = await CreateLibraryAsync(3);
+        var review = await OpenAsync();
+
+        var first = review.AcceptCommand.ExecuteAsync(null);
+        var second = review.AcceptCommand.ExecuteAsync(null);
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(items[1].Id, review.Item?.Id);
+        Assert.Equal(1, review.SessionReviewed);
+        Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[1].Id, Token))?.ReviewStatus);
+    }
+
+    [Fact]
+    public async Task Leave_WhileAStepIsRunning_DoesNotLetTheStepShowTheEndScreen()
+    {
+        await CreateLibraryAsync(2);
+        var review = await OpenAsync();
+        await review.SkipCommand.ExecuteAsync(null);
+
+        var skipping = review.SkipCommand.ExecuteAsync(null);
+        review.Deactivate();
+        await skipping;
+
+        Assert.False(review.IsEnded);
+        Assert.False(review.IsActive);
+        Assert.Null(review.Item);
+    }
+
+    [Fact]
     public async Task Reject_MarksTheItemRejected_AndMovesOn()
     {
         var items = await CreateLibraryAsync(2);

@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
@@ -78,6 +80,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// <param name="video">The video player of the preview, or <see langword="null"/>.</param>
     /// <param name="strip">The keyframe strip under videos, or <see langword="null"/>.</param>
     /// <param name="logger">Logs what could not be loaded.</param>
+    /// <param name="commands">The command registry, refreshed as the state changes so the shortcuts follow it, or <see langword="null"/>.</param>
     public SingleReviewViewModel(
         ISender sender,
         PreviewLoader previews,
@@ -85,7 +88,8 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         UnsavedChangesGuard? guard = null,
         VideoPlayerViewModel? video = null,
         KeyframeStripViewModel? strip = null,
-        ILogger<SingleReviewViewModel>? logger = null)
+        ILogger<SingleReviewViewModel>? logger = null,
+        CommandRegistry? commands = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
@@ -99,6 +103,11 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
         Editor.Saved += OnEditorSaved;
         Title = localizer.Get("Review_Title");
+        if (commands is not null)
+        {
+            // The shortcuts apply only while Single review is open and the action fits, so they follow its state.
+            PropertyChanged += (_, _) => Dispatcher.UIThread.Post(commands.Refresh);
+        }
     }
 
     /// <summary>
@@ -505,14 +514,20 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanAct))]
-    private async Task SkipAsync()
+    private Task SkipAsync() => StepAsync(async () =>
     {
-        if (cursor < 0 || cursor >= history.Count || !await ConfirmLeaveItemAsync())
+        if (cursor < 0 || cursor >= history.Count)
         {
             return;
         }
 
         var entry = history[cursor];
+        var current = generation;
+        if (!await ConfirmLeaveItemAsync() || current != generation)
+        {
+            return;
+        }
+
         if (entry.Decision == ReviewDecision.None)
         {
             entry.Decision = ReviewDecision.Skipped;
@@ -520,33 +535,34 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
 
         UndoText = localizer.Format("Single_Skipped", Heading);
         await AdvanceAsync();
-    }
+    });
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
-    private async Task PreviousAsync()
+    private Task PreviousAsync() => StepAsync(async () =>
     {
-        if (!await ConfirmLeaveItemAsync())
+        var current = generation;
+        if (!await ConfirmLeaveItemAsync() || current != generation)
         {
             return;
         }
 
         cursor = Math.Min(cursor, history.Count) - 1;
         await ShowCurrentAsync();
-    }
+    });
 
     [RelayCommand]
     private Task ReviewSkippedAsync() => RestartAsync();
 
-    private async Task ReviewCurrentAsync(ReviewAction action, ReviewDecision decision, string textKey)
+    private Task ReviewCurrentAsync(ReviewAction action, ReviewDecision decision, string textKey) => StepAsync(async () =>
     {
         if (Item is not { } item || cursor < 0 || cursor >= history.Count)
         {
             return;
         }
 
-        IsBusy = true;
+        var entry = history[cursor];
+        var current = generation;
         ActionError = null;
-        RefreshCommands();
         try
         {
             var result = await sender.Send(new ReviewItemsCommand([item.Id], action));
@@ -555,8 +571,6 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
                 ActionError = localizer.Get("Single_SaveFailed");
                 return;
             }
-
-            MarkReviewed(item, decision, textKey);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -564,18 +578,45 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
             ActionError = localizer.Get("Single_SaveFailed");
             return;
         }
+
+        MarkReviewed(entry, item, decision, textKey);
+        if (current == generation)
+        {
+            await AdvanceAsync();
+        }
+    });
+
+    // Runs a step through the queue. Nothing else runs until the next item is shown, so a key held down cannot act on
+    // the item that is being left, and a failure is logged and shown instead of going unobserved.
+    private async Task StepAsync(Func<Task> step)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        RefreshCommands();
+        try
+        {
+            await step();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoadFailed(logger, ex);
+            IsLoading = false;
+            LoadFailed = true;
+        }
         finally
         {
             IsBusy = false;
             RefreshCommands();
         }
-
-        await AdvanceAsync();
     }
 
-    private void MarkReviewed(ItemDetails item, ReviewDecision decision, string textKey)
+    private void MarkReviewed(Entry entry, ItemDetails item, ReviewDecision decision, string textKey)
     {
-        history[cursor].Decision = decision;
+        entry.Decision = decision;
         if (item.ReviewStatus == ReviewStatus.Unreviewed)
         {
             SessionReviewed++;
@@ -593,11 +634,11 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        MarkReviewed(item, ReviewDecision.Edited, "Single_Edited");
+        MarkReviewed(history[cursor], item, ReviewDecision.Edited, "Single_Edited");
         EndEditing();
         if (!leavingItem)
         {
-            _ = AdvanceAsync();
+            _ = StepAsync(AdvanceAsync);
         }
     }
 
@@ -643,8 +684,11 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogLoadFailed(logger, ex);
-            LoadFailed = true;
-            IsLoading = false;
+            if (current == generation)
+            {
+                LoadFailed = true;
+                IsLoading = false;
+            }
         }
     }
 
@@ -676,7 +720,20 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
 
         if (ahead.Count == 0)
         {
-            await ReadAheadAsync();
+            var current = generation;
+            var read = await ReadAheadAsync();
+            if (current != generation)
+            {
+                return;
+            }
+
+            if (!read)
+            {
+                // The queue could not be read: that is not the end of it.
+                IsLoading = false;
+                LoadFailed = true;
+                return;
+            }
         }
 
         if (ahead.Count == 0)
@@ -699,6 +756,8 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         IsEditing = false;
         IsLoading = false;
         IsEnded = true;
+        originalLoading?.Cancel();
+        IsPreviewLoading = false;
         SetImage(null, owned: false);
         Video?.Show(null);
         Strip?.Show(null);
@@ -728,7 +787,12 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         {
             details = await slot.Details;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            // The slot was let go of: another step or leaving the review took over.
+            return;
+        }
+        catch (Exception ex)
         {
             LogLoadFailed(logger, ex);
             details = null;

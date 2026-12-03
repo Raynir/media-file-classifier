@@ -335,7 +335,8 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
             IsSaving = false;
         }
 
-        if (saved)
+        // Not for an item the editor has moved on from while the save ran.
+        if (saved && ItemId == id)
         {
             Saved?.Invoke(this, EventArgs.Empty);
         }

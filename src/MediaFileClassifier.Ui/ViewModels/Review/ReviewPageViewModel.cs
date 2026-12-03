@@ -156,10 +156,6 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     private bool IsWholeLibrary => SelectedScope is null || ReferenceEquals(SelectedScope, WholeLibrary);
 
     /// <summary>
-    /// Loads the page and starts following the library. Call it when the page is shown.
-    /// </summary>
-    /// <returns>A task that completes when the figures are loaded.</returns>
-    /// <summary>
     /// Raised when Start reviewing is chosen, with the scope and order to review in (E08-S02, D627).
     /// </summary>
     public event EventHandler<ReviewStartRequest>? StartRequested;
@@ -173,7 +169,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         new ReviewStartRequest(SelectedScope?.Scope ?? ReviewQueueScope.Library, SelectedOrder?.Value ?? ReviewQueueOrder.NewestImportFirst));
 
     /// <summary>
-    /// Activates the page.
+    /// Loads the page and starts following the library. Call it when the page is shown.
     /// </summary>
     /// <returns>A task that completes when the figures are loaded.</returns>
     public Task ActivateAsync()

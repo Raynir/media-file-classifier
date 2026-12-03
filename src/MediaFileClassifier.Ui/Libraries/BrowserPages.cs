@@ -26,7 +26,7 @@ public sealed class BrowserPages(
     Func<ThumbnailGridViewModel> grid,
     ReviewPageViewModel review,
     Func<RunComparisonViewModel>? runComparison = null,
-    SingleReviewViewModel? singleReview = null)
+    Lazy<SingleReviewViewModel>? singleReview = null)
     : IRunComparisonHost
 {
     private ViewModelBase? beforeSingleReview;
@@ -52,7 +52,7 @@ public sealed class BrowserPages(
     /// <summary>
     /// Gets a value indicating whether Single review fills the window (E08-S02, D627).
     /// </summary>
-    public bool IsSingleReviewShown => singleReview is not null && ReferenceEquals(regions.Browser, singleReview);
+    public bool IsSingleReviewShown => singleReview is { IsValueCreated: true } created && ReferenceEquals(regions.Browser, created.Value);
 
     /// <summary>
     /// Raised when the re-analysis comparison or the New suggestions queue closed, so the navigation panel can show
@@ -251,7 +251,7 @@ public sealed class BrowserPages(
     // Single review fills the window; a command that opens another page leaves it first, asking about staged edits.
     private async Task LeaveSingleReviewAsync(Action then)
     {
-        if (singleReview is not null && await singleReview.ConfirmLeaveItemAsync() && IsSingleReviewShown)
+        if (singleReview is not null && await singleReview.Value.ConfirmLeaveItemAsync() && IsSingleReviewShown)
         {
             CloseSingleReview();
             then();
@@ -266,9 +266,9 @@ public sealed class BrowserPages(
         }
 
         beforeSingleReview = regions.Browser;
-        regions.Browser = singleReview;
+        regions.Browser = singleReview.Value;
         regions.IsFullWindow = true;
-        _ = singleReview.OpenAsync(request.Scope, request.Order, CloseSingleReview);
+        _ = singleReview.Value.OpenAsync(request.Scope, request.Order, CloseSingleReview);
     }
 
     // Esc, Grid or ✕: the Review page comes back at the same place, with its figures read again.
@@ -279,7 +279,7 @@ public sealed class BrowserPages(
             return;
         }
 
-        singleReview.Deactivate();
+        singleReview.Value.Deactivate();
         regions.IsFullWindow = false;
         regions.Browser = beforeSingleReview ?? review;
         beforeSingleReview = null;

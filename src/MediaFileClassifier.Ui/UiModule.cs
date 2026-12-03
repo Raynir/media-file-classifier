@@ -312,7 +312,8 @@ public static class UiModule
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<SingleReviewViewModel>();
-        services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<SingleReviewViewModel>));
+        services.AddSingleton(provider => new Lazy<SingleReviewViewModel>(provider.GetRequiredService<SingleReviewViewModel>));
+        services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<Lazy<SingleReviewViewModel>>()));
         services.AddSingleton<BrowserPages>();
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 

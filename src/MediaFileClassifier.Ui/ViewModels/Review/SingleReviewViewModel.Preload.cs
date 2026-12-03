@@ -117,11 +117,11 @@ public sealed partial class SingleReviewViewModel
     }
 
     // Reads the positions behind the last one walked to, so the next items are known and prepared.
-    private async Task ReadAheadAsync()
+    private async Task<bool> ReadAheadAsync()
     {
         if (history.Count == 0)
         {
-            return;
+            return true;
         }
 
         var tail = history[^1].Position;
@@ -130,7 +130,7 @@ public sealed partial class SingleReviewViewModel
             var page = await sender.Send(new GetReviewQueuePageQuery(scope, order, tail, PreparedAhead));
             if (!IsActive || history.Count == 0 || !ReferenceEquals(history[^1].Position, tail))
             {
-                return;
+                return true;
             }
 
             ahead = [.. page];
@@ -138,10 +138,17 @@ public sealed partial class SingleReviewViewModel
             {
                 PrepareWindow();
             }
+
+            return true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException)
         {
-            LogThumbnailFailed(logger, ex);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LogLoadFailed(logger, ex);
+            return false;
         }
     }
 
@@ -182,7 +189,7 @@ public sealed partial class SingleReviewViewModel
         {
             // Another item took over.
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex)
         {
             LogThumbnailFailed(logger, ex);
             if (current == generation)

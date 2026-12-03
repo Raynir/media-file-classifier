@@ -4461,4 +4461,19 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Command_Single_Play" xml:space="preserve">
     <value>Play or pause (review)</value>
   </data>
+  <data name="Single_Key_Accept" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="Single_Key_Edit" xml:space="preserve">
+    <value>E</value>
+  </data>
+  <data name="Single_Key_Skip" xml:space="preserve">
+    <value>S</value>
+  </data>
+  <data name="Single_Key_Reanalyze" xml:space="preserve">
+    <value>R</value>
+  </data>
+  <data name="Single_Key_Reject" xml:space="preserve">
+    <value>X</value>
+  </data>
 </root>

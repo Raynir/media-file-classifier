@@ -110,6 +110,34 @@ public sealed partial class ReviewActionFlowTests
     }
 
     [Fact]
+    public async Task UndoAccept_OverwritesAnEditMadeSince_LikeTheBulkEditUndo()
+    {
+        await ApplyAsync("Beach", null, ["sea"]);
+        await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id], ReviewAction.Accept), Token);
+        await bed.Sender.Send(new EditMetadataCommand([bed.Item.Id], [new MetadataEdit.SetField(Title, FieldValue.FromText("Mine"))]), Token);
+
+        await bed.Sender.Send(new UndoReviewActionCommand(), Token);
+
+        var title = (await bed.GetAsync()).GetEffectiveValue(Title);
+        Assert.Equal(("Beach", MetadataSource.AI), (title?.Value.Text, title?.Source));
+        await AssertReviewAsync(null);
+    }
+
+    [Fact]
+    public async Task UndoAccept_OfAnItemRemovedSince_DoesNotReturnIt()
+    {
+        var other = await bed.AddItemAsync(2);
+        await ApplyAsync("Beach", null, ["sea"]);
+        await ApplyAsync("Dog", null, ["dog"], other);
+        await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id, other.Id], ReviewAction.Accept), Token);
+        await bed.Open.Items.DeleteAsync(other.Id, Token);
+
+        var result = await bed.Sender.Send(new UndoReviewActionCommand(), Token);
+
+        Assert.Equal([bed.Item.Id], result.ItemIds);
+    }
+
+    [Fact]
     public async Task UndoWithNothingToUndo_DoesNothing()
     {
         var result = await bed.Sender.Send(new UndoReviewActionCommand(), Token);

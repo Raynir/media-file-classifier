@@ -1,4 +1,8 @@
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Tests.Analysis;
+using MediatR;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediaFileClassifier.UseCases.Tests.Libraries;
@@ -47,6 +51,38 @@ public sealed class ReviewUndoStackTests
     }
 
     [Fact]
+    public void Push_BeyondTheItemCapacity_DropsTheOldestActions_ButKeepsTheNewest()
+    {
+        using var stack = new ReviewUndoStack();
+        stack.Push(Bulk(ReviewUndoAction.Accept, ReviewUndoStack.ItemCapacity / 2));
+        stack.Push(Bulk(ReviewUndoAction.Reject, ReviewUndoStack.ItemCapacity / 2));
+        stack.Push(Bulk(ReviewUndoAction.Edit, 3));
+
+        Assert.Equal(2, stack.Count);
+        Assert.Equal(ReviewUndoAction.Edit, stack.Pop()?.Action);
+        Assert.Equal(ReviewUndoAction.Reject, stack.Pop()?.Action);
+
+        // One action over the cap on its own is still kept: it is the newest.
+        stack.Push(Bulk(ReviewUndoAction.Accept, ReviewUndoStack.ItemCapacity + 1));
+        Assert.Equal(1, stack.Count);
+    }
+
+    [Fact]
+    public async Task UndoingAReanalyze_PutsTheEntryBack_WhenCancellingItsJobFails()
+    {
+        var session = new FakeLibrarySession();
+        await session.SetCurrentAsync(new FakeOpenLibrary(LibraryLayout.For(Path.GetTempPath(), "x"), "x"));
+        using var stack = new ReviewUndoStack(session);
+        var entry = new ReviewUndoEntry(ReviewUndoAction.Reanalyze, [Id<MediaItem>.New()]) { JobId = Id<ProcessingJob>.New() };
+        stack.Push(entry);
+        var handler = new UndoReviewActionCommandHandler(session, stack, new NoPublisher(), new FakeJobSystem(new RecordingScheduler()));
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => handler.Handle(new UndoReviewActionCommand(), CancellationToken.None));
+
+        Assert.Same(entry, stack.Last);
+    }
+
+    [Fact]
     public async Task OpeningAnotherLibrary_EmptiesTheStack_AndRaisesChanged()
     {
         var session = new FakeLibrarySession();
@@ -58,6 +94,17 @@ public sealed class ReviewUndoStackTests
         await session.SetCurrentAsync(null);
 
         Assert.Equal((0, 1), (stack.Count, changes));
+    }
+
+    private static ReviewUndoEntry Bulk(ReviewUndoAction action, int count) =>
+        new(action, [.. Enumerable.Range(0, count).Select(_ => Id<MediaItem>.New())]);
+
+    private sealed class NoPublisher : IPublisher
+    {
+        public Task Publish(object notification, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
+            where TNotification : INotification => Task.CompletedTask;
     }
 
     private static ReviewUndoEntry Entry(ReviewUndoAction action) => new(action, [Id<MediaItem>.New()]);

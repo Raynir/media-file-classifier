@@ -58,7 +58,16 @@ public sealed class UndoReviewActionCommandHandler(
                 // A job that finished or is gone can't be cancelled; its results stay, like any finished re-analysis.
                 if (entry.JobId is { } jobId && jobs?.Current is { } scheduler)
                 {
-                    await scheduler.CancelJobAsync(jobId, CancellationToken.None).ConfigureAwait(false);
+                    try
+                    {
+                        await scheduler.CancelJobAsync(jobId, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (Exception)
+                    {
+                        // D616: the action stays undoable, so the user can try again.
+                        stack.Push(entry);
+                        throw;
+                    }
                 }
 
                 await RecordAsync(entry.ItemIds.Count).ConfigureAwait(false);
@@ -66,6 +75,7 @@ public sealed class UndoReviewActionCommandHandler(
         }
 
         var restored = new List<Id<MediaItem>>();
+        var failed = false;
         try
         {
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
@@ -81,6 +91,8 @@ public sealed class UndoReviewActionCommandHandler(
         }
         catch (Exception)
         {
+            failed = true;
+
             // D616: what wasn't put back stays undoable, so the user can try again.
             var done = restored.ToHashSet();
             var left = entry.ItemIds.Where(id => !done.Contains(id)).ToList();
@@ -95,17 +107,26 @@ public sealed class UndoReviewActionCommandHandler(
         {
             if (restored.Count > 0)
             {
-                await publisher.Publish(
-                    new ItemsMetadataChanged(restored, ItemMetadataChange.Fields | ItemMetadataChange.Tags)
-                    {
-                        Fields = Enum.GetValues<DescriptiveField>().ToHashSet(),
-                    },
-                    CancellationToken.None).ConfigureAwait(false);
-                await RecordAsync(restored.Count).ConfigureAwait(false);
+                try
+                {
+                    await publisher.Publish(
+                        new ItemsMetadataChanged(restored, ItemMetadataChange.Fields | ItemMetadataChange.Tags)
+                        {
+                            Fields = Enum.GetValues<DescriptiveField>().ToHashSet(),
+                        },
+                        CancellationToken.None).ConfigureAwait(false);
+                    await RecordAsync(restored.Count).ConfigureAwait(false);
+                }
+                catch (Exception) when (failed)
+                {
+                    // The restore's own failure is the one to report, not a handler's that ran because of it.
+                }
             }
         }
 
-        return new UndoReviewActionResult(entry.Action, entry.ItemIds);
+        // Only the items that were put back: one removed since is not shown again.
+        var restoredSet = restored.ToHashSet();
+        return new UndoReviewActionResult(entry.Action, [.. entry.ItemIds.Where(restoredSet.Contains)]);
 
         async Task RecordAsync(int count)
         {

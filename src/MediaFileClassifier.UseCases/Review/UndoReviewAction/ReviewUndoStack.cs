@@ -14,6 +14,12 @@ public sealed class ReviewUndoStack : IDisposable
     /// </summary>
     public const int Capacity = 50;
 
+    /// <summary>
+    /// How many items' undo state the stack keeps in all; the oldest actions are dropped beyond it, but the newest is
+    /// always kept. Bounds the memory of bulk actions (50 actions of 1,000 items would be 50,000 saved items).
+    /// </summary>
+    public const int ItemCapacity = 10_000;
+
     private readonly object gate = new();
     private readonly LinkedList<ReviewUndoEntry> entries = new();
     private readonly ILibrarySession? session;
@@ -75,8 +81,10 @@ public sealed class ReviewUndoStack : IDisposable
         lock (gate)
         {
             entries.AddLast(entry);
-            while (entries.Count > Capacity)
+            var snapshots = entries.Sum(kept => kept.ItemIds.Count);
+            while (entries.Count > Capacity || (entries.Count > 1 && snapshots > ItemCapacity))
             {
+                snapshots -= entries.First!.Value.ItemIds.Count;
                 entries.RemoveFirst();
             }
         }

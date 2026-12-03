@@ -92,6 +92,15 @@ public sealed class JobNotifications(
                 new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions));
         }
 
+        if (done > 0 && !isImport && AnalysisStages.IsStaged(job.Description))
+        {
+            // The staged results still wait in New suggestions; the failures are in the processing queue and the log.
+            return new Notification(
+                localizer.Format("Notification_StagedPartial", Format.Number(done), Format.Number(failed)),
+                NotificationSeverity.Warning,
+                new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions));
+        }
+
         if (failed == 0)
         {
             var action = isImport

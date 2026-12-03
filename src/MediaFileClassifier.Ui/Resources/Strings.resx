@@ -2930,6 +2930,9 @@
   <data name="Notification_OpenNewSuggestions" xml:space="preserve">
     <value>Open New suggestions</value>
   </data>
+  <data name="Notification_StagedPartial" xml:space="preserve">
+    <value>{0} results staged, {1} failed. They wait in New suggestions.</value>
+  </data>
   <data name="Notification_AnalysisPartial" xml:space="preserve">
     <value>Analysis finished: {0} analysed, {1} failed</value>
   </data>

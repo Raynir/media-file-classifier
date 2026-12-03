@@ -85,6 +85,18 @@ public sealed class JobNotificationsTests
     }
 
     [Fact]
+    public void AStagedAnalysisJob_WithFailures_KeepsOpenNewSuggestions()
+    {
+        progress.Finish(new JobFinishedEventArgs(
+            new JobProgress(Id<ProcessingJob>.New(), AnalysisStages.AnalysisJob, "Analyze 10 items" + AnalysisStages.StagedSuffix, [Stage("describer", 10, 7, 3)], null),
+            ProcessingJobState.Completed));
+
+        var notification = Assert.Single(raised);
+        Assert.Equal(("7 results staged, 3 failed. They wait in New suggestions.", NotificationSeverity.Warning), (notification.Message, notification.Severity));
+        Assert.Equal(new NotificationAction("Open New suggestions", NavigationCommands.ShowNewSuggestions), notification.Action);
+    }
+
+    [Fact]
     public void AnAnalysisJob_ReportsItsItemsOnce_AcrossItsAnalyzerStages()
     {
         progress.Finish(Finished(AnalysisStages.AnalysisJob, ProcessingJobState.Completed, Stage("embedding", 1_240, 1_240, 0), Stage("describer", 1_240, 1_240, 0), Stage("ocr", 900, 900, 0)));

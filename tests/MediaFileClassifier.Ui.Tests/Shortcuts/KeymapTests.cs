@@ -25,6 +25,7 @@ public sealed class KeymapTests
             [
                 new ShellCommands(new ShellLayout(), new ThemeService(new InMemorySettingsStore()), localizer, new FakeAppPaths(), new FakeFolderLauncher()),
                 new ShortcutCommands(new ShortcutReferenceState()),
+                new MediaFileClassifier.Ui.Review.SingleReviewCommands(new Lazy<MediaFileClassifier.Ui.ViewModels.Review.SingleReviewViewModel>(() => throw new InvalidOperationException("No Single review in this test."))),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Settings.SettingsCommands.OpenSettings, CommandGroups.Tools, 100, "Command_Settings", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Libraries.LibraryCommands.AddFolder, CommandGroups.Library, 115, "Command_AddFolder", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Libraries.LibraryCommands.ImportFiles, CommandGroups.Library, 116, "Command_ImportFiles", () => Task.CompletedTask)),

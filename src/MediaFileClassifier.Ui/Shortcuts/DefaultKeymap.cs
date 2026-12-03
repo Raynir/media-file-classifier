@@ -53,6 +53,22 @@ public static class DefaultKeymap
         Bind(RemoveItemsCommands.Remove, PhysicalKey.Delete, scope: ShortcutScopes.Browser),
         Bind(FindSimilarCommands.FindSimilar, PhysicalKey.F, KeyModifiers.Control | KeyModifiers.Shift, ShortcutScopes.Browser),
 
+        // Single review (E08-S02-T02, D049): physical keys, live only while Single review has the focus. Plain keys never
+        // fire in a text field (TextInputRules), so typing in the editor is safe.
+        Bind(SingleReviewCommands.Accept, PhysicalKey.A, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Edit, PhysicalKey.E, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Skip, PhysicalKey.S, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Skip, PhysicalKey.ArrowRight, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Reject, PhysicalKey.X, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Previous, PhysicalKey.ArrowLeft, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Reanalyze, PhysicalKey.R, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Undo, PhysicalKey.Z, KeyModifiers.Control, ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Leave, PhysicalKey.Escape, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Grid, PhysicalKey.G, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Save, PhysicalKey.Enter, KeyModifiers.Control, ShortcutScopes.Review),
+        Bind(SingleReviewCommands.ToggleZoom, PhysicalKey.Z, scope: ShortcutScopes.Review),
+        Bind(SingleReviewCommands.Play, PhysicalKey.Space, scope: ShortcutScopes.Review),
+
         // Metadata editor (E07-S02): F2 anywhere, E where an item has the focus; Ctrl+S and Esc while the editor has it.
         Bind(MetadataEditorCommands.Edit, PhysicalKey.F2),
         Bind(MetadataEditorCommands.Edit, PhysicalKey.E, scope: ShortcutScopes.Browser),

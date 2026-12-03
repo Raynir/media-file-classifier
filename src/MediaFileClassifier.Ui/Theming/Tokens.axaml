@@ -124,6 +124,7 @@
   <Thickness x:Key="Margin.ToastAction">0,8,0,0</Thickness>
   <Thickness x:Key="Margin.InfoLabel">0,0,24,0</Thickness>
   <Thickness x:Key="Margin.InfoClose">0,16,0,0</Thickness>
+  <Thickness x:Key="Margin.SinglePreview">0,0,16,0</Thickness>
   <Thickness x:Key="Padding.Panel">20,16</Thickness>
   <Thickness x:Key="Padding.Header">16</Thickness>
   <Thickness x:Key="Padding.Control">12,6</Thickness>
@@ -173,6 +174,7 @@
   <x:Double x:Key="FontSize.Body">12</x:Double>
   <x:Double x:Key="FontSize.Caption">10</x:Double>
   <x:Double x:Key="FontSize.Badge">8</x:Double>
+  <x:Double x:Key="FontSize.Display">32</x:Double>
   <FontWeight x:Key="FontWeight.Title">Bold</FontWeight>
   <FontWeight x:Key="FontWeight.Label">SemiBold</FontWeight>
   <FontWeight x:Key="FontWeight.Body">Normal</FontWeight>

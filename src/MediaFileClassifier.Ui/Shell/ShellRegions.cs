@@ -34,4 +34,24 @@ public sealed partial class ShellRegions : ObservableObject
     /// </summary>
     [ObservableProperty]
     public partial ViewModelBase? Details { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the browser area fills the window: the navigation panel, toolbar and
+    /// details panel are hidden, and the menu bar and status bar stay (Single review, D627).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChromeVisible), nameof(IsToolbarShown))]
+    public partial bool IsFullWindow { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the side panels and the toolbar may show.
+    /// </summary>
+    public bool IsChromeVisible => !IsFullWindow;
+
+    /// <summary>
+    /// Gets a value indicating whether the toolbar shows: something fills it and the window is not full-window.
+    /// </summary>
+    public bool IsToolbarShown => !IsFullWindow && Toolbar is not null;
+
+    partial void OnToolbarChanged(ViewModelBase? value) => OnPropertyChanged(nameof(IsToolbarShown));
 }

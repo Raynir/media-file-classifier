@@ -103,6 +103,13 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
     public partial int OutdatedCount { get; private set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the re-index stages its results for review (E08-S06-T03, DNEW-B5):
+    /// nothing changes until the user approves them. Unticked each time the prompt shows.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool StageResults { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether the re-index prompt shows.
     /// </summary>
     public bool HasOutdated => OutdatedCount > 0;
@@ -222,7 +229,7 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
         // The prompt names the count, so the button is the confirmation: no second question for a large run (D322).
         try
         {
-            var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Outdated));
+            var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Outdated, Staged: StageResults));
             if (result.JobId is null)
             {
                 // Nothing was queued (the items changed meanwhile, or background processing isn't running): keep the prompt and say so.
@@ -231,6 +238,7 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
             }
 
             OutdatedCount = 0;
+            StageResults = false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -243,7 +251,11 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
     /// Hides the re-index prompt until the next change.
     /// </summary>
     [RelayCommand]
-    private void ReindexLater() => OutdatedCount = 0;
+    private void ReindexLater()
+    {
+        OutdatedCount = 0;
+        StageResults = false;
+    }
 
     private async Task CountOutdatedAsync()
     {

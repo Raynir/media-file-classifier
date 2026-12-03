@@ -129,6 +129,21 @@ public sealed class ReviewQueueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StagingARun_AndReplacingItWithARunThatChangesNothing_RaiseChanged_SoTheNewSuggestionsCountFollows()
+    {
+        var item = await AddAsync(1, withRun: false);
+        await ApplyRunAsync(item.Id, "Dog", ["dog"]);
+        var raised = 0;
+        bed.Library.AnalyzerStates.Changed += (_, _) => raised++;
+
+        await ApplyRunAsync(item.Id, "Dog park", ["dog"], stage: true);
+        Assert.Equal(1, raised);
+
+        await ApplyRunAsync(item.Id, "Dog", ["dog"]);
+        Assert.Equal(2, raised);
+    }
+
+    [Fact]
     public async Task Summaries_FlagExactlyTheItemsInTheQueue_ForTheUnreviewedBadge()
     {
         var queued = await AddAsync(1, withRun: true);
@@ -201,6 +216,44 @@ public sealed class ReviewQueueTests : IAsyncLifetime
         var page = await Queue.GetPageAsync(ReviewQueueScope.WithSuggestions, ReviewQueueOrder.NewestImportFirst, null, 10, Token);
 
         Assert.Equal([suggested.Id], page.Select(position => position.ItemId));
+    }
+
+    [Fact]
+    public async Task WithSuggestionsScope_IncludesReviewedItemsAndStagedRuns_AndTheyLeaveTheirReviewStateAlone()
+    {
+        var reviewed = await AddAsync(1, withRun: true, review: ReviewOutcome.Accepted);
+        var staged = await AddAsync(2, withRun: true, review: ReviewOutcome.Edited);
+        await AddAsync(3, withRun: true);
+        await ApplyRunAsync(reviewed.Id, "Dog", ["dog", "beach"]);
+        await bed.Library.Items.SetReviewAsync([reviewed.Id], ReviewOutcome.Accepted, bed.Clock.Tick(), Token);
+
+        await ApplyRunAsync(staged.Id, "Cat", ["cat"], stage: true);
+
+        var page = await Queue.GetPageAsync(ReviewQueueScope.WithSuggestions, ReviewQueueOrder.NewestImportFirst, null, 10, Token);
+        var progress = await Queue.GetProgressAsync(ReviewQueueScope.WithSuggestions, Token);
+
+        Assert.Equal([staged.Id, reviewed.Id], page.Select(position => position.ItemId));
+        Assert.Equal(new ReviewProgress(0, 2), progress);
+        Assert.Equal(ReviewStatus.Reviewed, (await bed.Library.Items.GetAsync(staged.Id, Token))!.ReviewStatus);
+        Assert.Equal("Dog", (await bed.Library.Metadata.GetAsync(staged.Id, Token)).GetEffectiveValue(DescriptiveField.Title)!.Value.Text);
+    }
+
+    [Fact]
+    public async Task StagedScope_HoldsOnlyTheItemsWithAStagedRun_ReviewedOrNot()
+    {
+        var suggested = await AddAsync(1, withRun: true);
+        var staged = await AddAsync(2, withRun: true, review: ReviewOutcome.Accepted);
+        await ApplyRunAsync(suggested.Id, "Dog", ["dog"]);
+        await bed.Library.Metadata.UpdateAsync(suggested.Id, metadata => metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Mine"), bed.Clock.Tick()), Token);
+        await ApplyRunAsync(suggested.Id, "Dog park", ["dog"]);
+        await ApplyRunAsync(staged.Id, "Cat", ["cat"], stage: true);
+
+        var page = await Queue.GetPageAsync(ReviewQueueScope.Staged, ReviewQueueOrder.NewestImportFirst, null, 10, Token);
+        var all = await Queue.GetPageAsync(ReviewQueueScope.WithSuggestions, ReviewQueueOrder.NewestImportFirst, null, 10, Token);
+
+        Assert.Equal([staged.Id], page.Select(position => position.ItemId));
+        Assert.Equal(new ReviewProgress(0, 1), await Queue.GetProgressAsync(ReviewQueueScope.Staged, Token));
+        Assert.Equal([staged.Id, suggested.Id], all.Select(position => position.ItemId));
     }
 
     [Fact]
@@ -368,11 +421,22 @@ public sealed class ReviewQueueTests : IAsyncLifetime
         return item;
     }
 
-    private async Task ApplyRunAsync(Id<MediaItem> itemId, string title, string[] tags, double? titleConfidence = null, double? tagConfidence = null)
+    private async Task ApplyRunAsync(Id<MediaItem> itemId, string title, string[] tags, double? titleConfidence = null, double? tagConfidence = null, bool stage = false)
     {
         var run = AnalysisRun.Start(itemId, AnalyzerKeys.Describer, bed.Model, "p1", bed.Clock.Tick());
         run.Complete(bed.Clock.Tick());
         var now = bed.Clock.GetUtcNow();
+        if (stage)
+        {
+            await bed.Library.AnalyzerStates.StageRunAsync(
+                run,
+                [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText(title), null, now)],
+                [.. tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), null, now))],
+                AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, now),
+                Token);
+            return;
+        }
+
         await bed.Library.AnalyzerStates.ApplyRunAsync(
             run,
             [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText(title), titleConfidence, now)],

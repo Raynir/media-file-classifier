@@ -12,7 +12,8 @@ namespace MediaFileClassifier.Ui.Navigation;
 
 /// <summary>
 /// The Library section (E13-S02-T02): All media, Recently imported (D053) and Favorites (E11-S01), with their counts.
-/// Pending review (E08-S01-T04) counts the analysed items waiting in the review queue.
+/// Pending review (E08-S01-T04) counts the analysed items waiting in the review queue, and New suggestions (E08-S06-T04)
+/// the items with a pending AI suggestion or a staged run.
 /// </summary>
 public sealed class LibraryNavigation : INavigationContributor
 {
@@ -34,6 +35,11 @@ public sealed class LibraryNavigation : INavigationContributor
     public const string PendingReviewKey = "pending-review";
 
     /// <summary>
+    /// The key of the New suggestions entry (E08-S06-T04).
+    /// </summary>
+    public const string NewSuggestionsKey = "new-suggestions";
+
+    /// <summary>
     /// The key of the Duplicates entry (E12-S05-T03).
     /// </summary>
     public const string DuplicatesKey = "duplicates";
@@ -45,6 +51,7 @@ public sealed class LibraryNavigation : INavigationContributor
     private readonly NavigationEntry recentlyImported;
     private readonly NavigationEntry favorites;
     private readonly NavigationEntry pendingReview;
+    private readonly NavigationEntry newSuggestions;
     private readonly NavigationEntry duplicates;
 
     /// <summary>
@@ -53,7 +60,7 @@ public sealed class LibraryNavigation : INavigationContributor
     /// <param name="sender">Sends the count queries.</param>
     /// <param name="clock">The clock, for Recently imported.</param>
     /// <param name="localizer">UI strings.</param>
-    /// <param name="pages">Opens the Duplicates and Review pages, or <c>null</c> when the entries have nothing to open.</param>
+    /// <param name="pages">Opens the Duplicates and Review pages and the New suggestions queue, or <c>null</c> when the entries have nothing to open.</param>
     /// <param name="pendingCount">Receives the Pending review count for the review command, or <c>null</c>.</param>
     public LibraryNavigation(ISender sender, TimeProvider clock, Localizer localizer, BrowserPages? pages = null, PendingReviewCount? pendingCount = null)
     {
@@ -71,6 +78,11 @@ public sealed class LibraryNavigation : INavigationContributor
             Open = pages is null ? null : pages.ShowReview,
             HidesZeroCount = true,
         };
+        newSuggestions = new NavigationEntry(NewSuggestionsKey, localizer.Get("Navigation_NewSuggestions"), "Icon.Provenance.NewSuggestion", scope: null)
+        {
+            Open = pages is null ? null : pages.ShowNewSuggestions,
+            HidesZeroCount = true,
+        };
         duplicates = new NavigationEntry(DuplicatesKey, localizer.Get("Navigation_Duplicates"), "Icon.Duplicates", scope: null)
         {
             Open = pages is null ? null : pages.ShowDuplicates,
@@ -80,6 +92,7 @@ public sealed class LibraryNavigation : INavigationContributor
         Section.Entries.Add(recentlyImported);
         Section.Entries.Add(favorites);
         Section.Entries.Add(pendingReview);
+        Section.Entries.Add(newSuggestions);
         Section.Entries.Add(duplicates);
     }
 
@@ -95,6 +108,7 @@ public sealed class LibraryNavigation : INavigationContributor
         favorites.Count = await sender.Send(new CountLibraryItemsQuery(BrowseScope.Favorites.ToFilter(now)), cancellationToken);
         pendingReview.Count = (await sender.Send(new GetReviewProgressQuery(ReviewQueueScope.Library), cancellationToken)).Pending;
         pendingCount?.Set(pendingReview.Count ?? 0);
+        newSuggestions.Count = (await sender.Send(new GetReviewProgressQuery(ReviewQueueScope.WithSuggestions), cancellationToken)).Pending;
         duplicates.Count = (await sender.Send(new GetDuplicateStatisticsQuery(), cancellationToken)).OpenGroups;
     }
 }

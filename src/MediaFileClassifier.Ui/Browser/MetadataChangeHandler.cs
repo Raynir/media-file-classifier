@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Details;
+using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Metadata;
 using MediatR;
 
@@ -9,12 +10,18 @@ namespace MediaFileClassifier.Ui.Browser;
 /// <summary>
 /// Updates the open views when user values change (D370): the grid reloads at once; for favorites (E11-S01-T01) the
 /// Favorite command reads the selection's state again, and for fields and tags (E07-S01-T03) the details panel reloads
-/// the item it shows, if it changed. The navigation panel's counts follow the library's own change event.
+/// the item it shows, if it changed. The navigation panel's counts mostly follow the library's own change event; a field
+/// or tag change refreshes them too, since resolving suggestions changes the New suggestions count (E08-S06-T04).
 /// </summary>
 /// <param name="grid">The thumbnail grid.</param>
 /// <param name="commands">The Favorite command.</param>
 /// <param name="details">The details panel, resolved when a change arrives.</param>
-public sealed class MetadataChangeHandler(Func<ThumbnailGridViewModel> grid, FavoriteCommands commands, Func<DetailsPanelViewModel> details)
+/// <param name="navigation">The navigation panel, resolved when a change arrives, or <see langword="null"/> for none.</param>
+public sealed class MetadataChangeHandler(
+    Func<ThumbnailGridViewModel> grid,
+    FavoriteCommands commands,
+    Func<DetailsPanelViewModel> details,
+    Func<NavigationPanelViewModel>? navigation = null)
     : INotificationHandler<ItemsMetadataChanged>
 {
     /// <inheritdoc />
@@ -33,6 +40,7 @@ public sealed class MetadataChangeHandler(Func<ThumbnailGridViewModel> grid, Fav
             if (notification.Change.HasFlag(ItemMetadataChange.Fields) || notification.Change.HasFlag(ItemMetadataChange.Tags))
             {
                 details().Reload(notification.ItemIds, notification.Fields, notification.Change.HasFlag(ItemMetadataChange.Tags));
+                navigation?.Invoke().RequestCountsRefresh();
             }
 
             if (notification.Change.HasFlag(ItemMetadataChange.Analysis))

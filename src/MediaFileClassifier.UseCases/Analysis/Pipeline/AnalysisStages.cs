@@ -21,6 +21,20 @@ public static class AnalysisStages
     public const string EmbeddingError = "analysis.embedding";
 
     /// <summary>
+    /// The end of a staged analysis job's description (E08-S06-T03), e.g. "Analyze 1,240 items (staged)": the job's
+    /// stored record of being staged, which the processing queue shows and the finished-job notification reads. Not a
+    /// constant, so it isn't taken for a stage key.
+    /// </summary>
+    public static readonly string StagedSuffix = " (staged)";
+
+    /// <summary>
+    /// Tells whether a job description is a staged analysis's.
+    /// </summary>
+    /// <param name="description">The job description.</param>
+    /// <returns><see langword="true"/> if it ends with <see cref="StagedSuffix"/>.</returns>
+    public static bool IsStaged(string? description) => description?.EndsWith(StagedSuffix, StringComparison.Ordinal) == true;
+
+    /// <summary>
     /// Gets whether a stage key, e.g. a <c>MediaItemError</c>'s stage, belongs to the analysis pipeline.
     /// </summary>
     /// <param name="stage">The stage key.</param>

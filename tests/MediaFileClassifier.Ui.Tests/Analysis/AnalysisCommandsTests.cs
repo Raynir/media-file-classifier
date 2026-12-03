@@ -102,6 +102,44 @@ public sealed class AnalysisCommandsTests
         Assert.Contains("500 items", question);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnalyzeResults_LargeRun_OffersStaging_AndQueuesAStagedJobOnlyWhenTicked(bool stage)
+    {
+        var bed = new Bed { Resolved = Items(AnalysisRunner.ConfirmFrom) };
+        bed.Dialogs.Stage = stage;
+
+        await bed.RunAsync(AnalysisCommands.AnalyzeResults);
+
+        Assert.Single(bed.Dialogs.StageableQuestions);
+        Assert.Equal(stage, Assert.Single(bed.Queued).Staged);
+    }
+
+    [Fact]
+    public async Task AnalyzePending_LargeRun_DoesNotOfferStaging()
+    {
+        var bed = new Bed { Resolved = Items(AnalysisRunner.ConfirmFrom) };
+        bed.Dialogs.Stage = true;
+
+        await bed.RunAsync(AnalysisCommands.AnalyzePending);
+
+        Assert.Single(bed.Dialogs.Questions);
+        Assert.Empty(bed.Dialogs.StageableQuestions);
+        Assert.False(Assert.Single(bed.Queued).Staged);
+    }
+
+    [Fact]
+    public async Task Analyze_SmallRun_IsNeverStaged()
+    {
+        var bed = new Bed { Resolved = Items(3) };
+        bed.Dialogs.Stage = true;
+
+        await bed.RunAsync(AnalysisCommands.AnalyzeResults);
+
+        Assert.False(Assert.Single(bed.Queued).Staged);
+    }
+
     [Fact]
     public async Task AnalyzeResults_ShowsTheEstimate_WhenARateIsKnown()
     {
@@ -256,9 +294,20 @@ public sealed class AnalysisCommandsTests
     {
         public bool Answer { get; set; } = true;
 
+        public bool Stage { get; set; }
+
         public List<string> Questions { get; } = [];
 
+        public List<string> StageableQuestions { get; } = [];
+
         public List<string> Notices { get; } = [];
+
+        public Task<(bool Confirmed, bool Staged)> ConfirmStageableAsync(string message, string confirmLabel, string cancelLabel)
+        {
+            Questions.Add(message);
+            StageableQuestions.Add(message);
+            return Task.FromResult((Answer, Answer && Stage));
+        }
 
         public Task<bool> ConfirmAsync(string message, string confirmLabel, string cancelLabel)
         {

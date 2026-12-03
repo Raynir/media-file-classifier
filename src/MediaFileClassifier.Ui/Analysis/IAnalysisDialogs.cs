@@ -15,6 +15,16 @@ public interface IAnalysisDialogs
     Task<bool> ConfirmAsync(string message, string confirmLabel, string cancelLabel);
 
     /// <summary>
+    /// Asks the user to confirm a re-analysis, with "Stage results for review" (E08-S06-T03, DNEW-B5): unticked, not
+    /// remembered.
+    /// </summary>
+    /// <param name="message">The question.</param>
+    /// <param name="confirmLabel">The label of the button that confirms.</param>
+    /// <param name="cancelLabel">The label of the button that declines.</param>
+    /// <returns>Whether the user confirmed, and whether they ticked the option.</returns>
+    Task<(bool Confirmed, bool Staged)> ConfirmStageableAsync(string message, string confirmLabel, string cancelLabel);
+
+    /// <summary>
     /// Tells the user something.
     /// </summary>
     /// <param name="message">The message.</param>

@@ -35,6 +35,26 @@ public partial class LibraryMessageWindow : Window
         }
     }
 
+    /// <summary>
+    /// Gets a value indicating whether the optional choice is ticked.
+    /// </summary>
+    public bool IsOptionChecked => OptionCheck.IsChecked == true;
+
+    /// <summary>
+    /// Adds a choice that goes with the answer, unticked.
+    /// </summary>
+    /// <param name="label">The check box's text.</param>
+    /// <param name="help">The line under it.</param>
+    /// <returns>This window.</returns>
+    public LibraryMessageWindow WithOption(string label, string help)
+    {
+        OptionCheck.Content = label;
+        OptionHelp.Text = help;
+        OptionPanel.IsVisible = true;
+        Avalonia.Automation.AutomationProperties.SetHelpText(OptionCheck, help);
+        return this;
+    }
+
     private void OnPrimary(object? sender, RoutedEventArgs e) => Close(true);
 
     private void OnSecondary(object? sender, RoutedEventArgs e) => Close(false);

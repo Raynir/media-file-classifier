@@ -1270,6 +1270,9 @@
   <data name="Navigation_PendingReview" xml:space="preserve">
     <value>Pending review</value>
   </data>
+  <data name="Navigation_NewSuggestions" xml:space="preserve">
+    <value>New suggestions</value>
+  </data>
   <data name="Review_Title" xml:space="preserve">
     <value>Pending review</value>
   </data>
@@ -2570,6 +2573,12 @@
   <data name="Analyze_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Analyze_Stage" xml:space="preserve">
+    <value>Stage results for review</value>
+  </data>
+  <data name="Analyze_StageHelp" xml:space="preserve">
+    <value>Nothing changes until you approve the new results in New suggestions. Use this to compare a new model.</value>
+  </data>
   <data name="Analyze_BacklogConfirm" xml:space="preserve">
     <value>{0} imported while automatic analysis was off are waiting to be analyzed. Analyze them now?</value>
     <comment>{0} is Folders_Items or Folders_ItemsOne.</comment>
@@ -2912,6 +2921,18 @@
   <data name="Notification_AnalysisDone_Other" xml:space="preserve">
     <value>Analysis finished: {0} items</value>
   </data>
+  <data name="Notification_StagedReady_One" xml:space="preserve">
+    <value>{0} staged result is ready to review</value>
+  </data>
+  <data name="Notification_StagedReady_Other" xml:space="preserve">
+    <value>{0} staged results are ready to review</value>
+  </data>
+  <data name="Notification_OpenNewSuggestions" xml:space="preserve">
+    <value>Open New suggestions</value>
+  </data>
+  <data name="Notification_StagedPartial" xml:space="preserve">
+    <value>{0} results staged, {1} failed. They wait in New suggestions.</value>
+  </data>
   <data name="Notification_AnalysisPartial" xml:space="preserve">
     <value>Analysis finished: {0} analysed, {1} failed</value>
   </data>
@@ -3094,6 +3115,9 @@
   </data>
   <data name="Command_ShowRecentlyImported" xml:space="preserve">
     <value>Recently imported</value>
+  </data>
+  <data name="Command_ShowNewSuggestions" xml:space="preserve">
+    <value>New suggestions</value>
   </data>
   <data name="Command_ExcludedItems" xml:space="preserve">
     <value>E_xcluded items…</value>
@@ -4006,6 +4030,272 @@
   </data>
   <data name="Duplicates_CardsLabel" xml:space="preserve">
     <value>Files in the group</value>
+  </data>
+  <data name="Compare_Open" xml:space="preserve">
+    <value>Compare AI runs</value>
+  </data>
+  <data name="Compare_OpenTip" xml:space="preserve">
+    <value>Compare the previous AI run with the new one, field by field</value>
+  </data>
+  <data name="Compare_Title" xml:space="preserve">
+    <value>Compare · {0}</value>
+  </data>
+  <data name="Compare_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Compare_PreviousRun" xml:space="preserve">
+    <value>Previous run: {0} · {1}</value>
+  </data>
+  <data name="Compare_PreviousRun_NotKept" xml:space="preserve">
+    <value>Previous run: {0}</value>
+  </data>
+  <data name="Compare_NewRun" xml:space="preserve">
+    <value>New run: {0} · {1}</value>
+  </data>
+  <data name="Compare_Column_Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="Compare_Column_Previous" xml:space="preserve">
+    <value>Previous AI</value>
+  </data>
+  <data name="Compare_Column_New" xml:space="preserve">
+    <value>New AI</value>
+  </data>
+  <data name="Compare_Column_User" xml:space="preserve">
+    <value>Your value</value>
+  </data>
+  <data name="Compare_Changed" xml:space="preserve">
+    <value>Changed</value>
+  </data>
+  <data name="Compare_Unchanged_One" xml:space="preserve">
+    <value>{0} field unchanged</value>
+  </data>
+  <data name="Compare_Unchanged_Other" xml:space="preserve">
+    <value>{0} fields unchanged</value>
+  </data>
+  <data name="Compare_NotKept" xml:space="preserve">
+    <value>Not kept</value>
+  </data>
+  <data name="Compare_None" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Compare_NoDifferences" xml:space="preserve">
+    <value>The two runs agree. No changes to review.</value>
+  </data>
+  <data name="Compare_BackToItem" xml:space="preserve">
+    <value>Back to the item</value>
+  </data>
+  <data name="Compare_NoRuns" xml:space="preserve">
+    <value>This item has no AI results to compare.</value>
+  </data>
+  <data name="Compare_LoadFailed" xml:space="preserve">
+    <value>The comparison couldn't be loaded.</value>
+  </data>
+  <data name="Compare_Loading" xml:space="preserve">
+    <value>Loading the comparison…</value>
+  </data>
+  <data name="Compare_Tag_AlreadyYours" xml:space="preserve">
+    <value>Already yours</value>
+  </data>
+  <data name="Compare_Row_Name" xml:space="preserve">
+    <value>{0}. Previous: {1}. New: {2}.</value>
+  </data>
+  <data name="Compare_Row_NameChanged" xml:space="preserve">
+    <value>{0}, changed. Previous: {1}. New: {2}.</value>
+  </data>
+  <data name="Compare_Row_UserEdited" xml:space="preserve">
+    <value>Your value: {0}, edited</value>
+  </data>
+  <data name="Compare_Row_UserAccepted" xml:space="preserve">
+    <value>Your value: {0}, accepted</value>
+  </data>
+  <data name="Compare_PreviewLabel" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Compare_RowsLabel" xml:space="preserve">
+    <value>Compared fields</value>
+  </data>
+  <data name="Editor_Field_People" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="Compare_AcceptNew" xml:space="preserve">
+    <value>Accept new</value>
+  </data>
+  <data name="Compare_KeepCurrent" xml:space="preserve">
+    <value>Keep current</value>
+  </data>
+  <data name="Compare_RestorePrevious" xml:space="preserve">
+    <value>Restore previous</value>
+  </data>
+  <data name="Compare_AcceptNew_For" xml:space="preserve">
+    <value>Accept new for {0}</value>
+  </data>
+  <data name="Compare_KeepCurrent_For" xml:space="preserve">
+    <value>Keep current for {0}</value>
+  </data>
+  <data name="Compare_RestorePrevious_For" xml:space="preserve">
+    <value>Restore previous for {0}</value>
+  </data>
+  <data name="Compare_KeepNote" xml:space="preserve">
+    <value>Your value stays unless you choose Accept new.</value>
+  </data>
+  <data name="Compare_AcceptAllNew" xml:space="preserve">
+    <value>Accept all new</value>
+  </data>
+  <data name="Compare_KeepAllCurrent" xml:space="preserve">
+    <value>Keep all current</value>
+  </data>
+  <data name="Compare_Apply" xml:space="preserve">
+    <value>Apply choices</value>
+  </data>
+  <data name="Compare_Apply_One" xml:space="preserve">
+    <value>Apply {0} choice</value>
+  </data>
+  <data name="Compare_Apply_Other" xml:space="preserve">
+    <value>Apply {0} choices</value>
+  </data>
+  <data name="Compare_ApplyFailed" xml:space="preserve">
+    <value>The choices couldn't be applied. Try again.</value>
+  </data>
+  <data name="Compare_ActionsLabel" xml:space="preserve">
+    <value>Comparison actions</value>
+  </data>
+  <data name="Compare_ResolutionLabel" xml:space="preserve">
+    <value>Resolution</value>
+  </data>
+  <data name="Compare_Tag_Add" xml:space="preserve">
+    <value>✓ add</value>
+  </data>
+  <data name="Compare_Tag_Dismiss" xml:space="preserve">
+    <value>✕ dismiss</value>
+  </data>
+  <data name="Compare_Tag_Remove" xml:space="preserve">
+    <value>✓ remove</value>
+  </data>
+  <data name="Compare_Tag_Keep" xml:space="preserve">
+    <value>✕ keep</value>
+  </data>
+  <data name="Compare_Tag_AddName" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="Compare_Tag_DismissName" xml:space="preserve">
+    <value>Dismiss {0}</value>
+  </data>
+  <data name="Compare_Tag_RemoveName" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Compare_Tag_KeepName" xml:space="preserve">
+    <value>Keep {0}</value>
+  </data>
+  <data name="Compare_Tag_Settled" xml:space="preserve">
+    <value>Removal accepted</value>
+  </data>
+  <data name="Compare_GuardName" xml:space="preserve">
+    <value>Compare · {0}</value>
+  </data>
+  <data name="Compare_StagedInfo" xml:space="preserve">
+    <value>Staged results — nothing has changed yet. Approving applies them.</value>
+  </data>
+  <data name="Compare_Column_Current" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="Compare_Column_Staged" xml:space="preserve">
+    <value>Staged ({0} · {1})</value>
+  </data>
+  <data name="Compare_Approve" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="Compare_Approve_For" xml:space="preserve">
+    <value>Approve for {0}</value>
+  </data>
+  <data name="Compare_ApproveAll" xml:space="preserve">
+    <value>Approve all</value>
+  </data>
+  <data name="Compare_KeepNote_Staged" xml:space="preserve">
+    <value>Your value stays unless you choose Approve.</value>
+  </data>
+  <data name="Compare_StagedIncomplete" xml:space="preserve">
+    <value>Decide every change to apply staged results, or keep all current to discard them.</value>
+  </data>
+  <data name="Compare_QueueTitle" xml:space="preserve">
+    <value>Suggestions · {0} of {1}</value>
+  </data>
+  <data name="Compare_QueueEmpty" xml:space="preserve">
+    <value>No new suggestions. Every AI suggestion has been decided.</value>
+  </data>
+  <data name="Compare_PreviousItem" xml:space="preserve">
+    <value>Previous item</value>
+  </data>
+  <data name="Compare_NextItem" xml:space="preserve">
+    <value>Skip to the next item (S)</value>
+  </data>
+  <data name="Compare_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions" xml:space="preserve">
+    <value>Accept all new suggestions…</value>
+  </data>
+  <data name="Compare_DismissAll" xml:space="preserve">
+    <value>Dismiss all…</value>
+  </data>
+  <data name="Compare_ApproveAllStaged" xml:space="preserve">
+    <value>Approve all…</value>
+  </data>
+  <data name="Compare_DiscardAllStaged" xml:space="preserve">
+    <value>Discard all…</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions_Confirm" xml:space="preserve">
+    <value>Apply the new AI results to {0} items?
+Fields you edited or accepted get the new value too.</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions_Button" xml:space="preserve">
+    <value>Accept {0}</value>
+  </data>
+  <data name="Compare_DismissAll_Confirm" xml:space="preserve">
+    <value>Keep the current values of {0} items? The suggestions are dismissed.</value>
+  </data>
+  <data name="Compare_DismissAll_Button" xml:space="preserve">
+    <value>Keep current {0}</value>
+  </data>
+  <data name="Compare_ApproveAllStaged_Confirm" xml:space="preserve">
+    <value>Approve the staged results of {0} items?
+Their new values are applied; fields you edited or accepted get them as suggestions.</value>
+  </data>
+  <data name="Compare_ApproveAllStaged_Button" xml:space="preserve">
+    <value>Approve {0}</value>
+  </data>
+  <data name="Compare_DiscardAllStaged_Confirm" xml:space="preserve">
+    <value>Discard the staged results of {0} items? Nothing changes.</value>
+  </data>
+  <data name="Compare_DiscardAllStaged_Button" xml:space="preserve">
+    <value>Discard {0}</value>
+  </data>
+  <data name="Compare_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Compare_BulkProgress" xml:space="preserve">
+    <value>Applying {0} of {1} items…</value>
+  </data>
+  <data name="Compare_BulkStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Compare_BulkStopped" xml:space="preserve">
+    <value>Stopped. The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkLeave_Confirm" xml:space="preserve">
+    <value>A bulk action is running. Stop it and leave? The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkLeave_Button" xml:space="preserve">
+    <value>Stop and leave</value>
+  </data>
+  <data name="Compare_BulkLeave_Stay" xml:space="preserve">
+    <value>Stay</value>
+  </data>
+  <data name="Compare_BulkStoppedOnLeave" xml:space="preserve">
+    <value>The bulk action on new suggestions stopped. The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkFailed" xml:space="preserve">
+    <value>Couldn't finish. The items done so far keep their changes.</value>
   </data>
   <data name="Confidence_Level_High" xml:space="preserve">
     <value>High</value>

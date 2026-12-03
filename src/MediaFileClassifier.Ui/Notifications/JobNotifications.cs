@@ -83,6 +83,24 @@ public sealed class JobNotifications(
         var failed = Math.Min(items, job.Failed);
         var done = items - failed;
         var kind = isImport ? "Import" : "Analysis";
+        if (failed == 0 && !isImport && AnalysisStages.IsStaged(job.Description))
+        {
+            // Staged results changed nothing yet: they wait in New suggestions (E08-S06-T03).
+            return new Notification(
+                localizer.Format(done == 1 ? "Notification_StagedReady_One" : "Notification_StagedReady_Other", Format.Number(done)),
+                NotificationSeverity.Success,
+                new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions));
+        }
+
+        if (done > 0 && !isImport && AnalysisStages.IsStaged(job.Description))
+        {
+            // The staged results still wait in New suggestions; the failures are in the processing queue and the log.
+            return new Notification(
+                localizer.Format("Notification_StagedPartial", Format.Number(done), Format.Number(failed)),
+                NotificationSeverity.Warning,
+                new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions));
+        }
+
         if (failed == 0)
         {
             var action = isImport

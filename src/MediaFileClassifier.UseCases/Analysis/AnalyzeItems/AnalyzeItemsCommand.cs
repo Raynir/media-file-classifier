@@ -27,4 +27,10 @@ public sealed record AnalyzeItemsCommand(
     /// when re-indexing (E06-S07-T02). An item with an empty list is left out.
     /// </summary>
     public IReadOnlyDictionary<Id<MediaItem>, IReadOnlyList<string>>? ItemAnalyzers { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the describer and OCR results are staged for review instead of applied
+    /// (E08-S06-T03): nothing changes until the user approves them.
+    /// </summary>
+    public bool Staged { get; init; }
 }

@@ -70,7 +70,7 @@ public sealed class LibraryShell
     private void Update()
     {
         // A library change shows the media browser again, so a page of the old library never stays.
-        pages?.ShowBrowser();
+        pages?.CloseForLibraryChange();
         if (session.Current is null)
         {
             shownGrid?.Deactivate();

@@ -41,10 +41,11 @@ public sealed class NavigationPanelTests : IAsyncDisposable
 
         Assert.Equal(["Library", "Folders"], panel.Sections.Select(section => section.Title));
         var library = panel.Sections[0];
-        Assert.Equal(["All media", "Recently imported", "Favorites", "Pending review", "Duplicates"], library.Entries.Select(entry => entry.Label));
-        Assert.Equal([6, 5, 0, 0, 0], library.Entries.Select(entry => entry.Count));
+        Assert.Equal(["All media", "Recently imported", "Favorites", "Pending review", "New suggestions", "Duplicates"], library.Entries.Select(entry => entry.Label));
+        Assert.Equal([6, 5, 0, 0, 0, 0], library.Entries.Select(entry => entry.Count));
         Assert.Null(library.Entries[3].CountText);
         Assert.Null(library.Entries[4].CountText);
+        Assert.Null(library.Entries[5].CountText);
         Assert.Same(library.Entries[0], panel.SelectedEntry);
         Assert.Equal(6, await Source.CountAsync(Token));
 
@@ -103,9 +104,10 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         var registry = withJobs.Services.GetRequiredService<CommandRegistry>();
         registry.Refresh();
 
-        // Show imported items (import), View failed items (jobs that had failures), Open settings (e.g. a provider error).
+        // Show imported items (import), View failed items (jobs that had failures), Open settings (e.g. a provider error),
+        // Open New suggestions (staged results).
         Assert.Equal("library.show-recently-imported", JobNotifications.ImportedItemsCommand);
-        foreach (var id in new[] { JobNotifications.ImportedItemsCommand, ProcessingCommands.OpenQueue, SettingsCommands.OpenSettings })
+        foreach (var id in new[] { JobNotifications.ImportedItemsCommand, ProcessingCommands.OpenQueue, SettingsCommands.OpenSettings, NavigationCommands.ShowNewSuggestions })
         {
             Assert.True(registry.TryGet(id, out var command), id);
             Assert.True(command.IsEnabled, id);
@@ -155,7 +157,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         await app.Services.GetRequiredService<ISender>().Send(new RemoveFolderCommand(videos.Id), Token);
         await panel.RefreshAsync();
 
-        Assert.Equal([6, 5, 0, 0, 0], panel.Sections[0].Entries.Select(entry => entry.Count));
+        Assert.Equal([6, 5, 0, 0, 0, 0], panel.Sections[0].Entries.Select(entry => entry.Count));
         var entry = Assert.Single(panel.Sections[1].Entries);
         Assert.Same(photosEntry, entry);
         Assert.Equal(6, entry.Count);

@@ -105,6 +105,12 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     public partial bool HasTranscript { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether an analyzer of the item kept a previous run, so its runs can be compared (E08-S06).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasPreviousRun { get; private set; }
+
+    /// <summary>
     /// Gets a value indicating whether anything is staged and not saved.
     /// </summary>
     [ObservableProperty]
@@ -530,6 +536,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
         HasTranscript = Transcript.HasText;
         shown = view;
+        HasPreviousRun = view?.HasPreviousRun == true;
         ApplyTags(view);
         NewTagText = string.Empty;
         TagError = null;

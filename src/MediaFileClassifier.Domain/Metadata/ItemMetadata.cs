@@ -20,7 +20,7 @@ namespace MediaFileClassifier.Domain.Metadata;
 /// Older runs are pruned with their values and tags. Accepted values keep a <see cref="RunReference"/> snapshot,
 /// so they stay meaningful after their run is pruned.</para>
 /// </remarks>
-public sealed class ItemMetadata
+public sealed partial class ItemMetadata
 {
     private readonly Dictionary<DescriptiveField, TechnicalFieldValue> technicalValues = [];
     private readonly Dictionary<DescriptiveField, UserFieldValue> userValues = [];
@@ -141,7 +141,7 @@ public sealed class ItemMetadata
     /// <param name="analyzer">Analyzer key.</param>
     /// <returns>The previous runs.</returns>
     public IReadOnlyList<AnalysisRun> GetPreviousRuns(string analyzer) =>
-        [.. NewestFirst(runs.Where(run => !run.IsActive && run.Analyzer == analyzer))];
+        [.. NewestFirst(runs.Where(run => !run.IsActive && !run.IsStaged && run.Analyzer == analyzer))];
 
     public IReadOnlyList<AiFieldValue> GetRunValues(Id<AnalysisRun> runId) =>
         [.. aiValues.Where(value => value.RunId == runId)];
@@ -502,28 +502,11 @@ public sealed class ItemMetadata
         IEnumerable<TagAssignment> runTags,
         int retainedPreviousRuns)
     {
-        ArgumentNullException.ThrowIfNull(run);
-        ArgumentNullException.ThrowIfNull(values);
-        ArgumentNullException.ThrowIfNull(runTags);
         ArgumentOutOfRangeException.ThrowIfNegative(retainedPreviousRuns);
-        EnsureItem(run.ItemId);
-        if (run.Status != AnalysisRunStatus.Completed)
-        {
-            throw new InvalidOperationException($"Run {run.Id} isn't completed.");
-        }
+        var (newValues, newTags) = CheckNewRun(run, values, runTags);
 
-        if (runs.Any(existing => existing.Id == run.Id))
-        {
-            throw new InvalidOperationException($"Run {run.Id} is already applied.");
-        }
-
-        var newValues = values.ToList();
-        var newTags = runTags.ToList();
-        if (newValues.Any(value => value.RunId != run.Id) || newTags.Any(tag => tag.Source != MetadataSource.AI || tag.RunId != run.Id))
-        {
-            throw new ArgumentException($"Every value and tag must belong to run {run.Id}.", nameof(values));
-        }
-
+        // DNEW-B4: the newest run wins, so a staged run of the analyzer is dropped once a newer run is applied.
+        var superseded = RemoveStagedRun(run.Analyzer);
         var before = Snapshot();
 
         var previous = GetActiveRun(run.Analyzer);
@@ -551,6 +534,10 @@ public sealed class ItemMetadata
 
         SuggestTags(run, previous, newTags);
         var pruned = Prune(run.Analyzer, retainedPreviousRuns);
+        if (superseded is not null)
+        {
+            pruned.Insert(0, superseded.Value);
+        }
 
         return new RunApplication(pruned, !SameAs(before, Snapshot()));
     }
@@ -587,7 +574,7 @@ public sealed class ItemMetadata
 
     private List<Id<AnalysisRun>> Prune(string analyzer, int retainedPreviousRuns)
     {
-        var pruned = NewestFirst(runs.Where(run => !run.IsActive && run.Analyzer == analyzer))
+        var pruned = NewestFirst(runs.Where(run => !run.IsActive && !run.IsStaged && run.Analyzer == analyzer))
             .Skip(retainedPreviousRuns)
             .Select(run => run.Id)
             .ToList();

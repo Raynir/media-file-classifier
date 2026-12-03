@@ -21,6 +21,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Commands;
@@ -31,6 +32,7 @@ using MediaFileClassifier.UseCases.Browsing.ItemKeyframes;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
+using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetBulkMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetItemMetadata;
@@ -63,6 +65,26 @@ public sealed class DetailsPanelTests : IDisposable
         // The container disposes it as itself and as IItemOpener; the second time used to cancel a disposed token (MFC-1006).
         bed.Panel.Dispose();
         bed.Panel.Dispose();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task CompareRunsLink_IsOfferedOnlyWhenAnAnalyzerKeptAPreviousRun_AndOpensTheComparison(bool hasPreviousRun) => TestApp.RunAsync(() =>
+    {
+        var host = new RecordingComparisonHost();
+        var bed = new Bed(this, 3, runComparison: host) { HasPreviousRun = hasPreviousRun };
+
+        bed.Select(1, SelectionGesture.Replace);
+        bed.Wait(bed.Panel.Editor.Loading);
+
+        Assert.Equal(hasPreviousRun, bed.Panel.CanCompareRuns);
+        bed.Panel.CompareRunsCommand.Execute(null);
+        Assert.Equal(hasPreviousRun ? [bed.Source.Ids[1]] : [], host.Shown);
+
+        // Several items selected: the editor is the bulk one, without the link.
+        bed.Select(2, SelectionGesture.Range);
+        Assert.False(bed.Panel.CanCompareRuns);
     });
 
     [Fact]
@@ -868,7 +890,7 @@ public sealed class DetailsPanelTests : IDisposable
         private readonly string original;
         private readonly string corrupt;
 
-        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false)
+        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null)
         {
             this.test = test;
             original = test.WriteImage("original.png", 400, 300);
@@ -889,7 +911,7 @@ public sealed class DetailsPanelTests : IDisposable
             Strip = withStrip ? new KeyframeStripViewModel(this, null, null, Localizer.Current) : null;
             Video = withVideo ? new VideoPlayerViewModel(Players, null, null, Layout, Localizer.Current) : null;
             Panel = new DetailsPanelViewModel(
-                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects);
+                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison);
             Selection.ConfirmChange = Guard.ConfirmLeaveAsync;
         }
 
@@ -918,6 +940,8 @@ public sealed class DetailsPanelTests : IDisposable
         public DetailsPanelViewModel Panel { get; }
 
         public ItemAvailability Availability { get; set; }
+
+        public bool HasPreviousRun { get; set; }
 
         public KeyframeStripViewModel? Strip { get; }
 
@@ -953,9 +977,9 @@ public sealed class DetailsPanelTests : IDisposable
 
         public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
-            if (request is GetItemMetadataQuery)
+            if (request is GetItemMetadataQuery metadata)
             {
-                return Task.FromResult((TResponse)(object)null!);
+                return Task.FromResult((TResponse)(object)(HasPreviousRun ? ItemMetadataView.From(new ItemMetadata(metadata.ItemId)) with { HasPreviousRun = true } : null)!);
             }
 
             if (request is ResolveItemSelectionQuery)
@@ -1006,6 +1030,13 @@ public sealed class DetailsPanelTests : IDisposable
         public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class RecordingComparisonHost : IRunComparisonHost
+    {
+        public List<Id<MediaItem>> Shown { get; } = [];
+
+        public void ShowRunComparison(Id<MediaItem> itemId) => Shown.Add(itemId);
     }
 
     /// <summary>

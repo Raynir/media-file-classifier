@@ -47,11 +47,15 @@
           <Button x:Name="ReindexNowButton" Classes="accent" Content="{l:Loc Profile_ReindexNow}" Command="{Binding ReindexOutdatedCommand}" />
           <Button x:Name="ReindexLaterButton" Content="{l:Loc Profile_ReindexLater}" Command="{Binding ReindexLaterCommand}" />
         </StackPanel>
-        <TextBlock x:Name="OutdatedText"
-                   Text="{Binding OutdatedText}"
-                   Margin="{DynamicResource Padding.Compact}"
-                   VerticalAlignment="Center"
-                   TextWrapping="Wrap" />
+        <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center">
+          <TextBlock x:Name="OutdatedText" Text="{Binding OutdatedText}" TextWrapping="Wrap" />
+          <!-- E08-S06-T03, DNEW-B5: unticked each time, not remembered. -->
+          <CheckBox x:Name="StageResultsCheck"
+                    Content="{l:Loc Analyze_Stage}"
+                    IsChecked="{Binding StageResults}"
+                    ToolTip.Tip="{l:Loc Analyze_StageHelp}"
+                    AutomationProperties.HelpText="{l:Loc Analyze_StageHelp}" />
+        </StackPanel>
       </DockPanel>
     </Border>
 

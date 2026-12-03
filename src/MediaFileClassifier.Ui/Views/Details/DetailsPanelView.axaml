@@ -292,9 +292,18 @@
     <TabControl SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="{l:Loc Details_Tab_Overview}">
         <Panel>
-          <Panel IsVisible="{Binding IsSingleEdit}">
+          <DockPanel IsVisible="{Binding IsSingleEdit}">
+            <!-- Compare AI runs (E08-S06): only when an analyzer kept a previous run. -->
+            <HyperlinkButton x:Name="CompareRunsLink"
+                             DockPanel.Dock="Top"
+                             Margin="{DynamicResource Padding.Compact}"
+                             Content="{l:Loc Compare_Open}"
+                             Command="{Binding CompareRunsCommand}"
+                             IsVisible="{Binding CanCompareRuns}"
+                             ToolTip.Tip="{l:Loc Compare_OpenTip}"
+                             AutomationProperties.Name="{l:Loc Compare_Open}" />
             <v:MetadataEditorView x:Name="Editor" DataContext="{Binding Editor}" />
-          </Panel>
+          </DockPanel>
           <Panel IsVisible="{Binding IsBulk}">
             <v:BulkEditorView x:Name="BulkEditor" DataContext="{Binding BulkEditor}" />
           </Panel>

@@ -13,7 +13,8 @@ namespace MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 /// <param name="Scope">The scope.</param>
 /// <param name="Analyzers">Analyzer keys to run, or <see langword="null"/> for the whole profile.</param>
 /// <param name="Description">The job's description; one that names the scope if <see langword="null"/>.</param>
-public sealed record AnalyzeScopeCommand(AnalysisScope Scope, IReadOnlyCollection<string>? Analyzers = null, string? Description = null)
+/// <param name="Staged">Whether the results are staged for review instead of applied (E08-S06-T03, DNEW-B5).</param>
+public sealed record AnalyzeScopeCommand(AnalysisScope Scope, IReadOnlyCollection<string>? Analyzers = null, string? Description = null, bool Staged = false)
     : IRequest<AnalyzeScopeResult>;
 
 /// <summary>

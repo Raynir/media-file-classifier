@@ -22,7 +22,7 @@ public sealed class AnalyzeScopeCommandHandler(ISender sender) : IRequestHandler
         }
 
         var description = request.Description ?? Describe(request.Scope, items.Count);
-        var command = new AnalyzeItemsCommand(items.ItemIds, request.Analyzers, description) { ItemAnalyzers = items.ItemAnalyzers };
+        var command = new AnalyzeItemsCommand(items.ItemIds, request.Analyzers, description) { ItemAnalyzers = items.ItemAnalyzers, Staged = request.Staged };
         var jobId = await sender.Send(command, cancellationToken).ConfigureAwait(false);
         return new AnalyzeScopeResult(jobId, items.Count);
     }

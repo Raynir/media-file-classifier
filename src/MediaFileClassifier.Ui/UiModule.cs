@@ -99,6 +99,7 @@ public static class UiModule
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
             .Register<TrashReportViewModel, TrashReportView>()
+            .Register<RunComparisonViewModel, RunComparisonView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
             .Register<ToolbarViewModel, ToolbarView>()
@@ -311,6 +312,17 @@ public static class UiModule
         services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<BrowserPages>();
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
+
+        // Re-analysis comparison (E08-S06): a new page each time, which the host disposes when it closes.
+        services.AddSingleton<Func<RunComparisonViewModel>>(provider => () => new RunComparisonViewModel(
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
+            provider.GetService<ILogger<RunComparisonViewModel>>(),
+            provider.GetService<UnsavedChangesGuard>(),
+            provider.GetService<IAnalysisDialogs>(),
+            provider.GetService<INotificationService>()));
+        services.AddSingleton<IRunComparisonHost>(provider => provider.GetRequiredService<BrowserPages>());
 
         // Activity log (E15-S04).
         services.AddSingleton<IActivityNavigator, ActivityNavigator>();

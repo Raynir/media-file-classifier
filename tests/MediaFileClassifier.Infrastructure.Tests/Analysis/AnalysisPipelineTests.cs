@@ -675,6 +675,25 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task StagedReanalysis_StoresStagedRuns_AndChangesNoEffectiveValue()
+    {
+        var items = await ImportAsync([new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider(recognize: _ => "text")], SampleMedia.JpegWithExif);
+        await AnalyzeAsync(items);
+        var before = await bed!.Library.Metadata.GetAsync(items[0].Id, Token);
+
+        var jobId = await bed.Sender.Send(new AnalyzeItemsCommand([items[0].Id], [AnalyzerKeys.Describer, AnalyzerKeys.Ocr]) { Staged = true }, Token);
+        await bed.WaitUntilIdleAsync();
+
+        var after = await bed.Library.Metadata.GetAsync(items[0].Id, Token);
+        Assert.True(AnalysisStages.IsStaged((await bed.Library.Jobs.GetJobAsync(jobId!.Value, Token))!.Description));
+        Assert.NotNull(after.GetStagedRun(AnalyzerKeys.Describer));
+        Assert.NotNull(after.GetStagedRun(AnalyzerKeys.Ocr));
+        Assert.Equal(before.GetActiveRun(AnalyzerKeys.Describer)!.Id, after.GetActiveRun(AnalyzerKeys.Describer)!.Id);
+        Assert.Equal(before.GetEffectiveValues(), after.GetEffectiveValues());
+        Assert.Equal(before.GetEffectiveTags(), after.GetEffectiveTags());
+    }
+
+    [Fact]
     public async Task OcrOnlyRun_LeavesTheItemsStatusAlone()
     {
         var ocr = new FakeOcrProvider(recognize: _ => "text");

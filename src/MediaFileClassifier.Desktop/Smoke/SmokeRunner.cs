@@ -9,8 +9,8 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Activity;
-using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
@@ -139,6 +139,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
                 return await SeedKeyframesAsync(step.Argument);
+            case "seed-runs":
+                return await SeedRunsAsync(step.Argument);
             case "seed-confidence":
                 return await SeedConfidenceAsync(step.Argument);
             case "choose-keyframe":
@@ -678,6 +680,99 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         await library.Keyframes.ReplaceAsync(summary.Id, [.. sample.Frames.Select(frame => frame.ToKeyframe(summary.Id))], CancellationToken.None);
         await services.GetRequiredService<IKeyframeThumbnails>().StoreAsync(library.Layout, summary.Id, sample.Frames, CancellationToken.None);
         return $"{sample.Frames.Count} keyframes";
+    }
+
+    // Two describer runs need the AI model. This applies two completed runs as the analysis does, keeping the first as
+    // the previous run, so the item has runs to compare (E08-S06): "differ" changes the title, the description, the
+    // objects and the tags, and gives the title a user edit before the second run; "agree" gives both runs the same results.
+    private async Task<string> SeedRunsAsync(string argument)
+    {
+        var space = argument.IndexOf(' ', StringComparison.Ordinal);
+        var mode = argument[..space];
+        var staged = mode == "staged";
+        var differ = mode == "differ" || staged;
+        var fileName = argument[(space + 1)..];
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{fileName}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var first = DateTimeOffset.Now.AddDays(-17);
+        var second = DateTimeOffset.Now.AddHours(-1);
+        var older = ModelRegistration.Create("smoke", "llava-1.5", "1.5", null, null, first);
+        var newer = ModelRegistration.Create("smoke", "llava-1.6", "1.6", null, null, second);
+        await library.Models.AddAsync(older, CancellationToken.None);
+        await library.Models.AddAsync(newer, CancellationToken.None);
+
+        (DescriptiveField, FieldValue)[] before =
+        [
+            (DescriptiveField.Title, FieldValue.FromText("Beach")),
+            (DescriptiveField.Description, FieldValue.FromText("Two people walking on the beach at sunset.")),
+            (DescriptiveField.Summary, FieldValue.FromText("A calm evening by the sea.")),
+            (DescriptiveField.Objects, FieldValue.FromList(["person", "sea", "sand"])),
+            (DescriptiveField.Scenes, FieldValue.FromList(["beach"])),
+        ];
+        (DescriptiveField, FieldValue)[] after = differ
+            ?
+            [
+                (DescriptiveField.Title, FieldValue.FromText("Beach day")),
+                (DescriptiveField.Description, FieldValue.FromText("Two people and a dog walking on the sandy beach at sunset.")),
+                (DescriptiveField.Summary, FieldValue.FromText("A calm evening by the sea.")),
+                (DescriptiveField.Objects, FieldValue.FromList(["person", "dog", "sand"])),
+                (DescriptiveField.Scenes, FieldValue.FromList(["beach"])),
+            ]
+            : before;
+        string[] tagsBefore = ["beach", "sea", "sunset"];
+        string[] tagsAfter = differ ? ["beach", "dog", "sunset"] : tagsBefore;
+        await library.Metadata.UpdateAsync(summary.Id, metadata =>
+        {
+            Apply(metadata, older, first, before, tagsBefore);
+            if (differ)
+            {
+                metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Sunny day"), first.AddDays(1));
+            }
+
+            if (staged)
+            {
+                // A staged re-analysis (E08-S06-T03): the newer run is stored for review and changes nothing yet.
+                var run = AnalysisRun.Start(summary.Id, AnalyzerKeys.Describer, newer, "smoke", second);
+                run.Complete(second);
+                metadata.StageRun(
+                    run,
+                    after.Select(value => AiFieldValue.For(run, value.Item1, value.Item2, null, second)),
+                    tagsAfter.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.9, second)));
+            }
+            else
+            {
+                Apply(metadata, newer, second, after, tagsAfter);
+            }
+        });
+
+        // An analysed item is Indexed, so it is in the review and suggestions queues (E08-S01, E08-S06).
+        var item = await library.Items.GetAsync(summary.Id, CancellationToken.None) ?? throw new SmokeStepException($"item '{fileName}' is gone");
+        if (item.Status != MediaItemStatus.Indexed)
+        {
+            if (item.Status == MediaItemStatus.Discovered)
+            {
+                item.ChangeStatus(MediaItemStatus.Pending, second);
+            }
+
+            item.ChangeStatus(MediaItemStatus.Indexed, second);
+            await library.Items.UpdateAsync(item, CancellationToken.None);
+        }
+
+        return staged ? "a run and a staged run" : differ ? "two runs that differ" : "two runs that agree";
+
+        void Apply(ItemMetadata metadata, ModelRegistration model, DateTimeOffset at, (DescriptiveField Field, FieldValue Value)[] values, string[] tags)
+        {
+            var run = AnalysisRun.Start(summary.Id, AnalyzerKeys.Describer, model, "smoke", at);
+            run.Complete(at);
+            metadata.ApplyRun(
+                run,
+                values.Select(value => AiFieldValue.For(run, value.Field, value.Value, null, at)),
+                tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.9, at)),
+                retainedPreviousRuns: 1);
+        }
     }
 
     // No describer reports confidence yet, so a smoke run can't get scored AI values by analysing. This stores one AI run

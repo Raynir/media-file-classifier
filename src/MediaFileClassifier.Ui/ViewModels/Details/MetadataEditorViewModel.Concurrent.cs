@@ -82,6 +82,7 @@ public sealed partial class MetadataEditorViewModel
 
         HasTranscript = Transcript.HasText;
         shown = view;
+        HasPreviousRun = view?.HasPreviousRun == true;
         if (MergeTags(view, tagsChanged))
         {
             overlapping.Add(localizer.Get("Editor_Notice_TagsName"));

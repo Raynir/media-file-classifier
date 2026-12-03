@@ -37,6 +37,21 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             AND r."status" = {Completed} AND r."rejected_at" IS NULL)
         """;
 
+    // E08-S06 (DNEW-5): the New suggestions scope holds indexed items with a pending suggestion (a flagged user field
+    // value or a tag suggestion) or a staged run, whether or not they are reviewed.
+    // Both start from the few items with suggestions rather than check every item: ix_analysis_run_staged holds only
+    // staged runs (about 1.4 ms instead of 160 ms for 200,000 items with 150 suggestions).
+    private static readonly string HasStagedRun = """
+        m."id" IN (SELECT r."item_id" FROM "analysis_run" r WHERE r."is_staged" = 1)
+        """;
+
+    private static readonly string HasSuggestions = """
+        m."id" IN (
+            SELECT s."item_id" FROM "tag_suggestion" s
+            UNION SELECT u."item_id" FROM "user_field_value" u WHERE u."suggestion_run_id" IS NOT NULL
+            UNION SELECT r."item_id" FROM "analysis_run" r WHERE r."is_staged" = 1)
+        """;
+
     /// <inheritdoc />
     public async Task<ReviewQueuePosition?> GetNextAsync(
         ReviewQueueScope scope,
@@ -76,7 +91,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
 
                 var sql = new StringBuilder($"""
                     SELECT m."id", m."imported_at" FROM "media_item" m
-                    WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}
+                    WHERE {QueueCondition(scope)}
                     """);
                 AppendScope(sql, command, scope);
                 if (after is not null)
@@ -124,13 +139,19 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             async (db, token) =>
             {
                 await using var command = db.Database.GetDbConnection().CreateCommand();
-                var sql = new StringBuilder($"""
-                    SELECT
-                        count(*) FILTER (WHERE m."review_status" = {Reviewed}),
-                        count(*) FILTER (WHERE m."review_status" = {Unreviewed} AND {HasAiResults})
-                    FROM "media_item" m
-                    WHERE m."status" = {Indexed}
-                    """);
+                // The suggestions scope has no reviewed part: what's left is all there is.
+                var sql = new StringBuilder(scope is ReviewQueueScope.WithSuggestionsScope
+                    ? $"""
+                        SELECT 0, count(*) FROM "media_item" m
+                        WHERE {QueueCondition(scope)}
+                        """
+                    : $"""
+                        SELECT
+                            count(*) FILTER (WHERE m."review_status" = {Reviewed}),
+                            count(*) FILTER (WHERE m."review_status" = {Unreviewed} AND {HasAiResults})
+                        FROM "media_item" m
+                        WHERE m."status" = {Indexed}
+                        """);
                 AppendScope(sql, command, scope);
                 command.CommandText = sql.ToString();
 
@@ -141,6 +162,15 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
             cancellationToken);
     }
 
+    // Which items are queued: unreviewed items with AI results, or for the suggestions scope, items with suggestions
+    // (only those with a staged run, for the staged part).
+    private static string QueueCondition(ReviewQueueScope scope) => scope switch
+    {
+        ReviewQueueScope.WithSuggestionsScope { StagedOnly: true } => $"""m."status" = {Indexed} AND {HasStagedRun}""",
+        ReviewQueueScope.WithSuggestionsScope => $"""m."status" = {Indexed} AND {HasSuggestions}""",
+        _ => $"""m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}""",
+    };
+
     // Order: scored items by confidence ascending, then unscored ones (stored as LowestConfidence.NoConfidence); ties by
     // newest import, then larger ID. The cursor's score is read from its item by ID, so a position needs no score of its
     // own; a position without one is looked up, and an item deleted since reads as unscored. ix_media_item_review_confidence gives this order.
@@ -148,7 +178,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
     {
         var sql = new StringBuilder($"""
             SELECT m."id", m."imported_at", m."lowest_confidence" FROM "media_item" m
-            WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}
+            WHERE {QueueCondition(scope)}
             """);
         AppendScope(sql, command, scope);
         if (after is not null)
@@ -198,11 +228,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
                 break;
 
             case ReviewQueueScope.WithSuggestionsScope:
-                sql.Append("""
-
-                    AND (EXISTS (SELECT 1 FROM "tag_suggestion" s WHERE s."item_id" = m."id")
-                        OR EXISTS (SELECT 1 FROM "user_field_value" u WHERE u."item_id" = m."id" AND u."suggestion_run_id" IS NOT NULL))
-                    """);
+                // QueueCondition is the whole scope.
                 break;
 
             case ReviewQueueScope.FolderScope folder:

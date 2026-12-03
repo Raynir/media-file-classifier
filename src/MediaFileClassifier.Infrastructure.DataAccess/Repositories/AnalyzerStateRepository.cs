@@ -109,16 +109,13 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(tags);
-        ArgumentNullException.ThrowIfNull(state);
-        if (state.ItemId != run.ItemId || !string.Equals(state.Analyzer, run.Analyzer, StringComparison.Ordinal))
-        {
-            throw new ArgumentException($"The state must be run {run.Id}'s item and analyzer.", nameof(state));
-        }
+        CheckState(run, state);
 
-        var applied = await writer.ExecuteAsync(
+        var (applied, supersededStaged) = await writer.ExecuteAsync(
             async (db, token) =>
             {
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
+                var hadStaged = metadata.GetStagedRun(run.Analyzer) is not null;
                 var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
@@ -127,11 +124,12 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                     await ReturnToReviewAsync(db, run, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                 }
 
-                return application;
+                return (application, hadStaged);
             },
             cancellationToken).ConfigureAwait(false);
-        // A run that changes nothing effective leaves the item where it was in the review queue.
-        if (applied.EffectiveValuesChanged)
+        // A run that changes nothing effective leaves the item where it was in the review queue, but one that replaced
+        // a staged run takes it out of the New suggestions queue (DNEW-B4).
+        if (applied.EffectiveValuesChanged || supersededStaged)
         {
             RaiseChanged();
         }
@@ -149,6 +147,44 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             // Nothing to report: the next change tells the listener again.
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RunApplication> StageRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        IReadOnlyCollection<TagAssignment> tags,
+        AnalyzerState state,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(tags);
+        CheckState(run, state);
+
+        var staged = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
+                var application = metadata.StageRun(run, values, tags);
+                await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                return application;
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        // The item joins the New suggestions queue, or stays in it with the newer staged run.
+        RaiseChanged();
+        return staged;
+    }
+
+    private static void CheckState(AnalysisRun run, AnalyzerState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.ItemId != run.ItemId || !string.Equals(state.Analyzer, run.Analyzer, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"The state must be run {run.Id}'s item and analyzer.", nameof(state));
         }
     }
 

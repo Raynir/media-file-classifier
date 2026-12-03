@@ -116,6 +116,30 @@ public sealed class MetadataEditorViewTests
         window.Close();
     });
 
+    [Fact]
+    public Task ReadOnlyMode_MakesTextBoxesAndButtonsInert_AndEditingModeBringsThemBack() => TestApp.RunAsync(() =>
+    {
+        var (window, view, _) = Show();
+        var boxes = view.GetVisualDescendants().OfType<TextBox>().ToList();
+        var buttons = view.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("Small")).ToList();
+        Assert.NotEmpty(boxes);
+        Assert.All(boxes, box => Assert.True(box.IsHitTestVisible));
+
+        view.IsReadOnlyMode = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.All(boxes, box => Assert.False(box.IsHitTestVisible));
+        Assert.All(boxes, box => Assert.False(box.Focusable));
+        Assert.All(buttons, button => Assert.False(button.IsHitTestVisible));
+        Assert.False(view.FindControl<AutoCompleteBox>("TagInput")!.IsHitTestVisible);
+
+        view.IsReadOnlyMode = false;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.All(boxes, box => Assert.True(box.IsHitTestVisible));
+        window.Close();
+    });
+
     private (Window Window, MetadataEditorView View, MetadataEditorViewModel Editor) Show()
     {
         var editor = new MetadataEditorViewModel(sender, TestLocalizer.EnUs());

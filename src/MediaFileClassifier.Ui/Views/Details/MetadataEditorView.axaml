@@ -113,6 +113,20 @@
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
+    <!-- Read-only mode (Single review): the values and pills show, nothing can be typed or decided. Their visibility is
+         bound, so the controls are made inert and take no room instead. -->
+    <Style Selector="DockPanel#EditorRoot.ReadOnlyMode Button.Small, DockPanel#EditorRoot.ReadOnlyMode Button.ChipButton, DockPanel#EditorRoot.ReadOnlyMode AutoCompleteBox#TagInput, DockPanel#EditorRoot.ReadOnlyMode TextBlock#TagHelp">
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="MaxWidth" Value="0" />
+      <Setter Property="MaxHeight" Value="0" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="DockPanel#EditorRoot.ReadOnlyMode TextBox">
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
     <Style Selector="TextBlock.FieldLabel">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -180,7 +194,7 @@
     </Style>
   </UserControl.Styles>
 
-  <DockPanel>
+  <DockPanel x:Name="EditorRoot">
     <!-- Save and Cancel, only while there are unsaved changes. -->
     <Border DockPanel.Dock="Bottom"
             x:Name="SaveBar"
@@ -284,7 +298,7 @@
                              MinimumPrefixLength="0"
                              PlaceholderText="{l:Loc Editor_Tag_Input}"
                              AutomationProperties.Name="{l:Loc Editor_Tag_Input}" />
-            <TextBlock Classes="Tertiary" Text="{l:Loc Editor_Tag_InputHelp}" TextWrapping="Wrap" />
+            <TextBlock x:Name="TagHelp" Classes="Tertiary" Text="{l:Loc Editor_Tag_InputHelp}" TextWrapping="Wrap" />
             <TextBlock Classes="FieldError"
                        Text="{Binding TagError}"
                        IsVisible="{Binding TagError, Converter={x:Static ObjectConverters.IsNotNull}}" />

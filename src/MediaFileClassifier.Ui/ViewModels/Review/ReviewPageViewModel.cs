@@ -95,6 +95,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// Gets the progress of the shown scope, or <c>null</c> while it loads.
     /// </summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartReviewingCommand))]
     [NotifyPropertyChangedFor(nameof(IsLoading), nameof(HasWork), nameof(IsCaughtUp), nameof(IsNothingAnalysed), nameof(IsScopeEmpty), nameof(LeftText), nameof(ProgressText), nameof(ProgressPercent), nameof(ProgressLabel))]
     public partial ReviewProgress? Progress { get; private set; }
 
@@ -153,6 +154,19 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     public string ProgressLabel => Progress is { } progress ? localizer.Format("Review_ProgressLabel", progress.Reviewed, progress.Total) : localizer.Get("Review_Title");
 
     private bool IsWholeLibrary => SelectedScope is null || ReferenceEquals(SelectedScope, WholeLibrary);
+
+    /// <summary>
+    /// Raised when Start reviewing is chosen, with the scope and order to review in (E08-S02, D627).
+    /// </summary>
+    public event EventHandler<ReviewStartRequest>? StartRequested;
+
+    /// <summary>
+    /// Opens Single review on the queue of the chosen scope and order.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasWork))]
+    public void StartReviewing() => StartRequested?.Invoke(
+        this,
+        new ReviewStartRequest(SelectedScope?.Scope ?? ReviewQueueScope.Library, SelectedOrder?.Value ?? ReviewQueueOrder.NewestImportFirst));
 
     /// <summary>
     /// Loads the page and starts following the library. Call it when the page is shown.
@@ -371,3 +385,10 @@ public sealed record ReviewOrderOption(ReviewQueueOrder Value, string Label)
     /// <inheritdoc />
     public override string ToString() => Label;
 }
+
+/// <summary>
+/// The scope and order Start reviewing was chosen with.
+/// </summary>
+/// <param name="Scope">The scope.</param>
+/// <param name="Order">The order.</param>
+public sealed record ReviewStartRequest(ReviewQueueScope Scope, ReviewQueueOrder Order);

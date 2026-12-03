@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.Tests.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Review.ReviewItems;
@@ -184,6 +185,65 @@ public sealed partial class ReviewActionFlowTests : IAsyncLifetime
         await AssertReviewAsync(null);
     }
 
+    [Fact]
+    public async Task Reject_HidesTheAiTextAndTags_KeepsUserValuesAndTheRun_AndMarksTheItemRejected()
+    {
+        var run = await ApplyAsync("Beach", "Sand and sea", ["sea", "sand"]);
+        await bed.Sender.Send(
+            new EditMetadataCommand([bed.Item.Id], [new MetadataEdit.SetField(Title, FieldValue.FromText("My beach")), new MetadataEdit.ConfirmTag(TagName.From("sea"))]),
+            Token);
+
+        var result = await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id], ReviewAction.Reject), Token);
+
+        Assert.Equal([bed.Item.Id], result.ChangedItemIds);
+        var metadata = await bed.GetAsync();
+        Assert.Equal("My beach", metadata.GetEffectiveValue(Title)?.Value.Text);
+        Assert.Null(metadata.GetEffectiveValue(Description));
+        var tag = Assert.Single(metadata.GetEffectiveTags());
+        Assert.Equal(("sea", MetadataSource.User), (tag.Tag.Value, tag.Source));
+        Assert.True(Assert.Single(metadata.Runs, kept => kept.Id == run.Id).IsRejected);
+        await AssertReviewAsync(ReviewOutcome.Rejected);
+    }
+
+    [Fact]
+    public async Task Reject_RejectsTheActiveRunOfEveryAnalyzer()
+    {
+        await ApplyAsync("Beach", null, ["sea"]);
+        await ApplyAsync("Beach", null, ["sign"], analyzer: AnalyzerKeys.Ocr);
+
+        await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id], ReviewAction.Reject), Token);
+
+        var metadata = await bed.GetAsync();
+        Assert.Equal(2, metadata.Runs.Count(run => run.IsActive && run.IsRejected));
+        Assert.Empty(metadata.GetEffectiveValues());
+        Assert.Empty(metadata.GetEffectiveTags());
+    }
+
+    [Fact]
+    public async Task Reject_TakesTheItemOutOfTheQueue_AndAReanalysisBringsItBackWithANewActiveRun()
+    {
+        await IndexAsync();
+        var rejected = await ApplyAsync("Beach", null, ["sea"]);
+        Assert.Equal(1, (await bed.Open.ReviewQueue.GetProgressAsync(ReviewQueueScope.Library, Token)).Pending);
+        var changes = 0;
+        bed.Open.Items.Changed += (_, _) => changes++;
+
+        await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id], ReviewAction.Reject), Token);
+
+        Assert.True(changes > 0);
+        Assert.Equal(new ReviewProgress(Reviewed: 1, Pending: 0), await bed.Open.ReviewQueue.GetProgressAsync(ReviewQueueScope.Library, Token));
+
+        var next = await ApplyAsync("Beach day", null, ["sea"]);
+
+        var metadata = await bed.GetAsync();
+        Assert.Equal(next.Id, metadata.GetActiveRun(AnalyzerKeys.Describer)?.Id);
+        var previous = Assert.Single(metadata.GetPreviousRuns(AnalyzerKeys.Describer));
+        Assert.Equal((rejected.Id, true), (previous.Id, previous.IsRejected));
+        Assert.Equal("Beach day", metadata.GetEffectiveValue(Title)?.Value.Text);
+        await AssertReviewAsync(null);
+        Assert.Equal(1, (await bed.Open.ReviewQueue.GetProgressAsync(ReviewQueueScope.Library, Token)).Pending);
+    }
+
     private static void AssertAcceptedFrom(AnalysisRun run, MetadataSource source, UserValueOrigin? origin, Domain.Identity.Id<AnalysisRun>? runId) =>
         Assert.Equal((MetadataSource.User, UserValueOrigin.Accepted, run.Id), (source, origin, runId));
 
@@ -194,6 +254,18 @@ public sealed partial class ReviewActionFlowTests : IAsyncLifetime
         Assert.Equal(
             (outcome is null ? ReviewStatus.Unreviewed : ReviewStatus.Reviewed, outcome),
             (stored.ReviewStatus, stored.ReviewOutcome));
+    }
+
+    private async Task IndexAsync()
+    {
+        var item = (await bed.Open.Items.GetAsync(bed.Item.Id, Token))!;
+        if (item.Status != MediaItemStatus.Pending)
+        {
+            item.ChangeStatus(MediaItemStatus.Pending, bed.Library.Clock.Tick());
+        }
+
+        item.ChangeStatus(MediaItemStatus.Indexed, bed.Library.Clock.Tick());
+        await bed.Open.Items.UpdateAsync(item, Token);
     }
 
     // A completed run applied the way analysis does it (E06-S07-T03), so the re-analysis review reset runs too.

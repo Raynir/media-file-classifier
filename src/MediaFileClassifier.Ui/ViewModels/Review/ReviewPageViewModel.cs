@@ -39,7 +39,13 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// <param name="session">Holds the open library.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="logger">Logs figures that could not be loaded.</param>
-    public ReviewPageViewModel(ISender sender, ILibrarySession session, Localizer localizer, ILogger<ReviewPageViewModel>? logger = null)
+    /// <param name="grid">The grid review of the queue (E08-S04), or <see langword="null"/> when it isn't offered.</param>
+    public ReviewPageViewModel(
+        ISender sender,
+        ILibrarySession session,
+        Localizer localizer,
+        ILogger<ReviewPageViewModel>? logger = null,
+        ReviewGridViewModel? grid = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
@@ -47,6 +53,11 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         this.session = session;
         this.localizer = localizer;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
+        if (grid is not null)
+        {
+            grid.OpenRequested += (_, tile) => StartRequested?.Invoke(this, new ReviewStartRequest(grid.Scope, grid.Order, tile.Before));
+        }
+        Grid = grid;
         OrderOptions =
         [
             new(ReviewQueueOrder.NewestImportFirst, localizer.Get("Review_Order_Newest")),
@@ -63,6 +74,11 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// Gets the page title.
     /// </summary>
     public string Header { get; }
+
+    /// <summary>
+    /// Gets the grid review of the queue (E08-S04), or <see langword="null"/>.
+    /// </summary>
+    public ReviewGridViewModel? Grid { get; }
 
     /// <summary>
     /// Gets the scopes to choose from: the whole library and each indexed folder.
@@ -169,13 +185,34 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         new ReviewStartRequest(SelectedScope?.Scope ?? ReviewQueueScope.Library, SelectedOrder?.Value ?? ReviewQueueOrder.NewestImportFirst));
 
     /// <summary>
+    /// Opens Single review at the first selected tile of the grid, else the focused one, else the top of the queue (the Single side of the Grid | Single switch).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasWork))]
+    public void OpenSingle()
+    {
+        if (Grid is { } grid && grid.OpenSelected())
+        {
+            return;
+        }
+
+        StartReviewing();
+    }
+
+    /// <summary>
     /// Loads the page and starts following the library. Call it when the page is shown.
     /// </summary>
     /// <returns>A task that completes when the figures are loaded.</returns>
-    public Task ActivateAsync()
+    /// <param name="shown">The queue place Single review was on when it closed: the grid comes back to the page that holds it, with that tile focused (E08-S04-T03).</param>
+    /// <param name="fromSingle">Single review was just left: the grid reads its page again, since items were decided there.</param>
+    public async Task ActivateAsync(ReviewQueuePosition? shown = null, bool fromSingle = false)
     {
         Watch();
-        return LoadScopesAsync();
+        await LoadScopesAsync();
+        await OpenGridAsync(reopen: false);
+        if (fromSingle && Grid is { IsActive: true } grid)
+        {
+            await (shown is not null ? grid.ShowAroundAsync(shown) : grid.ReloadAsync());
+        }
     }
 
     /// <summary>
@@ -196,6 +233,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         }
 
         generation++;
+        Grid?.Deactivate();
         Progress = null;
         LoadFailed = false;
         SelectedScope = WholeLibrary;
@@ -252,6 +290,41 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         {
             Progress = null;
             _ = RefreshAsync();
+            _ = OpenGridAsync(reopen: true);
+        }
+    }
+
+    partial void OnSelectedOrderChanged(ReviewOrderOption? value)
+    {
+        if (value is not null && watched is not null)
+        {
+            _ = OpenGridAsync(reopen: true);
+        }
+    }
+
+    // The grid shows the queue of the chosen scope and order. Coming back to the page keeps the page it is on (and its
+    // selection); a changed scope or order starts it over.
+    private async Task OpenGridAsync(bool reopen)
+    {
+        if (Grid is not { } grid || watched is null)
+        {
+            return;
+        }
+
+        var wanted = SelectedScope?.Scope ?? ReviewQueueScope.Library;
+        var wantedOrder = SelectedOrder?.Value ?? ReviewQueueOrder.NewestImportFirst;
+        if (!reopen && grid.IsActive && Equals(grid.Scope, wanted) && grid.Order == wantedOrder)
+        {
+            return;
+        }
+
+        try
+        {
+            await grid.OpenAsync(wanted, wantedOrder);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogRefreshFailed(logger, ex);
         }
     }
 
@@ -391,4 +464,5 @@ public sealed record ReviewOrderOption(ReviewQueueOrder Value, string Label)
 /// </summary>
 /// <param name="Scope">The scope.</param>
 /// <param name="Order">The order.</param>
-public sealed record ReviewStartRequest(ReviewQueueScope Scope, ReviewQueueOrder Order);
+/// <param name="After">The queue place to start after (Open from the grid starts at a tile), or <see langword="null"/> for the top.</param>
+public sealed record ReviewStartRequest(ReviewQueueScope Scope, ReviewQueueOrder Order, ReviewQueuePosition? After = null);

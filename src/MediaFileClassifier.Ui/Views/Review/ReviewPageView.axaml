@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Review"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Review"
              x:Class="MediaFileClassifier.Ui.Views.Review.ReviewPageView"
              x:DataType="vm:ReviewPageViewModel">
   <!-- Review page (E08-S01-T04, D622): progress, scope and order on top; the queue's content comes with E08-S02/S04. -->
@@ -37,14 +38,20 @@
                   SelectedItem="{Binding SelectedOrder}"
                   AutomationProperties.Name="{l:Loc Review_Order}" />
       </StackPanel>
-      <!-- Start reviewing opens Single review (E08-S02); the Grid mode comes with E08-S04. -->
+      <!-- Grid | Single (E08-S04-T03): Grid is where this page is; Single opens at the selected or focused tile. -->
+      <StackPanel x:Name="ViewSwitch" Orientation="Horizontal">
+        <Button x:Name="GridModeButton" Classes="accent" Content="{l:Loc Review_ViewGrid}" IsEnabled="False" AutomationProperties.Name="{l:Loc Review_ViewGrid}" />
+        <Button x:Name="SingleModeButton" Content="{l:Loc Review_ViewSingle}" Command="{Binding OpenSingleCommand}" AutomationProperties.Name="{l:Loc Review_ViewSingle}" />
+      </StackPanel>
+      <!-- Start reviewing opens Single review (E08-S02) at the top of the queue. -->
       <Button x:Name="StartButton" Classes="accent" Content="{l:Loc Review_Start}" Command="{Binding StartReviewingCommand}" AutomationProperties.Name="{l:Loc Review_Start}" />
     </WrapPanel>
 
     <Panel Grid.Row="2">
-      <StackPanel x:Name="LoadedState" IsVisible="{Binding HasWork}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="{DynamicResource Space.XS}">
-        <TextBlock Classes="Secondary" Text="{l:Loc Review_ContentSoon}" HorizontalAlignment="Center" />
-      </StackPanel>
+      <!-- Grid review (E08-S04): the page of items to decide. -->
+      <Panel x:Name="GridHost" IsVisible="{Binding HasWork}">
+        <views:ReviewGridView x:Name="GridReview" DataContext="{Binding Grid}" />
+      </Panel>
       <TextBlock x:Name="LoadFailedState" Classes="Secondary" Text="{l:Loc Review_LoadFailed}" IsVisible="{Binding LoadFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" />
       <StackPanel x:Name="CaughtUpState" IsVisible="{Binding IsCaughtUp}" VerticalAlignment="Center" Spacing="{DynamicResource Space.XS}">
         <TextBlock Text="{l:Loc Review_CaughtUp}" HorizontalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />

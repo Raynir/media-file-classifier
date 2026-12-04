@@ -359,8 +359,9 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// <param name="queueScope">The scope of the queue.</param>
     /// <param name="queueOrder">The order of the queue.</param>
     /// <param name="onClose">What leaving the review does, e.g. bring the Review page back.</param>
+    /// <param name="after">The place in the queue to start after, so the first item is the one that follows it (Open from the grid), or <see langword="null"/> for the top.</param>
     /// <returns>A task that completes when the first item is shown.</returns>
-    public async Task OpenAsync(ReviewQueueScope queueScope, ReviewQueueOrder queueOrder, Action onClose)
+    public async Task OpenAsync(ReviewQueueScope queueScope, ReviewQueueOrder queueOrder, Action onClose, ReviewQueuePosition? after = null)
     {
         ArgumentNullException.ThrowIfNull(queueScope);
         ArgumentNullException.ThrowIfNull(onClose);
@@ -372,8 +373,14 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         UndoText = null;
         IsActive = true;
         guardRegistration ??= guard?.Register(new MetadataEditorStagedChanges(Editor, () => Heading));
-        await RestartAsync();
+        await RestartAsync(after);
     }
+
+    /// <summary>
+    /// Gets the queue position of the item shown, or <see langword="null"/> when none is (the end screen), so the grid can
+    /// come back to it (E08-S04-T03).
+    /// </summary>
+    public ReviewQueuePosition? CurrentPosition => cursor >= 0 && cursor < history.Count ? history[cursor].Position : null;
 
     /// <summary>
     /// Leaves Single review without asking (the caller has asked), and lets go of what was prepared.
@@ -764,7 +771,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         RefreshCommands();
     }
 
-    private async Task RestartAsync()
+    private async Task RestartAsync(ReviewQueuePosition? after = null)
     {
         var current = ++generation;
         history.Clear();
@@ -777,7 +784,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         try
         {
             var progress = sender.Send(new GetReviewProgressQuery(scope));
-            var page = await sender.Send(new GetReviewQueuePageQuery(scope, order, null, PreparedAhead + 1));
+            var page = await sender.Send(new GetReviewQueuePageQuery(scope, order, after, PreparedAhead + 1));
             if (current != generation)
             {
                 return;

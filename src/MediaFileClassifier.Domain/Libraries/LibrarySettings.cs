@@ -26,6 +26,16 @@ public sealed record LibrarySettings
     /// </summary>
     public const double DefaultConfidenceThreshold = 0.5;
 
+    /// <summary>
+    /// The default <see cref="ReviewPageSize"/> of the review grid (E08-S04).
+    /// </summary>
+    public const int DefaultReviewPageSize = 100;
+
+    /// <summary>
+    /// The default <see cref="ReviewTileSize"/> of the review grid: wider than the browser's, to give the tags room.
+    /// </summary>
+    public const int DefaultReviewTileSize = 200;
+
     private readonly double confidenceThreshold = DefaultConfidenceThreshold;
     private readonly AnalysisProfile analysisProfile = AnalysisProfile.Default;
     private readonly double embeddingSwitchThreshold = DefaultEmbeddingSwitchThreshold;
@@ -33,6 +43,8 @@ public sealed record LibrarySettings
     private readonly IReadOnlyList<ResourcePool> pausedPools = [];
     private readonly int retainedPreviousRuns = 1;
     private readonly int thumbnailTileSize = DefaultThumbnailTileSize;
+    private readonly int reviewPageSize = DefaultReviewPageSize;
+    private readonly int reviewTileSize = DefaultReviewTileSize;
 
     /// <summary>
     /// Gets a value indicating whether new items are analyzed automatically after import (spec 1.4).
@@ -175,6 +187,34 @@ public sealed record LibrarySettings
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
             thumbnailTileSize = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets how many queue items a page of the review grid holds (E08-S04, D635): 50, 100 or 200. Stored per library, and
+    /// only when it isn't <see cref="DefaultReviewPageSize"/>.
+    /// </summary>
+    public int ReviewPageSize
+    {
+        get => reviewPageSize;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            reviewPageSize = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the review grid's tile width, in device-independent pixels (E08-S04). Stored per library, and only when it
+    /// isn't <see cref="DefaultReviewTileSize"/>. The grid keeps it within its own range.
+    /// </summary>
+    public int ReviewTileSize
+    {
+        get => reviewTileSize;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            reviewTileSize = value;
         }
     }
 }

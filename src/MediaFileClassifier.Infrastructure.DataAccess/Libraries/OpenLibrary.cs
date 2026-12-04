@@ -56,6 +56,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         VisualDuplicates = new VisualDuplicateRepository(connections, writer, duplicates);
         ReviewQueue = new ReviewQueue(connections);
         DuplicateResolutions = new DuplicateResolutionRepository(connections, writer, duplicates, loggerFactory.CreateLogger<DuplicateResolutionRepository>());
+        Collections = new CollectionRepository(connections, writer, loggerFactory.CreateLogger<CollectionRepository>());
         Embeddings = new EmbeddingRepository(connections, writer);
         Search = new SearchStore(connections, writer);
         Maintenance = new LibraryMaintenance(connections, writer);
@@ -96,6 +97,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IDuplicateResolutionRepository DuplicateResolutions { get; }
+
+    /// <inheritdoc />
+    public ICollectionRepository Collections { get; }
 
     public IVisualDuplicateRepository VisualDuplicates { get; }
 

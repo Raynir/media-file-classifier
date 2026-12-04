@@ -15,3 +15,25 @@ command library.review-pending
 wait-for visible PageLabel
 wait 1500ms
 shot 01-grid
+
+# Select two tiles with the keyboard: the selection bar appears with Accept, Re-analyze, Reject, Open and Clear.
+focus ReviewGridView
+key Right
+key Space
+key Right
+key Space
+wait-for visible SelectionBar
+wait 500ms
+shot 02-selection
+
+# Open the selection in Single review; it starts at the focused item.
+key Enter
+wait-for hidden PageLabel
+wait 1500ms
+shot 03-single
+
+# Back to the grid (G); the page and selection are kept.
+command review.grid
+wait-for visible PageLabel
+wait 1000ms
+shot 04-back-in-grid

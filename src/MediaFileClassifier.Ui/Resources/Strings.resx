@@ -4542,4 +4542,79 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="ReviewGrid_PageDone" xml:space="preserve">
     <value>Nothing left on this page</value>
   </data>
+  <data name="ReviewGrid_Accept" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="ReviewGrid_Reanalyze" xml:space="preserve">
+    <value>Re-analyze</value>
+  </data>
+  <data name="ReviewGrid_Reject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="ReviewGrid_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="ReviewGrid_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="ReviewGrid_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="ReviewGrid_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="ReviewGrid_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ReviewGrid_AcceptPage" xml:space="preserve">
+    <value>Accept all on this page…</value>
+  </data>
+  <data name="ReviewGrid_Accepted" xml:space="preserve">
+    <value>Accepted {0}</value>
+  </data>
+  <data name="ReviewGrid_Rejected" xml:space="preserve">
+    <value>Rejected {0}</value>
+  </data>
+  <data name="ReviewGrid_Reanalyzing" xml:space="preserve">
+    <value>Re-analysing {0}</value>
+  </data>
+  <data name="ReviewGrid_Edited" xml:space="preserve">
+    <value>Edited {0}</value>
+  </data>
+  <data name="ReviewGrid_Skipped" xml:space="preserve">
+    <value>Skipped {0}</value>
+  </data>
+  <data name="ReviewGrid_AcceptQuestion" xml:space="preserve">
+    <value>Accept {0} items?</value>
+  </data>
+  <data name="ReviewGrid_RejectQuestion" xml:space="preserve">
+    <value>Reject {0} items? AI text and tags of these items stop being used. Your own values stay.</value>
+  </data>
+  <data name="ReviewGrid_ReanalyzeQuestion" xml:space="preserve">
+    <value>Re-analyze {0} items?</value>
+  </data>
+  <data name="ReviewGrid_AcceptCount" xml:space="preserve">
+    <value>Accept {0}</value>
+  </data>
+  <data name="ReviewGrid_RejectCount" xml:space="preserve">
+    <value>Reject {0}</value>
+  </data>
+  <data name="ReviewGrid_ReanalyzeCount" xml:space="preserve">
+    <value>Re-analyze {0}</value>
+  </data>
+  <data name="ReviewGrid_AcceptPageTitle" xml:space="preserve">
+    <value>Accept all on this page</value>
+  </data>
+  <data name="ReviewGrid_AcceptQuestionPage" xml:space="preserve">
+    <value>Accept the AI results of {0} items?</value>
+  </data>
+  <data name="ReviewGrid_AcceptPageExplanation" xml:space="preserve">
+    <value>Tags and text of these items become confirmed (Accepted) and the items leave the queue. You can undo this.</value>
+  </data>
+  <data name="ReviewGrid_OfflineLeftOut" xml:space="preserve">
+    <value>{0} offline items are left out.</value>
+  </data>
+  <data name="ReviewGrid_ActionProgress" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
 </root>

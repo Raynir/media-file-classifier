@@ -162,6 +162,14 @@
           <Slider x:Name="TileSizeSlider" Width="120" Minimum="120" Maximum="320" TickFrequency="10" IsSnapToTickEnabled="True"
                   Value="{Binding TileSize, Mode=TwoWay}" AutomationProperties.Name="{l:Loc ReviewGrid_TileSize}" />
         </StackPanel>
+        <StackPanel x:Name="UndoPanel" Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center" IsVisible="{Binding CanUndo}">
+          <TextBlock Classes="Secondary" Text="{Binding UndoText}" VerticalAlignment="Center" />
+          <Button x:Name="UndoButton" Content="{l:Loc ReviewGrid_Undo}" Command="{Binding UndoCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Undo}" />
+        </StackPanel>
+        <TextBlock x:Name="ActionErrorText" Foreground="{DynamicResource Brush.Status.Error.Foreground}" Text="{Binding ActionError}" VerticalAlignment="Center"
+                   IsVisible="{Binding ActionError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="AcceptPageButton" Content="{l:Loc ReviewGrid_AcceptPage}" Command="{Binding AcceptPageCommand}"
+                AutomationProperties.Name="{l:Loc ReviewGrid_AcceptPage}" />
       </WrapPanel>
     </Border>
 
@@ -170,6 +178,32 @@
       <Button x:Name="PreviousPageButton" Grid.Column="1" Content="{l:Loc ReviewGrid_Previous}" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Previous}" />
       <Button x:Name="NextPageButton" Grid.Column="2" Content="{l:Loc ReviewGrid_Next}" Command="{Binding NextPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Next}" />
     </Grid>
+
+    <!-- The selection bar floats at the bottom while anything is selected (E08-S04-T02). -->
+    <Border DockPanel.Dock="Bottom" x:Name="SelectionBar" IsVisible="{Binding HasSelection}"
+            Background="{DynamicResource Brush.Surface.Tile}" CornerRadius="{DynamicResource Radius.Tile}"
+            Padding="{DynamicResource Padding.Compact}" Margin="0,8,0,0">
+      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
+        <TextBlock x:Name="SelectionLabel" Text="{Binding SelectionText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />
+        <StackPanel x:Name="ActionButtons" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsNotAsking}">
+          <Button x:Name="AcceptButton" Content="{l:Loc ReviewGrid_Accept}" Command="{Binding AcceptCommand}" IsEnabled="{Binding CanAccept}"
+                  ToolTip.Tip="{Binding AcceptDisabledReason}" AutomationProperties.Name="{Binding SelectionText, StringFormat='Accept, {0}'}" />
+          <Button x:Name="ReanalyzeButton" Content="{l:Loc ReviewGrid_Reanalyze}" Command="{Binding ReanalyzeCommand}" IsEnabled="{Binding CanAct}" />
+          <Button x:Name="RejectButton" Content="{l:Loc ReviewGrid_Reject}" Command="{Binding RejectCommand}" IsEnabled="{Binding CanAct}" />
+          <Button x:Name="ClearButton" Content="{l:Loc ReviewGrid_Clear}" Command="{Binding ClearSelectionCommand}" />
+        </StackPanel>
+        <!-- Above 20 items the bar turns into a confirmation (D419). -->
+        <StackPanel x:Name="AskPanel" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsAsking}">
+          <TextBlock Text="{Binding AskQuestion}" VerticalAlignment="Center" />
+          <Button x:Name="AskCancelButton" Content="{l:Loc ReviewGrid_Cancel}" Command="{Binding CancelPendingCommand}" />
+          <Button x:Name="AskConfirmButton" Classes="accent" Content="{Binding AskConfirmText}" Command="{Binding ConfirmPendingCommand}" />
+        </StackPanel>
+        <StackPanel x:Name="RunningPanel" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsActing}">
+          <TextBlock Classes="Secondary" Text="{Binding ActionProgressText}" VerticalAlignment="Center" />
+          <Button x:Name="StopButton" Content="{l:Loc ReviewGrid_Stop}" Command="{Binding StopCommand}" />
+        </StackPanel>
+      </WrapPanel>
+    </Border>
 
     <Panel>
       <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsPageDone}">

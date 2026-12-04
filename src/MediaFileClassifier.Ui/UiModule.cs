@@ -102,6 +102,7 @@ public static class UiModule
             .Register<RunComparisonViewModel, RunComparisonView>()
             .Register<SingleReviewViewModel, SingleReviewView>()
             .Register<ReviewGridViewModel, ReviewGridView>()
+            .Register<AcceptPageConfirmationViewModel, AcceptPageConfirmationView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
             .Register<ToolbarViewModel, ToolbarView>()
@@ -311,11 +312,12 @@ public static class UiModule
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
+        services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
         services.AddSingleton<ReviewGridViewModel>();
         services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<SingleReviewViewModel>();
         services.AddSingleton(provider => new Lazy<SingleReviewViewModel>(provider.GetRequiredService<SingleReviewViewModel>));
-        services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<Lazy<SingleReviewViewModel>>()));
+        services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<Lazy<SingleReviewViewModel>>(), provider.GetRequiredService<ReviewGridViewModel>()));
         services.AddSingleton<BrowserPages>();
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 

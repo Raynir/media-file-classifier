@@ -9,7 +9,8 @@ namespace MediaFileClassifier.Ui.Review;
 /// while Single review is open and the action fits the state.
 /// </summary>
 /// <param name="review">The Single review view model, created when Single review is first opened, so the commands don't build it (and the preview machinery it needs) while the app starts.</param>
-public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review) : ICommandContributor
+/// <param name="grid">The review grid. While Single review is not open, the action keys (A, X, R, Ctrl+Z, Esc) act on its selection (E08-S04-T02).</param>
+public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review, ReviewGridViewModel? grid = null) : ICommandContributor
 {
     /// <summary>The Accept command ID.</summary>
     public const string Accept = "review.accept";
@@ -52,14 +53,14 @@ public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review) : I
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        Add(registry, Accept, 10, "Command_Single_Accept", () => Model.AcceptCommand.ExecuteAsync(null), () => Open is { } m && m.AcceptCommand.CanExecute(null));
+        Add(registry, Accept, 10, "Command_Single_Accept", () => Open is null ? grid!.AcceptAsync() : Model.AcceptCommand.ExecuteAsync(null), () => Open is { } m ? m.AcceptCommand.CanExecute(null) : GridOpen is { CanAccept: true });
         Add(registry, Edit, 20, "Command_Single_Edit", () => Model.EditCommand.Execute(null), () => Open is { } m && m.EditCommand.CanExecute(null));
         Add(registry, Skip, 30, "Command_Single_Skip", () => Model.SkipCommand.ExecuteAsync(null), () => Open is { } m && m.SkipCommand.CanExecute(null));
-        Add(registry, Reject, 40, "Command_Single_Reject", () => Model.RejectCommand.ExecuteAsync(null), () => Open is { } m && m.RejectCommand.CanExecute(null));
+        Add(registry, Reject, 40, "Command_Single_Reject", () => Open is null ? grid!.RejectAsync() : Model.RejectCommand.ExecuteAsync(null), () => Open is { } m ? m.RejectCommand.CanExecute(null) : GridOpen is { CanAct: true });
         Add(registry, Previous, 50, "Command_Single_Previous", () => Model.PreviousCommand.ExecuteAsync(null), () => Open is { } m && m.PreviousCommand.CanExecute(null));
-        Add(registry, Reanalyze, 45, "Command_Single_Reanalyze", () => Model.ReanalyzeCommand.ExecuteAsync(null), () => Open is { } m && m.ReanalyzeCommand.CanExecute(null));
-        Add(registry, Undo, 48, "Command_Single_Undo", () => Model.UndoCommand.ExecuteAsync(null), () => Open is { } m && m.UndoCommand.CanExecute(null));
-        Add(registry, Leave, 60, "Command_Single_Grid", () => Model.EscapeAsync(), () => Open is not null);
+        Add(registry, Reanalyze, 45, "Command_Single_Reanalyze", () => Open is null ? grid!.ReanalyzeAsync() : Model.ReanalyzeCommand.ExecuteAsync(null), () => Open is { } m ? m.ReanalyzeCommand.CanExecute(null) : GridOpen is { CanAct: true });
+        Add(registry, Undo, 48, "Command_Single_Undo", () => Open is null ? grid!.UndoAsync() : Model.UndoCommand.ExecuteAsync(null), () => Open is { } m ? m.UndoCommand.CanExecute(null) : GridOpen is { CanUndo: true });
+        Add(registry, Leave, 60, "Command_Single_Grid", EscapeAsync, () => Open is not null || GridOpen is { HasSelection: true } or { IsAsking: true });
         Add(registry, Grid, 70, "Command_Single_Grid", () => Model.LeaveAsync(), () => Open is { IsEditing: false });
         Add(registry, Save, 80, "Command_SaveMetadata", () => Model.SaveEditAsync(), () => Open is { IsEditing: true });
         Add(registry, ToggleZoom, 90, "Command_Single_ToggleZoom", () => Model.ToggleZoom(), () => Open is { HasItem: true });
@@ -70,6 +71,28 @@ public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review) : I
     private SingleReviewViewModel? Open => review.IsValueCreated && review.Value.IsActive ? review.Value : null;
 
     private SingleReviewViewModel Model => review.Value;
+
+    // The grid while it is open and Single review is not: the keys then act on its selection.
+    private ReviewGridViewModel? GridOpen => Open is null && grid is { IsActive: true } ? grid : null;
+
+    private Task EscapeAsync()
+    {
+        if (Open is not null)
+        {
+            return Model.EscapeAsync();
+        }
+
+        if (grid is { IsAsking: true })
+        {
+            grid.CancelPending();
+        }
+        else
+        {
+            grid?.ClearSelection();
+        }
+
+        return Task.CompletedTask;
+    }
 
     private static AppCommand Add(CommandRegistry registry, string id, int order, string labelKey, Func<Task> run, Func<bool> applies) =>
         registry.Add(new AppCommand(id, CommandGroups.ShortcutOnly, order, labelKey, run) { InContextMenu = false, AppliesTo = applies });

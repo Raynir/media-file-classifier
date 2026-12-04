@@ -4,10 +4,12 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.UseCases.Review.GetReviewProgress;
 using MediaFileClassifier.UseCases.Review.GetReviewQueuePage;
 using MediaFileClassifier.UseCases.Review.GetReviewTiles;
 using MediaFileClassifier.UseCases.Review.ReviewGridSettings;
+using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -40,6 +42,8 @@ public sealed partial class ReviewGridViewModel : ViewModelBase
     private readonly ThumbnailLoader loader;
     private readonly Localizer localizer;
     private readonly ILogger logger;
+    private readonly ReviewUndoStack? undo;
+    private readonly IReviewGridDialog? dialog;
     private readonly List<ReviewQueuePosition?> pageStarts = [null];
     private ReviewQueueScope scope = ReviewQueueScope.Library;
     private ReviewQueueOrder order = ReviewQueueOrder.NewestImportFirst;
@@ -55,13 +59,17 @@ public sealed partial class ReviewGridViewModel : ViewModelBase
     /// <param name="loader">Loads thumbnails.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="logger">Logs what could not be loaded.</param>
-    public ReviewGridViewModel(ISender sender, ThumbnailLoader loader, Localizer localizer, ILogger<ReviewGridViewModel>? logger = null)
+    /// <param name="undo">The review undo stack shared with Single review, or <see langword="null"/> for none.</param>
+    /// <param name="dialog">Asks the confirmation of Accept all on this page, or <see langword="null"/> for none (the action then does nothing).</param>
+    public ReviewGridViewModel(ISender sender, ThumbnailLoader loader, Localizer localizer, ILogger<ReviewGridViewModel>? logger = null, ReviewUndoStack? undo = null, IReviewGridDialog? dialog = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
         this.sender = sender;
         this.loader = loader;
         this.localizer = localizer;
+        this.undo = undo;
+        this.dialog = dialog;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
         Tiles = [];
     }

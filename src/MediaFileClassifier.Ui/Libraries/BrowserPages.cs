@@ -268,7 +268,7 @@ public sealed class BrowserPages(
         beforeSingleReview = regions.Browser;
         regions.Browser = singleReview.Value;
         regions.IsFullWindow = true;
-        _ = singleReview.Value.OpenAsync(request.Scope, request.Order, CloseSingleReview);
+        _ = singleReview.Value.OpenAsync(request.Scope, request.Order, CloseSingleReview, request.After);
     }
 
     // Esc, Grid or ✕: the Review page comes back at the same place, with its figures read again.
@@ -279,13 +279,14 @@ public sealed class BrowserPages(
             return;
         }
 
+        var shown = singleReview.Value.CurrentPosition;
         singleReview.Value.Deactivate();
         regions.IsFullWindow = false;
         regions.Browser = beforeSingleReview ?? review;
         beforeSingleReview = null;
         if (IsReviewShown)
         {
-            _ = review.ActivateAsync();
+            _ = review.ActivateAsync(shown, fromSingle: true);
         }
     }
 

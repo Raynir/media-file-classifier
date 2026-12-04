@@ -53,6 +53,10 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         this.session = session;
         this.localizer = localizer;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
+        if (grid is not null)
+        {
+            grid.OpenRequested += (_, tile) => StartRequested?.Invoke(this, new ReviewStartRequest(grid.Scope, grid.Order, tile.Before));
+        }
         Grid = grid;
         OrderOptions =
         [
@@ -181,14 +185,34 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         new ReviewStartRequest(SelectedScope?.Scope ?? ReviewQueueScope.Library, SelectedOrder?.Value ?? ReviewQueueOrder.NewestImportFirst));
 
     /// <summary>
+    /// Opens Single review at the first selected tile of the grid, else the focused one, else the top of the queue (the Single side of the Grid | Single switch).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasWork))]
+    public void OpenSingle()
+    {
+        if (Grid is { } grid && grid.OpenSelected())
+        {
+            return;
+        }
+
+        StartReviewing();
+    }
+
+    /// <summary>
     /// Loads the page and starts following the library. Call it when the page is shown.
     /// </summary>
     /// <returns>A task that completes when the figures are loaded.</returns>
-    public async Task ActivateAsync()
+    /// <param name="shown">The queue place Single review was on when it closed: the grid comes back to the page that holds it, with that tile focused (E08-S04-T03).</param>
+    /// <param name="fromSingle">Single review was just left: the grid reads its page again, since items were decided there.</param>
+    public async Task ActivateAsync(ReviewQueuePosition? shown = null, bool fromSingle = false)
     {
         Watch();
         await LoadScopesAsync();
         await OpenGridAsync(reopen: false);
+        if (fromSingle && Grid is { IsActive: true } grid)
+        {
+            await (shown is not null ? grid.ShowAroundAsync(shown) : grid.ReloadAsync());
+        }
     }
 
     /// <summary>
@@ -440,4 +464,5 @@ public sealed record ReviewOrderOption(ReviewQueueOrder Value, string Label)
 /// </summary>
 /// <param name="Scope">The scope.</param>
 /// <param name="Order">The order.</param>
-public sealed record ReviewStartRequest(ReviewQueueScope Scope, ReviewQueueOrder Order);
+/// <param name="After">The queue place to start after (Open from the grid starts at a tile), or <see langword="null"/> for the top.</param>
+public sealed record ReviewStartRequest(ReviewQueueScope Scope, ReviewQueueOrder Order, ReviewQueuePosition? After = null);

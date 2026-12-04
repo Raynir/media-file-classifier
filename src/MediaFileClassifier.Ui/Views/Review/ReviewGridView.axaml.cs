@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.ViewModels.Review;
 
@@ -38,6 +39,7 @@ public partial class ReviewGridView : UserControl
         };
         PageSizeBox.SelectionChanged += OnPageSizeSelected;
         Tiles.AddHandler(PointerPressedEvent, OnTilePressed, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        Tiles.DoubleTapped += OnTileDoubleTapped;
         KeyDown += OnKeyDown;
         AttachedToVisualTree += (_, _) =>
         {
@@ -157,6 +159,16 @@ public partial class ReviewGridView : UserControl
         model.Select(tile, mode);
     }
 
+    private void OnTileDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        var tile = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Control>().Select(control => control.DataContext).OfType<ReviewTileViewModel>().FirstOrDefault();
+        if (model is not null && tile is not null)
+        {
+            e.Handled = true;
+            model.Open(tile);
+        }
+    }
+
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (model is null || e.Handled || e.Source is TextBox or ComboBox or Slider)
@@ -182,6 +194,13 @@ public partial class ReviewGridView : UserControl
                 break;
             case Key.Space:
                 model.ToggleFocused();
+                break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.None:
+                if (!model.OpenSelected())
+                {
+                    return;
+                }
+
                 break;
             case Key.A when e.KeyModifiers == KeyModifiers.Control:
                 model.SelectAll();
@@ -227,6 +246,7 @@ public partial class ReviewGridView : UserControl
             return;
         }
 
-        Tiles.ContainerFromItem(tile)?.BringIntoView();
+        // A page that was just read has no containers yet: scroll once the layout has made them.
+        Dispatcher.UIThread.Post(() => Tiles.ContainerFromItem(tile)?.BringIntoView(), DispatcherPriority.Loaded);
     }
 }

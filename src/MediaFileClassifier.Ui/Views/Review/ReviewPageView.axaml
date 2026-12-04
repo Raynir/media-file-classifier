@@ -38,7 +38,12 @@
                   SelectedItem="{Binding SelectedOrder}"
                   AutomationProperties.Name="{l:Loc Review_Order}" />
       </StackPanel>
-      <!-- Start reviewing opens Single review (E08-S02); the Grid mode comes with E08-S04. -->
+      <!-- Grid | Single (E08-S04-T03): Grid is where this page is; Single opens at the selected or focused tile. -->
+      <StackPanel x:Name="ViewSwitch" Orientation="Horizontal" Spacing="0">
+        <Button x:Name="GridModeButton" Classes="accent" Content="{l:Loc Review_ViewGrid}" IsEnabled="False" AutomationProperties.Name="{l:Loc Review_ViewGrid}" />
+        <Button x:Name="SingleModeButton" Content="{l:Loc Review_ViewSingle}" Command="{Binding OpenSingleCommand}" AutomationProperties.Name="{l:Loc Review_ViewSingle}" />
+      </StackPanel>
+      <!-- Start reviewing opens Single review (E08-S02) at the top of the queue. -->
       <Button x:Name="StartButton" Classes="accent" Content="{l:Loc Review_Start}" Command="{Binding StartReviewingCommand}" AutomationProperties.Name="{l:Loc Review_Start}" />
     </WrapPanel>
 

@@ -61,7 +61,7 @@ public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review, Rev
         Add(registry, Reanalyze, 45, "Command_Single_Reanalyze", () => Open is null ? grid!.ReanalyzeAsync() : Model.ReanalyzeCommand.ExecuteAsync(null), () => Open is { } m ? m.ReanalyzeCommand.CanExecute(null) : GridOpen is { CanAct: true });
         Add(registry, Undo, 48, "Command_Single_Undo", () => Open is null ? grid!.UndoAsync() : Model.UndoCommand.ExecuteAsync(null), () => Open is { } m ? m.UndoCommand.CanExecute(null) : GridOpen is { CanUndo: true });
         Add(registry, Leave, 60, "Command_Single_Grid", EscapeAsync, () => Open is not null || GridOpen is { HasSelection: true } or { IsAsking: true });
-        Add(registry, Grid, 70, "Command_Single_Grid", () => Model.LeaveAsync(), () => Open is { IsEditing: false });
+        Add(registry, Grid, 70, "Command_Single_Grid", () => Open is null ? SwitchToSingle() : Model.LeaveAsync(), () => Open is { } m ? m is { IsEditing: false } : GridOpen is { Tiles.Count: > 0, IsActing: false });
         Add(registry, Save, 80, "Command_SaveMetadata", () => Model.SaveEditAsync(), () => Open is { IsEditing: true });
         Add(registry, ToggleZoom, 90, "Command_Single_ToggleZoom", () => Model.ToggleZoom(), () => Open is { HasItem: true });
         Add(registry, Play, 100, "Command_Single_Play", () => Model.TogglePlay(), () => Open is { Video.IsActive: true });
@@ -74,6 +74,12 @@ public sealed class SingleReviewCommands(Lazy<SingleReviewViewModel> review, Rev
 
     // The grid while it is open and Single review is not: the keys then act on its selection.
     private ReviewGridViewModel? GridOpen => Open is null && grid is { IsActive: true } ? grid : null;
+
+    private Task SwitchToSingle()
+    {
+        grid?.OpenSelected();
+        return Task.CompletedTask;
+    }
 
     private Task EscapeAsync()
     {

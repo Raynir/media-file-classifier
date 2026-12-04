@@ -190,6 +190,7 @@
                   ToolTip.Tip="{Binding AcceptDisabledReason}" AutomationProperties.Name="{Binding SelectionText, StringFormat='Accept, {0}'}" />
           <Button x:Name="ReanalyzeButton" Content="{l:Loc ReviewGrid_Reanalyze}" Command="{Binding ReanalyzeCommand}" IsEnabled="{Binding CanAct}" />
           <Button x:Name="RejectButton" Content="{l:Loc ReviewGrid_Reject}" Command="{Binding RejectCommand}" IsEnabled="{Binding CanAct}" />
+          <Button x:Name="OpenButton" Content="{l:Loc ReviewGrid_Open}" Command="{Binding OpenSelectedTileCommand}" />
           <Button x:Name="ClearButton" Content="{l:Loc ReviewGrid_Clear}" Command="{Binding ClearSelectionCommand}" />
         </StackPanel>
         <!-- Above 20 items the bar turns into a confirmation (D419). -->

@@ -4617,4 +4617,10 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="ReviewGrid_ActionProgress" xml:space="preserve">
     <value>{0} of {1}</value>
   </data>
+  <data name="Review_ViewGrid" xml:space="preserve">
+    <value>Grid</value>
+  </data>
+  <data name="Review_ViewSingle" xml:space="preserve">
+    <value>Single</value>
+  </data>
 </root>

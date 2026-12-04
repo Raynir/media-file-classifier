@@ -1,0 +1,48 @@
+# Collections section of the navigation panel (MFC-781): create, name rules, rename, delete. Steps are in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collections.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+shot 01-no-collections
+
+# New collection: the dialog, then the collection selected in the panel.
+start collection.new
+wait-for dialog
+dialog-focus NameBox
+dialog-type Wedding
+dialog-shot 02-new-dialog
+dialog-click Create
+wait-for no-dialog
+shot 03-created
+
+# A second one sorts A-Z; a name that is taken shows the error and disables Create.
+start collection.new
+wait-for dialog
+dialog-type wedding
+wait 500ms
+dialog-shot 04-name-taken
+dialog-key Escape
+wait-for no-dialog
+
+start collection.new
+wait-for dialog
+dialog-type Archive
+dialog-click Create
+wait-for no-dialog
+shot 05-two-collections
+
+# Rename (F2) and delete (Delete) the selected collection.
+focus TreeViewItem
+key F2
+wait-for dialog
+dialog-shot 06-rename-dialog
+dialog-key Escape
+wait-for no-dialog
+key Delete
+wait-for dialog
+dialog-focus CancelButton
+dialog-shot 07-delete-dialog
+dialog-click Delete
+wait-for no-dialog
+shot 08-after-delete

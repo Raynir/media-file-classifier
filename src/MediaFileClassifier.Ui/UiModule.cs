@@ -10,6 +10,7 @@ using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Models;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
@@ -27,6 +28,7 @@ using MediaFileClassifier.Ui.Toolbar;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Analysis;
 using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Hardware;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
@@ -40,6 +42,7 @@ using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Analysis;
 using MediaFileClassifier.Ui.Views.Browser;
+using MediaFileClassifier.Ui.Views.Collections;
 using MediaFileClassifier.Ui.Views.Details;
 using MediaFileClassifier.Ui.Views.Hardware;
 using MediaFileClassifier.Ui.Views.Libraries;
@@ -85,6 +88,8 @@ public static class UiModule
             .Register<QuitConfirmationViewModel, QuitConfirmationView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
+            .Register<CollectionNameViewModel, CollectionNameView>()
+            .Register<DeleteCollectionViewModel, DeleteCollectionView>()
             .Register<UnsavedChangesViewModel, UnsavedChangesView>()
             .Register<WelcomeViewModel, WelcomeView>()
             .Register<CreateLibraryViewModel, CreateLibraryView>()
@@ -188,7 +193,10 @@ public static class UiModule
 
         // Navigation panel (E13-S02). Features add sections through INavigationContributor.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, LibraryNavigation>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, CollectionNavigation>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, FolderNavigation>());
+        services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
+        services.AddSingleton<CollectionManager>();
         services.AddSingleton<NavigationPanelViewModel>();
         services.AddSingleton<LibraryOpener>();
         services.AddSingleton<WelcomeViewModel>();
@@ -241,6 +249,7 @@ public static class UiModule
         services.AddSetting(RemoveItemsCommands.AskBeforeRemoving);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();
+        services.AddSingleton<MediatR.INotificationHandler<UseCases.Collections.CollectionsChanged>, CollectionChangeHandler>();
         services.TryAddSingleton<ITextClipboard, AvaloniaTextClipboard>();
         services.AddSingleton<BrowserContextMenu>();
 
@@ -341,6 +350,7 @@ public static class UiModule
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ProcessingCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, NavigationCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, ProcessingStatusSegment>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, SelectionStatusSegment>());
 

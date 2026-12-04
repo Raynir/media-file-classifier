@@ -61,6 +61,21 @@ public sealed partial class NavigationEntry : NavigationNode
     public bool HidesZeroCount { get; init; }
 
     /// <summary>
+    /// Gets or sets the actions of the entry's context menu, e.g. Rename and Delete for a collection. Empty for none.
+    /// </summary>
+    public IReadOnlyList<NavigationAction> Actions { get; set; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether the entry is a muted note, such as "No collections yet", not a place to go to.
+    /// </summary>
+    public bool IsMuted { get; init; }
+
+    /// <summary>
+    /// Gets how the label wraps: a muted note wraps, a name is trimmed.
+    /// </summary>
+    public TextWrapping LabelWrapping => IsMuted ? TextWrapping.Wrap : TextWrapping.NoWrap;
+
+    /// <summary>
     /// Gets the entry shown while children load.
     /// </summary>
     public static NavigationEntry Placeholder { get; } = new(string.Empty, string.Empty, string.Empty, scope: null);

@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -121,6 +122,32 @@ public sealed class MediaItemFilterTests : IAsyncLifetime
         Assert.All(
             await bed.Library.Items.GetSummariesAsync(new MediaItemFilter { IsFavorite = true }, 0, 100, Token),
             summary => Assert.True(summary.IsFavorite));
+    }
+
+    [Fact]
+    public async Task CollectionId_ShowsTheMembers_MissingOnesIncluded_ButNotExcludedOrOtherCollections()
+    {
+        var wedding = Collection.Create("Wedding", LibraryTestBed.Start);
+        var other = Collection.Create("Other", LibraryTestBed.Start);
+        await bed.Library.Collections.AddAsync(wedding, Token);
+        await bed.Library.Collections.AddAsync(other, Token);
+        var missing = await bed.Library.Items.FindByPathAsync(bed.Folder.Id, RelativePath.From("2024/a.jpg"), Token);
+        missing!.ChangeStatus(MediaItemStatus.Missing, LibraryTestBed.Start);
+        await bed.Library.Items.UpdateAsync(missing, Token);
+        var members = new List<Domain.Identity.Id<MediaItem>>();
+        foreach (var path in new[] { "top.jpg", "2024/a.jpg", "2024/excluded.jpg" })
+        {
+            members.Add((await bed.Library.Items.FindByPathAsync(bed.Folder.Id, RelativePath.From(path), Token))!.Id);
+        }
+
+        await bed.Library.Collections.AddMembershipsAsync([.. members.Select(id => new MembershipKey(wedding.Id, id))], LibraryTestBed.Start, Token);
+        await bed.Library.Collections.AddMembershipsAsync([new MembershipKey(other.Id, members[0])], LibraryTestBed.Start, Token);
+
+        var filter = new MediaItemFilter { CollectionId = wedding.Id };
+
+        Assert.Equal(2, await bed.Library.Items.CountAsync(filter, Token));
+        var shown = await bed.Library.Items.GetSummariesAsync(filter, 0, 100, Token);
+        Assert.Equal(new HashSet<Domain.Identity.Id<MediaItem>> { members[0], members[1] }, shown.Select(summary => summary.Id).ToHashSet());
     }
 
     [Theory]

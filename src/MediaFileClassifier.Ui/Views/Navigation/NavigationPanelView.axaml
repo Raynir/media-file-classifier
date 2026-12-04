@@ -4,6 +4,8 @@
              xmlns:nav="using:MediaFileClassifier.Ui.Navigation"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              x:Class="MediaFileClassifier.Ui.Views.Navigation.NavigationPanelView"
+             xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
+             sc:Shortcuts.Scope="navigation"
              x:DataType="vm:NavigationPanelViewModel">
   <!-- Provisional navigation panel (D095), after Figma 25:133 and the collapsed rail 30:3094. E13-S02-T00 designs the real one. -->
   <UserControl.Styles>
@@ -30,7 +32,8 @@
               SelectedItem="{Binding SelectedItem}"
               IsVisible="{Binding !IsCollapsed}"
               Padding="{DynamicResource Padding.StatusSegment}"
-              AutomationProperties.Name="{l:Loc Navigation_Panel}">
+              AutomationProperties.Name="{l:Loc Navigation_Panel}"
+              ContextRequested="OnContextRequested">
       <TreeView.DataTemplates>
         <TreeDataTemplate DataType="nav:NavigationSection" ItemsSource="{Binding Entries}">
           <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
@@ -54,7 +57,7 @@
                       Data="{StaticResource Icon.Status.Offline}"
                       IsVisible="{Binding IsOffline}"
                       AutomationProperties.Name="{l:Loc Folders_State_Offline}" />
-            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes.Tertiary="{Binding IsMuted}" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="{Binding LabelWrapping}" />
           </DockPanel>
         </TreeDataTemplate>
       </TreeView.DataTemplates>

@@ -1194,6 +1194,11 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             items = items.Where(item => item.IsFavorite == favorite);
         }
 
+        if (filter.CollectionId is { } collectionId)
+        {
+            items = items.Where(item => db.CollectionMemberships.Any(membership => membership.CollectionId == collectionId && membership.ItemId == item.Id));
+        }
+
         return items;
     }
 }

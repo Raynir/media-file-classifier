@@ -537,7 +537,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private SearchFilter ScopeFilter()
     {
         var filter = browse.CurrentFilter;
-        return new SearchFilter { FolderId = filter.FolderId, Subfolder = filter.Subfolder, ImportedSince = filter.ImportedSince, IsFavorite = filter.IsFavorite };
+        return new SearchFilter { FolderId = filter.FolderId, Subfolder = filter.Subfolder, ImportedSince = filter.ImportedSince, IsFavorite = filter.IsFavorite, CollectionId = filter.CollectionId };
     }
 
     private ActiveSearch Create(

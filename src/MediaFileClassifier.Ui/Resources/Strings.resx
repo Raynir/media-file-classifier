@@ -1345,6 +1345,92 @@
   <data name="Navigation_Folders" xml:space="preserve">
     <value>Folders</value>
   </data>
+  <data name="Navigation_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Collections_New" xml:space="preserve">
+    <value>New collection</value>
+    <comment>Tooltip of the + button in the Collections section header.</comment>
+  </data>
+  <data name="Collections_NewEllipsis" xml:space="preserve">
+    <value>New collection…</value>
+  </data>
+  <data name="Collections_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Collections_Rename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="Collections_Delete" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="Collections_Empty" xml:space="preserve">
+    <value>No collections yet. Use + to make one.</value>
+  </data>
+  <data name="CollectionName_TitleNew" xml:space="preserve">
+    <value>New collection</value>
+  </data>
+  <data name="CollectionName_TitleRename" xml:space="preserve">
+    <value>Rename collection</value>
+  </data>
+  <data name="CollectionName_Label" xml:space="preserve">
+    <value>Collection name</value>
+  </data>
+  <data name="CollectionName_Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="CollectionName_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="CollectionName_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CollectionName_Blank" xml:space="preserve">
+    <value>Name can't be empty.</value>
+  </data>
+  <data name="CollectionName_TooLong" xml:space="preserve">
+    <value>Names can be up to 100 characters.</value>
+  </data>
+  <data name="CollectionName_Taken" xml:space="preserve">
+    <value>A collection named "{0}" already exists here.</value>
+    <comment>{0} is the name typed.</comment>
+  </data>
+  <data name="CollectionName_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the collection. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="CollectionName_NoLibrary" xml:space="preserve">
+    <value>No library is open.</value>
+  </data>
+  <data name="CollectionName_Gone" xml:space="preserve">
+    <value>That collection no longer exists.</value>
+  </data>
+  <data name="CollectionDelete_Title" xml:space="preserve">
+    <value>Delete collection</value>
+  </data>
+  <data name="CollectionDelete_Question" xml:space="preserve">
+    <value>Delete "{0}"?</value>
+    <comment>{0} is the collection name.</comment>
+  </data>
+  <data name="CollectionDelete_Explanation" xml:space="preserve">
+    <value>Its {0} items stay in your library and their files aren't touched. Only the collection goes.</value>
+    <comment>{0} is the number of items, more than one.</comment>
+  </data>
+  <data name="CollectionDelete_ExplanationOne" xml:space="preserve">
+    <value>Its item stays in your library and its file isn't touched. Only the collection goes.</value>
+  </data>
+  <data name="CollectionDelete_ExplanationEmpty" xml:space="preserve">
+    <value>It is empty. Only the collection goes.</value>
+  </data>
+  <data name="CollectionDelete_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="CollectionDelete_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Shortcuts_Scope_Navigation" xml:space="preserve">
+    <value>Navigation panel</value>
+  </data>
   <data name="StatusBar_Items_One" xml:space="preserve">
     <value>{0} item</value>
     <comment>Status bar result count when there is one result. {0} is the number.</comment>

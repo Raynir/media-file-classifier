@@ -39,7 +39,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
 
         await panel.ActivateAsync();
 
-        Assert.Equal(["Library", "Folders"], panel.Sections.Select(section => section.Title));
+        Assert.Equal(["Library", "Collections", "Folders"], panel.Sections.Select(section => section.Title));
         var library = panel.Sections[0];
         Assert.Equal(["All media", "Recently imported", "Favorites", "Pending review", "New suggestions", "Duplicates"], library.Entries.Select(entry => entry.Label));
         Assert.Equal([6, 5, 0, 0, 0, 0], library.Entries.Select(entry => entry.Count));
@@ -49,7 +49,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         Assert.Same(library.Entries[0], panel.SelectedEntry);
         Assert.Equal(6, await Source.CountAsync(Token));
 
-        var folders = panel.Sections[1];
+        var folders = panel.Sections[2];
         Assert.Equal(["photos:4", "videos:2"], folders.Entries.Select(entry => $"{entry.Label}:{entry.Count}").Order(StringComparer.Ordinal));
 
         // Recently imported: the last 7 days (D053).
@@ -158,7 +158,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         await panel.RefreshAsync();
 
         Assert.Equal([6, 5, 0, 0, 0, 0], panel.Sections[0].Entries.Select(entry => entry.Count));
-        var entry = Assert.Single(panel.Sections[1].Entries);
+        var entry = Assert.Single(panel.Sections[2].Entries);
         Assert.Same(photosEntry, entry);
         Assert.Equal(6, entry.Count);
         Assert.Equal(["2024:4", "2025:1"], entry.Children.Select(child => $"{child.Label}:{child.Count}"));
@@ -191,11 +191,11 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         var panel = app.Services.GetRequiredService<NavigationPanelViewModel>();
         var layout = app.Services.GetRequiredService<ShellLayout>();
 
-        panel.Sections[1].IsExpanded = false;
+        panel.Sections[2].IsExpanded = false;
 
         Assert.Equal(["folders"], layout.CollapsedNavigationSections);
         layout.Reset();
-        Assert.True(panel.Sections[1].IsExpanded);
+        Assert.True(panel.Sections[2].IsExpanded);
     }
 
     [Fact]
@@ -211,8 +211,8 @@ public sealed class NavigationPanelTests : IAsyncDisposable
 
         await panel.RefreshAsync();
 
-        Assert.Equal(["Library", "Saved", "Folders"], panel.Sections.Select(section => section.Title));
-        Assert.Equal(1, Assert.Single(panel.Sections[1].Entries).Count);
+        Assert.Equal(["Library", "Collections", "Saved", "Folders"], panel.Sections.Select(section => section.Title));
+        Assert.Equal(1, Assert.Single(panel.Sections[2].Entries).Count);
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
 
     private sealed class TestContributor : INavigationContributor
     {
-        public NavigationSection Section { get; } = new("saved", "Saved", order: 50);
+        public NavigationSection Section { get; } = new("saved", "Saved", order: 60);
 
         public Task RefreshAsync(CancellationToken cancellationToken)
         {

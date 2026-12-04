@@ -34,6 +34,8 @@ public sealed class KeymapTests
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Search.SearchCommands.FocusSearch, CommandGroups.Edit, 200, "Command_FocusSearch", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Search.SearchCommands.RefreshResults, CommandGroups.View, 340, "Command_RefreshResults", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(FavoriteCommands.Favorite, CommandGroups.Item, 100, "Command_Favorite", () => Task.CompletedTask)),
+                new Contributor(new AppCommand(MediaFileClassifier.Ui.Collections.CollectionCommands.Rename, CommandGroups.ShortcutOnly, 21, "Collections_Rename", () => Task.CompletedTask)),
+                new Contributor(new AppCommand(MediaFileClassifier.Ui.Collections.CollectionCommands.Delete, CommandGroups.ShortcutOnly, 22, "Collections_Delete", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(RemoveItemsCommands.Remove, CommandGroups.Item, 950, "Command_RemoveFromLibrary", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Search.FindSimilarCommands.FindSimilar, CommandGroups.Item, 300, "Command_FindSimilar", () => Task.CompletedTask)),
                 new MetadataEditorCommands(new SelectionModel(() => throw new InvalidOperationException("No results in this test.")), () => throw new InvalidOperationException("No panel in this test.")),

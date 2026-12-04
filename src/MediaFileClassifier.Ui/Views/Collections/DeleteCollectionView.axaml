@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Collections"
+             x:Class="MediaFileClassifier.Ui.Views.Collections.DeleteCollectionView"
+             x:DataType="vm:DeleteCollectionViewModel"
+             MaxWidth="460">
+  <!-- Delete collection (E11-S02-T02): the focus starts on Cancel, so Enter doesn't delete by accident. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <TextBlock Classes="Title" Text="{Binding Question}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="DeleteButton" Content="{l:Loc CollectionDelete_Delete}" Command="{Binding DeleteCommand}" />
+      <Button x:Name="CancelButton" Content="{l:Loc CollectionDelete_Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

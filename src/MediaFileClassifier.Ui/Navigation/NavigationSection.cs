@@ -76,6 +76,11 @@ public sealed class NavigationSection : NavigationNode
     public bool HasAction => Action is not null;
 
     /// <summary>
+    /// Gets the actions of the section header's context menu, e.g. New collection. Empty for none.
+    /// </summary>
+    public IReadOnlyList<NavigationAction> Actions { get; init; } = [];
+
+    /// <summary>
     /// Gets what to do with folders dropped on the section, or <c>null</c> if it doesn't take them.
     /// </summary>
     public Func<IReadOnlyList<FolderHandle>, Task>? DropFolders { get; init; }

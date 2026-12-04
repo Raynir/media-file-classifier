@@ -83,6 +83,26 @@ public sealed class ReviewUndoStackTests
     }
 
     [Fact]
+    public async Task UndoingAReanalyze_CancelsItsJob_AndTakesTheEntryOffTheStack()
+    {
+        var session = new FakeLibrarySession();
+        await session.SetCurrentAsync(new FakeOpenLibrary(LibraryLayout.For(Path.GetTempPath(), "x"), "x"));
+        using var stack = new ReviewUndoStack(session);
+        var scheduler = new RecordingScheduler { CancelWorks = true };
+        var items = new[] { Id<MediaItem>.New(), Id<MediaItem>.New() };
+        var jobId = Id<ProcessingJob>.New();
+        stack.Push(new ReviewUndoEntry(ReviewUndoAction.Reanalyze, items) { JobId = jobId });
+        var handler = new UndoReviewActionCommandHandler(session, stack, new NoPublisher(), new FakeJobSystem(scheduler));
+
+        var result = await handler.Handle(new UndoReviewActionCommand(), CancellationToken.None);
+
+        Assert.Equal(ReviewUndoAction.Reanalyze, result.Action);
+        Assert.Equal(items, result.ItemIds);
+        Assert.Equal([jobId], scheduler.Cancelled);
+        Assert.Equal(0, stack.Count);
+    }
+
+    [Fact]
     public async Task OpeningAnotherLibrary_EmptiesTheStack_AndRaisesChanged()
     {
         var session = new FakeLibrarySession();

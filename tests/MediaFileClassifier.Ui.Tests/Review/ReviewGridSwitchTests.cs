@@ -5,6 +5,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.ViewModels.Review;
+using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Ui.Tests.Review;
@@ -133,6 +134,30 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
         await key.ExecuteAsync();
 
         await WaitUntilAsync(() => !Pages.IsSingleReviewShown && Grid.FocusedTile?.Id == items[0].Id);
+    }
+
+    [Fact]
+    public async Task GridAndSingle_ShareOneUndoStack_SoEachSeesAndUndoesTheOthersLastAction()
+    {
+        var items = await ShowGridAsync(3);
+        Assert.Same(app.Services.GetRequiredService<ReviewUndoStack>(), app.Services.GetRequiredService<ReviewUndoStack>());
+        Grid.Select(Grid.Tiles[0], ReviewSelectMode.Replace);
+        await Grid.AcceptCommand.ExecuteAsync(null);
+        Assert.Equal("Accepted 1", Grid.UndoText);
+
+        // Single review takes back what the grid did: the stack holds the grid's entry for it.
+        Grid.Open(Grid.Tiles[0]);
+        await WaitUntilAsync(() => Review.Item?.Id == items[1].Id);
+        await Review.AcceptCommand.ExecuteAsync(null);
+        await Review.UndoCommand.ExecuteAsync(null);
+        await Review.LeaveAsync();
+        await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[1].Id);
+
+        // The grid's undo then takes back the grid's own accept, which Single's undo left on the stack.
+        Assert.Equal("Accepted 1", Grid.UndoText);
+        await Grid.UndoCommand.ExecuteAsync(null);
+        Assert.Equal(items.Select(item => item.Id), Grid.Tiles.Select(tile => tile.Id));
+        Assert.Null(Grid.UndoText);
     }
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();

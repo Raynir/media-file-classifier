@@ -43,7 +43,21 @@ internal sealed class RecordingScheduler : IJobScheduler
     public Task<bool> AppendWorkAsync(Id<ProcessingJob> jobId, IReadOnlyList<WorkItemRequest> workItems, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
-    public Task<bool> CancelJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public List<Id<ProcessingJob>> Cancelled { get; } = [];
+
+    // Cancelling fails unless a test says it works.
+    public bool CancelWorks { get; init; }
+
+    public Task<bool> CancelJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
+    {
+        if (!CancelWorks)
+        {
+            throw new NotSupportedException();
+        }
+
+        Cancelled.Add(jobId);
+        return Task.FromResult(true);
+    }
 
     public void Boost(IReadOnlyCollection<Id<MediaItem>> itemIds)
     {

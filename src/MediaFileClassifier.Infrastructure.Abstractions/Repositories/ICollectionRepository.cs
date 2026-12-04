@@ -12,7 +12,10 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 public interface ICollectionRepository
 {
     /// <summary>
-    /// Raised after a write that changed collections or memberships has committed, on a thread-pool thread.
+    /// Raised after a write through this repository that changed collections or memberships has committed, on a
+    /// thread-pool thread. Item changes made elsewhere aren't reported here: forgetting an item drops its memberships
+    /// and cover by cascade, and excluding or restoring one changes the counts, so a view of the counts also follows
+    /// the item changes.
     /// </summary>
     event EventHandler? Changed;
 

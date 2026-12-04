@@ -49,7 +49,9 @@
 
     <Panel Grid.Row="2">
       <!-- Grid review (E08-S04): the page of items to decide. -->
-      <views:ReviewGridView x:Name="GridReview" DataContext="{Binding Grid}" IsVisible="{Binding $parent[UserControl].((vm:ReviewPageViewModel)DataContext).HasWork}" />
+      <Panel x:Name="GridHost" IsVisible="{Binding HasWork}">
+        <views:ReviewGridView x:Name="GridReview" DataContext="{Binding Grid}" />
+      </Panel>
       <TextBlock x:Name="LoadFailedState" Classes="Secondary" Text="{l:Loc Review_LoadFailed}" IsVisible="{Binding LoadFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" />
       <StackPanel x:Name="CaughtUpState" IsVisible="{Binding IsCaughtUp}" VerticalAlignment="Center" Spacing="{DynamicResource Space.XS}">
         <TextBlock Text="{l:Loc Review_CaughtUp}" HorizontalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />

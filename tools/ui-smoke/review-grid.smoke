@@ -16,12 +16,9 @@ wait-for visible PageLabel
 wait 1500ms
 shot 01-grid
 
-# Select two tiles with the keyboard: the selection bar appears with Accept, Re-analyze, Reject, Open and Clear.
+# Select every tile (Ctrl+A): the selection bar appears with Accept, Re-analyze, Reject, Open and Clear.
 focus ReviewGridView
-key Right
-key Space
-key Right
-key Space
+key Ctrl+A
 wait-for visible SelectionBar
 wait 500ms
 shot 02-selection

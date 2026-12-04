@@ -1,7 +1,10 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.UseCases.Collections;
 using MediaFileClassifier.UseCases.Metadata;
 using MediatR;
 
@@ -9,7 +12,8 @@ namespace MediaFileClassifier.UseCases.Duplicates.Resolution;
 
 /// <summary>
 /// Reverts what a metadata merge did on the keeper (E12-S04-T06): the tags it added, the fields it set where the keeper
-/// still holds the merged value, and the favorite it added. Edits made after the merge stay.
+/// still holds the merged value, the favorite it added and the collections it added the keeper to. Edits made after the
+/// merge stay.
 /// </summary>
 internal static class DuplicateMergeRevert
 {
@@ -52,6 +56,20 @@ internal static class DuplicateMergeRevert
             && (await library.Items.SetFavoriteAsync([keeperId], false, now, CancellationToken.None).ConfigureAwait(false)).Count > 0)
         {
             await publisher.Publish(new ItemsMetadataChanged([keeperId], ItemMetadataChange.Favorite, false), CancellationToken.None).ConfigureAwait(false);
+        }
+
+        if (record.AddedCollections.Count > 0)
+        {
+            // Collections deleted since, or the keeper taken out by hand, are skipped.
+            var removed = await library.Collections
+                .RemoveMembershipsAsync([.. record.AddedCollections.Select(collectionId => new MembershipKey(collectionId, keeperId))], CancellationToken.None)
+                .ConfigureAwait(false);
+            if (removed.Count > 0)
+            {
+                List<Id<Collection>> collectionIds = [.. removed.Select(key => key.CollectionId)];
+                outcome = outcome with { RemovedCollections = collectionIds };
+                await publisher.Publish(new CollectionsChanged(CollectionChange.Memberships, collectionIds, [keeperId]), CancellationToken.None).ConfigureAwait(false);
+            }
         }
 
         return outcome;

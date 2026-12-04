@@ -39,7 +39,7 @@
                   AutomationProperties.Name="{l:Loc Review_Order}" />
       </StackPanel>
       <!-- Grid | Single (E08-S04-T03): Grid is where this page is; Single opens at the selected or focused tile. -->
-      <StackPanel x:Name="ViewSwitch" Orientation="Horizontal" Spacing="0">
+      <StackPanel x:Name="ViewSwitch" Orientation="Horizontal">
         <Button x:Name="GridModeButton" Classes="accent" Content="{l:Loc Review_ViewGrid}" IsEnabled="False" AutomationProperties.Name="{l:Loc Review_ViewGrid}" />
         <Button x:Name="SingleModeButton" Content="{l:Loc Review_ViewSingle}" Command="{Binding OpenSingleCommand}" AutomationProperties.Name="{l:Loc Review_ViewSingle}" />
       </StackPanel>

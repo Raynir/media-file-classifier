@@ -125,6 +125,8 @@
   <Thickness x:Key="Margin.InfoLabel">0,0,24,0</Thickness>
   <Thickness x:Key="Margin.InfoClose">0,16,0,0</Thickness>
   <Thickness x:Key="Margin.SinglePreview">0,0,16,0</Thickness>
+  <Thickness x:Key="Margin.ReviewGridBelow">0,0,0,8</Thickness>
+  <Thickness x:Key="Margin.ReviewGridAbove">0,8,0,0</Thickness>
   <Thickness x:Key="Padding.Panel">20,16</Thickness>
   <Thickness x:Key="Padding.Header">16</Thickness>
   <Thickness x:Key="Padding.Control">12,6</Thickness>

@@ -113,9 +113,9 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Classes="Secondary" Text="{Binding MoreText}" FontSize="12" VerticalAlignment="Center"
+                <TextBlock Classes="Secondary" Text="{Binding MoreText}" FontSize="{DynamicResource FontSize.Body}" VerticalAlignment="Center"
                            IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <TextBlock Classes="Tertiary" Text="{l:Loc ReviewGrid_NoTags}" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding HasNoTags}" />
+                <TextBlock Classes="Tertiary" Text="{l:Loc ReviewGrid_NoTags}" FontSize="{DynamicResource FontSize.Body}" VerticalAlignment="Center" IsVisible="{Binding HasNoTags}" />
               </WrapPanel>
             </StackPanel>
             <Border Classes="Picture" Height="{Binding Width}">
@@ -152,7 +152,7 @@
 
   <DockPanel>
     <!-- Page controls on top (E08-S04, D634). -->
-    <Border DockPanel.Dock="Top" x:Name="PageHeader" Padding="0,0,0,8">
+    <Border DockPanel.Dock="Top" x:Name="PageHeader" Padding="{DynamicResource Margin.ReviewGridBelow}">
       <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.M}" LineSpacing="{DynamicResource Space.S}">
         <TextBlock x:Name="PageLabel" Text="{Binding PageText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" AutomationProperties.Name="{Binding PageText}" />
         <TextBlock x:Name="ItemsLabel" Classes="Secondary" Text="{Binding ItemsText}" VerticalAlignment="Center" />
@@ -174,7 +174,7 @@
     </Border>
 
     <!-- Previous and next page below. -->
-    <Grid DockPanel.Dock="Bottom" x:Name="PageFooter" ColumnDefinitions="*,Auto,Auto,*" ColumnSpacing="{DynamicResource Space.S}" Margin="0,8,0,0">
+    <Grid DockPanel.Dock="Bottom" x:Name="PageFooter" ColumnDefinitions="*,Auto,Auto,*" ColumnSpacing="{DynamicResource Space.S}" Margin="{DynamicResource Margin.ReviewGridAbove}">
       <Button x:Name="PreviousPageButton" Grid.Column="1" Content="{l:Loc ReviewGrid_Previous}" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Previous}" />
       <Button x:Name="NextPageButton" Grid.Column="2" Content="{l:Loc ReviewGrid_Next}" Command="{Binding NextPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Next}" />
     </Grid>
@@ -182,7 +182,7 @@
     <!-- The selection bar floats at the bottom while anything is selected (E08-S04-T02). -->
     <Border DockPanel.Dock="Bottom" x:Name="SelectionBar" IsVisible="{Binding HasSelection}"
             Background="{DynamicResource Brush.Surface.Tile}" CornerRadius="{DynamicResource Radius.Tile}"
-            Padding="{DynamicResource Padding.Compact}" Margin="0,8,0,0">
+            Padding="{DynamicResource Padding.Compact}" Margin="{DynamicResource Margin.ReviewGridAbove}">
       <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
         <TextBlock x:Name="SelectionLabel" Text="{Binding SelectionText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />
         <StackPanel x:Name="ActionButtons" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsNotAsking}">
@@ -209,7 +209,7 @@
     <Panel>
       <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsPageDone}">
         <!-- A page holds at most 200 tiles, so a wrap panel is enough; the pictures load only for tiles near the viewport. -->
-        <ItemsControl x:Name="Tiles" ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource ReviewTileTemplate}" Margin="0,0,0,8">
+        <ItemsControl x:Name="Tiles" ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource ReviewTileTemplate}" Margin="{DynamicResource Margin.ReviewGridBelow}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel Orientation="Horizontal" />

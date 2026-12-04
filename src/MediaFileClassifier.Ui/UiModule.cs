@@ -313,11 +313,12 @@ public static class UiModule
         services.AddSingleton<DuplicatesViewModel>();
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
-        services.AddSingleton<ReviewGridViewModel>();
+        // The grid needs the thumbnail cache; a host without one (some headless tests) has no grid and Review shows only Single review.
+        services.AddSingleton(provider => provider.GetService<IThumbnailCache>() is null ? null! : ActivatorUtilities.CreateInstance<ReviewGridViewModel>(provider));
         services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<SingleReviewViewModel>();
         services.AddSingleton(provider => new Lazy<SingleReviewViewModel>(provider.GetRequiredService<SingleReviewViewModel>));
-        services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<Lazy<SingleReviewViewModel>>(), provider.GetRequiredService<ReviewGridViewModel>()));
+        services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<Lazy<SingleReviewViewModel>>(), provider.GetService<ReviewGridViewModel>()));
         services.AddSingleton<BrowserPages>();
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 

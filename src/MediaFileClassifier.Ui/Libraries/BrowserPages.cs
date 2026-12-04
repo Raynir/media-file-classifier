@@ -313,7 +313,7 @@ public sealed class BrowserPages(
         // The comparison may have changed what the Review page lists.
         if (IsReviewShown)
         {
-            _ = review.ActivateAsync();
+            _ = review.ActivateAsync(shown: null, fromSingle: true);
         }
 
         RunComparisonClosed?.Invoke(this, EventArgs.Empty);

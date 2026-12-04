@@ -175,6 +175,20 @@ public sealed class ReviewGridActionsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AcceptPage_WhenThePageChangesWhileAsking_DoesNotAcceptWhatTheUserWasNotAskedAbout()
+    {
+        var items = await OpenAsync(3);
+        dialog.Answer = true;
+        dialog.WhileAsking = () => Grid.Tiles.RemoveAt(0);
+
+        await Grid.AcceptPageCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, Grid.Tiles.Count);
+        Assert.Null(Grid.UndoText);
+        Assert.NotEqual(ReviewOutcome.Accepted, (await Library.Items.GetAsync(items[1].Id, Token))!.ReviewOutcome);
+    }
+
+    [Fact]
     public async Task Reanalyze_QueuesTheItems_AndTakesTheirTilesOffThePage()
     {
         var sender = new QueuingSender(app.Services.GetRequiredService<ISender>());
@@ -303,9 +317,12 @@ public sealed class ReviewGridActionsTests : IAsyncDisposable
 
         public List<AcceptPageConfirmationViewModel> Asked { get; } = [];
 
+        public Action? WhileAsking { get; set; }
+
         public Task<bool> AskAsync(AcceptPageConfirmationViewModel confirmation)
         {
             Asked.Add(confirmation);
+            WhileAsking?.Invoke();
             return Task.FromResult(Answer);
         }
     }

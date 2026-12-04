@@ -156,6 +156,13 @@ public sealed partial class ReviewGridViewModel
             return;
         }
 
+        // The page may have been read again while the dialog was open: act only on what the user was asked about.
+        var current = Tiles.Where(tile => !tile.IsOffline).ToList();
+        if (!CanAcceptPage || current.Count != targets.Count || !current.SequenceEqual(targets))
+        {
+            return;
+        }
+
         await RunAsync(ReviewUndoAction.Accept, targets);
     }
 
@@ -313,10 +320,9 @@ public sealed partial class ReviewGridViewModel
                 {
                     ActionError = localizer.Get("Single_SaveFailed");
                 }
-                else
-                {
-                    done = result.ReviewedItemIds;
-                }
+
+                // Items decided before a failure are gone from the queue too.
+                done = result.ReviewedItemIds;
             }
         }
         catch (OperationCanceledException)
@@ -378,6 +384,7 @@ public sealed partial class ReviewGridViewModel
 
         FocusedTile = null;
         Focus(keep);
+        anchor = keep is null ? -1 : Tiles.IndexOf(keep);
         UpdateSelection();
         OnTilesChanged();
     }

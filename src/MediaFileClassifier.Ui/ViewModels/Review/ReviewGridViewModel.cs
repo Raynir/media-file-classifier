@@ -357,6 +357,7 @@ public sealed partial class ReviewGridViewModel : ViewModelBase
     {
         NextPageCommand.NotifyCanExecuteChanged();
         PreviousPageCommand.NotifyCanExecuteChanged();
+        OnActionStateChanged();
     }
 
     private static int SnapTileSize(double size) =>

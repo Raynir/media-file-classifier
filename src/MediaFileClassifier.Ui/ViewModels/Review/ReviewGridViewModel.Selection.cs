@@ -185,6 +185,7 @@ public sealed partial class ReviewGridViewModel
     private void ResetSelection()
     {
         anchor = -1;
+        PendingAction = null;
         FocusedTile = null;
         SelectedCount = 0;
         OnPropertyChanged(nameof(FocusedTile));

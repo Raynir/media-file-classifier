@@ -150,6 +150,8 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
         await WaitUntilAsync(() => Review.Item?.Id == items[1].Id);
         await Review.AcceptCommand.ExecuteAsync(null);
         await Review.UndoCommand.ExecuteAsync(null);
+        // The editor reloads in the background after an action; leaving while that runs races its Apply against Cancel.
+        await Review.Editor.Loading;
         await Review.LeaveAsync();
         await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[1].Id);
 

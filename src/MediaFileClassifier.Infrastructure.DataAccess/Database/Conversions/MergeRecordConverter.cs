@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MediaFileClassifier.Domain.Collections;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -25,7 +27,8 @@ internal sealed class MergeRecordConverter()
                 [.. record.AddedTags.Select(tag => tag.Value)],
                 [.. record.UnrejectedTags.Select(tag => tag.Value)],
                 [.. record.Fields.Select(field => new MergedFieldJson(field.Field.ToString(), ToJson(field.Before), ToJson(field.After)!))],
-                record.FavoriteAdded),
+                record.FavoriteAdded,
+                record.AddedCollections.Count == 0 ? null : [.. record.AddedCollections.Select(id => id.ToString())]),
             MergeRecordJsonContext.Default.MergeRecordJson);
 
     /// <summary>
@@ -53,7 +56,10 @@ internal sealed class MergeRecordConverter()
             [.. (stored.AddedTags ?? []).Select(TagName.From)],
             [.. (stored.UnrejectedTags ?? []).Select(TagName.From)],
             fields,
-            stored.FavoriteAdded);
+            stored.FavoriteAdded)
+        {
+            AddedCollections = [.. (stored.AddedCollections ?? []).Select(Id<Collection>.Parse)],
+        };
     }
 
     private static FieldValueJson? ToJson(FieldValue? value) =>
@@ -83,7 +89,8 @@ internal sealed class MergeRecordComparer()
 /// <param name="UnrejectedTags">The added tags that had been rejected.</param>
 /// <param name="Fields">The fields set.</param>
 /// <param name="FavoriteAdded">Whether the keeper was marked favorite.</param>
-internal sealed record MergeRecordJson(string[]? AddedTags, string[]? UnrejectedTags, MergedFieldJson[]? Fields, bool FavoriteAdded);
+/// <param name="AddedCollections">The collections the keeper was added to; missing in entries written before schema 26.</param>
+internal sealed record MergeRecordJson(string[]? AddedTags, string[]? UnrejectedTags, MergedFieldJson[]? Fields, bool FavoriteAdded, string[]? AddedCollections = null);
 
 /// <summary>
 /// Stored shape of a <see cref="MergedFieldChange"/>.

@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace MediaFileClassifier.Infrastructure.DataAccess.Database.Configurations;
 
 /// <summary>
-/// Maps <see cref="Collection"/>.
+/// Maps <see cref="Collection"/>. Its parent can't be deleted while it exists (D023, nesting in E11-S04); forgetting its
+/// cover item clears the cover.
 /// </summary>
 internal sealed class CollectionConfiguration : IEntityTypeConfiguration<Collection>
 {
@@ -23,12 +24,15 @@ internal sealed class CollectionConfiguration : IEntityTypeConfiguration<Collect
         builder.Property(collection => collection.Name);
         builder.Property(collection => collection.ParentId);
         builder.Property(collection => collection.CreatedAt);
+        builder.Property(collection => collection.CoverItemId);
         builder.HasOne<Collection>().WithMany().HasForeignKey(collection => collection.ParentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<MediaItem>().WithMany().HasForeignKey(collection => collection.CoverItemId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 
 /// <summary>
-/// Maps <see cref="CollectionMembership"/>, keyed by collection and item.
+/// Maps <see cref="CollectionMembership"/>, keyed by collection and item. Deleting the collection or forgetting the item
+/// deletes it. The manual order is read by collection and position.
 /// </summary>
 internal sealed class CollectionMembershipConfiguration : IEntityTypeConfiguration<CollectionMembership>
 {
@@ -39,6 +43,7 @@ internal sealed class CollectionMembershipConfiguration : IEntityTypeConfigurati
         builder.HasOne<Collection>().WithMany().HasForeignKey(membership => membership.CollectionId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<MediaItem>().WithMany().HasForeignKey(membership => membership.ItemId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(membership => membership.ItemId);
+        builder.HasIndex(membership => new { membership.CollectionId, membership.Position });
     }
 }
 

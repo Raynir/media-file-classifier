@@ -134,6 +134,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public IDuplicateResolutionRepository DuplicateResolutions => ResolutionLog ?? throw new NotSupportedException();
 
+    public ICollectionRepository Collections => throw new NotSupportedException();
+
     public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
     public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();

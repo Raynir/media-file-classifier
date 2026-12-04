@@ -101,6 +101,7 @@ public static class UiModule
             .Register<TrashReportViewModel, TrashReportView>()
             .Register<RunComparisonViewModel, RunComparisonView>()
             .Register<SingleReviewViewModel, SingleReviewView>()
+            .Register<ReviewGridViewModel, ReviewGridView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
             .Register<ToolbarViewModel, ToolbarView>()
@@ -310,6 +311,7 @@ public static class UiModule
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
+        services.AddSingleton<ReviewGridViewModel>();
         services.AddSingleton<ReviewPageViewModel>();
         services.AddSingleton<SingleReviewViewModel>();
         services.AddSingleton(provider => new Lazy<SingleReviewViewModel>(provider.GetRequiredService<SingleReviewViewModel>));

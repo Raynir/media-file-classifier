@@ -89,7 +89,9 @@ internal sealed class LibrarySettingsConverter()
             settings.QuickSyncOnOpen ? null : false,
             settings.MonitoringEnabled ? null : false,
             settings.VisualDuplicateSensitivity == VisualDuplicateSensitivity.Strict ? null : settings.VisualDuplicateSensitivity.ToString(),
-            settings.ConfidenceThreshold == LibrarySettings.DefaultConfidenceThreshold ? null : settings.ConfidenceThreshold),
+            settings.ConfidenceThreshold == LibrarySettings.DefaultConfidenceThreshold ? null : settings.ConfidenceThreshold,
+            settings.ReviewPageSize == LibrarySettings.DefaultReviewPageSize ? null : settings.ReviewPageSize,
+            settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -111,6 +113,8 @@ internal sealed class LibrarySettingsConverter()
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
             ConfidenceThreshold = stored.ConfidenceThreshold is >= 0 and <= 1 and var confidence ? confidence : LibrarySettings.DefaultConfidenceThreshold,
+            ReviewPageSize = stored.ReviewPageSize is > 0 and var pageSize ? pageSize : LibrarySettings.DefaultReviewPageSize,
+            ReviewTileSize = stored.ReviewTileSize is > 0 and var reviewTile ? reviewTile : LibrarySettings.DefaultReviewTileSize,
 
             // A sensitivity this version doesn't know reads as the default.
             VisualDuplicateSensitivity = Enum.TryParse<VisualDuplicateSensitivity>(stored.VisualDuplicateSensitivity, out var sensitivity)
@@ -225,7 +229,9 @@ internal sealed record LibrarySettingsJson(
     bool? QuickSyncOnOpen = null,
     bool? MonitoringEnabled = null,
     string? VisualDuplicateSensitivity = null,
-    double? ConfidenceThreshold = null);
+    double? ConfidenceThreshold = null,
+    int? ReviewPageSize = null,
+    int? ReviewTileSize = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

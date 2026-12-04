@@ -1,0 +1,199 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Review"
+             xmlns:uc="using:MediaFileClassifier.UseCases.Review.GetReviewTiles"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Browser"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Review.ReviewGridView"
+             x:DataType="vm:ReviewGridViewModel"
+             Focusable="True"
+             sc:Shortcuts.Scope="review">
+  <!--
+    Grid review (E08-S04, designs/E08-S04-grid-review.md): a page of the queue as tiles with the AI title and tags under the
+    picture, page controls on top and below, and the selection bar (T02). The caption is under the image, not over it, so the
+    tags stay readable at the default size.
+  -->
+  <UserControl.Styles>
+    <Style Selector="Border.ReviewTile">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Tile}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Tile}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.ReviewTile:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <Style Selector="Border.ReviewTile.Selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+    </Style>
+    <Style Selector="UserControl:focus-within Border.ReviewTile.Focused">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
+    </Style>
+    <Style Selector="Border.ReviewTile.Offline Border.Picture, Border.ReviewTile.Offline StackPanel.Caption">
+      <Setter Property="Opacity" Value="{DynamicResource Opacity.Unavailable}" />
+    </Style>
+    <Style Selector="Border.SelectionFill">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <!-- The checkbox shows on hover, on keyboard focus and on every tile while anything is selected. -->
+    <Style Selector="CheckBox.TileCheck">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Margin" Value="{DynamicResource Padding.Compact}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style Selector="Border.ReviewTile:pointerover CheckBox.TileCheck, Border.ReviewTile.Selected CheckBox.TileCheck, Border.ReviewTile.Focused CheckBox.TileCheck, ItemsControl.AnySelected CheckBox.TileCheck">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.Chip">
+      <Setter Property="Background" Value="{DynamicResource Brush.Provenance.Accepted.Background}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+      <Setter Property="Padding" Value="6,1" />
+    </Style>
+    <Style Selector="Border.Chip.Ai">
+      <Setter Property="Background" Value="{DynamicResource Brush.Provenance.Ai.Background}" />
+    </Style>
+    <Style Selector="Border.Chip > TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Provenance.Accepted.Foreground}" />
+    </Style>
+    <Style Selector="Border.Chip.Ai > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Provenance.Ai.Foreground}" />
+    </Style>
+    <Style Selector="Border.TileMarker">
+      <Setter Property="Background" Value="{DynamicResource Brush.Overlay.Background}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Overlay.Foreground}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Badge}" />
+      <Setter Property="Margin" Value="{DynamicResource Padding.Compact}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="ReviewTileTemplate" x:DataType="vm:ReviewTileViewModel">
+      <Border Classes="ReviewTile"
+              Classes.Selected="{Binding IsSelected}"
+              Classes.Focused="{Binding IsFocused}"
+              Classes.Offline="{Binding IsOffline}"
+              Width="{Binding Width}"
+              Margin="{DynamicResource Padding.Compact}"
+              ToolTip.Tip="{Binding ToolTipText}"
+              AutomationProperties.Name="{Binding Title}">
+        <Panel>
+          <DockPanel>
+            <!-- Caption under the picture (D633): title on one line, up to three tag chips and +N. -->
+            <StackPanel Classes="Caption"
+                        DockPanel.Dock="Bottom"
+                        Spacing="{DynamicResource Space.XS}"
+                        Margin="{DynamicResource Padding.TileInfo}">
+              <TextBlock x:Name="TitleText"
+                         Text="{Binding Title}"
+                         Classes.Secondary="{Binding IsTitleMuted}"
+                         FontSize="{DynamicResource FontSize.Body}"
+                         FontWeight="{DynamicResource FontWeight.Title}"
+                         TextTrimming="CharacterEllipsis" />
+              <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}" MinHeight="22">
+                <ItemsControl ItemsSource="{Binding VisibleTags}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="uc:ReviewTileTag">
+                      <Border Classes="Chip" Classes.Ai="{Binding IsAi}">
+                        <TextBlock Text="{Binding Value}" TextTrimming="CharacterEllipsis" MaxWidth="120" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="Secondary" Text="{Binding MoreText}" FontSize="12" VerticalAlignment="Center"
+                           IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="Tertiary" Text="{l:Loc ReviewGrid_NoTags}" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding HasNoTags}" />
+              </WrapPanel>
+            </StackPanel>
+            <Border Classes="Picture" Height="{Binding Width}">
+              <Panel>
+                <controls:MediaThumbnail Source="{Binding Thumbnail}"
+                                         MediaType="{Binding Data.Summary.MediaType}"
+                                         IsFailed="{Binding IsNoPreview}"
+                                         CornerRadius="{DynamicResource Radius.None}" />
+                <TextBlock Classes="Tertiary" Text="{l:Loc ReviewGrid_NoPreview}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsVisible="{Binding IsNoPreview}" />
+                <views:TileBadgeStrip Badges="{Binding Badges}"
+                                      Orientation="Horizontal"
+                                      Spacing="{DynamicResource Space.XS}"
+                                      HorizontalAlignment="Right"
+                                      VerticalAlignment="Top"
+                                      Margin="{DynamicResource Padding.Compact}" />
+                <Border Classes="TileMarker" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding IsVideo}">
+                  <Path Data="{StaticResource Icon.Play}" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource Brush.Overlay.Foreground}" />
+                </Border>
+              </Panel>
+            </Border>
+          </DockPanel>
+          <Border Classes="SelectionFill" IsVisible="{Binding IsSelected}" />
+          <CheckBox Classes="TileCheck"
+                    x:Name="TileCheck"
+                    IsChecked="{Binding IsSelected}"
+                    IsHitTestVisible="False"
+                    IsTabStop="False"
+                    AutomationProperties.Name="{Binding SelectName}" />
+        </Panel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <!-- Page controls on top (E08-S04, D634). -->
+    <Border DockPanel.Dock="Top" x:Name="PageHeader" Padding="0,0,0,8">
+      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.M}" LineSpacing="{DynamicResource Space.S}">
+        <TextBlock x:Name="PageLabel" Text="{Binding PageText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" AutomationProperties.Name="{Binding PageText}" />
+        <TextBlock x:Name="ItemsLabel" Classes="Secondary" Text="{Binding ItemsText}" VerticalAlignment="Center" />
+        <ComboBox x:Name="PageSizeBox" AutomationProperties.Name="{l:Loc ReviewGrid_PageSize}" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center">
+          <TextBlock Classes="Secondary" Text="{l:Loc ReviewGrid_TileSize}" VerticalAlignment="Center" />
+          <Slider x:Name="TileSizeSlider" Width="120" Minimum="120" Maximum="320" TickFrequency="10" IsSnapToTickEnabled="True"
+                  Value="{Binding TileSize, Mode=TwoWay}" AutomationProperties.Name="{l:Loc ReviewGrid_TileSize}" />
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <!-- Previous and next page below. -->
+    <Grid DockPanel.Dock="Bottom" x:Name="PageFooter" ColumnDefinitions="*,Auto,Auto,*" ColumnSpacing="{DynamicResource Space.S}" Margin="0,8,0,0">
+      <Button x:Name="PreviousPageButton" Grid.Column="1" Content="{l:Loc ReviewGrid_Previous}" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Previous}" />
+      <Button x:Name="NextPageButton" Grid.Column="2" Content="{l:Loc ReviewGrid_Next}" Command="{Binding NextPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Next}" />
+    </Grid>
+
+    <Panel>
+      <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsPageDone}">
+        <!-- A page holds at most 200 tiles, so a wrap panel is enough; the pictures load only for tiles near the viewport. -->
+        <ItemsControl x:Name="Tiles" ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource ReviewTileTemplate}" Margin="0,0,0,8">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <TextBlock x:Name="LoadingState" Classes="Secondary" Text="{l:Loc Compare_Loading}" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <TextBlock x:Name="LoadFailedState" Classes="Secondary" Text="{l:Loc Review_LoadFailed}" IsVisible="{Binding LoadFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+      <!-- Everything on the page was decided. -->
+      <StackPanel x:Name="PageDoneState" IsVisible="{Binding IsPageDone}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Title" Text="{l:Loc ReviewGrid_PageDone}" HorizontalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Center">
+          <Button x:Name="ReviewSkippedButton" Classes="accent" Content="{Binding ReviewSkippedText}" Command="{Binding ReviewSkippedCommand}" IsVisible="{Binding CanReviewSkipped}" />
+          <Button x:Name="NextPageDoneButton" Classes="accent" Content="{l:Loc ReviewGrid_Next}" Command="{Binding NextPageCommand}" IsVisible="{Binding CanGoNext}" />
+        </StackPanel>
+      </StackPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

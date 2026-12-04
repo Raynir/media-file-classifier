@@ -39,7 +39,13 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// <param name="session">Holds the open library.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="logger">Logs figures that could not be loaded.</param>
-    public ReviewPageViewModel(ISender sender, ILibrarySession session, Localizer localizer, ILogger<ReviewPageViewModel>? logger = null)
+    /// <param name="grid">The grid review of the queue (E08-S04), or <see langword="null"/> when it isn't offered.</param>
+    public ReviewPageViewModel(
+        ISender sender,
+        ILibrarySession session,
+        Localizer localizer,
+        ILogger<ReviewPageViewModel>? logger = null,
+        ReviewGridViewModel? grid = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
@@ -47,6 +53,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         this.session = session;
         this.localizer = localizer;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
+        Grid = grid;
         OrderOptions =
         [
             new(ReviewQueueOrder.NewestImportFirst, localizer.Get("Review_Order_Newest")),
@@ -63,6 +70,11 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// Gets the page title.
     /// </summary>
     public string Header { get; }
+
+    /// <summary>
+    /// Gets the grid review of the queue (E08-S04), or <see langword="null"/>.
+    /// </summary>
+    public ReviewGridViewModel? Grid { get; }
 
     /// <summary>
     /// Gets the scopes to choose from: the whole library and each indexed folder.
@@ -172,10 +184,11 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// Loads the page and starts following the library. Call it when the page is shown.
     /// </summary>
     /// <returns>A task that completes when the figures are loaded.</returns>
-    public Task ActivateAsync()
+    public async Task ActivateAsync()
     {
         Watch();
-        return LoadScopesAsync();
+        await LoadScopesAsync();
+        await OpenGridAsync(reopen: false);
     }
 
     /// <summary>
@@ -196,6 +209,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         }
 
         generation++;
+        Grid?.Deactivate();
         Progress = null;
         LoadFailed = false;
         SelectedScope = WholeLibrary;
@@ -252,6 +266,41 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
         {
             Progress = null;
             _ = RefreshAsync();
+            _ = OpenGridAsync(reopen: true);
+        }
+    }
+
+    partial void OnSelectedOrderChanged(ReviewOrderOption? value)
+    {
+        if (value is not null && watched is not null)
+        {
+            _ = OpenGridAsync(reopen: true);
+        }
+    }
+
+    // The grid shows the queue of the chosen scope and order. Coming back to the page keeps the page it is on (and its
+    // selection); a changed scope or order starts it over.
+    private async Task OpenGridAsync(bool reopen)
+    {
+        if (Grid is not { } grid || watched is null)
+        {
+            return;
+        }
+
+        var wanted = SelectedScope?.Scope ?? ReviewQueueScope.Library;
+        var wantedOrder = SelectedOrder?.Value ?? ReviewQueueOrder.NewestImportFirst;
+        if (!reopen && grid.IsActive && Equals(grid.Scope, wanted) && grid.Order == wantedOrder)
+        {
+            return;
+        }
+
+        try
+        {
+            await grid.OpenAsync(wanted, wantedOrder);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogRefreshFailed(logger, ex);
         }
     }
 

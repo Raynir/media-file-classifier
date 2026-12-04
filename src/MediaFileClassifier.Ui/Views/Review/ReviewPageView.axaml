@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Review"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Review"
              x:Class="MediaFileClassifier.Ui.Views.Review.ReviewPageView"
              x:DataType="vm:ReviewPageViewModel">
   <!-- Review page (E08-S01-T04, D622): progress, scope and order on top; the queue's content comes with E08-S02/S04. -->
@@ -42,9 +43,8 @@
     </WrapPanel>
 
     <Panel Grid.Row="2">
-      <StackPanel x:Name="LoadedState" IsVisible="{Binding HasWork}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="{DynamicResource Space.XS}">
-        <TextBlock Classes="Secondary" Text="{l:Loc Review_ContentSoon}" HorizontalAlignment="Center" />
-      </StackPanel>
+      <!-- Grid review (E08-S04): the page of items to decide. -->
+      <views:ReviewGridView x:Name="GridReview" DataContext="{Binding Grid}" IsVisible="{Binding $parent[UserControl].((vm:ReviewPageViewModel)DataContext).HasWork}" />
       <TextBlock x:Name="LoadFailedState" Classes="Secondary" Text="{l:Loc Review_LoadFailed}" IsVisible="{Binding LoadFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" />
       <StackPanel x:Name="CaughtUpState" IsVisible="{Binding IsCaughtUp}" VerticalAlignment="Center" Spacing="{DynamicResource Space.XS}">
         <TextBlock Text="{l:Loc Review_CaughtUp}" HorizontalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />

@@ -4497,4 +4497,49 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Single_Key_Reject" xml:space="preserve">
     <value>X</value>
   </data>
+  <data name="ReviewGrid_Page" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="ReviewGrid_Items" xml:space="preserve">
+    <value>Items {0}–{1} of {2}</value>
+  </data>
+  <data name="ReviewGrid_PageShort" xml:space="preserve">
+    <value>‹ {0}/{1} ›</value>
+  </data>
+  <data name="ReviewGrid_PerPage" xml:space="preserve">
+    <value>{0} per page</value>
+  </data>
+  <data name="ReviewGrid_PageSize" xml:space="preserve">
+    <value>Items per page</value>
+  </data>
+  <data name="ReviewGrid_TileSize" xml:space="preserve">
+    <value>Tile size</value>
+  </data>
+  <data name="ReviewGrid_Selected" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="ReviewGrid_SelectName" xml:space="preserve">
+    <value>Select {0}</value>
+  </data>
+  <data name="ReviewGrid_OfflineTile" xml:space="preserve">
+    <value>Offline items can't be accepted</value>
+  </data>
+  <data name="ReviewGrid_Model" xml:space="preserve">
+    <value>Model: {0}</value>
+  </data>
+  <data name="ReviewGrid_NoTags" xml:space="preserve">
+    <value>No tags</value>
+  </data>
+  <data name="ReviewGrid_NoPreview" xml:space="preserve">
+    <value>No preview</value>
+  </data>
+  <data name="ReviewGrid_Previous" xml:space="preserve">
+    <value>Previous page</value>
+  </data>
+  <data name="ReviewGrid_Next" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="ReviewGrid_PageDone" xml:space="preserve">
+    <value>Nothing left on this page</value>
+  </data>
 </root>

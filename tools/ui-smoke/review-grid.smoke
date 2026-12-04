@@ -1,0 +1,17 @@
+# Grid review (E08-S04). Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/review-grid.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-dark
+
+# Five analysed items are Unreviewed and form the queue; the Review page shows them as tiles.
+library sample
+seed-confidence jpeg-exif.jpg
+seed-confidence gif-animated.gif
+seed-confidence webp-animated.webp
+seed-confidence video-short.mp4
+seed-confidence png-alpha.png
+wait 2s
+command library.review-pending
+wait-for visible PageLabel
+wait 1500ms
+shot 01-grid

@@ -60,6 +60,7 @@ public sealed partial class MetadataEditorViewModel
     private void MergeInto(ItemMetadataView? view, IReadOnlySet<DescriptiveField> changedFields, bool tagsChanged)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
+        provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;
         var overlapping = new List<string>();
         foreach (var field in AllFields.Append(Transcript))
         {
@@ -81,6 +82,7 @@ public sealed partial class MetadataEditorViewModel
 
         HasTranscript = Transcript.HasText;
         shown = view;
+        HasPreviousRun = view?.HasPreviousRun == true;
         if (MergeTags(view, tagsChanged))
         {
             overlapping.Add(localizer.Get("Editor_Notice_TagsName"));

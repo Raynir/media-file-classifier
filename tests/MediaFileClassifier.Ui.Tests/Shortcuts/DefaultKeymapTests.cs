@@ -3,6 +3,7 @@ using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Rescan;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Settings;
 using MediaFileClassifier.Ui.Shell;
@@ -21,6 +22,24 @@ public sealed class DefaultKeymapTests
 
     private static readonly (string CommandId, string Scope, PhysicalKey Key, KeyModifiers Modifiers)[] Rows =
     [
+        // Review pending items (E08-S01-T04).
+        (MediaFileClassifier.Ui.Review.ReviewCommands.ReviewPending, ShortcutScopes.Global, PhysicalKey.R, Ctrl | KeyModifiers.Alt),
+
+        // Single review (E08-S02-T02).
+        (SingleReviewCommands.Accept, ShortcutScopes.Review, PhysicalKey.A, KeyModifiers.None),
+        (SingleReviewCommands.Edit, ShortcutScopes.Review, PhysicalKey.E, KeyModifiers.None),
+        (SingleReviewCommands.Skip, ShortcutScopes.Review, PhysicalKey.S, KeyModifiers.None),
+        (SingleReviewCommands.Skip, ShortcutScopes.Review, PhysicalKey.ArrowRight, KeyModifiers.None),
+        (SingleReviewCommands.Reject, ShortcutScopes.Review, PhysicalKey.X, KeyModifiers.None),
+        (SingleReviewCommands.Previous, ShortcutScopes.Review, PhysicalKey.ArrowLeft, KeyModifiers.None),
+        (SingleReviewCommands.Reanalyze, ShortcutScopes.Review, PhysicalKey.R, KeyModifiers.None),
+        (SingleReviewCommands.Undo, ShortcutScopes.Review, PhysicalKey.Z, Ctrl),
+        (SingleReviewCommands.Leave, ShortcutScopes.Review, PhysicalKey.Escape, KeyModifiers.None),
+        (SingleReviewCommands.Grid, ShortcutScopes.Review, PhysicalKey.G, KeyModifiers.None),
+        (SingleReviewCommands.Save, ShortcutScopes.Review, PhysicalKey.Enter, Ctrl),
+        (SingleReviewCommands.ToggleZoom, ShortcutScopes.Review, PhysicalKey.Z, KeyModifiers.None),
+        (SingleReviewCommands.Play, ShortcutScopes.Review, PhysicalKey.Space, KeyModifiers.None),
+
         // Focus search, Refresh results / rescan library.
         (SearchCommands.FocusSearch, ShortcutScopes.Global, PhysicalKey.F, Ctrl),
         (SearchCommands.FocusSearch, ShortcutScopes.Global, PhysicalKey.Slash, KeyModifiers.None),

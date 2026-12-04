@@ -1101,6 +1101,27 @@
   <data name="Browser_Empty" xml:space="preserve">
     <value>This library has no media yet. Add a folder to start indexing.</value>
   </data>
+  <data name="Tile_Badge_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Tile_Badge_UnreviewedTip" xml:space="preserve">
+    <value>Not reviewed yet</value>
+  </data>
+  <data name="Details_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Details_Review_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Details_Review_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Details_Review_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Details_Review_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
   <data name="Tile_Badge_Pending" xml:space="preserve">
     <value>Pending</value>
   </data>
@@ -1245,6 +1266,75 @@
   </data>
   <data name="Navigation_Duplicates" xml:space="preserve">
     <value>Duplicates</value>
+  </data>
+  <data name="Navigation_PendingReview" xml:space="preserve">
+    <value>Pending review</value>
+  </data>
+  <data name="Navigation_NewSuggestions" xml:space="preserve">
+    <value>New suggestions</value>
+  </data>
+  <data name="Review_Title" xml:space="preserve">
+    <value>Pending review</value>
+  </data>
+  <data name="Review_Left" xml:space="preserve">
+    <value>{0:N0} left</value>
+  </data>
+  <data name="Review_ProgressPercent" xml:space="preserve">
+    <value>{0:N0} of {1:N0} reviewed ({2}%)</value>
+  </data>
+  <data name="Review_ProgressLabel" xml:space="preserve">
+    <value>Review progress, {0:N0} of {1:N0} reviewed</value>
+  </data>
+  <data name="Review_Scope" xml:space="preserve">
+    <value>Scope</value>
+  </data>
+  <data name="Review_Scope_Library" xml:space="preserve">
+    <value>Whole library</value>
+  </data>
+  <data name="Review_Scope_Folder" xml:space="preserve">
+    <value>Folder: {0}</value>
+  </data>
+  <data name="Review_Order" xml:space="preserve">
+    <value>Order</value>
+  </data>
+  <data name="Review_Order_Newest" xml:space="preserve">
+    <value>Newest import first</value>
+  </data>
+  <data name="Review_Order_Oldest" xml:space="preserve">
+    <value>Oldest first</value>
+  </data>
+  <data name="Review_Start" xml:space="preserve">
+    <value>Start reviewing</value>
+  </data>
+  <data name="Review_ContentSoon" xml:space="preserve">
+    <value>The items to review will appear here.</value>
+  </data>
+  <data name="Review_CaughtUp" xml:space="preserve">
+    <value>You're all caught up</value>
+  </data>
+  <data name="Review_CaughtUpHint" xml:space="preserve">
+    <value>No items are waiting for review.</value>
+  </data>
+  <data name="Review_NothingYet" xml:space="preserve">
+    <value>Nothing to review yet</value>
+  </data>
+  <data name="Review_NothingYetHint" xml:space="preserve">
+    <value>Items appear here after they've been analysed.</value>
+  </data>
+  <data name="Review_ScopeEmpty" xml:space="preserve">
+    <value>Nothing to review in this scope</value>
+  </data>
+  <data name="Review_LoadFailed" xml:space="preserve">
+    <value>Could not load the review progress.</value>
+  </data>
+  <data name="Review_ShowWholeLibrary" xml:space="preserve">
+    <value>Show whole library</value>
+  </data>
+  <data name="Command_ReviewPending" xml:space="preserve">
+    <value>Re_view pending items</value>
+  </data>
+  <data name="Command_ReviewPending_Nothing" xml:space="preserve">
+    <value>Nothing is waiting for review</value>
   </data>
   <data name="Navigation_Favorites" xml:space="preserve">
     <value>Favorites</value>
@@ -2053,6 +2143,21 @@
   <data name="Filter_HideOffline" xml:space="preserve">
     <value>Hide offline items</value>
   </data>
+  <data name="Filter_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Filter_Review_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Filter_Review_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Filter_Review_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Filter_Review_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
   <data name="Filter_Status" xml:space="preserve">
     <value>Processing status</value>
   </data>
@@ -2468,6 +2573,12 @@
   <data name="Analyze_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Analyze_Stage" xml:space="preserve">
+    <value>Stage results for review</value>
+  </data>
+  <data name="Analyze_StageHelp" xml:space="preserve">
+    <value>Nothing changes until you approve the new results in New suggestions. Use this to compare a new model.</value>
+  </data>
   <data name="Analyze_BacklogConfirm" xml:space="preserve">
     <value>{0} imported while automatic analysis was off are waiting to be analyzed. Analyze them now?</value>
     <comment>{0} is Folders_Items or Folders_ItemsOne.</comment>
@@ -2810,6 +2921,18 @@
   <data name="Notification_AnalysisDone_Other" xml:space="preserve">
     <value>Analysis finished: {0} items</value>
   </data>
+  <data name="Notification_StagedReady_One" xml:space="preserve">
+    <value>{0} staged result is ready to review</value>
+  </data>
+  <data name="Notification_StagedReady_Other" xml:space="preserve">
+    <value>{0} staged results are ready to review</value>
+  </data>
+  <data name="Notification_OpenNewSuggestions" xml:space="preserve">
+    <value>Open New suggestions</value>
+  </data>
+  <data name="Notification_StagedPartial" xml:space="preserve">
+    <value>{0} results staged, {1} failed. They wait in New suggestions.</value>
+  </data>
   <data name="Notification_AnalysisPartial" xml:space="preserve">
     <value>Analysis finished: {0} analysed, {1} failed</value>
   </data>
@@ -2992,6 +3115,9 @@
   </data>
   <data name="Command_ShowRecentlyImported" xml:space="preserve">
     <value>Recently imported</value>
+  </data>
+  <data name="Command_ShowNewSuggestions" xml:space="preserve">
+    <value>New suggestions</value>
   </data>
   <data name="Command_ExcludedItems" xml:space="preserve">
     <value>E_xcluded items…</value>
@@ -3407,6 +3533,9 @@
   <data name="Activity_Chip_Folders" xml:space="preserve">
     <value>Folders</value>
   </data>
+  <data name="Activity_Chip_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
   <data name="Activity_Chip_Duplicates" xml:space="preserve">
     <value>Duplicates</value>
   </data>
@@ -3433,6 +3562,12 @@
   </data>
   <data name="Activity_Title_BulkEditUndone" xml:space="preserve">
     <value>Edit undone</value>
+  </data>
+  <data name="Activity_Title_Review" xml:space="preserve">
+    <value>Review action</value>
+  </data>
+  <data name="Activity_Title_ReviewUndone" xml:space="preserve">
+    <value>Review action undone</value>
   </data>
   <data name="Activity_Title_DuplicateResolution" xml:space="preserve">
     <value>Duplicates resolved</value>
@@ -3484,6 +3619,15 @@
   </data>
   <data name="Activity_Count_edited" xml:space="preserve">
     <value>Edited: {0}</value>
+  </data>
+  <data name="Activity_Count_accepted" xml:space="preserve">
+    <value>Accepted: {0}</value>
+  </data>
+  <data name="Activity_Count_rejected" xml:space="preserve">
+    <value>Rejected: {0}</value>
+  </data>
+  <data name="Activity_Count_reanalyzed" xml:space="preserve">
+    <value>Re-analysis queued: {0}</value>
   </data>
   <data name="Activity_Count_restored" xml:space="preserve">
     <value>Restored: {0}</value>
@@ -3904,5 +4048,579 @@
   </data>
   <data name="Duplicates_CardsLabel" xml:space="preserve">
     <value>Files in the group</value>
+  </data>
+  <data name="Compare_Open" xml:space="preserve">
+    <value>Compare AI runs</value>
+  </data>
+  <data name="Compare_OpenTip" xml:space="preserve">
+    <value>Compare the previous AI run with the new one, field by field</value>
+  </data>
+  <data name="Compare_Title" xml:space="preserve">
+    <value>Compare · {0}</value>
+  </data>
+  <data name="Compare_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Compare_PreviousRun" xml:space="preserve">
+    <value>Previous run: {0} · {1}</value>
+  </data>
+  <data name="Compare_PreviousRun_NotKept" xml:space="preserve">
+    <value>Previous run: {0}</value>
+  </data>
+  <data name="Compare_NewRun" xml:space="preserve">
+    <value>New run: {0} · {1}</value>
+  </data>
+  <data name="Compare_Column_Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="Compare_Column_Previous" xml:space="preserve">
+    <value>Previous AI</value>
+  </data>
+  <data name="Compare_Column_New" xml:space="preserve">
+    <value>New AI</value>
+  </data>
+  <data name="Compare_Column_User" xml:space="preserve">
+    <value>Your value</value>
+  </data>
+  <data name="Compare_Changed" xml:space="preserve">
+    <value>Changed</value>
+  </data>
+  <data name="Compare_Unchanged_One" xml:space="preserve">
+    <value>{0} field unchanged</value>
+  </data>
+  <data name="Compare_Unchanged_Other" xml:space="preserve">
+    <value>{0} fields unchanged</value>
+  </data>
+  <data name="Compare_NotKept" xml:space="preserve">
+    <value>Not kept</value>
+  </data>
+  <data name="Compare_None" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Compare_NoDifferences" xml:space="preserve">
+    <value>The two runs agree. No changes to review.</value>
+  </data>
+  <data name="Compare_BackToItem" xml:space="preserve">
+    <value>Back to the item</value>
+  </data>
+  <data name="Compare_NoRuns" xml:space="preserve">
+    <value>This item has no AI results to compare.</value>
+  </data>
+  <data name="Compare_LoadFailed" xml:space="preserve">
+    <value>The comparison couldn't be loaded.</value>
+  </data>
+  <data name="Compare_Loading" xml:space="preserve">
+    <value>Loading the comparison…</value>
+  </data>
+  <data name="Compare_Tag_AlreadyYours" xml:space="preserve">
+    <value>Already yours</value>
+  </data>
+  <data name="Compare_Row_Name" xml:space="preserve">
+    <value>{0}. Previous: {1}. New: {2}.</value>
+  </data>
+  <data name="Compare_Row_NameChanged" xml:space="preserve">
+    <value>{0}, changed. Previous: {1}. New: {2}.</value>
+  </data>
+  <data name="Compare_Row_UserEdited" xml:space="preserve">
+    <value>Your value: {0}, edited</value>
+  </data>
+  <data name="Compare_Row_UserAccepted" xml:space="preserve">
+    <value>Your value: {0}, accepted</value>
+  </data>
+  <data name="Compare_PreviewLabel" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Compare_RowsLabel" xml:space="preserve">
+    <value>Compared fields</value>
+  </data>
+  <data name="Editor_Field_People" xml:space="preserve">
+    <value>People</value>
+  </data>
+  <data name="Compare_AcceptNew" xml:space="preserve">
+    <value>Accept new</value>
+  </data>
+  <data name="Compare_KeepCurrent" xml:space="preserve">
+    <value>Keep current</value>
+  </data>
+  <data name="Compare_RestorePrevious" xml:space="preserve">
+    <value>Restore previous</value>
+  </data>
+  <data name="Compare_AcceptNew_For" xml:space="preserve">
+    <value>Accept new for {0}</value>
+  </data>
+  <data name="Compare_KeepCurrent_For" xml:space="preserve">
+    <value>Keep current for {0}</value>
+  </data>
+  <data name="Compare_RestorePrevious_For" xml:space="preserve">
+    <value>Restore previous for {0}</value>
+  </data>
+  <data name="Compare_KeepNote" xml:space="preserve">
+    <value>Your value stays unless you choose Accept new.</value>
+  </data>
+  <data name="Compare_AcceptAllNew" xml:space="preserve">
+    <value>Accept all new</value>
+  </data>
+  <data name="Compare_KeepAllCurrent" xml:space="preserve">
+    <value>Keep all current</value>
+  </data>
+  <data name="Compare_Apply" xml:space="preserve">
+    <value>Apply choices</value>
+  </data>
+  <data name="Compare_Apply_One" xml:space="preserve">
+    <value>Apply {0} choice</value>
+  </data>
+  <data name="Compare_Apply_Other" xml:space="preserve">
+    <value>Apply {0} choices</value>
+  </data>
+  <data name="Compare_ApplyFailed" xml:space="preserve">
+    <value>The choices couldn't be applied. Try again.</value>
+  </data>
+  <data name="Compare_ActionsLabel" xml:space="preserve">
+    <value>Comparison actions</value>
+  </data>
+  <data name="Compare_ResolutionLabel" xml:space="preserve">
+    <value>Resolution</value>
+  </data>
+  <data name="Compare_Tag_Add" xml:space="preserve">
+    <value>✓ add</value>
+  </data>
+  <data name="Compare_Tag_Dismiss" xml:space="preserve">
+    <value>✕ dismiss</value>
+  </data>
+  <data name="Compare_Tag_Remove" xml:space="preserve">
+    <value>✓ remove</value>
+  </data>
+  <data name="Compare_Tag_Keep" xml:space="preserve">
+    <value>✕ keep</value>
+  </data>
+  <data name="Compare_Tag_AddName" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="Compare_Tag_DismissName" xml:space="preserve">
+    <value>Dismiss {0}</value>
+  </data>
+  <data name="Compare_Tag_RemoveName" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Compare_Tag_KeepName" xml:space="preserve">
+    <value>Keep {0}</value>
+  </data>
+  <data name="Compare_Tag_Settled" xml:space="preserve">
+    <value>Removal accepted</value>
+  </data>
+  <data name="Compare_GuardName" xml:space="preserve">
+    <value>Compare · {0}</value>
+  </data>
+  <data name="Compare_StagedInfo" xml:space="preserve">
+    <value>Staged results — nothing has changed yet. Approving applies them.</value>
+  </data>
+  <data name="Compare_Column_Current" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="Compare_Column_Staged" xml:space="preserve">
+    <value>Staged ({0} · {1})</value>
+  </data>
+  <data name="Compare_Approve" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="Compare_Approve_For" xml:space="preserve">
+    <value>Approve for {0}</value>
+  </data>
+  <data name="Compare_ApproveAll" xml:space="preserve">
+    <value>Approve all</value>
+  </data>
+  <data name="Compare_KeepNote_Staged" xml:space="preserve">
+    <value>Your value stays unless you choose Approve.</value>
+  </data>
+  <data name="Compare_StagedIncomplete" xml:space="preserve">
+    <value>Decide every change to apply staged results, or keep all current to discard them.</value>
+  </data>
+  <data name="Compare_QueueTitle" xml:space="preserve">
+    <value>Suggestions · {0} of {1}</value>
+  </data>
+  <data name="Compare_QueueEmpty" xml:space="preserve">
+    <value>No new suggestions. Every AI suggestion has been decided.</value>
+  </data>
+  <data name="Compare_PreviousItem" xml:space="preserve">
+    <value>Previous item</value>
+  </data>
+  <data name="Compare_NextItem" xml:space="preserve">
+    <value>Skip to the next item (S)</value>
+  </data>
+  <data name="Compare_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions" xml:space="preserve">
+    <value>Accept all new suggestions…</value>
+  </data>
+  <data name="Compare_DismissAll" xml:space="preserve">
+    <value>Dismiss all…</value>
+  </data>
+  <data name="Compare_ApproveAllStaged" xml:space="preserve">
+    <value>Approve all…</value>
+  </data>
+  <data name="Compare_DiscardAllStaged" xml:space="preserve">
+    <value>Discard all…</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions_Confirm" xml:space="preserve">
+    <value>Apply the new AI results to {0} items?
+Fields you edited or accepted get the new value too.</value>
+  </data>
+  <data name="Compare_AcceptAllSuggestions_Button" xml:space="preserve">
+    <value>Accept {0}</value>
+  </data>
+  <data name="Compare_DismissAll_Confirm" xml:space="preserve">
+    <value>Keep the current values of {0} items? The suggestions are dismissed.</value>
+  </data>
+  <data name="Compare_DismissAll_Button" xml:space="preserve">
+    <value>Keep current {0}</value>
+  </data>
+  <data name="Compare_ApproveAllStaged_Confirm" xml:space="preserve">
+    <value>Approve the staged results of {0} items?
+Their new values are applied; fields you edited or accepted get them as suggestions.</value>
+  </data>
+  <data name="Compare_ApproveAllStaged_Button" xml:space="preserve">
+    <value>Approve {0}</value>
+  </data>
+  <data name="Compare_DiscardAllStaged_Confirm" xml:space="preserve">
+    <value>Discard the staged results of {0} items? Nothing changes.</value>
+  </data>
+  <data name="Compare_DiscardAllStaged_Button" xml:space="preserve">
+    <value>Discard {0}</value>
+  </data>
+  <data name="Compare_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Compare_BulkProgress" xml:space="preserve">
+    <value>Applying {0} of {1} items…</value>
+  </data>
+  <data name="Compare_BulkStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Compare_BulkStopped" xml:space="preserve">
+    <value>Stopped. The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkLeave_Confirm" xml:space="preserve">
+    <value>A bulk action is running. Stop it and leave? The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkLeave_Button" xml:space="preserve">
+    <value>Stop and leave</value>
+  </data>
+  <data name="Compare_BulkLeave_Stay" xml:space="preserve">
+    <value>Stay</value>
+  </data>
+  <data name="Compare_BulkStoppedOnLeave" xml:space="preserve">
+    <value>The bulk action on new suggestions stopped. The items done so far keep their changes.</value>
+  </data>
+  <data name="Compare_BulkFailed" xml:space="preserve">
+    <value>Couldn't finish. The items done so far keep their changes.</value>
+  </data>
+  <data name="Confidence_Level_High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="Confidence_Level_Medium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Confidence_Level_Low" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="Confidence_Tip" xml:space="preserve">
+    <value>Confidence: {0}, {1}%. Reported by {2}.</value>
+    <comment>{0} is the level (high, medium or low), {1} the percentage, {2} the model.</comment>
+  </data>
+  <data name="Confidence_TipNoModel" xml:space="preserve">
+    <value>Confidence: {0}, {1}%.</value>
+    <comment>{0} is the level (high, medium or low), {1} the percentage.</comment>
+  </data>
+  <data name="Confidence_LowLine" xml:space="preserve">
+    <value>Low confidence</value>
+  </data>
+  <data name="Setting_ConfidenceThreshold" xml:space="preserve">
+    <value>Highlight values below (%)</value>
+  </data>
+  <data name="Setting_ConfidenceThreshold_Help" xml:space="preserve">
+    <value>AI values the analyzer is less sure of than this are highlighted in the editor as low confidence. Providers that don't report confidence show no indicator.</value>
+  </data>
+  <data name="Single_Progress" xml:space="preserve">
+    <value>{0} of {1} reviewed</value>
+  </data>
+  <data name="Single_Position" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Single_Accept" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="Single_Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Single_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Single_Reanalyze" xml:space="preserve">
+    <value>Re-analyze</value>
+  </data>
+  <data name="Single_Reject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="Single_Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Single_Grid" xml:space="preserve">
+    <value>Grid</value>
+  </data>
+  <data name="Single_Leave" xml:space="preserve">
+    <value>Leave review</value>
+  </data>
+  <data name="Single_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Single_Accept_Name" xml:space="preserve">
+    <value>Accept, A</value>
+  </data>
+  <data name="Single_Edit_Name" xml:space="preserve">
+    <value>Edit, E</value>
+  </data>
+  <data name="Single_Skip_Name" xml:space="preserve">
+    <value>Skip, S</value>
+  </data>
+  <data name="Single_Reanalyze_Name" xml:space="preserve">
+    <value>Re-analyze, R</value>
+  </data>
+  <data name="Single_Reject_Name" xml:space="preserve">
+    <value>Reject, X</value>
+  </data>
+  <data name="Single_Reanalyzing" xml:space="preserve">
+    <value>Re-analysing "{0}"</value>
+  </data>
+  <data name="Command_Single_Reanalyze" xml:space="preserve">
+    <value>Re-analyze</value>
+  </data>
+  <data name="Command_Single_Undo" xml:space="preserve">
+    <value>Undo review action</value>
+  </data>
+  <data name="Single_EditingDisabled" xml:space="preserve">
+    <value>Finish editing first: Save or Cancel.</value>
+  </data>
+  <data name="Single_Accepted" xml:space="preserve">
+    <value>Accepted "{0}"</value>
+  </data>
+  <data name="Single_Edited" xml:space="preserve">
+    <value>Edited "{0}"</value>
+  </data>
+  <data name="Single_Rejected" xml:space="preserve">
+    <value>Rejected "{0}"</value>
+  </data>
+  <data name="Single_Skipped" xml:space="preserve">
+    <value>Skipped "{0}"</value>
+  </data>
+  <data name="Single_ReviewedLine" xml:space="preserve">
+    <value>Reviewed · {0} · {1}</value>
+  </data>
+  <data name="Single_Outcome_Accepted" xml:space="preserve">
+    <value>Accepted</value>
+  </data>
+  <data name="Single_Outcome_Edited" xml:space="preserve">
+    <value>Edited</value>
+  </data>
+  <data name="Single_Outcome_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="Single_AiRejected" xml:space="preserve">
+    <value>AI results rejected</value>
+  </data>
+  <data name="Single_EndTitle" xml:space="preserve">
+    <value>That's the end of the queue</value>
+  </data>
+  <data name="Single_EndCounts" xml:space="preserve">
+    <value>{0} reviewed in this session · {1} skipped are still waiting</value>
+  </data>
+  <data name="Single_ReviewSkipped" xml:space="preserve">
+    <value>Review skipped items ({0})</value>
+  </data>
+  <data name="Single_BackToPending" xml:space="preserve">
+    <value>Back to Pending review</value>
+  </data>
+  <data name="Single_AllCaughtUp" xml:space="preserve">
+    <value>All caught up</value>
+  </data>
+  <data name="Single_LoadFailed" xml:space="preserve">
+    <value>Couldn't load this item.</value>
+  </data>
+  <data name="Single_SaveFailed" xml:space="preserve">
+    <value>The review action failed. Nothing was changed.</value>
+  </data>
+  <data name="Single_ItemName" xml:space="preserve">
+    <value>Item {0} of {1}</value>
+  </data>
+  <data name="Single_ToggleZoom" xml:space="preserve">
+    <value>Fit or 1:1</value>
+  </data>
+  <data name="Single_Offline" xml:space="preserve">
+    <value>The file isn't available right now. Accept still works; Re-analyze doesn't.</value>
+  </data>
+  <data name="Command_Single_Accept" xml:space="preserve">
+    <value>Accept AI results</value>
+  </data>
+  <data name="Command_Single_Edit" xml:space="preserve">
+    <value>Edit review item</value>
+  </data>
+  <data name="Command_Single_Skip" xml:space="preserve">
+    <value>Skip review item</value>
+  </data>
+  <data name="Command_Single_Reject" xml:space="preserve">
+    <value>Reject AI results</value>
+  </data>
+  <data name="Command_Single_Previous" xml:space="preserve">
+    <value>Previous review item</value>
+  </data>
+  <data name="Command_Single_Grid" xml:space="preserve">
+    <value>Back to the review page</value>
+  </data>
+  <data name="Command_Single_ToggleZoom" xml:space="preserve">
+    <value>Fit or 1:1 (review)</value>
+  </data>
+  <data name="Command_Single_Play" xml:space="preserve">
+    <value>Play or pause (review)</value>
+  </data>
+  <data name="Single_Key_Accept" xml:space="preserve">
+    <value>A</value>
+  </data>
+  <data name="Single_Key_Edit" xml:space="preserve">
+    <value>E</value>
+  </data>
+  <data name="Single_Key_Skip" xml:space="preserve">
+    <value>S</value>
+  </data>
+  <data name="Single_Key_Reanalyze" xml:space="preserve">
+    <value>R</value>
+  </data>
+  <data name="Single_Key_Reject" xml:space="preserve">
+    <value>X</value>
+  </data>
+  <data name="ReviewGrid_Page" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="ReviewGrid_Items" xml:space="preserve">
+    <value>Items {0}–{1} of {2}</value>
+  </data>
+  <data name="ReviewGrid_PageShort" xml:space="preserve">
+    <value>‹ {0}/{1} ›</value>
+  </data>
+  <data name="ReviewGrid_PerPage" xml:space="preserve">
+    <value>{0} per page</value>
+  </data>
+  <data name="ReviewGrid_PageSize" xml:space="preserve">
+    <value>Items per page</value>
+  </data>
+  <data name="ReviewGrid_TileSize" xml:space="preserve">
+    <value>Tile size</value>
+  </data>
+  <data name="ReviewGrid_Selected" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="ReviewGrid_SelectName" xml:space="preserve">
+    <value>Select {0}</value>
+  </data>
+  <data name="ReviewGrid_OfflineTile" xml:space="preserve">
+    <value>Offline items can't be accepted</value>
+  </data>
+  <data name="ReviewGrid_Model" xml:space="preserve">
+    <value>Model: {0}</value>
+  </data>
+  <data name="ReviewGrid_NoTags" xml:space="preserve">
+    <value>No tags</value>
+  </data>
+  <data name="ReviewGrid_NoPreview" xml:space="preserve">
+    <value>No preview</value>
+  </data>
+  <data name="ReviewGrid_Previous" xml:space="preserve">
+    <value>Previous page</value>
+  </data>
+  <data name="ReviewGrid_Next" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="ReviewGrid_PageDone" xml:space="preserve">
+    <value>Nothing left on this page</value>
+  </data>
+  <data name="ReviewGrid_Accept" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="ReviewGrid_Reanalyze" xml:space="preserve">
+    <value>Re-analyze</value>
+  </data>
+  <data name="ReviewGrid_Reject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="ReviewGrid_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="ReviewGrid_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="ReviewGrid_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="ReviewGrid_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="ReviewGrid_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ReviewGrid_AcceptPage" xml:space="preserve">
+    <value>Accept all on this page…</value>
+  </data>
+  <data name="ReviewGrid_Accepted" xml:space="preserve">
+    <value>Accepted {0}</value>
+  </data>
+  <data name="ReviewGrid_Rejected" xml:space="preserve">
+    <value>Rejected {0}</value>
+  </data>
+  <data name="ReviewGrid_Reanalyzing" xml:space="preserve">
+    <value>Re-analysing {0}</value>
+  </data>
+  <data name="ReviewGrid_Edited" xml:space="preserve">
+    <value>Edited {0}</value>
+  </data>
+  <data name="ReviewGrid_Skipped" xml:space="preserve">
+    <value>Skipped {0}</value>
+  </data>
+  <data name="ReviewGrid_AcceptQuestion" xml:space="preserve">
+    <value>Accept {0} items?</value>
+  </data>
+  <data name="ReviewGrid_RejectQuestion" xml:space="preserve">
+    <value>Reject {0} items? AI text and tags of these items stop being used. Your own values stay.</value>
+  </data>
+  <data name="ReviewGrid_ReanalyzeQuestion" xml:space="preserve">
+    <value>Re-analyze {0} items?</value>
+  </data>
+  <data name="ReviewGrid_AcceptCount" xml:space="preserve">
+    <value>Accept {0}</value>
+  </data>
+  <data name="ReviewGrid_RejectCount" xml:space="preserve">
+    <value>Reject {0}</value>
+  </data>
+  <data name="ReviewGrid_ReanalyzeCount" xml:space="preserve">
+    <value>Re-analyze {0}</value>
+  </data>
+  <data name="ReviewGrid_AcceptPageTitle" xml:space="preserve">
+    <value>Accept all on this page</value>
+  </data>
+  <data name="ReviewGrid_AcceptQuestionPage" xml:space="preserve">
+    <value>Accept the AI results of {0} items?</value>
+  </data>
+  <data name="ReviewGrid_AcceptPageExplanation" xml:space="preserve">
+    <value>Tags and text of these items become confirmed (Accepted) and the items leave the queue. You can undo this.</value>
+  </data>
+  <data name="ReviewGrid_OfflineLeftOut" xml:space="preserve">
+    <value>{0} offline items are left out.</value>
+  </data>
+  <data name="ReviewGrid_ActionProgress" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Review_ViewGrid" xml:space="preserve">
+    <value>Grid</value>
+  </data>
+  <data name="Review_ViewSingle" xml:space="preserve">
+    <value>Single</value>
   </data>
 </root>

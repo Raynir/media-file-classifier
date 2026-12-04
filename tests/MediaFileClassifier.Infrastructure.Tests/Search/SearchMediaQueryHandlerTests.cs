@@ -60,6 +60,44 @@ public sealed class SearchMediaQueryHandlerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Search_RejectedItem_IsNotFoundByItsAiTextOrTags_ButStillBySemanticSearch()
+    {
+        // E08-S03-T02: Reject keeps user values and the embedding; only the AI layer stops counting.
+        var provider = new FakeEmbeddingProvider(dimension: Dimension);
+        var model = await RegisterAsync(provider);
+        var item = await bed.AddItemAsync(1);
+        var clock = bed.Library.Clock;
+        var run = AnalysisRun.Start(item.Id, AnalyzerKeys.Describer, bed.Library.Model, "p1", clock.Tick());
+        run.Complete(clock.Tick());
+        var now = clock.Tick();
+        await bed.Library.Library.Metadata.UpdateAsync(
+            item.Id,
+            metadata =>
+            {
+                metadata.ApplyRun(
+                    run,
+                    [AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText("harbour at dusk"), 0.9, now)],
+                    [TagAssignment.Ai(run, TagName.From("lighthouse"), 0.8, now)],
+                    1);
+                metadata.EditValue(DescriptiveField.Summary, FieldValue.FromText("Trip to Brest"), now);
+            },
+            Token);
+        await SetVectorAsync(model, item, Around("lighthouse", 0.9f));
+        using var handler = Create(provider);
+        Assert.NotNull(Assert.Single((await handler.SearchAsync(new SearchMediaQuery { Text = "lighthouse" })).Hits).KeywordRank);
+
+        await bed.Library.Library.Items.ReviewAsync(
+            [item.Id], metadata => metadata.RejectActiveRuns(clock.GetUtcNow()), ReviewOutcome.Rejected, clock.Tick(), cancellationToken: Token);
+
+        var byTag = Assert.Single((await handler.SearchAsync(new SearchMediaQuery { Text = "lighthouse" })).Hits);
+        Assert.Equal(item.Id, byTag.ItemId);
+        Assert.Null(byTag.KeywordRank);
+        Assert.NotNull(byTag.Similarity);
+        Assert.All((await handler.SearchAsync(new SearchMediaQuery { Text = "harbour" })).Hits, hit => Assert.Null(hit.KeywordRank));
+        Assert.NotNull(Assert.Single((await handler.SearchAsync(new SearchMediaQuery { Text = "Brest" })).Hits).KeywordRank);
+    }
+
+    [Fact]
     public async Task Search_TextInTheImage_IsAMatchInTheOcrField()
     {
         var provider = new FakeEmbeddingProvider(dimension: Dimension);

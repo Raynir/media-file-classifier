@@ -35,4 +35,13 @@ public static class ActivityCounts
 
     /// <summary>Items whose last edit was put back.</summary>
     public const string Restored = "restored";
+
+    /// <summary>Items whose AI results the user accepted in review.</summary>
+    public const string Accepted = "accepted";
+
+    /// <summary>Items whose AI results the user rejected in review.</summary>
+    public const string Rejected = "rejected";
+
+    /// <summary>Items queued for re-analysis from review.</summary>
+    public const string Reanalyzed = "reanalyzed";
 }

@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
 
 namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -7,7 +9,7 @@ namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
 /// methods, so the precedence rules hold (D020, D047). An edit that doesn't apply to an item, e.g. confirming a field
 /// that has no AI value, leaves that item as it is, so one list of edits can be applied to a whole selection.
 /// </summary>
-public abstract record MetadataEdit
+public abstract partial record MetadataEdit
 {
     private protected MetadataEdit()
     {
@@ -125,6 +127,54 @@ public abstract record MetadataEdit
             }
 
             metadata.DismissSuggestion(Field);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Makes a retained run's value the field's value, Accepted from that run, and clears the field's suggestion
+    /// (E08-S06-T02): Accept new and Restore previous in the re-analysis comparison. An item whose run was pruned
+    /// meanwhile, or that already has exactly that value from that run, is left as it is.
+    /// </summary>
+    /// <param name="Field">The field.</param>
+    /// <param name="RunId">The run whose value is taken.</param>
+    public sealed record AcceptRunValue(DescriptiveField Field, Id<AnalysisRun> RunId) : MetadataEdit
+    {
+        internal override DescriptiveField? ChangedField => Field;
+
+        internal override bool ApplyTo(ItemMetadata metadata, DateTimeOffset now)
+        {
+            var value = metadata.AiValues.FirstOrDefault(value => value.RunId == RunId && value.Field == Field);
+            if (value is null
+                || (metadata.GetUserValue(Field) is { Origin: UserValueOrigin.Accepted, HasNewAiSuggestion: false } user
+                    && user.AcceptedFrom?.RunId == RunId && user.Value == value.Value))
+            {
+                return false;
+            }
+
+            metadata.AcceptRunValue(Field, RunId, now);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Makes a tag a retained run gives a user tag, Accepted from that run (E08-S06-T02): keeps a tag the new run
+    /// dropped. An item whose run was pruned meanwhile, or that already owns the tag from that run, is left as it is.
+    /// </summary>
+    /// <param name="Tag">The tag.</param>
+    /// <param name="RunId">The run that gives the tag.</param>
+    public sealed record AcceptRunTag(TagName Tag, Id<AnalysisRun> RunId) : MetadataEdit
+    {
+        internal override bool ApplyTo(ItemMetadata metadata, DateTimeOffset now)
+        {
+            if (!metadata.Tags.Any(tag => tag.RunId == RunId && tag.Tag == Tag)
+                || (metadata.Tags.Any(tag => tag.Source == MetadataSource.User && tag.Tag == Tag && tag.AcceptedFrom?.RunId == RunId)
+                    && metadata.GetTagSuggestion(Tag) is null))
+            {
+                return false;
+            }
+
+            metadata.AcceptRunTag(Tag, RunId, now);
             return true;
         }
     }

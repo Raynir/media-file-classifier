@@ -14,7 +14,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 /// </summary>
 /// <param name="connections">Connection factory of the library.</param>
 /// <param name="writer">Writer of the library.</param>
-internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connections, LibraryWriter writer) : IAnalyzerStateRepository
+/// <param name="timeProvider">Clock for the re-analysis review reset.</param>
+internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connections, LibraryWriter writer, TimeProvider timeProvider) : IAnalyzerStateRepository
 {
     /// <inheritdoc />
     public Task<IReadOnlyList<AnalyzerState>> GetForItemAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>
@@ -94,7 +95,10 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
     }
 
     /// <inheritdoc />
-    public Task<RunApplication> ApplyRunAsync(
+    public event EventHandler? Changed;
+
+    /// <inheritdoc />
+    public async Task<RunApplication> ApplyRunAsync(
         AnalysisRun run,
         IReadOnlyCollection<AiFieldValue> values,
         IReadOnlyCollection<TagAssignment> tags,
@@ -105,22 +109,83 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(tags);
+        CheckState(run, state);
+
+        var (applied, supersededStaged) = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
+                var hadStaged = metadata.GetStagedRun(run.Analyzer) is not null;
+                var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
+                await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                if (application.EffectiveValuesChanged)
+                {
+                    await ReturnToReviewAsync(db, run, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
+                }
+
+                return (application, hadStaged);
+            },
+            cancellationToken).ConfigureAwait(false);
+        // A run that changes nothing effective leaves the item where it was in the review queue, but one that replaced
+        // a staged run takes it out of the New suggestions queue (DNEW-B4).
+        if (applied.EffectiveValuesChanged || supersededStaged)
+        {
+            RaiseChanged();
+        }
+
+        return applied;
+    }
+
+    // A listener's failure must not fail the write that already succeeded.
+    private void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Nothing to report: the next change tells the listener again.
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RunApplication> StageRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        IReadOnlyCollection<TagAssignment> tags,
+        AnalyzerState state,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(tags);
+        CheckState(run, state);
+
+        var staged = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
+                var application = metadata.StageRun(run, values, tags);
+                await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                return application;
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        // The item joins the New suggestions queue, or stays in it with the newer staged run.
+        RaiseChanged();
+        return staged;
+    }
+
+    private static void CheckState(AnalysisRun run, AnalyzerState state)
+    {
         ArgumentNullException.ThrowIfNull(state);
         if (state.ItemId != run.ItemId || !string.Equals(state.Analyzer, run.Analyzer, StringComparison.Ordinal))
         {
             throw new ArgumentException($"The state must be run {run.Id}'s item and analyzer.", nameof(state));
         }
-
-        return writer.ExecuteAsync(
-            async (db, token) =>
-            {
-                var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
-                var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
-                await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
-                await ReplaceAsync(db, [state], token).ConfigureAwait(false);
-                return application;
-            },
-            cancellationToken);
     }
 
     // The registered models that match the provenance's model; the prompt version is compared on the run.
@@ -158,6 +223,25 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             .Where(itemId => !db.Embeddings.Any(embedding => embedding.ItemId == itemId && currentModels.Contains(embedding.ModelId)))
             .Where(itemId => db.MediaItems.Any(item => item.Id == itemId && item.Status != MediaItemStatus.Missing))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    // E08-S01-T03 (D021): a run that changed the effective values puts a reviewed item back in the review queue. It's
+    // the same transaction as the run, and only the review columns are written, so a favourite or file change made
+    // meanwhile is kept. The change time is the later of the run's completion and now, so it is never older than a review
+    // made while the run was applied (D076: the newer change wins). An item that is already unreviewed keeps its time
+    // (D079), like MediaItem.MarkUnreviewed.
+    private static Task ReturnToReviewAsync(LibraryDbContext db, AnalysisRun run, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var completedAt = run.CompletedAt ?? throw new InvalidOperationException($"Run {run.Id} isn't completed.");
+        var changedAt = completedAt > now ? completedAt : now;
+        return db.MediaItems
+            .Where(item => item.Id == run.ItemId && item.ReviewStatus == ReviewStatus.Reviewed)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(item => item.ReviewStatus, ReviewStatus.Unreviewed)
+                    .SetProperty(item => item.ReviewOutcome, (ReviewOutcome?)null)
+                    .SetProperty(item => item.ReviewStatusChangedAt, changedAt),
+                cancellationToken);
+    }
 
     private static async Task EnsureItemAsync(LibraryDbContext db, Id<MediaItem> itemId, CancellationToken cancellationToken)
     {

@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MediaFileClassifier.Ui.Views.Details.ConfidenceDot"
+             Width="12"
+             Height="12"
+             Focusable="False"
+             VerticalAlignment="Center">
+  <!--
+    The three-level confidence dot (E08-S05-T02, DNEW-15): filled for high, half filled for medium, a hollow amber ring
+    for low. The shape changes with the level, so colour is never the only cue.
+  -->
+  <UserControl.Styles>
+    <Style Selector="Ellipse#Ring">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Confidence.Dot}" />
+    </Style>
+    <Style Selector=":is(UserControl).Low Ellipse#Ring">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Confidence.Low.Foreground}" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <Ellipse x:Name="Ring" Width="12" Height="12" StrokeThickness="1.5" />
+    <Ellipse x:Name="Filled" Width="12" Height="12" Fill="{DynamicResource Brush.Confidence.Dot}" IsVisible="False" />
+    <Path x:Name="Half" Fill="{DynamicResource Brush.Confidence.Dot}" Data="M 6,0 A 6,6 0 0 0 6,12 Z" IsVisible="False" />
+  </Panel>
+</UserControl>

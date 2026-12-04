@@ -72,6 +72,16 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     public IReadOnlyList<EditableFieldViewModel> Descriptive { get; }
 
     /// <summary>
+    /// Raised after a save was written and the editor reloaded, e.g. for Single review to move to the next item.
+    /// </summary>
+    public event EventHandler? Saved;
+
+    /// <summary>
+    /// Gets or sets the review outcome a save marks the item with, or <see langword="null"/> outside review (D666).
+    /// </summary>
+    public ReviewOutcome? SaveReview { get; set; }
+
+    /// <summary>
     /// Gets the AI analysis fields: objects, scenes, actions, emotions and OCR text.
     /// </summary>
     public IReadOnlyList<EditableFieldViewModel> Analysis { get; }
@@ -103,6 +113,12 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial bool HasTranscript { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether an analyzer of the item kept a previous run, so its runs can be compared (E08-S06).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasPreviousRun { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether anything is staged and not saved.
@@ -278,6 +294,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanSave))]
     public async Task SaveAsync()
     {
+        var saved = false;
         if (ItemId is not { } id)
         {
             return;
@@ -293,12 +310,14 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         SaveError = null;
         try
         {
-            var result = await sender.Send(new EditMetadataCommand([id], edits));
+            var result = await sender.Send(new EditMetadataCommand([id], edits, Review: SaveReview));
             if (result.Error is { } error)
             {
                 ShowError(error);
                 return;
             }
+
+            saved = true;
 
             // The saved values come back from the library, so the editor shows what is stored.
             if (ItemId == id)
@@ -314,6 +333,12 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         finally
         {
             IsSaving = false;
+        }
+
+        // Not for an item the editor has moved on from while the save ran.
+        if (saved && ItemId == id)
+        {
+            Saved?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -522,6 +547,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     private void Apply(ItemMetadataView? view)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
+        provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;
         foreach (var field in AllFields.Append(Transcript))
         {
             field.Load(view is null ? new FieldMetadataView(field.Field, null, null, null, null, null) : view[field.Field]);
@@ -529,6 +555,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
         HasTranscript = Transcript.HasText;
         shown = view;
+        HasPreviousRun = view?.HasPreviousRun == true;
         ApplyTags(view);
         NewTagText = string.Empty;
         TagError = null;
@@ -546,7 +573,12 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         Tags.Clear();
         foreach (var tag in view?.Tags ?? [])
         {
-            AddChip(new TagChipViewModel(tag.Tag.Tag.Value, tag.Tag.Source, tag.Tag.Confidence, suggestion: tag.Suggestion));
+            var level = tag.Tag.Source == MetadataSource.AI ? ConfidenceLevels.Of(tag.Tag.Confidence, provenances.ConfidenceThreshold) : ConfidenceLevel.None;
+            AddChip(new TagChipViewModel(tag.Tag.Tag.Value, tag.Tag.Source, tag.Tag.Confidence, suggestion: tag.Suggestion)
+            {
+                ConfidenceLevel = level,
+                ConfidenceTip = level != ConfidenceLevel.None && tag.Tag.Confidence is { } score ? provenances.ConfidenceTip(score, tag.Tag.ModelId) : string.Empty,
+            });
         }
 
         HasTags = Tags.Count > 0;

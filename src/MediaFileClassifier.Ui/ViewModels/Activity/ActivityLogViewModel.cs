@@ -86,6 +86,7 @@ public sealed partial class ActivityLogViewModel : ViewModelBase, IDisposable
             Chip("Edits", [ActivityEventType.BulkEdit]),
             Chip("Folders", [ActivityEventType.FolderAdded, ActivityEventType.FolderRemoved, ActivityEventType.FolderMonitoring, ActivityEventType.FolderRelinked, ActivityEventType.FolderDriveReplaced]),
             Chip("Duplicates", [ActivityEventType.DuplicateResolution]),
+            Chip("Review", [ActivityEventType.Review]),
             Chip("Exports", [ActivityEventType.Export, ActivityEventType.LibraryImport]),
             new ActivityChipViewModel("Errors", localizer.Get("Activity_Chip_Errors"), new ActivityFilter(null, ActivitySeverity.Warning)),
         ];

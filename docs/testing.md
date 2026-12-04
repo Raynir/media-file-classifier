@@ -62,18 +62,20 @@ Build output keeps only the win-x64 natives and no native `.pdb` files (`tools/P
 Run from the repository root. Several `--filter-class` and `--filter-method` flags combine in one run:
 
 ```powershell
-dotnet test                                                              # everything, 1-2 minutes
+dotnet test                                                              # everything, 7-10 minutes (Infrastructure.Tests alone about 6.5)
 dotnet test --project tests/MediaFileClassifier.Ui.Tests -- --filter-class "*CreateLibraryFlowTests"
 dotnet test --project tests/MediaFileClassifier.Ui.Tests --no-build -- --filter-method "*.MethodName"
 ```
 
 - **Don't build while a test run holds the DLLs.** The test host locks them, and the build fails with MSB3021/MSB3027. Wait for the run to end, or stop it.
-- **Guard full runs with a timeout** (`timeout 900 dotnet test`). The summary prints only at the end, so a hung run is silent. A full run is 1-2 minutes and `Ui.Tests` about 20 seconds; much longer means a hang.
-- **Diagnosing a hang:** a test process with constant CPU and no summary is deadlocked. Run with `--no-build`, filter by class and then by method. To get the stacks, add `--hangdump`; the run then writes a dump into the test project's `bin/.../TestResults` after the timeout and stops:
+- **Full runs end by themselves.** Every test project runs with the hang dump on (`tests/Directory.Build.targets`, MFC-1083): a test host that is still alive after 10 minutes gets its stacks dumped to `TestResults/*_hang.dmp` (under the folder you ran `dotnet test` from) and is stopped. Change the timeout with `-p:MfcHangDumpTimeout=30m` (a project that really needs longer), or switch it off with `-p:TestingPlatformCommandLineArguments=`. The summary prints only at the end, so a run is silent while it works; expect 7-10 minutes for everything and about 20 seconds for `Ui.Tests`.
+- **Reading a hang:** if the summary shows 0 failed tests but a project "failed" with exit code -1 (or a hang dump exists), a test host did not exit after its tests (it sits at 0 CPU), and it is not a test failure. Re-run that project alone (`dotnet test --project tests/<Project>`) to confirm that its tests pass, and say so in the PR. Timeouts and failures under load while another worker runs a full suite are a different matter: see "Timing tests and parallelism".
+- **Diagnosing a hang:** a test process with constant CPU and no summary is deadlocked. Run with `--no-build`, filter by class and then by method. A shorter timeout for one run goes right after `dotnet test`:
 
   ```powershell
-  dotnet test --project tests/MediaFileClassifier.Ui.Tests -- --hangdump --hangdump-timeout 3m
+  dotnet test --project tests/MediaFileClassifier.Ui.Tests -p:MfcHangDumpTimeout=3m
   ```
+- **Options work with or without `--`** (`dotnet test --project X --filter-class "*Foo"` and `dotnet test --project X -- --filter-class "*Foo"` are the same), but never put a path-valued option such as `--results-directory <path>` after the `--`: `dotnet test` then reads the path as a project directory and fails at once. Put it before the `--`, or leave it out.
 - Slow or network tests are opt-in by environment variable; see [Opt-in tests](development-workflow.md#opt-in-tests).
 
 ## Timing tests and parallelism
@@ -133,6 +135,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `select <file name>` | Selects the item with that file name, as a click does. |
 | `command <id>` | Runs an app command by ID, e.g. `view.details-expanded`, `view.theme-dark`, `item.open` (see `CommandRegistry` and the `*Commands` classes). Fails if it's disabled. |
 | `focus <control>` | Focuses a control by `x:Name` or type name, e.g. `focus SearchBox`. |
+| `scroll-to <control>` | Scrolls the control with that `x:Name` or type name into view in its scroll viewer, e.g. `scroll-to TagInput` for a panel longer than the window. |
 | `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. |
 | `type <text>` | Types text into the focused control. |
 | `wait <duration>` | Waits, e.g. `wait 500ms`, `wait 2s`. |
@@ -141,7 +144,9 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `seed-duplicates` | Gives the first four items two shared content hashes and groups them, so the library has two Open duplicate groups (E12-S05): the library information window shows them, and the Has duplicates filter keeps those four items. |
 | `nav <key>` | Picks a navigation entry by its key, as a click does, e.g. `nav duplicates` or `nav favorites` (E12-S05-T03). Fails for an unknown key. |
 | `seed-visual-duplicates` | Gives the first two images perceptual hashes two bits apart and checks them, so the library has a visual near-duplicate group (E12-S02) for the Duplicates view. |
+| `seed-runs differ\|agree\|staged <file name>` | Applies two completed describer runs to the item, as the analysis does (that otherwise needs the AI model), keeping the first as its previous run, so Details offers Compare AI runs (E08-S06). `differ` changes the title, description, objects and tags between the runs and gives the title a user edit; `agree` gives both runs the same results; `staged` is `differ` with the second run staged (E08-S06-T03). The item is marked Indexed, so it is in the review and New suggestions queues. Seed before selecting the item. |
 | `seed-keyframes <file name>` | Samples the item's video or animation and stores its keyframes and their pictures, as the analysis does (keyframes otherwise need the AI model). The item's details must be reloaded to show them: select another item, then this one. |
+| `seed-confidence <file name>` | Stores one AI run for the item with confidence scores (a low title, a high summary, an unscored description, tags that are low, high, medium and unscored), as a scoring provider would; no describer reports scores yet. Reload the details (select another item, then this one) to show them (E08-S05). It also marks the item Indexed, so it is Unreviewed in the review queue (E08-S01). |
 | `choose-keyframe <n>` | Chooses the n-th keyframe in the preview's strip (from 1), as a click does. |
 | `setting <key> <value>` | Sets a registered setting through the settings store, e.g. `setting appearance.showFileNames false`; the value is JSON (`true`, `3`) or plain text for a choice or text setting. Fails for an unknown key or an invalid value. |
 | `start <id>` | Runs an app command without waiting for it, for a command that opens a modal dialog, e.g. `start item.remove`. |

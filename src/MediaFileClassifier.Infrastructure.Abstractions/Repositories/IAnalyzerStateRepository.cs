@@ -12,6 +12,17 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 public interface IAnalyzerStateRepository
 {
     /// <summary>
+    /// Raised after a run was applied (<see cref="ApplyRunAsync"/>) or staged (<see cref="StageRunAsync"/>): the item's AI
+    /// results, and with them its place in the review queue or the New suggestions queue, may have changed (E08-S01-T04,
+    /// E08-S06-T04). It's raised on the writing thread. The default does nothing.
+    /// </summary>
+    event EventHandler? Changed
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
     /// Gets an item's analyzer states.
     /// </summary>
     /// <param name="itemId">The item.</param>
@@ -49,7 +60,9 @@ public interface IAnalyzerStateRepository
 
     /// <summary>
     /// Applies an analyzer's completed run to the item's metadata (<see cref="ItemMetadata.ApplyRun"/>) and writes the
-    /// analyzer's state, in one write, so the result and its state are stored together or not at all.
+    /// analyzer's state, in one write, so the result and its state are stored together or not at all. When the run
+    /// changes the item's effective values, a reviewed item goes back to Unreviewed in the same write (D021,
+    /// E08-S01-T03), with the later of the run's completion and now as the change time.
     /// </summary>
     /// <param name="run">The completed run.</param>
     /// <param name="values">Field values the run produced.</param>
@@ -64,6 +77,25 @@ public interface IAnalyzerStateRepository
         IReadOnlyCollection<AiFieldValue> values,
         IReadOnlyCollection<TagAssignment> tags,
         int retainedPreviousRuns,
+        AnalyzerState state,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores an analyzer's completed run as staged for review (<see cref="ItemMetadata.StageRun"/>, E08-S06-T03) and
+    /// writes the analyzer's state, in one write. The item's effective values and review state don't change; an older
+    /// staged run of the analyzer is replaced.
+    /// </summary>
+    /// <param name="run">The completed run.</param>
+    /// <param name="values">Field values the run produced.</param>
+    /// <param name="tags">AI tag assignments the run produced.</param>
+    /// <param name="state">The analyzer's new state.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The replaced staged run, if any.</returns>
+    /// <exception cref="KeyNotFoundException">The item doesn't exist.</exception>
+    Task<RunApplication> StageRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        IReadOnlyCollection<TagAssignment> tags,
         AnalyzerState state,
         CancellationToken cancellationToken = default);
 }

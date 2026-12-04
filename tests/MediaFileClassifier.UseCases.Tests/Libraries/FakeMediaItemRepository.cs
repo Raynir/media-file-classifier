@@ -152,6 +152,52 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
         return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. changed.Select(item => item.Id)]);
     }
 
+    public Task<IReadOnlyList<Id<MediaItem>>> SetReviewAsync(IReadOnlyCollection<Id<MediaItem>> ids, ReviewOutcome? outcome, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var changed = Items.Where(item => ids.Contains(item.Id) && item.ReviewOutcome != outcome).ToList();
+        foreach (var item in changed)
+        {
+            if (outcome is { } value)
+            {
+                item.MarkReviewed(value, now);
+            }
+            else
+            {
+                item.MarkUnreviewed(now);
+            }
+        }
+
+        RaiseChanged();
+        return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. changed.Select(item => item.Id)]);
+    }
+
+    public async Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
+        IReadOnlyCollection<Id<MediaItem>> ids,
+        Func<ItemMetadata, bool> change,
+        ReviewOutcome outcome,
+        DateTimeOffset now,
+        Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        Action<IReadOnlyDictionary<Id<MediaItem>, ReviewState>>? reviewedBefore = null,
+        CancellationToken cancellationToken = default)
+    {
+        // This fake keeps no metadata, so only the review state is written.
+        var before = Items.Where(item => ids.Contains(item.Id))
+            .ToDictionary(item => item.Id, item => new ReviewState(item.ReviewStatus, item.ReviewOutcome, item.ReviewStatusChangedAt));
+        await SetReviewAsync(ids, outcome, now, cancellationToken);
+        if (before.Count > 0)
+        {
+            reviewedBefore?.Invoke(before);
+        }
+
+        return [.. before.Keys];
+    }
+
+    public Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
+        IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        Func<ItemMetadata, bool> change,
+        Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task UpdateRangeAsync(IReadOnlyCollection<MediaItem> items, CancellationToken cancellationToken = default)
     {
         UpdatedRanges.Add([.. items]);

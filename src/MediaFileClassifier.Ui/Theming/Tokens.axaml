@@ -58,6 +58,9 @@
       <SolidColorBrush x:Key="Brush.Provenance.Accepted.Background" Color="#262626" />
       <SolidColorBrush x:Key="Brush.Provenance.NewSuggestion.Foreground" Color="#FFE082" />
       <SolidColorBrush x:Key="Brush.Provenance.NewSuggestion.Background" Color="#26FFE082" />
+      <SolidColorBrush x:Key="Brush.Confidence.Dot" Color="#CFCFCF" />
+      <SolidColorBrush x:Key="Brush.Confidence.Low.Foreground" Color="#FFB74D" />
+      <SolidColorBrush x:Key="Brush.Confidence.Low.Background" Color="#26FFB74D" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Light">
@@ -102,6 +105,9 @@
       <SolidColorBrush x:Key="Brush.Provenance.Accepted.Background" Color="#EDEDED" />
       <SolidColorBrush x:Key="Brush.Provenance.NewSuggestion.Foreground" Color="#8A6100" />
       <SolidColorBrush x:Key="Brush.Provenance.NewSuggestion.Background" Color="#1F8A6100" />
+      <SolidColorBrush x:Key="Brush.Confidence.Dot" Color="#404040" />
+      <SolidColorBrush x:Key="Brush.Confidence.Low.Foreground" Color="#B26A00" />
+      <SolidColorBrush x:Key="Brush.Confidence.Low.Background" Color="#1FB26A00" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 
@@ -118,6 +124,9 @@
   <Thickness x:Key="Margin.ToastAction">0,8,0,0</Thickness>
   <Thickness x:Key="Margin.InfoLabel">0,0,24,0</Thickness>
   <Thickness x:Key="Margin.InfoClose">0,16,0,0</Thickness>
+  <Thickness x:Key="Margin.SinglePreview">0,0,16,0</Thickness>
+  <Thickness x:Key="Margin.ReviewGridBelow">0,0,0,8</Thickness>
+  <Thickness x:Key="Margin.ReviewGridAbove">0,8,0,0</Thickness>
   <Thickness x:Key="Padding.Panel">20,16</Thickness>
   <Thickness x:Key="Padding.Header">16</Thickness>
   <Thickness x:Key="Padding.Control">12,6</Thickness>
@@ -167,6 +176,7 @@
   <x:Double x:Key="FontSize.Body">12</x:Double>
   <x:Double x:Key="FontSize.Caption">10</x:Double>
   <x:Double x:Key="FontSize.Badge">8</x:Double>
+  <x:Double x:Key="FontSize.Display">32</x:Double>
   <FontWeight x:Key="FontWeight.Title">Bold</FontWeight>
   <FontWeight x:Key="FontWeight.Label">SemiBold</FontWeight>
   <FontWeight x:Key="FontWeight.Body">Normal</FontWeight>

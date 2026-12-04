@@ -175,6 +175,62 @@ public interface IMediaItemRepository
     Task<IReadOnlyList<Id<MediaItem>>> SetFavoriteAsync(IReadOnlyCollection<Id<MediaItem>> ids, bool isFavorite, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sets the review state of items (E08-S01, D021): reviewed with an outcome, or back to unreviewed. This is the only
+    /// way review state is written after an item is added; <see cref="UpdateAsync(MediaItem, CancellationToken)"/> leaves
+    /// it alone, so a stale item can't undo a review or a re-analysis reset. Batches of one transaction each, without
+    /// loading the items. Items that already have the state (status and outcome), or no longer exist, are left alone,
+    /// so their change time stays (D079).
+    /// </summary>
+    /// <param name="ids">The item IDs.</param>
+    /// <param name="outcome">The review outcome, or <c>null</c> for unreviewed.</param>
+    /// <param name="now">The change time, which becomes the review date.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The IDs of the items that changed.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> SetReviewAsync(IReadOnlyCollection<Id<MediaItem>> ids, ReviewOutcome? outcome, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Applies a review action to items (E08-S03, D021): a change to each item's metadata and the review outcome, in one
+    /// transaction per batch, so an item is never left with the action's metadata but not its review state, or the other
+    /// way round. Like <see cref="SetReviewAsync"/> it writes only the review columns of the item row, and an item that
+    /// already has the outcome keeps its change time (D079). The item's keyword index row is rewritten with its metadata.
+    /// Items that no longer exist, and items without an active, completed AI run (<see cref="ItemMetadata.HasActiveAiRun"/>,
+    /// never queued, D620), are skipped.
+    /// </summary>
+    /// <param name="ids">The item IDs.</param>
+    /// <param name="change">Changes one item's metadata, on the writer's thread; returns whether it changed anything.</param>
+    /// <param name="outcome">The review outcome every item gets.</param>
+    /// <param name="now">The change time, which becomes the review date.</param>
+    /// <param name="metadataWritten">Receives, after each batch is stored, the items whose metadata changed.</param>
+    /// <param name="reviewedBefore">Receives, after each batch is stored, the items it reviewed with their review state
+    /// before the action, for the action's undo (E08-S03-T04).</param>
+    /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
+    /// <returns>The IDs of the items reviewed: those that exist and have an active AI run.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
+        IReadOnlyCollection<Id<MediaItem>> ids,
+        Func<ItemMetadata, bool> change,
+        ReviewOutcome outcome,
+        DateTimeOffset now,
+        Action<IReadOnlyList<Id<MediaItem>>>? metadataWritten = null,
+        Action<IReadOnlyDictionary<Id<MediaItem>, ReviewState>>? reviewedBefore = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Undoes review actions (E08-S03-T04): a change to each item's metadata and its review columns set back to the given
+    /// state, date included, in one transaction per batch (like <see cref="ReviewAsync"/>). The keyword index row is
+    /// rewritten with the metadata. Items that no longer exist are skipped.
+    /// </summary>
+    /// <param name="states">Each item with the review state to put back.</param>
+    /// <param name="change">Changes one item's metadata, on the writer's thread; returns whether it changed anything.</param>
+    /// <param name="restored">Receives, after each batch is stored, the items it put back.</param>
+    /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
+    /// <returns>The IDs of the items put back.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
+        IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        Func<ItemMetadata, bool> change,
+        Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds which of the given items still exist (E14-S03), e.g. to keep a selection across a refresh.
     /// </summary>
     /// <param name="ids">The item IDs.</param>
@@ -301,7 +357,8 @@ public interface IMediaItemRepository
     Task AddRangeAsync(IReadOnlyCollection<MediaItem> items, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stores the changes made to an item, e.g. by <see cref="MediaItem.ChangeStatus"/>.
+    /// Stores the changes made to an item, e.g. by <see cref="MediaItem.ChangeStatus"/>. The review state isn't written:
+    /// use <see cref="SetReviewAsync"/>.
     /// </summary>
     /// <param name="item">The changed item.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -309,7 +366,8 @@ public interface IMediaItemRepository
     Task UpdateAsync(MediaItem item, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stores the changes made to many items, in batches like <see cref="AddRangeAsync"/>.
+    /// Stores the changes made to many items, in batches like <see cref="AddRangeAsync"/>. The review state isn't
+    /// written: use <see cref="SetReviewAsync"/>.
     /// </summary>
     /// <param name="items">The changed items.</param>
     /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>

@@ -14,6 +14,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.UseCases.Browsing.Selection;
@@ -69,6 +70,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     private readonly IEjectNotifications? ejects;
     private IEjectRegistration? ejectRegistration;
     private FolderHandle? ejectFolder;
+    private readonly IRunComparisonHost? runComparison;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DetailsPanelViewModel"/> class.
@@ -91,6 +93,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// (E14-S07-T04), or <see langword="null"/>.</param>
     /// <param name="ejects">Tells when the drive of a shown video or animation is being ejected, so the preview lets go
     /// of the file (MFC-138), or <see langword="null"/> on platforms without eject requests.</param>
+    /// <param name="runComparison">Shows the re-analysis comparison for Compare AI runs (E08-S06), or
+    /// <see langword="null"/> to not offer it.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
         ISender sender,
@@ -107,8 +111,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         TimeProvider? clock = null,
         KeyframeStripViewModel? strip = null,
         FolderStatusChanges? folderStatus = null,
-        IEjectNotifications? ejects = null)
+        IEjectNotifications? ejects = null,
+        IRunComparisonHost? runComparison = null)
     {
+        this.runComparison = runComparison;
         this.clock = clock ?? TimeProvider.System;
         this.ejects = ejects;
         layout.Details.PropertyChanged += OnDetailsVisibilityChanged;
@@ -170,7 +176,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Gets the shown item, or <see langword="null"/>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(Subtitle), nameof(Description), nameof(Tags), nameof(HasDescription), nameof(HasTags))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Subtitle), nameof(Description), nameof(Tags), nameof(HasDescription), nameof(HasTags), nameof(CanCompareRuns))]
     public partial ItemDetails? Item { get; private set; }
 
     /// <summary>
@@ -198,8 +204,14 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// what they share and edits them all at once.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(Subtitle), nameof(IsSingleEdit))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Subtitle), nameof(IsSingleEdit), nameof(CanCompareRuns))]
     public partial bool IsBulk { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Overview offers Compare AI runs: one item is shown and an analyzer of it kept a
+    /// previous run (E08-S06).
+    /// </summary>
+    public bool CanCompareRuns => runComparison is not null && !IsBulk && Item is not null && Editor.HasPreviousRun;
 
     /// <summary>
     /// Gets a value indicating whether the Overview tab shows the single-item editor.
@@ -505,6 +517,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
     private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MetadataEditorViewModel.HasPreviousRun))
+        {
+            OnPropertyChanged(nameof(CanCompareRuns));
+        }
+
         // Save and Cancel apply only while there is something to save.
         if (e.PropertyName is nameof(MetadataEditorViewModel.IsDirty) or nameof(MetadataEditorViewModel.IsSaving))
         {
@@ -661,6 +678,15 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         Animation = animation;
         IsAnimationTooLarge = false;
         old?.Dispose();
+    }
+
+    [RelayCommand]
+    private void CompareRuns()
+    {
+        if (CanCompareRuns && Item is { } item)
+        {
+            runComparison!.ShowRunComparison(item.Id);
+        }
     }
 
     [RelayCommand]

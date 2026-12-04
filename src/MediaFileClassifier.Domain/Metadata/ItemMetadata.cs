@@ -20,7 +20,7 @@ namespace MediaFileClassifier.Domain.Metadata;
 /// Older runs are pruned with their values and tags. Accepted values keep a <see cref="RunReference"/> snapshot,
 /// so they stay meaningful after their run is pruned.</para>
 /// </remarks>
-public sealed class ItemMetadata
+public sealed partial class ItemMetadata
 {
     private readonly Dictionary<DescriptiveField, TechnicalFieldValue> technicalValues = [];
     private readonly Dictionary<DescriptiveField, UserFieldValue> userValues = [];
@@ -128,6 +128,12 @@ public sealed class ItemMetadata
     public IReadOnlyCollection<TagSuggestion> TagSuggestions => tagSuggestions.Values;
 
     /// <summary>
+    /// Gets a value indicating whether the item has AI results to review: an active, completed run, rejected or not
+    /// (D620, D635). Review actions leave items without one alone.
+    /// </summary>
+    public bool HasActiveAiRun => runs.Any(run => run.IsActive && run.Status == AnalysisRunStatus.Completed);
+
+    /// <summary>
     /// Gets a value indicating whether a field or tag has a new AI suggestion (D020).
     /// </summary>
     public bool HasNewAiSuggestions => tagSuggestions.Count > 0 || userValues.Values.Any(value => value.HasNewAiSuggestion);
@@ -141,7 +147,7 @@ public sealed class ItemMetadata
     /// <param name="analyzer">Analyzer key.</param>
     /// <returns>The previous runs.</returns>
     public IReadOnlyList<AnalysisRun> GetPreviousRuns(string analyzer) =>
-        [.. NewestFirst(runs.Where(run => !run.IsActive && run.Analyzer == analyzer))];
+        [.. NewestFirst(runs.Where(run => !run.IsActive && !run.IsStaged && run.Analyzer == analyzer))];
 
     public IReadOnlyList<AiFieldValue> GetRunValues(Id<AnalysisRun> runId) =>
         [.. aiValues.Where(value => value.RunId == runId)];
@@ -471,20 +477,29 @@ public sealed class ItemMetadata
     }
 
     /// <summary>
-    /// Confirms every effective AI value and tag (D021 "Accept").
+    /// Confirms every effective AI value and tag (D021 "Accept"): each becomes user-owned with origin Accepted and a
+    /// reference to the active run it came from, so a later re-analysis that differs flags a suggestion instead of
+    /// replacing it (D020). Fields and tags the user already owns are left as they are.
     /// </summary>
     /// <param name="now">Current time.</param>
-    public void AcceptAll(DateTimeOffset now)
+    /// <returns>Whether anything was accepted.</returns>
+    public bool AcceptAll(DateTimeOffset now)
     {
-        foreach (var field in GetEffectiveValues().Where(value => value.Source == MetadataSource.AI).Select(value => value.Field))
+        // Accept after Reject means "use these AI results": the active runs' rejection is taken back first.
+        var unrejected = runs.Where(run => run.IsActive && run.IsRejected).Count(run => run.Unreject());
+        var fields = GetEffectiveValues().Where(value => value.Source == MetadataSource.AI).Select(value => value.Field).ToList();
+        var aiTags = GetEffectiveTags().Where(tag => tag.Source == MetadataSource.AI).Select(tag => tag.Tag).ToList();
+        foreach (var field in fields)
         {
             AcceptAiValue(field, now);
         }
 
-        foreach (var tag in GetEffectiveTags().Where(tag => tag.Source == MetadataSource.AI).Select(tag => tag.Tag))
+        foreach (var tag in aiTags)
         {
             AcceptTag(tag, now);
         }
+
+        return unrejected > 0 || fields.Count > 0 || aiTags.Count > 0;
     }
 
     /// <summary>
@@ -502,28 +517,11 @@ public sealed class ItemMetadata
         IEnumerable<TagAssignment> runTags,
         int retainedPreviousRuns)
     {
-        ArgumentNullException.ThrowIfNull(run);
-        ArgumentNullException.ThrowIfNull(values);
-        ArgumentNullException.ThrowIfNull(runTags);
         ArgumentOutOfRangeException.ThrowIfNegative(retainedPreviousRuns);
-        EnsureItem(run.ItemId);
-        if (run.Status != AnalysisRunStatus.Completed)
-        {
-            throw new InvalidOperationException($"Run {run.Id} isn't completed.");
-        }
+        var (newValues, newTags) = CheckNewRun(run, values, runTags);
 
-        if (runs.Any(existing => existing.Id == run.Id))
-        {
-            throw new InvalidOperationException($"Run {run.Id} is already applied.");
-        }
-
-        var newValues = values.ToList();
-        var newTags = runTags.ToList();
-        if (newValues.Any(value => value.RunId != run.Id) || newTags.Any(tag => tag.Source != MetadataSource.AI || tag.RunId != run.Id))
-        {
-            throw new ArgumentException($"Every value and tag must belong to run {run.Id}.", nameof(values));
-        }
-
+        // DNEW-B4: the newest run wins, so a staged run of the analyzer is dropped once a newer run is applied.
+        var superseded = RemoveStagedRun(run.Analyzer);
         var before = Snapshot();
 
         var previous = GetActiveRun(run.Analyzer);
@@ -551,6 +549,10 @@ public sealed class ItemMetadata
 
         SuggestTags(run, previous, newTags);
         var pruned = Prune(run.Analyzer, retainedPreviousRuns);
+        if (superseded is not null)
+        {
+            pruned.Insert(0, superseded.Value);
+        }
 
         return new RunApplication(pruned, !SameAs(before, Snapshot()));
     }
@@ -570,6 +572,24 @@ public sealed class ItemMetadata
         ClearSuggestionsFrom([run.Id]);
     }
 
+    /// <summary>
+    /// Rejects every active run that provides the AI layer (D021 "Reject", all analyzers): the item's AI text and tags
+    /// stop being effective, while user values, tag tombstones and the embedding stay. The runs are kept for comparison
+    /// (D020); a later re-analysis makes a new active run.
+    /// </summary>
+    /// <param name="now">Current time.</param>
+    /// <returns>Whether a run was rejected.</returns>
+    public bool RejectActiveRuns(DateTimeOffset now)
+    {
+        var active = runs.Where(run => run.ProvidesAiLayer).Select(run => run.Analyzer).ToList();
+        foreach (var analyzer in active)
+        {
+            RejectActiveRun(analyzer, now);
+        }
+
+        return active.Count > 0;
+    }
+
     private static IEnumerable<AnalysisRun> NewestFirst(IEnumerable<AnalysisRun> source) =>
         source.OrderByDescending(run => run.StartedAt).ThenByDescending(run => run.Id.Value);
 
@@ -587,7 +607,7 @@ public sealed class ItemMetadata
 
     private List<Id<AnalysisRun>> Prune(string analyzer, int retainedPreviousRuns)
     {
-        var pruned = NewestFirst(runs.Where(run => !run.IsActive && run.Analyzer == analyzer))
+        var pruned = NewestFirst(runs.Where(run => !run.IsActive && !run.IsStaged && run.Analyzer == analyzer))
             .Skip(retainedPreviousRuns)
             .Select(run => run.Id)
             .ToList();
@@ -700,6 +720,45 @@ public sealed class ItemMetadata
         {
             tagSuggestions[suggestion.Tag] = suggestion;
         }
+    }
+
+    /// <summary>
+    /// Takes a snapshot of what a review action can change (E08-S03-T04): the user's layer and the rejection of the
+    /// active runs.
+    /// </summary>
+    /// <returns>The snapshot, which later changes of this metadata don't affect.</returns>
+    public ReviewLayerSnapshot CaptureReviewLayer() => new(
+        CaptureUserLayer(),
+        runs.Where(run => run.IsActive).ToDictionary(run => run.Id, run => run.RejectedAt));
+
+    /// <summary>
+    /// Puts back what a review action changed (E08-S03-T04): the rejection of the runs as the snapshot had them, then the
+    /// user's layer, so suggestions a rejection cleared come back. A run that is gone since is left out; a run that
+    /// isn't completed is never rejected.
+    /// </summary>
+    /// <param name="snapshot">The snapshot.</param>
+    public void RestoreReviewLayer(ReviewLayerSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        foreach (var (runId, rejectedAt) in snapshot.RunRejections)
+        {
+            if (runs.FirstOrDefault(run => run.Id == runId) is not { } run)
+            {
+                continue;
+            }
+
+            if (rejectedAt is null)
+            {
+                run.Unreject();
+            }
+            else if (run.Status == AnalysisRunStatus.Completed && !run.IsRejected)
+            {
+                run.Reject(rejectedAt.Value);
+            }
+        }
+
+        RestoreUserLayer(snapshot.UserLayer);
     }
 
     private void EnsureRetained(Id<AnalysisRun> runId)

@@ -21,12 +21,30 @@ public sealed record LibrarySettings
     /// </summary>
     public const double DefaultEmbeddingSwitchThreshold = 0.95;
 
+    /// <summary>
+    /// The default <see cref="ConfidenceThreshold"/>: AI values below 50% confidence are highlighted.
+    /// </summary>
+    public const double DefaultConfidenceThreshold = 0.5;
+
+    /// <summary>
+    /// The default <see cref="ReviewPageSize"/> of the review grid (E08-S04).
+    /// </summary>
+    public const int DefaultReviewPageSize = 100;
+
+    /// <summary>
+    /// The default <see cref="ReviewTileSize"/> of the review grid: wider than the browser's, to give the tags room.
+    /// </summary>
+    public const int DefaultReviewTileSize = 200;
+
+    private readonly double confidenceThreshold = DefaultConfidenceThreshold;
     private readonly AnalysisProfile analysisProfile = AnalysisProfile.Default;
     private readonly double embeddingSwitchThreshold = DefaultEmbeddingSwitchThreshold;
     private readonly string lastFilters = string.Empty;
     private readonly IReadOnlyList<ResourcePool> pausedPools = [];
     private readonly int retainedPreviousRuns = 1;
     private readonly int thumbnailTileSize = DefaultThumbnailTileSize;
+    private readonly int reviewPageSize = DefaultReviewPageSize;
+    private readonly int reviewTileSize = DefaultReviewTileSize;
 
     /// <summary>
     /// Gets a value indicating whether new items are analyzed automatically after import (spec 1.4).
@@ -121,6 +139,24 @@ public sealed record LibrarySettings
     public bool MonitoringEnabled { get; init; } = true;
 
     /// <summary>
+    /// Gets the confidence below which an AI value is highlighted as low (E08-S05-T02, DNEW-16), from 0 to 1. It's stored
+    /// only when it isn't <see cref="DefaultConfidenceThreshold"/>.
+    /// </summary>
+    public double ConfidenceThreshold
+    {
+        get => confidenceThreshold;
+        init
+        {
+            if (!(value >= 0 && value <= 1))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The threshold must be from 0 to 1.");
+            }
+
+            confidenceThreshold = value;
+        }
+    }
+
+    /// <summary>
     /// Gets whether all processing was paused when the library was last used (E05-S05-T03). It's restored when the
     /// library opens if the app setting to keep processing paused after a restart is on.
     /// </summary>
@@ -151,6 +187,34 @@ public sealed record LibrarySettings
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
             thumbnailTileSize = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets how many queue items a page of the review grid holds (E08-S04, D635): 50, 100 or 200. Stored per library, and
+    /// only when it isn't <see cref="DefaultReviewPageSize"/>.
+    /// </summary>
+    public int ReviewPageSize
+    {
+        get => reviewPageSize;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            reviewPageSize = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the review grid's tile width, in device-independent pixels (E08-S04). Stored per library, and only when it
+    /// isn't <see cref="DefaultReviewTileSize"/>. The grid keeps it within its own range.
+    /// </summary>
+    public int ReviewTileSize
+    {
+        get => reviewTileSize;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            reviewTileSize = value;
         }
     }
 }

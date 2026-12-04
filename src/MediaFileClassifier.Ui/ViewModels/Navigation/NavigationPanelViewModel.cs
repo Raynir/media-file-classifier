@@ -31,8 +31,10 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
     private readonly ILibrarySession session;
     private readonly ShellLayout layout;
     private readonly BrowserPages? pages;
+    private bool restoring;
     private IMediaItemRepository? watched;
     private IDuplicateGroupRepository? watchedDuplicates;
+    private IAnalyzerStateRepository? watchedAnalysis;
     private DispatcherTimer? refreshTimer;
     private bool refreshPending;
     private NavigationEntry? selected;
@@ -62,6 +64,11 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         this.session = session;
         this.layout = layout;
         this.pages = pages;
+        if (pages is not null)
+        {
+            pages.RunComparisonClosed += (_, _) => OnRunComparisonClosed();
+        }
+
         Sections = [.. this.contributors.Select(contributor => contributor.Section)];
         foreach (var section in Sections)
         {
@@ -184,6 +191,24 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
             return;
         }
 
+        // A comparison with choices not applied, or a running bulk action, asks first: the entry is selected once the
+        // user leaves, and Stay keeps the current one. The open queue's own entry reloads it instead (E08-S06-T04).
+        var reopens = entry.Open is not null && ReferenceEquals(entry, selected);
+        if (!reopens && pages is not null && !pages.LeaveRunComparison(() => Select(entry)))
+        {
+            restoring = true;
+            try
+            {
+                SelectedItem = selected;
+            }
+            finally
+            {
+                restoring = false;
+            }
+
+            return;
+        }
+
         if (selected is not null)
         {
             selected.IsSelected = false;
@@ -211,6 +236,28 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedEntry));
     }
 
+    // Esc or ✕ closed the New suggestions queue: the entry of the browser's scope is highlighted again, so the queue's
+    // entry can be picked once more. A page such as Review that came back keeps its entry.
+    private void OnRunComparisonClosed()
+    {
+        if (selected?.Open is null || pages is null || pages.IsReviewShown || pages.IsDuplicatesShown || pages.IsRunComparisonShown)
+        {
+            return;
+        }
+
+        var scope = source.Scope;
+        if ((Find(entry => entry.Scope is not null && entry.Scope == scope) ?? FirstSelectable()) is not { } shown)
+        {
+            return;
+        }
+
+        selected.IsSelected = false;
+        selected = shown;
+        shown.IsSelected = true;
+        SelectedItem = shown;
+        OnPropertyChanged(nameof(SelectedEntry));
+    }
+
     private static void Post(Action action)
     {
         if (Dispatcher.UIThread.CheckAccess())
@@ -226,7 +273,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
     // A section header or a placeholder leaves the browser's scope as it is, so the keyboard can move across headers.
     partial void OnSelectedItemChanged(object? value)
     {
-        if (value is NavigationEntry { IsSelectable: true } entry)
+        if (!restoring && value is NavigationEntry { IsSelectable: true } entry)
         {
             Select(entry);
         }
@@ -287,9 +334,27 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         {
             watchedDuplicates.Changed += OnItemsChanged;
         }
+
+        // A new analysis run puts an item in the review queue, or sends it back (E08-S01-T04).
+        if (watchedAnalysis is not null)
+        {
+            watchedAnalysis.Changed -= OnItemsChanged;
+        }
+
+        watchedAnalysis = session.Current?.AnalyzerStates;
+        if (watchedAnalysis is not null)
+        {
+            watchedAnalysis.Changed += OnItemsChanged;
+        }
     }
 
     private void OnItemsChanged(object? sender, EventArgs e) => Post(RequestRefresh);
+
+    /// <summary>
+    /// Refreshes the counts within a second, e.g. after user values changed: resolving suggestions changes the New
+    /// suggestions count (E08-S06-T04). Call it on the UI thread.
+    /// </summary>
+    public void RequestCountsRefresh() => RequestRefresh();
 
     // At most one refresh a second: the first change starts the timer, and the refresh at its tick covers the
     // changes made meanwhile.

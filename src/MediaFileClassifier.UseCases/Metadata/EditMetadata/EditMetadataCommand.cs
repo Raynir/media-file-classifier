@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
+using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -21,11 +22,17 @@ namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
 /// <param name="CaptureUndo">Whether to keep what each changed item looked like before, for <see cref="UndoBulkEditCommand"/>
 /// (E07-S03-T03). It replaces the earlier undo; a cancelled or failed edit keeps what it wrote.</param>
 /// <param name="Progress">Receives the number of items handled so far, after each item. Called on the writer's thread.</param>
+/// <param name="Review">The review outcome of a review action (E08-S03, D021), written with the edits in the same
+/// transaction (<see cref="Infrastructure.Abstractions.Repositories.IMediaItemRepository.ReviewAsync"/>): Accepted for
+/// Accept, Rejected for Reject, Edited for a save from the editor in review mode. <see langword="null"/> (an edit outside
+/// review) leaves the review state alone. With an outcome, every existing item is reviewed, also when the edits change
+/// nothing.</param>
 public sealed record EditMetadataCommand(
     IReadOnlyCollection<Id<MediaItem>> ItemIds,
     IReadOnlyList<MetadataEdit> Edits,
     bool CaptureUndo = false,
-    IProgress<int>? Progress = null)
+    IProgress<int>? Progress = null,
+    ReviewOutcome? Review = null)
     : IRequest<EditMetadataResult>;
 
 /// <summary>
@@ -34,7 +41,14 @@ public sealed record EditMetadataCommand(
 /// <param name="ChangedItemIds">The items the edits changed.</param>
 /// <param name="Error">Why the edits were refused, or <see langword="null"/> if they were applied. Nothing is written
 /// when there is an error.</param>
-public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItemIds, MetadataValidationError? Error = null);
+public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItemIds, MetadataValidationError? Error = null)
+{
+    /// <summary>
+    /// Gets the items a review action reviewed (<see cref="EditMetadataCommand.Review"/>), whether or not their metadata
+    /// changed; empty for an edit outside review.
+    /// </summary>
+    public IReadOnlyList<Id<MediaItem>> ReviewedItemIds { get; init; } = [];
+}
 
 /// <summary>
 /// Handles <see cref="EditMetadataCommand"/> for the open library.
@@ -44,7 +58,14 @@ public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItem
 /// <param name="publisher">Publishes the change.</param>
 /// <param name="undoStore">Keeps what a bulk edit changed, for Undo.</param>
 /// <param name="sender">Records the event in the activity log, or <see langword="null"/> for none.</param>
-public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProvider clock, IPublisher publisher, BulkUndoStore? undoStore = null, ISender? sender = null)
+/// <param name="reviewUndo">Keeps review actions for their undo (E08-S03-T04), or <see langword="null"/> for none.</param>
+public sealed class EditMetadataCommandHandler(
+    ILibrarySession session,
+    TimeProvider clock,
+    IPublisher publisher,
+    BulkUndoStore? undoStore = null,
+    ISender? sender = null,
+    ReviewUndoStack? reviewUndo = null)
     : IRequestHandler<EditMetadataCommand, EditMetadataResult>
 {
     private const int TagCheckBatchSize = 100;
@@ -52,7 +73,7 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
     /// <inheritdoc />
     public async Task<EditMetadataResult> Handle(EditMetadataCommand request, CancellationToken cancellationToken)
     {
-        if (session.Current is not { } library || request.ItemIds.Count == 0 || request.Edits.Count == 0)
+        if (session.Current is not { } library || request.ItemIds.Count == 0 || (request.Edits.Count == 0 && request.Review is null))
         {
             return new EditMetadataResult([]);
         }
@@ -73,45 +94,79 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
         var written = new List<Id<MediaItem>>();
         var changes = new Dictionary<Id<MediaItem>, (HashSet<DescriptiveField> Fields, bool Tags)>();
         var before = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
+
+        // A review action keeps every reviewed item as it was, for its undo: the metadata layer is taken as each item is
+        // changed, the review state once its batch is stored, so only what really got written is undoable.
+        var reviewLayers = new Dictionary<Id<MediaItem>, ReviewLayerSnapshot>();
+        var reviewStates = new Dictionary<Id<MediaItem>, ReviewState>();
         var handled = 0;
         var completed = false;
+        IReadOnlyList<Id<MediaItem>> reviewed = [];
         try
         {
-            await library.Metadata.UpdateManyAsync(
-                request.ItemIds,
-                metadata =>
+            Func<ItemMetadata, bool> change = metadata =>
+            {
+                var now = clock.GetUtcNow();
+                var fields = new HashSet<DescriptiveField>();
+                var tags = false;
+                var snapshot = request.CaptureUndo ? metadata.CaptureUserLayer() : null;
+                if (request.Review is not null)
                 {
-                    var now = clock.GetUtcNow();
-                    var fields = new HashSet<DescriptiveField>();
-                    var tags = false;
-                    var snapshot = request.CaptureUndo ? metadata.CaptureUserLayer() : null;
-                    foreach (var edit in edits)
+                    reviewLayers[metadata.ItemId] = metadata.CaptureReviewLayer();
+                }
+
+                foreach (var edit in edits)
+                {
+                    if (edit.ApplyTo(metadata, now))
                     {
-                        if (edit.ApplyTo(metadata, now))
+                        if (edit.ChangesEverything)
                         {
-                            if (edit.ChangedField is { } field)
-                            {
-                                fields.Add(field);
-                            }
-                            else
-                            {
-                                tags = true;
-                            }
+                            fields.UnionWith(DescriptiveFields.All);
+                            tags = true;
+                        }
+                        else if (edit.ChangedField is { } field)
+                        {
+                            fields.Add(field);
+                        }
+                        else
+                        {
+                            tags = true;
                         }
                     }
+                }
 
-                    changes[metadata.ItemId] = (fields, tags);
-                    var changed = fields.Count > 0 || tags;
-                    if (snapshot is not null && changed)
+                changes[metadata.ItemId] = (fields, tags);
+                var changed = fields.Count > 0 || tags;
+                if (snapshot is not null && changed)
+                {
+                    before[metadata.ItemId] = snapshot;
+                }
+
+                request.Progress?.Report(++handled);
+                return changed;
+            };
+            if (request.Review is { } outcome)
+            {
+                reviewed = await library.Items.ReviewAsync(
+                    request.ItemIds,
+                    change,
+                    outcome,
+                    clock.GetUtcNow(),
+                    written.AddRange,
+                    states =>
                     {
-                        before[metadata.ItemId] = snapshot;
-                    }
+                        foreach (var (id, state) in states)
+                        {
+                            reviewStates[id] = state;
+                        }
+                    },
+                    cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, cancellationToken).ConfigureAwait(false);
+            }
 
-                    request.Progress?.Report(++handled);
-                    return changed;
-                },
-                written.AddRange,
-                cancellationToken).ConfigureAwait(false);
             completed = true;
         }
         finally
@@ -121,6 +176,11 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
                 // Only what really got written can be put back; a batch that failed rolled back. An edit that wrote nothing
                 // leaves the earlier operation alone.
                 undoStore.Set(written.Where(before.ContainsKey).ToDictionary(id => id, id => before[id]));
+            }
+
+            if (request.Review is { } done && reviewStates.Count > 0)
+            {
+                await RecordReviewAsync(request, done, reviewLayers, reviewStates).ConfigureAwait(false);
             }
 
             if (written.Count > 0)
@@ -134,8 +194,9 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
                     // The write's own failure is the one to report, not a handler's that ran because of it.
                 }
 
-                // An edit of several items is an event of its own (E15-S04); editing one item is not.
-                if (request.ItemIds.Count > 1 && sender is not null)
+                // An edit of several items is an event of its own (E15-S04); editing one item is not. Review actions get
+                // their own events with undo (E08-S03-T04).
+                if (request.ItemIds.Count > 1 && request.Review is null && sender is not null)
                 {
                     await sender.Send(
                         new RecordActivityCommand(
@@ -146,7 +207,44 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
             }
         }
 
-        return new EditMetadataResult(written);
+        return new EditMetadataResult(written) { ReviewedItemIds = reviewed };
+    }
+
+    private static ReviewUndoAction ToUndoAction(ReviewOutcome outcome) => outcome switch
+    {
+        ReviewOutcome.Accepted => ReviewUndoAction.Accept,
+        ReviewOutcome.Rejected => ReviewUndoAction.Reject,
+        _ => ReviewUndoAction.Edit,
+    };
+
+    // E08-S03-T04 (D630): the review action goes on the undo stack as one entry, also a bulk one stopped half way, and
+    // into the activity log under Review.
+    private async Task RecordReviewAsync(
+        EditMetadataCommand request,
+        ReviewOutcome outcome,
+        Dictionary<Id<MediaItem>, ReviewLayerSnapshot> layers,
+        Dictionary<Id<MediaItem>, ReviewState> states)
+    {
+        var itemIds = request.ItemIds.Distinct().Where(states.ContainsKey).ToList();
+        reviewUndo?.Push(new ReviewUndoEntry(ToUndoAction(outcome), itemIds)
+        {
+            Snapshots = itemIds.ToDictionary(id => id, id => new ReviewItemSnapshot(layers[id], states[id])),
+        });
+        if (sender is not null)
+        {
+            var count = outcome switch
+            {
+                ReviewOutcome.Accepted => ActivityCounts.Accepted,
+                ReviewOutcome.Rejected => ActivityCounts.Rejected,
+                _ => ActivityCounts.Edited,
+            };
+            await sender.Send(
+                new RecordActivityCommand(
+                    ActivityEventType.Review,
+                    Counts: new Dictionary<string, long> { [count] = itemIds.Count },
+                    ItemId: itemIds.Count == 1 ? itemIds[0] : null),
+                CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     // The 200-tag limit depends on what an item has, so the edits are tried on the loaded metadata first, without
@@ -157,7 +255,8 @@ public sealed class EditMetadataCommandHandler(ILibrarySession session, TimeProv
         IReadOnlyList<MetadataEdit> edits,
         CancellationToken cancellationToken)
     {
-        if (!edits.Any(edit => edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion))
+        if (!edits.Any(edit => edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion or MetadataEdit.AcceptRunTag
+            or MetadataEdit.ResolveStagedRun or MetadataEdit.AcceptAllSuggestions or MetadataEdit.AcceptAiResults))
         {
             return null;
         }

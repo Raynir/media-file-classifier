@@ -19,7 +19,8 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="grid">The results grid.</param>
 /// <param name="details">The details panel's Collections section.</param>
 /// <param name="filters">The filter bar, whose list of collections changes.</param>
-public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid, Func<DetailsCollectionsViewModel> details, Func<FilterBarViewModel> filters)
+/// <param name="header">The header of the open collection, whose name and counts change.</param>
+public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid, Func<DetailsCollectionsViewModel> details, Func<FilterBarViewModel> filters, Func<CollectionHeaderViewModel> header)
     : INotificationHandler<CollectionsChanged>
 {
     /// <inheritdoc />
@@ -33,6 +34,7 @@ public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navig
             navigation().RequestCountsRefresh();
             details().RequestRefresh();
             filters().ReloadEntityOptions();
+            header().RequestRefresh();
             if (source.Scope is CollectionScope)
             {
                 _ = grid().RefreshNowAsync();

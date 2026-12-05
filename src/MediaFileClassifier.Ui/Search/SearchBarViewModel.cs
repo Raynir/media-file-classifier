@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
@@ -58,6 +59,8 @@ public sealed partial class SearchBarViewModel : ViewModelBase
     /// <param name="thumbnails">Loads the "find similar" chip's thumbnail, or <see langword="null"/> for none.</param>
     /// <param name="analyzeNow">Analyzes an item without an embedding, or <see langword="null"/> to not offer it.</param>
     /// <param name="logger">Logger; it gets the time from the last keystroke to the results (E09-S02-T03).</param>
+    /// <param name="scope">The collection header, which names the open collection for the placeholder (E11-S03-T01), or
+    /// <see langword="null"/> for the plain "Search".</param>
     public SearchBarViewModel(
         SearchResultSource source,
         ISender sender,
@@ -66,9 +69,23 @@ public sealed partial class SearchBarViewModel : ViewModelBase
         TimeSpan? delay = null,
         ThumbnailLoader? thumbnails = null,
         AnalyzeNow? analyzeNow = null,
-        ILogger<SearchBarViewModel>? logger = null)
+        ILogger<SearchBarViewModel>? logger = null,
+        CollectionHeaderViewModel? scope = null)
     {
         this.logger = logger ?? NullLogger<SearchBarViewModel>.Instance;
+        PlaceholderText = localizer.Get("Search_Placeholder");
+        if (scope is not null)
+        {
+            PlaceholderText = scope.PlaceholderText;
+            scope.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(CollectionHeaderViewModel.PlaceholderText))
+                {
+                    PlaceholderText = scope.PlaceholderText;
+                }
+            };
+        }
+
         this.source = source;
         this.sender = sender;
         this.picker = picker;
@@ -101,6 +118,12 @@ public sealed partial class SearchBarViewModel : ViewModelBase
     /// Raised when the search box should take the keyboard focus (Ctrl+F, E16-S02).
     /// </summary>
     public event EventHandler? FocusRequested;
+
+    /// <summary>
+    /// Gets the box's placeholder: "Search", or "Search in Wedding" inside a collection (D701).
+    /// </summary>
+    [ObservableProperty]
+    public partial string PlaceholderText { get; private set; }
 
     /// <summary>
     /// Gets or sets what the user typed.

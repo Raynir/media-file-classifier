@@ -6,6 +6,7 @@
              xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:search="using:MediaFileClassifier.Ui.Search"
+             xmlns:colvm="using:MediaFileClassifier.Ui.ViewModels.Collections"
              xmlns:searchViews="using:MediaFileClassifier.Ui.Views.Search"
              x:Class="MediaFileClassifier.Ui.Views.Browser.ThumbnailGridView"
              x:DataType="vm:ThumbnailGridViewModel"
@@ -317,6 +318,42 @@
   </UserControl.Resources>
 
   <DockPanel views:ListCellsPanel.Layout="{Binding ListColumns}">
+    <!-- The header of an open collection (E11-S03-T01, D701): name, counts, menu, and the scope chip while searching. -->
+    <Border DockPanel.Dock="Top"
+            x:Name="CollectionHeader"
+            IsVisible="{Binding Header.IsVisible, FallbackValue=False}"
+            Padding="{DynamicResource Padding.Header}">
+      <StackPanel Spacing="{DynamicResource Space.XS}" DataContext="{Binding Header}" x:DataType="colvm:CollectionHeaderViewModel">
+        <DockPanel>
+          <Button DockPanel.Dock="Right"
+                  Classes="Icon"
+                  VerticalAlignment="Top"
+                  ToolTip.Tip="{l:Loc CollectionHeader_Menu}"
+                  AutomationProperties.Name="{l:Loc CollectionHeader_Menu}">
+            <PathIcon Classes="Small" Data="{StaticResource Icon.More}" />
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{l:Loc Collections_Rename}" Command="{Binding RenameCommand}" />
+                <MenuItem Header="{l:Loc Collections_Delete}" Command="{Binding DeleteCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <StackPanel>
+            <TextBlock Classes="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="Secondary" Text="{Binding Subtitle}" />
+          </StackPanel>
+        </DockPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsScopeChipVisible}">
+          <Border Background="{DynamicResource Brush.State.Hover}"
+                  CornerRadius="{DynamicResource Radius.Control}"
+                  Padding="{DynamicResource Padding.Badge}"
+                  VerticalAlignment="Center">
+            <TextBlock Text="{Binding ChipText}" />
+          </Border>
+          <HyperlinkButton Content="{l:Loc CollectionHeader_SearchLibrary}" Command="{Binding SearchWholeLibraryCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
     <!-- The results header: quick filters and the Filters flyout (E10-S02), and the sort control at its end (E10-S04). -->
     <DockPanel DockPanel.Dock="Top">
       <!-- The grid / list toggle (E14-S02), after the sort control as in the design. -->
@@ -402,7 +439,14 @@
       </ScrollViewer>
 
       <TextBlock Classes="Secondary"
-                 IsVisible="{Binding IsEmpty}"
+                 IsVisible="{Binding ShowsEmptyCollection}"
+                 Text="{l:Loc CollectionHeader_Empty}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 TextWrapping="Wrap"
+                 MaxWidth="480" />
+      <TextBlock Classes="Secondary"
+                 IsVisible="{Binding ShowsPlainEmpty}"
                  Text="{l:Loc Browser_Empty}"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"

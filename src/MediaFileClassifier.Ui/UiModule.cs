@@ -199,6 +199,8 @@ public static class UiModule
         services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
         services.AddSingleton<CollectionManager>();
         services.AddSingleton<CollectionMembership>();
+        services.AddSingleton<CollectionHeaderViewModel>();
+        services.AddSingleton<Func<CollectionHeaderViewModel>>(provider => provider.GetRequiredService<CollectionHeaderViewModel>);
         services.AddSingleton<DetailsCollectionsViewModel>();
         services.AddSingleton<Func<DetailsCollectionsViewModel>>(provider => provider.GetRequiredService<DetailsCollectionsViewModel>);
         services.AddSingleton<NavigationPanelViewModel>();
@@ -301,7 +303,8 @@ public static class UiModule
             provider.GetRequiredService<IReferenceImagePicker>(),
             provider.GetRequiredService<Localizer>(),
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
-            analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>()));
+            analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
+            scope: provider.GetRequiredService<CollectionHeaderViewModel>()));
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

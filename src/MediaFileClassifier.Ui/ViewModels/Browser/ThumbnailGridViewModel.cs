@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Search;
@@ -109,6 +110,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     /// <param name="sort">The sort control above the results, or <see langword="null"/> for none.</param>
     /// <param name="logger">Logs a favorite mark that could not be stored.</param>
     /// <param name="settings">The setting values, for Show file names, or <see langword="null"/> to always show them.</param>
+    /// <param name="header">The collection header above the results while a collection is open (E11-S03), or <see langword="null"/>.</param>
     public ThumbnailGridViewModel(
         IMediaResultSource source,
         ThumbnailLoader loader,
@@ -121,9 +123,23 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
         FilterBarViewModel? filters = null,
         SortBarViewModel? sort = null,
         ILogger<ThumbnailGridViewModel>? logger = null,
-        ISettingsStore? settings = null)
+        ISettingsStore? settings = null,
+        CollectionHeaderViewModel? header = null)
     {
         this.logger = logger ?? NullLogger<ThumbnailGridViewModel>.Instance;
+        Header = header;
+        if (header is not null)
+        {
+            header.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(CollectionHeaderViewModel.IsVisible) or nameof(CollectionHeaderViewModel.IsEmptyCollection))
+                {
+                    OnPropertyChanged(nameof(ShowsEmptyCollection));
+                    OnPropertyChanged(nameof(ShowsPlainEmpty));
+                }
+            };
+        }
+
         if (settings is not null)
         {
             showFileNames = settings.Get(BrowserSettings.ShowFileNames);
@@ -230,6 +246,11 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     public ThumbnailRowList Rows { get; }
 
     /// <summary>
+    /// Gets the collection header above the results (E11-S03-T01), or <see langword="null"/>.
+    /// </summary>
+    public CollectionHeaderViewModel? Header { get; }
+
+    /// <summary>
     /// Gets the notice bar above the results while a search is on (E09-S01-T05), or <see langword="null"/>.
     /// </summary>
     public SearchNoticeViewModel? Notice { get; }
@@ -290,13 +311,23 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     /// Gets the number of results.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsEmptyCollection), nameof(ShowsPlainEmpty))]
     public partial int Count { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether there's nothing to show.
     /// </summary>
     public bool IsEmpty => Count == 0;
+
+    /// <summary>
+    /// Gets a value indicating whether an open collection holds nothing at all, which has its own message (D701).
+    /// </summary>
+    public bool ShowsEmptyCollection => IsEmpty && Header is { IsVisible: true, IsEmptyCollection: true };
+
+    /// <summary>
+    /// Gets a value indicating whether the plain "nothing here" message shows.
+    /// </summary>
+    public bool ShowsPlainEmpty => IsEmpty && !ShowsEmptyCollection;
 
     /// <summary>
     /// Gets or sets the tile width, in device-independent pixels. It snaps to <see cref="TileSizeStep"/> within
@@ -851,6 +882,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
         {
             return;
         }
+
+        Header?.SetShownCount(count);
 
         // Keep the first visible item in place when results change above it. At the top, new items show.
         var shift = count - Count;

@@ -4799,4 +4799,31 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionPicker_State_All" xml:space="preserve">
     <value>all items</value>
   </data>
+  <data name="Search_PlaceholderIn" xml:space="preserve">
+    <value>Search in {0}</value>
+  </data>
+  <data name="CollectionHeader_Chip" xml:space="preserve">
+    <value>In: {0}</value>
+  </data>
+  <data name="CollectionHeader_SearchLibrary" xml:space="preserve">
+    <value>Search whole library</value>
+  </data>
+  <data name="CollectionHeader_Gone" xml:space="preserve">
+    <value>That collection no longer exists</value>
+  </data>
+  <data name="CollectionHeader_Items" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="CollectionHeader_OneItem" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="CollectionHeader_Missing" xml:space="preserve">
+    <value>· {0} missing</value>
+  </data>
+  <data name="CollectionHeader_Menu" xml:space="preserve">
+    <value>Collection menu</value>
+  </data>
+  <data name="CollectionHeader_Empty" xml:space="preserve">
+    <value>This collection is empty. Drag items here, or use Add to collection.</value>
+  </data>
 </root>

@@ -167,6 +167,12 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         {
             Select(FirstSelectable());
         }
+        else if (selected?.Scope is CollectionScope shown && source.Scope is CollectionScope open && open.CollectionId == shown.CollectionId && open != shown)
+        {
+            // Include sub-collections was switched (E11-S04), or the last sub-collection went: the same collection shows
+            // another set of items.
+            source.Scope = shown;
+        }
     }
 
     /// <summary>

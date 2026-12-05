@@ -9,6 +9,7 @@ using MediaFileClassifier.UseCases.Collections.CreateCollection;
 using MediaFileClassifier.UseCases.Collections.DeleteCollection;
 using MediaFileClassifier.UseCases.Collections.GetCollections;
 using MediaFileClassifier.UseCases.Collections.RenameCollection;
+using MediaFileClassifier.UseCases.Collections.SetIncludeSubCollections;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.Collections;
@@ -29,6 +30,20 @@ public sealed class CollectionManager(ISender sender, ICollectionDialogs dialogs
     /// </summary>
     /// <param name="entry">The collection's entry in the navigation panel.</param>
     public void Open(NavigationEntry entry) => navigation().Select(entry);
+
+    /// <summary>
+    /// Switches whether opening a collection shows its sub-collections' items too (E11-S04), and refreshes the panel, which
+    /// gives an open view of the collection its new scope. The setting is kept with the collection.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="include">Whether to include them.</param>
+    /// <returns><see langword="true"/> when the collection exists.</returns>
+    public async Task<bool> SetIncludeSubCollectionsAsync(Id<Collection> id, bool include)
+    {
+        var exists = await sender.Send(new SetIncludeSubCollectionsCommand(id, include));
+        await navigation().RefreshAsync();
+        return exists;
+    }
 
     /// <summary>
     /// Asks for a name and creates a collection, optionally with items in it, then selects it in the navigation panel.

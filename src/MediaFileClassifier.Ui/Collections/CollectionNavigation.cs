@@ -171,6 +171,9 @@ public sealed class CollectionNavigation : INavigationContributor
         entry.Label = summary.Name;
         entry.Count = summary.ItemCount;
         entry.ParentCollectionId = summary.ParentId;
+
+        // Only a parent has sub-collections to include, so a leaf's flag doesn't change what opening it shows.
+        entry.Scope = new CollectionScope(summary.Id, node.Children.Count > 0 && summary.IncludeSubCollections);
         entry.Description = parentPath is null ? null : path;
 
         // A parent's tooltip adds what its sub-collections hold (design E11-S04).

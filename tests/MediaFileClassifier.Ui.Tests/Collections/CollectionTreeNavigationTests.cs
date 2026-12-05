@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
+using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Collections.CreateCollection;
 using MediaFileClassifier.UseCases.Collections.GetCollections;
 using MediaFileClassifier.UseCases.Common.Notifications;
@@ -284,6 +285,30 @@ public sealed class CollectionTreeNavigationTests : IAsyncDisposable
         Assert.False(moved);
         Assert.Empty(notifications.Raised);
         Assert.Equal(["Japan"], Panel.FindCollection(trips)!.Children.Select(entry => entry.Label));
+    }
+
+    [Fact]
+    public async Task IncludeSubCollections_IsOnByDefaultForAParent_SwitchesTheOpenScope_AndNeverAppliesToALeaf()
+    {
+        await StartAsync();
+        var trips = await AddAsync("Trips");
+        var italy = await AddAsync("Italy", trips);
+        await Panel.RefreshAsync();
+        var source = app.Services.GetRequiredService<UseCases.Browsing.LibraryItems.LibraryItemsSource>();
+        var manager = app.Services.GetRequiredService<CollectionManager>();
+
+        Panel.SelectEntry(CollectionNavigation.SectionKey, trips.ToString());
+        Assert.Equal(new CollectionScope(trips, IncludeSubCollections: true), source.Scope);
+
+        Assert.True(await manager.SetIncludeSubCollectionsAsync(trips, include: false));
+        Assert.Equal(new CollectionScope(trips), source.Scope);
+        Assert.Same(Panel.FindCollection(trips), Panel.SelectedEntry);
+
+        Assert.True(await manager.SetIncludeSubCollectionsAsync(trips, include: true));
+        Assert.Equal(new CollectionScope(trips, IncludeSubCollections: true), source.Scope);
+
+        Panel.SelectEntry(CollectionNavigation.SectionKey, italy.ToString());
+        Assert.Equal(new CollectionScope(italy), source.Scope);
     }
 
     [Fact]

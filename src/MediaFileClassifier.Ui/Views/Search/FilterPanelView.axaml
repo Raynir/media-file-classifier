@@ -47,10 +47,19 @@
     <DataTemplate DataType="vm:MultiSelectFilterViewModel" x:DataType="vm:MultiSelectFilterViewModel">
       <StackPanel Spacing="{DynamicResource Space.XS}">
         <TextBlock Classes="Secondary" Text="{Binding Title}" />
-      <ItemsControl ItemsSource="{Binding Options}">
+      <!-- A long list (collections) gets a search box (E11-S02-T05). -->
+      <TextBox Text="{Binding Search, Mode=TwoWay}"
+               IsVisible="{Binding HasSearch}"
+               PlaceholderText="{l:Loc Filter_Collection_Search}"
+               AutomationProperties.Name="{l:Loc Filter_Collection_Search}" />
+      <ItemsControl ItemsSource="{Binding VisibleOptions}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterOptionViewModel">
-            <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" />
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center"
+                         IsVisible="{Binding CountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" />
+            </DockPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

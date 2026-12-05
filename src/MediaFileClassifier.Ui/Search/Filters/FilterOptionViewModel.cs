@@ -13,10 +13,12 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     /// </summary>
     /// <param name="value">The value stored in the filter.</param>
     /// <param name="text">The text shown.</param>
-    public FilterOptionViewModel(string value, string text)
+    /// <param name="countText">How many items it matches, or <see langword="null"/> for no count.</param>
+    public FilterOptionViewModel(string value, string text, string? countText = null)
     {
         Value = value;
         Text = text;
+        CountText = countText;
     }
 
     /// <summary>
@@ -28,6 +30,11 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     /// Gets the text shown.
     /// </summary>
     public string Text { get; }
+
+    /// <summary>
+    /// Gets how many items the option matches, or <see langword="null"/> for no count.
+    /// </summary>
+    public string? CountText { get; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the option is ticked.

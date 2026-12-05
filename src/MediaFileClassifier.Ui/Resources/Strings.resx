@@ -2268,6 +2268,12 @@
   <data name="Filter_Folder_Offline" xml:space="preserve">
     <value>Offline</value>
   </data>
+  <data name="Filter_Collection" xml:space="preserve">
+    <value>Collection</value>
+  </data>
+  <data name="Filter_Collection_Search" xml:space="preserve">
+    <value>Search collections…</value>
+  </data>
   <data name="Filter_Tags" xml:space="preserve">
     <value>Tags</value>
   </data>

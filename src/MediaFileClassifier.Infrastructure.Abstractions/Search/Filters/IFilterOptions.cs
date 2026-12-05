@@ -17,6 +17,13 @@ public interface IFilterOptions
     /// <param name="cancellationToken">Cancels the lookup.</param>
     /// <returns>The values, in display order.</returns>
     ValueTask<IReadOnlyList<FilterOption>> GetOptionsAsync(string? prefix, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets a value indicating whether each value stands for a thing that can go away, such as a collection (E11-S02-T05).
+    /// The UI then drops values the list no longer offers, silently, shows one chip per value and reloads the list when
+    /// the things change. Defaults to <see langword="false"/>.
+    /// </summary>
+    bool ValuesAreEntities => false;
 }
 
 /// <summary>
@@ -28,4 +35,5 @@ public interface IFilterOptions
 /// <param name="DisplayName">Its label as is (e.g. a tag or <c>JPEG</c>), or <see langword="null"/>.</param>
 /// <param name="IsOffline">Whether it can't be reached now, e.g. an Offline folder (D025), so the UI marks it. It can
 /// still be picked: its items stay in the library.</param>
-public sealed record FilterOption(string Value, string? DisplayNameKey = null, string? DisplayName = null, bool IsOffline = false);
+/// <param name="Count">How many items it matches, shown next to it, or <see langword="null"/> for no count.</param>
+public sealed record FilterOption(string Value, string? DisplayNameKey = null, string? DisplayName = null, bool IsOffline = false, int? Count = null);

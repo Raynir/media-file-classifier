@@ -14,7 +14,7 @@
       <RadioButton x:Name="MoveUpRadio" GroupName="SubCollections" Content="{l:Loc CollectionDelete_MoveUp}" IsChecked="{Binding MoveUp}" />
       <RadioButton x:Name="DeleteSubsRadio" GroupName="SubCollections" Content="{l:Loc CollectionDelete_DeleteSubs}" IsChecked="{Binding DeleteSubCollections}" />
       <TextBlock Text="{Binding ItemsNote}" TextWrapping="Wrap" />
-      <TextBlock Classes="Secondary" Text="{l:Loc CollectionDelete_RenameHint}" TextWrapping="Wrap" />
+      <TextBlock x:Name="RenameHint" Classes="Secondary" Text="{l:Loc CollectionDelete_RenameHint}" TextWrapping="Wrap" IsVisible="{Binding MoveUp}" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
       <Button x:Name="DeleteButton" Content="{l:Loc CollectionDelete_Delete}" Command="{Binding DeleteCommand}" />

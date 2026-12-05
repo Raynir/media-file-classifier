@@ -87,6 +87,23 @@ public sealed class CollectionTreeNavigationTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ExpandState_ForgetsEveryCollection_WhenTheLastOneIsDeleted()
+    {
+        var store = app.Services.GetRequiredService<ISettingsStore>();
+        await OpenLibraryAsync();
+        var trips = await AddAsync("Trips");
+        await AddAsync("Italy", trips);
+        store.SetValue(KnownSettings.CollectionsExpanded, trips.Value.ToString());
+        await Panel.ActivateAsync();
+        Assert.True(Panel.FindCollection(trips)!.IsExpanded);
+
+        await Sender.Send(new UseCases.Collections.DeleteParentCollection.DeleteParentCollectionCommand(trips, SubCollectionsOnDelete.Delete), Token);
+        await Panel.RefreshAsync();
+
+        Assert.Equal(string.Empty, store.Get(KnownSettings.CollectionsExpanded));
+    }
+
+    [Fact]
     public async Task Selecting_ASubCollectionFromElsewhere_ExpandsItsAncestors()
     {
         await StartAsync();

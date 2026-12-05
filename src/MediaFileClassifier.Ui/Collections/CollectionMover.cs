@@ -64,7 +64,7 @@ public sealed class CollectionMover(
         {
             result = await sender.Send(new MoveCollectionCommand(id, parentId));
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger?.LogWarning(exception, "Couldn't move a collection");
             membership.Announce(localizer.Format("CollectionsToast_MoveFailed", exception.Message), undoAction: null, NotificationSeverity.Warning);

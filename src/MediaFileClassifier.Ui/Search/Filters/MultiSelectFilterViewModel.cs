@@ -171,10 +171,7 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
         {
             var stored = pending.FirstOrDefault(item => SubOptionValue.Of(item) == option.Value);
             option.IsChecked = stored is not null;
-            if (stored is not null)
-            {
-                option.IncludeSubOptions = SubOptionValue.Includes(stored);
-            }
+            option.IncludeSubOptions = stored is null || SubOptionValue.Includes(stored);
         }
     }
 }

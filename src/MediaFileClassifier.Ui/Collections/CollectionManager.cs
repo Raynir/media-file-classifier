@@ -156,7 +156,7 @@ public sealed class CollectionManager(
         {
             result = await sender.Send(new DeleteParentCollectionCommand(id, mode));
         }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             notifications.Notify(new Notification(localizer.Format("CollectionsToast_DeleteFailed", exception.Message), NotificationSeverity.Warning));
             await navigation().RefreshAsync();

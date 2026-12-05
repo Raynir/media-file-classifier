@@ -91,6 +91,12 @@ public sealed class CollectionNavigation : INavigationContributor
         if (tree.Count == 0)
         {
             known.Clear();
+            if (expanded.Count > 0)
+            {
+                expanded.Clear();
+                SaveExpanded();
+            }
+
             roots = [Section.Entries.FirstOrDefault(entry => entry.Key == EmptyKey)
                 ?? new NavigationEntry(EmptyKey, localizer.Get("Collections_Empty"), string.Empty, scope: null) { IsMuted = true }];
         }

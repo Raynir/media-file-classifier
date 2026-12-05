@@ -4757,6 +4757,10 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionsToast_Removed" xml:space="preserve">
     <value>Removed {0} from {1}</value>
   </data>
+  <data name="CollectionsToast_RemoveInSub" xml:space="preserve">
+    <value>Nothing removed: these items are in a sub-collection of {0}. Open that sub-collection to remove them.</value>
+    <comment>{0} is the open parent collection.</comment>
+  </data>
   <data name="CollectionsToast_Created" xml:space="preserve">
     <value>Created {0} · added {1} items</value>
   </data>

@@ -110,7 +110,7 @@ public partial class NavigationPanelView : UserControl
     // reason when it isn't, and nothing when it would change nothing. A collapsed parent opens after a moment (D707).
     private void ShowCollectionTarget(object? target, CollectionDragPayload? payload)
     {
-        var hint = payload is null ? default : RuleOf(target, payload);
+        var hint = payload is null ? new CollectionDropHint(false, string.Empty) : RuleOf(target, payload);
         if (!ReferenceEquals(target, collectionTarget))
         {
             SetCollectionHint(collectionTarget, null, isAllowed: true);
@@ -125,7 +125,7 @@ public partial class NavigationPanelView : UserControl
             }
         }
 
-        SetCollectionHint(target, hint.Text.Length > 0 ? hint.Text : null, hint.IsAllowed);
+        SetCollectionHint(target, string.IsNullOrEmpty(hint.Text) ? null : hint.Text, hint.IsAllowed);
     }
 
     private void OnExpandTimer(object? sender, EventArgs e)

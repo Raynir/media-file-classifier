@@ -9,14 +9,14 @@ namespace MediaFileClassifier.UseCases.Collections.SetCollectionCover;
 /// and after a cover is reset or replaced by an item. A file that can't be deleted now is deleted by a later change.
 /// </summary>
 /// <param name="session">Holds the open library.</param>
-/// <param name="covers">The stored cover images.</param>
-public sealed class CollectionCoverCleanup(ILibrarySession session, ICollectionCoverStore covers) : INotificationHandler<CollectionsChanged>
+/// <param name="covers">The stored cover images, or <see langword="null"/> where there is no store (nothing to clean).</param>
+public sealed class CollectionCoverCleanup(ILibrarySession session, ICollectionCoverStore? covers = null) : INotificationHandler<CollectionsChanged>
 {
     /// <inheritdoc />
     public async Task Handle(CollectionsChanged notification, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        if (!notification.Change.HasFlag(CollectionChange.Collections) || session.Current is not { } library)
+        if (covers is null || !notification.Change.HasFlag(CollectionChange.Collections) || session.Current is not { } library)
         {
             return;
         }

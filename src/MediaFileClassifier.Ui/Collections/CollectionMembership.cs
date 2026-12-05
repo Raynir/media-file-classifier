@@ -13,6 +13,7 @@ using MediaFileClassifier.UseCases.Collections.GetItemCollections;
 using MediaFileClassifier.UseCases.Collections.RemoveFromCollection;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.Collections;
 
@@ -28,6 +29,7 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="manager">Creates a collection from "New collection…".</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="navigation">The navigation panel, whose open collection "Remove from" acts on.</param>
+/// <param name="logger">Logs an undo that failed.</param>
 public sealed class CollectionMembership(
     ISender sender,
     SelectionModel selection,
@@ -35,7 +37,8 @@ public sealed class CollectionMembership(
     ICollectionDialogs dialogs,
     CollectionManager manager,
     Localizer localizer,
-    Func<NavigationPanelViewModel> navigation)
+    Func<NavigationPanelViewModel> navigation,
+    ILogger<CollectionMembership>? logger = null)
 {
     /// <summary>
     /// The command ID the Undo button of a toast runs.
@@ -165,6 +168,7 @@ public sealed class CollectionMembership(
     {
         if (await manager.CreateAsync(itemIds) is { CollectionId: { } id } created)
         {
+            undo = null;
             var name = (await sender.Send(new GetCollectionsQuery())).FirstOrDefault(collection => collection.Id == id)?.Name ?? string.Empty;
             notifications.Notify(new Notification(
                 localizer.Format("CollectionsToast_Created", name, Format.Number(created.AddedItemIds.Count)),
@@ -196,27 +200,44 @@ public sealed class CollectionMembership(
         var changes = picker.Changes;
         var added = new List<(Id<Collection> Id, IReadOnlyList<Id<MediaItem>> Items)>();
         var removed = new List<(Id<Collection> Id, IReadOnlyList<Id<MediaItem>> Items)>();
-        foreach (var collection in changes.Add)
+        Exception? failure = null;
+        try
         {
-            added.Add((collection.Id, await sender.Send(new AddToCollectionCommand(collection.Id, itemIds))));
-        }
+            foreach (var collection in changes.Add)
+            {
+                added.Add((collection.Id, await sender.Send(new AddToCollectionCommand(collection.Id, itemIds))));
+            }
 
-        foreach (var collection in changes.Remove)
+            foreach (var collection in changes.Remove)
+            {
+                removed.Add((collection.Id, await sender.Send(new RemoveFromCollectionCommand(collection.Id, itemIds))));
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            removed.Add((collection.Id, await sender.Send(new RemoveFromCollectionCommand(collection.Id, itemIds))));
+            // What was applied so far stays, and the toast and Undo below cover exactly that.
+            failure = ex;
+            logger?.LogWarning(ex, "Couldn't apply every change of the collection picker");
         }
 
         var touched = added.Count(change => change.Items.Count > 0) + removed.Count(change => change.Items.Count > 0);
         if (touched == 0)
         {
+            if (failure is not null)
+            {
+                notifications.Notify(new Notification(localizer["CollectionsToast_PickerFailed"], NotificationSeverity.Warning, Key: ToastKey));
+            }
+
             return;
         }
 
-        var text = added.Count + removed.Count == 1
-            ? (added.Count == 1
-                ? localizer.Format("CollectionsToast_Added", Format.Number(added[0].Items.Count), changes.Add[0].Name)
-                : localizer.Format("CollectionsToast_Removed", Format.Number(removed[0].Items.Count), changes.Remove[0].Name))
-            : localizer.Format("CollectionsToast_Updated", Format.Number(touched));
+        var text = failure is not null
+            ? localizer["CollectionsToast_PickerFailed"]
+            : added.Count + removed.Count == 1
+                ? (added.Count == 1
+                    ? localizer.Format("CollectionsToast_Added", Format.Number(added[0].Items.Count), changes.Add[0].Name)
+                    : localizer.Format("CollectionsToast_Removed", Format.Number(removed[0].Items.Count), changes.Remove[0].Name))
+                : localizer.Format("CollectionsToast_Updated", Format.Number(touched));
         Tell(
             text,
             async () =>
@@ -274,7 +295,15 @@ public sealed class CollectionMembership(
         }
 
         undo = null;
-        await action();
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The collection may be gone by now; the user can't act on this, so it is logged rather than thrown from a command.
+            logger?.LogWarning(ex, "Couldn't undo the last collection change");
+        }
     }
 
     private async Task<Dictionary<Id<Collection>, int>> HeldAsync(IReadOnlyList<Id<MediaItem>> itemIds, CancellationToken cancellationToken) =>

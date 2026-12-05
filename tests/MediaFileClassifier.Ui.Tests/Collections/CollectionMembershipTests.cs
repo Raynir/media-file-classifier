@@ -384,6 +384,58 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
         Assert.False(undo.IsApplicable);
     }
 
+    [Fact]
+    public async Task Undo_AfterTheCollectionWasDeleted_DoesNotThrow_AndIsUsedUp()
+    {
+        var membership = await StartAsync();
+        var wedding = await CreateAsync("Wedding");
+        await membership.AddAsync(wedding, "Wedding", ids);
+        await Sender.Send(new UseCases.Collections.DeleteCollection.DeleteCollectionCommand(wedding), Token);
+
+        await membership.UndoLastAsync();
+
+        Assert.False(membership.CanUndo);
+    }
+
+    [Fact]
+    public async Task Pick_WhenACollectionVanishedMeanwhile_KeepsWhatWasApplied_WithUndoAndAWarning()
+    {
+        var membership = await StartAsync();
+        var first = await CreateAsync("A first");
+        var second = await CreateAsync("B second");
+        dialogs.OnPicker = picker =>
+        {
+            picker.Rows.Single(row => row.Name == "A first").Toggle();
+            picker.Rows.Single(row => row.Name == "B second").Toggle();
+            picker.OkCommand.Execute(null);
+
+            // The second collection is deleted between the dialog and the changes.
+            Sender.Send(new UseCases.Collections.DeleteCollection.DeleteCollectionCommand(second), Token).GetAwaiter().GetResult();
+        };
+
+        await membership.PickAsync(ids);
+
+        // Whether the use case fails or skips a gone collection, nothing may escape and the first change keeps its Undo.
+        Assert.Equal(ids.Count, (await MembersAsync(first)).Count);
+        Assert.True(membership.CanUndo);
+        await membership.UndoLastAsync();
+        Assert.Empty(await MembersAsync(first));
+    }
+
+    [Fact]
+    public async Task AddToNew_DropsTheUndoOfTheEarlierChange_SinceItsToastIsReplaced()
+    {
+        var membership = await StartAsync();
+        var wedding = await CreateAsync("Wedding");
+        await membership.AddAsync(wedding, "Wedding", [ids[0]]);
+        Assert.True(membership.CanUndo);
+        dialogs.OnName = name => FakeCollectionDialogs.TypeAndConfirmAsync(name, "Archive");
+
+        await membership.AddToNewAsync(ids);
+
+        Assert.False(membership.CanUndo);
+    }
+
     private static MediaItem Item(IndexedFolder folder, string path)
     {
         var now = DateTimeOffset.UtcNow;

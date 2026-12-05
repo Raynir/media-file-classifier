@@ -4748,6 +4748,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionsToast_Updated" xml:space="preserve">
     <value>Updated {0} collections</value>
   </data>
+  <data name="CollectionsToast_PickerFailed" xml:space="preserve">
+    <value>Some collection changes couldn't be applied</value>
+  </data>
   <data name="CollectionPicker_Title" xml:space="preserve">
     <value>Add to collection</value>
   </data>

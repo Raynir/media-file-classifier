@@ -44,7 +44,7 @@ public partial class ThumbnailGridView : UserControl
         Scroller.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         Scroller.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
-        Scroller.AddHandler(PointerCaptureLostEvent, (_, _) => dragOrigin = null, RoutingStrategies.Bubble, handledEventsToo: true);
+        Scroller.AddHandler(PointerCaptureLostEvent, (_, _) => CancelPendingDrag(), RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         Scroller.LostFocus += (_, _) => viewModel?.IsFocusVisible = false;
         Scroller.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
@@ -218,7 +218,7 @@ public partial class ThumbnailGridView : UserControl
             dragOrigin = point.Position;
             dragTrigger = e;
             deferredClick = null;
-            if (gesture == SelectionGesture.Replace && tile.IsSelected && viewModel.Selection.Count > 1)
+            if (gesture == SelectionGesture.Replace && tile.IsSelected && viewModel.Selection.Count > 1 && e.ClickCount < 2)
             {
                 // The selection of several items stays so it can be dragged; a click that doesn't drag selects just this one on release.
                 deferredClick = tile.Index;
@@ -278,6 +278,12 @@ public partial class ThumbnailGridView : UserControl
         {
             ItemDragPayload.Current = null;
         }
+    }
+
+    private void CancelPendingDrag()
+    {
+        dragOrigin = null;
+        deferredClick = null;
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)

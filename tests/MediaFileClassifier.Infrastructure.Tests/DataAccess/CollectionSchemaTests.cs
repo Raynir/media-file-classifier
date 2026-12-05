@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
 /// <summary>
-/// Library schema 26 adds the manual order of collection memberships and the collection cover (E11-S02-T01).
+/// Library schema 26 adds the manual order of collection memberships and the collection cover (E11-S02-T01); schema 27
+/// adds whether a collection includes its sub-collections (E11-S04-T01).
 /// </summary>
 public sealed class CollectionSchemaTests
 {
@@ -50,5 +51,31 @@ public sealed class CollectionSchemaTests
         var stored = await bed.Library.Collections.GetAsync(collection.Id, Token);
         Assert.Equal("Wedding", stored?.Name);
         Assert.Null(stored?.CoverItemId);
+    }
+
+    [Fact]
+    public async Task Upgrade_To27_ExistingCollectionsIncludeTheirSubCollections()
+    {
+        await using var bed = await LibraryTestBed.CreateAsync();
+        var trips = Collection.Create("Trips", bed.Clock.GetUtcNow());
+        var italy = Collection.Create("Italy", trips.Id, bed.Clock.GetUtcNow());
+        await bed.Library.Collections.AddAsync(trips, Token);
+        await bed.Library.Collections.AddAsync(italy, Token);
+        await bed.Library.Collections.SetIncludeSubCollectionsAsync(trips.Id, false, Token);
+        await bed.Library.DisposeAsync();
+        await using (var db = await new LibraryConnectionFactory(bed.Temporary.DatabasePath).CreateContextAsync(cancellationToken: Token))
+        {
+            await db.GetService<IMigrator>().MigrateAsync(
+                db.Database.GetMigrations().Single(name => name.EndsWith("_CollectionOrderAndCover", StringComparison.Ordinal)),
+                cancellationToken: Token);
+        }
+
+        SqliteConnection.ClearAllPools();
+        await bed.OpenAgainAsync();
+
+        Assert.Equal(27, bed.Library.Library.SchemaVersion);
+        var stored = await bed.Library.Collections.GetAsync(trips.Id, Token);
+        Assert.True(stored?.IncludeSubCollections);
+        Assert.Equal(trips.Id, (await bed.Library.Collections.GetAsync(italy.Id, Token))?.ParentId);
     }
 }

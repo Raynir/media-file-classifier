@@ -219,8 +219,19 @@ internal sealed class SearchSql : IFilterSql
 
         if (filter.CollectionId is { } collection)
         {
+            // With sub-collections (E11-S04), a recursive CTE collects the collection and its descendants; UNION ends even
+            // on a loop in a damaged database.
             conditions.Add(
-                $"""EXISTS (SELECT 1 FROM "collection_membership" c WHERE c."item_id" = m."id" AND c."collection_id" = {Add(collection.ToString())})""");
+                filter.IncludeSubCollections
+                    ? $"""
+                      EXISTS (SELECT 1 FROM "collection_membership" c WHERE c."item_id" = m."id" AND c."collection_id" IN (
+                          WITH RECURSIVE "subtree"("id") AS (
+                              SELECT {Add(collection.ToString())}
+                              UNION
+                              SELECT k."id" FROM "collection" k JOIN "subtree" s ON k."parent_id" = s."id")
+                          SELECT "id" FROM "subtree"))
+                      """
+                    : $"""EXISTS (SELECT 1 FROM "collection_membership" c WHERE c."item_id" = m."id" AND c."collection_id" = {Add(collection.ToString())})""");
         }
 
         foreach (var tag in filter.UserTags ?? [])

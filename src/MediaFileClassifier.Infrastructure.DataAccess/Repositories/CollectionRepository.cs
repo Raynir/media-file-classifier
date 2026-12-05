@@ -9,8 +9,9 @@ using Microsoft.Extensions.Logging;
 namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 
 /// <summary>
-/// Stores collections and their memberships (E11-S02). Name checks run inside the writer transaction, so two sibling
-/// collections with the same name can't both be added. Nothing here writes to <c>media_item</c>.
+/// Stores collections and their memberships (E11-S02) and their tree (E11-S04, in the other part of this class). Name and
+/// cycle checks run inside the writer transaction, so two sibling collections with the same name can't both be added and
+/// two moves can't make a loop. Nothing here writes to <c>media_item</c>.
 /// </summary>
 /// <param name="connections">Connection factory of the library.</param>
 /// <param name="writer">Writer of the library.</param>
@@ -51,7 +52,10 @@ internal sealed partial class CollectionRepository(
                         collection.CreatedAt,
                         collection.CoverItemId,
                         counts.GetValueOrDefault(collection.Id),
-                        lastAdded.TryGetValue(collection.Id, out var last) && last > collection.CreatedAt ? last : collection.CreatedAt)),
+                        lastAdded.TryGetValue(collection.Id, out var last) && last > collection.CreatedAt ? last : collection.CreatedAt)
+                    {
+                        IncludeSubCollections = collection.IncludeSubCollections,
+                    }),
                 ];
             },
             cancellationToken);
@@ -70,6 +74,12 @@ internal sealed partial class CollectionRepository(
         var added = await writer.ExecuteAsync(
             async (db, token) =>
             {
+                if (collection.ParentId is { } parentId
+                    && !await db.Collections.AnyAsync(parent => parent.Id == parentId, token).ConfigureAwait(false))
+                {
+                    throw new KeyNotFoundException("The parent collection doesn't exist.");
+                }
+
                 if (await IsNameTakenAsync(db, collection.Name, collection.ParentId, collection.Id, token).ConfigureAwait(false))
                 {
                     return false;

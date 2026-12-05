@@ -228,6 +228,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("created_at");
 
+                    b.Property<bool>("IncludeSubCollections")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("include_sub_collections");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT")

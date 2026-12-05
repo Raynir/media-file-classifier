@@ -102,6 +102,10 @@ public sealed class SearchFilterTests(SearchFilterTests.Library library) : IClas
 
         private static Id<Collection> CollectionId { get; } = Id<Collection>.New();
 
+        private static Id<Collection> ChildId { get; } = Id<Collection>.New();
+
+        private static Id<Collection> GrandchildId { get; } = Id<Collection>.New();
+
         private static CancellationToken Token => TestContext.Current.CancellationToken;
 
         public static Dictionary<string, (SearchFilter Filter, int[] Expected)> BuildFilters(Id<IndexedFolder> folder) => new()
@@ -123,6 +127,10 @@ public sealed class SearchFilterTests(SearchFilterTests.Library library) : IClas
             ["status excluded asked for"] = (new SearchFilter { Statuses = [MediaItemStatus.Excluded] }, []),
             ["reviewed"] = (new SearchFilter { ReviewStatus = ReviewStatus.Reviewed }, [1]),
             ["collection"] = (new SearchFilter { CollectionId = CollectionId }, [1]),
+            ["collection with sub-collections"] = (new SearchFilter { CollectionId = CollectionId, IncludeSubCollections = true }, [1, 2, 3]),
+            ["sub-collection alone"] = (new SearchFilter { CollectionId = ChildId }, [1, 2]),
+            ["sub-collection with its own"] = (new SearchFilter { CollectionId = ChildId, IncludeSubCollections = true }, [1, 2, 3]),
+            ["leaf with sub-collections"] = (new SearchFilter { CollectionId = GrandchildId, IncludeSubCollections = true }, [3]),
             ["user tag, any case"] = (new SearchFilter { UserTags = [TagName.From("TRIP")] }, [1]),
             ["two user tags"] = (new SearchFilter { UserTags = [TagName.From("trip"), TagName.From("beach")] }, [1]),
             ["user tag nobody has"] = (new SearchFilter { UserTags = [TagName.From("trip"), TagName.From("winter")] }, []),
@@ -195,15 +203,22 @@ public sealed class SearchFilterTests(SearchFilterTests.Library library) : IClas
             await Bed.Library.Library.Items.UpdateAsync(excluded, Token);
             await Bed.Library.Library.Metadata.AddTagAsync([excluded.Id], TagName.From("trip"), Token);
 
-            // Collections have no repository yet (E11); write the rows directly.
+            // The rows are written directly. Trips holds the photo and the Excluded item; its child Italy holds the video
+            // and the photo again (each item shows once), and Italy's child Rome holds the GIF (E11-S04).
             await using var connection = new SqliteConnection($"Data Source={Bed.Library.Library.Layout.DatabasePath}");
             await connection.OpenAsync(Token);
             await using var command = connection.CreateCommand();
             command.CommandText = """
                 INSERT INTO "collection" ("id", "name", "parent_id", "created_at") VALUES ($collection, 'Trips', NULL, 0);
+                INSERT INTO "collection" ("id", "name", "parent_id", "created_at") VALUES ($child, 'Italy', $collection, 0), ($grandchild, 'Rome', $child, 0);
                 INSERT INTO "collection_membership" ("collection_id", "item_id", "added_at") VALUES ($collection, $photo, 0), ($collection, $excluded, 0);
+                INSERT INTO "collection_membership" ("collection_id", "item_id", "added_at") VALUES ($child, $video, 0), ($child, $photo, 0), ($grandchild, $gif, 0);
                 """;
             command.Parameters.AddWithValue("$collection", CollectionId.ToString());
+            command.Parameters.AddWithValue("$child", ChildId.ToString());
+            command.Parameters.AddWithValue("$grandchild", GrandchildId.ToString());
+            command.Parameters.AddWithValue("$video", video.Id.ToString());
+            command.Parameters.AddWithValue("$gif", gif.Id.ToString());
             command.Parameters.AddWithValue("$photo", photo.Id.ToString());
             command.Parameters.AddWithValue("$excluded", excluded.Id.ToString());
             await command.ExecuteNonQueryAsync(Token);

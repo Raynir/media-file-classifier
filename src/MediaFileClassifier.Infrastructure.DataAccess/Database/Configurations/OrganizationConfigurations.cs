@@ -12,7 +12,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Database.Configurations;
 
 /// <summary>
 /// Maps <see cref="Collection"/>. Its parent can't be deleted while it exists (D023, nesting in E11-S04); forgetting its
-/// cover item clears the cover.
+/// cover item clears the cover. Including sub-collections is a plain column: on for rows from before schema 27, and set by the domain otherwise.
 /// </summary>
 internal sealed class CollectionConfiguration : IEntityTypeConfiguration<Collection>
 {
@@ -25,6 +25,7 @@ internal sealed class CollectionConfiguration : IEntityTypeConfiguration<Collect
         builder.Property(collection => collection.ParentId);
         builder.Property(collection => collection.CreatedAt);
         builder.Property(collection => collection.CoverItemId);
+        builder.Property(collection => collection.IncludeSubCollections);
         builder.HasOne<Collection>().WithMany().HasForeignKey(collection => collection.ParentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<MediaItem>().WithMany().HasForeignKey(collection => collection.CoverItemId).OnDelete(DeleteBehavior.SetNull);
     }

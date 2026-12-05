@@ -121,6 +121,44 @@ public sealed class CollectionFilterBarTests
         Pump.Until(() => bar.Editors.Count == 1);
     });
 
+    [Fact]
+    public Task AParent_HasAPlusSubsToggle_OnByDefault_AndTheChipSaysWhichWayItWasTicked() => TestApp.RunAsync(() =>
+    {
+        var collections = new TestCollections(("trips", "Trips", 3), ("italy", "Italy", 2), ("wedding", "Wedding", 1)) { Parents = { "trips" } };
+        var bar = Create(collections, out var source, out _);
+        Pump.Until(() => bar.OptionsLoaded.IsCompleted);
+        var editor = Assert.IsType<MultiSelectFilterViewModel>(bar.Editors.Single());
+        var trips = editor.Options.Single(option => option.Value == "trips");
+        Assert.True(trips.OffersSubOptions);
+        Assert.True(trips.IncludeSubOptions);
+        Assert.False(editor.Options.Single(option => option.Value == "wedding").OffersSubOptions);
+
+        // Ticked with its sub-collections (on): the value is the ID and a plus, a leaf stays plain.
+        trips.IsChecked = true;
+        editor.Options.Single(option => option.Value == "wedding").IsChecked = true;
+
+        Pump.Until(() => bar.Chips.Count == 2);
+        Assert.Equal(["trips+", "wedding"], Assert.IsType<MultiSelectValue>(source.Filters.Get(TestCollections.FilterId)).Values);
+        Assert.Equal(["Collection: Trips + sub-collections", "Collection: Wedding"], bar.Chips.Select(chip => chip.Text));
+
+        // Off: only its own items.
+        trips.IncludeSubOptions = false;
+
+        Pump.Until(() => bar.Chips[0].Text == "Collection: Trips");
+        Assert.Equal(["trips", "wedding"], Assert.IsType<MultiSelectValue>(source.Filters.Get(TestCollections.FilterId)).Values);
+
+        // A stored value with the plus is read back and survives the list reloading.
+        source.SetFilters(FilterState.Empty.Set(TestCollections.FilterId, new MultiSelectValue(["trips+"])));
+        bar.ReloadEntityOptions();
+        Pump.Until(() => bar.OptionsLoaded.IsCompleted && bar.Chips.Single().Text == "Collection: Trips + sub-collections");
+        Assert.Equal(["trips+"], Assert.IsType<MultiSelectValue>(source.Filters.Get(TestCollections.FilterId)).Values);
+
+        // Removing the chip takes the filter off.
+        bar.Chips[0].RemoveCommand.Execute(null);
+        Pump.Until(() => bar.Chips.Count == 0);
+        Assert.Null(source.Filters.Get(TestCollections.FilterId));
+    });
+
     private FilterBarViewModel Create(TestCollections collections, out SearchResultSource source, out LibraryItemsSource browse)
     {
         var sender = new FakeSender();
@@ -148,10 +186,12 @@ public sealed class CollectionFilterBarTests
 
         public bool ValuesAreEntities => true;
 
+        public HashSet<string> Parents { get; } = [];
+
         public void Set((string Id, string Name, int Count)[] value) => options = value;
 
         public ValueTask<IReadOnlyList<FilterOption>> GetOptionsAsync(string? prefix, CancellationToken cancellationToken) =>
-            ValueTask.FromResult<IReadOnlyList<FilterOption>>([.. options.Select(option => new FilterOption(option.Id, DisplayName: option.Name, Count: option.Count))]);
+            ValueTask.FromResult<IReadOnlyList<FilterOption>>([.. options.Select(option => new FilterOption(option.Id, DisplayName: option.Name, Count: option.Count, HasChildren: Parents.Contains(option.Id)))]);
 
         protected override string? ToSql(MultiSelectValue value, IFilterSql sql) => "1";
     }

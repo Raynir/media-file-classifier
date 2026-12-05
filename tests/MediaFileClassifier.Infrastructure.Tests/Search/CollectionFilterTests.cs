@@ -130,6 +130,42 @@ public sealed class CollectionFilterTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WithSubCollections_ThePickedParentTakesItsDescendantsItems_AndWithoutOnlyItsOwn()
+    {
+        // Wedding has Rings (item 3) and Rings has Gold (item 4); item 1 is in Wedding itself.
+        var collections = bed.Library.Library.Collections;
+        var now = bed.Library.Clock.Tick();
+        var rings = Collection.Create("Rings", wedding, now);
+        var gold = Collection.Create("Gold", rings.Id, now);
+        await collections.AddAsync(rings, Token);
+        await collections.AddAsync(gold, Token);
+        await collections.AddMembershipsAsync([new(rings.Id, items[2].Id), new(gold.Id, items[3].Id), new(gold.Id, items[2].Id)], now, Token);
+
+        Assert.Equal<int[]>([0, 1, 2, 3], await SearchAsync(null, wedding + "+"));
+        Assert.Equal<int[]>([0, 1], await SearchAsync(null, wedding.ToString()));
+        Assert.Equal<int[]>([2, 3], await SearchAsync(null, rings.Id + "+"));
+
+        // Mixed: one with its sub-collections, one on its own; any of them matches, each item once.
+        Assert.Equal<int[]>([1, 2, 3], await SearchAsync(null, archive.ToString(), gold.Id + "+", rings.Id + "+"));
+    }
+
+    [Fact]
+    public async Task Options_AreATree_ParentsFirstThenTheirChildren_WithDepthAndOwnCounts()
+    {
+        var collections = bed.Library.Library.Collections;
+        var now = bed.Library.Clock.Tick();
+        await collections.AddAsync(Collection.Create("Rings", wedding, now), Token);
+        await collections.AddAsync(Collection.Create("Album", wedding, now), Token);
+
+        var options = await filter.GetOptionsAsync(null, Token);
+
+        Assert.Equal(["Archive", "Empty", "Wedding", "Album", "Rings"], options.Select(option => option.DisplayName));
+        Assert.Equal([0, 0, 0, 1, 1], options.Select(option => option.Depth));
+        Assert.Equal([false, false, true, false, false], options.Select(option => option.HasChildren));
+        Assert.Equal(2, options[2].Count);
+    }
+
+    [Fact]
     public async Task Options_AreEmpty_WithoutALibrary()
     {
         var options = await new CollectionFilter(new TestSession(null)).GetOptionsAsync(null, Token);

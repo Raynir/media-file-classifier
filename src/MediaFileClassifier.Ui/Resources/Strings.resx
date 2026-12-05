@@ -2271,6 +2271,15 @@
   <data name="Filter_Collection" xml:space="preserve">
     <value>Collection</value>
   </data>
+  <data name="Filter_WithSubCollections" xml:space="preserve">
+    <value>{0} + sub-collections</value>
+  </data>
+  <data name="Filter_SubsToggle" xml:space="preserve">
+    <value>+ subs</value>
+  </data>
+  <data name="Filter_SubsToggleName" xml:space="preserve">
+    <value>Include sub-collections</value>
+  </data>
   <data name="Filter_Collection_Search" xml:space="preserve">
     <value>Search collections…</value>
   </data>

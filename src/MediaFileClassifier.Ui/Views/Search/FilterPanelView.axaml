@@ -55,9 +55,14 @@
       <ItemsControl ItemsSource="{Binding VisibleOptions}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterOptionViewModel">
-            <DockPanel>
+            <DockPanel Margin="{Binding Indent}">
               <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}"
                          IsVisible="{Binding CountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <!-- The + subs toggle of a parent (E11-S04): a ticked parent also takes its sub-collections. -->
+              <ToggleButton DockPanel.Dock="Right" Classes="FilterChip" Content="{l:Loc Filter_SubsToggle}"
+                            IsChecked="{Binding IncludeSubOptions}"
+                            IsVisible="{Binding OffersSubOptions}"
+                            AutomationProperties.Name="{l:Loc Filter_SubsToggleName}" />
               <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" />
             </DockPanel>
           </DataTemplate>

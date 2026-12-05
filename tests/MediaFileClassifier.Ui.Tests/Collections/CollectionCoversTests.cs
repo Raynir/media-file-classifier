@@ -142,7 +142,7 @@ public sealed class CollectionCoversTests : IAsyncDisposable
         var labels = EntryOf(panel, id).Actions.Select(action => action.Label).ToList();
 
         Assert.Equal(
-            ["Open", "Use an item from this collection…", "Choose image file…", "Reset cover", "Rename…", "Delete…"],
+            ["Open", "New sub-collection…", "Move to…", "Use an item from this collection…", "Choose image file…", "Reset cover", "Rename…", "Delete…"],
             labels);
     }
 

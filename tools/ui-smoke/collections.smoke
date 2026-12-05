@@ -1,7 +1,7 @@
 # Collections section of the navigation panel (MFC-781): create, name rules, rename, delete. Steps are in docs/testing.md.
 #   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collections.smoke --out artifacts/ui-smoke
 
-window 1400x900
+window 1400x1200
 command view.theme-light
 library sample
 shot 01-no-collections
@@ -55,6 +55,46 @@ shot 12-removed
 command collection.undo-last
 wait-for items 1
 shot 13-undone
+
+# Details panel (MFC-784): the item's collections as chips, and the add flyout; the Collection filter (MFC-786).
+nav all
+wait-for items 8
+select jpeg-exif.jpg
+command view.details-expanded
+wait-for visible ChipList
+scroll-to AddButton
+wait 8s
+shot 14-details-collections
+focus AddButton
+key Enter
+wait-for popup
+popup-shot 15-add-flyout
+popup-key Escape
+wait-for no-popup 5s
+focus FiltersButton
+key Enter
+wait-for popup
+# Shift+Tab wraps to the end of the flyout: the tag box, then the Collection check boxes (Wedding, then Archive).
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-shot 16-filter-collection
+popup-key Space
+popup-key Escape
+wait-for no-popup 5s
+wait 1s
+shot 17-collection-filter-chip
+focus FiltersButton
+key Enter
+wait-for popup
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Space
+popup-key Escape
+wait-for no-popup 5s
+nav Wedding
+wait-for items 1
 
 # Rename (F2) and delete (Delete) the selected collection.
 focus TreeViewItem

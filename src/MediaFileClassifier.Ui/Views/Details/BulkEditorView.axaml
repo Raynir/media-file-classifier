@@ -226,8 +226,8 @@
                        IsVisible="{Binding TagError, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
         </Expander>
-        <!-- Membership applies at once and is outside the draft (E11-S02-T04). -->
-        <vc:DetailsCollectionsView DataContext="{Binding $parent[v:DetailsPanelView].((vm:DetailsPanelViewModel)DataContext).Collections}" />
+        <!-- Membership applies at once and is outside the draft (E11-S02-T04); the view takes its view-model from the panel. -->
+        <vc:DetailsCollectionsView />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

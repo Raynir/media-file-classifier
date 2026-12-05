@@ -55,7 +55,7 @@
       <ItemsControl ItemsSource="{Binding VisibleOptions}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterOptionViewModel">
-            <DockPanel>
+            <DockPanel Margin="0,0,12,0">
               <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center"
                          IsVisible="{Binding CountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" />

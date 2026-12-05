@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Collections"
+             x:Class="MediaFileClassifier.Ui.Views.Collections.MoveCollectionView"
+             x:DataType="vm:MoveCollectionViewModel"
+             Width="{DynamicResource Size.Dialog.Width}">
+  <!-- Move to (E11-S04-T02, D707): the tree indented; the collection, its descendants and its current parent are dimmed and can't be chosen. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <ListBox x:Name="Targets"
+             ItemsSource="{Binding Rows}"
+             SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+             MaxHeight="320"
+             AutomationProperties.Name="{Binding Title}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:MoveTargetRow">
+          <TextBlock Margin="{Binding Indent}" Text="{Binding Name}" IsEnabled="{Binding IsEnabled}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="MoveButton" Content="{l:Loc CollectionMove_Move}" Command="{Binding MoveCommand}" IsDefault="True" />
+      <Button x:Name="CancelButton" Content="{l:Loc CollectionName_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

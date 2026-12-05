@@ -91,6 +91,7 @@ public static class UiModule
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<DeleteCollectionViewModel, DeleteCollectionView>()
             .Register<CollectionPickerViewModel, CollectionPickerView>()
+            .Register<MoveCollectionViewModel, MoveCollectionView>()
             .Register<UnsavedChangesViewModel, UnsavedChangesView>()
             .Register<WelcomeViewModel, WelcomeView>()
             .Register<CreateLibraryViewModel, CreateLibraryView>()
@@ -199,6 +200,7 @@ public static class UiModule
         services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
         services.AddSingleton<CollectionManager>();
         services.AddSingleton<CollectionMembership>();
+        services.AddSingleton<CollectionMover>();
         services.AddSingleton<DetailsCollectionsViewModel>();
         services.AddSingleton<Func<DetailsCollectionsViewModel>>(provider => provider.GetRequiredService<DetailsCollectionsViewModel>);
         services.AddSingleton<NavigationPanelViewModel>();

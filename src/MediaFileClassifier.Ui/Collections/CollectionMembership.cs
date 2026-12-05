@@ -311,12 +311,20 @@ public sealed class CollectionMembership(
             ? []
             : (await sender.Send(new GetItemCollectionsQuery(itemIds), cancellationToken)).ToDictionary(held => held.Collection.Id, held => held.MemberCount);
 
-    private void Tell(string text, Func<Task>? undoAction)
+    private void Tell(string text, Func<Task>? undoAction) => Announce(text, undoAction, NotificationSeverity.Success);
+
+    /// <summary>
+    /// Shows a toast about a collection change, with Undo when there is something to undo. It replaces the toast before it.
+    /// </summary>
+    /// <param name="text">What happened.</param>
+    /// <param name="undoAction">Puts the change back, or <see langword="null"/> for none.</param>
+    /// <param name="severity">How the toast looks.</param>
+    public void Announce(string text, Func<Task>? undoAction, NotificationSeverity severity)
     {
         undo = undoAction;
         notifications.Notify(new Notification(
             text,
-            NotificationSeverity.Success,
+            severity,
             undoAction is null ? null : new NotificationAction(localizer["Collections_Undo"], UndoCommandId),
             ToastKey));
     }

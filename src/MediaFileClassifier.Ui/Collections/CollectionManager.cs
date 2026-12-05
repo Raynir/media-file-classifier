@@ -35,17 +35,19 @@ public sealed class CollectionManager(ISender sender, ICollectionDialogs dialogs
     /// </summary>
     /// <param name="itemIds">The items to put in it at once, or <see langword="null"/> for an empty collection.</param>
     /// <returns>What was created, or <see langword="null"/> when the user cancelled.</returns>
-    public async Task<CreateCollectionResult?> CreateAsync(IReadOnlyList<Id<MediaItem>>? itemIds = null)
+    /// <param name="parentId">The collection to create it in (E11-S04), or <see langword="null"/> for a top-level one.</param>
+    /// <param name="parentName">The parent's name, for the dialog title.</param>
+    public async Task<CreateCollectionResult?> CreateAsync(IReadOnlyList<Id<MediaItem>>? itemIds = null, Id<Collection>? parentId = null, string? parentName = null)
     {
         CreateCollectionResult? created = null;
-        var siblings = await NamesAsync(except: null);
+        var siblings = await NamesAsync(except: null, parentId);
         var name = new CollectionNameViewModel(
             isRename: false,
             string.Empty,
             siblings,
             async text =>
             {
-                var result = await sender.Send(new CreateCollectionCommand(text, itemIds));
+                var result = await sender.Send(new CreateCollectionCommand(text, itemIds, parentId));
                 if (result.Error is null && result.CollectionId is null)
                 {
                     throw new InvalidOperationException(localizer["CollectionName_NoLibrary"]);
@@ -54,7 +56,8 @@ public sealed class CollectionManager(ISender sender, ICollectionDialogs dialogs
                 created = result.Error is null ? result : null;
                 return result.Error;
             },
-            localizer);
+            localizer,
+            parentName: parentName);
         if (!await dialogs.ShowNameAsync(name) || created is not { CollectionId: { } id })
         {
             return null;
@@ -132,6 +135,15 @@ public sealed class CollectionManager(ISender sender, ICollectionDialogs dialogs
         return deleted;
     }
 
-    private async Task<IReadOnlyList<string>> NamesAsync(Id<Collection>? except) =>
-        [.. (await sender.Send(new GetCollectionsQuery())).Where(collection => collection.Id != except).Select(collection => collection.Name)];
+    // Names are unique among siblings (D689, E11-S04): the ones taken under the parent, or beside the collection being renamed.
+    private async Task<IReadOnlyList<string>> NamesAsync(Id<Collection>? except, Id<Collection>? parentId = null)
+    {
+        var all = await sender.Send(new GetCollectionsQuery());
+        if (except is { } renamed)
+        {
+            parentId = all.FirstOrDefault(collection => collection.Id == renamed)?.ParentId;
+        }
+
+        return [.. all.Where(collection => collection.Id != except && collection.ParentId == parentId).Select(collection => collection.Name)];
+    }
 }

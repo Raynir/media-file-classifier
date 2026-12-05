@@ -50,6 +50,7 @@
               ContextRequested="OnContextRequested">
       <TreeView.DataTemplates>
         <TreeDataTemplate DataType="nav:NavigationSection" ItemsSource="{Binding Entries}">
+          <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">
           <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
             <Button DockPanel.Dock="Right"
                     Classes="Icon"
@@ -59,8 +60,10 @@
                     AutomationProperties.Name="{Binding ActionLabel}">
               <PathIcon Classes="Small" Data="{Binding ActionIcon}" />
             </Button>
+            <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding ActiveDropHint}" VerticalAlignment="Center" />
             <TextBlock Classes="Caption" Text="{Binding Title}" VerticalAlignment="Center" />
           </DockPanel>
+          </Border>
         </TreeDataTemplate>
         <TreeDataTemplate DataType="nav:NavigationEntry" ItemsSource="{Binding Children}">
           <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">

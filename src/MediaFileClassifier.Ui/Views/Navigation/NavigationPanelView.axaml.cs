@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Navigation;
 
 namespace MediaFileClassifier.Ui.Views.Navigation;
@@ -13,7 +15,16 @@ namespace MediaFileClassifier.Ui.Views.Navigation;
 /// </summary>
 public partial class NavigationPanelView : UserControl
 {
+    // A collection that is dragged within the tree is moved (E11-S04-T02, D707); how far the pointer must move to start.
+    private const double DragDistance = 6;
+    private static readonly TimeSpan ExpandDelay = TimeSpan.FromMilliseconds(600);
+
     private NavigationEntry? dropTarget;
+    private object? collectionTarget;
+    private DispatcherTimer? expandTimer;
+    private PointerPressedEventArgs? dragTrigger;
+    private NavigationEntry? dragEntry;
+    private Point dragOrigin;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NavigationPanelView"/> class.
@@ -25,12 +36,132 @@ public partial class NavigationPanelView : UserControl
         // Media items dragged from the grid (E11-S02-T03): a collection takes them, nothing else does. Files from
         // Explorer are left to the window's drop.
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
-        AddHandler(DragDrop.DragLeaveEvent, (_, _) => SetDropTarget(null, null));
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) =>
+        {
+            SetDropTarget(null, null);
+            ShowCollectionTarget(null, null);
+        });
         AddHandler(DragDrop.DropEvent, OnDrop);
+
+        // Tunnelling, so the tree's own selection handling doesn't hide the press from the drag.
+        AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, _) => dragEntry = null, RoutingStrategies.Tunnel);
+    }
+
+    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        dragEntry = null;
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            && (e.Source as StyledElement)?.DataContext is NavigationEntry { CollectionId: not null } entry)
+        {
+            dragEntry = entry;
+            dragTrigger = e;
+            dragOrigin = e.GetPosition(this);
+        }
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (dragEntry is not { CollectionId: { } id } entry || dragTrigger is not { } trigger)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            dragEntry = null;
+            return;
+        }
+
+        var offset = e.GetPosition(this) - dragOrigin;
+        if (Math.Abs(offset.X) < DragDistance && Math.Abs(offset.Y) < DragDistance)
+        {
+            return;
+        }
+
+        dragEntry = null;
+        _ = DragCollectionAsync(trigger, new CollectionDragPayload(id, entry.Label));
+    }
+
+    private static async Task DragCollectionAsync(PointerPressedEventArgs trigger, CollectionDragPayload payload)
+    {
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(CollectionDragPayload.Format, "collection"));
+        CollectionDragPayload.Current = payload;
+        try
+        {
+            await DragDrop.DoDragDropAsync(trigger, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            CollectionDragPayload.Current = null;
+        }
+    }
+
+    private CollectionDropHint RuleOf(object? target, CollectionDragPayload payload) => target switch
+    {
+        NavigationEntry { CollectionDropRule: { } rule } => rule(payload),
+        NavigationSection { CollectionDropRule: { } rule } => rule(payload),
+        _ => new CollectionDropHint(false, string.Empty),
+    };
+
+    // Shows what the drop of a collection would do on the row or header under the pointer: the outline when it is allowed, the
+    // reason when it isn't, and nothing when it would change nothing. A collapsed parent opens after a moment (D707).
+    private void ShowCollectionTarget(object? target, CollectionDragPayload? payload)
+    {
+        var hint = payload is null ? default : RuleOf(target, payload);
+        if (!ReferenceEquals(target, collectionTarget))
+        {
+            SetCollectionHint(collectionTarget, null, isAllowed: true);
+            collectionTarget = target;
+            expandTimer?.Stop();
+            if (target is NavigationEntry { Children.Count: > 0, IsExpanded: false } entry && hint.IsAllowed)
+            {
+                expandTimer ??= new DispatcherTimer { Interval = ExpandDelay };
+                expandTimer.Tick -= OnExpandTimer;
+                expandTimer.Tick += OnExpandTimer;
+                expandTimer.Start();
+            }
+        }
+
+        SetCollectionHint(target, hint.Text.Length > 0 ? hint.Text : null, hint.IsAllowed);
+    }
+
+    private void OnExpandTimer(object? sender, EventArgs e)
+    {
+        expandTimer?.Stop();
+        if (collectionTarget is NavigationEntry entry)
+        {
+            entry.IsExpanded = true;
+        }
+    }
+
+    private static void SetCollectionHint(object? target, string? text, bool isAllowed)
+    {
+        switch (target)
+        {
+            case NavigationEntry entry:
+                entry.IsDropRefused = !isAllowed;
+                entry.ActiveDropHint = text;
+                break;
+            case NavigationSection section:
+                section.ActiveDropHint = isAllowed ? text : null;
+                break;
+        }
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
+        if (e.DataTransfer.Contains(CollectionDragPayload.Format) && CollectionDragPayload.Current is { } moving)
+        {
+            var over = (e.Source as StyledElement)?.DataContext;
+            ShowCollectionTarget(over, moving);
+            e.DragEffects = RuleOf(over, moving).IsAllowed ? DragDropEffects.Move : DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
         if (!e.DataTransfer.Contains(ItemDragPayload.Format) || ItemDragPayload.Current is not { } payload)
         {
             return;
@@ -44,6 +175,22 @@ public partial class NavigationPanelView : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
+        if (e.DataTransfer.Contains(CollectionDragPayload.Format) && CollectionDragPayload.Current is { } moving)
+        {
+            e.Handled = true;
+            var over = (e.Source as StyledElement)?.DataContext;
+            var moveDrop = RuleOf(over, moving).IsAllowed
+                ? (over as NavigationEntry)?.DropCollection ?? (over as NavigationSection)?.DropCollection
+                : null;
+            ShowCollectionTarget(null, null);
+            if (moveDrop is not null)
+            {
+                Dispatcher.UIThread.Post(() => _ = moveDrop(moving));
+            }
+
+            return;
+        }
+
         if (!e.DataTransfer.Contains(ItemDragPayload.Format) || ItemDragPayload.Current is not { } payload)
         {
             return;

@@ -1,0 +1,47 @@
+# Collection tree in the navigation panel (MFC-799): nested collections, New sub-collection, drag re-parenting (cycle and name
+# errors), Move to, expand state. Steps are in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collection-tree.smoke --out artifacts/ui-smoke
+
+window 1400x1000
+command view.theme-light
+library sample
+
+# Three top-level collections.
+start collection.new
+wait-for dialog
+dialog-type Trips
+dialog-click Create
+wait-for no-dialog
+start collection.new
+wait-for dialog
+dialog-type Wallpapers
+dialog-click Create
+wait-for no-dialog
+start collection.new
+wait-for dialog
+dialog-type Kyoto
+dialog-click Create
+wait-for no-dialog
+shot 01-flat
+
+# New sub-collection in Trips: the dialog title names the parent.
+entry-action Trips > New sub-collection…
+wait-for dialog
+dialog-type Italy 2024
+dialog-shot 02-new-sub-dialog
+dialog-click Create
+wait-for no-dialog
+shot 03-sub-created
+
+# Drag Kyoto onto Trips; a name clash and a move into a descendant are refused; Move to… reaches the same.
+drop-collection Kyoto > Trips
+wait 500ms
+expand Trips
+shot 04-moved-into-trips
+drop-collection-refused Trips > Italy 2024
+drop-collection Italy 2024 > Wallpapers
+expand Wallpapers
+shot 05-two-parents
+drop-collection Kyoto > top
+drop-collection Italy 2024 > top
+shot 06-back-to-top-level

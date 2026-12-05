@@ -91,7 +91,8 @@ internal sealed class LibrarySettingsConverter()
             settings.VisualDuplicateSensitivity == VisualDuplicateSensitivity.Strict ? null : settings.VisualDuplicateSensitivity.ToString(),
             settings.ConfidenceThreshold == LibrarySettings.DefaultConfidenceThreshold ? null : settings.ConfidenceThreshold,
             settings.ReviewPageSize == LibrarySettings.DefaultReviewPageSize ? null : settings.ReviewPageSize,
-            settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize),
+            settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize,
+            settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -109,6 +110,7 @@ internal sealed class LibrarySettingsConverter()
                 ? threshold
                 : LibrarySettings.DefaultEmbeddingSwitchThreshold,
             LastFilters = stored.LastFilters ?? string.Empty,
+            CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
             ProcessingPaused = stored.ProcessingPaused ?? false,
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
@@ -231,7 +233,8 @@ internal sealed record LibrarySettingsJson(
     string? VisualDuplicateSensitivity = null,
     double? ConfidenceThreshold = null,
     int? ReviewPageSize = null,
-    int? ReviewTileSize = null);
+    int? ReviewTileSize = null,
+    string? CollectionsExpanded = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

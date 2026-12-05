@@ -170,6 +170,9 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `seed-activity` | Adds six activity events over a few days (a rescan, a bulk edit, a warning, an error, an import, a folder), so the activity log window has something to show (E15-S04). Open the window with `command view.activity-log`, then `dialog-shot`. |
 | `swap-drive` | Stores another volume identity for every folder of the open library and checks the folders, so they're Offline with another drive at their roots, as after cloning a drive to a new disk; the folders dialog offers "Use this drive" (MFC-1051). |
 | `folder-mode <mode>` | Sets every folder of the open library to that monitoring mode (`Auto`, `Watch`, `Poll` or `Manual`) through the mode command, as the mode picker will (MFC-139). |
+| `drop-collection <name> > <target>` | Runs the drop of a collection on another one, or on the Collections header with `> top`, as the end of a drag in the tree does; fails when the drop is refused (E11-S04-T02). `drop-collection-refused` is the same but passes only when it is refused, and prints the reason. |
+| `expand <entry label>` | Expands a navigation entry, e.g. a collection with sub-collections. |
+| `entry-action <entry label> > <action label>` | Starts an action from a navigation entry's context menu, such as `Trips > New sub-collection…`; not awaited, so the dialog steps can drive what it opens. |
 | `drop-on <entry label>` | Runs the drop of the selected items on a navigation entry, as the end of a drag from the grid does (a real drag can't be scripted), e.g. `drop-on Wedding` adds them to that collection; fails when the entry takes no drop (E11-S02-T03). |
 | `allow-error <logger>` | Errors logged by that logger (its full type name) no longer fail the run, e.g. the integrity check's report of the damage. |
 

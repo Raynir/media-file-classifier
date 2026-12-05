@@ -4799,4 +4799,55 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionPicker_State_All" xml:space="preserve">
     <value>all items</value>
   </data>
+  <data name="Setting_CollectionsExpanded" xml:space="preserve">
+    <value>Expanded collections</value>
+  </data>
+  <data name="Collections_NewSub" xml:space="preserve">
+    <value>New sub-collection…</value>
+  </data>
+  <data name="Collections_MoveTo" xml:space="preserve">
+    <value>Move to…</value>
+  </data>
+  <data name="CollectionName_TitleNewSub" xml:space="preserve">
+    <value>New sub-collection in {0}</value>
+  </data>
+  <data name="CollectionMove_Title" xml:space="preserve">
+    <value>Move "{0}" to</value>
+  </data>
+  <data name="CollectionMove_TopLevel" xml:space="preserve">
+    <value>Top level</value>
+  </data>
+  <data name="CollectionMove_Move" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="Collections_MoveHintInto" xml:space="preserve">
+    <value>Move {0} into {1}</value>
+  </data>
+  <data name="Collections_MoveHintTop" xml:space="preserve">
+    <value>Move {0} to the top level</value>
+  </data>
+  <data name="Collections_MoveCycle" xml:space="preserve">
+    <value>Can't move into its own sub-collection</value>
+  </data>
+  <data name="Collections_TooltipParent" xml:space="preserve">
+    <value>{0} · {1} items · {2} in sub-collections</value>
+  </data>
+  <data name="CollectionsToast_Moved" xml:space="preserve">
+    <value>Moved {0} into {1}</value>
+  </data>
+  <data name="CollectionsToast_MovedTop" xml:space="preserve">
+    <value>Moved {0} to the top level</value>
+  </data>
+  <data name="CollectionsToast_MoveTaken" xml:space="preserve">
+    <value>{0} already has a collection named {1}.</value>
+  </data>
+  <data name="CollectionsToast_MoveTakenTop" xml:space="preserve">
+    <value>The top level already has a collection named {0}.</value>
+  </data>
+  <data name="CollectionsToast_MoveFailed" xml:space="preserve">
+    <value>Couldn't move the collection. {0}</value>
+  </data>
+  <data name="CollectionsToast_MoveGone" xml:space="preserve">
+    <value>The collection or its new parent no longer exists.</value>
+  </data>
 </root>

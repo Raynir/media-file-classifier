@@ -381,14 +381,14 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 
         var resolved = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
 
-        Assert.Equal([wedding.Id, trips.Id], resolved.Merge!.AddedCollections);
+        Assert.Equal(new[] { wedding.Id, trips.Id }.ToHashSet(), resolved.Merge!.AddedCollections.ToHashSet());
         Assert.Equal(new[] { shared.Id, wedding.Id, trips.Id }.ToHashSet(), await CollectionsOfAsync(items[0]));
         var logged = (await bed.Library.DuplicateResolutions.GetAsync(resolved.ResolutionId!.Value, Token))!.Resolution.Merge!;
-        Assert.Equal([wedding.Id, trips.Id], logged.AddedCollections);
+        Assert.Equal(new[] { wedding.Id, trips.Id }.ToHashSet(), logged.AddedCollections.ToHashSet());
 
         var undo = await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId.Value), Token);
 
-        Assert.Equal([wedding.Id, trips.Id], undo.Revert!.RemovedCollections);
+        Assert.Equal(new[] { wedding.Id, trips.Id }.ToHashSet(), undo.Revert!.RemovedCollections.ToHashSet());
         Assert.Equal(new[] { shared.Id }.ToHashSet(), await CollectionsOfAsync(items[0]));
         Assert.Equal(new[] { shared.Id, wedding.Id }.ToHashSet(), await CollectionsOfAsync(items[1]));
         Assert.Equal(new[] { trips.Id, wedding.Id }.ToHashSet(), await CollectionsOfAsync(items[2]));

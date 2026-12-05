@@ -4751,6 +4751,21 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionsToast_PickerFailed" xml:space="preserve">
     <value>Some collection changes couldn't be applied</value>
   </data>
+  <data name="Details_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Details_Collections_None" xml:space="preserve">
+    <value>Not in any collection.</value>
+  </data>
+  <data name="Details_Collections_Add" xml:space="preserve">
+    <value>+ Add</value>
+  </data>
+  <data name="DetailsCollections_Remove" xml:space="preserve">
+    <value>Remove from {0}</value>
+  </data>
+  <data name="DetailsCollections_ChipPartial" xml:space="preserve">
+    <value>{0}, {1} items</value>
+  </data>
   <data name="CollectionPicker_Title" xml:space="preserve">
     <value>Add to collection</value>
   </data>

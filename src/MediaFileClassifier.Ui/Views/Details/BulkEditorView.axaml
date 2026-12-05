@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Details"
              xmlns:d="using:MediaFileClassifier.Ui.Details"
+             xmlns:v="using:MediaFileClassifier.Ui.Views.Details"
+             xmlns:vc="using:MediaFileClassifier.Ui.Views.Collections"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              x:Class="MediaFileClassifier.Ui.Views.Details.BulkEditorView"
              x:Name="Root"
@@ -224,6 +226,8 @@
                        IsVisible="{Binding TagError, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
         </Expander>
+        <!-- Membership applies at once and is outside the draft (E11-S02-T04). -->
+        <vc:DetailsCollectionsView DataContext="{Binding $parent[v:DetailsPanelView].((vm:DetailsPanelViewModel)DataContext).Collections}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

@@ -199,6 +199,8 @@ public static class UiModule
         services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
         services.AddSingleton<CollectionManager>();
         services.AddSingleton<CollectionMembership>();
+        services.AddSingleton<DetailsCollectionsViewModel>();
+        services.AddSingleton<Func<DetailsCollectionsViewModel>>(provider => provider.GetRequiredService<DetailsCollectionsViewModel>);
         services.AddSingleton<NavigationPanelViewModel>();
         services.AddSingleton<LibraryOpener>();
         services.AddSingleton<WelcomeViewModel>();

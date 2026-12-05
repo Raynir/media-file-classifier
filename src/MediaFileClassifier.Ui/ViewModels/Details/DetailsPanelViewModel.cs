@@ -17,6 +17,7 @@ using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
@@ -95,6 +96,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// of the file (MFC-138), or <see langword="null"/> on platforms without eject requests.</param>
     /// <param name="runComparison">Shows the re-analysis comparison for Compare AI runs (E08-S06), or
     /// <see langword="null"/> to not offer it.</param>
+    /// <param name="collections">The Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
         ISender sender,
@@ -112,8 +114,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         KeyframeStripViewModel? strip = null,
         FolderStatusChanges? folderStatus = null,
         IEjectNotifications? ejects = null,
-        IRunComparisonHost? runComparison = null)
+        IRunComparisonHost? runComparison = null,
+        DetailsCollectionsViewModel? collections = null)
     {
+        Collections = collections;
         this.runComparison = runComparison;
         this.clock = clock ?? TimeProvider.System;
         this.ejects = ejects;
@@ -193,6 +197,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Gets the metadata editor of the shown item (E07-S02).
     /// </summary>
     public MetadataEditorViewModel Editor { get; }
+
+    /// <summary>
+    /// Gets the Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> when there is none.
+    /// </summary>
+    public DetailsCollectionsViewModel? Collections { get; }
 
     /// <summary>
     /// Gets the metadata editor in bulk mode, shown instead of <see cref="Editor"/> while several items are selected (E07-S03).

@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
@@ -15,7 +16,8 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="navigation">The navigation panel.</param>
 /// <param name="source">The browser's results, whose scope tells whether a collection is open.</param>
 /// <param name="grid">The results grid.</param>
-public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid)
+/// <param name="details">The details panel's Collections section.</param>
+public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid, Func<DetailsCollectionsViewModel> details)
     : INotificationHandler<CollectionsChanged>
 {
     /// <inheritdoc />
@@ -27,6 +29,7 @@ public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navig
         Dispatcher.UIThread.Post(() =>
         {
             navigation().RequestCountsRefresh();
+            details().RequestRefresh();
             if (source.Scope is CollectionScope)
             {
                 _ = grid().RefreshNowAsync();

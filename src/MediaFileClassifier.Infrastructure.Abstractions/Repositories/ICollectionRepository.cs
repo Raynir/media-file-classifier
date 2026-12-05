@@ -37,6 +37,7 @@ public interface ICollectionRepository
     /// <summary>
     /// Adds a collection, unless a sibling (a collection with the same parent) has the same name, ignoring case.
     /// </summary>
+    /// <exception cref="KeyNotFoundException">Its parent doesn't exist.</exception>
     /// <param name="collection">The new collection.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Whether it was added; <see langword="false"/> when the name is taken.</returns>
@@ -57,7 +58,8 @@ public interface ICollectionRepository
     /// <param name="id">The collection's ID.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Whether it existed.</returns>
-    /// <exception cref="InvalidOperationException">The collection has sub-collections (nesting, E11-S04), which decide first.</exception>
+    /// <exception cref="InvalidOperationException">The collection has sub-collections: the overload with
+    /// <see cref="SubCollectionsOnDelete"/> decides what happens to them.</exception>
     Task<bool> DeleteAsync(Id<Collection> id, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -85,6 +87,79 @@ public interface ICollectionRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Their memberships.</returns>
     Task<IReadOnlyList<CollectionMembership>> GetMembershipsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the direct sub-collections of a collection, or the top-level collections (E11-S04).
+    /// </summary>
+    /// <param name="parentId">The parent, or <see langword="null"/> for the top level.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The children, in no particular order.</returns>
+    Task<IReadOnlyList<Collection>> GetChildrenAsync(Id<Collection>? parentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets every collection below a collection, at any depth (E11-S04).
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Its descendants, not the collection itself, in no particular order; empty if it has none or doesn't exist.</returns>
+    Task<IReadOnlyList<Id<Collection>>> GetDescendantIdsAsync(Id<Collection> id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the path to a collection: its top-level ancestor first, the collection itself last (E11-S04), e.g. for the
+    /// tooltip "Trips / Japan 2025 / Tokyo" or to expand its ancestors in the tree.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The path; empty if the collection doesn't exist.</returns>
+    Task<IReadOnlyList<Collection>> GetPathAsync(Id<Collection> id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts, for every collection, the items in it or in any of its descendants, each item once (E11-S04). Like
+    /// <see cref="CollectionSummary.ItemCount"/>, the counts leave out Excluded items and include missing ones.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The counts by collection; a collection with no such items isn't listed.</returns>
+    Task<IReadOnlyDictionary<Id<Collection>, int>> GetTotalItemCountsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the memberships of a collection and, optionally, of all its descendants (E11-S04), e.g. to show a parent with
+    /// its sub-collections. An item in several of them has a membership in each.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="includeSubCollections">Whether to include its descendants' memberships.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The memberships, in no particular order; empty if the collection doesn't exist.</returns>
+    Task<IReadOnlyList<CollectionMembership>> GetMembershipsAsync(Id<Collection> id, bool includeSubCollections, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves a collection under another parent, or to the top level (E11-S04). It can't move into itself or one of its
+    /// descendants, nor next to a collection with the same name, ignoring case. Its items, cover and order don't change.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="parentId">The new parent, or <see langword="null"/> for the top level.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>What happened; nothing changes unless it's <see cref="CollectionMoveOutcome.Moved"/>.</returns>
+    Task<CollectionMoveOutcome> MoveAsync(Id<Collection> id, Id<Collection>? parentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sets whether opening a collection shows its sub-collections' items too (E11-S04).
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="include">Whether to include them.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Whether the collection exists.</returns>
+    Task<bool> SetIncludeSubCollectionsAsync(Id<Collection> id, bool include, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a collection and its memberships, and moves its sub-collections up a level or deletes them with their
+    /// memberships too (E11-S04). Items and their files are never touched: they stay in the library and in their other
+    /// collections.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="subCollections">What happens to its sub-collections; it doesn't matter when it has none.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>What was deleted, moved and renamed.</returns>
+    Task<CollectionDeleteResult> DeleteAsync(Id<Collection> id, SubCollectionsOnDelete subCollections, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -92,7 +167,7 @@ public interface ICollectionRepository
 /// </summary>
 /// <param name="Id">The collection's ID.</param>
 /// <param name="Name">Its name.</param>
-/// <param name="ParentId">Its parent; always <see langword="null"/> until nesting (E11-S04).</param>
+/// <param name="ParentId">Its parent, or <see langword="null"/> for a top-level collection (E11-S04).</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="CoverItemId">The chosen cover item (E11-S03), or <see langword="null"/>.</param>
 /// <param name="ItemCount">Its items that aren't Excluded, missing ones included (D024: Excluded items stop appearing in collections).</param>
@@ -105,7 +180,13 @@ public sealed record CollectionSummary(
     DateTimeOffset CreatedAt,
     Id<MediaItem>? CoverItemId,
     int ItemCount,
-    DateTimeOffset LastUsedAt);
+    DateTimeOffset LastUsedAt)
+{
+    /// <summary>
+    /// Gets a value indicating whether opening the collection shows its sub-collections' items too (E11-S04).
+    /// </summary>
+    public bool IncludeSubCollections { get; init; } = true;
+}
 
 /// <summary>
 /// A collection and an item: a membership, existing or not.

@@ -11,10 +11,10 @@ namespace MediaFileClassifier.UseCases.Collections;
 [Flags]
 public enum CollectionChange
 {
-    /// <summary>Collections were created, renamed or deleted: the navigation panel and the menus list them anew.</summary>
+    /// <summary>Collections were created, renamed, moved or deleted: the navigation panel and the menus list them anew.</summary>
     Collections = 1,
 
-    /// <summary>Items were added to or removed from collections: counts, the details panel and collection scopes change.</summary>
+    /// <summary>Items were added to or removed from collections, or a move or include-sub-collections change altered which items a collection shows: counts, the details panel and collection scopes change.</summary>
     Memberships = 2,
 }
 

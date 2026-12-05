@@ -72,6 +72,12 @@ public sealed record SearchFilter
     public Id<Collection>? CollectionId { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="CollectionId"/> keeps the members of its sub-collections too, at any
+    /// depth (E11-S04). Off by default: only the collection's own members.
+    /// </summary>
+    public bool IncludeSubCollections { get; init; }
+
+    /// <summary>
     /// Gets user tags that an item must all have, ignoring case, or <c>null</c>.
     /// </summary>
     public IReadOnlyCollection<TagName>? UserTags { get; init; }

@@ -326,6 +326,12 @@ internal sealed partial class CollectionRepository(
                     if (found.Count > 0)
                     {
                         await members.ExecuteDeleteAsync(token).ConfigureAwait(false);
+
+                        // A pinned cover that leaves the collection goes back to the default (E11-S03).
+                        await db.Collections
+                            .Where(collection => collection.Id == collectionId && collection.CoverItemId != null && itemIds.Contains(collection.CoverItemId.Value))
+                            .ExecuteUpdateAsync(set => set.SetProperty(collection => collection.CoverItemId, (Id<MediaItem>?)null), token)
+                            .ConfigureAwait(false);
                         done.AddRange(found.Select(itemId => new MembershipKey(collectionId, itemId)));
                     }
                 }

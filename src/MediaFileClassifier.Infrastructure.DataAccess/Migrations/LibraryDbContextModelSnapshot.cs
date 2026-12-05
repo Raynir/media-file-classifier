@@ -220,6 +220,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<string>("CoverFile")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cover_file");
+
                     b.Property<string>("CoverItemId")
                         .HasColumnType("TEXT")
                         .HasColumnName("cover_item_id");

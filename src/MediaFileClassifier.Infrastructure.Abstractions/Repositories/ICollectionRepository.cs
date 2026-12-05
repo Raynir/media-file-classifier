@@ -182,6 +182,47 @@ public interface ICollectionRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>What was deleted, moved and renamed.</returns>
     Task<CollectionDeleteResult> DeleteAsync(Id<Collection> id, SubCollectionsOnDelete subCollections, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Works out what every collection shows as its cover (E11-S03): the custom image, else the pinned item while it is
+    /// still in the collection, else the first item in manual order. Excluded items never are the cover.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The covers by collection; a collection with nothing to show isn't listed.</returns>
+    Task<IReadOnlyDictionary<Id<Collection>, CollectionCover>> GetCoversAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pins an item as a collection's cover, replacing a custom image. The item must be in the collection.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="itemId">The item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="false"/> if the collection doesn't exist or doesn't hold the item.</returns>
+    Task<bool> SetCoverItemAsync(Id<Collection> id, Id<MediaItem> itemId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Makes a stored image a collection's cover, replacing a pinned item. The caller deletes the file of a cover it replaced.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="fileName">The image's file name in the library's covers folder.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Whether the collection exists.</returns>
+    Task<bool> SetCoverFileAsync(Id<Collection> id, string fileName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Goes back to the default cover (the first item) for a collection.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Whether the collection exists.</returns>
+    Task<bool> ResetCoverAsync(Id<Collection> id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets the file names of all custom covers in use, e.g. to delete the stored images nothing refers to.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The file names.</returns>
+    Task<IReadOnlySet<string>> GetCoverFilesAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>

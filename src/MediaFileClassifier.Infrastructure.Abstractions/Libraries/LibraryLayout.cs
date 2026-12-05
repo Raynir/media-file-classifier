@@ -47,6 +47,11 @@ public sealed record LibraryLayout
     /// </summary>
     public const string BackupsFolderName = "backups";
 
+    /// <summary>
+    /// Name of the folder with the custom collection covers (E11-S03, D705).
+    /// </summary>
+    public const string CoversFolderName = "covers";
+
     private LibraryLayout(string rootDirectory) => RootDirectory = rootDirectory;
 
     /// <summary>
@@ -73,6 +78,28 @@ public sealed record LibraryLayout
     /// Gets the database backup folder.
     /// </summary>
     public string BackupsDirectory => Path.Combine(RootDirectory, BackupsFolderName);
+
+    /// <summary>
+    /// Gets the folder with the custom collection covers, small copies of images chosen from outside the library.
+    /// </summary>
+    public string CoversDirectory => Path.Combine(RootDirectory, CoversFolderName);
+
+    /// <summary>
+    /// Gets the path of a custom cover by its file name, as stored in the collection.
+    /// </summary>
+    /// <param name="fileName">The file name only; a name with a folder part is refused.</param>
+    /// <returns>The full path.</returns>
+    /// <exception cref="ArgumentException">The name has a folder part.</exception>
+    public string GetCoverPath(string fileName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (Path.GetFileName(fileName) != fileName)
+        {
+            throw new ArgumentException("A cover is a file name, without a folder.", nameof(fileName));
+        }
+
+        return Path.Combine(CoversDirectory, fileName);
+    }
 
     /// <summary>
     /// Gets the layout of an existing library folder.

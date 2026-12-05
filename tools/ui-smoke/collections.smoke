@@ -20,7 +20,7 @@ shot 03-created
 start collection.new
 wait-for dialog
 dialog-type wedding
-wait 500ms
+wait-for visible ErrorText
 dialog-shot 04-name-taken
 dialog-key Escape
 wait-for no-dialog

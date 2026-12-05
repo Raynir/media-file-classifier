@@ -105,16 +105,27 @@ public sealed class CollectionManager(ISender sender, ICollectionDialogs dialogs
     /// </summary>
     /// <param name="id">The collection.</param>
     /// <param name="name">Its name.</param>
-    /// <param name="itemCount">How many items it has, for the question.</param>
     /// <returns><see langword="true"/> when it was deleted.</returns>
-    public async Task<bool> DeleteAsync(Id<Collection> id, string name, int itemCount)
+    public async Task<bool> DeleteAsync(Id<Collection> id, string name)
     {
+        // The count comes from the library, not the panel's debounced one, so the question is right after a recent add.
+        var summaries = await sender.Send(new GetCollectionsQuery());
+        var itemCount = summaries.FirstOrDefault(collection => collection.Id == id)?.ItemCount ?? 0;
         if (!await dialogs.ConfirmDeleteAsync(new DeleteCollectionViewModel(name, itemCount, localizer)))
         {
             return false;
         }
 
-        var deleted = await sender.Send(new DeleteCollectionCommand(id));
+        bool deleted;
+        try
+        {
+            deleted = await sender.Send(new DeleteCollectionCommand(id));
+        }
+        catch (InvalidOperationException)
+        {
+            // A collection with sub-collections (E11-S04) can't be deleted this way yet.
+            deleted = false;
+        }
 
         // The open collection may be the one that went; the panel then selects All media.
         await navigation().RefreshAsync();

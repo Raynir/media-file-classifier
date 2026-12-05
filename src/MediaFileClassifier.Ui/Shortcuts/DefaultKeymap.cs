@@ -70,11 +70,11 @@ public static class DefaultKeymap
         Bind(SingleReviewCommands.ToggleZoom, PhysicalKey.Z, scope: ShortcutScopes.Review),
         Bind(SingleReviewCommands.Play, PhysicalKey.Space, scope: ShortcutScopes.Review),
 
-        // Metadata editor (E07-S02): F2 anywhere, E where an item has the focus; Ctrl+S and Esc while the editor has it.
         // Collections in the navigation panel (E11-S02): F2 renames and Delete deletes the selected collection, ahead of the global F2.
         Bind(CollectionCommands.Rename, PhysicalKey.F2, scope: ShortcutScopes.Navigation),
         Bind(CollectionCommands.Delete, PhysicalKey.Delete, scope: ShortcutScopes.Navigation),
 
+        // Metadata editor (E07-S02): F2 anywhere, E where an item has the focus; Ctrl+S and Esc while the editor has it.
         Bind(MetadataEditorCommands.Edit, PhysicalKey.F2),
         Bind(MetadataEditorCommands.Edit, PhysicalKey.E, scope: ShortcutScopes.Browser),
         Bind(MetadataEditorCommands.Edit, PhysicalKey.E, scope: ShortcutScopes.Viewer),

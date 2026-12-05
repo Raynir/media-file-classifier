@@ -1,5 +1,6 @@
 using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Duplicates;
@@ -10,7 +11,6 @@ using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Models;
-using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;

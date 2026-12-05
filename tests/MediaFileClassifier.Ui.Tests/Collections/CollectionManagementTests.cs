@@ -172,7 +172,7 @@ public sealed class CollectionManagementTests : IAsyncDisposable
         var before = await Library.Items.GetByIdsAsync(ids, Token);
         dialogs.DeleteAnswer = true;
 
-        var deleted = await Manager.DeleteAsync(IdOf(wedding), "Wedding", ids.Count);
+        var deleted = await Manager.DeleteAsync(IdOf(wedding), "Wedding");
 
         Assert.True(deleted);
         Assert.Equal("No collections yet. Use + to make one.", Assert.Single(Section.Entries).Label);
@@ -191,11 +191,49 @@ public sealed class CollectionManagementTests : IAsyncDisposable
         var wedding = Section.Entries.Single();
         dialogs.DeleteAnswer = false;
 
-        var deleted = await Manager.DeleteAsync(IdOf(wedding), "Wedding", 0);
+        var deleted = await Manager.DeleteAsync(IdOf(wedding), "Wedding");
 
         Assert.False(deleted);
         Assert.Equal("Wedding", Assert.Single(Section.Entries).Label);
         Assert.Equal("It is empty. Only the collection goes.", dialogs.Deletes.Single().Explanation);
+    }
+
+    [Fact]
+    public async Task Delete_AsksWithTheCurrentCountFromTheLibrary_NotThePanelsCachedOne()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateAsync("Wedding");
+        var wedding = Section.Entries.Single();
+        await Sender.Send(new AddToCollectionCommand(IdOf(wedding), ids), Token);
+        dialogs.DeleteAnswer = false;
+
+        // The panel's count is debounced and may still say 0.
+        await Manager.DeleteAsync(IdOf(wedding), "Wedding");
+
+        Assert.StartsWith($"Its {ids.Count} items", dialogs.Deletes.Single().Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RenameAndDeleteCommands_ApplyOnlyWhileACollectionIsSelectedInTheTree_NotWhenAHeaderIs()
+    {
+        var panel = await OpenPanelAsync();
+        await CreateAsync("Wedding");
+        var commands = new Ui.Commands.CommandRegistry(
+            [new CollectionCommands(
+                Manager,
+                app.Services.GetRequiredService<Ui.Localization.Localizer>(),
+                app.Services.GetRequiredService<ILibrarySession>(),
+                () => panel)],
+            app.Services.GetRequiredService<Ui.Localization.Localizer>(),
+            new Tests.Commands.FakeCapabilityGate());
+        Assert.True(commands[CollectionCommands.Rename].IsApplicable);
+        Assert.True(commands[CollectionCommands.Delete].IsApplicable);
+
+        panel.SelectedItem = Section;
+
+        Assert.False(commands[CollectionCommands.Rename].IsApplicable);
+        Assert.False(commands[CollectionCommands.Delete].IsApplicable);
     }
 
     [Fact]
@@ -207,7 +245,7 @@ public sealed class CollectionManagementTests : IAsyncDisposable
         Assert.Same(wedding, panel.SelectedEntry);
         dialogs.DeleteAnswer = true;
 
-        await Manager.DeleteAsync(IdOf(wedding), "Wedding", 0);
+        await Manager.DeleteAsync(IdOf(wedding), "Wedding");
 
         Assert.Equal(BrowseScope.All, app.Services.GetRequiredService<LibraryItemsSource>().Scope);
         Assert.Equal("All media", panel.SelectedEntry!.Label);

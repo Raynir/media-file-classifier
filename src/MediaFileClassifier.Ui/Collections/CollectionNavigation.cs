@@ -73,7 +73,7 @@ public sealed class CollectionNavigation : INavigationContributor
         [
             new NavigationAction(localizer.Get("Collections_Open"), new RelayCommand(() => manager.Open(entry))),
             new NavigationAction(localizer.Get("Collections_Rename"), new AsyncRelayCommand(() => manager.RenameAsync(id, entry.Label)), Key.F2),
-            new NavigationAction(localizer.Get("Collections_Delete"), new AsyncRelayCommand(() => manager.DeleteAsync(id, entry.Label, entry.Count ?? 0)), Key.Delete),
+            new NavigationAction(localizer.Get("Collections_Delete"), new AsyncRelayCommand(() => manager.DeleteAsync(id, entry.Label)), Key.Delete),
         ];
         return entry;
     }

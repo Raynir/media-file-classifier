@@ -64,10 +64,10 @@ public sealed class CollectionCommands(CollectionManager manager, Localizer loca
     {
         if (Selected() is var (id, entry))
         {
-            await manager.DeleteAsync(id, entry.Label, entry.Count ?? 0);
+            await manager.DeleteAsync(id, entry.Label);
         }
     }
 
     private (Domain.Identity.Id<Domain.Collections.Collection> Id, NavigationEntry Entry)? Selected() =>
-        navigation().SelectedEntry is { Scope: CollectionScope scope } entry ? (scope.CollectionId, entry) : null;
+        navigation().SelectedItem is NavigationEntry { Scope: CollectionScope scope } entry ? (scope.CollectionId, entry) : null;
 }

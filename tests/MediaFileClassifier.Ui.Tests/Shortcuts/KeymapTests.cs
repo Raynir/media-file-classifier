@@ -108,6 +108,24 @@ public sealed class KeymapTests
     }
 
     [Fact]
+    public void Find_LetsTheKeyFallThrough_WhenTheInnerCommandDoesntApply()
+    {
+        var applies = false;
+        var localizer = TestLocalizer.EnUs();
+        var registry = new CommandRegistry(
+            [new Contributor(
+                new AppCommand("inner", CommandGroups.Help, 0, "inner", () => { }) { AppliesTo = () => applies },
+                new AppCommand("outer", CommandGroups.Help, 1, "outer", () => { }))],
+            localizer,
+            new FakeCapabilityGate());
+        var keymap = new Keymap(registry, [new("inner", ShortcutScopes.Navigation, KeyA), new("outer", ShortcutScopes.Global, KeyA)]);
+
+        Assert.Equal("outer", keymap.Find(KeyA, [ShortcutScopes.Navigation])?.Id);
+        applies = true;
+        Assert.Equal("inner", keymap.Find(KeyA, [ShortcutScopes.Navigation])?.Id);
+    }
+
+    [Fact]
     public void Find_SkipsHiddenCommands()
     {
         var localizer = TestLocalizer.EnUs();

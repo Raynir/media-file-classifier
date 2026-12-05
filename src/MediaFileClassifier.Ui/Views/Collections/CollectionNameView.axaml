@@ -13,7 +13,7 @@
                Text="{Binding Name, Mode=TwoWay}"
                MaxLength="200"
                AutomationProperties.Name="{l:Loc CollectionName_Label}" />
-      <TextBlock Text="{Binding Error}"
+      <TextBlock x:Name="ErrorText" Text="{Binding Error}"
                  IsVisible="{Binding HasError}"
                  Foreground="{DynamicResource Brush.Status.Error.Foreground}"
                  TextWrapping="Wrap" />

@@ -1,0 +1,45 @@
+# Collection view and ordering (MFC-153): the header, the scoped search, the manual order. Steps are in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collection-view.smoke --out artifacts/ui-smoke
+
+window 1400x1000
+command view.theme-light
+library sample
+
+start collection.new
+wait-for dialog
+dialog-type Wedding
+dialog-click Create
+wait-for no-dialog
+
+# Put every item in it, then open it: the header and the manual order in the sort box.
+nav all
+wait-for items 8
+command edit.select-all
+drop-on Wedding
+nav Wedding
+wait-for items 8
+wait-for visible CollectionHeader
+shot 01-header
+
+# A search inside the collection: the scope chip and the placeholder.
+focus SearchBox
+type jpeg
+key Enter
+wait 1500ms
+shot 02-scoped-search
+key Ctrl+A
+key Delete
+key Enter
+wait 1500ms
+wait-for items 8
+
+# Move items: one to the start, then a drop before the third item, then undo.
+select gif-animated.gif
+command item.move-to-start
+shot 03-moved-to-start
+command collection.undo-last
+select jpeg-exif.jpg
+drop-reorder 0
+shot 04-dropped-at-start
+drop-reorder 8
+shot 05-dropped-at-end

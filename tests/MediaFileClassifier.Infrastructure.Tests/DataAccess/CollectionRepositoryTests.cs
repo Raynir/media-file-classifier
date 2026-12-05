@@ -106,9 +106,81 @@ public sealed class CollectionRepositoryTests : IAsyncLifetime
             Now,
             Token);
 
-        Assert.Equal([(third, 1L), (second, 2L)], added.Select(membership => (membership.ItemId, membership.Position)));
+        Assert.Equal([(third, ManualOrder.Step), (second, 2 * ManualOrder.Step)], added.Select(membership => (membership.ItemId, membership.Position)));
         var stored = await Collections.GetMembershipsAsync([first, second, third], Token);
         Assert.Equal([first, third, second], stored.OrderBy(membership => membership.Position).Select(membership => membership.ItemId));
+    }
+
+    [Fact]
+    public async Task MoveInOrder_PlacesTheBlockBeforeTheTarget_WritesOnlyTheMovedItems_AndUndoRestoresTheOrder()
+    {
+        var collection = await AddCollectionAsync("Wedding");
+        List<Id<MediaItem>> ids = [];
+        for (var n = 1; n <= 5; n++)
+        {
+            ids.Add(await AddItemAsync(n));
+        }
+
+        await Collections.AddMembershipsAsync([.. ids.Select(id => Key(collection, id))], Now, Token);
+        var before = (await Collections.GetMembershipsAsync(ids, Token)).ToDictionary(membership => membership.ItemId, membership => membership.Position);
+        var changes = 0;
+        Collections.Changed += (_, _) => changes++;
+
+        var previous = await Collections.MoveInOrderAsync(collection, [ids[3], ids[1]], ids[4], Token);
+
+        Assert.Equal(ids, previous);
+        var after = (await Collections.GetMembershipsAsync(ids, Token)).ToDictionary(membership => membership.ItemId, membership => membership.Position);
+        Assert.Equal([ids[0], ids[2], ids[1], ids[3], ids[4]], after.OrderBy(pair => pair.Value).Select(pair => pair.Key));
+
+        // Only the two moved items were written: the others keep their positions.
+        Assert.All(new[] { ids[0], ids[2], ids[4] }, id => Assert.Equal(before[id], after[id]));
+        Assert.Equal(1, changes);
+
+        Assert.True(await Collections.SetOrderAsync(collection, previous!, Token));
+        var restored = (await Collections.GetMembershipsAsync(ids, Token)).OrderBy(membership => membership.Position).Select(membership => membership.ItemId);
+        Assert.Equal(ids, restored);
+    }
+
+    [Fact]
+    public async Task MoveInOrder_ToWhereTheyAre_ChangesNothingAndRaisesNoChange()
+    {
+        var collection = await AddCollectionAsync("Wedding");
+        var (first, second) = (await AddItemAsync(1), await AddItemAsync(2));
+        await Collections.AddMembershipsAsync([Key(collection, first), Key(collection, second)], Now, Token);
+        var changed = 0;
+        Collections.Changed += (_, _) => changed++;
+
+        Assert.Null(await Collections.MoveInOrderAsync(collection, [second], before: null, Token));
+        Assert.Null(await Collections.MoveInOrderAsync(Id<Collection>.New(), [first], second, Token));
+
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public async Task MoveInOrder_RepeatedBlockDropsInALargeCollection_KeepTheOrder_AcrossRenumbering()
+    {
+        var collection = await AddCollectionAsync("Big");
+        List<Id<MediaItem>> ids = [];
+        for (var n = 1; n <= 300; n++)
+        {
+            ids.Add(await AddItemAsync(n));
+        }
+
+        await Collections.AddMembershipsAsync([.. ids.Select(id => Key(collection, id))], Now, Token);
+
+        // Dropping the last ten in the middle again and again squeezes the gap until the collection is numbered afresh.
+        var expected = new List<Id<MediaItem>>(ids);
+        for (var round = 0; round < 12; round++)
+        {
+            var block = expected.TakeLast(10).ToList();
+            var target = expected[150];
+            Assert.NotNull(await Collections.MoveInOrderAsync(collection, block, target, Token));
+            expected.RemoveRange(expected.Count - 10, 10);
+            expected.InsertRange(expected.IndexOf(target), block);
+        }
+
+        var stored = (await Collections.GetMembershipsAsync(ids, Token)).OrderBy(membership => membership.Position).Select(membership => membership.ItemId);
+        Assert.Equal(expected, stored);
     }
 
     [Fact]

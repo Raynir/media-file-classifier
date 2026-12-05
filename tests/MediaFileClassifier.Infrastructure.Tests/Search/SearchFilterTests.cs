@@ -86,6 +86,19 @@ public sealed class SearchFilterTests(SearchFilterTests.Library library) : IClas
         }
     }
 
+    [Theory]
+    [InlineData(false, new[] { 1, 2 })]
+    [InlineData(true, new[] { 1, 2, 3 })]
+    public async Task ManualOrder_FollowsTheCollectionsPositions_AndSubCollectionItemsComeLast(bool includeSubCollections, int[] expected)
+    {
+        // Italy holds the photo at 10 and the video at 20 (the video was added first); Rome's GIF has no place in Italy.
+        var filter = new SearchFilter { CollectionId = library.ItalyId, IncludeSubCollections = includeSubCollections };
+
+        var results = await library.Bed.SearchAsync(new SearchQuery { Filter = filter, Sort = SortMode.Manual });
+
+        Assert.Equal(expected, results.Hits.Select(hit => library.Numbers[hit.ItemId]));
+    }
+
     /// <summary>
     /// One library for every case: three items that differ in every filtered property, all titled "sample" and with a
     /// vector, and a fourth that is Excluded and so never matches.
@@ -101,6 +114,8 @@ public sealed class SearchFilterTests(SearchFilterTests.Library library) : IClas
         internal Dictionary<Id<MediaItem>, int> Numbers { get; } = [];
 
         private static Id<Collection> CollectionId { get; } = Id<Collection>.New();
+
+        internal Id<Collection> ItalyId => ChildId;
 
         private static Id<Collection> ChildId { get; } = Id<Collection>.New();
 
@@ -215,7 +230,8 @@ public sealed class SearchFilterTests(SearchFilterTests.Library library) : IClas
                 INSERT INTO "collection" ("id", "name", "parent_id", "created_at") VALUES ($collection, 'Trips', NULL, 0);
                 INSERT INTO "collection" ("id", "name", "parent_id", "created_at") VALUES ($child, 'Italy', $collection, 0), ($grandchild, 'Rome', $child, 0);
                 INSERT INTO "collection_membership" ("collection_id", "item_id", "added_at") VALUES ($collection, $photo, 0), ($collection, $excluded, 0);
-                INSERT INTO "collection_membership" ("collection_id", "item_id", "added_at") VALUES ($child, $video, 0), ($child, $photo, 0), ($grandchild, $gif, 0);
+                INSERT INTO "collection_membership" ("collection_id", "item_id", "added_at", "position") VALUES ($child, $video, 0, 20), ($child, $photo, 0, 10);
+                INSERT INTO "collection_membership" ("collection_id", "item_id", "added_at") VALUES ($grandchild, $gif, 0);
                 """;
             command.Parameters.AddWithValue("$collection", CollectionId.ToString());
             command.Parameters.AddWithValue("$child", ChildId.ToString());

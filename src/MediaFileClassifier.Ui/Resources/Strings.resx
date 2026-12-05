@@ -4826,4 +4826,34 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionHeader_Empty" xml:space="preserve">
     <value>This collection is empty. Drag items here, or use Add to collection.</value>
   </data>
+  <data name="Sort_Manual" xml:space="preserve">
+    <value>Manual order</value>
+  </data>
+  <data name="Sort_ManualPaused" xml:space="preserve">
+    <value>Manual order is paused while you search</value>
+  </data>
+  <data name="Collections_ClearToReorder" xml:space="preserve">
+    <value>Clear the search and filters to reorder.</value>
+  </data>
+  <data name="Collections_Moved" xml:space="preserve">
+    <value>Moved {0} items</value>
+  </data>
+  <data name="Collections_MovedOne" xml:space="preserve">
+    <value>Moved 1 item</value>
+  </data>
+  <data name="Collections_MovedTo" xml:space="preserve">
+    <value>Moved to position {0} of {1}</value>
+  </data>
+  <data name="Command_MoveToStart" xml:space="preserve">
+    <value>Move to start</value>
+  </data>
+  <data name="Command_MoveToEnd" xml:space="preserve">
+    <value>Move to end</value>
+  </data>
+  <data name="Command_MoveEarlier" xml:space="preserve">
+    <value>Move one place earlier</value>
+  </data>
+  <data name="Command_MoveLater" xml:space="preserve">
+    <value>Move one place later</value>
+  </data>
 </root>

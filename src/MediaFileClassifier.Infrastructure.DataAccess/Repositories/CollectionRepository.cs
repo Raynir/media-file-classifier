@@ -191,7 +191,7 @@ internal sealed partial class CollectionRepository(
                     .Where(membership => collectionIds.Contains(membership.CollectionId))
                     .GroupBy(membership => membership.CollectionId)
                     .Select(members => new { CollectionId = members.Key, Last = members.Max(membership => membership.Position) })
-                    .ToDictionaryAsync(row => row.CollectionId, row => row.Last + 1, token)
+                    .ToDictionaryAsync(row => row.CollectionId, row => row.Last + ManualOrder.Step, token)
                     .ConfigureAwait(false);
 
                 List<CollectionMembership> rows = [];
@@ -203,7 +203,7 @@ internal sealed partial class CollectionRepository(
                     }
 
                     var position = next.GetValueOrDefault(key.CollectionId);
-                    next[key.CollectionId] = position + 1;
+                    next[key.CollectionId] = position + ManualOrder.Step;
                     rows.Add(new CollectionMembership(key.CollectionId, key.ItemId, now, position));
                 }
 
@@ -222,6 +222,85 @@ internal sealed partial class CollectionRepository(
         }
 
         return added;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Id<MediaItem>>?> MoveInOrderAsync(
+        Id<Collection> id,
+        IReadOnlyList<Id<MediaItem>> moved,
+        Id<MediaItem>? before,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(moved);
+        if (moved.Count == 0)
+        {
+            return null;
+        }
+
+        var previous = await writer.ExecuteAsync<IReadOnlyList<Id<MediaItem>>?>(
+            async (db, token) =>
+            {
+                var ordered = await ReadOrderAsync(db, id, token).ConfigureAwait(false);
+                if (ManualOrder.Move(ordered, moved, before) is not { } writes)
+                {
+                    return null;
+                }
+
+                await WritePositionsAsync(db, id, writes, token).ConfigureAwait(false);
+                return [.. ordered.Select(entry => entry.Key)];
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (previous is not null)
+        {
+            RaiseChanged();
+        }
+
+        return previous;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SetOrderAsync(Id<Collection> id, IReadOnlyList<Id<MediaItem>> order, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+
+        var changed = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var ordered = await ReadOrderAsync(db, id, token).ConfigureAwait(false);
+                var members = ordered.Select(entry => entry.Key).ToHashSet();
+                var listed = order.Where(members.Contains).Distinct().ToList();
+                var listedSet = listed.ToHashSet();
+                var writes = ManualOrder.Renumber([.. listed.Concat(ordered.Select(entry => entry.Key).Where(item => !listedSet.Contains(item)))], ordered);
+                await WritePositionsAsync(db, id, writes, token).ConfigureAwait(false);
+                return writes.Count > 0;
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (changed)
+        {
+            RaiseChanged();
+        }
+
+        return changed;
+    }
+
+    // The collection's own members in manual order; equal positions, which appending never makes, break by item.
+    private static async Task<List<KeyValuePair<Id<MediaItem>, long>>> ReadOrderAsync(LibraryDbContext db, Id<Collection> id, CancellationToken token) =>
+        [.. (await db.CollectionMemberships
+                .Where(membership => membership.CollectionId == id)
+                .OrderBy(membership => membership.Position).ThenBy(membership => membership.ItemId)
+                .Select(membership => new { membership.ItemId, membership.Position })
+                .ToListAsync(token).ConfigureAwait(false))
+            .Select(row => new KeyValuePair<Id<MediaItem>, long>(row.ItemId, row.Position))];
+
+    private static async Task WritePositionsAsync(LibraryDbContext db, Id<Collection> id, IReadOnlyList<KeyValuePair<Id<MediaItem>, long>> writes, CancellationToken token)
+    {
+        foreach (var (itemId, position) in writes)
+        {
+            await db.CollectionMemberships
+                .Where(membership => membership.CollectionId == id && membership.ItemId == itemId)
+                .ExecuteUpdateAsync(set => set.SetProperty(membership => membership.Position, position), token)
+                .ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />

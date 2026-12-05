@@ -49,6 +49,71 @@ public partial class ThumbnailGridView : UserControl
         Scroller.LostFocus += (_, _) => viewModel?.IsFocusVisible = false;
         Scroller.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
         ListHeader.SortRequested += (_, column) => viewModel?.SortByColumn(column);
+
+        // Items dragged inside an open collection in its manual order are dropped between the others (D702).
+        DragDrop.SetAllowDrop(Scroller, true);
+        Scroller.AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        Scroller.AddHandler(DragDrop.DragLeaveEvent, (_, _) => InsertionLine.IsVisible = false);
+        Scroller.AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    private static bool IsItemDrag(DragEventArgs e) => ItemDragPayload.Current is not null && e.DataTransfer.Contains(ItemDragPayload.Format);
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (viewModel is not { Ordering.CanReorder: true } || !IsItemDrag(e))
+        {
+            e.DragEffects = DragDropEffects.None;
+            InsertionLine.IsVisible = false;
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Move;
+        e.Handled = true;
+        AutoScroll(e.GetPosition(Scroller).Y);
+        ShowInsertionLine(InsertionIndexAt(e));
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        InsertionLine.IsVisible = false;
+        if (viewModel is not { Ordering.CanReorder: true } || !IsItemDrag(e))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await viewModel.DropReorderAsync(InsertionIndexAt(e));
+    }
+
+    private int InsertionIndexAt(DragEventArgs e)
+    {
+        var point = e.GetPosition(RowsControl);
+        return viewModel!.InsertionIndexAt(point.X, point.Y);
+    }
+
+    // Draws the line in the gap, in the host's coordinates so that scrolling and the grid's margin count.
+    private void ShowInsertionLine(int index)
+    {
+        var (x, y, length, horizontal) = viewModel!.InsertionLineAt(index);
+        var origin = RowsControl.TranslatePoint(new Point(x, y), GridHost) ?? default;
+        InsertionLine.Width = horizontal ? Math.Max(0, Scroller.Viewport.Width) : 2;
+        InsertionLine.Height = horizontal ? 2 : length;
+        InsertionLine.Margin = new Thickness(Math.Max(0, origin.X - (horizontal ? 0 : 1)), origin.Y, 0, 0);
+        InsertionLine.IsVisible = true;
+    }
+
+    // Scrolls while the pointer is near the top or bottom edge of the results, faster the nearer it is.
+    private void AutoScroll(double y)
+    {
+        const double edge = 48;
+        const double maxStep = 24;
+        var height = Scroller.Viewport.Height;
+        var step = y < edge ? -((edge - y) / edge * maxStep) : y > height - edge ? (y - (height - edge)) / edge * maxStep : 0;
+        if (step != 0)
+        {
+            Scroller.Offset = new Vector(Scroller.Offset.X, Math.Clamp(Scroller.Offset.Y + step, 0, Math.Max(0, Scroller.Extent.Height - height)));
+        }
     }
 
     /// <inheritdoc />
@@ -272,7 +337,7 @@ public partial class ThumbnailGridView : UserControl
         ItemDragPayload.Current = payload;
         try
         {
-            await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Copy);
+            await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Copy | DragDropEffects.Move);
         }
         finally
         {

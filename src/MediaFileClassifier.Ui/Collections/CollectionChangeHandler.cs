@@ -6,6 +6,7 @@ using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Collections;
+using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.Collections;
@@ -20,7 +21,8 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="details">The details panel's Collections section.</param>
 /// <param name="filters">The filter bar, whose list of collections changes.</param>
 /// <param name="header">The header of the open collection, whose name and counts change.</param>
-public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid, Func<DetailsCollectionsViewModel> details, Func<FilterBarViewModel> filters, Func<CollectionHeaderViewModel> header)
+/// <param name="results">The browser's results, which list the open collection's items again.</param>
+public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid, Func<DetailsCollectionsViewModel> details, Func<FilterBarViewModel> filters, Func<CollectionHeaderViewModel> header, SearchResultSource results)
     : INotificationHandler<CollectionsChanged>
 {
     /// <inheritdoc />
@@ -37,6 +39,8 @@ public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navig
             header().RequestRefresh();
             if (source.Scope is CollectionScope)
             {
+                // A new search, so the listed order and ids are read afresh (a reorder changes only those).
+                results.Refresh();
                 _ = grid().RefreshNowAsync();
             }
         });

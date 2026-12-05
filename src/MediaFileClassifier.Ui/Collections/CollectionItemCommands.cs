@@ -11,26 +11,40 @@ namespace MediaFileClassifier.Ui.Collections;
 
 /// <summary>
 /// The commands that put items in collections and take them out (E11-S02-T03): Add to collection, whose submenu lists
-/// the recent collections (D695), Remove from collection while one is open (D698), and the Undo of the toast. None has a
-/// default shortcut; all can be rebound in E16-S04.
+/// the recent collections (D695), Remove from collection while one is open (D698), the Undo of the toast, and the manual
+/// order's Move to start, Move to end and Alt+arrow moves (E11-S03, D703). All can be rebound in E16-S04.
 /// </summary>
 /// <param name="membership">Changes the memberships.</param>
 /// <param name="selection">The media browser's selection.</param>
 /// <param name="session">Holds the open library.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="logger">Logs a submenu that failed to load.</param>
+/// <param name="ordering">Reorders the open collection, or <see langword="null"/> to offer no moves.</param>
 public sealed partial class CollectionItemCommands(
     CollectionMembership membership,
     SelectionModel selection,
     ILibrarySession session,
     Localizer localizer,
-    ILogger<CollectionItemCommands>? logger = null) : ICommandContributor
+    ILogger<CollectionItemCommands>? logger = null,
+    CollectionOrdering? ordering = null) : ICommandContributor
 {
     /// <summary>The ID of Add to collection.</summary>
     public const string AddTo = "item.add-to-collection";
 
     /// <summary>The ID of Remove from collection.</summary>
     public const string RemoveFrom = "item.remove-from-collection";
+
+    /// <summary>The ID of Move to start.</summary>
+    public const string MoveToStart = "item.move-to-start";
+
+    /// <summary>The ID of Move to end.</summary>
+    public const string MoveToEnd = "item.move-to-end";
+
+    /// <summary>The ID of the move one place earlier, Alt+Left or Alt+Up.</summary>
+    public const string MoveEarlier = "item.move-earlier";
+
+    /// <summary>The ID of the move one place later, Alt+Right or Alt+Down.</summary>
+    public const string MoveLater = "item.move-later";
 
     private readonly ILogger logger = logger ?? NullLogger<CollectionItemCommands>.Instance;
 
@@ -56,6 +70,30 @@ public sealed partial class CollectionItemCommands(
             InContextMenu = false,
             AppliesTo = () => membership.CanUndo,
         });
+
+        if (ordering is not null)
+        {
+            // The manual order (D703): shown in the menus only while the collection is in that order with nothing narrowing it.
+            registry.Add(new AppCommand(MoveToStart, CommandGroups.Item, 420, "Command_MoveToStart", ordering.MoveToStartAsync)
+            {
+                AppliesTo = () => selection.Count > 0 && ordering.CanReorder,
+            });
+            registry.Add(new AppCommand(MoveToEnd, CommandGroups.Item, 421, "Command_MoveToEnd", ordering.MoveToEndAsync)
+            {
+                AppliesTo = () => selection.Count > 0 && ordering.CanReorder,
+            });
+            registry.Add(new AppCommand(MoveEarlier, CommandGroups.ShortcutOnly, 24, "Command_MoveEarlier", () => ordering.NudgeAsync(-1))
+            {
+                InContextMenu = false,
+                AppliesTo = () => selection.Count > 0 && ordering.CanReorder,
+            });
+            registry.Add(new AppCommand(MoveLater, CommandGroups.ShortcutOnly, 25, "Command_MoveLater", () => ordering.NudgeAsync(1))
+            {
+                InContextMenu = false,
+                AppliesTo = () => selection.Count > 0 && ordering.CanReorder,
+            });
+        }
+
         session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(add.Refresh);
     }
 

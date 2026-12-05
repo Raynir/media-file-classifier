@@ -389,6 +389,13 @@
         <searchViews:FilterBarView DataContext="{Binding Filters}" />
       </Border>
     </DockPanel>
+    <!-- Why the items can't be dragged while the manual order is chosen but a filter narrows the list (D702). -->
+    <Border DockPanel.Dock="Top"
+            x:Name="ReorderHintBar"
+            IsVisible="{Binding ReorderHint, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Padding="{DynamicResource Padding.Compact}">
+      <TextBlock Classes="Secondary" Text="{Binding ReorderHint}" />
+    </Border>
     <!-- Search notice (E09-S01-T05): result count, hints and the less relevant option. -->
     <Border DockPanel.Dock="Top"
             IsVisible="{Binding Notice.IsVisible}"
@@ -416,7 +423,7 @@
             BorderBrush="{DynamicResource Brush.Border.Divider}">
       <views:ListHeaderView x:Name="ListHeader" DataContext="{Binding ListColumns}" HorizontalAlignment="Left" />
     </Border>
-    <Panel>
+    <Panel x:Name="GridHost">
       <ScrollViewer x:Name="Scroller"
                     HorizontalScrollBarVisibility="Disabled"
                     Focusable="True"
@@ -438,6 +445,13 @@
         </views:ThumbnailRowsControl>
       </ScrollViewer>
 
+      <!-- The insertion line of a drag in the manual order (D702): 2 px, in the selection border colour. -->
+      <Border x:Name="InsertionLine"
+              IsVisible="False"
+              IsHitTestVisible="False"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top"
+              Background="{DynamicResource Brush.Border.Selected}" />
       <TextBlock Classes="Secondary"
                  IsVisible="{Binding ShowsEmptyCollection}"
                  Text="{l:Loc CollectionHeader_Empty}"

@@ -81,6 +81,28 @@ public interface ICollectionRepository
     Task<IReadOnlyList<MembershipKey>> RemoveMembershipsAsync(IReadOnlyList<MembershipKey> memberships, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Moves items within a collection's manual order (E11-S03-T02): to just before another item, or to the end. The moved
+    /// items keep their order among themselves. Only the moved items are written unless there is no room between their new
+    /// neighbours, which numbers the whole collection afresh.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="moved">The items to move; those not in the collection are ignored.</param>
+    /// <param name="before">The item they go in front of, or <see langword="null"/> for the end.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The collection's order before the move, to undo it with <see cref="SetOrderAsync"/>, or
+    /// <see langword="null"/> when nothing moved.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>?> MoveInOrderAsync(Id<Collection> id, IReadOnlyList<Id<MediaItem>> moved, Id<MediaItem>? before, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts a collection's items in an order, e.g. to undo a move. Items not listed follow the listed ones in their order.
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <param name="order">The items in the wanted order.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="true"/> if the order changed.</returns>
+    Task<bool> SetOrderAsync(Id<Collection> id, IReadOnlyList<Id<MediaItem>> order, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets the collection memberships of items, e.g. for the details panel or a duplicate merge.
     /// </summary>
     /// <param name="itemIds">The items.</param>

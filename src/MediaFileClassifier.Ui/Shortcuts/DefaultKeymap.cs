@@ -52,6 +52,11 @@ public static class DefaultKeymap
         Bind(FavoriteCommands.Favorite, PhysicalKey.D, KeyModifiers.Control, ShortcutScopes.Browser),
         Bind(FavoriteCommands.Favorite, PhysicalKey.D, KeyModifiers.Control, ShortcutScopes.Viewer),
         Bind(RemoveItemsCommands.Remove, PhysicalKey.Delete, scope: ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveEarlier, PhysicalKey.ArrowLeft, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveEarlier, PhysicalKey.ArrowUp, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveLater, PhysicalKey.ArrowRight, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveLater, PhysicalKey.ArrowDown, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionMembership.UndoCommandId, PhysicalKey.Z, KeyModifiers.Control, ShortcutScopes.Browser),
         Bind(FindSimilarCommands.FindSimilar, PhysicalKey.F, KeyModifiers.Control | KeyModifiers.Shift, ShortcutScopes.Browser),
 
         // Single review (E08-S02-T02, D049): physical keys, live only while Single review has the focus. Plain keys never

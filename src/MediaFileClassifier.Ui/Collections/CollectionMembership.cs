@@ -11,6 +11,7 @@ using MediaFileClassifier.UseCases.Collections.AddToCollection;
 using MediaFileClassifier.UseCases.Collections.GetCollections;
 using MediaFileClassifier.UseCases.Collections.GetItemCollections;
 using MediaFileClassifier.UseCases.Collections.RemoveFromCollection;
+using MediaFileClassifier.UseCases.Collections.ReorderCollectionItems;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -142,6 +143,36 @@ public sealed class CollectionMembership(
         {
             await RemoveAsync(open.Id, open.Name, await SelectedIdsAsync());
         }
+    }
+
+    /// <summary>
+    /// Moves items within a collection's manual order and tells the user, with Undo (D702).
+    /// </summary>
+    /// <param name="collectionId">The collection.</param>
+    /// <param name="itemIds">The items to move.</param>
+    /// <param name="before">The item they go in front of, or <see langword="null"/> for the end.</param>
+    /// <param name="landed">Where the first of them ended up and how many items there are, for the message that is also
+    /// announced, or <see langword="null"/> to say how many items moved.</param>
+    /// <returns>A task that completes when the items are moved.</returns>
+    public async Task ReorderAsync(Id<Collection> collectionId, IReadOnlyList<Id<MediaItem>> itemIds, Id<MediaItem>? before, (int Position, int Total)? landed = null)
+    {
+        if (itemIds.Count == 0)
+        {
+            return;
+        }
+
+        var previous = await sender.Send(new ReorderCollectionItemsCommand(collectionId, itemIds, before));
+        if (previous is null)
+        {
+            return;
+        }
+
+        var text = landed is { } place
+            ? localizer.Format("Collections_MovedTo", Format.Number(place.Position), Format.Number(place.Total))
+            : itemIds.Count == 1
+                ? localizer["Collections_MovedOne"]
+                : localizer.Format("Collections_Moved", Format.Number(itemIds.Count));
+        Tell(text, async () => await sender.Send(new RestoreCollectionOrderCommand(collectionId, previous)));
     }
 
     /// <summary>

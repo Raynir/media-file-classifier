@@ -3,6 +3,7 @@ using System.Diagnostics;
 using ActivityEvent = MediaFileClassifier.Domain.Activity.ActivityEvent;
 using System.Globalization;
 using System.Text.Json;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -192,7 +193,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             case "dialog-click":
                 var button = (Dialog() ?? throw new SmokeStepException("no dialog is open")).GetVisualDescendants()
                     .OfType<Button>()
-                    .FirstOrDefault(candidate => candidate.IsEffectivelyVisible && (candidate.Name == step.Argument || candidate.Content as string == step.Argument))
+                    .FirstOrDefault(candidate => candidate.IsEffectivelyVisible && (candidate.Name == step.Argument || candidate.Content as string == step.Argument
+                        || AutomationProperties.GetName(candidate)?.StartsWith(step.Argument + ", ", StringComparison.Ordinal) == true))
                     ?? throw new SmokeStepException($"the dialog has no visible button '{step.Argument}'");
                 if (button.Command is { } buttonCommand)
                 {
@@ -337,6 +339,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SetFolderModeAsync(Enum.Parse<MonitoringMode>(step.Argument));
             case "nav":
                 return SelectNavigationEntry(step.Argument);
+            case "drop-on":
+                return await DropOnEntryAsync(step.Argument);
             case "allow-error":
                 log.AllowErrors(step.Argument);
                 return null;
@@ -579,12 +583,31 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{events.Length} events";
     }
 
+    // Runs the drop of the selected items on a navigation entry, as the end of a drag from the grid does (E11-S02-T03):
+    // a real drag can't be scripted. It checks the entry's drop hint and the toast the drop leaves.
+    private async Task<string> DropOnEntryAsync(string label)
+    {
+        var navigation = services.GetRequiredService<NavigationPanelViewModel>();
+        var entry = navigation.Sections.SelectMany(section => section.Entries).FirstOrDefault(candidate => candidate.Label == label)
+            ?? throw new SmokeStepException($"no navigation entry is called '{label}'");
+        var selection = services.GetRequiredService<SelectionModel>();
+        var payload = new ItemDragPayload(selection.Snapshot(), selection.Count);
+        if (payload.Count == 0 || entry.DropItems is null || entry.DropHint is null)
+        {
+            throw new SmokeStepException($"'{label}' takes no drop of {payload.Count} items");
+        }
+
+        var hint = entry.DropHint(payload);
+        await entry.DropItems(payload);
+        return hint;
+    }
+
     // Picks a navigation entry by its key, as a click does (E12-S05-T03).
     private string SelectNavigationEntry(string key)
     {
         var navigation = services.GetRequiredService<NavigationPanelViewModel>();
-        var entry = navigation.Sections.SelectMany(section => section.Entries).Select(candidate => candidate.Find(found => found.Key == key)).FirstOrDefault(found => found is not null)
-            ?? throw new SmokeStepException($"no navigation entry has the key '{key}'");
+        var entry = navigation.Sections.SelectMany(section => section.Entries).Select(candidate => candidate.Find(found => found.Key == key || found.Label == key)).FirstOrDefault(found => found is not null)
+            ?? throw new SmokeStepException($"no navigation entry has the key or label '{key}'");
         navigation.Select(entry);
         return entry.Label;
     }

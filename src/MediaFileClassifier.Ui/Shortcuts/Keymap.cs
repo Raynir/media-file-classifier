@@ -61,14 +61,17 @@ public sealed partial class Keymap
     /// <param name="chord">The keys pressed.</param>
     /// <param name="scopes">The scopes around the focused element, innermost first. <see cref="ShortcutScopes.Global"/>
     /// is tried after them.</param>
-    /// <returns>The visible command bound to the keys in the innermost matching scope, or <c>null</c>.</returns>
+    /// <returns>The visible command bound to the keys in the innermost matching scope where it applies, or <c>null</c>.</returns>
     public AppCommand? Find(KeyChord chord, IEnumerable<string> scopes)
     {
         foreach (var scope in scopes.Append(ShortcutScopes.Global))
         {
             var binding = Bindings.FirstOrDefault(candidate => candidate.Scope == scope && candidate.Chord == chord);
-            if (binding is not null && commands[binding.CommandId] is { IsVisible: true } command)
+            if (binding is not null && commands[binding.CommandId] is { IsVisible: true } command
+                && (scope == ShortcutScopes.Global || command.IsApplicable))
             {
+                // A command that doesn't apply here lets the key fall through to the outer scopes, e.g. F2 in the
+                // navigation panel on All media still edits metadata.
                 return command;
             }
         }

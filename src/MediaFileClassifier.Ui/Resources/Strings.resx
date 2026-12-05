@@ -1345,6 +1345,92 @@
   <data name="Navigation_Folders" xml:space="preserve">
     <value>Folders</value>
   </data>
+  <data name="Navigation_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Collections_New" xml:space="preserve">
+    <value>New collection</value>
+    <comment>Tooltip of the + button in the Collections section header.</comment>
+  </data>
+  <data name="Collections_NewEllipsis" xml:space="preserve">
+    <value>New collection…</value>
+  </data>
+  <data name="Collections_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Collections_Rename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="Collections_Delete" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="Collections_Empty" xml:space="preserve">
+    <value>No collections yet. Use + to make one.</value>
+  </data>
+  <data name="CollectionName_TitleNew" xml:space="preserve">
+    <value>New collection</value>
+  </data>
+  <data name="CollectionName_TitleRename" xml:space="preserve">
+    <value>Rename collection</value>
+  </data>
+  <data name="CollectionName_Label" xml:space="preserve">
+    <value>Collection name</value>
+  </data>
+  <data name="CollectionName_Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="CollectionName_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="CollectionName_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CollectionName_Blank" xml:space="preserve">
+    <value>Name can't be empty.</value>
+  </data>
+  <data name="CollectionName_TooLong" xml:space="preserve">
+    <value>Names can be up to 100 characters.</value>
+  </data>
+  <data name="CollectionName_Taken" xml:space="preserve">
+    <value>A collection named "{0}" already exists here.</value>
+    <comment>{0} is the name typed.</comment>
+  </data>
+  <data name="CollectionName_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the collection. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="CollectionName_NoLibrary" xml:space="preserve">
+    <value>No library is open.</value>
+  </data>
+  <data name="CollectionName_Gone" xml:space="preserve">
+    <value>That collection no longer exists.</value>
+  </data>
+  <data name="CollectionDelete_Title" xml:space="preserve">
+    <value>Delete collection</value>
+  </data>
+  <data name="CollectionDelete_Question" xml:space="preserve">
+    <value>Delete "{0}"?</value>
+    <comment>{0} is the collection name.</comment>
+  </data>
+  <data name="CollectionDelete_Explanation" xml:space="preserve">
+    <value>Its {0} items stay in your library and their files aren't touched. Only the collection goes.</value>
+    <comment>{0} is the number of items, more than one.</comment>
+  </data>
+  <data name="CollectionDelete_ExplanationOne" xml:space="preserve">
+    <value>Its item stays in your library and its file isn't touched. Only the collection goes.</value>
+  </data>
+  <data name="CollectionDelete_ExplanationEmpty" xml:space="preserve">
+    <value>It is empty. Only the collection goes.</value>
+  </data>
+  <data name="CollectionDelete_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="CollectionDelete_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Shortcuts_Scope_Navigation" xml:space="preserve">
+    <value>Navigation panel</value>
+  </data>
   <data name="StatusBar_Items_One" xml:space="preserve">
     <value>{0} item</value>
     <comment>Status bar result count when there is one result. {0} is the number.</comment>
@@ -2181,6 +2267,12 @@
   </data>
   <data name="Filter_Folder_Offline" xml:space="preserve">
     <value>Offline</value>
+  </data>
+  <data name="Filter_Collection" xml:space="preserve">
+    <value>Collection</value>
+  </data>
+  <data name="Filter_Collection_Search" xml:space="preserve">
+    <value>Search collections…</value>
   </data>
   <data name="Filter_Tags" xml:space="preserve">
     <value>Tags</value>
@@ -4622,5 +4714,89 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Review_ViewSingle" xml:space="preserve">
     <value>Single</value>
+  </data>
+  <data name="Command_AddToCollection" xml:space="preserve">
+    <value>Add to collection</value>
+  </data>
+  <data name="Command_RemoveFromCollection" xml:space="preserve">
+    <value>Remove from collection</value>
+  </data>
+  <data name="Collections_RemoveFrom" xml:space="preserve">
+    <value>Remove from {0}</value>
+  </data>
+  <data name="Collections_More" xml:space="preserve">
+    <value>More collections…</value>
+  </data>
+  <data name="Collections_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Collections_DropAdd" xml:space="preserve">
+    <value>Add {0} to {1}</value>
+  </data>
+  <data name="Collections_DropAddOne" xml:space="preserve">
+    <value>Add to {0}</value>
+  </data>
+  <data name="CollectionsToast_Added" xml:space="preserve">
+    <value>Added {0} to {1}</value>
+  </data>
+  <data name="CollectionsToast_AddedSome" xml:space="preserve">
+    <value>Added {0} to {1} ({2} were already in it)</value>
+  </data>
+  <data name="CollectionsToast_AlreadyIn" xml:space="preserve">
+    <value>Everything was already in {0}</value>
+  </data>
+  <data name="CollectionsToast_Removed" xml:space="preserve">
+    <value>Removed {0} from {1}</value>
+  </data>
+  <data name="CollectionsToast_Created" xml:space="preserve">
+    <value>Created {0} · added {1} items</value>
+  </data>
+  <data name="CollectionsToast_Updated" xml:space="preserve">
+    <value>Updated {0} collections</value>
+  </data>
+  <data name="CollectionsToast_PickerFailed" xml:space="preserve">
+    <value>Some collection changes couldn't be applied</value>
+  </data>
+  <data name="Details_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Details_Collections_None" xml:space="preserve">
+    <value>Not in any collection.</value>
+  </data>
+  <data name="Details_Collections_Add" xml:space="preserve">
+    <value>+ Add</value>
+  </data>
+  <data name="DetailsCollections_Remove" xml:space="preserve">
+    <value>Remove from {0}</value>
+  </data>
+  <data name="DetailsCollections_ChipPartial" xml:space="preserve">
+    <value>{0}, {1} items</value>
+  </data>
+  <data name="CollectionPicker_Title" xml:space="preserve">
+    <value>Add to collection</value>
+  </data>
+  <data name="CollectionPicker_Search" xml:space="preserve">
+    <value>Search collections…</value>
+  </data>
+  <data name="CollectionPicker_NoMatch" xml:space="preserve">
+    <value>No collection matches.</value>
+  </data>
+  <data name="CollectionPicker_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="CollectionPicker_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CollectionPicker_RowName" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="CollectionPicker_State_None" xml:space="preserve">
+    <value>not selected</value>
+  </data>
+  <data name="CollectionPicker_State_Some" xml:space="preserve">
+    <value>some items</value>
+  </data>
+  <data name="CollectionPicker_State_All" xml:space="preserve">
+    <value>all items</value>
   </data>
 </root>

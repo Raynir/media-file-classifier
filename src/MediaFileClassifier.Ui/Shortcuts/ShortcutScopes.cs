@@ -22,10 +22,13 @@ public static class ShortcutScopes
     /// <summary>The preview in the details panel (E14-S05) and the full-screen viewer (E14).</summary>
     public const string Viewer = "viewer";
 
+    /// <summary>The navigation panel (E11-S02): F2 and Delete act on the selected collection there.</summary>
+    public const string Navigation = "navigation";
+
     /// <summary>
     /// Gets every scope, in the order the shortcut reference lists them.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Global, Browser, Editor, Review, Viewer];
+    public static IReadOnlyList<string> All { get; } = [Global, Browser, Editor, Review, Viewer, Navigation];
 
     /// <summary>
     /// Gets the resource key of a scope's name in the shortcut reference, e.g. <c>Shortcuts_Scope_Global</c>.

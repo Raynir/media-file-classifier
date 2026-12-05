@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Browsing;
 
@@ -61,6 +62,49 @@ public sealed partial class NavigationEntry : NavigationNode
     public bool HidesZeroCount { get; init; }
 
     /// <summary>
+    /// Gets or sets the actions of the entry's context menu, e.g. Rename and Delete for a collection. Empty for none.
+    /// </summary>
+    public IReadOnlyList<NavigationAction> Actions { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets what dropping dragged media items on the entry does, e.g. adds them to a collection (E11-S02-T03),
+    /// or <see langword="null"/> for an entry that doesn't accept them.
+    /// </summary>
+    public Func<ItemDragPayload, Task>? DropItems { get; set; }
+
+    /// <summary>
+    /// Gets or sets the text that says what a drop on the entry does, e.g. "Add 3 to Wedding", or <see langword="null"/>.
+    /// </summary>
+    public Func<ItemDragPayload, string>? DropHint { get; set; }
+
+    /// <summary>
+    /// Gets or sets the hint shown while dragged items are over the entry, or <see langword="null"/> when none are.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDropTarget), nameof(TrailingText))]
+    public partial string? ActiveDropHint { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether dragged items are over the entry and it would take them.
+    /// </summary>
+    public bool IsDropTarget => ActiveDropHint is not null;
+
+    /// <summary>
+    /// Gets the text at the end of the row: the drop hint while items are dragged over it, else the count.
+    /// </summary>
+    public string? TrailingText => ActiveDropHint ?? CountText;
+
+    /// <summary>
+    /// Gets a value indicating whether the entry is a muted note, such as "No collections yet", not a place to go to.
+    /// </summary>
+    public bool IsMuted { get; init; }
+
+    /// <summary>
+    /// Gets how the label wraps: a muted note wraps, a name is trimmed.
+    /// </summary>
+    public TextWrapping LabelWrapping => IsMuted ? TextWrapping.Wrap : TextWrapping.NoWrap;
+
+    /// <summary>
     /// Gets the entry shown while children load.
     /// </summary>
     public static NavigationEntry Placeholder { get; } = new(string.Empty, string.Empty, string.Empty, scope: null);
@@ -106,7 +150,7 @@ public sealed partial class NavigationEntry : NavigationNode
     /// Gets or sets the live count, or <c>null</c> when the entry has none.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CountText), nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(CountText), nameof(TrailingText), nameof(ToolTip))]
     public partial int? Count { get; set; }
 
     /// <summary>

@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Collections"
+             x:Class="MediaFileClassifier.Ui.Views.Collections.DetailsCollectionsView"
+             x:DataType="vm:DetailsCollectionsViewModel">
+  <!--
+    The Collections section of the details panel (E11-S02-T04): a chip per collection with a remove button, a muted chip
+    with "2/5" for a collection that holds only some of the selected items, and an Add chip whose flyout ticks and unticks
+    collections. Changes apply at once and are not part of the metadata draft.
+  -->
+  <UserControl.Styles>
+    <Style Selector="Button.ChipButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+    </Style>
+    <Style Selector="Border.Chip">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Control}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Pill}" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Badge}" />
+    </Style>
+    <Style Selector="Border.Chip.Partial">
+      <Setter Property="Opacity" Value="0.65" />
+    </Style>
+  </UserControl.Styles>
+
+  <Expander x:Name="Section"
+            Header="{l:Loc Details_Collections}"
+            IsExpanded="True"
+            HorizontalAlignment="Stretch"
+            IsVisible="{Binding HasItems}">
+    <StackPanel Spacing="{DynamicResource Space.XS}">
+      <TextBlock Classes="Tertiary" Text="{l:Loc Details_Collections_None}" IsVisible="{Binding HasNoChips}" />
+      <ItemsControl x:Name="ChipList" ItemsSource="{Binding Chips}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CollectionChipViewModel">
+            <Border Classes="Chip"
+                    Classes.Partial="{Binding IsPartial}"
+                    Margin="{DynamicResource Padding.Compact}"
+                    AutomationProperties.Name="{Binding AccessibleName}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="180" />
+                <TextBlock Classes="Tertiary" Text="{Binding CountText}" IsVisible="{Binding IsPartial}" VerticalAlignment="Center" />
+                <Button Classes="ChipButton" Content="×"
+                        Command="{Binding RemoveCommand}"
+                        ToolTip.Tip="{Binding RemoveTip}"
+                        AutomationProperties.Name="{Binding RemoveTip}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button x:Name="AddButton"
+              HorizontalAlignment="Left"
+              Content="{l:Loc Details_Collections_Add}"
+              AutomationProperties.Name="{l:Loc Details_Collections_Add}">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedLeft">
+            <StackPanel Width="280" Spacing="{DynamicResource Space.S}">
+              <TextBox
+                       Text="{Binding Search, Mode=TwoWay}"
+                       PlaceholderText="{l:Loc CollectionPicker_Search}"
+                       AutomationProperties.Name="{l:Loc CollectionPicker_Search}" />
+              <ScrollViewer MaxHeight="240">
+                <StackPanel>
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DetailsCollectionRow">
+                        <Button Background="Transparent"
+                                BorderThickness="0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Command="{Binding ToggleCommand}"
+                                AutomationProperties.Name="{Binding AccessibleName}">
+                          <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
+                            <Panel DockPanel.Dock="Left" Width="20" Height="20">
+                              <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsAll}" />
+                              <PathIcon Classes="Small" Data="{StaticResource Icon.Partial}" IsVisible="{Binding IsSome}" />
+                            </Panel>
+                            <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          </DockPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="Tertiary" Text="{l:Loc CollectionPicker_NoMatch}" IsVisible="{Binding HasNoMatch}" />
+                </StackPanel>
+              </ScrollViewer>
+              <Button x:Name="NewButton"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Content="{l:Loc Collections_NewEllipsis}"
+                      Command="{Binding NewCollectionCommand}"
+                      Click="OnNewClick" />
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </StackPanel>
+  </Expander>
+</UserControl>

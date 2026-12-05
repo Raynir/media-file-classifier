@@ -43,6 +43,7 @@ public sealed class FilterDefinitionTests
                 (HasDuplicatesFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (HideOfflineFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (FolderFilter.FilterId, FilterValueKind.Folder, typeof(FolderValue)),
+                (CollectionFilter.FilterId, FilterValueKind.MultiSelect, typeof(MultiSelectValue)),
                 (TagsFilter.FilterId, FilterValueKind.IncludeExclude, typeof(IncludeExcludeValue)),
             ],
             registry.All.Select(filter => (filter.Id, filter.Kind, filter.ValueType)));

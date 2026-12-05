@@ -516,6 +516,12 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     public void ClearSelection() => selection.Clear();
 
     /// <summary>
+    /// Gets what a drag of the selection carries (E11-S02-T03).
+    /// </summary>
+    /// <returns>The selected items, or <see langword="null"/> when nothing is selected.</returns>
+    public ItemDragPayload? BeginItemDrag() => selection.Count > 0 ? new ItemDragPayload(selection.Snapshot(), selection.Count) : null;
+
+    /// <summary>
     /// Makes the tiles one step larger.
     /// </summary>
     [RelayCommand]

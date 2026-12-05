@@ -168,6 +168,19 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Selects an entry of a section by its key, e.g. the collection that was just created.
+    /// </summary>
+    /// <param name="sectionKey">The section's key.</param>
+    /// <param name="entryKey">The entry's key within the section.</param>
+    /// <returns>The entry that was selected, or <see langword="null"/> when there is none with the key.</returns>
+    public NavigationEntry? SelectEntry(string sectionKey, string entryKey)
+    {
+        var entry = Sections.FirstOrDefault(section => section.Key == sectionKey)?.Entries.FirstOrDefault(candidate => candidate.Key == entryKey);
+        Select(entry);
+        return entry;
+    }
+
+    /// <summary>
     /// Adds dropped folders through a section that takes them, e.g. Folders (E02-S03).
     /// </summary>
     /// <param name="section">The section they were dropped on, or <c>null</c> for the first one that takes folders.</param>

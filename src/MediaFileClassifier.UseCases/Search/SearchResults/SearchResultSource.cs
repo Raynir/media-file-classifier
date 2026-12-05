@@ -70,6 +70,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private SortChoice searchSort = SortChoice.SearchDefault;
     private SortChoice browseSort = SortChoice.BrowseDefault;
     private SortChoice collectionSort = SortChoice.ManualOrder;
+    private object? sortedCollection;
     private ActiveSearch current;
 
     /// <summary>
@@ -605,6 +606,15 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         lock (syncRoot)
         {
             old = current;
+
+            // A collection always opens in manual order (D701): the sort picked in one lasts only while it stays open.
+            var opened = (object?)CollectionId;
+            if (!Equals(opened, sortedCollection))
+            {
+                sortedCollection = opened;
+                collectionSort = SortChoice.ManualOrder;
+            }
+
             var next = Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
 
             // Plain browsing in the item list's order needs no search; a new scope can bring another order (a collection's).

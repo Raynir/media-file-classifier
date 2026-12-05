@@ -81,6 +81,21 @@ public sealed class ManualOrderTests
     }
 
     [Fact]
+    public void Move_ToTheStartWithTheFirstItemSelected_GathersTheBlockBeforeTheNextItemThatStays()
+    {
+        var ordered = Ordered(0, 1024, 2048, 3072);
+
+        // Items 0 and 3 go "to the start": the target is item 0 itself, so they land before item 1.
+        var writes = ManualOrder.Move(ordered, [items[0], items[3]], items[0])!;
+
+        Assert.Equal([items[0], items[3], items[1], items[2]], FinalOrder(ordered, writes));
+
+        // Dropping next to a moved last item means the end.
+        var atEnd = ManualOrder.Move(ordered, [items[1], items[3]], items[3])!;
+        Assert.Equal([items[0], items[2], items[1], items[3]], FinalOrder(ordered, atEnd));
+    }
+
+    [Fact]
     public void Renumber_WritesOnlyTheItemsWhosePositionChanges()
     {
         var ordered = Ordered(0, 1024, 5000);

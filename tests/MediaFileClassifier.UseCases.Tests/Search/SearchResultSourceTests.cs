@@ -417,7 +417,13 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
         // A collection opens in manual order again.
         browse.Scope = new CollectionScope(collection);
-        Assert.Equal(SortMode.Name, source.Sort.Mode);
+        Assert.Equal(SortMode.Manual, source.Sort.Mode);
+        Assert.True(source.CanReorder);
+
+        // Another collection opens in manual order too.
+        source.SetSort(new SortChoice(SortMode.Name, Descending: false));
+        browse.Scope = new CollectionScope(Id<Collection>.New());
+        Assert.Equal(SortMode.Manual, source.Sort.Mode);
     }
 
     [Fact]

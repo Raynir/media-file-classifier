@@ -22,7 +22,7 @@ public static class ManualOrder
     /// <param name="moved">The items to move. Those not in the collection are ignored; the others keep the order they
     /// have in the collection, whatever order they are listed in.</param>
     /// <param name="before">The item the moved ones go in front of, or <see langword="null"/> for the end. It must be
-    /// in the collection and not among the moved items.</param>
+    /// in the collection. When it is one of the moved items, they go in front of the next item that stays.</param>
     /// <returns>The positions to write, or <see langword="null"/> when nothing moves.</returns>
     public static IReadOnlyList<KeyValuePair<Id<MediaItem>, long>>? Move(
         IReadOnlyList<KeyValuePair<Id<MediaItem>, long>> ordered,
@@ -43,7 +43,17 @@ public static class ManualOrder
         var index = rest.Count;
         if (before is { } target)
         {
-            index = rest.FindIndex(entry => entry.Key == target);
+            if (movedSet.Contains(target))
+            {
+                // A drop next to a moved item lands before the next item that stays.
+                var next = ordered.SkipWhile(entry => entry.Key != target).Skip(1).FirstOrDefault(entry => !movedSet.Contains(entry.Key));
+                index = next.Key == default ? rest.Count : rest.FindIndex(entry => entry.Key == next.Key);
+            }
+            else
+            {
+                index = rest.FindIndex(entry => entry.Key == target);
+            }
+
             if (index < 0)
             {
                 return null;

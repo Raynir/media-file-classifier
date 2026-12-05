@@ -384,6 +384,22 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Null(sender.LastQuery.Filter.FolderId);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Search_InsideACollection_KeepsTheIncludeSubCollectionsChoice(bool include)
+    {
+        await OpenLibraryAsync(1);
+        var collection = Domain.Identity.Id<Domain.Collections.Collection>.New();
+        source.SetText("sign");
+
+        browse.Scope = new CollectionScope(collection, include);
+        await source.CountAsync(Token);
+
+        Assert.Equal(collection, sender.LastQuery!.Filter.CollectionId);
+        Assert.Equal(include, sender.LastQuery.Filter.IncludeSubCollections);
+    }
+
     [Fact]
     public async Task ACollection_OpensInManualOrder_AndOtherScopesNeverOfferIt()
     {

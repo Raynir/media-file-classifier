@@ -25,8 +25,10 @@ using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Libraries;
+using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
@@ -343,6 +345,15 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await DropOnEntryAsync(step.Argument);
             case "drop-reorder":
                 return await DropReorderAsync(step.Argument);
+            case "drop-collection":
+                return await DropCollectionAsync(step.Argument, expectRefused: false);
+            case "drop-collection-refused":
+                return await DropCollectionAsync(step.Argument, expectRefused: true);
+            case "expand":
+                FindEntry(step.Argument).IsExpanded = true;
+                return null;
+            case "entry-action":
+                return StartEntryAction(step.Argument);
             case "allow-error":
                 log.AllowErrors(step.Argument);
                 return null;
@@ -590,8 +601,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     private async Task<string> DropOnEntryAsync(string label)
     {
         var navigation = services.GetRequiredService<NavigationPanelViewModel>();
-        var entry = navigation.Sections.SelectMany(section => section.Entries).FirstOrDefault(candidate => candidate.Label == label)
-            ?? throw new SmokeStepException($"no navigation entry is called '{label}'");
+        var entry = FindEntry(label);
         var selection = services.GetRequiredService<SelectionModel>();
         var payload = new ItemDragPayload(selection.Snapshot(), selection.Count);
         if (payload.Count == 0 || entry.DropItems is null || entry.DropHint is null)
@@ -621,6 +631,55 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         await grid.DropReorderAsync(index);
         return $"dropped at {index}";
+    }
+
+    // Finds a navigation entry by its label at any depth of the tree.
+    private NavigationEntry FindEntry(string label) =>
+        services.GetRequiredService<NavigationPanelViewModel>().Sections.SelectMany(section => section.Entries).Select(candidate => candidate.Find(found => found.Label == label)).FirstOrDefault(found => found is not null)
+            ?? throw new SmokeStepException($"no navigation entry is called '{label}'");
+
+    // Runs the drop of a collection on another one ("Kyoto > Trips") or on the Collections header ("Kyoto > top"), as the
+    // end of a drag in the tree does (E11-S04-T02): a real drag can't be scripted. It checks the target's drop rule: the
+    // drop must be allowed, or, for drop-collection-refused, refused with a reason.
+    private async Task<string> DropCollectionAsync(string argument, bool expectRefused)
+    {
+        var parts = argument.Split('>', 2, StringSplitOptions.TrimEntries);
+        if (parts.Length != 2)
+        {
+            throw new SmokeStepException("use 'Name > Target', or 'Name > top' for the top level");
+        }
+
+        var dragged = FindEntry(parts[0]);
+        var payload = new CollectionDragPayload(dragged.CollectionId ?? throw new SmokeStepException($"'{parts[0]}' is not a collection"), dragged.Label);
+        var navigation = services.GetRequiredService<NavigationPanelViewModel>();
+        var header = navigation.Sections.Single(section => section.Key == CollectionNavigation.SectionKey);
+        var target = parts[1] == "top" ? null : FindEntry(parts[1]);
+        var rule = (target is null ? header.CollectionDropRule : target.CollectionDropRule) ?? throw new SmokeStepException($"'{parts[1]}' takes no collection");
+        var drop = target is null ? header.DropCollection : target.DropCollection;
+        var hint = rule(payload);
+        if (expectRefused)
+        {
+            return hint.IsAllowed ? throw new SmokeStepException($"the drop on '{parts[1]}' should be refused but says '{hint.Text}'") : hint.Text;
+        }
+
+        if (!hint.IsAllowed || drop is null)
+        {
+            throw new SmokeStepException($"the drop on '{parts[1]}' is refused: '{hint.Text}'");
+        }
+
+        await drop(payload);
+        return hint.Text;
+    }
+
+    // Starts an action of an entry's context menu ("Trips > New sub-collection…"), not awaited: it shows a modal dialog.
+    private string StartEntryAction(string argument)
+    {
+        var parts = argument.Split('>', 2, StringSplitOptions.TrimEntries);
+        var entry = FindEntry(parts[0]);
+        var action = entry.Actions.FirstOrDefault(candidate => candidate.Label == (parts.Length == 2 ? parts[1] : string.Empty))
+            ?? throw new SmokeStepException($"'{parts[0]}' has no action '{(parts.Length == 2 ? parts[1] : string.Empty)}'");
+        action.Command.Execute(null);
+        return action.Label;
     }
 
     // Picks a navigation entry by its key, as a click does (E12-S05-T03).

@@ -31,6 +31,13 @@ public interface ICollectionDialogs
     /// <param name="picker">The dialog's view-model.</param>
     /// <returns><see langword="true"/> when the user pressed OK.</returns>
     Task<bool> ShowPickerAsync(CollectionPickerViewModel picker);
+
+    /// <summary>
+    /// Shows the "Move to…" picker (E11-S04).
+    /// </summary>
+    /// <param name="move">The dialog's view-model.</param>
+    /// <returns><see langword="true"/> when the user pressed Move.</returns>
+    Task<bool> ShowMoveAsync(MoveCollectionViewModel move);
 }
 
 /// <summary>
@@ -78,6 +85,20 @@ public sealed class CollectionDialogs(Localizer localizer) : ICollectionDialogs
         }
 
         picker.Answered += (_, ok) => window.Close(ok);
+        return window.ShowDialog<bool>(owner);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> ShowMoveAsync(MoveCollectionViewModel move)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+
+        if (Create(move, move.Title) is not var (window, owner))
+        {
+            return Task.FromResult(false);
+        }
+
+        move.Answered += (_, ok) => window.Close(ok);
         return window.ShowDialog<bool>(owner);
     }
 

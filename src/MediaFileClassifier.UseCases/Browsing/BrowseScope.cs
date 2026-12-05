@@ -82,8 +82,9 @@ public sealed record FolderScope(Id<IndexedFolder> FolderId, string Subfolder = 
 /// to it; the collection view of E11-S03 builds on it.
 /// </summary>
 /// <param name="CollectionId">The collection.</param>
-public sealed record CollectionScope(Id<Collection> CollectionId) : BrowseScope
+/// <param name="IncludeSubCollections">Whether the items of its sub-collections, at any depth, show too, each once (E11-S04).</param>
+public sealed record CollectionScope(Id<Collection> CollectionId, bool IncludeSubCollections = false) : BrowseScope
 {
     /// <inheritdoc />
-    public override MediaItemFilter ToFilter(DateTimeOffset now) => new() { CollectionId = CollectionId };
+    public override MediaItemFilter ToFilter(DateTimeOffset now) => new() { CollectionId = CollectionId, IncludeSubCollections = IncludeSubCollections };
 }

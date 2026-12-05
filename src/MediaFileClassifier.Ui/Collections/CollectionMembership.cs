@@ -116,12 +116,12 @@ public sealed class CollectionMembership(
     /// <param name="collectionId">The collection.</param>
     /// <param name="name">Its name.</param>
     /// <param name="itemIds">The items.</param>
-    /// <returns>A task that completes when the items are removed.</returns>
-    public async Task RemoveAsync(Id<Collection> collectionId, string name, IReadOnlyList<Id<MediaItem>> itemIds)
+    /// <returns>How many items were removed.</returns>
+    public async Task<int> RemoveAsync(Id<Collection> collectionId, string name, IReadOnlyList<Id<MediaItem>> itemIds)
     {
         if (itemIds.Count == 0)
         {
-            return;
+            return 0;
         }
 
         var removed = await sender.Send(new RemoveFromCollectionCommand(collectionId, itemIds));
@@ -131,17 +131,27 @@ public sealed class CollectionMembership(
                 localizer.Format("CollectionsToast_Removed", Format.Number(removed.Count), name),
                 async () => await sender.Send(new AddToCollectionCommand(collectionId, removed)));
         }
+
+        return removed.Count;
     }
 
     /// <summary>
-    /// Removes the selected items from the open collection.
+    /// Removes the selected items from the open collection. A parent that shows its sub-collections' items holds none of
+    /// them itself, so when nothing was removed a toast says to open the sub-collection instead of doing nothing silently.
     /// </summary>
     /// <returns>A task that completes when they are removed.</returns>
     public async Task RemoveSelectedFromOpenAsync()
     {
-        if (OpenCollection() is { } open)
+        if (OpenCollection() is not { } open)
         {
-            await RemoveAsync(open.Id, open.Name, await SelectedIdsAsync());
+            return;
+        }
+
+        var ids = await SelectedIdsAsync();
+        var removed = await RemoveAsync(open.Id, open.Name, ids);
+        if (removed == 0 && ids.Count > 0 && navigation().SelectedEntry is { Scope: CollectionScope { IncludeSubCollections: true } })
+        {
+            Announce(localizer.Format("CollectionsToast_RemoveInSub", open.Name), undoAction: null, NotificationSeverity.Info);
         }
     }
 
@@ -342,12 +352,20 @@ public sealed class CollectionMembership(
             ? []
             : (await sender.Send(new GetItemCollectionsQuery(itemIds), cancellationToken)).ToDictionary(held => held.Collection.Id, held => held.MemberCount);
 
-    private void Tell(string text, Func<Task>? undoAction)
+    private void Tell(string text, Func<Task>? undoAction) => Announce(text, undoAction, NotificationSeverity.Success);
+
+    /// <summary>
+    /// Shows a toast about a collection change, with Undo when there is something to undo. It replaces the toast before it.
+    /// </summary>
+    /// <param name="text">What happened.</param>
+    /// <param name="undoAction">Puts the change back, or <see langword="null"/> for none.</param>
+    /// <param name="severity">How the toast looks.</param>
+    public void Announce(string text, Func<Task>? undoAction, NotificationSeverity severity)
     {
         undo = undoAction;
         notifications.Notify(new Notification(
             text,
-            NotificationSeverity.Success,
+            severity,
             undoAction is null ? null : new NotificationAction(localizer["Collections_Undo"], UndoCommandId),
             ToastKey));
     }

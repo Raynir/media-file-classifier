@@ -3,7 +3,10 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Domain.Collections;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Browsing;
 
@@ -80,6 +83,41 @@ public sealed partial class NavigationEntry : NavigationNode
     public Func<ItemDragPayload, string>? DropHint { get; set; }
 
     /// <summary>
+    /// Gets or sets the collection the entry stands for (E11-S04), or <see langword="null"/> for any other entry.
+    /// </summary>
+    public Id<Collection>? CollectionId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the parent of the collection the entry stands for, or <see langword="null"/> at the top level.
+    /// </summary>
+    public Id<Collection>? ParentCollectionId { get; set; }
+
+    /// <summary>
+    /// Gets or sets what dropping a dragged collection on the entry does: it says what the drop does or why it is
+    /// refused. <see langword="null"/> for an entry that doesn't take collections (E11-S04-T02).
+    /// </summary>
+    public Func<CollectionDragPayload, CollectionDropHint>? CollectionDropRule { get; set; }
+
+    /// <summary>
+    /// Gets or sets what dropping a dragged collection on the entry does, or <see langword="null"/>.
+    /// </summary>
+    public Func<CollectionDragPayload, Task>? DropCollection { get; set; }
+
+    /// <summary>
+    /// Gets or sets the tooltip that replaces the usual one, e.g. a parent collection's totals, or <see langword="null"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    public partial string? ToolTipText { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the dragged collection over the entry would be refused.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDropTarget))]
+    public partial bool IsDropRefused { get; set; }
+
+    /// <summary>
     /// Gets or sets the hint shown while dragged items are over the entry, or <see langword="null"/> when none are.
     /// </summary>
     [ObservableProperty]
@@ -89,7 +127,7 @@ public sealed partial class NavigationEntry : NavigationNode
     /// <summary>
     /// Gets a value indicating whether dragged items are over the entry and it would take them.
     /// </summary>
-    public bool IsDropTarget => ActiveDropHint is not null;
+    public bool IsDropTarget => ActiveDropHint is not null && !IsDropRefused;
 
     /// <summary>
     /// Gets the text at the end of the row: the drop hint while items are dragged over it, else the count.
@@ -201,7 +239,7 @@ public sealed partial class NavigationEntry : NavigationNode
     /// <summary>
     /// Gets the tooltip: the description or label, the count, and the offline state.
     /// </summary>
-    public string ToolTip => string.Join(" · ", new[] { Description ?? Label, CountText, IsOffline ? OfflineText : null }.Where(part => !string.IsNullOrEmpty(part)));
+    public string ToolTip => ToolTipText ?? string.Join(" · ", new[] { Description ?? Label, CountText, IsOffline ? OfflineText : null }.Where(part => !string.IsNullOrEmpty(part)));
 
     /// <summary>
     /// Gets or sets a value indicating whether the entry is the selected one.
@@ -250,6 +288,7 @@ public sealed partial class NavigationEntry : NavigationNode
             existing.IsOffline = entry.IsOffline;
             existing.OfflineText = entry.OfflineText;
             existing.Scope = entry.Scope;
+            existing.ToolTipText = entry.ToolTipText;
             var at = entries.IndexOf(existing);
             if (at != index)
             {

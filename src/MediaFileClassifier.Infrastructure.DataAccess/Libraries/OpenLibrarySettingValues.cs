@@ -32,6 +32,9 @@ public sealed class OpenLibrarySettingValues : ILibrarySettingValues
         [KnownSettings.LastFilters.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.LastFilters),
             (settings, json) => settings with { LastFilters = json.GetString() ?? string.Empty }),
+        [KnownSettings.CollectionsExpanded.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.CollectionsExpanded),
+            (settings, json) => settings with { CollectionsExpanded = json.GetString() ?? string.Empty }),
     };
 
     private readonly ILibrarySession session;

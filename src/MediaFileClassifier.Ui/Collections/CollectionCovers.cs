@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -167,14 +168,22 @@ public sealed partial class CollectionCovers : ObservableObject
     /// <returns>A task that completes when the cover is set or has failed.</returns>
     public async Task UseImageAsync(Id<Collection> id, string path)
     {
-        var result = await sender.Send(new SetCollectionCoverImageCommand(id, path));
-        if (result.Problem is { } problem)
+        try
         {
-            Fail(problem);
+            var result = await sender.Send(new SetCollectionCoverImageCommand(id, path));
+            if (result.Problem is { } problem)
+            {
+                Fail(problem);
+            }
+            else if (!result.IsSet)
+            {
+                notifications.Notify(new Notification(localizer["Cover_Gone"], NotificationSeverity.Info));
+            }
         }
-        else if (!result.IsSet)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
         {
-            notifications.Notify(new Notification(localizer["Cover_Gone"], NotificationSeverity.Info));
+            logger.LogWarning(ex, "Couldn't use the image as a collection cover");
+            Fail(CoverImageProblem.Unreadable);
         }
     }
 
@@ -183,7 +192,18 @@ public sealed partial class CollectionCovers : ObservableObject
     /// </summary>
     /// <param name="id">The collection.</param>
     /// <returns>A task that completes when the cover is reset.</returns>
-    public Task ResetAsync(Id<Collection> id) => sender.Send(new ResetCollectionCoverCommand(id));
+    public async Task ResetAsync(Id<Collection> id)
+    {
+        try
+        {
+            await sender.Send(new ResetCollectionCoverCommand(id));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            logger.LogWarning(ex, "Couldn't reset the collection cover");
+            Fail(CoverImageProblem.Unreadable);
+        }
+    }
 
     /// <summary>
     /// Pins the selected item of the open collection as its cover.
@@ -199,7 +219,7 @@ public sealed partial class CollectionCovers : ObservableObject
         var ids = await membership.SelectedIdsAsync();
         if (ids.Count == 1)
         {
-            await sender.Send(new SetCollectionCoverItemCommand(open.Id, ids[0]));
+            await PinAsync(open.Id, ids[0]);
         }
     }
 
@@ -244,15 +264,12 @@ public sealed partial class CollectionCovers : ObservableObject
     {
         try
         {
-            if (cover.CustomFile is { } file)
+            if (cover.CustomFile is { } file && session.Current?.Layout is { } layout && store.Find(layout, file) is { } path)
             {
-                if (session.Current?.Layout is not { } layout || store.Find(layout, file) is not { } path)
-                {
-                    return null;
-                }
-
                 return await bitmaps.LoadAsync(path, File.GetLastWriteTimeUtc(path).Ticks, cancellationToken);
             }
+
+            // No custom image, or its file is gone: the item's thumbnail.
 
             return cover is { ItemId: { } itemId, ItemFileModifiedAt: { } modified }
                 ? await thumbnails.LoadAsync(itemId, modified, ThumbnailSize.Small, cancellationToken)
@@ -284,7 +301,24 @@ public sealed partial class CollectionCovers : ObservableObject
         if (selection.Count == 1 && selection.FocusedId is { } item)
         {
             CancelPick();
-            _ = sender.Send(new SetCollectionCoverItemCommand(id, item));
+            _ = PinAsync(id, item);
+        }
+    }
+
+    private async Task PinAsync(Id<Collection> id, Id<MediaItem> item)
+    {
+        try
+        {
+            if (!await sender.Send(new SetCollectionCoverItemCommand(id, item)))
+            {
+                // The item is not a direct member of the collection (e.g. shown through a sub-collection), or the collection is gone.
+                notifications.Notify(new Notification(localizer["Cover_Gone"], NotificationSeverity.Info));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            logger.LogWarning(ex, "Couldn't set the collection cover");
+            Fail(CoverImageProblem.Unreadable);
         }
     }
 

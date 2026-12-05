@@ -110,7 +110,10 @@ public sealed class CollectionCoverRepositoryTests : IAsyncLifetime
 
         var cover = (await Collections.GetCoversAsync(Token))[collection];
         Assert.Equal("a.webp", cover.CustomFile);
-        Assert.Null(cover.ItemId);
+
+        // The first item stays listed as the fallback for when the file is missing (e.g. after a restored backup), not the old pin.
+        Assert.Equal(items[0], cover.ItemId);
+        Assert.False(cover.IsPinned);
         var stored = await Collections.GetAsync(collection, Token);
         Assert.Null(stored?.CoverItemId);
         Assert.Equal("a.webp", stored?.CoverFile);

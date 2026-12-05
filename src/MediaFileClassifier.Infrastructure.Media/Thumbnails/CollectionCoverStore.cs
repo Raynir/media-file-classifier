@@ -34,7 +34,7 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            File.Delete(temporary);
+            TryDelete(temporary);
             throw new CoverImageException(CoverImageProblem.Unreadable, ex);
         }
 
@@ -63,7 +63,19 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
         }
 
         var deleted = 0;
-        foreach (var file in Directory.EnumerateFiles(library.CoversDirectory))
+        List<string> files;
+        try
+        {
+            files = [.. Directory.EnumerateFiles(library.CoversDirectory)];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The drive went away; a later change cleans up.
+            LogDeleteFailed(logger, library.CoversDirectory, ex);
+            return 0;
+        }
+
+        foreach (var file in files)
         {
             if (keep.Contains(Path.GetFileName(file)))
             {
@@ -83,6 +95,19 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
         }
 
         return deleted;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A leftover .tmp is removed by the next clean-up.
+            _ = ex;
+        }
     }
 
     private static byte[] Encode(string sourcePath, CancellationToken cancellationToken)
@@ -122,9 +147,13 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
                     ?? throw new CoverImageException(CoverImageProblem.Unsupported);
                 return encoded.ToArray();
             }
-            catch (InvalidDataException ex)
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException)
             {
                 throw new CoverImageException(CoverImageProblem.Unsupported, ex);
+            }
+            catch (OutOfMemoryException ex)
+            {
+                throw new CoverImageException(CoverImageProblem.TooLarge, ex);
             }
         }
     }

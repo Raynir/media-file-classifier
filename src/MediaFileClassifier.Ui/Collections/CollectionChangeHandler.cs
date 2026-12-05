@@ -37,7 +37,7 @@ public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navig
             details().RequestRefresh();
             filters().ReloadEntityOptions();
             header().RequestRefresh();
-            if (source.Scope is CollectionScope)
+            if (source.Scope is CollectionScope && notification.Change.HasFlag(CollectionChange.Memberships))
             {
                 // A new search, so the listed order and ids are read afresh (a reorder changes only those).
                 results.Refresh();

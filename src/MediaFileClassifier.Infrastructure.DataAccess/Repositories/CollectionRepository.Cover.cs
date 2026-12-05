@@ -41,10 +41,11 @@ internal sealed partial class CollectionRepository
                         select member)
                     .ToListAsync(token)
                     .ConfigureAwait(false);
-                foreach (var group in firsts.GroupBy(member => member.CollectionId).Where(group => !covers.ContainsKey(group.Key)))
+                foreach (var group in firsts.GroupBy(member => member.CollectionId))
                 {
+                    // A custom image keeps the first item as its fallback, for when its file is missing (e.g. after a restored backup).
                     var first = group.OrderBy(member => member.ItemId).First();
-                    covers[group.Key] = new CollectionCover(null, first.ItemId, first.FileModifiedAt, IsPinned: false);
+                    covers[group.Key] = new CollectionCover(covers.TryGetValue(group.Key, out var custom) ? custom.CustomFile : null, first.ItemId, first.FileModifiedAt, IsPinned: false);
                 }
 
                 var pinnedIds = collections.Where(collection => collection.CoverFile is null && collection.CoverItemId is not null)

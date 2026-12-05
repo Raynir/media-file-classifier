@@ -58,7 +58,15 @@ public sealed class SetCollectionCoverImageCommandHandler(ILibrarySession sessio
             set = await library.Collections.SetCoverFileAsync(request.CollectionId, fileName, cancellationToken).ConfigureAwait(false);
 
             // The replaced copy, or the new one if the collection was deleted meanwhile, is now unused.
-            covers.DeleteUnused(library.Layout, await library.Collections.GetCoverFilesAsync(CancellationToken.None).ConfigureAwait(false));
+            try
+            {
+                covers.DeleteUnused(library.Layout, await library.Collections.GetCoverFilesAsync(CancellationToken.None).ConfigureAwait(false));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The cover is saved; a later change removes what is left.
+                _ = ex;
+            }
         }
         finally
         {

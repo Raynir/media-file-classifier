@@ -65,7 +65,17 @@
         <TreeDataTemplate DataType="nav:NavigationEntry" ItemsSource="{Binding Children}">
           <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">
           <DockPanel HorizontalSpacing="{DynamicResource Space.S}" ToolTip.Tip="{Binding ToolTip}">
-            <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{Binding Icon}" />
+            <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{Binding Icon}"
+                      IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
+            <!-- A collection's cover (E11-S03-T03), lazily loaded; the icon shows until it is ready. -->
+            <Border DockPanel.Dock="Left"
+                    Width="{DynamicResource Size.Icon}"
+                    Height="{DynamicResource Size.Icon}"
+                    CornerRadius="{DynamicResource Radius.Control}"
+                    ClipToBounds="True"
+                    IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
+            </Border>
             <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding TrailingText}" VerticalAlignment="Center" />
             <PathIcon DockPanel.Dock="Right"
                       Classes="Small"
@@ -101,7 +111,15 @@
                             ToolTip.Tip="{Binding ToolTip}"
                             AutomationProperties.Name="{Binding Label}">
                       <Panel>
-                        <PathIcon Data="{Binding Icon}" />
+                        <PathIcon Data="{Binding Icon}"
+                                  IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <Border Width="{DynamicResource Size.Icon}"
+                                Height="{DynamicResource Size.Icon}"
+                                CornerRadius="{DynamicResource Radius.Control}"
+                                ClipToBounds="True"
+                                IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
+                        </Border>
                         <PathIcon Classes="Small"
                                   Data="{StaticResource Icon.Status.Offline}"
                                   IsVisible="{Binding IsOffline}"

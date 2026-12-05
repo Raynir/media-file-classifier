@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.Browser;
@@ -55,6 +56,31 @@ public partial class ThumbnailGridView : UserControl
         Scroller.AddHandler(DragDrop.DragOverEvent, OnDragOver);
         Scroller.AddHandler(DragDrop.DragLeaveEvent, (_, _) => InsertionLine.IsVisible = false);
         Scroller.AddHandler(DragDrop.DropEvent, OnDrop);
+
+        // An image file dropped on the header's cover becomes the collection's cover (E11-S03-T03).
+        DragDrop.SetAllowDrop(HeaderCover, true);
+        HeaderCover.AddHandler(DragDrop.DragOverEvent, OnCoverDragOver);
+        HeaderCover.AddHandler(DragDrop.DropEvent, OnCoverDrop);
+    }
+
+    private void OnCoverDragOver(object? sender, DragEventArgs e)
+    {
+        var accepts = viewModel?.Header is { HasCoverCommands: true } && e.DataTransfer.Contains(DataFormat.File);
+        e.DragEffects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
+
+        // Handled either way, so the window's import of dropped files never takes an image meant for the cover.
+        e.Handled = true;
+    }
+
+    private void OnCoverDrop(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        var path = (e.DataTransfer.TryGetFiles() ?? []).Select(file => file.TryGetLocalPath()).FirstOrDefault(found => found is not null);
+        if (path is not null && viewModel?.Header is { } header)
+        {
+            // After the drop completes, like the window's own drops.
+            Dispatcher.UIThread.Post(() => _ = header.DropCoverImageAsync(path));
+        }
     }
 
     private static bool IsItemDrag(DragEventArgs e) => ItemDragPayload.Current is not null && e.DataTransfer.Contains(ItemDragPayload.Format);
@@ -373,6 +399,14 @@ public partial class ThumbnailGridView : UserControl
     {
         if (viewModel is null || e.Handled)
         {
+            return;
+        }
+
+        if (e.Key == Key.Escape && viewModel.Header is { IsPicking: true } picking)
+        {
+            // Esc ends the pick of a cover item (E11-S03-T03).
+            picking.CancelPickCommand.Execute(null);
+            e.Handled = true;
             return;
         }
 

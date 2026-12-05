@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -36,6 +37,8 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     private readonly Func<NavigationPanelViewModel> navigation;
     private readonly INotificationService notifications;
     private readonly ILogger logger;
+    private readonly CollectionCovers? covers;
+    private NavigationEntry? coverEntry;
     private Id<Collection>? collectionId;
     private int shownCount;
     private int missing;
@@ -52,6 +55,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     /// <param name="navigation">The navigation panel, to go back to All media.</param>
     /// <param name="notifications">Shows the toast of a collection that went.</param>
     /// <param name="logger">Logs a refresh that failed.</param>
+    /// <param name="covers">Chooses the collection's cover, or <see langword="null"/> for a header without cover commands.</param>
     public CollectionHeaderViewModel(
         LibraryItemsSource browse,
         SearchResultSource search,
@@ -60,7 +64,8 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         CollectionManager manager,
         Func<NavigationPanelViewModel> navigation,
         INotificationService notifications,
-        ILogger<CollectionHeaderViewModel>? logger = null)
+        ILogger<CollectionHeaderViewModel>? logger = null,
+        CollectionCovers? covers = null)
     {
         this.browse = browse;
         this.search = search;
@@ -70,6 +75,18 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         this.navigation = navigation;
         this.notifications = notifications;
         this.logger = logger ?? NullLogger<CollectionHeaderViewModel>.Instance;
+        this.covers = covers;
+        if (covers is not null)
+        {
+            covers.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(CollectionCovers.IsPicking))
+                {
+                    Post(() => OnPropertyChanged(nameof(IsPicking)));
+                }
+            };
+        }
+
         PlaceholderText = localizer.Get("Search_Placeholder");
         browse.Changed += (_, _) => Post(RequestRefresh);
         search.Changed += (_, _) => Post(RequestRefresh);
@@ -116,6 +133,23 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial string PlaceholderText { get; private set; }
+
+    /// <summary>
+    /// Gets the collection's cover picture, the one its navigation entry shows, or <see langword="null"/> for none: the
+    /// header then shows the collection icon (E11-S03-T03).
+    /// </summary>
+    [ObservableProperty]
+    public partial Bitmap? CoverImage { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the cover commands exist, so the menu offers them.
+    /// </summary>
+    public bool HasCoverCommands => covers is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether the user is picking an item for the cover, so the hint strip shows.
+    /// </summary>
+    public bool IsPicking => covers?.IsPicking == true;
 
     /// <summary>
     /// Gets the open collection, or <see langword="null"/>.
@@ -174,6 +208,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
             }
 
             collectionId = scope.CollectionId;
+            WatchCover();
             missing = lost;
             Name = summary.Name;
             IsEmptyCollection = summary.ItemCount == 0;
@@ -194,6 +229,61 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     [RelayCommand]
     private Task DeleteAsync() => collectionId is { } id ? manager.DeleteAsync(id, Name) : Task.CompletedTask;
 
+    [RelayCommand]
+    private void UseItemAsCover()
+    {
+        if (collectionId is { } id)
+        {
+            covers?.StartPick(id);
+        }
+    }
+
+    [RelayCommand]
+    private Task ChooseCoverImageAsync() => collectionId is { } id && covers is not null ? covers.ChooseImageAsync(id) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task ResetCoverAsync() => collectionId is { } id && covers is not null ? covers.ResetAsync(id) : Task.CompletedTask;
+
+    [RelayCommand]
+    private void CancelPick() => covers?.CancelPick();
+
+    /// <summary>
+    /// Makes a dropped image file the collection's cover.
+    /// </summary>
+    /// <param name="path">The image file.</param>
+    /// <returns>A task that completes when the cover is set or has failed.</returns>
+    public Task DropCoverImageAsync(string path) =>
+        collectionId is { } id && covers is not null ? covers.UseImageAsync(id, path) : Task.CompletedTask;
+
+    // The header shows the picture its navigation entry has, which the panel keeps up to date with the cover.
+    private void WatchCover()
+    {
+        var entry = navigation().SelectedEntry is { Scope: CollectionScope scope } selected && scope.CollectionId == collectionId ? selected : null;
+        if (!ReferenceEquals(entry, coverEntry))
+        {
+            if (coverEntry is not null)
+            {
+                coverEntry.PropertyChanged -= OnCoverEntryChanged;
+            }
+
+            coverEntry = entry;
+            if (coverEntry is not null)
+            {
+                coverEntry.PropertyChanged += OnCoverEntryChanged;
+            }
+        }
+
+        CoverImage = coverEntry?.CoverImage;
+    }
+
+    private void OnCoverEntryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NavigationEntry.CoverImage))
+        {
+            Post(() => CoverImage = coverEntry?.CoverImage);
+        }
+    }
+
     // Goes to All media, which keeps the search text and the filters, so the same search runs everywhere.
     [RelayCommand]
     private void SearchWholeLibrary() => navigation().SelectEntry(LibraryNavigation.SectionKey, LibraryNavigation.AllMediaKey);
@@ -201,6 +291,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     private void Clear()
     {
         collectionId = null;
+        WatchCover();
         missing = 0;
         IsVisible = false;
         IsEmptyCollection = false;

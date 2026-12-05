@@ -4856,4 +4856,49 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Command_MoveLater" xml:space="preserve">
     <value>Move one place later</value>
   </data>
+  <data name="Collections_ChangeCover" xml:space="preserve">
+    <value>Change cover…</value>
+  </data>
+  <data name="Collections_UseItemAsCover" xml:space="preserve">
+    <value>Use an item from this collection…</value>
+  </data>
+  <data name="Collections_ChooseCoverImage" xml:space="preserve">
+    <value>Choose image file…</value>
+  </data>
+  <data name="Collections_ResetCover" xml:space="preserve">
+    <value>Reset cover</value>
+  </data>
+  <data name="Command_SetAsCover" xml:space="preserve">
+    <value>Set as cover</value>
+  </data>
+  <data name="CoverPick_Hint" xml:space="preserve">
+    <value>Pick an item to use as the cover</value>
+  </data>
+  <data name="CoverPick_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Cover_Error" xml:space="preserve">
+    <value>Couldn't use that image. {0}</value>
+  </data>
+  <data name="Cover_Problem_Unreadable" xml:space="preserve">
+    <value>The file can't be read.</value>
+  </data>
+  <data name="Cover_Problem_Unsupported" xml:space="preserve">
+    <value>It isn't a picture the app can open.</value>
+  </data>
+  <data name="Cover_Problem_TooLarge" xml:space="preserve">
+    <value>It is larger than 100 MB or 64 megapixels.</value>
+  </data>
+  <data name="Cover_Gone" xml:space="preserve">
+    <value>That collection no longer exists.</value>
+  </data>
+  <data name="Cover_PickTitle" xml:space="preserve">
+    <value>Choose a cover image</value>
+  </data>
+  <data name="Cover_PickFileType" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="Cover_Set" xml:space="preserve">
+    <value>Cover set</value>
+  </data>
 </root>

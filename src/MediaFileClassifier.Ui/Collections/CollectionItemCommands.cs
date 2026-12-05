@@ -20,13 +20,15 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="localizer">UI strings.</param>
 /// <param name="logger">Logs a submenu that failed to load.</param>
 /// <param name="ordering">Reorders the open collection, or <see langword="null"/> to offer no moves.</param>
+/// <param name="covers">Pins an item as the open collection's cover, or <see langword="null"/> to offer no Set as cover.</param>
 public sealed partial class CollectionItemCommands(
     CollectionMembership membership,
     SelectionModel selection,
     ILibrarySession session,
     Localizer localizer,
     ILogger<CollectionItemCommands>? logger = null,
-    CollectionOrdering? ordering = null) : ICommandContributor
+    CollectionOrdering? ordering = null,
+    CollectionCovers? covers = null) : ICommandContributor
 {
     /// <summary>The ID of Add to collection.</summary>
     public const string AddTo = "item.add-to-collection";
@@ -39,6 +41,9 @@ public sealed partial class CollectionItemCommands(
 
     /// <summary>The ID of Move to end.</summary>
     public const string MoveToEnd = "item.move-to-end";
+
+    /// <summary>The ID of Set as cover.</summary>
+    public const string SetAsCover = "item.set-as-cover";
 
     /// <summary>The ID of the move one place earlier, Alt+Left or Alt+Up.</summary>
     public const string MoveEarlier = "item.move-earlier";
@@ -92,6 +97,22 @@ public sealed partial class CollectionItemCommands(
                 InContextMenu = false,
                 AppliesTo = () => selection.Count > 0 && ordering.CanReorder,
             });
+        }
+
+        if (covers is not null)
+        {
+            // One item, inside an open collection (E11-S03, D704): the cover is pinned and stays when the order changes.
+            var cover = registry.Add(new AppCommand(SetAsCover, CommandGroups.Item, 430, "Command_SetAsCover", covers.SetSelectionAsCoverAsync)
+            {
+                AppliesTo = () => covers.CanSetSelectionAsCover,
+            });
+            covers.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(CollectionCovers.CanSetSelectionAsCover))
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(cover.Refresh);
+                }
+            };
         }
 
         session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(add.Refresh);

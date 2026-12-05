@@ -324,7 +324,23 @@
             IsVisible="{Binding Header.IsVisible, FallbackValue=False}"
             Padding="{DynamicResource Padding.Header}">
       <StackPanel Spacing="{DynamicResource Space.XS}" DataContext="{Binding Header}" x:DataType="colvm:CollectionHeaderViewModel">
-        <DockPanel>
+        <DockPanel HorizontalSpacing="{DynamicResource Space.M}">
+          <!-- The cover (E11-S03-T03): the picture of the navigation entry, or the icon; an image file can be dropped on it. -->
+          <Border DockPanel.Dock="Left"
+                  x:Name="HeaderCover"
+                  Width="{DynamicResource Size.Icon.Large}"
+                  Height="{DynamicResource Size.Icon.Large}"
+                  CornerRadius="{DynamicResource Radius.Tile}"
+                  Background="{DynamicResource Brush.Surface.Tile}"
+                  ClipToBounds="True">
+            <Panel>
+              <PathIcon Data="{StaticResource Icon.Collection}"
+                        IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
+              <Image Source="{Binding CoverImage}"
+                     Stretch="UniformToFill"
+                     IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+          </Border>
           <Button DockPanel.Dock="Right"
                   Classes="Icon"
                   VerticalAlignment="Top"
@@ -334,6 +350,12 @@
             <Button.Flyout>
               <MenuFlyout>
                 <MenuItem Header="{l:Loc Collections_Rename}" Command="{Binding RenameCommand}" />
+                <MenuItem Header="{l:Loc Collections_ChangeCover}" IsVisible="{Binding HasCoverCommands}">
+                  <MenuItem Header="{l:Loc Collections_UseItemAsCover}" Command="{Binding UseItemAsCoverCommand}" />
+                  <MenuItem Header="{l:Loc Collections_ChooseCoverImage}" Command="{Binding ChooseCoverImageCommand}" />
+                  <Separator />
+                  <MenuItem Header="{l:Loc Collections_ResetCover}" Command="{Binding ResetCoverCommand}" />
+                </MenuItem>
                 <MenuItem Header="{l:Loc Collections_Delete}" Command="{Binding DeleteCommand}" />
               </MenuFlyout>
             </Button.Flyout>
@@ -342,6 +364,11 @@
             <TextBlock Classes="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="Secondary" Text="{Binding Subtitle}" />
           </StackPanel>
+        </DockPanel>
+        <!-- While an item is being picked for the cover (E11-S03-T03). -->
+        <DockPanel IsVisible="{Binding IsPicking}" HorizontalSpacing="{DynamicResource Space.M}">
+          <Button DockPanel.Dock="Right" Content="{l:Loc CoverPick_Cancel}" Command="{Binding CancelPickCommand}" />
+          <TextBlock Text="{l:Loc CoverPick_Hint}" VerticalAlignment="Center" />
         </DockPanel>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsScopeChipVisible}">
           <Border Background="{DynamicResource Brush.State.Hover}"

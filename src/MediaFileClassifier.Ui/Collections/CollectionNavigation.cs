@@ -25,6 +25,7 @@ public sealed class CollectionNavigation : INavigationContributor
     private readonly Localizer localizer;
     private readonly CollectionManager manager;
     private readonly CollectionMembership membership;
+    private readonly CollectionCovers? covers;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CollectionNavigation"/> class.
@@ -33,7 +34,8 @@ public sealed class CollectionNavigation : INavigationContributor
     /// <param name="manager">Creates, renames and deletes collections.</param>
     /// <param name="membership">Adds the items dropped on a collection.</param>
     /// <param name="localizer">UI strings.</param>
-    public CollectionNavigation(ISender sender, CollectionManager manager, CollectionMembership membership, Localizer localizer)
+    /// <param name="covers">Shows the collections' covers, or <see langword="null"/> to keep the icons.</param>
+    public CollectionNavigation(ISender sender, CollectionManager manager, CollectionMembership membership, Localizer localizer, CollectionCovers? covers = null)
     {
         ArgumentNullException.ThrowIfNull(manager);
         ArgumentNullException.ThrowIfNull(membership);
@@ -43,6 +45,7 @@ public sealed class CollectionNavigation : INavigationContributor
         this.manager = manager;
         this.membership = membership;
         this.localizer = localizer;
+        this.covers = covers;
         var create = new AsyncRelayCommand(() => manager.CreateAsync());
         Section = new NavigationSection(SectionKey, localizer.Get("Navigation_Collections"), order: 50)
         {
@@ -64,6 +67,10 @@ public sealed class CollectionNavigation : INavigationContributor
             ? [new NavigationEntry(EmptyKey, localizer.Get("Collections_Empty"), string.Empty, scope: null) { IsMuted = true }]
             : collections.Select(ToEntry).ToList();
         NavigationEntry.Merge(Section.Entries, fresh);
+        if (covers is not null)
+        {
+            await covers.ApplyAsync(Section.Entries, cancellationToken);
+        }
     }
 
     private NavigationEntry ToEntry(CollectionSummary summary)
@@ -80,9 +87,31 @@ public sealed class CollectionNavigation : INavigationContributor
         entry.Actions =
         [
             new NavigationAction(localizer.Get("Collections_Open"), new RelayCommand(() => manager.Open(entry))),
+            .. CoverActions(entry),
             new NavigationAction(localizer.Get("Collections_Rename"), new AsyncRelayCommand(() => manager.RenameAsync(id, entry.Label)), Key.F2),
             new NavigationAction(localizer.Get("Collections_Delete"), new AsyncRelayCommand(() => manager.DeleteAsync(id, entry.Label)), Key.Delete),
         ];
         return entry;
+    }
+
+    // Change cover… (E11-S03-T03): the three choices of its submenu, flat in the entry's context menu.
+    private IEnumerable<NavigationAction> CoverActions(NavigationEntry entry)
+    {
+        if (covers is not { } cover || entry.Scope is not CollectionScope scope)
+        {
+            return [];
+        }
+
+        var id = scope.CollectionId;
+        return
+        [
+            new NavigationAction(localizer.Get("Collections_UseItemAsCover"), new RelayCommand(() =>
+            {
+                manager.Open(entry);
+                cover.StartPick(id);
+            })),
+            new NavigationAction(localizer.Get("Collections_ChooseCoverImage"), new AsyncRelayCommand(() => cover.ChooseImageAsync(id))),
+            new NavigationAction(localizer.Get("Collections_ResetCover"), new AsyncRelayCommand(() => cover.ResetAsync(id))),
+        ];
     }
 }

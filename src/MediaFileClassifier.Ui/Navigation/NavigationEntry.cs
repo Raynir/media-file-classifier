@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
@@ -17,6 +18,7 @@ public sealed partial class NavigationEntry : NavigationNode
     private readonly Func<CancellationToken, Task<IReadOnlyList<NavigationEntry>>>? loadChildren;
     private Task? loading;
     private Geometry? icon;
+    private ThumbnailLease? coverLease;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NavigationEntry"/> class.
@@ -125,6 +127,32 @@ public sealed partial class NavigationEntry : NavigationNode
     public Geometry? Icon => icon ??= IconKey.Length > 0 && Application.Current?.TryGetResource(IconKey, null, out var resource) == true
         ? resource as Geometry
         : null;
+
+    /// <summary>
+    /// Gets or sets the picture shown in place of the icon, e.g. a collection's cover (E11-S03), or <see langword="null"/>
+    /// for the icon. Set through <see cref="SetCover"/>, which keeps the bitmap alive.
+    /// </summary>
+    [ObservableProperty]
+    public partial Bitmap? CoverImage { get; private set; }
+
+    /// <summary>
+    /// Gets the key of the cover shown, which changes when the picture does, or <see langword="null"/> for none.
+    /// </summary>
+    public string? CoverKey { get; private set; }
+
+    /// <summary>
+    /// Shows a picture in place of the icon, and lets go of the one shown before.
+    /// </summary>
+    /// <param name="key">Identifies the picture; it changes when the picture does.</param>
+    /// <param name="lease">The lease on the picture, or <see langword="null"/> for the icon.</param>
+    public void SetCover(string? key, ThumbnailLease? lease)
+    {
+        var old = coverLease;
+        coverLease = lease;
+        CoverKey = key;
+        CoverImage = lease?.Bitmap;
+        old?.Dispose();
+    }
 
     /// <summary>
     /// Gets or sets the browser scope it selects.

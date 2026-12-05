@@ -93,6 +93,24 @@ public sealed class AppCommand : ObservableObject, ICommand, IMenuEntry
     public string? Submenu { get; init; }
 
     /// <summary>
+    /// Gets a loader for the entries of a submenu that depends on the context, e.g. the collections in "Add to
+    /// collection", or <see langword="null"/> for a plain command. Menus list a <see cref="DynamicSubmenu"/> in its
+    /// place, which loads the entries each time the commands are refreshed (when a menu opens).
+    /// </summary>
+    public Func<CancellationToken, Task<IReadOnlyList<IMenuEntry>>>? SubmenuLoader { get; init; }
+
+    /// <summary>
+    /// Gets a rule that returns the label when it depends on the context, e.g. "Remove from Wedding", or
+    /// <see langword="null"/> to use the label from <see cref="LabelKey"/>.
+    /// </summary>
+    public Func<string?>? DynamicLabel { get; init; }
+
+    /// <summary>
+    /// Gets the submenu that stands for the command in menus when it has a <see cref="SubmenuLoader"/>, else <see langword="null"/>.
+    /// </summary>
+    internal DynamicSubmenu? Dynamic { get; private set; }
+
+    /// <summary>
     /// Gets the shortcut shown in menus, or <c>null</c>. The keymap sets it from its first binding for the
     /// command (E16-S01); commands never declare their own.
     /// </summary>
@@ -194,7 +212,8 @@ public sealed class AppCommand : ObservableObject, ICommand, IMenuEntry
 
     private void Evaluate(bool checkContext)
     {
-        Label = localizer?.Get(LabelKey) ?? LabelKey;
+        // Not while the registry is being built: the rule may need services that need the registry.
+        Label = (checkContext ? DynamicLabel?.Invoke() : null) ?? localizer?.Get(LabelKey) ?? LabelKey;
         string? reason = null;
         if (RequiredCapability is not null && capabilities?.Check(RequiredCapability) is { IsAvailable: false } state)
         {
@@ -219,6 +238,11 @@ public sealed class AppCommand : ObservableObject, ICommand, IMenuEntry
         if (wasEnabled != IsEnabled)
         {
             CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        if (checkContext)
+        {
+            Dynamic?.Reload(IsEnabled && IsApplicable);
         }
     }
 
@@ -264,6 +288,7 @@ public sealed class AppCommand : ObservableObject, ICommand, IMenuEntry
     {
         this.localizer = localizer;
         this.capabilities = capabilities;
+        Dynamic = SubmenuLoader is null ? null : new DynamicSubmenu(this);
 
         // Not the applicability rules yet: they may resolve services that need the registry, which is still being built.
         // Every command is evaluated again when a menu opens and just before it runs.

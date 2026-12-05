@@ -1,5 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
+using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Navigation;
 
 namespace MediaFileClassifier.Ui.Views.Navigation;
@@ -10,12 +13,62 @@ namespace MediaFileClassifier.Ui.Views.Navigation;
 /// </summary>
 public partial class NavigationPanelView : UserControl
 {
+    private NavigationEntry? dropTarget;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="NavigationPanelView"/> class.
     /// </summary>
     public NavigationPanelView()
     {
         InitializeComponent();
+
+        // Media items dragged from the grid (E11-S02-T03): a collection takes them, nothing else does. Files from
+        // Explorer are left to the window's drop.
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => SetDropTarget(null, null));
+        AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(ItemDragPayload.Format) || ItemDragPayload.Current is not { } payload)
+        {
+            return;
+        }
+
+        var entry = (e.Source as StyledElement)?.DataContext as NavigationEntry;
+        SetDropTarget(entry is { DropItems: not null, DropHint: not null } ? entry : null, payload);
+        e.DragEffects = dropTarget is null ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(ItemDragPayload.Format) || ItemDragPayload.Current is not { } payload)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var drop = dropTarget?.DropItems;
+        SetDropTarget(null, null);
+        if (drop is not null)
+        {
+            // After the drop completes, so the drag in the grid ends first.
+            Dispatcher.UIThread.Post(() => _ = drop(payload));
+        }
+    }
+
+    private void SetDropTarget(NavigationEntry? entry, ItemDragPayload? payload)
+    {
+        if (ReferenceEquals(entry, dropTarget))
+        {
+            return;
+        }
+
+        dropTarget?.ActiveDropHint = null;
+        dropTarget = entry;
+        dropTarget?.ActiveDropHint = payload is null ? null : entry!.DropHint!(payload);
     }
 
     private static IReadOnlyList<NavigationAction> ActionsOf(object? node) => node switch

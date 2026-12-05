@@ -6,6 +6,7 @@
              x:Class="MediaFileClassifier.Ui.Views.Navigation.NavigationPanelView"
              xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
              sc:Shortcuts.Scope="navigation"
+             DragDrop.AllowDrop="True"
              x:DataType="vm:NavigationPanelViewModel">
   <!-- Provisional navigation panel (D095), after Figma 25:133 and the collapsed rail 30:3094. E13-S02-T00 designs the real one. -->
   <UserControl.Styles>
@@ -18,6 +19,19 @@
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <!-- A collection under dragged items (E11-S02-T03, D697): the selection outline and hover fill. -->
+    <Style Selector="Border.NavRow">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.NavRow.DropTarget">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <Style Selector="Button.Rail.DropTarget">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
     </Style>
     <Style Selector="Button.Rail.Selected">
       <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
@@ -49,9 +63,10 @@
           </DockPanel>
         </TreeDataTemplate>
         <TreeDataTemplate DataType="nav:NavigationEntry" ItemsSource="{Binding Children}">
+          <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">
           <DockPanel HorizontalSpacing="{DynamicResource Space.S}" ToolTip.Tip="{Binding ToolTip}">
             <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{Binding Icon}" />
-            <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center" />
+            <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding TrailingText}" VerticalAlignment="Center" />
             <PathIcon DockPanel.Dock="Right"
                       Classes="Small"
                       Data="{StaticResource Icon.Status.Offline}"
@@ -59,6 +74,7 @@
                       AutomationProperties.Name="{l:Loc Folders_State_Offline}" />
             <TextBlock Classes.Tertiary="{Binding IsMuted}" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="{Binding LabelWrapping}" />
           </DockPanel>
+          </Border>
         </TreeDataTemplate>
       </TreeView.DataTemplates>
     </TreeView>
@@ -79,6 +95,7 @@
                   <DataTemplate x:DataType="nav:NavigationEntry">
                     <Button Classes="Icon Rail"
                             Classes.Selected="{Binding IsSelected}"
+                            Classes.DropTarget="{Binding IsDropTarget}"
                             Command="{Binding $parent[UserControl].((vm:NavigationPanelViewModel)DataContext).SelectCommand}"
                             CommandParameter="{Binding}"
                             ToolTip.Tip="{Binding ToolTip}"

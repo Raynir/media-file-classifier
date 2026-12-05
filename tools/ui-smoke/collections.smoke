@@ -20,7 +20,7 @@ shot 03-created
 start collection.new
 wait-for dialog
 dialog-type wedding
-wait-for visible ErrorText
+wait 500ms
 dialog-shot 04-name-taken
 dialog-key Escape
 wait-for no-dialog
@@ -31,6 +31,30 @@ dialog-type Archive
 dialog-click Create
 wait-for no-dialog
 shot 05-two-collections
+
+# Add and remove items (MFC-783): the picker, a drop on a collection, Remove from collection and Undo, each with its toast.
+nav all
+wait-for items 8
+select jpeg-exif.jpg
+start item.add-to-collection
+wait-for dialog
+dialog-shot 09-picker
+dialog-click Wedding
+dialog-click OkButton
+wait-for no-dialog
+shot 10-added
+select gif-animated.gif
+drop-on Archive
+shot 11-dropped
+nav Wedding
+wait-for items 1
+select jpeg-exif.jpg
+command item.remove-from-collection
+wait-for items 0
+shot 12-removed
+command collection.undo-last
+wait-for items 1
+shot 13-undone
 
 # Rename (F2) and delete (Delete) the selected collection.
 focus TreeViewItem

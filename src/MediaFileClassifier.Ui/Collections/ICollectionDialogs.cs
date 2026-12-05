@@ -24,6 +24,13 @@ public interface ICollectionDialogs
     /// <param name="confirmation">The dialog's view-model.</param>
     /// <returns><see langword="true"/> to delete it.</returns>
     Task<bool> ConfirmDeleteAsync(DeleteCollectionViewModel confirmation);
+
+    /// <summary>
+    /// Shows the "More collections…" picker.
+    /// </summary>
+    /// <param name="picker">The dialog's view-model.</param>
+    /// <returns><see langword="true"/> when the user pressed OK.</returns>
+    Task<bool> ShowPickerAsync(CollectionPickerViewModel picker);
 }
 
 /// <summary>
@@ -57,6 +64,20 @@ public sealed class CollectionDialogs(Localizer localizer) : ICollectionDialogs
         }
 
         confirmation.Answered += (_, delete) => window.Close(delete);
+        return window.ShowDialog<bool>(owner);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> ShowPickerAsync(CollectionPickerViewModel picker)
+    {
+        ArgumentNullException.ThrowIfNull(picker);
+
+        if (Create(picker, picker.Title) is not var (window, owner))
+        {
+            return Task.FromResult(false);
+        }
+
+        picker.Answered += (_, ok) => window.Close(ok);
         return window.ShowDialog<bool>(owner);
     }
 

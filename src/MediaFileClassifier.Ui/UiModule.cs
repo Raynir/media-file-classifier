@@ -90,6 +90,7 @@ public static class UiModule
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<DeleteCollectionViewModel, DeleteCollectionView>()
+            .Register<CollectionPickerViewModel, CollectionPickerView>()
             .Register<UnsavedChangesViewModel, UnsavedChangesView>()
             .Register<WelcomeViewModel, WelcomeView>()
             .Register<CreateLibraryViewModel, CreateLibraryView>()
@@ -197,6 +198,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, FolderNavigation>());
         services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
         services.AddSingleton<CollectionManager>();
+        services.AddSingleton<CollectionMembership>();
         services.AddSingleton<NavigationPanelViewModel>();
         services.AddSingleton<LibraryOpener>();
         services.AddSingleton<WelcomeViewModel>();
@@ -351,6 +353,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ProcessingCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, NavigationCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionItemCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, ProcessingStatusSegment>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, SelectionStatusSegment>());
 

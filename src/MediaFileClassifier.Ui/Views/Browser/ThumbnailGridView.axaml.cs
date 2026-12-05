@@ -19,7 +19,13 @@ namespace MediaFileClassifier.Ui.Views.Browser;
 /// </summary>
 public partial class ThumbnailGridView : UserControl
 {
+    // How far the pointer moves with the button down before a drag of the selection starts, in pixels.
+    private const double DragDistance = 6;
+
     private ThumbnailGridViewModel? viewModel;
+    private Point? dragOrigin;
+    private PointerPressedEventArgs? dragTrigger;
+    private int? deferredClick;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ThumbnailGridView"/> class.
@@ -36,6 +42,9 @@ public partial class ThumbnailGridView : UserControl
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         AddHandler(DoubleTappedEvent, OnDoubleTapped);
         Scroller.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
+        Scroller.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+        Scroller.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        Scroller.AddHandler(PointerCaptureLostEvent, (_, _) => dragOrigin = null, RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         Scroller.LostFocus += (_, _) => viewModel?.IsFocusVisible = false;
         Scroller.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
@@ -205,9 +214,18 @@ public partial class ThumbnailGridView : UserControl
                 ? control ? SelectionGesture.AddRange : SelectionGesture.Range
                 : control ? SelectionGesture.Toggle : SelectionGesture.Replace;
 
-            // A double-click's second press keeps the selection the first one made.
-            if (e.ClickCount < 2)
+            // A press and a move of a few pixels drags the selection onto a collection (E11-S02-T03).
+            dragOrigin = point.Position;
+            dragTrigger = e;
+            deferredClick = null;
+            if (gesture == SelectionGesture.Replace && tile.IsSelected && viewModel.Selection.Count > 1)
             {
+                // The selection of several items stays so it can be dragged; a click that doesn't drag selects just this one on release.
+                deferredClick = tile.Index;
+            }
+            else if (e.ClickCount < 2)
+            {
+                // A double-click's second press keeps the selection the first one made.
                 _ = viewModel.ClickAsync(tile.Index, gesture);
             }
         }
@@ -216,6 +234,59 @@ public partial class ThumbnailGridView : UserControl
             // A click on the space between tiles deselects everything, as in Windows Explorer.
             viewModel.IsFocusVisible = false;
             viewModel.ClearSelection();
+        }
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (dragOrigin is not { } origin || viewModel is null)
+        {
+            return;
+        }
+
+        var point = e.GetCurrentPoint(Scroller);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            dragOrigin = null;
+            return;
+        }
+
+        var offset = point.Position - origin;
+        if (Math.Abs(offset.X) < DragDistance && Math.Abs(offset.Y) < DragDistance)
+        {
+            return;
+        }
+
+        dragOrigin = null;
+        deferredClick = null;
+        if (dragTrigger is { } trigger && viewModel.BeginItemDrag() is { } payload)
+        {
+            _ = DragAsync(trigger, payload);
+        }
+    }
+
+    private static async Task DragAsync(PointerPressedEventArgs e, ItemDragPayload payload)
+    {
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(ItemDragPayload.Format, "items"));
+        ItemDragPayload.Current = payload;
+        try
+        {
+            await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Copy);
+        }
+        finally
+        {
+            ItemDragPayload.Current = null;
+        }
+    }
+
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        dragOrigin = null;
+        if (deferredClick is { } index && viewModel is not null)
+        {
+            deferredClick = null;
+            _ = viewModel.ClickAsync(index, SelectionGesture.Replace);
         }
     }
 

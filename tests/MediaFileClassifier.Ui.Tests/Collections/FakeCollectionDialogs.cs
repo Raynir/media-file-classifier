@@ -15,6 +15,11 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
     public Func<CollectionNameViewModel, Task>? OnName { get; set; }
 
     /// <summary>
+    /// Gets or sets what the test does with the picker (tick rows, then OK or Cancel); the default cancels it.
+    /// </summary>
+    public Action<CollectionPickerViewModel>? OnPicker { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the delete question is answered with Delete.
     /// </summary>
     public bool DeleteAnswer { get; set; }
@@ -28,6 +33,11 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
     /// Gets the delete questions shown, in order.
     /// </summary>
     public List<DeleteCollectionViewModel> Deletes { get; } = [];
+
+    /// <summary>
+    /// Gets the pickers shown, in order.
+    /// </summary>
+    public List<CollectionPickerViewModel> Pickers { get; } = [];
 
     /// <inheritdoc />
     public async Task<bool> ShowNameAsync(CollectionNameViewModel name)
@@ -48,6 +58,16 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
     {
         Deletes.Add(confirmation);
         return Task.FromResult(DeleteAnswer);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> ShowPickerAsync(CollectionPickerViewModel picker)
+    {
+        Pickers.Add(picker);
+        var ok = false;
+        picker.Answered += (_, answer) => ok = answer;
+        OnPicker?.Invoke(picker);
+        return Task.FromResult(ok);
     }
 
     /// <summary>

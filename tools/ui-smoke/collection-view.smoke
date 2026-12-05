@@ -43,3 +43,10 @@ drop-reorder 0
 shot 04-dropped-at-start
 drop-reorder 8
 shot 05-dropped-at-end
+
+# Covers (MFC-793): the default cover is the first item; Set as cover pins another one, shown in the header and the navigation.
+shot 06-default-cover
+select webp-animated.webp
+command item.set-as-cover
+wait 1000ms
+shot 07-pinned-cover

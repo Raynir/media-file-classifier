@@ -1,5 +1,5 @@
-# Collection tree in the navigation panel (MFC-799): nested collections, New sub-collection, drag re-parenting (cycle and name
-# errors), Move to, expand state. Steps are in docs/testing.md.
+# Collection tree in the navigation panel (MFC-799, MFC-802): nested collections, New sub-collection, drag re-parenting (cycle and name
+# errors), Move to, expand state, deleting a parent (both choices). Steps are in docs/testing.md.
 #   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collection-tree.smoke --out artifacts/ui-smoke
 
 window 1400x1000
@@ -45,3 +45,27 @@ shot 05-two-parents
 drop-collection Kyoto > top
 drop-collection Italy 2024 > top
 shot 06-back-to-top-level
+
+# Deleting a parent (MFC-802): the default moves the sub-collections up; the other choice deletes them too.
+drop-collection Italy 2024 > Trips
+drop-collection Kyoto > Trips
+expand Trips
+entry-action Trips > Delete…
+wait-for dialog
+dialog-focus CancelButton
+dialog-shot 07-delete-parent-dialog
+dialog-click DeleteButton
+wait-for no-dialog
+wait 500ms
+shot 08-moved-up-after-delete
+
+drop-collection Kyoto > Wallpapers
+expand Wallpapers
+entry-action Wallpapers > Delete…
+wait-for dialog
+dialog-click DeleteSubsRadio
+dialog-shot 09-delete-both-dialog
+dialog-click DeleteButton
+wait-for no-dialog
+wait 500ms
+shot 10-after-delete-both

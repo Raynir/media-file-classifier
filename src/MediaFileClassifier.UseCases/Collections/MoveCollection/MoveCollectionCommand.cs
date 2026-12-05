@@ -50,7 +50,7 @@ public sealed class MoveCollectionCommandHandler(ILibrarySession session, IPubli
         var outcome = await library.Collections.MoveAsync(request.CollectionId, request.ParentId, cancellationToken).ConfigureAwait(false);
         if (outcome == CollectionMoveOutcome.Moved)
         {
-            await publisher.Publish(new CollectionsChanged(CollectionChange.Collections, [request.CollectionId], []), CancellationToken.None).ConfigureAwait(false);
+            await publisher.Publish(new CollectionsChanged(CollectionChange.Collections | CollectionChange.Memberships, [request.CollectionId], []), CancellationToken.None).ConfigureAwait(false);
         }
 
         return new MoveCollectionResult(outcome, outcome == CollectionMoveOutcome.NotFound ? null : collection.ParentId);

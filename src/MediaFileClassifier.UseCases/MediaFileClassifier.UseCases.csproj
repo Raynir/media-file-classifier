@@ -12,4 +12,8 @@
     <PackageReference Include="Riok.Mapperly" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="MediaFileClassifier.Infrastructure.Tests" />
+  </ItemGroup>
+
 </Project>

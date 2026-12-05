@@ -96,7 +96,7 @@ public sealed class CollectionTreeFlowTests : IAsyncLifetime
         Assert.True(undone.Moved);
         Assert.Equal(other, undone.PreviousParentId);
         Assert.Equal(2, published.Count);
-        Assert.All(published, change => Assert.Equal((CollectionChange.Collections, kyoto), (change.Change, Assert.Single(change.CollectionIds))));
+        Assert.All(published, change => Assert.Equal((CollectionChange.Collections | CollectionChange.Memberships, kyoto), (change.Change, Assert.Single(change.CollectionIds))));
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class CollectionTreeFlowTests : IAsyncLifetime
 
         Assert.True(await Sender.Send(new SetIncludeSubCollectionsCommand(trips, false), Token));
 
-        Assert.Equal(CollectionChange.Collections, Assert.Single(published).Change);
+        Assert.Equal(CollectionChange.Collections | CollectionChange.Memberships, Assert.Single(published).Change);
         Assert.Equal([own], (await Sender.Send(new GetCollectionItemsQuery(trips), Token)).Select(membership => membership.ItemId));
         Assert.False((await Sender.Send(new GetCollectionTreeQuery(), Token))[0].Collection.IncludeSubCollections);
         Assert.False(await Sender.Send(new SetIncludeSubCollectionsCommand(Id<Collection>.New(), true), Token));

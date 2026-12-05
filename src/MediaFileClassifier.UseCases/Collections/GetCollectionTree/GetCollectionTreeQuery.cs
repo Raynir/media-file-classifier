@@ -76,23 +76,48 @@ internal static class CollectionTree
             .ToLookup(collection => collection.ParentId!.Value);
         HashSet<Id<Collection>> placed = [];
 
-        CollectionTreeNode Node(CollectionSummary collection, int depth)
+        // Iterative, so a very deep chain can't overflow the stack. Visits in depth-first order, checking "placed" when a
+        // collection is reached, then builds the nodes from the last visited back, so children exist before their parent.
+        CollectionTreeNode Node(CollectionSummary root, int rootDepth)
         {
-            List<CollectionTreeNode> nodes = [];
-            foreach (var child in CollectionNames.Sort(children[collection.Id]))
+            List<(CollectionSummary Collection, int Depth)> visited = [];
+            List<int> parents = [];
+            Stack<(CollectionSummary Collection, int Depth, int Parent)> pending = new([(root, rootDepth, -1)]);
+            while (pending.TryPop(out var current))
             {
-                if (placed.Add(child.Id))
+                if (current.Parent >= 0 && !placed.Add(current.Collection.Id))
                 {
-                    nodes.Add(Node(child, depth + 1));
+                    continue;
+                }
+
+                var index = visited.Count;
+                visited.Add((current.Collection, current.Depth));
+                parents.Add(current.Parent);
+                foreach (var child in CollectionNames.Sort(children[current.Collection.Id]).Reverse())
+                {
+                    pending.Push((child, current.Depth + 1, index));
                 }
             }
 
-            return new CollectionTreeNode(
-                collection,
-                depth,
-                totals.GetValueOrDefault(collection.Id),
-                nodes.Sum(node => node.DescendantCount + 1),
-                nodes);
+            var childNodes = new List<CollectionTreeNode>?[visited.Count];
+            CollectionTreeNode? built = null;
+            for (var index = visited.Count - 1; index >= 0; index--)
+            {
+                var nodes = childNodes[index] ?? [];
+                nodes.Reverse();
+                built = new CollectionTreeNode(
+                    visited[index].Collection,
+                    visited[index].Depth,
+                    totals.GetValueOrDefault(visited[index].Collection.Id),
+                    nodes.Sum(node => node.DescendantCount + 1),
+                    nodes);
+                if (parents[index] >= 0)
+                {
+                    (childNodes[parents[index]] ??= []).Add(built);
+                }
+            }
+
+            return built!;
         }
 
         List<CollectionTreeNode> roots = [];

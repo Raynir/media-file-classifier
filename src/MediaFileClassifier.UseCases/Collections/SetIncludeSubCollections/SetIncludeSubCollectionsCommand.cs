@@ -31,7 +31,7 @@ public sealed class SetIncludeSubCollectionsCommandHandler(ILibrarySession sessi
             return false;
         }
 
-        await publisher.Publish(new CollectionsChanged(CollectionChange.Collections, [request.CollectionId], []), CancellationToken.None).ConfigureAwait(false);
+        await publisher.Publish(new CollectionsChanged(CollectionChange.Collections | CollectionChange.Memberships, [request.CollectionId], []), CancellationToken.None).ConfigureAwait(false);
         return true;
     }
 }

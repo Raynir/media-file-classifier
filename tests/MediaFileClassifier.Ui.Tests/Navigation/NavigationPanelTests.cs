@@ -219,7 +219,8 @@ public sealed class NavigationPanelTests : IAsyncDisposable
     public async Task DuplicatesEntry_ShowsTheOpenGroupCount_AndSwapsTheBrowserForTheView()
     {
         await CreateLibraryAsync();
-        var items = await Library.Items.GetSummariesAsync(0, 10, Token);
+        // The excluded item shares a millisecond with the others, so by ID order it can land in the first two: pick twins that can form a group.
+        var items = (await Library.Items.GetSummariesAsync(0, 10, Token)).Where(item => item.Status != MediaItemStatus.Excluded).ToList();
         var twins = await Library.Items.GetByIdsAsync([items[0].Id, items[1].Id], Token);
         foreach (var twin in twins)
         {

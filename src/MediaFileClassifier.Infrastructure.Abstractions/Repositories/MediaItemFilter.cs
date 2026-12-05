@@ -48,4 +48,10 @@ public sealed record MediaItemFilter
     /// Gets the collection whose members to show (E11-S02), Missing and Offline ones included, or <c>null</c> for any.
     /// </summary>
     public Id<Collection>? CollectionId { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="CollectionId"/> also shows the items of the collection's sub-collections,
+    /// at any depth, each item once (E11-S04). Only matters with <see cref="CollectionId"/>.
+    /// </summary>
+    public bool IncludeSubCollections { get; init; }
 }

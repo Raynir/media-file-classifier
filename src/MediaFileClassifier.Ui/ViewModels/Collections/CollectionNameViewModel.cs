@@ -34,13 +34,16 @@ public sealed partial class CollectionNameViewModel : ViewModelBase
     /// <param name="localizer">UI strings.</param>
     /// <param name="errorDelay">How long the error waits after the last keystroke, or <see langword="null"/> for
     /// <see cref="ErrorDelay"/>.</param>
+    /// <param name="parentName">The name of the collection a new one is created in (E11-S04), or <see langword="null"/>
+    /// for a top-level one.</param>
     public CollectionNameViewModel(
         bool isRename,
         string initialName,
         IReadOnlyList<string> siblings,
         Func<string, Task<CollectionNameError?>> save,
         Localizer localizer,
-        TimeSpan? errorDelay = null)
+        TimeSpan? errorDelay = null,
+        string? parentName = null)
     {
         ArgumentNullException.ThrowIfNull(siblings);
         ArgumentNullException.ThrowIfNull(save);
@@ -50,7 +53,9 @@ public sealed partial class CollectionNameViewModel : ViewModelBase
         this.save = save;
         this.localizer = localizer;
         this.errorDelay = errorDelay ?? ErrorDelay;
-        Title = localizer[isRename ? "CollectionName_TitleRename" : "CollectionName_TitleNew"];
+        Title = parentName is not null && !isRename
+            ? localizer.Format("CollectionName_TitleNewSub", parentName)
+            : localizer[isRename ? "CollectionName_TitleRename" : "CollectionName_TitleNew"];
         ConfirmLabel = localizer[isRename ? "CollectionName_Rename" : "CollectionName_Create"];
         IsRename = isRename;
         Name = initialName;

@@ -279,8 +279,8 @@ public sealed class CollectionManagementTests : IAsyncDisposable
 
         var actions = Section.Entries.Single().Actions;
 
-        Assert.Equal(["Open", "Rename…", "Delete…"], actions.Select(action => action.Label));
-        Assert.Equal([null, Avalonia.Input.Key.F2, Avalonia.Input.Key.Delete], actions.Select(action => action.Key));
+        Assert.Equal(["Open", "New sub-collection…", "Move to…", "Rename…", "Delete…"], actions.Select(action => action.Label));
+        Assert.Equal([null, null, null, Avalonia.Input.Key.F2, Avalonia.Input.Key.Delete], actions.Select(action => action.Key));
     }
 
     private static Id<Domain.Collections.Collection> IdOf(NavigationEntry entry) => ((CollectionScope)entry.Scope!).CollectionId;

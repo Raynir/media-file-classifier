@@ -70,19 +70,30 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
     public IEnumerable<string> OfferedValues => Options.Select(option => option.Value);
 
     /// <summary>
+    /// Tells whether a stored value is one the options offer, with or without the mark for sub-options.
+    /// </summary>
+    /// <param name="value">The stored value.</param>
+    /// <param name="offered">The values the options offer, from <see cref="OfferedValues"/>.</param>
+    /// <returns>Whether it is offered.</returns>
+    public static bool IsOffered(string value, IReadOnlySet<string> offered) => offered.Contains(SubOptionValue.Of(value));
+
+    /// <summary>
     /// Describes each value of a state on its own, for a chip per value.
     /// </summary>
     /// <param name="value">The state's value.</param>
     /// <returns>Each value with its label.</returns>
     public IEnumerable<(string Value, string Text)> DescribeEach(FilterValue value) =>
-        value is MultiSelectValue multi ? multi.Values.Select(item => (item, names.GetValueOrDefault(item, item))) : [];
+        value is MultiSelectValue multi ? multi.Values.Select(item => (item, NameOf(item))) : [];
 
     /// <inheritdoc />
     public override FilterValue? Value
     {
         get
         {
-            var ticked = Options.Where(option => option.IsChecked).Select(option => option.Value).ToList();
+            var ticked = Options
+                .Where(option => option.IsChecked)
+                .Select(option => option.HasChildren && option.IncludeSubOptions ? SubOptionValue.With(option.Value) : option.Value)
+                .ToList();
             return ticked.Count == 0 ? null : new MultiSelectValue(ticked);
         }
     }
@@ -106,10 +117,10 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
         {
             var text = TextOf(option.DisplayNameKey, option.DisplayName ?? option.Value);
             names[option.Value] = text;
-            var item = new FilterOptionViewModel(option.Value, text, option.Count is { } count ? Format.Number(count) : null);
+            var item = new FilterOptionViewModel(option.Value, text, option.Count is { } count ? Format.Number(count) : null, option.Depth, option.HasChildren);
             item.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(FilterOptionViewModel.IsChecked))
+                if (e.PropertyName is nameof(FilterOptionViewModel.IsChecked) or nameof(FilterOptionViewModel.IncludeSubOptions))
                 {
                     NotifyChanged();
                 }
@@ -139,7 +150,17 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
 
     /// <inheritdoc />
     public override string Describe(FilterValue value) =>
-        value is MultiSelectValue multi ? string.Join(", ", multi.Values.Select(item => names.GetValueOrDefault(item, item))) : string.Empty;
+        value is MultiSelectValue multi ? string.Join(", ", multi.Values.Select(NameOf)) : string.Empty;
+
+    // The option's name, and "+ sub-collections" after it when the value includes them and the option has some (E11-S04).
+    private string NameOf(string value)
+    {
+        var id = SubOptionValue.Of(value);
+        var name = names.GetValueOrDefault(id, id);
+        return SubOptionValue.Includes(value) && Options.FirstOrDefault(option => option.Value == id)?.HasChildren == true
+            ? Localizer.Format("Filter_WithSubCollections", name)
+            : name;
+    }
 
     /// <inheritdoc />
     protected override void LoadCore(FilterValue? value)
@@ -148,7 +169,9 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
         pending = value is MultiSelectValue multi ? multi.Values : [];
         foreach (var option in Options)
         {
-            option.IsChecked = pending.Contains(option.Value, StringComparer.Ordinal);
+            var stored = pending.FirstOrDefault(item => SubOptionValue.Of(item) == option.Value);
+            option.IsChecked = stored is not null;
+            option.IncludeSubOptions = stored is null || SubOptionValue.Includes(stored);
         }
     }
 }

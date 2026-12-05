@@ -368,6 +368,26 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task RemoveFrom_InAParentThatShowsItsSubCollections_ExplainsWhenTheItemsAreInASubCollection()
+    {
+        var membership = await StartAsync();
+        var trips = await CreateAsync("Trips");
+        var italy = (await Sender.Send(new CreateCollectionCommand("Italy", null, trips), Token)).CollectionId!.Value;
+        var (registry, selection) = Commands(membership);
+        await Sender.Send(new AddToCollectionCommand(italy, ids), Token);
+        await panel!.RefreshAsync();
+        panel.Select(panel.FindCollection(trips)!);
+        await SelectAllAsync(selection);
+
+        await registry[CollectionItemCommands.RemoveFrom].ExecuteAsync();
+
+        Assert.Equal(
+            "Nothing removed: these items are in a sub-collection of Trips. Open that sub-collection to remove them.",
+            notifications.Raised.Single().Message);
+        Assert.Equal(ids.Count, (await MembersAsync(italy)).Count);
+    }
+
+    [Fact]
     public async Task UndoCommand_AppliesOnlyWhileAChangeCanBeUndone_AndRunsIt()
     {
         var membership = await StartAsync();

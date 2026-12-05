@@ -20,9 +20,25 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
     public Action<CollectionPickerViewModel>? OnPicker { get; set; }
 
     /// <summary>
+    /// Gets or sets what the test does with the "Move to…" picker (choose a row, then Move or Cancel); the default cancels it.
+    /// </summary>
+    public Action<MoveCollectionViewModel>? OnMove { get; set; }
+
+    /// <summary>
+    /// Gets the "Move to…" pickers shown, in order.
+    /// </summary>
+    public List<MoveCollectionViewModel> Moves { get; } = [];
+
+    /// <summary>
     /// Gets or sets whether the delete question is answered with Delete.
     /// </summary>
     public bool DeleteAnswer { get; set; }
+
+    /// <summary>
+    /// Gets or sets what the test does with the delete question before it is answered, such as choosing the radio button of a
+    /// parent's dialog; the default does nothing.
+    /// </summary>
+    public Action<DeleteCollectionViewModel>? OnDelete { get; set; }
 
     /// <summary>
     /// Gets the name dialogs shown, in order.
@@ -57,6 +73,7 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
     public Task<bool> ConfirmDeleteAsync(DeleteCollectionViewModel confirmation)
     {
         Deletes.Add(confirmation);
+        OnDelete?.Invoke(confirmation);
         return Task.FromResult(DeleteAnswer);
     }
 
@@ -67,6 +84,16 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
         var ok = false;
         picker.Answered += (_, answer) => ok = answer;
         OnPicker?.Invoke(picker);
+        return Task.FromResult(ok);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> ShowMoveAsync(MoveCollectionViewModel move)
+    {
+        Moves.Add(move);
+        var ok = false;
+        move.Answered += (_, answer) => ok = answer;
+        OnMove?.Invoke(move);
         return Task.FromResult(ok);
     }
 

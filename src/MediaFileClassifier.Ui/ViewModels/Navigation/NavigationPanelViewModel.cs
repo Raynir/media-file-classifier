@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Collections;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -165,6 +167,12 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         {
             Select(FirstSelectable());
         }
+        else if (selected?.Scope is CollectionScope shown && source.Scope is CollectionScope open && open.CollectionId == shown.CollectionId && open != shown)
+        {
+            // Include sub-collections was switched (E11-S04), or the last sub-collection went: the same collection shows
+            // another set of items.
+            source.Scope = shown;
+        }
     }
 
     /// <summary>
@@ -175,10 +183,19 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
     /// <returns>The entry that was selected, or <see langword="null"/> when there is none with the key.</returns>
     public NavigationEntry? SelectEntry(string sectionKey, string entryKey)
     {
-        var entry = Sections.FirstOrDefault(section => section.Key == sectionKey)?.Entries.FirstOrDefault(candidate => candidate.Key == entryKey);
+        var entry = Sections.FirstOrDefault(section => section.Key == sectionKey)?.Entries
+            .Select(candidate => candidate.Find(found => found.Key == entryKey))
+            .FirstOrDefault(found => found is not null);
         Select(entry);
         return entry;
     }
+
+    /// <summary>
+    /// Finds the entry of a collection, at any depth of the Collections tree (E11-S04).
+    /// </summary>
+    /// <param name="id">The collection.</param>
+    /// <returns>Its entry, or <see langword="null"/> when it isn't shown.</returns>
+    public NavigationEntry? FindCollection(Id<Collection> id) => Find(entry => entry.CollectionId == id);
 
     /// <summary>
     /// Adds dropped folders through a section that takes them, e.g. Folders (E02-S03).
@@ -229,6 +246,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
 
         selected = entry;
         entry.IsSelected = true;
+        ExpandAncestors(entry);
         if (entry.Open is { } open)
         {
             // A page takes the browser's place; the browser keeps its scope for when the user comes back.
@@ -290,6 +308,42 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         {
             Select(entry);
         }
+    }
+
+    // A collection picked from elsewhere, e.g. the Add to collection picker, shows in the tree (D706).
+    private void ExpandAncestors(NavigationEntry entry)
+    {
+        foreach (var root in Sections.SelectMany(section => section.Entries))
+        {
+            if (Ancestors(root, entry) is { } path)
+            {
+                foreach (var ancestor in path)
+                {
+                    ancestor.IsExpanded = true;
+                }
+
+                return;
+            }
+        }
+    }
+
+    private static List<NavigationEntry>? Ancestors(NavigationEntry node, NavigationEntry target)
+    {
+        foreach (var child in node.Children)
+        {
+            if (ReferenceEquals(child, target))
+            {
+                return [node];
+            }
+
+            if (Ancestors(child, target) is { } path)
+            {
+                path.Add(node);
+                return path;
+            }
+        }
+
+        return null;
     }
 
     private NavigationEntry? FirstSelectable() => Sections.SelectMany(section => section.Entries).FirstOrDefault(entry => entry.IsSelectable);

@@ -1196,7 +1196,25 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
 
         if (filter.CollectionId is { } collectionId)
         {
-            items = items.Where(item => db.CollectionMemberships.Any(membership => membership.CollectionId == collectionId && membership.ItemId == item.Id));
+            if (filter.IncludeSubCollections)
+            {
+                // The collection and its descendants (E11-S04): a recursive CTE, which UNION ends even on a loop in a
+                // damaged database.
+                var root = collectionId.ToString();
+                var subtree = db.Collections.FromSql(
+                    $"""
+                    WITH RECURSIVE "subtree"("id") AS (
+                        SELECT {root}
+                        UNION
+                        SELECT k."id" FROM "collection" k JOIN "subtree" s ON k."parent_id" = s."id")
+                    SELECT k.* FROM "collection" k WHERE k."id" IN (SELECT "id" FROM "subtree")
+                    """);
+                items = items.Where(item => db.CollectionMemberships.Any(membership => membership.ItemId == item.Id && subtree.Any(collection => collection.Id == membership.CollectionId)));
+            }
+            else
+            {
+                items = items.Where(item => db.CollectionMemberships.Any(membership => membership.CollectionId == collectionId && membership.ItemId == item.Id));
+            }
         }
 
         return items;

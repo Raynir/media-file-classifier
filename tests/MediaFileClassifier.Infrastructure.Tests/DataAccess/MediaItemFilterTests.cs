@@ -150,6 +150,42 @@ public sealed class MediaItemFilterTests : IAsyncLifetime
         Assert.Equal(new HashSet<Domain.Identity.Id<MediaItem>> { members[0], members[1] }, shown.Select(summary => summary.Id).ToHashSet());
     }
 
+    [Fact]
+    public async Task CollectionId_WithSubCollections_ShowsTheDescendantsItemsToo_EachOnce_AndOffShowsOnlyItsOwn()
+    {
+        var trips = Collection.Create("Trips", LibraryTestBed.Start);
+        var italy = Collection.Create("Italy", trips.Id, LibraryTestBed.Start);
+        var rome = Collection.Create("Rome", italy.Id, LibraryTestBed.Start);
+        var other = Collection.Create("Other", LibraryTestBed.Start);
+        foreach (var collection in new[] { trips, italy, rome, other })
+        {
+            await bed.Library.Collections.AddAsync(collection, Token);
+        }
+
+        var ids = new List<Domain.Identity.Id<MediaItem>>();
+        foreach (var path in new[] { "top.jpg", "2024/a.jpg", "2024/trip/b.jpg", "old/g.jpg" })
+        {
+            ids.Add((await bed.Library.Items.FindByPathAsync(bed.Folder.Id, RelativePath.From(path), Token))!.Id);
+        }
+
+        // top: in Trips and Rome (once in the result); a: in Italy; b: in Rome two levels down; c: elsewhere only.
+        await bed.Library.Collections.AddMembershipsAsync(
+            [new(trips.Id, ids[0]), new(rome.Id, ids[0]), new(italy.Id, ids[1]), new(rome.Id, ids[2]), new(other.Id, ids[3])],
+            LibraryTestBed.Start,
+            Token);
+
+        var with = new MediaItemFilter { CollectionId = trips.Id, IncludeSubCollections = true };
+        var without = new MediaItemFilter { CollectionId = trips.Id };
+        var leaf = new MediaItemFilter { CollectionId = rome.Id, IncludeSubCollections = true };
+
+        Assert.Equal(3, await bed.Library.Items.CountAsync(with, Token));
+        Assert.Equal(
+            new HashSet<Domain.Identity.Id<MediaItem>> { ids[0], ids[1], ids[2] },
+            (await bed.Library.Items.GetSummariesAsync(with, 0, 100, Token)).Select(summary => summary.Id).ToHashSet());
+        Assert.Equal(1, await bed.Library.Items.CountAsync(without, Token));
+        Assert.Equal(2, await bed.Library.Items.CountAsync(leaf, Token));
+    }
+
     [Theory]
     [InlineData("", "100%:1,2024:3,2024_x:1,old:1")]
     [InlineData("2024", "trip:2")]

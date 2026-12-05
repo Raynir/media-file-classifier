@@ -40,6 +40,7 @@ public sealed record LibrarySettings
     private readonly AnalysisProfile analysisProfile = AnalysisProfile.Default;
     private readonly double embeddingSwitchThreshold = DefaultEmbeddingSwitchThreshold;
     private readonly string lastFilters = string.Empty;
+    private readonly string collectionsExpanded = string.Empty;
     private readonly IReadOnlyList<ResourcePool> pausedPools = [];
     private readonly int retainedPreviousRuns = 1;
     private readonly int thumbnailTileSize = DefaultThumbnailTileSize;
@@ -117,6 +118,20 @@ public sealed record LibrarySettings
         {
             ArgumentNullException.ThrowIfNull(value);
             lastFilters = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the collections that are expanded in the navigation panel's tree (E11-S04), as their IDs separated by
+    /// commas, or an empty string if none are. Kept per library because collections belong to one (D706).
+    /// </summary>
+    public string CollectionsExpanded
+    {
+        get => collectionsExpanded;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            collectionsExpanded = value;
         }
     }
 

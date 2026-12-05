@@ -248,7 +248,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         if (source.Filters.Get(editor.Id) is MultiSelectValue current)
         {
             var offered = editor.OfferedValues.ToHashSet(StringComparer.Ordinal);
-            var kept = current.Values.Where(offered.Contains).ToList();
+            var kept = current.Values.Where(value => MultiSelectFilterViewModel.IsOffered(value, offered)).ToList();
             if (kept.Count != current.Values.Count)
             {
                 source.SetFilters(kept.Count == 0 ? source.Filters.Remove(editor.Id) : source.Filters.Set(editor.Id, new MultiSelectValue(kept)));

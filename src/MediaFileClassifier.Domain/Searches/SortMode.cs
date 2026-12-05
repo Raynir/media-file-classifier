@@ -19,4 +19,9 @@ public enum SortMode
     /// When the item was added to the library.
     /// </summary>
     ImportDate,
+
+    /// <summary>
+    /// The user's own order of an open collection's items (E11-S03). It means nothing without a collection.
+    /// </summary>
+    Manual,
 }

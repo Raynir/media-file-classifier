@@ -6,6 +6,7 @@ using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Collections;
+using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.Collections;
@@ -19,7 +20,9 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="grid">The results grid.</param>
 /// <param name="details">The details panel's Collections section.</param>
 /// <param name="filters">The filter bar, whose list of collections changes.</param>
-public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid, Func<DetailsCollectionsViewModel> details, Func<FilterBarViewModel> filters)
+/// <param name="header">The header of the open collection, whose name and counts change.</param>
+/// <param name="results">The browser's results, which list the open collection's items again.</param>
+public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navigation, LibraryItemsSource source, Func<ThumbnailGridViewModel> grid, Func<DetailsCollectionsViewModel> details, Func<FilterBarViewModel> filters, Func<CollectionHeaderViewModel> header, SearchResultSource results)
     : INotificationHandler<CollectionsChanged>
 {
     /// <inheritdoc />
@@ -33,8 +36,11 @@ public sealed class CollectionChangeHandler(Func<NavigationPanelViewModel> navig
             navigation().RequestCountsRefresh();
             details().RequestRefresh();
             filters().ReloadEntityOptions();
-            if (source.Scope is CollectionScope)
+            header().RequestRefresh();
+            if (source.Scope is CollectionScope && notification.Change.HasFlag(CollectionChange.Memberships))
             {
+                // A new search, so the listed order and ids are read afresh (a reorder changes only those).
+                results.Refresh();
                 _ = grid().RefreshNowAsync();
             }
         });

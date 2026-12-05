@@ -343,6 +343,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return SelectNavigationEntry(step.Argument);
             case "drop-on":
                 return await DropOnEntryAsync(step.Argument);
+            case "drop-reorder":
+                return await DropReorderAsync(step.Argument);
             case "drop-collection":
                 return await DropCollectionAsync(step.Argument, expectRefused: false);
             case "drop-collection-refused":
@@ -610,6 +612,25 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         var hint = entry.DropHint(payload);
         await entry.DropItems(payload);
         return hint;
+    }
+
+    // A real drag can't be scripted, so this ends one: the selected items are dropped at an insertion index of the open
+    // collection's results, 0 for before the first item, the item count for after the last (E11-S03).
+    private async Task<string> DropReorderAsync(string argument)
+    {
+        if (!int.TryParse(argument, CultureInfo.InvariantCulture, out var index))
+        {
+            throw new SmokeStepException("the argument is an insertion index");
+        }
+
+        var grid = services.GetRequiredService<Ui.ViewModels.Browser.ThumbnailGridViewModel>();
+        if (grid.Ordering is not { CanReorder: true })
+        {
+            throw new SmokeStepException("the results can't be reordered now");
+        }
+
+        await grid.DropReorderAsync(index);
+        return $"dropped at {index}";
     }
 
     // Finds a navigation entry by its label at any depth of the tree.

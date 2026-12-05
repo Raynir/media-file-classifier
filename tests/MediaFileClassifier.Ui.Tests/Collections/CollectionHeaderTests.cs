@@ -1,0 +1,161 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Ui.Collections;
+using MediaFileClassifier.Ui.Navigation;
+using MediaFileClassifier.Ui.Search;
+using MediaFileClassifier.Ui.ViewModels.Collections;
+using MediaFileClassifier.Ui.ViewModels.Navigation;
+using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Browsing.LibraryItems;
+using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
+using MediaFileClassifier.UseCases.Search.SearchResults;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MediaFileClassifier.Ui.Tests.Collections;
+
+/// <summary>
+/// The header and the scoped search of an open collection (E11-S03-T01, D701) over a real library in a temporary folder.
+/// </summary>
+public sealed class CollectionHeaderTests : IAsyncDisposable
+{
+    private readonly FakeCollectionDialogs dialogs = new();
+    private readonly TestServices app;
+
+    public CollectionHeaderTests()
+    {
+        app = TestServices.Build(configure: services =>
+        {
+            services.AddSingleton<ICollectionDialogs>(dialogs);
+
+            // The search filters read the analysis providers; none are needed here.
+            services.AddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], TimeProvider.System));
+        });
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private IOpenLibrary Library => app.Services.GetRequiredService<ILibrarySession>().Current!;
+
+    private ISender Sender => app.Services.GetRequiredService<ISender>();
+
+    private CollectionHeaderViewModel Header => app.Services.GetRequiredService<CollectionHeaderViewModel>();
+
+    private SearchResultSource Results => app.Services.GetRequiredService<SearchResultSource>();
+
+    private LibraryItemsSource Browse => app.Services.GetRequiredService<LibraryItemsSource>();
+
+    public ValueTask DisposeAsync() => app.DisposeAsync();
+
+    [Fact]
+    public async Task Opening_ShowsTheNameAndCounts_AndTheSearchPlaceholderNamesTheCollection()
+    {
+        var panel = await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateAsync("Wedding", ids.Take(2).ToList());
+        await Header.RefreshAsync();
+        Header.SetShownCount(2);
+
+        Assert.True(Header.IsVisible);
+        Assert.Equal("Wedding", Header.Name);
+        Assert.Equal("2 items", Header.Subtitle);
+        Assert.Equal("Search in Wedding", Header.PlaceholderText);
+        Assert.Equal("Search in Wedding", SearchBar.PlaceholderText);
+        Assert.False(Header.IsScopeChipVisible);
+
+        panel.SelectEntry(LibraryNavigation.SectionKey, LibraryNavigation.AllMediaKey);
+        await Header.RefreshAsync();
+
+        Assert.False(Header.IsVisible);
+        Assert.Equal("Search", Header.PlaceholderText);
+    }
+
+    [Fact]
+    public async Task Subtitle_CountsTheMissingItems()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateAsync("Wedding", ids);
+        var item = (await Library.Items.GetByIdsAsync([ids[0]], Token)).Single();
+        item.ChangeStatus(MediaItemStatus.Missing, DateTimeOffset.UtcNow);
+        await Library.Items.UpdateAsync(item, Token);
+        await Header.RefreshAsync();
+        Header.SetShownCount(3);
+
+        Assert.Equal("3 items · 1 missing", Header.Subtitle);
+    }
+
+    [Fact]
+    public async Task Searching_InsideACollection_ShowsTheScopeChip_AndTheLinkKeepsTheSearch()
+    {
+        var panel = await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateAsync("Wedding", ids.Take(2).ToList());
+
+        Results.SetText("jpg");
+        await Header.RefreshAsync();
+
+        Assert.True(Header.IsScopeChipVisible);
+        Assert.Equal("In: Wedding", Header.ChipText);
+
+        // The link goes to All media with the same search.
+        Header.SearchWholeLibraryCommand.Execute(null);
+
+        Assert.Equal(BrowseScope.All, Browse.Scope);
+        Assert.Equal("jpg", Results.Text);
+        Assert.Same(panel.SelectedEntry, panel.Sections.SelectMany(section => section.Entries).Single(entry => entry.IsSelected));
+    }
+
+    [Fact]
+    public async Task DeletingTheOpenCollection_ReturnsTheBrowserToAllMedia()
+    {
+        var panel = await OpenPanelAsync();
+        await CreateAsync("Wedding", null);
+        await Header.RefreshAsync();
+        var id = Header.CollectionId!.Value;
+        dialogs.DeleteAnswer = true;
+
+        await app.Services.GetRequiredService<CollectionManager>().DeleteAsync(id, "Wedding");
+        await Header.RefreshAsync();
+
+        Assert.Equal(BrowseScope.All, Browse.Scope);
+        Assert.False(Header.IsVisible);
+        Assert.NotNull(panel.SelectedEntry);
+    }
+
+    private SearchBarViewModel SearchBar => app.Services.GetRequiredService<SearchBarViewModel>();
+
+    private static MediaItem Item(IndexedFolder folder, string path)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var item = MediaItem.Discover(folder.Id, RelativePath.From(path), MediaType.Image, 1, now, now, null, now);
+        item.ChangeStatus(MediaItemStatus.Pending, now);
+        return item;
+    }
+
+    private async Task<NavigationPanelViewModel> OpenPanelAsync()
+    {
+        await Sender.Send(new CreateLibraryCommand("Family", app.Root), Token);
+        var folder = IndexedFolder.Create(Library.Library.Id, Path.Combine(app.Root, "photos"), Path.Combine(app.Root, "photos"), DateTimeOffset.UtcNow);
+        await Library.Folders.AddAsync(folder, Token);
+        await Library.Items.AddRangeAsync([Item(folder, "a.jpg"), Item(folder, "b.jpg"), Item(folder, "c.jpg")], Token);
+        var panel = app.Services.GetRequiredService<NavigationPanelViewModel>();
+        await panel.ActivateAsync();
+        return panel;
+    }
+
+    private async Task<IReadOnlyList<Id<MediaItem>>> ItemIdsAsync() =>
+        [.. (await Library.Items.GetSummariesAsync(0, 10, Token)).Select(summary => summary.Id)];
+
+    // Creates a collection through the dialog, which selects it, and fills it.
+    private async Task CreateAsync(string name, IReadOnlyList<Id<MediaItem>>? items)
+    {
+        dialogs.OnName = dialog => FakeCollectionDialogs.TypeAndConfirmAsync(dialog, name);
+        var made = await app.Services.GetRequiredService<CollectionManager>().CreateAsync(items);
+        Assert.True(made is not null, dialogs.Names[^1].Error);
+    }
+}

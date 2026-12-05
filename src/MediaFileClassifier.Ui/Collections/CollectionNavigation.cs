@@ -32,6 +32,7 @@ public sealed class CollectionNavigation : INavigationContributor
     private readonly CollectionManager manager;
     private readonly CollectionMembership membership;
     private readonly CollectionMover mover;
+    private readonly CollectionCovers? covers;
     private readonly ISettingsStore? settings;
     private readonly Dictionary<Id<Collection>, NavigationEntry> known = [];
     private HashSet<Id<Collection>> expanded = [];
@@ -45,13 +46,15 @@ public sealed class CollectionNavigation : INavigationContributor
     /// <param name="mover">Moves a collection dropped on another one.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="settings">Keeps which collections are expanded in the library, or <see langword="null"/> for none.</param>
+    /// <param name="covers">Shows the collections' covers, or <see langword="null"/> to keep the icons.</param>
     public CollectionNavigation(
         ISender sender,
         CollectionManager manager,
         CollectionMembership membership,
         CollectionMover mover,
         Localizer localizer,
-        ISettingsStore? settings = null)
+        ISettingsStore? settings = null,
+        CollectionCovers? covers = null)
     {
         ArgumentNullException.ThrowIfNull(manager);
         ArgumentNullException.ThrowIfNull(membership);
@@ -64,6 +67,7 @@ public sealed class CollectionNavigation : INavigationContributor
         this.mover = mover;
         this.localizer = localizer;
         this.settings = settings;
+        this.covers = covers;
         var create = new AsyncRelayCommand(() => manager.CreateAsync());
         Section = new NavigationSection(SectionKey, localizer.Get("Navigation_Collections"), order: 50)
         {
@@ -120,6 +124,10 @@ public sealed class CollectionNavigation : INavigationContributor
         // its expanded state and selection stay.
         Detach(Section.Entries, roots, children);
         Place(Section.Entries, roots, children);
+        if (covers is not null)
+        {
+            await covers.ApplyAsync(Section.Entries, cancellationToken);
+        }
     }
 
     private static void Detach(ObservableCollection<NavigationEntry> shown, List<NavigationEntry> desired, Dictionary<NavigationEntry, List<NavigationEntry>> children)
@@ -209,6 +217,7 @@ public sealed class CollectionNavigation : INavigationContributor
             new NavigationAction(localizer.Get("Collections_Open"), new RelayCommand(() => manager.Open(entry))),
             new NavigationAction(localizer.Get("Collections_NewSub"), new AsyncRelayCommand(() => manager.CreateAsync(parentId: id, parentName: entry.Label))),
             new NavigationAction(localizer.Get("Collections_MoveTo"), new AsyncRelayCommand(() => mover.MoveToAsync(id, entry.Label))),
+            .. CoverActions(entry),
             new NavigationAction(localizer.Get("Collections_Rename"), new AsyncRelayCommand(() => manager.RenameAsync(id, entry.Label)), Key.F2),
             new NavigationAction(localizer.Get("Collections_Delete"), new AsyncRelayCommand(() => manager.DeleteAsync(id, entry.Label)), Key.Delete),
         ];
@@ -280,5 +289,26 @@ public sealed class CollectionNavigation : INavigationContributor
         {
             // The library closed or can't be written; the tree is then just not remembered this time.
         }
+    }
+
+    // Change cover… (E11-S03-T03): the three choices of its submenu, flat in the entry's context menu.
+    private IEnumerable<NavigationAction> CoverActions(NavigationEntry entry)
+    {
+        if (covers is not { } cover || entry.Scope is not CollectionScope scope)
+        {
+            return [];
+        }
+
+        var id = scope.CollectionId;
+        return
+        [
+            new NavigationAction(localizer.Get("Collections_UseItemAsCover"), new RelayCommand(() =>
+            {
+                manager.Open(entry);
+                cover.StartPick(id);
+            })),
+            new NavigationAction(localizer.Get("Collections_ChooseCoverImage"), new AsyncRelayCommand(() => cover.ChooseImageAsync(id))),
+            new NavigationAction(localizer.Get("Collections_ResetCover"), new AsyncRelayCommand(() => cover.ResetAsync(id))),
+        ];
     }
 }

@@ -8,9 +8,11 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Search.Filters;
+using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.ThumbnailTileSize;
 using MediaFileClassifier.UseCases.Favorites.ToggleFavorite;
@@ -109,6 +111,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     /// <param name="sort">The sort control above the results, or <see langword="null"/> for none.</param>
     /// <param name="logger">Logs a favorite mark that could not be stored.</param>
     /// <param name="settings">The setting values, for Show file names, or <see langword="null"/> to always show them.</param>
+    /// <param name="header">The collection header above the results while a collection is open (E11-S03), or <see langword="null"/>.</param>
+    /// <param name="ordering">Reorders the open collection (E11-S03), or <see langword="null"/> for no reordering.</param>
     public ThumbnailGridViewModel(
         IMediaResultSource source,
         ThumbnailLoader loader,
@@ -121,9 +125,25 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
         FilterBarViewModel? filters = null,
         SortBarViewModel? sort = null,
         ILogger<ThumbnailGridViewModel>? logger = null,
-        ISettingsStore? settings = null)
+        ISettingsStore? settings = null,
+        CollectionHeaderViewModel? header = null,
+        CollectionOrdering? ordering = null)
     {
+        Ordering = ordering;
         this.logger = logger ?? NullLogger<ThumbnailGridViewModel>.Instance;
+        Header = header;
+        if (header is not null)
+        {
+            header.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(CollectionHeaderViewModel.IsVisible) or nameof(CollectionHeaderViewModel.IsEmptyCollection))
+                {
+                    OnPropertyChanged(nameof(ShowsEmptyCollection));
+                    OnPropertyChanged(nameof(ShowsPlainEmpty));
+                }
+            };
+        }
+
         if (settings is not null)
         {
             showFileNames = settings.Get(BrowserSettings.ShowFileNames);
@@ -230,6 +250,22 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     public ThumbnailRowList Rows { get; }
 
     /// <summary>
+    /// Gets what reorders the open collection (E11-S03-T02), or <see langword="null"/>.
+    /// </summary>
+    public CollectionOrdering? Ordering { get; }
+
+    /// <summary>
+    /// Gets the one-line hint shown while the manual order can't be changed because something narrows the list, or
+    /// <see langword="null"/>.
+    /// </summary>
+    public string? ReorderHint => Ordering?.BlockedHint;
+
+    /// <summary>
+    /// Gets the collection header above the results (E11-S03-T01), or <see langword="null"/>.
+    /// </summary>
+    public CollectionHeaderViewModel? Header { get; }
+
+    /// <summary>
     /// Gets the notice bar above the results while a search is on (E09-S01-T05), or <see langword="null"/>.
     /// </summary>
     public SearchNoticeViewModel? Notice { get; }
@@ -290,13 +326,23 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     /// Gets the number of results.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsEmptyCollection), nameof(ShowsPlainEmpty))]
     public partial int Count { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether there's nothing to show.
     /// </summary>
     public bool IsEmpty => Count == 0;
+
+    /// <summary>
+    /// Gets a value indicating whether an open collection holds nothing at all, which has its own message (D701).
+    /// </summary>
+    public bool ShowsEmptyCollection => IsEmpty && Header is { IsVisible: true, IsEmptyCollection: true };
+
+    /// <summary>
+    /// Gets a value indicating whether the plain "nothing here" message shows.
+    /// </summary>
+    public bool ShowsPlainEmpty => IsEmpty && !ShowsEmptyCollection;
 
     /// <summary>
     /// Gets or sets the tile width, in device-independent pixels. It snaps to <see cref="TileSizeStep"/> within
@@ -809,8 +855,78 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't change the favorite mark of a tile's item")]
     private static partial void LogFavoriteFailed(ILogger logger, Exception exception);
 
+    /// <summary>
+    /// Finds where a dragged item would be dropped at a point of the results: the gap nearest the point, as an index in
+    /// the results from 0 to the count (D702). A point in the left half of a tile is before it, in the right half after it;
+    /// in the list, the upper half of a row is before it.
+    /// </summary>
+    /// <param name="x">The horizontal offset in the results' content.</param>
+    /// <param name="y">The vertical offset in the results' content, scrolling included.</param>
+    /// <returns>The index; it is the count at the very end.</returns>
+    public int InsertionIndexAt(double x, double y)
+    {
+        if (Count == 0)
+        {
+            return 0;
+        }
+
+        var row = Math.Max(0, (int)Math.Floor(y / RowHeight));
+        if (IsListView)
+        {
+            var below = y - (row * RowHeight) > RowHeight / 2;
+            return Math.Clamp(row + (below ? 1 : 0), 0, Count);
+        }
+
+        var cell = TileSize + Gap;
+        var column = Math.Clamp((int)Math.Floor(x / cell), 0, Columns - 1);
+        var after = x - (column * cell) > TileSize / 2.0;
+        return Math.Clamp((row * Columns) + column + (after ? 1 : 0), 0, Count);
+    }
+
+    /// <summary>
+    /// Finds where to draw the insertion line for a drop position.
+    /// </summary>
+    /// <param name="index">The insertion index, from <see cref="InsertionIndexAt"/>.</param>
+    /// <returns>The line's origin in the results' content, its length, and whether it runs across (in the list).</returns>
+    public (double X, double Y, double Length, bool IsHorizontal) InsertionLineAt(int index)
+    {
+        if (IsListView)
+        {
+            return (0, index * RowHeight, 0, true);
+        }
+
+        // At the end of a full last row the line stays at its end, not on a row of its own.
+        var slot = Math.Clamp(index, 0, Math.Max(0, Count));
+        var row = slot > 0 && slot == Count && slot % Columns == 0 ? (slot - 1) / Columns : slot / Columns;
+        var column = slot - (row * Columns);
+        return ((column * (TileSize + Gap)) - (column == 0 ? 0 : Gap / 2), row * RowHeight, ImageHeight + InfoStripHeight, false);
+    }
+
+    /// <summary>
+    /// Moves the selected items to a drop position (D702).
+    /// </summary>
+    /// <param name="insertIndex">The insertion index, from <see cref="InsertionIndexAt"/>.</param>
+    /// <returns>A task that completes when they are moved.</returns>
+    public async Task DropReorderAsync(int insertIndex)
+    {
+        if (Ordering is null)
+        {
+            return;
+        }
+
+        Id<MediaItem>? before = null;
+        if (insertIndex < Count)
+        {
+            var ids = await source.GetIdsAsync(insertIndex, 1, null, CancellationToken.None);
+            before = ids.Count > 0 ? ids[0] : null;
+        }
+
+        await Ordering.DropSelectionAsync(before);
+    }
+
     private void OnSourceChanged()
     {
+        OnPropertyChanged(nameof(ReorderHint));
         if (isActive && !refreshTimer.IsEnabled)
         {
             refreshTimer.Start();
@@ -851,6 +967,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
         {
             return;
         }
+
+        Header?.SetShownCount(count);
 
         // Keep the first visible item in place when results change above it. At the top, new items show.
         var shift = count - Count;

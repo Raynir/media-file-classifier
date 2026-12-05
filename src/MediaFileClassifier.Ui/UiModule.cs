@@ -58,6 +58,7 @@ using MediaFileClassifier.Ui.Views.Toolbar;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Settings;
+using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
@@ -200,6 +201,15 @@ public static class UiModule
         services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
         services.AddSingleton<CollectionManager>();
         services.AddSingleton<CollectionMembership>();
+        services.AddSingleton<CollectionOrdering>();
+        services.TryAddSingleton<ICoverImagePicker, AvaloniaCoverImagePicker>();
+
+        // Without thumbnails or a cover store (some test containers) there are no covers: the icons stay.
+        services.AddSingleton(provider => provider.GetService<IThumbnailCache>() is null || provider.GetService<ICollectionCoverStore>() is null
+            ? null!
+            : ActivatorUtilities.CreateInstance<CollectionCovers>(provider));
+        services.AddSingleton<CollectionHeaderViewModel>();
+        services.AddSingleton<Func<CollectionHeaderViewModel>>(provider => provider.GetRequiredService<CollectionHeaderViewModel>);
         services.AddSingleton<CollectionMover>();
         services.AddSingleton<DetailsCollectionsViewModel>();
         services.AddSingleton<Func<DetailsCollectionsViewModel>>(provider => provider.GetRequiredService<DetailsCollectionsViewModel>);
@@ -303,7 +313,8 @@ public static class UiModule
             provider.GetRequiredService<IReferenceImagePicker>(),
             provider.GetRequiredService<Localizer>(),
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
-            analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>()));
+            analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
+            scope: provider.GetRequiredService<CollectionHeaderViewModel>()));
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

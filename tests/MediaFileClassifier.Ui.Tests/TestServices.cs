@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -18,6 +19,7 @@ using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.UseCases;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MediaFileClassifier.Ui.Tests;
 
@@ -60,6 +62,9 @@ internal sealed class TestServices : IAsyncDisposable
         }
 
         configure?.Invoke(collection);
+
+        // The search filters (reached through the collection header) read the analysis providers; an empty registry is enough unless a test adds its own.
+        collection.TryAddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], TimeProvider.System));
         Services = collection
             .AddUseCases()
             .AddUi()

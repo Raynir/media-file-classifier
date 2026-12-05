@@ -18,7 +18,7 @@
               MinWidth="120"
               VerticalAlignment="Center"
               AutomationProperties.Name="{l:Loc Sort_Label}"
-              ToolTip.Tip="{l:Loc Sort_Label}">
+              ToolTip.Tip="{Binding SortTip}">
       <ComboBox.ItemTemplate>
         <DataTemplate x:DataType="vm:SortOptionViewModel">
           <TextBlock Text="{Binding Text}" />

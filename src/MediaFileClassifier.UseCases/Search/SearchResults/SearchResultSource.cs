@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
@@ -68,6 +69,8 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private readonly SearchPageCache pages = new();
     private SortChoice searchSort = SortChoice.SearchDefault;
     private SortChoice browseSort = SortChoice.BrowseDefault;
+    private SortChoice collectionSort = SortChoice.ManualOrder;
+    private object? sortedCollection;
     private ActiveSearch current;
 
     /// <summary>
@@ -152,6 +155,35 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     public SortChoice Sort => current.Sort;
 
     /// <summary>
+    /// Gets a value indicating whether the browse scope is a collection (E11-S03), which has the manual order and its own
+    /// browse order. That one isn't remembered: a collection always opens in the manual order (D701).
+    /// </summary>
+    public bool IsCollectionOpen => CollectionId is not null;
+
+    /// <summary>
+    /// Gets the open collection, or <see langword="null"/> when the browse scope isn't a collection.
+    /// </summary>
+    public Id<Collection>? CollectionId => browse.CurrentFilter.CollectionId;
+
+    /// <summary>
+    /// Gets a value indicating whether the results are in the open collection's manual order, which a drag can change
+    /// (D702). It isn't while something narrows them: a search, a filter, or sub-collections' items added to the list.
+    /// </summary>
+    public bool CanReorder => current.Sort.Mode == SortMode.Manual && !current.HasSummary && !current.Filter.IncludeSubCollections;
+
+    /// <summary>
+    /// Gets a value indicating whether the results are in the manual order but a filter or sub-collections' items keep them
+    /// from being reordered (D702).
+    /// </summary>
+    public bool IsReorderBlocked => current.Sort.Mode == SortMode.Manual && !CanReorder;
+
+    /// <summary>
+    /// Gets a value indicating whether the manual order is chosen but paused, because there's text, a picture or an item
+    /// to search with (D701).
+    /// </summary>
+    public bool IsManualPaused => IsCollectionOpen && collectionSort.Mode == SortMode.Manual && IsSearchContext;
+
+    /// <summary>
     /// Gets the order used while searching; relevance by default.
     /// </summary>
     public SortChoice SearchSort => searchSort;
@@ -228,18 +260,32 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         ArgumentNullException.ThrowIfNull(sort);
         Replace(old =>
         {
+            if (sort.Mode == SortMode.Manual)
+            {
+                sort = SortChoice.ManualOrder;
+            }
+
             if (old.IsSearchContext)
             {
-                if (searchSort == sort)
+                if (searchSort == sort || sort.Mode == SortMode.Manual)
                 {
                     return null;
                 }
 
                 searchSort = sort;
             }
+            else if (IsCollectionOpen)
+            {
+                if (collectionSort == sort || sort.Mode == SortMode.Relevance)
+                {
+                    return null;
+                }
+
+                collectionSort = sort;
+            }
             else
             {
-                if (browseSort == sort || sort.Mode == SortMode.Relevance)
+                if (browseSort == sort || sort.Mode is SortMode.Relevance or SortMode.Manual)
                 {
                     return null;
                 }
@@ -263,7 +309,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         ArgumentNullException.ThrowIfNull(browse);
         Replace(old =>
         {
-            var browseOrder = browse.Mode == SortMode.Relevance ? browseSort : browse;
+            var browseOrder = browse.Mode is SortMode.Relevance or SortMode.Manual ? browseSort : browse;
             if (searchSort == search && browseSort == browseOrder)
             {
                 return null;
@@ -551,7 +597,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         var state = filters ?? FilterState.Empty;
         var hasConditions = filterRegistry is null ? !state.IsEmpty : state.ToConditions(filterRegistry).Count > 0;
         var isSearchContext = text.Length > 0 || image is not null || similar is not null;
-        return new ActiveSearch(text, showLessRelevant, filter, image, similar, state, hasConditions, isSearchContext ? searchSort : browseSort);
+        return new ActiveSearch(text, showLessRelevant, filter, image, similar, state, hasConditions, isSearchContext ? searchSort : IsCollectionOpen ? collectionSort : browseSort);
     }
 
     private void Restart()
@@ -560,12 +606,24 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         lock (syncRoot)
         {
             old = current;
-            if (!old.IsSearch)
+
+            // A collection always opens in manual order (D701): the sort picked in one lasts only while it stays open.
+            var opened = (object?)CollectionId;
+            if (!Equals(opened, sortedCollection))
+            {
+                sortedCollection = opened;
+                collectionSort = SortChoice.ManualOrder;
+            }
+
+            var next = Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
+
+            // Plain browsing in the item list's order needs no search; a new scope can bring another order (a collection's).
+            if (!old.IsSearch && !next.IsSearch)
             {
                 return;
             }
 
-            current = Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
+            current = next;
         }
 
         old.Cancellation.Cancel();

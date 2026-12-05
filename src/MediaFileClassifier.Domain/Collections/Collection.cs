@@ -26,13 +26,15 @@ public sealed class Collection
     /// <param name="createdAt">Creation date.</param>
     /// <param name="coverItemId">The item chosen as the cover (E11-S03), or <see langword="null"/> for the first item.</param>
     /// <param name="includeSubCollections">Whether opening it shows its sub-collections' items too (E11-S04).</param>
+    /// <param name="coverFile">The name of the custom cover image in the library's covers folder (E11-S03), or <see langword="null"/>.</param>
     public Collection(
         Id<Collection> id,
         string name,
         Id<Collection>? parentId,
         DateTimeOffset createdAt,
         Id<MediaItem>? coverItemId = null,
-        bool includeSubCollections = true)
+        bool includeSubCollections = true,
+        string? coverFile = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (parentId == id)
@@ -46,6 +48,11 @@ public sealed class Collection
         CreatedAt = createdAt;
         CoverItemId = coverItemId;
         IncludeSubCollections = includeSubCollections;
+        CoverFile = string.IsNullOrWhiteSpace(coverFile) ? null : coverFile;
+        if (CoverFile is not null)
+        {
+            CoverItemId = null;
+        }
     }
 
     public Id<Collection> Id { get; }
@@ -64,6 +71,12 @@ public sealed class Collection
     /// clears it.
     /// </summary>
     public Id<MediaItem>? CoverItemId { get; private set; }
+
+    /// <summary>
+    /// Gets the name of the custom cover image, a small copy kept in the library's covers folder (E11-S03, D705), or
+    /// <see langword="null"/> when the cover is an item or the default. Never set together with <see cref="CoverItemId"/>.
+    /// </summary>
+    public string? CoverFile { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether opening the collection, or filtering by it, shows its sub-collections' items too
@@ -102,6 +115,37 @@ public sealed class Collection
         }
 
         ParentId = parentId;
+    }
+
+    /// <summary>
+    /// Pins an item as the cover; a custom image no longer applies.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    public void SetCoverItem(Id<MediaItem> itemId)
+    {
+        CoverItemId = itemId;
+        CoverFile = null;
+    }
+
+    /// <summary>
+    /// Uses a custom image as the cover; a pinned item no longer applies.
+    /// </summary>
+    /// <param name="fileName">The image's file name in the covers folder.</param>
+    public void SetCoverFile(string fileName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+
+        CoverFile = fileName;
+        CoverItemId = null;
+    }
+
+    /// <summary>
+    /// Goes back to the default cover, the first item.
+    /// </summary>
+    public void ResetCover()
+    {
+        CoverItemId = null;
+        CoverFile = null;
     }
 
     /// <summary>

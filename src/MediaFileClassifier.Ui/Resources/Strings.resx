@@ -4812,6 +4812,105 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionPicker_State_All" xml:space="preserve">
     <value>all items</value>
   </data>
+  <data name="Search_PlaceholderIn" xml:space="preserve">
+    <value>Search in {0}</value>
+  </data>
+  <data name="CollectionHeader_Chip" xml:space="preserve">
+    <value>In: {0}</value>
+  </data>
+  <data name="CollectionHeader_SearchLibrary" xml:space="preserve">
+    <value>Search whole library</value>
+  </data>
+  <data name="CollectionHeader_Gone" xml:space="preserve">
+    <value>That collection no longer exists</value>
+  </data>
+  <data name="CollectionHeader_Items" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="CollectionHeader_OneItem" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="CollectionHeader_Missing" xml:space="preserve">
+    <value>· {0} missing</value>
+  </data>
+  <data name="CollectionHeader_Menu" xml:space="preserve">
+    <value>Collection menu</value>
+  </data>
+  <data name="CollectionHeader_Empty" xml:space="preserve">
+    <value>This collection is empty. Drag items here, or use Add to collection.</value>
+  </data>
+  <data name="Sort_Manual" xml:space="preserve">
+    <value>Manual order</value>
+  </data>
+  <data name="Sort_ManualPaused" xml:space="preserve">
+    <value>Manual order is paused while you search</value>
+  </data>
+  <data name="Collections_ClearToReorder" xml:space="preserve">
+    <value>Clear the search and filters to reorder.</value>
+  </data>
+  <data name="Collections_Moved" xml:space="preserve">
+    <value>Moved {0} items</value>
+  </data>
+  <data name="Collections_MovedOne" xml:space="preserve">
+    <value>Moved 1 item</value>
+  </data>
+  <data name="Collections_MovedTo" xml:space="preserve">
+    <value>Moved to position {0} of {1}</value>
+  </data>
+  <data name="Command_MoveToStart" xml:space="preserve">
+    <value>Move to start</value>
+  </data>
+  <data name="Command_MoveToEnd" xml:space="preserve">
+    <value>Move to end</value>
+  </data>
+  <data name="Command_MoveEarlier" xml:space="preserve">
+    <value>Move one place earlier</value>
+  </data>
+  <data name="Command_MoveLater" xml:space="preserve">
+    <value>Move one place later</value>
+  </data>
+  <data name="Collections_ChangeCover" xml:space="preserve">
+    <value>Change cover…</value>
+  </data>
+  <data name="Collections_UseItemAsCover" xml:space="preserve">
+    <value>Use an item from this collection…</value>
+  </data>
+  <data name="Collections_ChooseCoverImage" xml:space="preserve">
+    <value>Choose image file…</value>
+  </data>
+  <data name="Collections_ResetCover" xml:space="preserve">
+    <value>Reset cover</value>
+  </data>
+  <data name="Command_SetAsCover" xml:space="preserve">
+    <value>Set as cover</value>
+  </data>
+  <data name="CoverPick_Hint" xml:space="preserve">
+    <value>Pick an item to use as the cover</value>
+  </data>
+  <data name="CoverPick_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Cover_Error" xml:space="preserve">
+    <value>Couldn't use that image. {0}</value>
+  </data>
+  <data name="Cover_Problem_Unreadable" xml:space="preserve">
+    <value>The file can't be read.</value>
+  </data>
+  <data name="Cover_Problem_Unsupported" xml:space="preserve">
+    <value>It isn't a picture the app can open.</value>
+  </data>
+  <data name="Cover_Problem_TooLarge" xml:space="preserve">
+    <value>It is larger than 100 MB or 64 megapixels.</value>
+  </data>
+  <data name="Cover_Gone" xml:space="preserve">
+    <value>That collection no longer exists.</value>
+  </data>
+  <data name="Cover_PickTitle" xml:space="preserve">
+    <value>Choose a cover image</value>
+  </data>
+  <data name="Cover_PickFileType" xml:space="preserve">
+    <value>Images</value>
+  </data>
   <data name="Setting_CollectionsExpanded" xml:space="preserve">
     <value>Expanded collections</value>
   </data>

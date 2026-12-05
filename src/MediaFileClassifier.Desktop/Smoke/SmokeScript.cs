@@ -41,7 +41,7 @@ internal static class SmokeScript
     {
         "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-confidence", "choose-keyframe", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-duplicates", "seed-visual-duplicates",
-        "folder-mode", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action",
+        "folder-mode", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder",
     };
 
     /// <summary>

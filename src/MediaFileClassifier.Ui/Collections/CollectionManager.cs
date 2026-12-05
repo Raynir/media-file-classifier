@@ -1,15 +1,18 @@
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Collections.CreateCollection;
-using MediaFileClassifier.UseCases.Collections.DeleteCollection;
+using MediaFileClassifier.UseCases.Collections.DeleteParentCollection;
 using MediaFileClassifier.UseCases.Collections.GetCollections;
+using MediaFileClassifier.UseCases.Collections.GetCollectionTree;
 using MediaFileClassifier.UseCases.Collections.RenameCollection;
 using MediaFileClassifier.UseCases.Collections.SetIncludeSubCollections;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.Collections;
@@ -23,7 +26,13 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="dialogs">Shows the dialogs.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="navigation">The navigation panel, resolved when needed because it depends on the Collections section.</param>
-public sealed class CollectionManager(ISender sender, ICollectionDialogs dialogs, Localizer localizer, Func<NavigationPanelViewModel> navigation)
+/// <param name="notifications">Shows the toast after a parent collection is deleted.</param>
+public sealed class CollectionManager(
+    ISender sender,
+    ICollectionDialogs dialogs,
+    Localizer localizer,
+    Func<NavigationPanelViewModel> navigation,
+    INotificationService notifications)
 {
     /// <summary>
     /// Opens a collection: the browser shows its items.
@@ -119,35 +128,90 @@ public sealed class CollectionManager(ISender sender, ICollectionDialogs dialogs
     }
 
     /// <summary>
-    /// Asks whether to delete a collection and deletes it; its items stay in the library.
+    /// Asks whether to delete a collection and deletes it; its items stay in the library. A collection with
+    /// sub-collections also asks whether they move up one level or go too (E11-S04-T04, D709, D710), and a toast says
+    /// what happened, including which moved collections got a numbered name.
     /// </summary>
     /// <param name="id">The collection.</param>
     /// <param name="name">Its name.</param>
     /// <returns><see langword="true"/> when it was deleted.</returns>
     public async Task<bool> DeleteAsync(Id<Collection> id, string name)
     {
-        // The count comes from the library, not the panel's debounced one, so the question is right after a recent add.
-        var summaries = await sender.Send(new GetCollectionsQuery());
-        var itemCount = summaries.FirstOrDefault(collection => collection.Id == id)?.ItemCount ?? 0;
-        if (!await dialogs.ConfirmDeleteAsync(new DeleteCollectionViewModel(name, itemCount, localizer)))
+        // The counts come from the library, not the panel's debounced ones, so the question is right after a recent add.
+        var node = Find(await sender.Send(new GetCollectionTreeQuery()), id);
+        var confirmation = new DeleteCollectionViewModel(
+            name,
+            node?.Collection.ItemCount ?? 0,
+            localizer,
+            node?.Children.Count ?? 0,
+            node?.DescendantCount ?? 0);
+        if (!await dialogs.ConfirmDeleteAsync(confirmation))
         {
             return false;
         }
 
-        bool deleted;
+        var mode = confirmation.DeleteSubCollections ? SubCollectionsOnDelete.Delete : SubCollectionsOnDelete.MoveUp;
+        CollectionDeleteResult result;
         try
         {
-            deleted = await sender.Send(new DeleteCollectionCommand(id));
+            result = await sender.Send(new DeleteParentCollectionCommand(id, mode));
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            // A collection with sub-collections (E11-S04) can't be deleted this way yet.
-            deleted = false;
+            notifications.Notify(new Notification(localizer.Format("CollectionsToast_DeleteFailed", exception.Message), NotificationSeverity.Warning));
+            await navigation().RefreshAsync();
+            return false;
         }
 
-        // The open collection may be the one that went; the panel then selects All media.
+        // The open collection, or an ancestor of it, may be the one that went; the panel then selects All media.
         await navigation().RefreshAsync();
-        return deleted;
+        if (result.Deleted && confirmation.HasSubCollections)
+        {
+            notifications.Notify(new Notification(Summary(name, result), NotificationSeverity.Success));
+        }
+
+        return result.Deleted;
+    }
+
+    private static CollectionTreeNode? Find(IReadOnlyList<CollectionTreeNode> roots, Id<Collection> id)
+    {
+        Stack<CollectionTreeNode> pending = new(roots);
+        while (pending.TryPop(out var node))
+        {
+            if (node.Collection.Id == id)
+            {
+                return node;
+            }
+
+            foreach (var child in node.Children)
+            {
+                pending.Push(child);
+            }
+        }
+
+        return null;
+    }
+
+    private string Summary(string name, CollectionDeleteResult result)
+    {
+        var deletedSubs = result.DeletedIds.Count - 1;
+        if (deletedSubs > 0)
+        {
+            return deletedSubs == 1
+                ? localizer.Format("CollectionsToast_DeletedAllOne", name)
+                : localizer.Format("CollectionsToast_DeletedAll", name, Format.Number(deletedSubs));
+        }
+
+        return result.Renamed.Count switch
+        {
+            0 => localizer.Format("CollectionsToast_DeletedMoved", name),
+            1 => localizer.Format("CollectionsToast_DeletedMovedRenamedOne", name, result.Renamed[0].NewName),
+            _ => localizer.Format(
+                "CollectionsToast_DeletedMovedRenamed",
+                name,
+                Format.Number(result.Renamed.Count),
+                string.Join(", ", result.Renamed.Select(rename => rename.NewName))),
+        };
     }
 
     // Names are unique among siblings (D689, E11-S04): the ones taken under the parent, or beside the collection being renamed.

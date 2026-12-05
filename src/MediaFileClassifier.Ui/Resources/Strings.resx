@@ -4859,4 +4859,51 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionsToast_MoveGone" xml:space="preserve">
     <value>The collection or its new parent no longer exists.</value>
   </data>
+  <data name="CollectionDelete_SubOne" xml:space="preserve">
+    <value>It contains 1 sub-collection. What should happen to it?</value>
+  </data>
+  <data name="CollectionDelete_Sub" xml:space="preserve">
+    <value>It contains {0} sub-collections. What should happen to them?</value>
+    <comment>{0} is the number of sub-collections, more than one.</comment>
+  </data>
+  <data name="CollectionDelete_SubDeep" xml:space="preserve">
+    <value>It contains {0} sub-collections ({1} in all, counting deeper levels). What should happen to them?</value>
+    <comment>{0} is the direct sub-collections, {1} every sub-collection at any depth.</comment>
+  </data>
+  <data name="CollectionDelete_MoveUp" xml:space="preserve">
+    <value>Move the sub-collections up one level</value>
+  </data>
+  <data name="CollectionDelete_DeleteSubs" xml:space="preserve">
+    <value>Delete the sub-collections too</value>
+  </data>
+  <data name="CollectionDelete_ItemsStay" xml:space="preserve">
+    <value>Items are never deleted: they stay in your library, and their files aren't touched. Only collections go.</value>
+  </data>
+  <data name="CollectionDelete_RenameHint" xml:space="preserve">
+    <value>If a name is already used at the new level, it gets a number: "Italy 2024 (2)".</value>
+  </data>
+  <data name="CollectionsToast_DeletedMoved" xml:space="preserve">
+    <value>Deleted {0}.</value>
+    <comment>{0} is the collection name.</comment>
+  </data>
+  <data name="CollectionsToast_DeletedMovedRenamedOne" xml:space="preserve">
+    <value>Deleted {0}. Renamed 1 moved collection: {1}</value>
+    <comment>{0} is the deleted collection, {1} the new name of the moved one.</comment>
+  </data>
+  <data name="CollectionsToast_DeletedMovedRenamed" xml:space="preserve">
+    <value>Deleted {0}. Renamed {1} moved collections: {2}</value>
+    <comment>{0} is the deleted collection, {1} the number renamed, {2} their new names.</comment>
+  </data>
+  <data name="CollectionsToast_DeletedAllOne" xml:space="preserve">
+    <value>Deleted {0} and its sub-collection.</value>
+    <comment>{0} is the collection name.</comment>
+  </data>
+  <data name="CollectionsToast_DeletedAll" xml:space="preserve">
+    <value>Deleted {0} and its {1} sub-collections.</value>
+    <comment>{0} is the collection name, {1} the number of sub-collections that went too.</comment>
+  </data>
+  <data name="CollectionsToast_DeleteFailed" xml:space="preserve">
+    <value>Couldn't delete the collection. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
 </root>

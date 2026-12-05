@@ -9,6 +9,13 @@
   <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
     <TextBlock Classes="Title" Text="{Binding Question}" TextWrapping="Wrap" />
     <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" />
+    <!-- A parent (E11-S04-T04): what happens to the sub-collections; items always stay. -->
+    <StackPanel IsVisible="{Binding HasSubCollections}" Spacing="{DynamicResource Space.S}">
+      <RadioButton x:Name="MoveUpRadio" GroupName="SubCollections" Content="{l:Loc CollectionDelete_MoveUp}" IsChecked="{Binding MoveUp}" />
+      <RadioButton x:Name="DeleteSubsRadio" GroupName="SubCollections" Content="{l:Loc CollectionDelete_DeleteSubs}" IsChecked="{Binding DeleteSubCollections}" />
+      <TextBlock Text="{Binding ItemsNote}" TextWrapping="Wrap" />
+      <TextBlock Classes="Secondary" Text="{l:Loc CollectionDelete_RenameHint}" TextWrapping="Wrap" />
+    </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
       <Button x:Name="DeleteButton" Content="{l:Loc CollectionDelete_Delete}" Command="{Binding DeleteCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc CollectionDelete_Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />

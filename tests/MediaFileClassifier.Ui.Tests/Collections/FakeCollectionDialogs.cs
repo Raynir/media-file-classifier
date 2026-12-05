@@ -35,6 +35,12 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
     public bool DeleteAnswer { get; set; }
 
     /// <summary>
+    /// Gets or sets what the test does with the delete question before it is answered, such as choosing the radio button of a
+    /// parent's dialog; the default does nothing.
+    /// </summary>
+    public Action<DeleteCollectionViewModel>? OnDelete { get; set; }
+
+    /// <summary>
     /// Gets the name dialogs shown, in order.
     /// </summary>
     public List<CollectionNameViewModel> Names { get; } = [];
@@ -67,6 +73,7 @@ internal sealed class FakeCollectionDialogs : ICollectionDialogs
     public Task<bool> ConfirmDeleteAsync(DeleteCollectionViewModel confirmation)
     {
         Deletes.Add(confirmation);
+        OnDelete?.Invoke(confirmation);
         return Task.FromResult(DeleteAnswer);
     }
 

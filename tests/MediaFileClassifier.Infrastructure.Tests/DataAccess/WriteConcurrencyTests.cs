@@ -114,14 +114,13 @@ public sealed class WriteConcurrencyTests
         await bed.Library.Items.AddRangeAsync([.. Enumerable.Range(1, 2_000).Select(bed.NewItem)], Token);
 
         // Only a checkpoint copies the new pages from the WAL into the database file while the library is open.
-        var watch = Stopwatch.StartNew();
-        while (database.Length <= before && watch.Elapsed < TimeSpan.FromSeconds(10))
-        {
-            await Task.Delay(50, Token);
-            database.Refresh();
-        }
-
-        Assert.True(database.Length > before, $"The database file is still {database.Length} bytes.");
+        await TestWait.UntilAsync(
+            () =>
+            {
+                database.Refresh();
+                return database.Length > before;
+            },
+            () => $"a checkpoint to grow the database file; it's still {database.Length} bytes");
     }
 
     [Fact]

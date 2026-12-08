@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
 using MediaFileClassifier.Infrastructure.Files;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Monitoring;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -50,13 +51,10 @@ public sealed class FolderWatchingFlowTests
             copied = DateTimeOffset.UtcNow;
         }
 
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (reported.IsEmpty && DateTime.UtcNow < end)
-        {
-            await Task.Delay(100, token);
-        }
+        await TestWait.UntilAsync(() => !reported.IsEmpty, () => "the copied file to be reported");
 
-        // Anything a late event would still report has had its time.
+        // MFC-1130: anything a late event would still report has had its time. The buffer runs on the real clock here,
+        // because the file system's events and the copy's stability checks do.
         await Task.Delay(FolderChangeBuffer.Quiet + FolderChangeBuffer.StableFor + TimeSpan.FromSeconds(1), token);
 
         var (change, at) = Assert.Single(reported);
@@ -86,13 +84,7 @@ public sealed class FolderWatchingFlowTests
         buffer.Record(Id<IndexedFolder>.New(), handle, new FolderWatchEvent(FolderWatchEventKind.Renamed, "Photos2", "Photos", IsDirectory: true));
 
         // It's checked again twice first, in case its next rename comes late.
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(60);
-        while (buffer.PendingCount > 0 && DateTime.UtcNow < end)
-        {
-            await Task.Delay(50, token);
-        }
-
-        Assert.Equal(0, buffer.PendingCount);
+        await TestWait.UntilAsync(() => buffer.PendingCount == 0, () => $"the rename to be dropped; {buffer.PendingCount} pending", TimeSpan.FromSeconds(60));
         Assert.Empty(reported);
     }
 }

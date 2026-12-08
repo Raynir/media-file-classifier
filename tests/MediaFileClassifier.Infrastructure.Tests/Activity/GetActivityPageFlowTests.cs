@@ -30,11 +30,7 @@ public sealed class GetActivityPageFlowTests : IAsyncLifetime
         bed.Copy(SampleMedia.JpegWithExif, "a/photo.jpg");
         await bed.ImportAsync();
         await bed.WaitUntilIdleAsync();
-        var import = new ActivityFilter([ActivityEventType.Import]);
-        for (var i = 0; i < 750 && await bed.Library.Activity.CountAsync(import, Token) == 0; i++)
-        {
-            await Task.Delay(20, Token);
-        }
+        await bed.WaitForActivityAsync(ActivityEventType.Import);
     }
 
     public async ValueTask DisposeAsync()

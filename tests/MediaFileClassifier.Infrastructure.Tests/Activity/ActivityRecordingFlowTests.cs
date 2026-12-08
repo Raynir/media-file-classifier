@@ -4,7 +4,6 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
-using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
@@ -52,7 +51,7 @@ public sealed class ActivityRecordingFlowTests : IAsyncLifetime
         await bed.ImportAsync();
         await bed.WaitUntilIdleAsync();
 
-        var import = Assert.Single(await WaitForAsync(ActivityEventType.Import, 1));
+        var import = Assert.Single(await bed.WaitForActivityAsync(ActivityEventType.Import));
 
         Assert.Equal((ActivitySeverity.Info, bed.Folder.Id, bed.Folder.DisplayPath), (import.Severity, import.FolderId, import.Subject));
         Assert.Equal(2L, import.Count(ActivityCounts.Items));
@@ -70,7 +69,7 @@ public sealed class ActivityRecordingFlowTests : IAsyncLifetime
         await bed.Sender.Send(new StartRescanCommand(bed.Folder.Id), Token);
         await bed.WaitUntilIdleAsync();
 
-        var rescan = Assert.Single(await WaitForAsync(ActivityEventType.Rescan, 1));
+        var rescan = Assert.Single(await bed.WaitForActivityAsync(ActivityEventType.Rescan));
         Assert.Equal((1L, 1L), (rescan.Count(ActivityCounts.Added), rescan.Count(ActivityCounts.Missing)));
         Assert.Equal(bed.Folder.Id, rescan.FolderId);
     }
@@ -84,9 +83,9 @@ public sealed class ActivityRecordingFlowTests : IAsyncLifetime
         var result = await bed.Sender.Send(new AddLibraryFoldersCommand([new FolderHandle(other, "other")]), Token);
         await bed.WaitUntilIdleAsync();
 
-        var added = Assert.Single(await WaitForAsync(ActivityEventType.FolderAdded, 1));
+        var added = Assert.Single(await bed.WaitForActivityAsync(ActivityEventType.FolderAdded));
         Assert.Equal((other, Assert.Single(result.Added).Id), (added.Subject, added.FolderId));
-        Assert.Single(await WaitForAsync(ActivityEventType.Import, 1));
+        Assert.Single(await bed.WaitForActivityAsync(ActivityEventType.Import));
     }
 
     [Fact]
@@ -99,7 +98,7 @@ public sealed class ActivityRecordingFlowTests : IAsyncLifetime
         Assert.True(await bed.Sender.Send(new RemoveFolderCommand(bed.Folder.Id), Token));
         await bed.WaitUntilIdleAsync();
 
-        var removed = Assert.Single(await WaitForAsync(ActivityEventType.FolderRemoved, 1));
+        var removed = Assert.Single(await bed.WaitForActivityAsync(ActivityEventType.FolderRemoved));
         Assert.Equal((path, 2L), (removed.Subject, removed.Count(ActivityCounts.Items)));
     }
 
@@ -129,7 +128,7 @@ public sealed class ActivityRecordingFlowTests : IAsyncLifetime
 
         await stage.HandleAsync(new WorkItemContext(work, bed.Jobs.Current!), Token);
 
-        var removed = Assert.Single(await WaitForAsync(ActivityEventType.FolderRemoved, 1));
+        var removed = Assert.Single(await bed.WaitForActivityAsync(ActivityEventType.FolderRemoved));
         Assert.Equal((path, 2L), (removed.Subject, removed.Count(ActivityCounts.Items)));
     }
 
@@ -156,7 +155,7 @@ public sealed class ActivityRecordingFlowTests : IAsyncLifetime
 
         var stored = Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(job.Id, Token));
         Assert.Contains("\"removed\":2", stored.Payload, StringComparison.Ordinal);
-        var removed = Assert.Single(await WaitForAsync(ActivityEventType.FolderRemoved, 1));
+        var removed = Assert.Single(await bed.WaitForActivityAsync(ActivityEventType.FolderRemoved));
         Assert.Equal((path, 2L), (removed.Subject, removed.Count(ActivityCounts.Items)));
     }
 
@@ -171,20 +170,8 @@ public sealed class ActivityRecordingFlowTests : IAsyncLifetime
         await bed.Sender.Send(new EditMetadataCommand([.. items.Select(item => item.Id)], [new MetadataEdit.AddTag("trip")], CaptureUndo: true), Token);
         await bed.Sender.Send(new UndoBulkEditCommand(), Token);
 
-        var events = await WaitForAsync(ActivityEventType.BulkEdit, 2);
+        var events = await bed.WaitForActivityAsync(ActivityEventType.BulkEdit, 2);
         Assert.Equal(2, events.Count);
         Assert.Equal((2L, 2L), (events.Sum(activity => activity.Count(ActivityCounts.Edited)), events.Sum(activity => activity.Count(ActivityCounts.Restored))));
-    }
-
-    private async Task<IReadOnlyList<ActivityEvent>> WaitForAsync(ActivityEventType type, int count)
-    {
-        var filter = new ActivityFilter([type]);
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (await bed.Library.Activity.CountAsync(filter, Token) < count && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(20, Token);
-        }
-
-        return await bed.Library.Activity.GetPageAsync(filter, 0, 50, Token);
     }
 }

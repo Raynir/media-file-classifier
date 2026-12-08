@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Libraries;
@@ -9,6 +8,7 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Search;
 using MediaFileClassifier.Testing.AI;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Embeddings;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Embeddings;
@@ -148,14 +148,16 @@ public sealed class EmbeddingModelMigrationTests : IAsyncLifetime
         using var migration = await OpenAsync(TimeSpan.FromMilliseconds(50), older, newer);
         Assert.Equal(oldModel.Id, bed.Library.Library.Settings.ActiveSearchModelId);
 
-        await EmbedAsync(items[1], newModel);
+        var armed = bed.Clock.ActiveTimerCount;
 
-        var stopwatch = Stopwatch.StartNew();
-        while (bed.Library.Library.Settings.ActiveSearchModelId != newModel.Id)
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The check after the write never switched.");
-            await Task.Delay(20, Token);
-        }
+        // The write arms the delayed check on the test bed's fake clock; it runs once the delay has passed.
+        await EmbedAsync(items[1], newModel);
+        await TestWait.UntilAsync(() => bed.Clock.ActiveTimerCount > armed, () => "the check after the write to be scheduled");
+        Assert.Equal(oldModel.Id, bed.Library.Library.Settings.ActiveSearchModelId);
+        bed.Clock.Advance(TimeSpan.FromMilliseconds(50));
+        await TestWait.UntilAsync(
+            () => bed.Library.Library.Settings.ActiveSearchModelId == newModel.Id,
+            () => $"the check after the write to switch to the new model; active is {bed.Library.Library.Settings.ActiveSearchModelId}");
 
         await migration.Pending;
         Assert.Equal([newModel.Id], await ModelsOfAsync(items[0]));

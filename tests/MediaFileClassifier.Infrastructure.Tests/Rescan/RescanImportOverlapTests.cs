@@ -1,4 +1,3 @@
-using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Discovery;
@@ -6,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.ImportFolders;
 using MediaFileClassifier.UseCases.Rescan;
@@ -74,7 +74,11 @@ public sealed class RescanImportOverlapTests : IAsyncLifetime
         var import = Assert.Single(await bed.Sender.Send(new ImportFoldersCommand([added.Id]), Token));
 
         Scheduler.Resume();
-        await WaitUntilFinishedAsync(import);
+        await TestWait.UntilAsync(
+            token => bed.Library.Jobs.GetJobAsync(import, token),
+            job => ProcessingJobStateTransitions.IsFinished(job!.State),
+            job => $"the import to finish; it's {job!.State}",
+            TimeSpan.FromSeconds(60));
 
         Assert.DoesNotContain(await bed.Library.Jobs.GetWorkItemsAsync(import, Token), workItem => workItem.ItemId is not null);
         await Scheduler.ResumeJobAsync(rescan, Token);
@@ -97,15 +101,5 @@ public sealed class RescanImportOverlapTests : IAsyncLifetime
             .Select(item => item.Path.Value)
             .Order(StringComparer.Ordinal);
         Assert.Equal(["alpha.png", "photo.jpg"], paths);
-    }
-
-    private async Task WaitUntilFinishedAsync(Id<ProcessingJob> jobId)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        while ((await bed.Library.Jobs.GetJobAsync(jobId, timeout.Token))!.State is not (ProcessingJobState.Completed or ProcessingJobState.Failed or ProcessingJobState.Cancelled))
-        {
-            await Task.Delay(20, timeout.Token);
-        }
     }
 }

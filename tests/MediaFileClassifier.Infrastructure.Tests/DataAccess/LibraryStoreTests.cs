@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using MediaFileClassifier.Testing.Sizing;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -24,7 +25,7 @@ public sealed class LibraryStoreTests
     public async Task CreateAsync_MakesFolderWithDatabaseThumbnailsAndLock()
     {
         using var temporary = TemporaryLibrary.Reserve("Holidays");
-        var store = LibraryTestBed.CreateStore(new TestClock(LibraryTestBed.Start));
+        var store = LibraryTestBed.CreateStore(new ManualClock(LibraryTestBed.Start));
 
         await using (var library = await store.CreateAsync(temporary.ParentDirectory, "Holidays", Token))
         {
@@ -75,7 +76,7 @@ public sealed class LibraryStoreTests
     public async Task CreateAsync_FailsAfterDatabaseIsWritten_RemovesFolderSoItCanBeCreatedAgain()
     {
         using var temporary = TemporaryLibrary.Reserve();
-        var failing = new LibraryStore(new TestClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        var failing = new LibraryStore(new ManualClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => failing.CreateAsync(temporary.ParentDirectory, "test", Token));
 
@@ -89,7 +90,7 @@ public sealed class LibraryStoreTests
     {
         using var temporary = TemporaryLibrary.Reserve();
         Directory.CreateDirectory(temporary.LibraryDirectory);
-        var failing = new LibraryStore(new TestClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        var failing = new LibraryStore(new ManualClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => failing.CreateAsync(temporary.ParentDirectory, "test", Token));
 

@@ -11,6 +11,7 @@ using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.Testing.Sizing;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.RetryFailedItems;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
@@ -128,7 +129,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         await RecreateAsync(cpu: 1);
         bed.WriteDistinctPhotos(150);
         var jobId = await bed.ImportAsync();
-        await WaitUntilAsync(async () => (await bed.ItemsAsync()).Any(item => item.Status == MediaItemStatus.Pending));
+        await TestWait.UntilAsync(_ => bed.ItemsAsync(), items => items.Any(item => item.Status == MediaItemStatus.Pending), items => $"a pending item; {items.Count} items, none pending");
 
         // As if the app was closed mid-import: running work is stopped and goes back to the queue.
         await bed.RestartAsync();
@@ -148,7 +149,10 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         await RecreateAsync(cpu: 1);
         bed.WriteDistinctPhotos(150);
         var jobId = await bed.ImportAsync();
-        await WaitUntilAsync(async () => (await bed.ItemsAsync()).Count(item => item.Status == MediaItemStatus.Pending) >= 3);
+        await TestWait.UntilAsync(
+            _ => bed.ItemsAsync(),
+            items => items.Count(item => item.Status == MediaItemStatus.Pending) >= 3,
+            items => $"3 pending items; {items.Count(item => item.Status == MediaItemStatus.Pending)} of {items.Count} are");
 
         Assert.True(await bed.Jobs.Current!.CancelJobAsync(jobId, Token));
         await bed.WaitUntilIdleAsync();
@@ -277,7 +281,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         Directory.Move(bed.Root, away);
 
         var jobId = await bed.Jobs.Current!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.Import, [new WorkItemRequest(ImportStages.Fingerprint, item.Id)]), Token);
-        await WaitUntilAsync(async () => Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token)).IsParked);
+        await TestWait.UntilAsync(token => bed.Library.Jobs.GetWorkItemsAsync(jobId, token), items => Assert.Single(items).IsParked, _ => "the work item to be parked");
 
         var parked = Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token));
         Assert.Equal(0, parked.RetryCount);
@@ -298,16 +302,6 @@ public sealed class ImportPipelineTests : IAsyncLifetime
             var destination = Path.Combine(target, Path.GetRelativePath(source, file));
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(file, destination);
-        }
-    }
-
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!await condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for the condition.");
-            await Task.Delay(5, Token);
         }
     }
 

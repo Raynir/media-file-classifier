@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
@@ -17,6 +16,7 @@ using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.GetAnalysisProfile;
 using MediaFileClassifier.UseCases.Analysis.GetDescriberFields;
@@ -443,7 +443,10 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         }
 
         var jobId = (await bed.Sender.Send(new AnalyzeItemsCommand([.. items.Select(item => item.Id)]), Token))!.Value;
-        var parked = await WaitForParkedAsync(jobId);
+        var parked = Assert.Single(await TestWait.UntilAsync(
+            token => bed.Library.Jobs.GetWorkItemsAsync(jobId, token),
+            items => items is [{ IsParked: true }],
+            items => $"the work item to be parked; {items.Count} items, {items.Count(item => item.IsParked)} parked"));
 
         Assert.Equal(0, parked.RetryCount);
         Assert.Equal(1, parked.AttemptCount);
@@ -799,12 +802,7 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         var items = await ImportAsync([new FakeEmbeddingProvider(), describer, new FakeOcrProvider()], SampleMedia.JpegWithExif);
         var jobId = await bed!.Sender.Send(new AnalyzeItemsCommand([items[0].Id]), Token);
 
-        var stopwatch = Stopwatch.StartNew();
-        while (describer.Calls == 0)
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The describer never started.");
-            await Task.Delay(20, Token);
-        }
+        await TestWait.UntilAsync(() => describer.Calls > 0, () => "the describer to start");
 
         await bed.Jobs.Current!.CancelJobAsync(jobId!.Value, Token);
         await bed.WaitUntilIdleAsync();
@@ -822,12 +820,7 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         var items = await ImportAsync([new FakeEmbeddingProvider(), describer], SampleMedia.AnimatedGif);
         var jobId = await bed!.Sender.Send(new AnalyzeItemsCommand([items[0].Id]), Token);
 
-        var stopwatch = Stopwatch.StartNew();
-        while (describer.Calls == 0)
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The describer never started.");
-            await Task.Delay(20, Token);
-        }
+        await TestWait.UntilAsync(() => describer.Calls > 0, () => "the describer to start");
 
         await bed.Jobs.Current!.CancelJobAsync(jobId!.Value, Token);
         await bed.WaitUntilIdleAsync();
@@ -1010,21 +1003,6 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         var jobId = await bed!.Sender.Send(new AnalyzeItemsCommand([.. items.Select(item => item.Id)], analyzers), Token);
         await bed.WaitUntilIdleAsync();
         return Assert.NotNull(jobId);
-    }
-
-    private async Task<WorkItem> WaitForParkedAsync(Id<ProcessingJob> jobId)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (true)
-        {
-            if ((await bed!.Library.Jobs.GetWorkItemsAsync(jobId, Token)).SingleOrDefault() is { IsParked: true } parked)
-            {
-                return parked;
-            }
-
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The work item wasn't parked.");
-            await Task.Delay(20, Token);
-        }
     }
 
     private async Task<AnalyzerState> StateAsync(MediaItem item, string analyzer) =>

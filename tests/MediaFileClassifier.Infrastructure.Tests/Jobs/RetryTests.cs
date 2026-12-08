@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Errors;
@@ -9,6 +8,7 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Jobs.Errors;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Jobs;
@@ -49,7 +49,7 @@ public sealed class RetryTests : IAsyncLifetime
 
         var jobId = await scheduler!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.AiAnalysis, [new WorkItemRequest("describe")]), Token);
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
         var item = Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token));
         Assert.Equal(WorkItemState.Completed, item.State);
         Assert.Equal(3, item.RetryCount);
@@ -66,7 +66,7 @@ public sealed class RetryTests : IAsyncLifetime
 
         var jobId = await scheduler!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.Import, [new WorkItemRequest("read")]), Token);
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Failed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Failed);
         var item = Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token));
         Assert.Equal(WorkItemState.Failed, item.State);
         Assert.Equal(ErrorCategory.Transient, item.ErrorCategory);
@@ -84,7 +84,7 @@ public sealed class RetryTests : IAsyncLifetime
 
         var jobId = await scheduler!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.Import, [new WorkItemRequest("decode")]), Token);
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Failed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Failed);
         var item = Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token));
         Assert.Equal(1, item.AttemptCount);
         Assert.Equal(0, item.RetryCount);
@@ -105,7 +105,7 @@ public sealed class RetryTests : IAsyncLifetime
 
         var jobId = await scheduler!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.AiAnalysis, [new WorkItemRequest("describe")]), Token);
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
         Assert.True(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(550), $"The retry ran after {stopwatch.ElapsedMilliseconds} ms.");
     }
 
@@ -117,16 +117,18 @@ public sealed class RetryTests : IAsyncLifetime
 
         var jobId = await scheduler!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.AiAnalysis, [new WorkItemRequest("describe")]), Token);
 
-        WorkItem item;
-        var stopwatch = Stopwatch.StartNew();
-        while ((item = Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token))).RetryAt is null)
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(15), "The work item wasn't scheduled for a retry.");
-            await Task.Delay(20, Token);
-        }
+        var item = Assert.Single(await TestWait.UntilAsync(
+            token => bed.Library.Jobs.GetWorkItemsAsync(jobId, token),
+            items => items is [{ RetryAt: not null }],
+            _ => "the work item to be scheduled for a retry"));
 
-        await Task.Delay(300, Token);
-        Assert.Single(handler.Started);
+        // A later job's work going through the dispatcher shows that it has passed the held retry by.
+        var later = await scheduler.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.AiAnalysis, [new WorkItemRequest("describe")]), Token);
+        await TestWait.UntilAsync(
+            token => bed.Library.Jobs.GetWorkItemsAsync(later, token),
+            items => items is [{ RetryAt: not null }],
+            _ => "the later job's work item to be scheduled for a retry");
+        Assert.Single(handler.Started, started => started.JobId == jobId);
         Assert.Equal(WorkItemState.Queued, item.State);
         Assert.Equal(1, item.RetryCount);
         Assert.Equal(ErrorCategory.Transient, item.ErrorCategory);
@@ -151,16 +153,6 @@ public sealed class RetryTests : IAsyncLifetime
         var classifier = new ErrorClassifier([new AiExceptionClassifier()]);
         scheduler = new JobScheduler(bed.Library, [handler], limits, new JobProgressTracker(TimeProvider.System), TimeProvider.System, NullLogger.Instance, null, classifier, policy);
         scheduler.Start(startPaused: false);
-    }
-
-    private async Task WaitForJobAsync(Id<ProcessingJob> jobId, ProcessingJobState state)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while ((await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State != state)
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(15), $"Timed out waiting for the job to be {state}.");
-            await Task.Delay(20, Token);
-        }
     }
 
     private sealed class RecordingStage(string stage, Func<WorkItemContext, CancellationToken, Task> work) : IFailureAwareStage

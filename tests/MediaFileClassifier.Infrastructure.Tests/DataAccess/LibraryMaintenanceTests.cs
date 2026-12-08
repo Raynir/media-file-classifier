@@ -1,7 +1,8 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
-using Microsoft.Data.Sqlite;
 using MediaFileClassifier.Testing.Sizing;
+using MediaFileClassifier.Testing.Timing;
+using Microsoft.Data.Sqlite;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -35,10 +36,7 @@ public sealed class LibraryMaintenanceTests : IAsyncLifetime
     public async Task BackupAsync_DuringWriteLoad_CanBeOpenedAsLibraryAndPassesIntegrityCheck()
     {
         var ingestion = Task.Run(() => bed.Library.Items.AddRangeAsync([.. Enumerable.Range(1, 10_000).Select(bed.NewItem)], Token), Token);
-        while (await bed.Library.Items.CountAsync(Token) == 0)
-        {
-            await Task.Delay(5, Token);
-        }
+        await TestWait.UntilAsync(token => bed.Library.Items.CountAsync(token), count => count > 0, _ => "the first items to be written");
 
         var restored = Path.Combine(bed.Temporary.ParentDirectory, "restored" + LibraryLayout.Extension);
         await bed.Library.Maintenance.BackupAsync(Path.Combine(restored, LibraryLayout.DatabaseFileName), Token);

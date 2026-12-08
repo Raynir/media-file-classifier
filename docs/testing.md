@@ -32,6 +32,7 @@ How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (M
 | `FakeFileTrash` | `Testing` | `IFileTrash` that touches no file: reports every path as moved unless a result is set for it, and records the calls |
 | `TemporaryFolder`, `TemporaryLibrary` | `Testing` | Disposable temp folder, and a library in one |
 | `TestPerformance` | `Testing` | Whether performance bounds are asserted (`MFC_PERF_TESTS=1`), see [Timing tests](#timing-tests-and-parallelism) |
+| `TestWait`, `ManualClock` | `Testing` | Waiting for a condition, and the one fake `TimeProvider`; see [Waiting in tests](#waiting-in-tests) |
 | `TestLocalizer.EnUs()`, `FakeModelDialogs`, `TestServices`, `NoThumbnails` | `Ui.Tests` | Need the `Ui` project, so they can't live in `Testing` |
 
 ### Naming shared helpers
@@ -123,11 +124,69 @@ tools/Test-Stress.ps1 -Runs 3 -Parallel 1                      # the whole defau
 
 xunit runs the classes of a test project in parallel, so a test with a time budget competes with every other test for the CPU.
 
-- Avoid asserting on elapsed time. Wait for the condition instead (`TaskCompletionSource`, a polling helper with a generous timeout), and assert on order or counts.
+- Avoid asserting on elapsed time. Wait for the condition instead (see [Waiting in tests](#waiting-in-tests)), and assert on order or counts.
 - When a time budget is the point of the test (a latency or contention check), put the class in the non-parallel collection (`[Collection(TimingTestsCollection.Name)]` in `Infrastructure.Tests`; define one per test project that needs it, with `DisableParallelization = true`), so it runs alone within its project.
 - **A bound on how fast the code runs is asserted only with `MFC_PERF_TESTS=1`** (MFC-1025). Test projects run in parallel with each other, and other builds and test runs share the machine, so no collection makes such a bound reliable in a plain `dotnet test`. Guard it with `if (TestPerformance.Enabled)` (`Testing/Timing`), keep every correctness assertion of the test unguarded, and write the measured time to the test output. Run the bounds on their own (see [Opt-in tests](development-workflow.md#opt-in-tests)).
 - A bound that checks behaviour rather than speed (a cancel or stop doesn't wait for work that takes a minute) stays in every run, set well below what the wrong behaviour would take (at most half of it, or a hang); its tight value goes behind `TestPerformance.Enabled` too.
 - A test that passes alone and fails in the full run is a bug in the test. Don't re-run until green. To find such tests, run the full suite several times while the CPU is busy (another `dotnet test`, or a CPU burner).
+
+## Waiting in tests
+
+A test never sleeps to "let things happen" (D740). It waits for the real effect, holds work with a gate, or moves a fake clock. A fixed `Task.Delay` or `Thread.Sleep` is too short on a loaded CI runner and wastes time everywhere else, and it is the main cause of flaky tests here (families A and B in MFC-1122).
+
+**Wait for a condition: `TestWait.UntilAsync`** (`Testing/Timing`). It polls (1 ms, doubling up to 50 ms), times out after 30 s (`TestWait.DefaultTimeout`; every timeout is ×3 when `CI=true`), stops when the test is cancelled, and fails with a `TimeoutException` that describes the last state it saw. Don't write your own polling loop or `WaitFor…` helper.
+
+```csharp
+// In-memory state: a quick, non-blocking check, and what was seen when it fails.
+await TestWait.UntilAsync(() => handler.Calls.Count == 2, () => $"2 handler calls, saw {handler.Calls.Count}");
+
+// A store or anything async: probe a value, say when it's right, describe the last one. Returns that value.
+var job = await TestWait.UntilAsync(
+    token => bed.Library.Jobs.GetJobAsync(jobId, token),
+    job => job!.State == ProcessingJobState.Paused,
+    job => $"the job to be Paused; it's {job!.State}");
+
+// A long but moving process: the timeout counts from the last change of the probed value, so only a stall fails.
+await TestWait.UntilAsync(token => jobs.CountPendingAsync(token), pending => pending == 0, pending => $"no pending work; {pending} left", TimeSpan.FromSeconds(60), restartOnChange: true);
+```
+
+- Wait for the **real effect**, not a proxy: the row written, not the counter raised before the write; the command finished, not "can execute" while it is skipped when busy.
+- Never block in a condition (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`): use the async overload.
+- The timeout is a budget for a healthy run, not a speed check. Pass a longer one only when the work is known to be slow; pass a shorter one only to test a failure path.
+- Domain waits that several tests share (a job reaching a state, the import queue draining) live once in the test bed or a shared helper, built on `TestWait`.
+
+**Fix an order with a gate.** To act while work is in progress, or to read state before it finishes, hold the work on a `TaskCompletionSource` (always `TaskCreationOptions.RunContinuationsAsynchronously`), act, then release it:
+
+```csharp
+var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var handler = new TestStageHandler("stage", ResourcePool.Cpu, async (_, token) =>
+{
+    started.SetResult();
+    await release.Task.WaitAsync(token);
+});
+// … enqueue …
+await started.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);  // the work is running now
+scheduler.Pause();                                                              // act while it runs
+release.SetResult();
+```
+
+**Move time with `ManualClock`** (`Testing/Timing`), the one fake `TimeProvider`. Its time and its timers (including `Task.Delay(delay, timeProvider, token)`) move only on `Advance(time)`, or `Tick()` (one second on, returns the new time, for distinct timestamps). Timers fire on the advancing thread, in due order. There is no auto-advance. When the code arms its timer on another thread, wait until it has before you advance, or the advance comes first:
+
+```csharp
+var clock = new ManualClock(LibraryTestBed.Start);
+// … start the code under test with clock …
+await TestWait.UntilAsync(() => clock.ActiveTimerCount > 0, () => "the retry delay to be armed");
+clock.Advance(RetryDelay);
+```
+
+`GetTimestamp` and `GetElapsedTime` follow the fake time as well. Product code that still uses a fixed delay or `TimeProvider.System` can't be driven this way; until its timer is injectable (D741, MFC-1129–1131), its tests wait on a condition with `TestWait` (the remaining cases are listed in the MFC-1127 PR).
+
+**Prove that something did *not* happen** without sleeping:
+
+- Advance the fake clock past the moment it would have happened, then assert (`clock.Advance(debounce - TimeSpan.FromMilliseconds(1))`, assert nothing yet; `clock.Advance(TimeSpan.FromMilliseconds(1))`, assert it now).
+- Or wait for a later event that must come after it, then assert: enqueue a second job behind the first and wait for the second to finish, then assert the first never ran its stage; or let a watcher report a marker file created after the change that must be ignored.
+- A bare "wait a bit and check nothing changed" proves nothing on a slow machine; if no clock or later event exists, the product timer needs to become injectable first.
 
 ## Composition tests (full DI)
 

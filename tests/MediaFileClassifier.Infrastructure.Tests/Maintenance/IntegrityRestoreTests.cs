@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
@@ -181,18 +182,16 @@ public sealed class IntegrityRestoreTests : IAsyncLifetime
     {
         await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePath, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
         await connection.OpenAsync(Token);
-        for (var attempt = 0; attempt < 50; attempt++)
-        {
-            await using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
-            await using var reader = await command.ExecuteReaderAsync(Token);
-            if (await reader.ReadAsync(Token) && reader.GetInt32(0) == 0)
+        await TestWait.UntilAsync(
+            async token =>
             {
-                return;
-            }
-
-            await Task.Delay(100, Token);
-        }
+                await using var command = connection.CreateCommand();
+                command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                await using var reader = await command.ExecuteReaderAsync(token);
+                return await reader.ReadAsync(token) && reader.GetInt32(0) == 0;
+            },
+            done => done,
+            _ => "a WAL checkpoint that isn't busy");
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Statistics;
 
@@ -12,7 +13,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Statistics;
 public sealed class LibraryDiskUsageMeterTests : IDisposable
 {
     private readonly TemporaryFolder folder = new();
-    private readonly TestClock clock = new(LibraryTestBed.Start);
+    private readonly ManualClock clock = new(LibraryTestBed.Start);
     private readonly LibraryLayout layout;
 
     public LibraryDiskUsageMeterTests() => layout = LibraryLayout.FromDirectory(folder.Combine("Family.mfc"));

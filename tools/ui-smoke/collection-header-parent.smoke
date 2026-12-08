@@ -1,0 +1,54 @@
+# Include sub-collections in the collection header and the rail mark for parents (MFC-1108). Steps are in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collection-header-parent.smoke --out artifacts/ui-smoke
+
+window 1400x1000
+command view.theme-light
+library sample
+
+# Trips with a sub-collection Italy and a leaf, Wedding.
+start collection.new
+wait-for dialog
+dialog-type Trips
+dialog-click Create
+wait-for no-dialog
+start collection.new
+wait-for dialog
+dialog-type Wedding
+dialog-click Create
+wait-for no-dialog
+entry-action Trips > New sub-collection…
+wait-for dialog
+dialog-type Italy
+dialog-click Create
+wait-for no-dialog
+expand Trips
+
+# Every item is in Italy, one also in Trips itself.
+nav all
+wait-for items 8
+command edit.select-all
+drop-on Italy
+select jpeg-exif.jpg
+drop-on Trips
+
+# A parent: the check box and "8 items (1 + 7 in sub-collections)".
+nav Trips
+wait-for items 8
+wait-for visible IncludeSubCollectionsCheck
+shot 01-parent-included
+
+# Unticked: only Trips' own item shows.
+focus IncludeSubCollectionsCheck
+key Space
+wait-for items 1
+shot 02-parent-excluded
+
+# A leaf has no check box.
+nav Wedding
+wait-for hidden IncludeSubCollectionsCheck
+shot 03-leaf
+
+# The rail marks the parent only.
+command view.navigation-collapsed
+wait 500ms
+shot 04-rail

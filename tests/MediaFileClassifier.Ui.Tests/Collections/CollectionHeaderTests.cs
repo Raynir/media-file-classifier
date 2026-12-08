@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
@@ -11,6 +12,7 @@ using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
+using MediaFileClassifier.UseCases.Collections.CreateCollection;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
@@ -125,6 +127,106 @@ public sealed class CollectionHeaderTests : IAsyncDisposable
         Assert.Equal(BrowseScope.All, Browse.Scope);
         Assert.False(Header.IsVisible);
         Assert.NotNull(panel.SelectedEntry);
+    }
+
+    [Fact]
+    public async Task Parent_WithSubCollectionsIncluded_ShowsTheCheckBoxAndTheCombinedCount()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        var (trips, _) = await CreateParentAsync(ids);
+
+        await Header.RefreshAsync();
+        Header.SetShownCount(3);
+
+        Assert.Equal(trips, Header.CollectionId);
+        Assert.True(Header.IsParent);
+        Assert.True(Header.IncludeSubCollections);
+        Assert.Equal("3 items (2 + 1 in sub-collections)", Header.Subtitle);
+    }
+
+    [Fact]
+    public async Task Parent_WithSubCollectionsExcluded_ShowsOnlyItsOwnCount_AndTheCheckBoxStaysUnchecked()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        var (trips, _) = await CreateParentAsync(ids);
+        await Header.RefreshAsync();
+
+        await Header.ApplyIncludeSubCollectionsAsync(false);
+        await Header.RefreshAsync();
+        Header.SetShownCount(2);
+
+        Assert.Equal(new CollectionScope(trips), Browse.Scope);
+        Assert.True(Header.IsParent);
+        Assert.False(Header.IncludeSubCollections);
+        Assert.Equal("2 items", Header.Subtitle);
+
+        await Header.ApplyIncludeSubCollectionsAsync(true);
+        await Header.RefreshAsync();
+        Header.SetShownCount(3);
+
+        Assert.Equal(new CollectionScope(trips, IncludeSubCollections: true), Browse.Scope);
+        Assert.True(Header.IncludeSubCollections);
+        Assert.Equal("3 items (2 + 1 in sub-collections)", Header.Subtitle);
+    }
+
+    [Fact]
+    public async Task TickingTheCheckBox_SavesTheSettingWithTheCollection()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        var (trips, _) = await CreateParentAsync(ids);
+        await Header.RefreshAsync();
+
+        Header.IncludeSubCollections = false;
+
+        for (var i = 0; i < 1000 && Browse.Scope is not CollectionScope { IncludeSubCollections: false }; i++)
+        {
+            await Task.Delay(10, Token);
+        }
+
+        Assert.Equal(new CollectionScope(trips), Browse.Scope);
+        Assert.False((await Library.Collections.GetAllAsync(Token)).Single(collection => collection.Id == trips).IncludeSubCollections);
+    }
+
+    [Fact]
+    public async Task Parent_WhileASearchNarrowsTheGrid_ShowsThePlainCount()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateParentAsync(ids);
+        await Header.RefreshAsync();
+
+        Header.SetShownCount(1);
+        Assert.Equal("1 item", Header.Subtitle);
+
+        Header.SetShownCount(2);
+        Assert.Equal("2 items", Header.Subtitle);
+    }
+
+    [Fact]
+    public async Task LeafCollection_HasNoCheckBoxAndNoCombinedCount()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateAsync("Wedding", ids);
+        await Header.RefreshAsync();
+        Header.SetShownCount(3);
+
+        Assert.False(Header.IsParent);
+        Assert.Equal("3 items", Header.Subtitle);
+    }
+
+    // Trips holds two items and its sub-collection Italy a third, and Trips is left open.
+    private async Task<(Id<Collection> Trips, Id<Collection> Italy)> CreateParentAsync(IReadOnlyList<Id<MediaItem>> ids)
+    {
+        await CreateAsync("Trips", ids.Take(2).ToList());
+        var trips = (await Library.Collections.GetAllAsync(Token)).Single().Id;
+        var italy = (await Sender.Send(new CreateCollectionCommand("Italy", [ids[2]], trips), Token)).CollectionId!.Value;
+        await app.Services.GetRequiredService<NavigationPanelViewModel>().RefreshAsync();
+        app.Services.GetRequiredService<NavigationPanelViewModel>().SelectEntry(CollectionNavigation.SectionKey, trips.ToString());
+        return (trips, italy);
     }
 
     private SearchBarViewModel SearchBar => app.Services.GetRequiredService<SearchBarViewModel>();

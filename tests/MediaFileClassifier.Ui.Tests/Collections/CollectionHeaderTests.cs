@@ -17,6 +17,7 @@ using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Collections.CreateCollection;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
@@ -224,14 +225,38 @@ public sealed class CollectionHeaderTests : IAsyncDisposable
     {
         await OpenPanelAsync();
         var ids = await ItemIdsAsync();
-        await CreateParentAsync(ids);
-        await Header.RefreshAsync();
+        var (trips, _) = await CreateParentAsync(ids);
 
-        // The setter starts saving at once; the refresh may read the collection before or after the save.
-        Header.IncludeSubCollections = false;
-        await Header.RefreshAsync();
+        // A header of its own, whose read of the collection tree is held after it has the answer: the refresh then holds the
+        // setting from before the save and applies it only after the save is done.
+        var gate = new HeldTreeReadSender(Sender);
+        var header = new CollectionHeaderViewModel(
+            Browse,
+            Results,
+            gate,
+            app.Services.GetRequiredService<Localizer>(),
+            app.Services.GetRequiredService<CollectionManager>(),
+            () => app.Services.GetRequiredService<NavigationPanelViewModel>(),
+            app.Services.GetRequiredService<INotificationService>());
+        await header.RefreshAsync();
+        Assert.True(header.IncludeSubCollections);
 
-        Assert.False(Header.IncludeSubCollections);
+        gate.HoldNextRead();
+        var refresh = header.RefreshAsync();
+        await gate.ReadTaken.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        header.IncludeSubCollections = false;
+        await header.ApplyIncludeSubCollectionsAsync(false);
+        for (var i = 0; i < 3000 && Browse.Scope is not CollectionScope { IncludeSubCollections: false }; i++)
+        {
+            await Task.Delay(10, Token);
+        }
+
+        Assert.Equal(new CollectionScope(trips), Browse.Scope);
+        gate.Release();
+        await refresh.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        Assert.False(header.IncludeSubCollections);
     }
 
     [Fact]
@@ -290,6 +315,43 @@ public sealed class CollectionHeaderTests : IAsyncDisposable
         await app.Services.GetRequiredService<NavigationPanelViewModel>().RefreshAsync();
         app.Services.GetRequiredService<NavigationPanelViewModel>().SelectEntry(CollectionNavigation.SectionKey, trips.ToString());
         return (trips, italy);
+    }
+
+    // Passes everything on; after the next collection tree read has its answer, it holds that read until released.
+    private sealed class HeldTreeReadSender(ISender inner) : ISender
+    {
+        private readonly TaskCompletionSource taken = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int armed;
+
+        public Task ReadTaken => taken.Task;
+
+        public void HoldNextRead() => armed = 1;
+
+        public void Release() => release.TrySetResult();
+
+        public async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            var response = await inner.Send(request, cancellationToken);
+            if (request is UseCases.Collections.GetCollectionTree.GetCollectionTreeQuery && Interlocked.Exchange(ref armed, 0) == 1)
+            {
+                taken.TrySetResult();
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+            }
+
+            return response;
+        }
+
+        public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
+            where TRequest : IRequest => inner.Send(request, cancellationToken);
+
+        public Task<object?> Send(object request, CancellationToken cancellationToken = default) => inner.Send(request, cancellationToken);
+
+        public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            inner.CreateStream(request, cancellationToken);
+
+        public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) =>
+            inner.CreateStream(request, cancellationToken);
     }
 
     private SearchBarViewModel SearchBar => app.Services.GetRequiredService<SearchBarViewModel>();

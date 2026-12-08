@@ -273,6 +273,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
         {
             logger.LogWarning(ex, "Couldn't save Include sub-collections");
+            Post(RequestRefresh);
         }
         finally
         {

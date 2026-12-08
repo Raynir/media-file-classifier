@@ -93,7 +93,7 @@
     </TreeView>
 
     <!-- Collapsed: the 66px icon rail (D108), one icon per top-level entry, a divider between sections. -->
-    <ScrollViewer IsVisible="{Binding IsCollapsed}">
+    <ScrollViewer x:Name="RailScroller" IsVisible="{Binding IsCollapsed}">
       <ItemsControl ItemsSource="{Binding Sections}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="nav:NavigationSection">

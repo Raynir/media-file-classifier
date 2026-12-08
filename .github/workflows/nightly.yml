@@ -7,8 +7,6 @@ on:
   schedule:
     - cron: '0 2 * * 1-5'
   workflow_dispatch:
-  push:
-    branches: ['feature/MFC-1125-ci-duration-checks']
 
 concurrency:
   group: nightly

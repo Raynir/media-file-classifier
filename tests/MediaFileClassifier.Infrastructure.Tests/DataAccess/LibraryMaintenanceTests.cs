@@ -1,6 +1,7 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 using Microsoft.Data.Sqlite;
+using MediaFileClassifier.Testing.Sizing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -29,6 +30,7 @@ public sealed class LibraryMaintenanceTests : IAsyncLifetime
         Assert.Empty(result.Problems);
     }
 
+    [Large]
     [Fact]
     public async Task BackupAsync_DuringWriteLoad_CanBeOpenedAsLibraryAndPassesIntegrityCheck()
     {
@@ -167,6 +169,7 @@ public sealed class LibraryMaintenanceTests : IAsyncLifetime
         Assert.Equal(2, waits);
     }
 
+    [Large]
     [Fact]
     public async Task OptimizeAsync_WithVacuum_WritesQueuedMeanwhileWaitAndAreKept()
     {

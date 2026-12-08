@@ -75,6 +75,7 @@ A plain `dotnet test` (and CI) skips tests that are slow, heavy or need the netw
 | `MFC_QUALITY_TESTS=1` | `Siglip2QualityTests` (SigLIP 2 embedding quality against the D094 baselines) | `models/siglip2` or `MFC_SIGLIP2_DIR`, and the fetched `eval/corpus` | About 2 minutes, all CPU cores, so it makes timing tests fail if it runs alongside them |
 | `MFC_NETWORK_TESTS=1` | `ModelCatalogTests` network checks | Network access | A few requests |
 | `MFC_PERF_TESTS=1` | The performance bounds of timing tests (`TestPerformance`, MFC-1025): write latency, list scrolling, statistics, metadata reads, search and decode speed | An otherwise idle machine | The tests run anyway; only the bounds are added |
+| `MFC_LARGE_TESTS=1` | The tests marked `[Large]` (trait `Size=Large`; 100k-item libraries, VACUUM of large databases, one library per schema version, benchmarks), see [Large tests](testing.md#large-tests) | Time and an otherwise idle machine | About 5 minutes more in `Infrastructure.Tests` |
 
 Run one on its own, never with the whole suite:
 

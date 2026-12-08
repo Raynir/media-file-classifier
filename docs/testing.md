@@ -68,7 +68,7 @@ dotnet test --project tests/MediaFileClassifier.Ui.Tests --no-build -- --filter-
 ```
 
 - **Don't build while a test run holds the DLLs.** The test host locks them, and the build fails with MSB3021/MSB3027. Wait for the run to end, or stop it.
-- **Full runs end by themselves.** Every test project runs with the hang dump on (`tests/Directory.Build.targets`, MFC-1083): a test host that is still alive after 10 minutes gets its stacks dumped to `TestResults/*_hang.dmp` (under the folder you ran `dotnet test` from) and is stopped. Change the timeout with `-p:MfcHangDumpTimeout=30m` (a project that really needs longer), or switch it off with `-p:TestingPlatformCommandLineArguments=`. The summary prints only at the end, so a run is silent while it works; expect 7-10 minutes for everything and about 20 seconds for `Ui.Tests`.
+- **Full runs end by themselves.** Every test project runs with the hang dump on (`tests/Directory.Build.targets`, MFC-1083): a test host that is still alive after 10 minutes gets its stacks dumped to `TestResults/*_hang.dmp` (under the folder you ran `dotnet test` from) and is stopped. Change the timeout with `-p:MfcHangDumpTimeout=30m` (a project that really needs longer), or switch it off with `-p:TestingPlatformCommandLineArguments=`. The summary prints only at the end, so a run is silent while it works; expect about 4 minutes for everything (`Infrastructure.Tests` alone 4 minutes, Large tests left out) and about 20 seconds for `Ui.Tests`; with `MFC_LARGE_TESTS=1` `Infrastructure.Tests` takes 7 minutes.
 - **Reading a hang:** if the summary shows 0 failed tests but a project "failed" with exit code -1 (or a hang dump exists), a test host did not exit after its tests (it sits at 0 CPU), and it is not a test failure. Re-run that project alone (`dotnet test --project tests/<Project>`) to confirm that its tests pass, and say so in the PR. Timeouts and failures under load while another worker runs a full suite are a different matter: see "Timing tests and parallelism".
 - **Diagnosing a hang:** a test process with constant CPU and no summary is deadlocked. Run with `--no-build`, filter by class and then by method. A shorter timeout for one run goes right after `dotnet test`:
 
@@ -76,7 +76,26 @@ dotnet test --project tests/MediaFileClassifier.Ui.Tests --no-build -- --filter-
   dotnet test --project tests/MediaFileClassifier.Ui.Tests -p:MfcHangDumpTimeout=3m
   ```
 - **Options work with or without `--`** (`dotnet test --project X --filter-class "*Foo"` and `dotnet test --project X -- --filter-class "*Foo"` are the same), but never put a path-valued option such as `--results-directory <path>` after the `--`: `dotnet test` then reads the path as a project directory and fails at once. Put it before the `--`, or leave it out.
-- Slow or network tests are opt-in by environment variable; see [Opt-in tests](development-workflow.md#opt-in-tests).
+- Slow or network tests are opt-in by environment variable; see [Opt-in tests](development-workflow.md#opt-in-tests). Tests that need a big fixture are `[Large]`, see [Large tests](#large-tests).
+
+## Large tests
+
+A test that needs a big fixture takes tens of seconds even alone, and it is the critical path of the whole run: one 100k-item test kept `Infrastructure.Tests` at 10 minutes while the rest took 4.5 (MFC-1122). Such a test is marked **Large** (D739, MFC-1123), and a plain `dotnet test` (and the pull-request CI) leaves it out.
+
+- **What counts as Large:** a test that needs thousands of items or more (about 1000 and up with real writes), one library per schema version, a VACUUM or backup of a large database, an import or scan of a real corpus, or a benchmark, and that takes more than 30 s on this machine. A test that is only slow because of a fixed delay is not Large: make it faster (D745, 5 s per default-run test).
+- **How to mark it:** put `[Large]` (`MediaFileClassifier.Testing.Sizing`) on the test method or class. It adds the xunit trait `Size=Large`; that trait is the only name filters and workflows use.
+- **How the default run leaves them out:** `tests/Directory.Build.targets` adds `--filter-not-trait "Size=Large"` to every test project unless `MFC_LARGE_TESTS=1` is set. If you override `-p:TestingPlatformCommandLineArguments=` yourself, add the filter to it.
+- **Running them:**
+
+  ```powershell
+  $env:MFC_LARGE_TESTS = "1"; dotnet test                                        # everything, Large included
+  $env:MFC_LARGE_TESTS = "1"; dotnet test --project tests/MediaFileClassifier.Infrastructure.Tests --filter-trait "Size=Large"   # only the Large tests
+  ```
+
+  `--filter-method`, `--filter-class` and `--filter-trait` combine with the default exclusion by AND, so running one Large test by name without `MFC_LARGE_TESTS=1` finds nothing (exit code 8 or "Zero tests ran").
+- **Cost (2026-12-09, `Infrastructure.Tests` alone):** 2540 default tests in 3 min 59 s; all 2559 with `MFC_LARGE_TESTS=1` in 7 min 05 s. The 19 Large tests are 0.7 % of the tests and 44 % of the time.
+- **Large tests must pass.** They run nightly in CI (MFC-1125), and run them yourself with `MFC_LARGE_TESTS=1` when you change the code they cover (libraries and schema, maintenance, duplicate detection, statistics, review queue, import, monitoring). Run them on their own, not next to timing tests.
+- A speed bound in a Large test stays behind `TestPerformance.Enabled`, as for any test.
 
 ## Timing tests and parallelism
 

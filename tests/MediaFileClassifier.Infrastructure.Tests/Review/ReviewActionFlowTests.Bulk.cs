@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Review.ReviewItems;
 using MediaFileClassifier.UseCases.Review.UndoReviewAction;
@@ -15,6 +16,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Review;
 /// </summary>
 public sealed partial class ReviewActionFlowTests
 {
+    [Large]
     [Fact]
     public async Task BulkAccept_OfAThousandItems_RunsInShortBatches_WithSteadyProgress()
     {

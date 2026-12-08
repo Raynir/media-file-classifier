@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
@@ -185,6 +186,7 @@ public sealed class BulkEditFlowTests : IAsyncLifetime
         Assert.Equal(0, bed.Undo.Count);
     }
 
+    [Large]
     [Fact]
     public async Task TaggingTenThousandItems_IsWrittenInBatches_AndUndone_AndTheMeasurementIsReported()
     {

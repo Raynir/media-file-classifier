@@ -8,4 +8,12 @@
     <MfcHangDumpTimeout Condition="'$(MfcHangDumpTimeout)' == ''">10m</MfcHangDumpTimeout>
     <TestingPlatformCommandLineArguments Condition="'$(TestingPlatformCommandLineArguments)' == ''">--hangdump --hangdump-timeout $(MfcHangDumpTimeout)</TestingPlatformCommandLineArguments>
   </PropertyGroup>
+
+  <!-- MFC-1123 (D739): tests marked [Large] (trait Size=Large, Testing/Sizing) need a big fixture and take tens of seconds, so a
+       plain `dotnet test` leaves them out. MFC_LARGE_TESTS=1 runs everything; add the filter-trait option "Size=Large" after a double dash to run only
+       them. Skipped when the arguments are overridden (-p:TestingPlatformCommandLineArguments=). -->
+  <PropertyGroup Condition="'$(MFC_LARGE_TESTS)' != '1' and '$(MfcLargeTestsFilterApplied)' == ''">
+    <MfcLargeTestsFilterApplied>true</MfcLargeTestsFilterApplied>
+    <TestingPlatformCommandLineArguments Condition="$(TestingPlatformCommandLineArguments.StartsWith('--hangdump'))">$(TestingPlatformCommandLineArguments) --filter-not-trait "Size=Large"</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
 </Project>

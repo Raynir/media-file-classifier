@@ -90,6 +90,10 @@ public sealed partial class CollectionItemCommands(
             {
                 // A newer change took over.
             }
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
+            {
+                // The app or the library went away during the wait; there is no label left to update.
+            }
         };
         registry.Add(new AppCommand(CollectionMembership.UndoCommandId, CommandGroups.ShortcutOnly, 23, "Collections_Undo", membership.UndoLastAsync)
         {

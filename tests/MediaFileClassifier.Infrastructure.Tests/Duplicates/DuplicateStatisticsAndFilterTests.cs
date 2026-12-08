@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 using MediaFileClassifier.Infrastructure.Tests.Search;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Duplicates;
@@ -100,6 +101,7 @@ public sealed class DuplicateStatisticsAndFilterTests : IAsyncLifetime
         Assert.Empty(await SearchAsync(new BooleanValue(true)));
     }
 
+    [Large]
     [Fact]
     public async Task HasDuplicates_20kItems_StaysFast()
     {

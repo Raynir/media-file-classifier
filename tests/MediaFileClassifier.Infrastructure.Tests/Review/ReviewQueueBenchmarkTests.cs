@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Review;
@@ -24,6 +25,7 @@ public sealed class ReviewQueueBenchmarkTests : IAsyncLifetime
 
     public ValueTask DisposeAsync() => bed.DisposeAsync();
 
+    [Large]
     [Fact]
     public async Task NextItem_At100kItems_TakesUnder20Ms()
     {

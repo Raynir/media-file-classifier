@@ -5,7 +5,9 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Libraries;
@@ -120,6 +122,7 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         Assert.Equal(registered, bed.Registered.Received.Count);
     }
 
+    [Large]
     [Fact]
     public async Task Renamed_FolderOf5000Items_RelinksThemAllWithoutReanalysis()
     {
@@ -253,7 +256,7 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         bed.Copy(SampleMedia.JpegWithExif, "kept.jpg");
         await ImportAsync();
 
-        Directory.Delete(Path.Combine(bed.Root, "trip"), recursive: true);
+        TemporaryFolder.Delete(Path.Combine(bed.Root, "trip"));
         await DeleteAsync("trip");
 
         var items = await bed.ItemsAsync();

@@ -4,9 +4,15 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- Test libraries are copied from one migrated template per test process instead of being created and migrated each time, so a `LibraryTestBed` test starts in about 50 ms instead of 250 ms (MFC-1124). Tests no longer clear all SQLite pools or call `Directory.Delete`; `TemporaryLibrary` deletes with retries.
+
 ### Fixed
 
 - Flaky tests (MFC-1126): `JobRetentionTests` opens its library paused, so the waiting job's work item can't run, fail and become the newest finished job before the prune-on-open check (MFC-1133). `Renamed_FolderOf5000Items` gets a 5-minute stall limit: its 5000 renames are one Apply work item that relinks steadily but took 58 s of the 60 s limit in a full run (MFC-1111). The review activity-log test compares its events as a set instead of in ID order (D750).
+- Flaky `FolderRelinkRaceTests` cleanup: deleting a test library no longer fails when Windows releases `library.db` late (MFC-1112).
+- Large tests (MFC-1123, developer-facing): the 19 tests that need a big fixture and take over 30 s each (100k-item libraries, VACUUM of large databases, one library per schema version, benchmarks) carry `[Large]` (trait `Size=Large`) and run only with `MFC_LARGE_TESTS=1`, not in a plain `dotnet test`. No change to the app.
 
 ## 1.4.0 — 2026-12-08
 

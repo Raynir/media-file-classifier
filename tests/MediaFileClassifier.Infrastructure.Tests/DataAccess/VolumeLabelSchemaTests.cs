@@ -1,7 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Files;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -28,7 +27,7 @@ public sealed class VolumeLabelSchemaTests
             await db.GetService<IMigrator>().MigrateAsync(migrations[14], cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await bed.OpenAgainAsync();
 
         Assert.Equal(Domain.Libraries.Library.CurrentSchemaVersion, bed.Library.Library.SchemaVersion);

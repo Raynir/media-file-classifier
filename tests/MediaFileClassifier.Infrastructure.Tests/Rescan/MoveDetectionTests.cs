@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Rescan;
 
@@ -66,7 +67,7 @@ public sealed class MoveDetectionTests : IAsyncLifetime
         }
         finally
         {
-            Directory.Delete(otherRoot, recursive: true);
+            TemporaryFolder.Delete(otherRoot);
         }
     }
 
@@ -95,7 +96,7 @@ public sealed class MoveDetectionTests : IAsyncLifetime
         }
         finally
         {
-            Directory.Delete(otherRoot, recursive: true);
+            TemporaryFolder.Delete(otherRoot);
         }
     }
 

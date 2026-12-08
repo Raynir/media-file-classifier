@@ -1,6 +1,7 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
+using MediaFileClassifier.Testing.Files;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkiaSharp;
 
@@ -24,7 +25,7 @@ public sealed class CollectionCoverStoreTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => Directory.Delete(folder, recursive: true);
+    public void Dispose() => TemporaryFolder.Delete(folder);
 
     [Fact]
     public async Task Save_LargePicture_StoresASmallCopy_AndLeavesTheOriginalAlone()

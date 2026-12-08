@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Duplicates;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
@@ -29,6 +30,7 @@ public sealed class DetectDuplicatesCommandTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await bed.DisposeAsync();
 
+    [Large]
     [Fact]
     public async Task FullPass_100kItems_CompletesAsABackgroundJob()
     {
@@ -60,6 +62,7 @@ public sealed class DetectDuplicatesCommandTests : IAsyncLifetime
         }
     }
 
+    [Large]
     [Fact]
     public async Task FullPass_Cancelled_LeavesConsistentGroupsAndTheRestQueued()
     {

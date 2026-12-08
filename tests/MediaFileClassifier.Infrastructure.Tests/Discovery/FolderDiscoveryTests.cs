@@ -267,7 +267,7 @@ public sealed class FolderDiscoveryTests : IAsyncLifetime
         await bed.DisposeAsync();
         foreach (var link in links)
         {
-            Directory.Delete(link);
+            TemporaryFolder.Delete(link, recursive: false);
         }
 
         temp.Dispose();

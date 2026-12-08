@@ -15,6 +15,7 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Media.Frames;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Testing.AI;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.GetAnalysisProfile;
@@ -469,7 +470,7 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         await bed.ImportAsync();
         await bed.WaitUntilIdleAsync();
         var item = Assert.Single(await bed.ItemsAsync());
-        Directory.Delete(Path.Combine(bed.Root, "trip"), recursive: true);
+        TemporaryFolder.Delete(Path.Combine(bed.Root, "trip"));
 
         var jobId = await AnalyzeAsync([item]);
 

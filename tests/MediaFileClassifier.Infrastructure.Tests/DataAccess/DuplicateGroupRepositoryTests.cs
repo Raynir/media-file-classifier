@@ -5,7 +5,6 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -267,7 +266,7 @@ public sealed class DuplicateGroupRepositoryTests : IAsyncLifetime
             await db.GetService<IMigrator>().MigrateAsync(migrations[migrations.FindIndex(name => name.EndsWith("_DuplicateGroups", StringComparison.Ordinal)) - 1], cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await bed.OpenAgainAsync();
 
         Assert.Equal(Library.CurrentSchemaVersion, bed.Library.Library.SchemaVersion);

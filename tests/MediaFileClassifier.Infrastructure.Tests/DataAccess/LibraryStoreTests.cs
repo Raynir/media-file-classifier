@@ -5,11 +5,11 @@ using MediaFileClassifier.Infrastructure.DataAccess;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 using MediaFileClassifier.Testing.Libraries;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using MediaFileClassifier.Testing.Sizing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -208,7 +208,7 @@ public sealed class LibraryStoreTests
             command.ExecuteNonQuery();
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
 
         var exception = await Assert.ThrowsAsync<LibraryOpenException>(() => bed.Store.OpenAsync(bed.Temporary.LibraryDirectory, Token));
 
@@ -228,13 +228,14 @@ public sealed class LibraryStoreTests
             command.ExecuteNonQuery();
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
 
         await bed.OpenAgainAsync();
 
         Assert.Equal(Library.CurrentSchemaVersion, bed.Library.Library.SchemaVersion);
     }
 
+    [Large]
     [Fact]
     public async Task OpenAsync_LibraryAtEachOlderVersion_BacksUpAndUpgradesKeepingData()
     {
@@ -257,7 +258,7 @@ public sealed class LibraryStoreTests
                 await db.GetService<IMigrator>().MigrateAsync(migrations[version - 1], cancellationToken: Token);
             }
 
-            SqliteConnection.ClearAllPools();
+            bed.ReleaseConnections();
 
             await bed.OpenAgainAsync();
 

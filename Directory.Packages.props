@@ -56,6 +56,8 @@
     <PackageVersion Include="StyleCop.Analyzers" Version="1.2.0-beta.556" />
     <!-- Testing -->
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <!-- Only the extensibility contracts (ITraitAttribute) for the shared [Large] attribute in the Testing project (MFC-1123). -->
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.2" />
     <!-- Turned on for every run by tests/Directory.Build.targets (MFC-1083); the version matches the Microsoft.Testing.Platform that xunit.v3 brings. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.1" />
     <PackageVersion Include="Avalonia.Headless" Version="12.1.4" />

@@ -1,3 +1,4 @@
+using MediaFileClassifier.Testing.Files;
 using Microsoft.Data.Sqlite;
 
 namespace MediaFileClassifier.Testing.Libraries;
@@ -25,6 +26,7 @@ public sealed class TemporaryLibrary : IDisposable
         {
             DataSource = DatabasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false, // A pooled connection keeps the file locked after it is disposed.
         }.ToString();
     }
 
@@ -87,11 +89,14 @@ public sealed class TemporaryLibrary : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        // Pooled connections keep the database file locked on Windows.
-        SqliteConnection.ClearAllPools();
-        if (Directory.Exists(rootDirectory))
+        // Only this test's folder, retried like TemporaryFolder. A file Windows releases late is not a test failure.
+        try
         {
-            Directory.Delete(rootDirectory, recursive: true);
+            TemporaryFolder.Delete(rootDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The OS cleans the temp folder eventually.
         }
     }
 }

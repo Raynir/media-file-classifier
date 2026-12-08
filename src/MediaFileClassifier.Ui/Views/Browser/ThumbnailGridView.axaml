@@ -363,6 +363,11 @@
           <StackPanel>
             <TextBlock Classes="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="Secondary" Text="{Binding Subtitle}" />
+            <!-- Only a parent has sub-collections to include (E11-S04, D708). -->
+            <CheckBox x:Name="IncludeSubCollectionsCheck"
+                      IsVisible="{Binding IsParent}"
+                      IsChecked="{Binding IncludeSubCollections}"
+                      Content="{l:Loc CollectionHeader_IncludeSubCollections}" />
           </StackPanel>
         </DockPanel>
         <!-- While an item is being picked for the cover (E11-S03-T03). -->

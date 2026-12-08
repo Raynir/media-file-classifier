@@ -111,6 +111,13 @@ public sealed partial class NavigationEntry : NavigationNode
     public partial string? ToolTipText { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the entry is a collection with sub-collections, which the icon rail marks
+    /// (E11-S04, D708).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsParent { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether the dragged collection over the entry would be refused.
     /// </summary>
     [ObservableProperty]

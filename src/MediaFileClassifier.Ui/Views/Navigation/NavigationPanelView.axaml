@@ -129,14 +129,13 @@
                                   HorizontalAlignment="Right"
                                   VerticalAlignment="Bottom" />
                         <!-- A parent collection: a corner mark, as only top-level collections show on the rail (E11-S04, D708). -->
-                        <Border x:Name="RailParentMark"
-                                Width="8"
-                                Height="8"
-                                CornerRadius="4"
-                                Background="{DynamicResource Brush.Text.Secondary}"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom"
-                                IsVisible="{Binding IsParent}" />
+                        <TextBlock x:Name="RailParentMark"
+                                   Text="●"
+                                   FontSize="{DynamicResource FontSize.Badge}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Bottom"
+                                   IsVisible="{Binding IsParent}" />
                       </Panel>
                     </Button>
                   </DataTemplate>

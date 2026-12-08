@@ -196,7 +196,9 @@ public sealed class CollectionMembership(
         }
 
         static string Escape(string name) => name.Replace("_", "__", StringComparison.Ordinal);
-        if (removeTargets is not { } found || found.Open != open.Id || found.Holders.Count == 0)
+        // The lookup is only valid while the sub-collections show, so switching Include off falls back to the open collection.
+        if (removeTargets is not { } found || found.Open != open.Id || found.Holders.Count == 0
+            || navigation().SelectedEntry is not { Scope: CollectionScope { IncludeSubCollections: true } })
         {
             return localizer.Format("Collections_RemoveFrom", Escape(open.Name));
         }

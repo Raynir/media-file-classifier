@@ -96,7 +96,7 @@ public partial class ThumbnailGridView : UserControl
 
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
-        AutoScroll(e.GetPosition(Scroller).Y);
+        DragAutoScroll.Apply(Scroller, e.GetPosition(Scroller).Y);
         ShowInsertionLine(InsertionIndexAt(e));
     }
 
@@ -127,19 +127,6 @@ public partial class ThumbnailGridView : UserControl
         InsertionLine.Height = horizontal ? 2 : length;
         InsertionLine.Margin = new Thickness(Math.Max(0, origin.X - (horizontal ? 0 : 1)), origin.Y, 0, 0);
         InsertionLine.IsVisible = true;
-    }
-
-    // Scrolls while the pointer is near the top or bottom edge of the results, faster the nearer it is.
-    private void AutoScroll(double y)
-    {
-        const double edge = 48;
-        const double maxStep = 24;
-        var height = Scroller.Viewport.Height;
-        var step = y < edge ? -((edge - y) / edge * maxStep) : y > height - edge ? (y - (height - edge)) / edge * maxStep : 0;
-        if (step != 0)
-        {
-            Scroller.Offset = new Vector(Scroller.Offset.X, Math.Clamp(Scroller.Offset.Y + step, 0, Math.Max(0, Scroller.Extent.Height - height)));
-        }
     }
 
     /// <inheritdoc />

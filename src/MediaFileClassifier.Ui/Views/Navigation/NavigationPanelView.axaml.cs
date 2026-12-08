@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Navigation;
@@ -151,8 +152,25 @@ public partial class NavigationPanelView : UserControl
         }
     }
 
+    // The panel scrolls near its top and bottom edge while a collection or items are dragged over it, so entries below the fold
+    // can be reached (MFC-1101, D702).
+    private void ScrollForDrag(DragEventArgs e)
+    {
+        var scroller = Tree.IsVisible ? Tree.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() : RailScroller;
+        if (scroller is not null)
+        {
+            DragAutoScroll.Apply(scroller, e.GetPosition(scroller).Y);
+        }
+    }
+
     private void OnDragOver(object? sender, DragEventArgs e)
     {
+        if ((e.DataTransfer.Contains(CollectionDragPayload.Format) && CollectionDragPayload.Current is not null)
+            || (e.DataTransfer.Contains(ItemDragPayload.Format) && ItemDragPayload.Current is not null))
+        {
+            ScrollForDrag(e);
+        }
+
         if (e.DataTransfer.Contains(CollectionDragPayload.Format) && CollectionDragPayload.Current is { } moving)
         {
             var over = (e.Source as StyledElement)?.DataContext;

@@ -15,6 +15,12 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Nested collections, part B (MFC-154, deleting a parent): deleting a collection that has sub-collections asks what happens to them: **Move the sub-collections up one level** (the default; a name already used at the new level gets a number, "Italy 2024 (2)") or **Delete the sub-collections too**. Items are never deleted and their files aren't touched. A toast says what happened, and an open view of a collection that went returns to All media.
 - Collection header for parents (MFC-1108): a collection with sub-collections shows an **Include sub-collections** check box under its count in the header (on by default, saved with the collection), and, while the grid shows everything, the count reads "132 items (120 + 12 in sub-collections)". The collapsed icon rail marks a parent collection with a small dot and its tooltip gives the sub-collection total. **Remove from** names the sub-collection that holds the selected items ("Remove from Italy"), and removes them from every collection of the open view that holds them, with one Undo; before, it did nothing when the items were only in a sub-collection.
 
+### Fixed
+
+- The navigation panel scrolls near its top and bottom edge while items or a collection are dragged over it, so collections below the fold can be reached (MFC-1101).
+- In the collapsed navigation rail, dragging items over a collection shows "Add 3 to Wedding" in a small popup beside its icon (MFC-1102).
+- An empty collection shows "This collection is empty. Drag items here, or use Add to collection." (already so since MFC-153; MFC-1103 adds the test and a smoke script).
+
 ## 1.3.0 — 2026-12-05
 
 ### Added

@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Changed
 
 - Test libraries are copied from one migrated template per test process instead of being created and migrated each time, so a `LibraryTestBed` test starts in about 50 ms instead of 250 ms (MFC-1124). Tests no longer clear all SQLite pools or call `Directory.Delete`; `TemporaryLibrary` deletes with retries.
+- Test waits (MFC-1127, developer-facing, no change to the app): `MediaFileClassifier.Testing` has a shared `TestWait.UntilAsync` (polls a condition, 30 s timeout and 3 times that on CI, fails with a description of what it waited for) and one `ManualClock` (`Advance`, `Tick`, `ActiveTimerCount`; `LibraryTestBed.TestClock` is gone). `Infrastructure.Tests` no longer has private polling helpers or deadline loops, and its fixed delays are only simulated work plus five waits listed for the timer work (MFC-1130). The circuit-breaker, stop-grace and embedding-migration tests run on the fake clock. See "Waiting in tests" in `docs/testing.md`.
 
 ### Fixed
 

@@ -9,6 +9,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.RetryFailedItems;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
@@ -119,6 +120,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         Assert.Equal(5, (await bed.ItemsAsync()).Count);
     }
 
+    [Large]
     [Fact]
     public async Task Import_InterruptedByRestart_ResumesWithoutDuplicates()
     {
@@ -138,6 +140,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         Assert.Equal(ProcessingJobState.Completed, (await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State);
     }
 
+    [Large]
     [Fact]
     public async Task Import_Cancelled_KeepsProcessedItemsAndTheNextImportFinishesTheRest()
     {

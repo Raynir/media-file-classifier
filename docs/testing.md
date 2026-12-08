@@ -97,6 +97,28 @@ A test that needs a big fixture takes tens of seconds even alone, and it is the 
 - **Large tests must pass.** They run nightly in CI (MFC-1125), and run them yourself with `MFC_LARGE_TESTS=1` when you change the code they cover (libraries and schema, maintenance, duplicate detection, statistics, review queue, import, monitoring). Run them on their own, not next to timing tests.
 - A speed bound in a Large test stays behind `TestPerformance.Enabled`, as for any test.
 
+## Duration checks, nightly run and stress script
+
+**Pull-request CI** (D747, MFC-1125): the Windows job prints the 20 slowest tests (`--show-slowest-tests 20`), writes the xunit TRX files and runs `tools/Test-Budget.ps1` over them. The TRX files and the per-project summary (`test-durations.md`, also shown in the job summary) are uploaded as the `test-results` artifact of every run, red or green. The job times out after 12 minutes.
+
+- **The budgets (D744):** a default-run test takes at most 5 s, unless it is in `tools/test-budget-allowlist.txt`; a project's wall time stays within 3.5 min (`Infrastructure.Tests`), 2.5 min (`Ui.Tests`) or 30 s (every other project). The allowlist holds one full test name per line (a trailing `*` matches a prefix), and it may only shrink: when a test gets fast, delete its line, and the script lists entries that are not slow any more.
+- **Report-only for now:** the script warns (annotations and the job summary) but does not fail the job. MFC-1132 turns on `-Enforce` once the template and timer work has made the budgets reachable. To check a run on your machine: `dotnet test --report-xunit-trx`, then `tools/Test-Budget.ps1` (add `-Enforce` to see the exit code, and `-WriteAllowlist` to rewrite the allowlist from the TRX files).
+
+**Nightly run** (D748, `.github/workflows/nightly.yml`): on weekdays at 02:00 UTC, and by hand (`gh workflow run nightly.yml`), it runs the Large tests, then the default suite 3 times in a row while a CPU burner keeps the runner at about 50 % load. There are no retries (D745) and it opens nothing by itself: when it is red, read the `nightly-results` artifact and file a `flaky-test` bug.
+
+**Stress script** (D749, `tools/Test-Stress.ps1`): "passes N runs under load" in the Done-when line of a flaky-test bug means this script. It builds once, starts a CPU burner (`tools/CpuBurner.ps1`, one process per core at the chosen duty), runs `dotnet test --no-build` N times, several at once, and prints how many runs passed and which tests failed. It exits 1 if any run failed.
+
+```powershell
+tools/Test-Stress.ps1 -Project Infrastructure.Tests -Class '*JobRetentionTests' -Runs 20 -Parallel 4
+tools/Test-Stress.ps1 -Project Ui.Tests -Method '*Menu_Opens*' -Runs 10 -Load 70
+tools/Test-Stress.ps1 -Runs 3 -Parallel 1                      # the whole default suite 3 times, as the nightly run does
+```
+
+  - `-Project` takes a short name (`Infrastructure.Tests`) or a path; `-Class`, `-Method` and `-Filter` (raw `--filter-*` options) narrow it. `-Load` is the machine's CPU load in percent (default 50; 0 = no burner). `-Parallel` defaults to 2 for a class or method and 1 for a whole project or suite. `-Configuration Release -NoBuild` skips the build.
+  - **It honours the full-run lock** (`D:\Development\GitHub\mfc-notes\testing\full-run.lock`, or the file in `$env:MFC_FULL_RUN_LOCK` or `-LockFile`): a lock younger than 20 minutes makes it wait, at most 30 minutes, and it removes the lock when it ends. On CI there is no lock.
+  - Each run has its own folder with `output.log`, `error.log` and the TRX under `artifacts/stress/<time>` (git-ignored). The burner stops with the script, also when you press Ctrl+C.
+  - Run it for a test that only fails in the full run, and for the proof that a flaky-test fix holds: 20 runs at 4 in parallel under 50 % load is a good start.
+
 ## Timing tests and parallelism
 
 xunit runs the classes of a test project in parallel, so a test with a time budget competes with every other test for the CPU.

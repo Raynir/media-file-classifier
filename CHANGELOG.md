@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Changed
 
+- CI prints the 20 slowest tests, uploads the TRX files and a per-project duration summary on every run, and checks them with `tools/Test-Budget.ps1` (5 s per test, per-project wall budgets; report-only for now). The job timeout is 12 minutes. A nightly workflow runs the Large tests and the default suite 3 times under CPU load, and `tools/Test-Stress.ps1` does the same locally (MFC-1125).
 - Test libraries are copied from one migrated template per test process instead of being created and migrated each time, so a `LibraryTestBed` test starts in about 50 ms instead of 250 ms (MFC-1124). Tests no longer clear all SQLite pools or call `Directory.Delete`; `TemporaryLibrary` deletes with retries.
 
 ### Fixed

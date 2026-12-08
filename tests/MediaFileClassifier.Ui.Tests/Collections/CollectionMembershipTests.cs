@@ -368,22 +368,80 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task RemoveFrom_InAParentThatShowsItsSubCollections_ExplainsWhenTheItemsAreInASubCollection()
+    public async Task RemoveFrom_InAParentThatShowsItsSubCollections_NamesTheSubCollectionHoldingTheItems_AndRemovesFromIt()
     {
         var membership = await StartAsync();
         var trips = await CreateAsync("Trips");
         var italy = (await Sender.Send(new CreateCollectionCommand("Italy", null, trips), Token)).CollectionId!.Value;
         var (registry, selection) = Commands(membership);
+        var menu = new BrowserContextMenu(registry, Localizer);
         await Sender.Send(new AddToCollectionCommand(italy, ids), Token);
         await panel!.RefreshAsync();
         panel.Select(panel.FindCollection(trips)!);
         await SelectAllAsync(selection);
+        await membership.WatchRemoveTargetAsync();
+
+        Assert.Contains("Remove from Italy", menu.Build().Select(entry => entry.PlainLabel));
 
         await registry[CollectionItemCommands.RemoveFrom].ExecuteAsync();
 
-        Assert.Equal(
-            "Nothing removed: these items are in a sub-collection of Trips. Open that sub-collection to remove them.",
-            notifications.Raised.Single().Message);
+        Assert.Empty(await MembersAsync(italy));
+        Assert.Equal("Removed 3 from Italy", notifications.Raised.Single().Message);
+
+        await membership.UndoLastAsync();
+
+        Assert.Equal(ids.Count, (await MembersAsync(italy)).Count);
+    }
+
+    [Fact]
+    public async Task RemoveFrom_WhenTheItemsAreInTheParentAndASubCollection_RemovesFromBoth_AndUndoPutsThemBack()
+    {
+        var membership = await StartAsync();
+        var trips = await CreateAsync("Trips");
+        var italy = (await Sender.Send(new CreateCollectionCommand("Italy", null, trips), Token)).CollectionId!.Value;
+        var (registry, selection) = Commands(membership);
+        var menu = new BrowserContextMenu(registry, Localizer);
+        await Sender.Send(new AddToCollectionCommand(trips, [ids[0]]), Token);
+        await Sender.Send(new AddToCollectionCommand(italy, [ids[1], ids[2]]), Token);
+        await panel!.RefreshAsync();
+        panel.Select(panel.FindCollection(trips)!);
+        await SelectAllAsync(selection);
+        await membership.WatchRemoveTargetAsync();
+
+        Assert.Contains("Remove from Trips and sub-collections", menu.Build().Select(entry => entry.PlainLabel));
+
+        await registry[CollectionItemCommands.RemoveFrom].ExecuteAsync();
+
+        Assert.Empty(await MembersAsync(trips));
+        Assert.Empty(await MembersAsync(italy));
+        Assert.Equal("Removed 3 from 2 collections", notifications.Raised.Single().Message);
+
+        await membership.UndoLastAsync();
+
+        Assert.Equal([ids[0]], await MembersAsync(trips));
+        Assert.Equal(2, (await MembersAsync(italy)).Count);
+    }
+
+    [Fact]
+    public async Task RemoveFrom_InAParentThatLeavesItsSubCollectionsOut_StaysWithTheParent()
+    {
+        var membership = await StartAsync();
+        var trips = await CreateAsync("Trips");
+        var italy = (await Sender.Send(new CreateCollectionCommand("Italy", null, trips), Token)).CollectionId!.Value;
+        var (registry, selection) = Commands(membership);
+        var menu = new BrowserContextMenu(registry, Localizer);
+        await Sender.Send(new AddToCollectionCommand(italy, ids), Token);
+        await Sender.Send(new AddToCollectionCommand(trips, [ids[0]]), Token);
+        await app.Services.GetRequiredService<CollectionManager>().SetIncludeSubCollectionsAsync(trips, include: false);
+        panel!.Select(panel.FindCollection(trips)!);
+        await SelectAllAsync(selection);
+        await membership.WatchRemoveTargetAsync();
+
+        Assert.Contains("Remove from Trips", menu.Build().Select(entry => entry.PlainLabel));
+
+        await registry[CollectionItemCommands.RemoveFrom].ExecuteAsync();
+
+        Assert.Empty(await MembersAsync(trips));
         Assert.Equal(ids.Count, (await MembersAsync(italy)).Count);
     }
 

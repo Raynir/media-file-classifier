@@ -79,6 +79,7 @@ public sealed partial class CollectionItemCommands(
         selection.Changed += async (_, _) =>
         {
             settling?.Cancel();
+            settling?.Dispose();
             var mine = settling = new CancellationTokenSource();
             try
             {

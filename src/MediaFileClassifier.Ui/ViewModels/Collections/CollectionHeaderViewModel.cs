@@ -46,6 +46,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     private int subCount;
     private bool applying;
     private int saving;
+    private int saveStamp;
     private int version;
 
     /// <summary>
@@ -196,6 +197,9 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     public async Task RefreshAsync()
     {
         var current = ++version;
+
+        // A read that overlapped a save may predate it: only one that saw no save start or end is applied (MFC-1118).
+        var stamp = saving == 0 ? saveStamp : -1;
         if (browse.Scope is not CollectionScope scope)
         {
             Clear();
@@ -234,7 +238,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
             ownCount = summary.ItemCount;
             subCount = node.SubCollectionItemCount;
             IsParent = node.Children.Count > 0;
-            if (saving == 0)
+            if (saving == 0 && saveStamp == stamp)
             {
                 // While a toggle is being saved, this read may predate it and would put the check box back (MFC-1118).
                 applying = true;
@@ -266,6 +270,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         }
 
         saving++;
+        saveStamp++;
         try
         {
             await manager.SetIncludeSubCollectionsAsync(id, include);
@@ -278,6 +283,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         finally
         {
             saving--;
+            saveStamp++;
         }
     }
 

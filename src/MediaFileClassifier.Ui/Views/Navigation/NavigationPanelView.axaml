@@ -128,6 +128,20 @@
                                   IsVisible="{Binding IsOffline}"
                                   HorizontalAlignment="Right"
                                   VerticalAlignment="Bottom" />
+                        <!-- The drop hint ("Add 3 to Wedding", E11-S02-T03, D697) beside the icon: the rail has no room for text. -->
+                        <Popup IsOpen="{Binding IsDropTarget}"
+                               Placement="Right"
+                               IsLightDismissEnabled="False"
+                               IsHitTestVisible="False">
+                          <Border Classes="DropHint"
+                                  Background="{DynamicResource Brush.Surface.Control}"
+                                  BorderBrush="{DynamicResource Brush.Border.Selected}"
+                                  BorderThickness="1"
+                                  CornerRadius="{DynamicResource Radius.Control}"
+                                  Padding="{DynamicResource Padding.Control}">
+                            <TextBlock Text="{Binding ActiveDropHint}" />
+                          </Border>
+                        </Popup>
                       </Panel>
                     </Button>
                   </DataTemplate>

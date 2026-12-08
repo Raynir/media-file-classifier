@@ -20,6 +20,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - The navigation panel scrolls near its top and bottom edge while items or a collection are dragged over it, so collections below the fold can be reached (MFC-1101).
 - In the collapsed navigation rail, dragging items over a collection shows "Add 3 to Wedding" in a small popup beside its icon (MFC-1102).
 - An empty collection shows "This collection is empty. Drag items here, or use Add to collection." (already so since MFC-153; MFC-1103 adds the test and a smoke script).
+- Collection header follow-ups (MFC-1116 to MFC-1119): the Remove from label no longer looks up where the selection sits on every change (it waits for the selection to settle and skips selections over 500 items), a failure while removing from several collections tells you what was removed and offers Undo, and a refresh no longer flips the Include sub-collections check box back while it is being saved.
 
 ## 1.3.0 — 2026-12-05
 

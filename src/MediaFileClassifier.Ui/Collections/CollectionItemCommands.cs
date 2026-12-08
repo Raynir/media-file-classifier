@@ -51,6 +51,8 @@ public sealed partial class CollectionItemCommands(
     /// <summary>The ID of the move one place later, Alt+Right or Alt+Down.</summary>
     public const string MoveLater = "item.move-later";
 
+    private static readonly TimeSpan RemoveLabelDelay = TimeSpan.FromMilliseconds(250);
+
     private readonly ILogger logger = logger ?? NullLogger<CollectionItemCommands>.Instance;
 
     /// <inheritdoc />
@@ -72,10 +74,22 @@ public sealed partial class CollectionItemCommands(
         });
 
         // The label names the sub-collection that holds the selected items (D708), which takes a lookup per selection.
+        // It waits for the selection to settle, so a shift-click range or a drag doesn't look up every step (MFC-1116).
+        CancellationTokenSource? settling = null;
         selection.Changed += async (_, _) =>
         {
-            await membership.WatchRemoveTargetAsync();
-            Avalonia.Threading.Dispatcher.UIThread.Post(remove.Refresh);
+            settling?.Cancel();
+            var mine = settling = new CancellationTokenSource();
+            try
+            {
+                await Task.Delay(RemoveLabelDelay, mine.Token);
+                await membership.WatchRemoveTargetAsync();
+                Avalonia.Threading.Dispatcher.UIThread.Post(remove.Refresh);
+            }
+            catch (OperationCanceledException)
+            {
+                // A newer change took over.
+            }
         };
         registry.Add(new AppCommand(CollectionMembership.UndoCommandId, CommandGroups.ShortcutOnly, 23, "Collections_Undo", membership.UndoLastAsync)
         {

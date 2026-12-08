@@ -4768,6 +4768,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>Removed {0} from {1} collections</value>
     <comment>{0} is how many items, {1} how many collections they were in.</comment>
   </data>
+  <data name="CollectionsToast_RemoveFailed" xml:space="preserve">
+    <value>Couldn't remove the items from every collection</value>
+  </data>
   <data name="CollectionsToast_Created" xml:space="preserve">
     <value>Created {0} · added {1} items</value>
   </data>

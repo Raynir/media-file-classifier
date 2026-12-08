@@ -4,9 +4,13 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
+using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Search;
+using MediaFileClassifier.Ui.Tests.Browser;
+using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
@@ -125,6 +129,30 @@ public sealed class CollectionHeaderTests : IAsyncDisposable
         Assert.Equal(BrowseScope.All, Browse.Scope);
         Assert.False(Header.IsVisible);
         Assert.NotNull(panel.SelectedEntry);
+    }
+
+    [Fact]
+    public async Task EmptyCollection_ShowsItsOwnMessage_NotTheLibraryOne_AndOtherScopesKeepThePlainOne()
+    {
+        var panel = await OpenPanelAsync();
+        var source = new FakeResultSource(0);
+        var loader = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
+        var grid = new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), header: Header);
+        await grid.ActivateAsync();
+
+        await CreateAsync("Wedding", null);
+        await Header.RefreshAsync();
+
+        Assert.True(grid.ShowsEmptyCollection);
+        Assert.False(grid.ShowsPlainEmpty);
+        var localizer = app.Services.GetRequiredService<Localizer>();
+        Assert.StartsWith("This collection is empty. Drag items here", localizer["CollectionHeader_Empty"], StringComparison.Ordinal);
+
+        // Outside a collection, no results is the library's own message.
+        panel.SelectEntry(LibraryNavigation.SectionKey, LibraryNavigation.AllMediaKey);
+        await Header.RefreshAsync();
+        Assert.False(grid.ShowsEmptyCollection);
+        Assert.True(grid.ShowsPlainEmpty);
     }
 
     private SearchBarViewModel SearchBar => app.Services.GetRequiredService<SearchBarViewModel>();

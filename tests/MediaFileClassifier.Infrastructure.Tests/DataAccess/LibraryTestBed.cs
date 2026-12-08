@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 using MediaFileClassifier.Testing.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -25,7 +26,7 @@ internal sealed class LibraryTestBed : IAsyncDisposable
         "test",
         async parent =>
         {
-            var store = CreateStore(new TestClock(Start));
+            var store = CreateStore(new ManualClock(Start));
             await using (await store.CreateAsync(parent, "test"))
             {
             }
@@ -35,7 +36,7 @@ internal sealed class LibraryTestBed : IAsyncDisposable
 
     private LibraryTestBed(
         TemporaryLibrary temporary,
-        TestClock clock,
+        ManualClock clock,
         LibraryStore store,
         IOpenLibrary library,
         IndexedFolder folder,
@@ -53,7 +54,7 @@ internal sealed class LibraryTestBed : IAsyncDisposable
 
     public LibraryStore Store { get; }
 
-    public TestClock Clock { get; }
+    public ManualClock Clock { get; }
 
     public IOpenLibrary Library { get; private set; }
 
@@ -69,7 +70,7 @@ internal sealed class LibraryTestBed : IAsyncDisposable
     public static async Task<LibraryTestBed> CreateAsync(ILoggerFactory? loggers = null)
     {
         var temporary = TemporaryLibrary.Reserve();
-        var clock = new TestClock(Start);
+        var clock = new ManualClock(Start);
         var store = CreateStore(clock, loggers);
         IOpenLibrary library;
         if (loggers is null)
@@ -147,24 +148,6 @@ internal sealed class LibraryTestBed : IAsyncDisposable
         ReleaseConnections();
         Temporary.Dispose();
     }
-}
-
-/// <summary>
-/// A clock that only moves when told to.
-/// </summary>
-/// <param name="now">Starting time.</param>
-internal sealed class TestClock(DateTimeOffset now) : TimeProvider
-{
-    private DateTimeOffset now = now;
-
-    /// <inheritdoc />
-    public override DateTimeOffset GetUtcNow() => now;
-
-    /// <summary>
-    /// Moves the clock one second on.
-    /// </summary>
-    /// <returns>The new time.</returns>
-    public DateTimeOffset Tick() => now = now.AddSeconds(1);
 }
 
 /// <summary>

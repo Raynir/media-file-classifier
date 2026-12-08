@@ -175,6 +175,7 @@ public sealed partial class ReviewActionFlowTests
 
         // As a set: the three events can be written in one millisecond, and their IDs then sort at random (D750).
         var events = await bed.Open.Activity.GetPageAsync(new ActivityFilter([ActivityEventType.Review]), 0, 10, Token);
+        Assert.Equal(3, events.Count);
         HashSet<(string, long, bool)> expected = [(ActivityCounts.Accepted, 2L, false), (ActivityCounts.Rejected, 1L, true), (ActivityCounts.Restored, 1L, true)];
         Assert.Equal(
             expected,

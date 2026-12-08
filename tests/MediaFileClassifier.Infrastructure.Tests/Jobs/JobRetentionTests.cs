@@ -79,7 +79,9 @@ public sealed class JobRetentionTests : IAsyncLifetime
 
         Assert.Null(await bed.Library.Jobs.GetJobAsync(old, Token));
         Assert.NotNull(await bed.Library.Jobs.GetJobAsync(newest, Token));
-        Assert.False(ProcessingJobStateTransitions.IsFinished((await bed.Library.Jobs.GetJobAsync(waiting.Id, Token))!.State));
+        var stillWaiting = await bed.Library.Jobs.GetJobAsync(waiting.Id, Token);
+        Assert.NotNull(stillWaiting);
+        Assert.False(ProcessingJobStateTransitions.IsFinished(stillWaiting.State));
     }
 
     [Fact]

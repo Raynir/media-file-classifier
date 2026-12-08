@@ -53,6 +53,7 @@ jobs:
       # The default suite (Large tests left out) three times in a row under a CPU burner (tools/CpuBurner.ps1). The runs go
       # one after the other: the burner is the load.
       - name: Default suite 3 times under load
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: tools/Test-Stress.ps1 -Runs 3 -Parallel 1 -Load 50 -Configuration Release -NoBuild -OutputDirectory TestResults/stress
 

@@ -413,7 +413,8 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
 
         await bed.Get<ChangeProcessor>().SubmitAsync(bed.Folder.Id, [await ChangedAsync("photo.jpg")], Token);
         await AdvanceUntilQueuedAsync(ChangeProcessor.GatherQuiet);
-        await Task.Delay(500, Token);
+
+        // The job is queued, but the scheduler is paused, so none of its work can have run.
         Assert.Empty(await bed.ItemsAsync());
 
         scheduler.Resume();
@@ -430,7 +431,9 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
 
         await bed.Get<ChangeProcessor>().SubmitAsync(bed.Folder.Id, [await ChangedAsync("photo.jpg")], Token);
         clock.Advance(ChangeProcessor.GatherMax);
-        await Task.Delay(500, Token);
+
+        // While monitoring is paused the processor arms no timer, so the advance released nothing.
+        Assert.Equal(0, clock.ActiveTimerCount);
         Assert.Empty(await ChangeJobsAsync());
         Assert.Empty(await bed.ItemsAsync());
 
@@ -450,6 +453,8 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
 
         await bed.Get<ChangeProcessor>().SubmitAsync(bed.Folder.Id, [change], Token);
         clock.Advance(ChangeProcessor.GatherQuiet);
+
+        // MFC-1130: the release drops the changes and leaves no trace to wait for; this waits for it to have run.
         await Task.Delay(300, Token);
         await bed.WaitUntilIdleAsync();
 
@@ -494,13 +499,13 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
             clock.Advance(step);
         }
 
-        await WaitForAsync(async () => (await ChangeJobsAsync()).Count == 1);
-        var job = Assert.Single(await ChangeJobsAsync());
+        var job = Assert.Single(await TestWait.UntilAsync(_ => ChangeJobsAsync(), jobs => jobs.Count == 1, jobs => $"one change job; {jobs.Count} queued"));
 
-        // The first batch is still queued, so the next one waits: a folder's batches never run side by side.
+        // The first batch is still queued, so the next one waits: a folder's batches never run side by side. The release
+        // puts it back to gather again, which arms the timer anew.
         await processor.SubmitAsync(bed.Folder.Id, [new FolderChange(FolderChangeKind.Changed, "copy/last.jpg")], Token);
         clock.Advance(ChangeProcessor.GatherQuiet);
-        await Task.Delay(300, Token);
+        await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => "the held-back batch to gather again");
         Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(job.Id, Token));
 
         scheduler.Resume();
@@ -547,13 +552,15 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         using var restarted = new ChangeProcessor(bed.Get<HeldDeletes>(), clock, NullLogger<ChangeProcessor>.Instance, bed.Jobs, monitoringPause);
         await restarted.SubmitAsync(bed.Folder.Id, [await ChangedAsync("b.png")], Token);
         clock.Advance(ChangeProcessor.GatherQuiet);
-        await Task.Delay(500, Token);
+
+        // The release finds the unfinished batch and puts the change back to gather again, which arms the timer anew.
+        await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => "the held-back change to gather again");
         Assert.Equal(first.Id, Assert.Single(await ChangeJobsAsync()).Id);
 
         scheduler.Resume();
         await bed.WaitUntilIdleAsync();
         clock.Advance(ChangeProcessor.GatherQuiet);
-        await WaitForAsync(async () => (await bed.ItemsAsync()).Count == 2);
+        await TestWait.UntilAsync(_ => bed.ItemsAsync(), items => items.Count == 2, items => $"2 items; {items.Count} so far");
         await bed.WaitUntilIdleAsync();
         Assert.Equal(["a.jpg", "b.png"], (await bed.ItemsAsync()).Select(item => item.Path.Value).Order(StringComparer.Ordinal));
     }
@@ -590,17 +597,7 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
     {
         var jobs = (await AllJobsAsync()).Count;
         clock.Advance(time);
-        await WaitForAsync(async () => (await AllJobsAsync()).Count > jobs);
-    }
-
-    private static async Task WaitForAsync(Func<Task<bool>> condition)
-    {
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!await condition())
-        {
-            Assert.True(DateTime.UtcNow < end, "The changes weren't queued.");
-            await Task.Delay(20, Token);
-        }
+        await TestWait.UntilAsync(_ => AllJobsAsync(), all => all.Count > jobs, all => $"a new job after {jobs}; {all.Count} jobs");
     }
 
     private async Task<IReadOnlyList<ProcessingJob>> ChangeJobsAsync() =>

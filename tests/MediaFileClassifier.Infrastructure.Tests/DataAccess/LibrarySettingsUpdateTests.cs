@@ -46,7 +46,8 @@ public sealed class LibrarySettingsUpdateTests : IAsyncLifetime
             },
             Token);
 
-        await Task.Delay(100, Token);
+        // The first update holds the library's settings until it's released, so the second can't have finished; that it
+        // waited (and didn't just run first) shows in what it saw: the first update's profile.
         Assert.False(switchModel.IsCompleted);
         release.SetResult();
         await Task.WhenAll(save, switchModel);

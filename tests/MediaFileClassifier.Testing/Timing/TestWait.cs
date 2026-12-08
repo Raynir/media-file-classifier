@@ -16,7 +16,7 @@ namespace MediaFileClassifier.Testing.Timing;
 /// </para>
 /// <para>
 /// The poll step starts at 1 ms and doubles up to 50 ms, so a quick condition costs almost nothing and a slow one
-/// doesn't spin. The condition and the probe run on the waiting thread's context (a single-threaded test stays on its thread); they must not block (no <c>.Result</c>), so
+/// doesn't spin; with <c>restartOnChange</c> a change of the value starts it at 1 ms again. The condition and the probe run on the waiting thread's context (a single-threaded test stays on its thread); they must not block (no <c>.Result</c>), so
 /// use the async overload for anything that queries a store. A wait stops when the current test is cancelled.
 /// </para>
 /// </remarks>
@@ -106,7 +106,9 @@ public static class TestWait
 
             if (restartOnChange && (!probed || !EqualityComparer<T>.Default.Equals(value, last)))
             {
+                // Moving: count the timeout from now, and look again soon.
                 sinceChange.Restart();
+                step = FirstPollStep;
             }
 
             probed = true;

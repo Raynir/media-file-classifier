@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
 using MediaFileClassifier.Infrastructure.Files;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Watching;
 
@@ -11,8 +12,6 @@ namespace MediaFileClassifier.Infrastructure.Tests.Watching;
 /// </summary>
 public sealed class FileSystemFolderWatcherTests
 {
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
-
     [Fact]
     public async Task Watch_ReportsChangesInSubfolders_WithRelativePaths()
     {
@@ -23,13 +22,13 @@ public sealed class FileSystemFolderWatcherTests
         watcher.Changed += (_, change) => events.Enqueue(change);
 
         await File.WriteAllBytesAsync(folder.Combine("2024", "a.jpg"), [1, 2, 3], TestContext.Current.CancellationToken);
-        await WaitForAsync(() => events.Any(change => change.Kind == FolderWatchEventKind.Created && change.RelativePath == "2024/a.jpg"));
+        await TestWait.UntilAsync(() => events.Any(change => change.Kind == FolderWatchEventKind.Created && change.RelativePath == "2024/a.jpg"), () => Seen("Created 2024/a.jpg", events));
 
         File.Move(folder.Combine("2024", "a.jpg"), folder.Combine("2024", "b.jpg"));
-        await WaitForAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Renamed, RelativePath: "2024/b.jpg", OldRelativePath: "2024/a.jpg" }));
+        await TestWait.UntilAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Renamed, RelativePath: "2024/b.jpg", OldRelativePath: "2024/a.jpg" }), () => Seen("Renamed 2024/a.jpg to 2024/b.jpg", events));
 
         Directory.CreateDirectory(folder.Combine("2025"));
-        await WaitForAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Created, RelativePath: "2025", IsDirectory: true }));
+        await TestWait.UntilAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Created, RelativePath: "2025", IsDirectory: true }), () => Seen("Created folder 2025", events));
     }
 
     [Fact]
@@ -47,7 +46,7 @@ public sealed class FileSystemFolderWatcherTests
         // Neither the size nor the modification time changes.
         File.SetAttributes(path, FileAttributes.Normal);
 
-        await WaitForAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Changed, RelativePath: "a.jpg" }));
+        await TestWait.UntilAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Changed, RelativePath: "a.jpg" }), () => Seen("Changed a.jpg", events));
     }
 
     [Fact]
@@ -62,7 +61,7 @@ public sealed class FileSystemFolderWatcherTests
 
         Directory.Move(folder.Combine("Photos"), folder.Combine("Photos2"));
         Directory.Move(folder.Combine("Photos2"), folder.Combine("Photos3"));
-        await WaitForAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Renamed, RelativePath: "Photos3" }));
+        await TestWait.UntilAsync(() => events.Any(change => change is { Kind: FolderWatchEventKind.Renamed, RelativePath: "Photos3" }), () => Seen("Renamed to Photos3", events));
 
         var first = Assert.Single(events, change => change is { Kind: FolderWatchEventKind.Renamed, RelativePath: "Photos2", OldRelativePath: "Photos" });
         Assert.True(first.IsDirectory || first.IsGone);
@@ -84,20 +83,18 @@ public sealed class FileSystemFolderWatcherTests
         var raised = 0;
         watcher.Changed += (_, _) => Interlocked.Increment(ref raised);
 
+        // A second watcher, still running, sees the write: the disposed one would have had it by then too.
+        using var witness = new FileSystemFolderWatcherFactory().Watch(LocalFolder.ToHandle(folder.Path));
+        var seen = new ConcurrentQueue<FolderWatchEvent>();
+        witness.Changed += (_, change) => seen.Enqueue(change);
+
         watcher.Dispose();
         await File.WriteAllBytesAsync(folder.Combine("a.jpg"), [1], TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        await TestWait.UntilAsync(() => seen.Any(change => change.RelativePath == "a.jpg"), () => Seen("any a.jpg event", seen));
 
         Assert.Equal(0, Volatile.Read(ref raised));
     }
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        var end = DateTime.UtcNow + Wait;
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < end, "The event didn't arrive.");
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-    }
+    private static string Seen(string expected, IEnumerable<FolderWatchEvent> events) =>
+        $"{expected}; saw [{string.Join(", ", events.Select(change => $"{change.Kind} {change.RelativePath}"))}]";
 }

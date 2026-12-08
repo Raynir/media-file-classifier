@@ -200,12 +200,7 @@ public sealed class CrossDriveMoveFlowTests : IAsyncLifetime
     {
         var jobs = (await AllJobsAsync()).Count;
         clock.Advance(time);
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while ((await AllJobsAsync()).Count <= jobs)
-        {
-            Assert.True(DateTime.UtcNow < end, "The changes weren't queued.");
-            await Task.Delay(20, Token);
-        }
+        await TestWait.UntilAsync(_ => AllJobsAsync(), all => all.Count > jobs, all => $"a new job after {jobs}; {all.Count} jobs");
     }
 
     private async Task<IReadOnlyList<Domain.Jobs.ProcessingJob>> AllJobsAsync() =>

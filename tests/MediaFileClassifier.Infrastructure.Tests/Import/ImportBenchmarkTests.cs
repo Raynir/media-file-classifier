@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Import;
 
@@ -29,11 +30,11 @@ public sealed class ImportBenchmarkTests
         await using var bed = await ImportTestBed.CreateAsync(cpu, root);
         var clock = Stopwatch.StartNew();
         await bed.ImportAsync();
-        while ((await bed.Library.Items.GetByStatusAsync(MediaItemStatus.Pending, bed.Folder.Id, token)).Count < fileCount)
-        {
-            Assert.True(clock.Elapsed < TimeSpan.FromMinutes(20), "Timed out waiting for the import.");
-            await Task.Delay(50, token);
-        }
+        await TestWait.UntilAsync(
+            probeToken => bed.Library.Items.GetByStatusAsync(MediaItemStatus.Pending, bed.Folder.Id, probeToken),
+            pending => pending.Count >= fileCount,
+            pending => $"{fileCount} registered items; {pending.Count} so far",
+            TimeSpan.FromMinutes(20));
 
         var registered = clock.Elapsed;
         await bed.WaitUntilIdleAsync(TimeSpan.FromMinutes(20));

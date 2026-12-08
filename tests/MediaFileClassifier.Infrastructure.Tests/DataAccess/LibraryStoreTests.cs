@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using MediaFileClassifier.Testing.Sizing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -234,6 +235,7 @@ public sealed class LibraryStoreTests
         Assert.Equal(Library.CurrentSchemaVersion, bed.Library.Library.SchemaVersion);
     }
 
+    [Large]
     [Fact]
     public async Task OpenAsync_LibraryAtEachOlderVersion_BacksUpAndUpgradesKeepingData()
     {

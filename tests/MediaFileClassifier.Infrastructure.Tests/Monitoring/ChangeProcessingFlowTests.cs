@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Libraries;
@@ -121,6 +122,7 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         Assert.Equal(registered, bed.Registered.Received.Count);
     }
 
+    [Large]
     [Fact]
     public async Task Renamed_FolderOf5000Items_RelinksThemAllWithoutReanalysis()
     {

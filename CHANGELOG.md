@@ -11,6 +11,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Fixed
 
 - Flaky `FolderRelinkRaceTests` cleanup: deleting a test library no longer fails when Windows releases `library.db` late (MFC-1112).
+- Large tests (MFC-1123, developer-facing): the 19 tests that need a big fixture and take over 30 s each (100k-item libraries, VACUUM of large databases, one library per schema version, benchmarks) carry `[Large]` (trait `Size=Large`) and run only with `MFC_LARGE_TESTS=1`, not in a plain `dotnet test`. No change to the app.
 
 ## 1.4.0 — 2026-12-08
 

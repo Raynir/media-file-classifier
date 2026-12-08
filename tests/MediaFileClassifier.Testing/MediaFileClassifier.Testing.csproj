@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="MediatR" />
+    <PackageReference Include="xunit.v3.extensibility.core" />
     <ProjectReference Include="../../src/MediaFileClassifier.Infrastructure.Abstractions/MediaFileClassifier.Infrastructure.Abstractions.csproj" />
   </ItemGroup>
 

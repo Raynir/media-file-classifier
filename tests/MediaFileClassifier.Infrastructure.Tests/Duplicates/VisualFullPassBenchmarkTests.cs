@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Testing.Sizing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Duplicates;
 
@@ -19,6 +20,7 @@ public sealed class VisualFullPassBenchmarkTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    [Large]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

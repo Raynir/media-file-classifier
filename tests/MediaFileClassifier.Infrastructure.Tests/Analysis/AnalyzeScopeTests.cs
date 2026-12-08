@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Search;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Browsing;
@@ -74,6 +75,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         Assert.Equal(2400, resolved.Count);
     }
 
+    [Large]
     [Fact]
     public async Task Folder_StillFindsEveryItemOfTheStart_WhenTheyLeavePendingDuringTheRead()
     {
@@ -97,6 +99,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         Assert.Equal(items.Count, resolved.ItemIds.Distinct().Count());
     }
 
+    [Large]
     [Fact]
     public async Task SearchResults_WithoutASearch_StillFindEveryRemainingItem_WhenItemsAreDeletedDuringTheRead()
     {

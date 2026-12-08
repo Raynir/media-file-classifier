@@ -44,6 +44,11 @@ public static class DragAutoScroll
     public static void Apply(ScrollViewer scroller, double pointerY)
     {
         var height = scroller.Viewport.Height;
+        if (height <= 0)
+        {
+            return;
+        }
+
         var step = StepFor(pointerY, height);
         if (step != 0)
         {

@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Errors;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
+using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Media.Formats;
 using MediaFileClassifier.Infrastructure.Media.Frames;
@@ -35,6 +36,7 @@ public static class MediaModule
         services.TryAddSingleton<VideoThumbnailer>();
         services.TryAddSingleton<IThumbnailCache, ThumbnailCache>();
         services.TryAddSingleton<IKeyframeThumbnails, KeyframeThumbnails>();
+        services.TryAddSingleton<ICollectionCoverStore, CollectionCoverStore>();
         services.TryAddSingleton<IPreviewDecoder, SkiaPreviewDecoder>();
         services.TryAddSingleton<IFrameSampler, FrameSampler>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, JpegFormatHandler>());

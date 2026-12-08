@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
@@ -362,6 +363,38 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Resolve_MembersCollections_AreCombinedOnTheKeeper_AndUndoTakesItOutAgain()
+    {
+        var items = await AddCopiesAsync(3, hash: 7);
+        var now = DateTimeOffset.UtcNow;
+        Collection shared = Collection.Create("Shared", now), wedding = Collection.Create("Wedding", now), trips = Collection.Create("Trips", now);
+        foreach (var collection in new[] { shared, wedding, trips })
+        {
+            await bed.Library.Collections.AddAsync(collection, Token);
+        }
+
+        await bed.Library.Collections.AddMembershipsAsync(
+            [new(shared.Id, items[0].Id), new(shared.Id, items[1].Id), new(wedding.Id, items[1].Id), new(trips.Id, items[2].Id), new(wedding.Id, items[2].Id)],
+            now,
+            Token);
+        var group = await SingleGroupAsync();
+
+        var resolved = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
+
+        Assert.Equal(new[] { wedding.Id, trips.Id }.ToHashSet(), resolved.Merge!.AddedCollections.ToHashSet());
+        Assert.Equal(new[] { shared.Id, wedding.Id, trips.Id }.ToHashSet(), await CollectionsOfAsync(items[0]));
+        var logged = (await bed.Library.DuplicateResolutions.GetAsync(resolved.ResolutionId!.Value, Token))!.Resolution.Merge!;
+        Assert.Equal(new[] { wedding.Id, trips.Id }.ToHashSet(), logged.AddedCollections.ToHashSet());
+
+        var undo = await bed.Sender.Send(new UndoDuplicateResolutionCommand(resolved.ResolutionId.Value), Token);
+
+        Assert.Equal(new[] { wedding.Id, trips.Id }.ToHashSet(), undo.Revert!.RemovedCollections.ToHashSet());
+        Assert.Equal(new[] { shared.Id }.ToHashSet(), await CollectionsOfAsync(items[0]));
+        Assert.Equal(new[] { shared.Id, wedding.Id }.ToHashSet(), await CollectionsOfAsync(items[1]));
+        Assert.Equal(new[] { trips.Id, wedding.Id }.ToHashSet(), await CollectionsOfAsync(items[2]));
+    }
+
+    [Fact]
     public async Task Undo_EditsMadeAfterTheMerge_Stay()
     {
         var items = await AddCopiesAsync(2, hash: 7);
@@ -619,6 +652,9 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 
     private async Task<IReadOnlyList<string>> UserTagsAsync(MediaItem item) =>
         [.. (await bed.Library.Metadata.GetManyAsync([item.Id], Token))[item.Id].Tags.Where(tag => tag.Source == MetadataSource.User).Select(tag => tag.Tag.Value)];
+
+    private async Task<HashSet<Id<Collection>>> CollectionsOfAsync(MediaItem item) =>
+        [.. (await bed.Library.Collections.GetMembershipsAsync([item.Id], Token)).Select(membership => membership.CollectionId)];
 
     private async Task<IReadOnlyList<MediaItem>> AddCopiesAsync(int count, UInt128 hash, int first = 1)
     {

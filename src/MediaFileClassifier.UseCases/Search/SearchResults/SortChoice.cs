@@ -28,7 +28,7 @@ public sealed record SortChoice(SortMode Mode, bool Descending)
     /// </summary>
     public bool ReverseSort => Mode switch
     {
-        SortMode.Relevance => false,
+        SortMode.Relevance or SortMode.Manual => false,
         SortMode.Name => Descending,
         _ => !Descending,
     };
@@ -39,6 +39,11 @@ public sealed record SortChoice(SortMode Mode, bool Descending)
     /// <param name="mode">The mode.</param>
     /// <returns>The order.</returns>
     public static SortChoice Natural(SortMode mode) => new(mode, Descending: mode != SortMode.Name);
+
+    /// <summary>
+    /// Gets the order of a collection that is open (D701): the user's manual order. It has no direction.
+    /// </summary>
+    public static SortChoice ManualOrder { get; } = new(SortMode.Manual, Descending: false);
 
     /// <summary>
     /// Reads a stored order, as <see cref="ToString"/> writes it.

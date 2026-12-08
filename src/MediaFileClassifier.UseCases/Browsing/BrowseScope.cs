@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -74,4 +75,16 @@ public sealed record FolderScope(Id<IndexedFolder> FolderId, string Subfolder = 
 {
     /// <inheritdoc />
     public override MediaItemFilter ToFilter(DateTimeOffset now) => new() { FolderId = FolderId, Subfolder = Subfolder };
+}
+
+/// <summary>
+/// The members of one collection (E11-S02), Missing and Offline items included. Opening a collection is the browser scoped
+/// to it; the collection view of E11-S03 builds on it.
+/// </summary>
+/// <param name="CollectionId">The collection.</param>
+/// <param name="IncludeSubCollections">Whether the items of its sub-collections, at any depth, show too, each once (E11-S04).</param>
+public sealed record CollectionScope(Id<Collection> CollectionId, bool IncludeSubCollections = false) : BrowseScope
+{
+    /// <inheritdoc />
+    public override MediaItemFilter ToFilter(DateTimeOffset now) => new() { CollectionId = CollectionId, IncludeSubCollections = IncludeSubCollections };
 }

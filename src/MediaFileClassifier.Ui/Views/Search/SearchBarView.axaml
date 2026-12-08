@@ -13,8 +13,8 @@
            HorizontalAlignment="Stretch"
            VerticalAlignment="Center"
            Text="{Binding Text}"
-           PlaceholderText="{l:Loc Search_Placeholder}"
-           AutomationProperties.Name="{l:Loc Search_Placeholder}">
+           PlaceholderText="{Binding PlaceholderText}"
+           AutomationProperties.Name="{Binding PlaceholderText}">
     <TextBox.InnerLeftContent>
       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center">
         <PathIcon Classes="Small" Data="{StaticResource Icon.Search}" Margin="{DynamicResource Padding.Compact}" />

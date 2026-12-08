@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
@@ -42,4 +43,15 @@ public sealed record MediaItemFilter
     /// (<c>null</c>), e.g. for the Favorites entry of the navigation panel (E11-S01).
     /// </summary>
     public bool? IsFavorite { get; init; }
+
+    /// <summary>
+    /// Gets the collection whose members to show (E11-S02), Missing and Offline ones included, or <c>null</c> for any.
+    /// </summary>
+    public Id<Collection>? CollectionId { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="CollectionId"/> also shows the items of the collection's sub-collections,
+    /// at any depth, each item once (E11-S04). Only matters with <see cref="CollectionId"/>.
+    /// </summary>
+    public bool IncludeSubCollections { get; init; }
 }

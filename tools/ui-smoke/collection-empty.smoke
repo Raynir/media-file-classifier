@@ -1,0 +1,17 @@
+# An empty collection shows its own message, not the library's (MFC-1103). Steps are in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collection-empty.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+
+start collection.new
+wait-for dialog
+dialog-type Empty
+dialog-click Create
+wait-for no-dialog
+
+nav Empty
+wait-for visible CollectionHeader
+wait 500ms
+shot 01-empty-collection

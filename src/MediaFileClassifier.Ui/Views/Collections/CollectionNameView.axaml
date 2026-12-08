@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Collections"
+             x:Class="MediaFileClassifier.Ui.Views.Collections.CollectionNameView"
+             x:DataType="vm:CollectionNameViewModel"
+             Width="{DynamicResource Size.Dialog.Width}">
+  <!-- New collection and Rename (E11-S02-T02): Enter confirms, Esc cancels, the error sits under the field. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <StackPanel Spacing="{DynamicResource Space.S}">
+      <TextBlock Text="{l:Loc CollectionName_Label}" />
+      <TextBox x:Name="NameBox"
+               Text="{Binding Name, Mode=TwoWay}"
+               MaxLength="200"
+               AutomationProperties.Name="{l:Loc CollectionName_Label}" />
+      <TextBlock Text="{Binding Error}"
+                 IsVisible="{Binding HasError}"
+                 Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                 TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="ConfirmButton" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" IsDefault="True" />
+      <Button x:Name="CancelButton" Content="{l:Loc CollectionName_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

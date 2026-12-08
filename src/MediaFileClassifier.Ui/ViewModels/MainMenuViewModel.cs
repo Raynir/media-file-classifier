@@ -61,7 +61,9 @@ public sealed class MainMenuViewModel : ViewModelBase
             }
 
             previousBand = band;
-            entries.Add(command.Submenu is null
+            entries.Add(command.Dynamic is { } dynamic
+                ? dynamic
+                : command.Submenu is null
                 ? command
                 : new MenuSubmenu(command.Submenu, SubmenuEntries(commands.Where(item => item.Submenu == command.Submenu)), localizer));
         }

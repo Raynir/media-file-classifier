@@ -4,6 +4,9 @@
              xmlns:nav="using:MediaFileClassifier.Ui.Navigation"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              x:Class="MediaFileClassifier.Ui.Views.Navigation.NavigationPanelView"
+             xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
+             sc:Shortcuts.Scope="navigation"
+             DragDrop.AllowDrop="True"
              x:DataType="vm:NavigationPanelViewModel">
   <!-- Provisional navigation panel (D095), after Figma 25:133 and the collapsed rail 30:3094. E13-S02-T00 designs the real one. -->
   <UserControl.Styles>
@@ -16,6 +19,19 @@
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <!-- A collection under dragged items (E11-S02-T03, D697): the selection outline and hover fill. -->
+    <Style Selector="Border.NavRow">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.NavRow.DropTarget">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <Style Selector="Button.Rail.DropTarget">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
     </Style>
     <Style Selector="Button.Rail.Selected">
       <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
@@ -30,9 +46,11 @@
               SelectedItem="{Binding SelectedItem}"
               IsVisible="{Binding !IsCollapsed}"
               Padding="{DynamicResource Padding.StatusSegment}"
-              AutomationProperties.Name="{l:Loc Navigation_Panel}">
+              AutomationProperties.Name="{l:Loc Navigation_Panel}"
+              ContextRequested="OnContextRequested">
       <TreeView.DataTemplates>
         <TreeDataTemplate DataType="nav:NavigationSection" ItemsSource="{Binding Entries}">
+          <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">
           <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
             <Button DockPanel.Dock="Right"
                     Classes="Icon"
@@ -42,26 +60,40 @@
                     AutomationProperties.Name="{Binding ActionLabel}">
               <PathIcon Classes="Small" Data="{Binding ActionIcon}" />
             </Button>
+            <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding ActiveDropHint}" VerticalAlignment="Center" />
             <TextBlock Classes="Caption" Text="{Binding Title}" VerticalAlignment="Center" />
           </DockPanel>
+          </Border>
         </TreeDataTemplate>
         <TreeDataTemplate DataType="nav:NavigationEntry" ItemsSource="{Binding Children}">
+          <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">
           <DockPanel HorizontalSpacing="{DynamicResource Space.S}" ToolTip.Tip="{Binding ToolTip}">
-            <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{Binding Icon}" />
-            <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center" />
+            <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{Binding Icon}"
+                      IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
+            <!-- A collection's cover (E11-S03-T03), lazily loaded; the icon shows until it is ready. -->
+            <Border DockPanel.Dock="Left"
+                    Width="{DynamicResource Size.Icon}"
+                    Height="{DynamicResource Size.Icon}"
+                    CornerRadius="{DynamicResource Radius.Control}"
+                    ClipToBounds="True"
+                    IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
+            </Border>
+            <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding TrailingText}" VerticalAlignment="Center" />
             <PathIcon DockPanel.Dock="Right"
                       Classes="Small"
                       Data="{StaticResource Icon.Status.Offline}"
                       IsVisible="{Binding IsOffline}"
                       AutomationProperties.Name="{l:Loc Folders_State_Offline}" />
-            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes.Tertiary="{Binding IsMuted}" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="{Binding LabelWrapping}" />
           </DockPanel>
+          </Border>
         </TreeDataTemplate>
       </TreeView.DataTemplates>
     </TreeView>
 
     <!-- Collapsed: the 66px icon rail (D108), one icon per top-level entry, a divider between sections. -->
-    <ScrollViewer IsVisible="{Binding IsCollapsed}">
+    <ScrollViewer x:Name="RailScroller" IsVisible="{Binding IsCollapsed}">
       <ItemsControl ItemsSource="{Binding Sections}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="nav:NavigationSection">
@@ -76,17 +108,48 @@
                   <DataTemplate x:DataType="nav:NavigationEntry">
                     <Button Classes="Icon Rail"
                             Classes.Selected="{Binding IsSelected}"
+                            Classes.DropTarget="{Binding IsDropTarget}"
                             Command="{Binding $parent[UserControl].((vm:NavigationPanelViewModel)DataContext).SelectCommand}"
                             CommandParameter="{Binding}"
                             ToolTip.Tip="{Binding ToolTip}"
                             AutomationProperties.Name="{Binding Label}">
                       <Panel>
-                        <PathIcon Data="{Binding Icon}" />
+                        <PathIcon Data="{Binding Icon}"
+                                  IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <Border Width="{DynamicResource Size.Icon}"
+                                Height="{DynamicResource Size.Icon}"
+                                CornerRadius="{DynamicResource Radius.Control}"
+                                ClipToBounds="True"
+                                IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <Image Source="{Binding CoverImage}" Stretch="UniformToFill" />
+                        </Border>
                         <PathIcon Classes="Small"
                                   Data="{StaticResource Icon.Status.Offline}"
                                   IsVisible="{Binding IsOffline}"
                                   HorizontalAlignment="Right"
                                   VerticalAlignment="Bottom" />
+                        <!-- The drop hint ("Add 3 to Wedding", E11-S02-T03, D697) beside the icon: the rail has no room for text. -->
+                        <Popup IsOpen="{Binding IsDropTarget}"
+                               Placement="Right"
+                               IsLightDismissEnabled="False"
+                               IsHitTestVisible="False">
+                          <Border Classes="DropHint"
+                                  Background="{DynamicResource Brush.Surface.Control}"
+                                  BorderBrush="{DynamicResource Brush.Border.Selected}"
+                                  BorderThickness="1"
+                                  CornerRadius="{DynamicResource Radius.Control}"
+                                  Padding="{DynamicResource Padding.Control}">
+                            <TextBlock Text="{Binding ActiveDropHint}" />
+                          </Border>
+                        </Popup>
+                        <!-- A parent collection: a corner mark, as only top-level collections show on the rail (E11-S04, D708). -->
+                        <TextBlock x:Name="RailParentMark"
+                                   Text="●"
+                                   FontSize="{DynamicResource FontSize.Badge}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Bottom"
+                                   IsVisible="{Binding IsParent}" />
                       </Panel>
                     </Button>
                   </DataTemplate>

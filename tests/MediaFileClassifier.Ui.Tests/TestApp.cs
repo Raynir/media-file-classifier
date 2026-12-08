@@ -33,4 +33,11 @@ public static class TestApp
     /// <param name="action">Test body.</param>
     /// <returns>A task that completes when the body has run.</returns>
     public static Task RunAsync(Action action) => Session.Dispatch(action, TestContext.Current.CancellationToken);
+
+    /// <summary>
+    /// Runs an async test body on the headless UI thread, for code that decodes bitmaps or touches controls between awaits.
+    /// </summary>
+    /// <param name="action">The body.</param>
+    /// <returns>A task that completes with it.</returns>
+    public static Task RunAsync(Func<Task> action) => Session.Dispatch(action, TestContext.Current.CancellationToken);
 }

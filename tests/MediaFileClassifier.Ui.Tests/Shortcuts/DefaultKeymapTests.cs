@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Rescan;
@@ -61,6 +62,13 @@ public sealed class DefaultKeymapTests
         (ItemCommands.OpenInDefaultApp, ShortcutScopes.Viewer, PhysicalKey.Enter, KeyModifiers.None),
         (ItemCommands.OpenInDefaultApp, ShortcutScopes.Global, PhysicalKey.O, Ctrl),
         (RemoveItemsCommands.Remove, ShortcutScopes.Browser, PhysicalKey.Delete, KeyModifiers.None),
+        (CollectionCommands.Rename, ShortcutScopes.Navigation, PhysicalKey.F2, KeyModifiers.None),
+        (CollectionCommands.Delete, ShortcutScopes.Navigation, PhysicalKey.Delete, KeyModifiers.None),
+        (CollectionItemCommands.MoveEarlier, ShortcutScopes.Browser, PhysicalKey.ArrowLeft, KeyModifiers.Alt),
+        (CollectionItemCommands.MoveEarlier, ShortcutScopes.Browser, PhysicalKey.ArrowUp, KeyModifiers.Alt),
+        (CollectionItemCommands.MoveLater, ShortcutScopes.Browser, PhysicalKey.ArrowRight, KeyModifiers.Alt),
+        (CollectionItemCommands.MoveLater, ShortcutScopes.Browser, PhysicalKey.ArrowDown, KeyModifiers.Alt),
+        (CollectionMembership.UndoCommandId, ShortcutScopes.Browser, PhysicalKey.Z, Ctrl),
 
         // Favorite, find similar, select all.
         (FavoriteCommands.Favorite, ShortcutScopes.Browser, PhysicalKey.F, KeyModifiers.None),

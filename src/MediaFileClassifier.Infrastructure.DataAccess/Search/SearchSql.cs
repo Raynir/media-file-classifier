@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using MediaFileClassifier.Domain.Collections;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
@@ -22,6 +24,7 @@ internal sealed class SearchSql : IFilterSql
     private const string ItemDate = """coalesce(t."date_taken" - coalesce(t."date_taken_offset", 0), m."file_modified_at")""";
 
     private readonly List<SqliteParameter> parameters = [];
+    private string? membershipOrderJoin;
 
     /// <summary>
     /// Gets the parameters added so far.
@@ -50,7 +53,8 @@ internal sealed class SearchSql : IFilterSql
     public string Joins =>
         (NeedsSortKeys ? """JOIN "search_sort" s ON s."doc_id" = d."doc_id" """ : string.Empty)
         + (NeedsMediaItem ? """JOIN "media_item" m ON m."id" = d."item_id" """ : string.Empty)
-        + (NeedsTechnicalMetadata ? """LEFT JOIN "technical_metadata" t ON t."item_id" = d."item_id" """ : string.Empty);
+        + (NeedsTechnicalMetadata ? """LEFT JOIN "technical_metadata" t ON t."item_id" = d."item_id" """ : string.Empty)
+        + (membershipOrderJoin ?? string.Empty);
 
     /// <inheritdoc />
     public string ItemId => "d.\"item_id\"";
@@ -219,8 +223,19 @@ internal sealed class SearchSql : IFilterSql
 
         if (filter.CollectionId is { } collection)
         {
+            // With sub-collections (E11-S04), a recursive CTE collects the collection and its descendants; UNION ends even
+            // on a loop in a damaged database.
             conditions.Add(
-                $"""EXISTS (SELECT 1 FROM "collection_membership" c WHERE c."item_id" = m."id" AND c."collection_id" = {Add(collection.ToString())})""");
+                filter.IncludeSubCollections
+                    ? $"""
+                      EXISTS (SELECT 1 FROM "collection_membership" c WHERE c."item_id" = m."id" AND c."collection_id" IN (
+                          WITH RECURSIVE "subtree"("id") AS (
+                              SELECT {Add(collection.ToString())}
+                              UNION
+                              SELECT k."id" FROM "collection" k JOIN "subtree" s ON k."parent_id" = s."id")
+                          SELECT "id" FROM "subtree"))
+                      """
+                    : $"""EXISTS (SELECT 1 FROM "collection_membership" c WHERE c."item_id" = m."id" AND c."collection_id" = {Add(collection.ToString())})""");
         }
 
         foreach (var tag in filter.UserTags ?? [])
@@ -268,9 +283,19 @@ internal sealed class SearchSql : IFilterSql
     /// <param name="reverse">Whether to reverse it.</param>
     /// <param name="relevance">The relevance expression, best first when ascending, or <c>null</c> to order
     /// <see cref="SortMode.Relevance"/> by newest import.</param>
+    /// <param name="collection">The collection whose manual order <see cref="SortMode.Manual"/> follows.</param>
     /// <returns>The list, without the keywords.</returns>
-    public string OrderBy(SortMode sort, bool reverse, string? relevance = null)
+    public string OrderBy(SortMode sort, bool reverse, string? relevance = null, Id<Collection>? collection = null)
     {
+        if (sort == SortMode.Manual && collection is { } manual)
+        {
+            // The collection's own order (E11-S03): items held only by a sub-collection have no position here and follow,
+            // newest import first. Equal positions break by item, as the repository reads them.
+            NeedsSortKeys = true;
+            membershipOrderJoin = $"""LEFT JOIN "collection_membership" o ON o."collection_id" = {Add(manual.ToString())} AND o."item_id" = d."item_id" """;
+            return """o."position" IS NULL, o."position", s."imported_at" DESC, d."item_id" """;
+        }
+
         (string Expression, bool Ascending)[] keys = sort switch
         {
             SortMode.Name => [("""s."name_key" """, true)],

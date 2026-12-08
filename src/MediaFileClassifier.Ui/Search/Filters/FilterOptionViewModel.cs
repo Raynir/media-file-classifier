@@ -13,10 +13,16 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     /// </summary>
     /// <param name="value">The value stored in the filter.</param>
     /// <param name="text">The text shown.</param>
-    public FilterOptionViewModel(string value, string text)
+    /// <param name="countText">How many items it matches, or <see langword="null"/> for no count.</param>
+    /// <param name="depth">How deep it sits in a tree of options (E11-S04), 0 for the top level.</param>
+    /// <param name="hasChildren">Whether it has sub-options, so it offers the + subs toggle.</param>
+    public FilterOptionViewModel(string value, string text, string? countText = null, int depth = 0, bool hasChildren = false)
     {
         Value = value;
         Text = text;
+        CountText = countText;
+        Depth = depth;
+        HasChildren = hasChildren;
     }
 
     /// <summary>
@@ -28,6 +34,38 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     /// Gets the text shown.
     /// </summary>
     public string Text { get; }
+
+    /// <summary>
+    /// Gets how many items the option matches, or <see langword="null"/> for no count.
+    /// </summary>
+    public string? CountText { get; }
+
+    /// <summary>
+    /// Gets how deep the option sits in a tree of options (E11-S04), 0 for the top level.
+    /// </summary>
+    public int Depth { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the option has sub-options, so it can include them.
+    /// </summary>
+    public bool HasChildren { get; }
+
+    /// <summary>
+    /// Gets the indent of the row.
+    /// </summary>
+    public Avalonia.Thickness Indent => new(Depth * 16, 0, 0, 0);
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a ticked option includes its sub-options too (the + subs toggle, E11-S04). On
+    /// by default.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IncludeSubOptions { get; set; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether the + subs toggle shows: for an option with sub-options.
+    /// </summary>
+    public bool OffersSubOptions => HasChildren;
 
     /// <summary>
     /// Gets or sets a value indicating whether the option is ticked.

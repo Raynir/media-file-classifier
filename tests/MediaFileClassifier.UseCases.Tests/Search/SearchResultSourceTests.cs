@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
@@ -381,6 +382,85 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
         Assert.NotNull(sender.LastQuery.Filter.ImportedSince);
         Assert.Null(sender.LastQuery.Filter.FolderId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Search_InsideACollection_KeepsTheIncludeSubCollectionsChoice(bool include)
+    {
+        await OpenLibraryAsync(1);
+        var collection = Domain.Identity.Id<Domain.Collections.Collection>.New();
+        source.SetText("sign");
+
+        browse.Scope = new CollectionScope(collection, include);
+        await source.CountAsync(Token);
+
+        Assert.Equal(collection, sender.LastQuery!.Filter.CollectionId);
+        Assert.Equal(include, sender.LastQuery.Filter.IncludeSubCollections);
+    }
+
+    [Fact]
+    public async Task ACollection_OpensInManualOrder_AndOtherScopesNeverOfferIt()
+    {
+        await OpenLibraryAsync(2);
+        var collection = Id<Collection>.New();
+
+        // Opening a collection sorts by its manual order, through the search, whatever the browse order was.
+        browse.Scope = new CollectionScope(collection);
+        await source.CountAsync(Token);
+
+        Assert.True(source.IsCollectionOpen);
+        Assert.Equal(collection, source.CollectionId);
+        Assert.Equal(SortMode.Manual, source.Sort.Mode);
+        Assert.Equal((SortMode.Manual, false), (sender.LastQuery!.Sort, sender.LastQuery.ReverseSort));
+        Assert.Equal(collection, sender.LastQuery.Filter.CollectionId);
+        Assert.True(source.CanReorder);
+        Assert.False(source.IsReorderBlocked);
+
+        // A sort picked in the collection is the collection's alone; the browse order is kept for the other scopes.
+        source.SetSort(new SortChoice(SortMode.Name, Descending: false));
+        Assert.Equal(SortMode.Name, source.Sort.Mode);
+        Assert.Equal(ItemListOrder, source.BrowseSort);
+        Assert.False(source.CanReorder);
+
+        // Another scope falls back to its own order; manual order means nothing there and is refused.
+        browse.Scope = BrowseScope.All;
+        Assert.Equal(ItemListOrder, source.Sort);
+        source.SetSort(SortChoice.ManualOrder);
+        Assert.Equal(ItemListOrder, source.Sort);
+        Assert.Equal(ItemListOrder, source.BrowseSort);
+
+        // A collection opens in manual order again.
+        browse.Scope = new CollectionScope(collection);
+        Assert.Equal(SortMode.Manual, source.Sort.Mode);
+        Assert.True(source.CanReorder);
+
+        // Another collection opens in manual order too.
+        source.SetSort(new SortChoice(SortMode.Name, Descending: false));
+        browse.Scope = new CollectionScope(Id<Collection>.New());
+        Assert.Equal(SortMode.Manual, source.Sort.Mode);
+    }
+
+    [Fact]
+    public async Task ManualOrder_IsPausedWhileSearching_AndBlockedByFilters()
+    {
+        await OpenLibraryAsync(2);
+        browse.Scope = new CollectionScope(Id<Collection>.New());
+
+        source.SetText("sign");
+        Assert.True(source.IsManualPaused);
+        Assert.Equal(SortMode.Relevance, source.Sort.Mode);
+        Assert.False(source.CanReorder);
+
+        source.SetText(string.Empty);
+        Assert.False(source.IsManualPaused);
+        Assert.Equal(SortMode.Manual, source.Sort.Mode);
+
+        source.SetFilters(Videos);
+        Assert.Equal(SortMode.Manual, source.Sort.Mode);
+        Assert.True(source.IsReorderBlocked);
+        Assert.False(source.CanReorder);
     }
 
     [Fact]

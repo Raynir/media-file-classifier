@@ -2,9 +2,12 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 
@@ -37,7 +40,10 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     private readonly QuickFilterViewModel images;
     private readonly QuickFilterViewModel videos;
     private readonly QuickFilterViewModel favorites;
+    private readonly LibraryItemsSource? browse;
+    private readonly ILibrarySession? session;
     private List<Task> optionLoads = [];
+    private bool inCollection;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FilterBarViewModel"/> class.
@@ -47,9 +53,22 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     /// <param name="localizer">UI strings.</param>
     /// <param name="persistence">Keeps the filters across restarts (E10-S02-T03). The bar doesn't call it; taking it
     /// makes the container build it together with the filter UI, so it listens from the start.</param>
-    public FilterBarViewModel(SearchResultSource source, FilterRegistry registry, Localizer localizer, FilterStatePersistence? persistence = null)
+    /// <param name="browse">The browse scope, to hide the Collection filter inside an opened collection (E11-S02-T05), or
+    /// <see langword="null"/> to never hide it.</param>
+    /// <param name="session">The open library, whose changes reload the lists of collections (E11-S02-T05), or
+    /// <see langword="null"/> for none.</param>
+    public FilterBarViewModel(
+        SearchResultSource source,
+        FilterRegistry registry,
+        Localizer localizer,
+        FilterStatePersistence? persistence = null,
+        LibraryItemsSource? browse = null,
+        ILibrarySession? session = null)
     {
         _ = persistence;
+        this.browse = browse;
+        this.session = session;
+        inCollection = browse?.Scope is CollectionScope;
         this.source = source;
         this.registry = registry;
         this.localizer = localizer;
@@ -66,6 +85,16 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         }
 
         source.Changed += (_, _) => Dispatcher.UIThread.Post(Sync);
+        if (browse is not null)
+        {
+            browse.Changed += (_, _) => Dispatcher.UIThread.Post(OnScopeChanged);
+        }
+
+        if (session is not null)
+        {
+            session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(ReloadEntityOptions);
+        }
+
         Rebuild();
     }
 
@@ -118,6 +147,44 @@ public sealed partial class FilterBarViewModel : ViewModelBase
 
     private void Apply(Func<FilterState, FilterState> change) => source.SetFilters(change(source.Filters));
 
+    /// <summary>
+    /// Loads the lists of filters whose values stand for things that can go away, such as collections, again (E11-S02-T05):
+    /// when a collection is created, renamed, deleted or changes its count, and when a library opens. A value whose thing
+    /// is gone drops out of the filter without a word.
+    /// </summary>
+    public void ReloadEntityOptions()
+    {
+        foreach (var editor in Editors.OfType<MultiSelectFilterViewModel>().Where(editor => editor.ValuesAreEntities))
+        {
+            optionLoads.Add(LoadOptionsAsync(editor));
+        }
+    }
+
+    // Inside an opened collection the Collection filter is hidden, and a value of it would narrow the collection
+    // without showing, so it is dropped on the way in (D700).
+    private void OnScopeChanged()
+    {
+        var now = browse?.Scope is CollectionScope;
+        if (now == inCollection)
+        {
+            return;
+        }
+
+        inCollection = now;
+        if (now)
+        {
+            foreach (var filter in registry.Available.Where(filter => filter is IFilterOptions { ValuesAreEntities: true }))
+            {
+                if (source.Filters.Get(filter.Id) is not null)
+                {
+                    source.SetFilters(source.Filters.Remove(filter.Id));
+                }
+            }
+        }
+
+        Rebuild();
+    }
+
     private void OnEditorChanged(FilterEditorViewModel editor) => source.SetFilters(source.Filters.Set(editor.Id, editor.Value));
 
     private void Rebuild()
@@ -131,6 +198,11 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         optionLoads = [];
         foreach (var filter in registry.Available)
         {
+            if (inCollection && filter is IFilterOptions { ValuesAreEntities: true })
+            {
+                continue;
+            }
+
             if (FilterEditorFactory.TryCreate(filter, localizer) is not { } editor)
             {
                 continue;
@@ -155,11 +227,32 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         {
             await editor.LoadOptionsAsync().ConfigureAwait(true);
             editor.Load(source.Filters.Get(editor.Id));
+            PruneMissing(editor);
             UpdateChips(source.Filters);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The check boxes stay empty; the other filters still work.
+        }
+    }
+
+    // A deleted collection drops out of the filter silently; with no library open the list is empty for want of one, so
+    // nothing is dropped then.
+    private void PruneMissing(MultiSelectFilterViewModel editor)
+    {
+        if (!editor.ValuesAreEntities || !editor.OptionsLoaded || (session is not null && session.Current is null))
+        {
+            return;
+        }
+
+        if (source.Filters.Get(editor.Id) is MultiSelectValue current)
+        {
+            var offered = editor.OfferedValues.ToHashSet(StringComparer.Ordinal);
+            var kept = current.Values.Where(value => MultiSelectFilterViewModel.IsOffered(value, offered)).ToList();
+            if (kept.Count != current.Values.Count)
+            {
+                source.SetFilters(kept.Count == 0 ? source.Filters.Remove(editor.Id) : source.Filters.Set(editor.Id, new MultiSelectValue(kept)));
+            }
         }
     }
 
@@ -195,7 +288,20 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         var chips = new List<FilterChipViewModel>();
         foreach (var editor in Editors)
         {
-            if (state.Get(editor.Id) is { } value)
+            if (state.Get(editor.Id) is { } selected && editor is MultiSelectFilterViewModel { ValuesAreEntities: true } entities)
+            {
+                // One chip per value, so each can go on its own: "Collection: Wedding ×" (D700).
+                foreach (var (item, label) in entities.DescribeEach(selected))
+                {
+                    var rest = selected is MultiSelectValue multi ? multi.Values.Where(other => other != item).ToList() : [];
+                    chips.Add(new FilterChipViewModel(
+                        editor.Id,
+                        localizer.Format("Filter_Chip", editor.Title, label),
+                        localizer.Format("Filter_ChipRemove", label),
+                        () => Apply(current => rest.Count == 0 ? current.Remove(editor.Id) : current.Set(editor.Id, new MultiSelectValue(rest)))));
+                }
+            }
+            else if (state.Get(editor.Id) is { } value)
             {
                 var text = editor.Describe(value);
                 chips.Add(new FilterChipViewModel(

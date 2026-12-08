@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Review;
@@ -139,25 +140,37 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
     [Fact]
     public async Task GridAndSingle_ShareOneUndoStack_SoEachSeesAndUndoesTheOthersLastAction()
     {
-        var items = await ShowGridAsync(3);
-        Assert.Same(app.Services.GetRequiredService<ReviewUndoStack>(), app.Services.GetRequiredService<ReviewUndoStack>());
-        Grid.Select(Grid.Tiles[0], ReviewSelectMode.Replace);
-        await Grid.AcceptCommand.ExecuteAsync(null);
-        Assert.Equal("Accepted 1", Grid.UndoText);
+        // The app runs the editor's load and its change-notice merge on the UI thread, one after the other. Headless they'd
+        // resume on pool threads and could rewrite the tags at once (MFC-1098), so run the body on one thread.
+        await SingleThreadedContext.RunAsync(async () =>
+        {
+            var items = await ShowGridAsync(3);
+            Assert.Same(app.Services.GetRequiredService<ReviewUndoStack>(), app.Services.GetRequiredService<ReviewUndoStack>());
+            Grid.Select(Grid.Tiles[0], ReviewSelectMode.Replace);
+            await Grid.AcceptCommand.ExecuteAsync(null);
+            Assert.Equal("Accepted 1", Grid.UndoText);
 
-        // Single review takes back what the grid did: the stack holds the grid's entry for it.
-        Grid.Open(Grid.Tiles[0]);
-        await WaitUntilAsync(() => Review.Item?.Id == items[1].Id);
-        await Review.AcceptCommand.ExecuteAsync(null);
-        await Review.UndoCommand.ExecuteAsync(null);
-        await Review.LeaveAsync();
-        await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[1].Id);
+            // Single review takes back what the grid did: the stack holds the grid's entry for it.
+            Grid.Open(Grid.Tiles[0]);
+            await WaitUntilAsync(() => Review.Item?.Id == items[1].Id);
 
-        // The grid's undo then takes back the grid's own accept, which Single's undo left on the stack.
-        Assert.Equal("Accepted 1", Grid.UndoText);
-        await Grid.UndoCommand.ExecuteAsync(null);
-        Assert.Equal(items.Select(item => item.Id), Grid.Tiles.Select(tile => tile.Id));
-        Assert.Null(Grid.UndoText);
+            // Each step skips itself while Single review is still busy (a key held down must not act on the item being
+            // left), so wait until it can run instead of assuming it can (MFC-1113).
+            await WaitUntilAsync(() => Review.AcceptCommand.CanExecute(null));
+            await Review.AcceptCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => Review.UndoCommand.CanExecute(null));
+            await Review.UndoCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => Review.UndoText is null && !Review.IsBusy);
+            await Review.LeaveAsync();
+            await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[1].Id);
+
+            // The grid's undo then takes back the grid's own accept, which Single's undo left on the stack.
+            Assert.Equal("Accepted 1", Grid.UndoText);
+            await WaitUntilAsync(() => Grid.UndoCommand.CanExecute(null));
+            await Grid.UndoCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => Grid.Tiles.Select(tile => tile.Id).SequenceEqual(items.Select(item => item.Id)));
+            Assert.Null(Grid.UndoText);
+        });
     }
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();

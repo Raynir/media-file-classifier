@@ -1,5 +1,6 @@
 using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Duplicates;
@@ -27,6 +28,7 @@ using MediaFileClassifier.Ui.Toolbar;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Analysis;
 using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Hardware;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
@@ -40,6 +42,7 @@ using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Analysis;
 using MediaFileClassifier.Ui.Views.Browser;
+using MediaFileClassifier.Ui.Views.Collections;
 using MediaFileClassifier.Ui.Views.Details;
 using MediaFileClassifier.Ui.Views.Hardware;
 using MediaFileClassifier.Ui.Views.Libraries;
@@ -55,6 +58,7 @@ using MediaFileClassifier.Ui.Views.Toolbar;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Settings;
+using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
@@ -85,6 +89,10 @@ public static class UiModule
             .Register<QuitConfirmationViewModel, QuitConfirmationView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
+            .Register<CollectionNameViewModel, CollectionNameView>()
+            .Register<DeleteCollectionViewModel, DeleteCollectionView>()
+            .Register<CollectionPickerViewModel, CollectionPickerView>()
+            .Register<MoveCollectionViewModel, MoveCollectionView>()
             .Register<UnsavedChangesViewModel, UnsavedChangesView>()
             .Register<WelcomeViewModel, WelcomeView>()
             .Register<CreateLibraryViewModel, CreateLibraryView>()
@@ -188,7 +196,23 @@ public static class UiModule
 
         // Navigation panel (E13-S02). Features add sections through INavigationContributor.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, LibraryNavigation>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, CollectionNavigation>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, FolderNavigation>());
+        services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
+        services.AddSingleton<CollectionManager>();
+        services.AddSingleton<CollectionMembership>();
+        services.AddSingleton<CollectionOrdering>();
+        services.TryAddSingleton<ICoverImagePicker, AvaloniaCoverImagePicker>();
+
+        // Without thumbnails or a cover store (some test containers) there are no covers: the icons stay.
+        services.AddSingleton(provider => provider.GetService<IThumbnailCache>() is null || provider.GetService<ICollectionCoverStore>() is null
+            ? null!
+            : ActivatorUtilities.CreateInstance<CollectionCovers>(provider));
+        services.AddSingleton<CollectionHeaderViewModel>();
+        services.AddSingleton<Func<CollectionHeaderViewModel>>(provider => provider.GetRequiredService<CollectionHeaderViewModel>);
+        services.AddSingleton<CollectionMover>();
+        services.AddSingleton<DetailsCollectionsViewModel>();
+        services.AddSingleton<Func<DetailsCollectionsViewModel>>(provider => provider.GetRequiredService<DetailsCollectionsViewModel>);
         services.AddSingleton<NavigationPanelViewModel>();
         services.AddSingleton<LibraryOpener>();
         services.AddSingleton<WelcomeViewModel>();
@@ -241,6 +265,7 @@ public static class UiModule
         services.AddSetting(RemoveItemsCommands.AskBeforeRemoving);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();
+        services.AddSingleton<MediatR.INotificationHandler<UseCases.Collections.CollectionsChanged>, CollectionChangeHandler>();
         services.TryAddSingleton<ITextClipboard, AvaloniaTextClipboard>();
         services.AddSingleton<BrowserContextMenu>();
 
@@ -288,9 +313,11 @@ public static class UiModule
             provider.GetRequiredService<IReferenceImagePicker>(),
             provider.GetRequiredService<Localizer>(),
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
-            analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>()));
+            analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
+            scope: provider.GetRequiredService<CollectionHeaderViewModel>()));
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
+        services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);
         services.AddSingleton<SortBarViewModel>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IToolbarContributor, SearchToolbar>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, FindSimilarCommands>());
@@ -341,6 +368,8 @@ public static class UiModule
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ProcessingCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, NavigationCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionItemCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, ProcessingStatusSegment>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, SelectionStatusSegment>());
 

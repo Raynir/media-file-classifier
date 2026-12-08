@@ -149,7 +149,9 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
         var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.WaitAsync(token));
         Start([handler]);
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
-        await WaitUntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 1);
+        // The handler has run, so the work is stored as Running. The running count rises before that: a pause in between
+        // keeps the work queued (JobRepository.StartAsync), and the job then never finishes (MFC-1115).
+        await WaitUntilAsync(() => handler.Started.Count == 1);
 
         Assert.True(await scheduler.PauseJobAsync(jobId, Token));
         Assert.True(await scheduler.ResumeJobAsync(jobId, Token));
@@ -211,7 +213,9 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
         var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.WaitAsync(token));
         Start([handler]);
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
-        await WaitUntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 1);
+        // The handler has run, so the work is stored as Running. The running count rises before that: a pause in between
+        // keeps the work queued (JobRepository.StartAsync), and the job then never finishes (MFC-1115).
+        await WaitUntilAsync(() => handler.Started.Count == 1);
 
         Assert.True(await scheduler.PauseJobAsync(jobId, Token));
         release.Release();

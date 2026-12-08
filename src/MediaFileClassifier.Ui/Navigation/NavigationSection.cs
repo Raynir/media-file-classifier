@@ -3,6 +3,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
+using MediaFileClassifier.Ui.Collections;
 
 namespace MediaFileClassifier.Ui.Navigation;
 
@@ -76,7 +77,47 @@ public sealed class NavigationSection : NavigationNode
     public bool HasAction => Action is not null;
 
     /// <summary>
+    /// Gets the actions of the section header's context menu, e.g. New collection. Empty for none.
+    /// </summary>
+    public IReadOnlyList<NavigationAction> Actions { get; init; } = [];
+
+    /// <summary>
     /// Gets what to do with folders dropped on the section, or <c>null</c> if it doesn't take them.
     /// </summary>
     public Func<IReadOnlyList<FolderHandle>, Task>? DropFolders { get; init; }
+
+    /// <summary>
+    /// Gets what dropping a dragged collection on the section header does, e.g. moves it to the top level (E11-S04-T02),
+    /// or <c>null</c> if the section doesn't take them.
+    /// </summary>
+    public Func<CollectionDragPayload, CollectionDropHint>? CollectionDropRule { get; init; }
+
+    /// <summary>
+    /// Gets what to do with a collection dropped on the section header, or <c>null</c>.
+    /// </summary>
+    public Func<CollectionDragPayload, Task>? DropCollection { get; init; }
+
+    /// <summary>
+    /// Gets or sets the hint shown while a collection is over the header, or <c>null</c> when none is.
+    /// </summary>
+    public string? ActiveDropHint
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsDropTarget));
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a dragged collection is over the header and it would take it.
+    /// </summary>
+    public bool IsDropTarget => ActiveDropHint is not null;
 }

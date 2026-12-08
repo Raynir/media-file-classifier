@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.Browser;
@@ -19,7 +20,13 @@ namespace MediaFileClassifier.Ui.Views.Browser;
 /// </summary>
 public partial class ThumbnailGridView : UserControl
 {
+    // How far the pointer moves with the button down before a drag of the selection starts, in pixels.
+    private const double DragDistance = 6;
+
     private ThumbnailGridViewModel? viewModel;
+    private Point? dragOrigin;
+    private PointerPressedEventArgs? dragTrigger;
+    private int? deferredClick;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ThumbnailGridView"/> class.
@@ -36,10 +43,90 @@ public partial class ThumbnailGridView : UserControl
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         AddHandler(DoubleTappedEvent, OnDoubleTapped);
         Scroller.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
+        Scroller.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+        Scroller.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        Scroller.AddHandler(PointerCaptureLostEvent, (_, _) => CancelPendingDrag(), RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         Scroller.LostFocus += (_, _) => viewModel?.IsFocusVisible = false;
         Scroller.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
         ListHeader.SortRequested += (_, column) => viewModel?.SortByColumn(column);
+
+        // Items dragged inside an open collection in its manual order are dropped between the others (D702).
+        DragDrop.SetAllowDrop(Scroller, true);
+        Scroller.AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        Scroller.AddHandler(DragDrop.DragLeaveEvent, (_, _) => InsertionLine.IsVisible = false);
+        Scroller.AddHandler(DragDrop.DropEvent, OnDrop);
+
+        // An image file dropped on the header's cover becomes the collection's cover (E11-S03-T03).
+        DragDrop.SetAllowDrop(HeaderCover, true);
+        HeaderCover.AddHandler(DragDrop.DragOverEvent, OnCoverDragOver);
+        HeaderCover.AddHandler(DragDrop.DropEvent, OnCoverDrop);
+    }
+
+    private void OnCoverDragOver(object? sender, DragEventArgs e)
+    {
+        var accepts = viewModel?.Header is { HasCoverCommands: true } && e.DataTransfer.Contains(DataFormat.File);
+        e.DragEffects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
+
+        // Handled either way, so the window's import of dropped files never takes an image meant for the cover.
+        e.Handled = true;
+    }
+
+    private void OnCoverDrop(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        var path = (e.DataTransfer.TryGetFiles() ?? []).Select(file => file.TryGetLocalPath()).FirstOrDefault(found => found is not null);
+        if (path is not null && viewModel?.Header is { } header)
+        {
+            // After the drop completes, like the window's own drops.
+            Dispatcher.UIThread.Post(() => _ = header.DropCoverImageAsync(path));
+        }
+    }
+
+    private static bool IsItemDrag(DragEventArgs e) => ItemDragPayload.Current is not null && e.DataTransfer.Contains(ItemDragPayload.Format);
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (viewModel is not { Ordering.CanReorder: true } || !IsItemDrag(e))
+        {
+            e.DragEffects = DragDropEffects.None;
+            InsertionLine.IsVisible = false;
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Move;
+        e.Handled = true;
+        DragAutoScroll.Apply(Scroller, e.GetPosition(Scroller).Y);
+        ShowInsertionLine(InsertionIndexAt(e));
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        InsertionLine.IsVisible = false;
+        if (viewModel is not { Ordering.CanReorder: true } || !IsItemDrag(e))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await viewModel.DropReorderAsync(InsertionIndexAt(e));
+    }
+
+    private int InsertionIndexAt(DragEventArgs e)
+    {
+        var point = e.GetPosition(RowsControl);
+        return viewModel!.InsertionIndexAt(point.X, point.Y);
+    }
+
+    // Draws the line in the gap, in the host's coordinates so that scrolling and the grid's margin count.
+    private void ShowInsertionLine(int index)
+    {
+        var (x, y, length, horizontal) = viewModel!.InsertionLineAt(index);
+        var origin = RowsControl.TranslatePoint(new Point(x, y), GridHost) ?? default;
+        InsertionLine.Width = horizontal ? Math.Max(0, Scroller.Viewport.Width) : 2;
+        InsertionLine.Height = horizontal ? 2 : length;
+        InsertionLine.Margin = new Thickness(Math.Max(0, origin.X - (horizontal ? 0 : 1)), origin.Y, 0, 0);
+        InsertionLine.IsVisible = true;
     }
 
     /// <inheritdoc />
@@ -205,9 +292,18 @@ public partial class ThumbnailGridView : UserControl
                 ? control ? SelectionGesture.AddRange : SelectionGesture.Range
                 : control ? SelectionGesture.Toggle : SelectionGesture.Replace;
 
-            // A double-click's second press keeps the selection the first one made.
-            if (e.ClickCount < 2)
+            // A press and a move of a few pixels drags the selection onto a collection (E11-S02-T03).
+            dragOrigin = point.Position;
+            dragTrigger = e;
+            deferredClick = null;
+            if (gesture == SelectionGesture.Replace && tile.IsSelected && viewModel.Selection.Count > 1 && e.ClickCount < 2)
             {
+                // The selection of several items stays so it can be dragged; a click that doesn't drag selects just this one on release.
+                deferredClick = tile.Index;
+            }
+            else if (e.ClickCount < 2)
+            {
+                // A double-click's second press keeps the selection the first one made.
                 _ = viewModel.ClickAsync(tile.Index, gesture);
             }
         }
@@ -216,6 +312,65 @@ public partial class ThumbnailGridView : UserControl
             // A click on the space between tiles deselects everything, as in Windows Explorer.
             viewModel.IsFocusVisible = false;
             viewModel.ClearSelection();
+        }
+    }
+
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (dragOrigin is not { } origin || viewModel is null)
+        {
+            return;
+        }
+
+        var point = e.GetCurrentPoint(Scroller);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            dragOrigin = null;
+            return;
+        }
+
+        var offset = point.Position - origin;
+        if (Math.Abs(offset.X) < DragDistance && Math.Abs(offset.Y) < DragDistance)
+        {
+            return;
+        }
+
+        dragOrigin = null;
+        deferredClick = null;
+        if (dragTrigger is { } trigger && viewModel.BeginItemDrag() is { } payload)
+        {
+            _ = DragAsync(trigger, payload);
+        }
+    }
+
+    private static async Task DragAsync(PointerPressedEventArgs e, ItemDragPayload payload)
+    {
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(ItemDragPayload.Format, "items"));
+        ItemDragPayload.Current = payload;
+        try
+        {
+            await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Copy | DragDropEffects.Move);
+        }
+        finally
+        {
+            ItemDragPayload.Current = null;
+        }
+    }
+
+    private void CancelPendingDrag()
+    {
+        dragOrigin = null;
+        deferredClick = null;
+    }
+
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        dragOrigin = null;
+        if (deferredClick is { } index && viewModel is not null)
+        {
+            deferredClick = null;
+            _ = viewModel.ClickAsync(index, SelectionGesture.Replace);
         }
     }
 
@@ -231,6 +386,14 @@ public partial class ThumbnailGridView : UserControl
     {
         if (viewModel is null || e.Handled)
         {
+            return;
+        }
+
+        if (e.Key == Key.Escape && viewModel.Header is { IsPicking: true } picking)
+        {
+            // Esc ends the pick of a cover item (E11-S03-T03).
+            picking.CancelPickCommand.Execute(null);
+            e.Handled = true;
             return;
         }
 

@@ -1,0 +1,112 @@
+# Collections section of the navigation panel (MFC-781): create, name rules, rename, delete. Steps are in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/collections.smoke --out artifacts/ui-smoke
+
+window 1400x1200
+command view.theme-light
+library sample
+shot 01-no-collections
+
+# New collection: the dialog, then the collection selected in the panel.
+start collection.new
+wait-for dialog
+dialog-focus NameBox
+dialog-type Wedding
+dialog-shot 02-new-dialog
+dialog-click Create
+wait-for no-dialog
+shot 03-created
+
+# A second one sorts A-Z; a name that is taken shows the error and disables Create.
+start collection.new
+wait-for dialog
+dialog-type wedding
+wait 500ms
+dialog-shot 04-name-taken
+dialog-key Escape
+wait-for no-dialog
+
+start collection.new
+wait-for dialog
+dialog-type Archive
+dialog-click Create
+wait-for no-dialog
+shot 05-two-collections
+
+# Add and remove items (MFC-783): the picker, a drop on a collection, Remove from collection and Undo, each with its toast.
+nav all
+wait-for items 8
+select jpeg-exif.jpg
+start item.add-to-collection
+wait-for dialog
+dialog-shot 09-picker
+dialog-click Wedding
+dialog-click OkButton
+wait-for no-dialog
+shot 10-added
+select gif-animated.gif
+drop-on Archive
+shot 11-dropped
+nav Wedding
+wait-for items 1
+select jpeg-exif.jpg
+command item.remove-from-collection
+wait-for items 0
+shot 12-removed
+command collection.undo-last
+wait-for items 1
+shot 13-undone
+
+# Details panel (MFC-784): the item's collections as chips, and the add flyout; the Collection filter (MFC-786).
+nav all
+wait-for items 8
+select jpeg-exif.jpg
+command view.details-expanded
+wait-for visible ChipList
+scroll-to AddButton
+wait 8s
+shot 14-details-collections
+focus AddButton
+key Enter
+wait-for popup
+popup-shot 15-add-flyout
+popup-key Escape
+wait-for no-popup 5s
+focus FiltersButton
+key Enter
+wait-for popup
+# Shift+Tab wraps to the end of the flyout: the tag box, then the Collection check boxes (Wedding, then Archive).
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-shot 16-filter-collection
+popup-key Space
+popup-key Escape
+wait-for no-popup 5s
+wait 1s
+shot 17-collection-filter-chip
+focus FiltersButton
+key Enter
+wait-for popup
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Space
+popup-key Escape
+wait-for no-popup 5s
+nav Wedding
+wait-for items 1
+
+# Rename (F2) and delete (Delete) the selected collection.
+focus TreeViewItem
+key F2
+wait-for dialog
+dialog-shot 06-rename-dialog
+dialog-key Escape
+wait-for no-dialog
+key Delete
+wait-for dialog
+dialog-focus CancelButton
+dialog-shot 07-delete-dialog
+dialog-click Delete
+wait-for no-dialog
+shot 08-after-delete

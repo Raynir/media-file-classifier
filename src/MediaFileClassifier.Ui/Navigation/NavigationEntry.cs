@@ -1,7 +1,12 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Domain.Collections;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Browsing;
 
@@ -16,6 +21,7 @@ public sealed partial class NavigationEntry : NavigationNode
     private readonly Func<CancellationToken, Task<IReadOnlyList<NavigationEntry>>>? loadChildren;
     private Task? loading;
     private Geometry? icon;
+    private ThumbnailLease? coverLease;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NavigationEntry"/> class.
@@ -61,6 +67,91 @@ public sealed partial class NavigationEntry : NavigationNode
     public bool HidesZeroCount { get; init; }
 
     /// <summary>
+    /// Gets or sets the actions of the entry's context menu, e.g. Rename and Delete for a collection. Empty for none.
+    /// </summary>
+    public IReadOnlyList<NavigationAction> Actions { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets what dropping dragged media items on the entry does, e.g. adds them to a collection (E11-S02-T03),
+    /// or <see langword="null"/> for an entry that doesn't accept them.
+    /// </summary>
+    public Func<ItemDragPayload, Task>? DropItems { get; set; }
+
+    /// <summary>
+    /// Gets or sets the text that says what a drop on the entry does, e.g. "Add 3 to Wedding", or <see langword="null"/>.
+    /// </summary>
+    public Func<ItemDragPayload, string>? DropHint { get; set; }
+
+    /// <summary>
+    /// Gets or sets the collection the entry stands for (E11-S04), or <see langword="null"/> for any other entry.
+    /// </summary>
+    public Id<Collection>? CollectionId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the parent of the collection the entry stands for, or <see langword="null"/> at the top level.
+    /// </summary>
+    public Id<Collection>? ParentCollectionId { get; set; }
+
+    /// <summary>
+    /// Gets or sets what dropping a dragged collection on the entry does: it says what the drop does or why it is
+    /// refused. <see langword="null"/> for an entry that doesn't take collections (E11-S04-T02).
+    /// </summary>
+    public Func<CollectionDragPayload, CollectionDropHint>? CollectionDropRule { get; set; }
+
+    /// <summary>
+    /// Gets or sets what dropping a dragged collection on the entry does, or <see langword="null"/>.
+    /// </summary>
+    public Func<CollectionDragPayload, Task>? DropCollection { get; set; }
+
+    /// <summary>
+    /// Gets or sets the tooltip that replaces the usual one, e.g. a parent collection's totals, or <see langword="null"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    public partial string? ToolTipText { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the entry is a collection with sub-collections, which the icon rail marks
+    /// (E11-S04, D708).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsParent { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the dragged collection over the entry would be refused.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDropTarget))]
+    public partial bool IsDropRefused { get; set; }
+
+    /// <summary>
+    /// Gets or sets the hint shown while dragged items are over the entry, or <see langword="null"/> when none are.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDropTarget), nameof(TrailingText))]
+    public partial string? ActiveDropHint { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether dragged items are over the entry and it would take them.
+    /// </summary>
+    public bool IsDropTarget => ActiveDropHint is not null && !IsDropRefused;
+
+    /// <summary>
+    /// Gets the text at the end of the row: the drop hint while items are dragged over it, else the count.
+    /// </summary>
+    public string? TrailingText => ActiveDropHint ?? CountText;
+
+    /// <summary>
+    /// Gets a value indicating whether the entry is a muted note, such as "No collections yet", not a place to go to.
+    /// </summary>
+    public bool IsMuted { get; init; }
+
+    /// <summary>
+    /// Gets how the label wraps: a muted note wraps, a name is trimmed.
+    /// </summary>
+    public TextWrapping LabelWrapping => IsMuted ? TextWrapping.Wrap : TextWrapping.NoWrap;
+
+    /// <summary>
     /// Gets the entry shown while children load.
     /// </summary>
     public static NavigationEntry Placeholder { get; } = new(string.Empty, string.Empty, string.Empty, scope: null);
@@ -81,6 +172,32 @@ public sealed partial class NavigationEntry : NavigationNode
     public Geometry? Icon => icon ??= IconKey.Length > 0 && Application.Current?.TryGetResource(IconKey, null, out var resource) == true
         ? resource as Geometry
         : null;
+
+    /// <summary>
+    /// Gets or sets the picture shown in place of the icon, e.g. a collection's cover (E11-S03), or <see langword="null"/>
+    /// for the icon. Set through <see cref="SetCover"/>, which keeps the bitmap alive.
+    /// </summary>
+    [ObservableProperty]
+    public partial Bitmap? CoverImage { get; private set; }
+
+    /// <summary>
+    /// Gets the key of the cover shown, which changes when the picture does, or <see langword="null"/> for none.
+    /// </summary>
+    public string? CoverKey { get; private set; }
+
+    /// <summary>
+    /// Shows a picture in place of the icon, and lets go of the one shown before.
+    /// </summary>
+    /// <param name="key">Identifies the picture; it changes when the picture does.</param>
+    /// <param name="lease">The lease on the picture, or <see langword="null"/> for the icon.</param>
+    public void SetCover(string? key, ThumbnailLease? lease)
+    {
+        var old = coverLease;
+        coverLease = lease;
+        CoverKey = key;
+        CoverImage = lease?.Bitmap;
+        old?.Dispose();
+    }
 
     /// <summary>
     /// Gets or sets the browser scope it selects.
@@ -106,7 +223,7 @@ public sealed partial class NavigationEntry : NavigationNode
     /// Gets or sets the live count, or <c>null</c> when the entry has none.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CountText), nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(CountText), nameof(TrailingText), nameof(ToolTip))]
     public partial int? Count { get; set; }
 
     /// <summary>
@@ -129,7 +246,7 @@ public sealed partial class NavigationEntry : NavigationNode
     /// <summary>
     /// Gets the tooltip: the description or label, the count, and the offline state.
     /// </summary>
-    public string ToolTip => string.Join(" · ", new[] { Description ?? Label, CountText, IsOffline ? OfflineText : null }.Where(part => !string.IsNullOrEmpty(part)));
+    public string ToolTip => ToolTipText ?? string.Join(" · ", new[] { Description ?? Label, CountText, IsOffline ? OfflineText : null }.Where(part => !string.IsNullOrEmpty(part)));
 
     /// <summary>
     /// Gets or sets a value indicating whether the entry is the selected one.
@@ -178,6 +295,7 @@ public sealed partial class NavigationEntry : NavigationNode
             existing.IsOffline = entry.IsOffline;
             existing.OfflineText = entry.OfflineText;
             existing.Scope = entry.Scope;
+            existing.ToolTipText = entry.ToolTipText;
             var at = entries.IndexOf(existing);
             if (at != index)
             {

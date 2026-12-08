@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -121,6 +122,68 @@ public sealed class MediaItemFilterTests : IAsyncLifetime
         Assert.All(
             await bed.Library.Items.GetSummariesAsync(new MediaItemFilter { IsFavorite = true }, 0, 100, Token),
             summary => Assert.True(summary.IsFavorite));
+    }
+
+    [Fact]
+    public async Task CollectionId_ShowsTheMembers_MissingOnesIncluded_ButNotExcludedOrOtherCollections()
+    {
+        var wedding = Collection.Create("Wedding", LibraryTestBed.Start);
+        var other = Collection.Create("Other", LibraryTestBed.Start);
+        await bed.Library.Collections.AddAsync(wedding, Token);
+        await bed.Library.Collections.AddAsync(other, Token);
+        var missing = await bed.Library.Items.FindByPathAsync(bed.Folder.Id, RelativePath.From("2024/a.jpg"), Token);
+        missing!.ChangeStatus(MediaItemStatus.Missing, LibraryTestBed.Start);
+        await bed.Library.Items.UpdateAsync(missing, Token);
+        var members = new List<Domain.Identity.Id<MediaItem>>();
+        foreach (var path in new[] { "top.jpg", "2024/a.jpg", "2024/excluded.jpg" })
+        {
+            members.Add((await bed.Library.Items.FindByPathAsync(bed.Folder.Id, RelativePath.From(path), Token))!.Id);
+        }
+
+        await bed.Library.Collections.AddMembershipsAsync([.. members.Select(id => new MembershipKey(wedding.Id, id))], LibraryTestBed.Start, Token);
+        await bed.Library.Collections.AddMembershipsAsync([new MembershipKey(other.Id, members[0])], LibraryTestBed.Start, Token);
+
+        var filter = new MediaItemFilter { CollectionId = wedding.Id };
+
+        Assert.Equal(2, await bed.Library.Items.CountAsync(filter, Token));
+        var shown = await bed.Library.Items.GetSummariesAsync(filter, 0, 100, Token);
+        Assert.Equal(new HashSet<Domain.Identity.Id<MediaItem>> { members[0], members[1] }, shown.Select(summary => summary.Id).ToHashSet());
+    }
+
+    [Fact]
+    public async Task CollectionId_WithSubCollections_ShowsTheDescendantsItemsToo_EachOnce_AndOffShowsOnlyItsOwn()
+    {
+        var trips = Collection.Create("Trips", LibraryTestBed.Start);
+        var italy = Collection.Create("Italy", trips.Id, LibraryTestBed.Start);
+        var rome = Collection.Create("Rome", italy.Id, LibraryTestBed.Start);
+        var other = Collection.Create("Other", LibraryTestBed.Start);
+        foreach (var collection in new[] { trips, italy, rome, other })
+        {
+            await bed.Library.Collections.AddAsync(collection, Token);
+        }
+
+        var ids = new List<Domain.Identity.Id<MediaItem>>();
+        foreach (var path in new[] { "top.jpg", "2024/a.jpg", "2024/trip/b.jpg", "old/g.jpg" })
+        {
+            ids.Add((await bed.Library.Items.FindByPathAsync(bed.Folder.Id, RelativePath.From(path), Token))!.Id);
+        }
+
+        // top: in Trips and Rome (once in the result); a: in Italy; b: in Rome two levels down; c: elsewhere only.
+        await bed.Library.Collections.AddMembershipsAsync(
+            [new(trips.Id, ids[0]), new(rome.Id, ids[0]), new(italy.Id, ids[1]), new(rome.Id, ids[2]), new(other.Id, ids[3])],
+            LibraryTestBed.Start,
+            Token);
+
+        var with = new MediaItemFilter { CollectionId = trips.Id, IncludeSubCollections = true };
+        var without = new MediaItemFilter { CollectionId = trips.Id };
+        var leaf = new MediaItemFilter { CollectionId = rome.Id, IncludeSubCollections = true };
+
+        Assert.Equal(3, await bed.Library.Items.CountAsync(with, Token));
+        Assert.Equal(
+            new HashSet<Domain.Identity.Id<MediaItem>> { ids[0], ids[1], ids[2] },
+            (await bed.Library.Items.GetSummariesAsync(with, 0, 100, Token)).Select(summary => summary.Id).ToHashSet());
+        Assert.Equal(1, await bed.Library.Items.CountAsync(without, Token));
+        Assert.Equal(2, await bed.Library.Items.CountAsync(leaf, Token));
     }
 
     [Theory]

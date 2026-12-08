@@ -6,6 +6,7 @@
              xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:search="using:MediaFileClassifier.Ui.Search"
+             xmlns:colvm="using:MediaFileClassifier.Ui.ViewModels.Collections"
              xmlns:searchViews="using:MediaFileClassifier.Ui.Views.Search"
              x:Class="MediaFileClassifier.Ui.Views.Browser.ThumbnailGridView"
              x:DataType="vm:ThumbnailGridViewModel"
@@ -317,6 +318,74 @@
   </UserControl.Resources>
 
   <DockPanel views:ListCellsPanel.Layout="{Binding ListColumns}">
+    <!-- The header of an open collection (E11-S03-T01, D701): name, counts, menu, and the scope chip while searching. -->
+    <Border DockPanel.Dock="Top"
+            x:Name="CollectionHeader"
+            IsVisible="{Binding Header.IsVisible, FallbackValue=False}"
+            Padding="{DynamicResource Padding.Header}">
+      <StackPanel Spacing="{DynamicResource Space.XS}" DataContext="{Binding Header}" x:DataType="colvm:CollectionHeaderViewModel">
+        <DockPanel HorizontalSpacing="{DynamicResource Space.M}">
+          <!-- The cover (E11-S03-T03): the picture of the navigation entry, or the icon; an image file can be dropped on it. -->
+          <Border DockPanel.Dock="Left"
+                  x:Name="HeaderCover"
+                  Width="{DynamicResource Size.Icon.Large}"
+                  Height="{DynamicResource Size.Icon.Large}"
+                  CornerRadius="{DynamicResource Radius.Tile}"
+                  Background="{DynamicResource Brush.Surface.Tile}"
+                  ClipToBounds="True">
+            <Panel>
+              <PathIcon Data="{StaticResource Icon.Collection}"
+                        IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
+              <Image Source="{Binding CoverImage}"
+                     Stretch="UniformToFill"
+                     IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+          </Border>
+          <Button DockPanel.Dock="Right"
+                  Classes="Icon"
+                  VerticalAlignment="Top"
+                  ToolTip.Tip="{l:Loc CollectionHeader_Menu}"
+                  AutomationProperties.Name="{l:Loc CollectionHeader_Menu}">
+            <PathIcon Classes="Small" Data="{StaticResource Icon.More}" />
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{l:Loc Collections_Rename}" Command="{Binding RenameCommand}" />
+                <MenuItem Header="{l:Loc Collections_ChangeCover}" IsVisible="{Binding HasCoverCommands}">
+                  <MenuItem Header="{l:Loc Collections_UseItemAsCover}" Command="{Binding UseItemAsCoverCommand}" />
+                  <MenuItem Header="{l:Loc Collections_ChooseCoverImage}" Command="{Binding ChooseCoverImageCommand}" />
+                  <Separator />
+                  <MenuItem Header="{l:Loc Collections_ResetCover}" Command="{Binding ResetCoverCommand}" />
+                </MenuItem>
+                <MenuItem Header="{l:Loc Collections_Delete}" Command="{Binding DeleteCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <StackPanel>
+            <TextBlock Classes="Title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="Secondary" Text="{Binding Subtitle}" />
+            <!-- Only a parent has sub-collections to include (E11-S04, D708). -->
+            <CheckBox x:Name="IncludeSubCollectionsCheck"
+                      IsVisible="{Binding IsParent}"
+                      IsChecked="{Binding IncludeSubCollections}"
+                      Content="{l:Loc CollectionHeader_IncludeSubCollections}" />
+          </StackPanel>
+        </DockPanel>
+        <!-- While an item is being picked for the cover (E11-S03-T03). -->
+        <DockPanel IsVisible="{Binding IsPicking}" HorizontalSpacing="{DynamicResource Space.M}">
+          <Button DockPanel.Dock="Right" Content="{l:Loc CoverPick_Cancel}" Command="{Binding CancelPickCommand}" />
+          <TextBlock Text="{l:Loc CoverPick_Hint}" VerticalAlignment="Center" />
+        </DockPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsScopeChipVisible}">
+          <Border Background="{DynamicResource Brush.State.Hover}"
+                  CornerRadius="{DynamicResource Radius.Control}"
+                  Padding="{DynamicResource Padding.Badge}"
+                  VerticalAlignment="Center">
+            <TextBlock Text="{Binding ChipText}" />
+          </Border>
+          <HyperlinkButton Content="{l:Loc CollectionHeader_SearchLibrary}" Command="{Binding SearchWholeLibraryCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
     <!-- The results header: quick filters and the Filters flyout (E10-S02), and the sort control at its end (E10-S04). -->
     <DockPanel DockPanel.Dock="Top">
       <!-- The grid / list toggle (E14-S02), after the sort control as in the design. -->
@@ -352,6 +421,13 @@
         <searchViews:FilterBarView DataContext="{Binding Filters}" />
       </Border>
     </DockPanel>
+    <!-- Why the items can't be dragged while the manual order is chosen but a filter narrows the list (D702). -->
+    <Border DockPanel.Dock="Top"
+            x:Name="ReorderHintBar"
+            IsVisible="{Binding ReorderHint, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Padding="{DynamicResource Padding.Compact}">
+      <TextBlock Classes="Secondary" Text="{Binding ReorderHint}" />
+    </Border>
     <!-- Search notice (E09-S01-T05): result count, hints and the less relevant option. -->
     <Border DockPanel.Dock="Top"
             IsVisible="{Binding Notice.IsVisible}"
@@ -379,7 +455,7 @@
             BorderBrush="{DynamicResource Brush.Border.Divider}">
       <views:ListHeaderView x:Name="ListHeader" DataContext="{Binding ListColumns}" HorizontalAlignment="Left" />
     </Border>
-    <Panel>
+    <Panel x:Name="GridHost">
       <ScrollViewer x:Name="Scroller"
                     HorizontalScrollBarVisibility="Disabled"
                     Focusable="True"
@@ -401,8 +477,22 @@
         </views:ThumbnailRowsControl>
       </ScrollViewer>
 
+      <!-- The insertion line of a drag in the manual order (D702): 2 px, in the selection border colour. -->
+      <Border x:Name="InsertionLine"
+              IsVisible="False"
+              IsHitTestVisible="False"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top"
+              Background="{DynamicResource Brush.Border.Selected}" />
       <TextBlock Classes="Secondary"
-                 IsVisible="{Binding IsEmpty}"
+                 IsVisible="{Binding ShowsEmptyCollection}"
+                 Text="{l:Loc CollectionHeader_Empty}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 TextWrapping="Wrap"
+                 MaxWidth="480" />
+      <TextBlock Classes="Secondary"
+                 IsVisible="{Binding ShowsPlainEmpty}"
                  Text="{l:Loc Browser_Empty}"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"

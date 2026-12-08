@@ -36,7 +36,7 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
         await WaitUntilAsync(() =>
         {
             clock.Advance(LibraryStatisticsMonitor.RefreshInterval);
-            return segment.IsVisible && segment.Text!.StartsWith(Format.Number(3), StringComparison.Ordinal);
+            return segment.IsVisible && segment.Text?.StartsWith(Format.Number(3), StringComparison.Ordinal) == true;
         });
 
         Assert.Equal($"{Format.Number(3)} in library · {Format.Number(2)} pending", segment.Text);
@@ -59,7 +59,7 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
         var added = Item(folder, "c.jpg", MediaType.Image);
         await Library.Items.AddAsync(added, Token);
         clock.Advance(LibraryStatisticsMonitor.RefreshInterval);
-        await WaitUntilAsync(() => segment.Text!.StartsWith(Format.Number(4), StringComparison.Ordinal));
+        await WaitUntilAsync(() => segment.Text?.StartsWith(Format.Number(4), StringComparison.Ordinal) == true);
         Assert.Equal($"{Format.Number(4)} in library · {Format.Number(3)} pending", segment.Text);
 
         // Analysis: every pending item ends up indexed.

@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Collections"
+             x:Class="MediaFileClassifier.Ui.Views.Collections.CollectionPickerView"
+             x:DataType="vm:CollectionPickerViewModel"
+             Width="{DynamicResource Size.Dialog.Width}">
+  <!-- More collections (E11-S02-T03): search and a check per collection; OK applies all changes at once. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <TextBox x:Name="SearchBox"
+             Text="{Binding Search, Mode=TwoWay}"
+             PlaceholderText="{l:Loc CollectionPicker_Search}"
+             AutomationProperties.Name="{l:Loc CollectionPicker_Search}" />
+    <ScrollViewer MaxHeight="320">
+      <StackPanel>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CollectionPickerRow">
+              <Button Background="Transparent"
+                      BorderThickness="0"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      Command="{Binding ToggleCommand}"
+                      AutomationProperties.Name="{Binding AccessibleName}">
+                <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
+                  <Panel DockPanel.Dock="Left" Width="20" Height="20">
+                    <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsAll}" />
+                    <PathIcon Classes="Small" Data="{StaticResource Icon.Partial}" IsVisible="{Binding IsSome}" />
+                  </Panel>
+                  <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="Tertiary" Text="{l:Loc CollectionPicker_NoMatch}" IsVisible="{Binding HasNoMatch}" />
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="OkButton" Content="{l:Loc CollectionPicker_Ok}" Command="{Binding OkCommand}" IsDefault="True" />
+      <Button x:Name="CancelButton" Content="{l:Loc CollectionPicker_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

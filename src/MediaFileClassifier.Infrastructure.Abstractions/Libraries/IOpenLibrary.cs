@@ -81,6 +81,11 @@ public interface IOpenLibrary : IAsyncDisposable
     IDuplicateResolutionRepository DuplicateResolutions { get; }
 
     /// <summary>
+    /// Gets the collections and their memberships (E11-S02).
+    /// </summary>
+    ICollectionRepository Collections { get; }
+
+    /// <summary>
     /// Gets the visual near-duplicate queue and groups (E12-S02).
     /// </summary>
     IVisualDuplicateRepository VisualDuplicates { get; }

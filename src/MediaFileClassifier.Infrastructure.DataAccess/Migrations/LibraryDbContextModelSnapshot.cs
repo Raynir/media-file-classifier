@@ -220,9 +220,21 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<string>("CoverFile")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cover_file");
+
+                    b.Property<string>("CoverItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cover_item_id");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER")
                         .HasColumnName("created_at");
+
+                    b.Property<bool>("IncludeSubCollections")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("include_sub_collections");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -234,6 +246,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnName("parent_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CoverItemId");
 
                     b.HasIndex("ParentId");
 
@@ -254,9 +268,15 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("added_at");
 
+                    b.Property<long>("Position")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("position");
+
                     b.HasKey("CollectionId", "ItemId");
 
                     b.HasIndex("ItemId");
+
+                    b.HasIndex("CollectionId", "Position");
 
                     b.ToTable("collection_membership");
                 });
@@ -1333,6 +1353,11 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 
             modelBuilder.Entity("MediaFileClassifier.Domain.Collections.Collection", b =>
                 {
+                    b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
+                        .WithMany()
+                        .HasForeignKey("CoverItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MediaFileClassifier.Domain.Collections.Collection", null)
                         .WithMany()
                         .HasForeignKey("ParentId")

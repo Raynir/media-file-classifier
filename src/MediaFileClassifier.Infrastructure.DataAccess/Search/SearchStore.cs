@@ -111,7 +111,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
 
         var sql = new SearchSql();
         var where = OnlyDocuments(sql, sql.Where(filter), onlyDocumentIds);
-        var orderBy = sql.OrderBy(sort, reverse);
+        var orderBy = sql.OrderBy(sort, reverse, collection: filter.CollectionId);
         var text = $"""
             SELECT d."doc_id", d."item_id"
             FROM "search_document" d

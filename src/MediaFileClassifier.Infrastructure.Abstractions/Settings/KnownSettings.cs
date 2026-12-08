@@ -88,4 +88,11 @@ public static class KnownSettings
     /// </summary>
     public static readonly TextSetting LastFilters = new(
         "search.lastFilters", SettingScope.Library, SettingCategories.Library, "Setting_LastFilters", defaultValue: string.Empty);
+
+    /// <summary>
+    /// The collections expanded in the navigation panel's tree (E11-S04, D706), as IDs separated by commas. Mirrors
+    /// <c>LibrarySettings.CollectionsExpanded</c>. It isn't registered, so the settings window doesn't list it.
+    /// </summary>
+    public static readonly TextSetting CollectionsExpanded = new(
+        "collections.expanded", SettingScope.Library, SettingCategories.Library, "Setting_CollectionsExpanded", defaultValue: string.Empty);
 }

@@ -41,6 +41,7 @@ public sealed partial class SortBarViewModel : ViewModelBase
             new(SortMode.Date, localizer.Get("Sort_Date")),
             new(SortMode.Size, localizer.Get("Sort_Size")),
             new(SortMode.ImportDate, localizer.Get("Sort_ImportDate")),
+            new(SortMode.Manual, localizer.Get("Sort_Manual")),
         ];
         source.Changed += (_, _) => Dispatcher.UIThread.Post(Sync);
         Sync();
@@ -77,6 +78,12 @@ public sealed partial class SortBarViewModel : ViewModelBase
     public partial string DirectionText { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Gets the dropdown's tooltip: "Sort", or the reason the manual order is paused while searching.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SortTip { get; private set; } = string.Empty;
+
+    /// <summary>
     /// Gets the arrow on the direction button.
     /// </summary>
     [ObservableProperty]
@@ -86,7 +93,7 @@ public sealed partial class SortBarViewModel : ViewModelBase
     private void ToggleDirection()
     {
         var sort = source.Sort;
-        if (sort.Mode != SortMode.Relevance)
+        if (sort.Mode is not (SortMode.Relevance or SortMode.Manual))
         {
             source.SetSort(sort with { Descending = !sort.Descending });
         }
@@ -100,14 +107,14 @@ public sealed partial class SortBarViewModel : ViewModelBase
     public void SortBy(SortMode mode)
     {
         var sort = source.Sort;
-        source.SetSort(sort.Mode == mode && mode != SortMode.Relevance ? sort with { Descending = !sort.Descending } : SortChoice.Natural(mode));
+        source.SetSort(sort.Mode == mode && mode is not (SortMode.Relevance or SortMode.Manual) ? sort with { Descending = !sort.Descending } : SortChoice.Natural(mode));
     }
 
     partial void OnSelectedModeChanged(SortOptionViewModel? value)
     {
         if (!isSyncing && value is not null && value.Mode != source.Sort.Mode)
         {
-            source.SetSort(SortChoice.Natural(value.Mode));
+            source.SetSort(value.Mode == SortMode.Manual ? SortChoice.ManualOrder : SortChoice.Natural(value.Mode));
         }
     }
 
@@ -116,7 +123,13 @@ public sealed partial class SortBarViewModel : ViewModelBase
         isSyncing = true;
         try
         {
-            var offered = options.Where(option => source.IsSearchContext || option.Mode != SortMode.Relevance).ToList();
+            // Relevance only while searching; the manual order only in a collection, and not while searching (D701).
+            var offered = options.Where(option => option.Mode switch
+            {
+                SortMode.Relevance => source.IsSearchContext,
+                SortMode.Manual => source.IsCollectionOpen && !source.IsSearchContext,
+                _ => true,
+            }).ToList();
             if (!Modes.SequenceEqual(offered))
             {
                 Modes.Clear();
@@ -129,7 +142,8 @@ public sealed partial class SortBarViewModel : ViewModelBase
             var sort = source.Sort;
             SelectedMode = offered.FirstOrDefault(option => option.Mode == sort.Mode);
             IsDescending = sort.Descending;
-            IsDirectionVisible = sort.Mode != SortMode.Relevance;
+            IsDirectionVisible = sort.Mode is not (SortMode.Relevance or SortMode.Manual);
+            SortTip = localizer.Get(source.IsManualPaused ? "Sort_ManualPaused" : "Sort_Label");
             DirectionText = localizer.Get(sort.Descending ? "Sort_Descending" : "Sort_Ascending");
             DirectionGlyph = sort.Descending ? "↓" : "↑";
         }

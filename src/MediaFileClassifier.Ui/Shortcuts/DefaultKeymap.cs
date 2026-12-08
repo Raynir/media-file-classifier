@@ -1,5 +1,6 @@
 using Avalonia.Input;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Review;
@@ -51,6 +52,11 @@ public static class DefaultKeymap
         Bind(FavoriteCommands.Favorite, PhysicalKey.D, KeyModifiers.Control, ShortcutScopes.Browser),
         Bind(FavoriteCommands.Favorite, PhysicalKey.D, KeyModifiers.Control, ShortcutScopes.Viewer),
         Bind(RemoveItemsCommands.Remove, PhysicalKey.Delete, scope: ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveEarlier, PhysicalKey.ArrowLeft, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveEarlier, PhysicalKey.ArrowUp, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveLater, PhysicalKey.ArrowRight, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionItemCommands.MoveLater, PhysicalKey.ArrowDown, KeyModifiers.Alt, ShortcutScopes.Browser),
+        Bind(CollectionMembership.UndoCommandId, PhysicalKey.Z, KeyModifiers.Control, ShortcutScopes.Browser),
         Bind(FindSimilarCommands.FindSimilar, PhysicalKey.F, KeyModifiers.Control | KeyModifiers.Shift, ShortcutScopes.Browser),
 
         // Single review (E08-S02-T02, D049): physical keys, live only while Single review has the focus. Plain keys never
@@ -68,6 +74,10 @@ public static class DefaultKeymap
         Bind(SingleReviewCommands.Save, PhysicalKey.Enter, KeyModifiers.Control, ShortcutScopes.Review),
         Bind(SingleReviewCommands.ToggleZoom, PhysicalKey.Z, scope: ShortcutScopes.Review),
         Bind(SingleReviewCommands.Play, PhysicalKey.Space, scope: ShortcutScopes.Review),
+
+        // Collections in the navigation panel (E11-S02): F2 renames and Delete deletes the selected collection, ahead of the global F2.
+        Bind(CollectionCommands.Rename, PhysicalKey.F2, scope: ShortcutScopes.Navigation),
+        Bind(CollectionCommands.Delete, PhysicalKey.Delete, scope: ShortcutScopes.Navigation),
 
         // Metadata editor (E07-S02): F2 anywhere, E where an item has the focus; Ctrl+S and Esc while the editor has it.
         Bind(MetadataEditorCommands.Edit, PhysicalKey.F2),

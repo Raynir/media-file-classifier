@@ -1,3 +1,6 @@
+using MediaFileClassifier.Domain.Collections;
+using MediaFileClassifier.Domain.Identity;
+
 namespace MediaFileClassifier.Domain.Metadata;
 
 /// <summary>
@@ -14,8 +17,13 @@ public sealed record MetadataMergeRecord(
     IReadOnlyList<MergedFieldChange> Fields,
     bool FavoriteAdded)
 {
+    /// <summary>
+    /// Gets the collections the merge added the keeper to (E11-S02-T06); undo takes it out of them again.
+    /// </summary>
+    public IReadOnlyList<Id<Collection>> AddedCollections { get; init; } = [];
+
     /// <summary>Gets a value indicating whether the merge changed anything.</summary>
-    public bool IsEmpty => AddedTags.Count == 0 && Fields.Count == 0 && !FavoriteAdded;
+    public bool IsEmpty => AddedTags.Count == 0 && Fields.Count == 0 && !FavoriteAdded && AddedCollections.Count == 0;
 
     /// <summary>
     /// Builds the record from the keeper's user layer before the merge and the metadata after it.
@@ -61,8 +69,13 @@ public sealed record MergedFieldChange(DescriptiveField Field, FieldValue? Befor
 /// <param name="KeptFields">Fields left as they were because the user changed them after the merge.</param>
 public sealed record MetadataMergeRevertOutcome(IReadOnlyList<TagName> RemovedTags, IReadOnlyList<DescriptiveField> RevertedFields, IReadOnlyList<DescriptiveField> KeptFields)
 {
+    /// <summary>
+    /// Gets the collections the keeper was taken out of (E11-S02-T06).
+    /// </summary>
+    public IReadOnlyList<Id<Collection>> RemovedCollections { get; init; } = [];
+
     /// <summary>Gets a value indicating whether anything was reverted.</summary>
-    public bool Changed => RemovedTags.Count > 0 || RevertedFields.Count > 0;
+    public bool Changed => RemovedTags.Count > 0 || RevertedFields.Count > 0 || RemovedCollections.Count > 0;
 }
 
 /// <summary>

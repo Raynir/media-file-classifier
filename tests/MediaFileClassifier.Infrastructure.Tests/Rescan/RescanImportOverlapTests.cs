@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Discovery;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.ImportFolders;
@@ -36,7 +37,7 @@ public sealed class RescanImportOverlapTests : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await bed.DisposeAsync();
-        Directory.Delete(otherRoot, recursive: true);
+        TemporaryFolder.Delete(otherRoot);
     }
 
     [Fact]

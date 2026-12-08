@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using Microsoft.Extensions.DependencyInjection;
 using static MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails.ThumbnailTestSupport;
@@ -29,7 +30,7 @@ public sealed class ThumbnailCacheTests : IDisposable
         services.Dispose();
         if (Directory.Exists(root))
         {
-            Directory.Delete(root, recursive: true);
+            TemporaryFolder.Delete(root);
         }
     }
 

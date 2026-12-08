@@ -9,6 +9,7 @@ using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Media;
 using MediaFileClassifier.Infrastructure.Paths;
 using MediaFileClassifier.Infrastructure.Search;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Duplicates;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +29,7 @@ public sealed class DuplicateCompositionTests : IDisposable
     {
         if (Directory.Exists(dataDirectory))
         {
-            Directory.Delete(dataDirectory, recursive: true);
+            TemporaryFolder.Delete(dataDirectory);
         }
     }
 

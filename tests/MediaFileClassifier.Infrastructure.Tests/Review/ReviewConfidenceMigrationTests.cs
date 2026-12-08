@@ -4,7 +4,6 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -38,7 +37,7 @@ public sealed class ReviewConfidenceMigrationTests
             await db.GetService<IMigrator>().MigrateAsync(migrations[^2], cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await bed.OpenAgainAsync();
 
         var page = await bed.Library.ReviewQueue.GetPageAsync(ReviewQueueScope.Library, ReviewQueueOrder.LowestConfidenceFirst, null, 10, Token);

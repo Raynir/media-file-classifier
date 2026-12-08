@@ -1,6 +1,7 @@
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.AI.Embeddings;
 using MediaFileClassifier.Infrastructure.AI.Onnx;
+using MediaFileClassifier.Testing.Files;
 
 namespace MediaFileClassifier.Infrastructure.Tests.AI.Embeddings;
 
@@ -44,7 +45,7 @@ public sealed class Siglip2EmbeddingProviderTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            TemporaryFolder.Delete(directory);
         }
     }
 

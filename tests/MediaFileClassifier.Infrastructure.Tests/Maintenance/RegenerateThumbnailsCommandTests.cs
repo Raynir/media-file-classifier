@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Maintenance;
 using MediaFileClassifier.UseCases.Maintenance.RegenerateThumbnails;
@@ -37,7 +38,7 @@ public sealed class RegenerateThumbnailsCommandTests : IAsyncLifetime
     public async Task MissingOnly_ThumbnailsFolderDeleted_RestoresEveryThumbnail_WithoutChangingTheItems()
     {
         var before = await bed.ItemsAsync();
-        Directory.Delete(bed.Library.Layout.ThumbnailsDirectory, recursive: true);
+        TemporaryFolder.Delete(bed.Library.Layout.ThumbnailsDirectory);
 
         var result = await bed.Sender.Send(new RegenerateThumbnailsCommand(), Token);
         await bed.WaitUntilIdleAsync();
@@ -78,7 +79,7 @@ public sealed class RegenerateThumbnailsCommandTests : IAsyncLifetime
     [Fact]
     public async Task Regenerate_WhileAThumbnailJobIsUnfinished_IsBusy()
     {
-        Directory.Delete(bed.Library.Layout.ThumbnailsDirectory, recursive: true);
+        TemporaryFolder.Delete(bed.Library.Layout.ThumbnailsDirectory);
         var unfinished = new ProcessingJob
         {
             Id = Id<ProcessingJob>.New(),
@@ -135,7 +136,7 @@ public sealed class RegenerateThumbnailsCommandTests : IAsyncLifetime
         var target = items[0];
         target.ChangeStatus(MediaItemStatus.Missing, DateTimeOffset.UtcNow);
         await bed.Library.Items.UpdateAsync(target, Token);
-        Directory.Delete(bed.Library.Layout.ThumbnailsDirectory, recursive: true);
+        TemporaryFolder.Delete(bed.Library.Layout.ThumbnailsDirectory);
 
         var result = await bed.Sender.Send(new RegenerateThumbnailsCommand(), Token);
         await bed.WaitUntilIdleAsync();

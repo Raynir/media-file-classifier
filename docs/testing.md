@@ -128,6 +128,13 @@ A view model that calls `Dispatcher.UIThread.Post(...)` in its constructor is ha
 
 - Use `TemporaryFolder` (an `IDisposable`, deletes with retries for about a second because SQLite and the OS release files late) or `TemporaryLibrary`. Never write under the repository, and never hand-roll `Directory.Delete` loops.
 - Each test creates its own folder; tests never share one.
+- Tests never call `Directory.Delete`. To remove a folder or symbolic link as a step of a scenario, call `TemporaryFolder.Delete(path)` (retries, tolerates a folder that is already gone). Cleanup is `TemporaryFolder.Dispose` or `TemporaryLibrary.Dispose`, which retry and never throw on a file Windows releases late.
+
+## Test libraries (template copy) and SQLite pools
+
+- `LibraryTestBed.CreateAsync()` copies the files of one migrated, empty library (`LibraryTemplate`, built once per test process, lazily and thread-safe, from the real `LibraryStore`) into the test's own folder and opens it. This keeps the per-test floor near 50 ms instead of 250 ms (MFC-1124, D742). Each test still has its own library; nothing is shared, and the template is never opened by a test.
+- Tests of schema, migration and the store itself create from scratch (`TemporaryLibrary.Create` / `Reserve`, or `LibraryTestBed.CreateAsync(loggers)`, which creates with the logger factory so creation is logged).
+- No test touches process-wide state (D743). `SqliteConnection.ClearAllPools()` is not used: it clears every parallel test's pool. `TemporaryLibrary.OpenConnection()` uses `Pooling=False`, so it needs no clearing. After a test opens the database through its own `LibraryConnectionFactory` (e.g. to migrate it back a version), call `bed.ReleaseConnections()`, which clears only that file's pool.
 
 ## Real-app checks (UI smoke tool)
 

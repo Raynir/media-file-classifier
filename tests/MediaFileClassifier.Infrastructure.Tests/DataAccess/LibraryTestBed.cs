@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 using MediaFileClassifier.Testing.Libraries;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,19 @@ internal sealed class LibraryTestBed : IAsyncDisposable
     /// The clock's start, whole milliseconds, because times are stored as Unix milliseconds.
     /// </summary>
     public static readonly DateTimeOffset Start = new(2026, 10, 30, 12, 0, 0, TimeSpan.Zero);
+
+    // One migrated, empty library per test process; each bed copies its files (D742).
+    private static readonly LibraryTemplate Template = new(
+        "test",
+        async parent =>
+        {
+            var store = CreateStore(new TestClock(Start));
+            await using (await store.CreateAsync(parent, "test"))
+            {
+            }
+
+            new LibraryConnectionFactory(Path.Combine(parent, "test.mfc", TemporaryLibrary.DatabaseFileName)).Close();
+        });
 
     private LibraryTestBed(
         TemporaryLibrary temporary,
@@ -57,7 +71,18 @@ internal sealed class LibraryTestBed : IAsyncDisposable
         var temporary = TemporaryLibrary.Reserve();
         var clock = new TestClock(Start);
         var store = CreateStore(clock, loggers);
-        var library = await store.CreateAsync(temporary.ParentDirectory, "test", TestContext.Current.CancellationToken);
+        IOpenLibrary library;
+        if (loggers is null)
+        {
+            // Created at Start with the name "test", so the copy is what CreateAsync would have made. Logging tests create from scratch.
+            await Template.CopyToAsync(temporary.LibraryDirectory);
+            library = await store.OpenAsync(temporary.LibraryDirectory, TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            library = await store.CreateAsync(temporary.ParentDirectory, "test", TestContext.Current.CancellationToken);
+        }
+
         var folder = IndexedFolder.Create(library.Library.Id, @"D:\Photos", @"D:\Photos", Start);
         await library.Folders.AddAsync(folder, TestContext.Current.CancellationToken);
         var model = ModelRegistration.Create("local", "clip", "1", null, 4, Start);
@@ -107,10 +132,19 @@ internal sealed class LibraryTestBed : IAsyncDisposable
     public async Task OpenAgainAsync() =>
         Library = await Store.OpenAsync(Temporary.LibraryDirectory, TestContext.Current.CancellationToken);
 
+    /// <summary>
+    /// Clears the pooled connections of this library's database file only, after a test opened it through a
+    /// <see cref="LibraryConnectionFactory"/> of its own, so the next open starts from the file. Other tests' pools stay.
+    /// </summary>
+    public void ReleaseConnections() => new LibraryConnectionFactory(Temporary.DatabasePath).Close();
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await Library.DisposeAsync();
+
+        // A test may have opened the file through a factory of its own; its pooled connection would keep the file locked.
+        ReleaseConnections();
         Temporary.Dispose();
     }
 }

@@ -29,14 +29,21 @@ public sealed class TemporaryFolder : IDisposable
     /// <returns>The combined path.</returns>
     public string Combine(params string[] parts) => System.IO.Path.Combine([Path, .. parts]);
 
-    /// <inheritdoc />
-    public void Dispose()
+    /// <summary>
+    /// Deletes a file or folder tree, retrying for about a second because SQLite connections and the operating system
+    /// release files late. The only place in test code that deletes folders (D751): a test that needs a folder gone as part
+    /// of its scenario, such as a removed folder or a symbolic link, calls this. A folder that is already gone is fine.
+    /// </summary>
+    /// <param name="path">Folder or symbolic link to delete.</param>
+    /// <param name="recursive"><c>true</c> to delete the folder's contents too; a symbolic link is removed without its target.</param>
+    /// <exception cref="IOException">The folder is still locked after the last attempt.</exception>
+    public static void Delete(string path, bool recursive = true)
     {
-        for (var attempt = 1; attempt <= DeleteAttempts; attempt++)
+        for (var attempt = 1; ; attempt++)
         {
             try
             {
-                Directory.Delete(Path, recursive: true);
+                Directory.Delete(path, recursive);
                 return;
             }
             catch (DirectoryNotFoundException)
@@ -47,11 +54,24 @@ public sealed class TemporaryFolder : IDisposable
             {
                 if (attempt == DeleteAttempts)
                 {
-                    return; // The OS cleans the temp folder eventually.
+                    throw;
                 }
 
                 Thread.Sleep(50);
             }
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        try
+        {
+            Delete(Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The OS cleans the temp folder eventually.
         }
     }
 }

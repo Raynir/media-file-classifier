@@ -46,7 +46,7 @@ public sealed class LibraryOpenFlowTests
         Assert.Equal([LibraryOpenStage.Migrating], stages);
         Assert.True(File.Exists(failure.BackupPath));
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await bed.Store.RestoreBackupAsync(directory, failure.BackupPath!, Token);
 
         Assert.Equal(File.ReadAllBytes(failure.BackupPath!), File.ReadAllBytes(bed.Temporary.DatabasePath));
@@ -54,7 +54,7 @@ public sealed class LibraryOpenFlowTests
 
         // The lock is free again: the same failure, not "in use". A later time gives the new backup another name.
         bed.Clock.Tick();
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         var again = await Assert.ThrowsAsync<LibraryOpenException>(() => bed.Store.OpenAsync(directory, Token));
         Assert.Equal(LibraryOpenError.MigrationFailed, again.Error);
     }

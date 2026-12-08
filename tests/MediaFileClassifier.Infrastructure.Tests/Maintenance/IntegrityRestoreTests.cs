@@ -202,7 +202,7 @@ public sealed class IntegrityRestoreTests : IAsyncLifetime
     private async Task CorruptAsync()
     {
         await session.SetCurrentAsync(null);
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         var databasePath = Path.Combine(directory, LibraryLayout.DatabaseFileName);
         await CheckpointAsync(databasePath);
         Assert.False(File.Exists(databasePath + "-wal") && new FileInfo(databasePath + "-wal").Length > 0, "The WAL wasn't checkpointed.");

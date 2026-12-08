@@ -142,6 +142,9 @@ internal sealed class LibraryTestBed : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Library.DisposeAsync();
+
+        // A test may have opened the file through a factory of its own; its pooled connection would keep the file locked.
+        ReleaseConnections();
         Temporary.Dispose();
     }
 }

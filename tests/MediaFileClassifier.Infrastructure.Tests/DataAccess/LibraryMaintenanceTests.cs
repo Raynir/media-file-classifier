@@ -121,7 +121,7 @@ public sealed class LibraryMaintenanceTests : IAsyncLifetime
 
         var truncated = await LibraryMaintenance.TruncateWalAsync(
             checker,
-            attempts: 50,
+            attempts: 200,
             async (_, token) =>
             {
                 waits++;
@@ -135,6 +135,9 @@ public sealed class LibraryMaintenanceTests : IAsyncLifetime
                 {
                     // Already ended: a later wait is for the checkpointer's own lock.
                 }
+
+                // Give that lock time to go: retrying at once could use up the attempts in microseconds (MFC-1114).
+                await Task.Delay(10, token);
             },
             Token);
 

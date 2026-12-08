@@ -45,6 +45,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     private int ownCount;
     private int subCount;
     private bool applying;
+    private int saving;
     private int version;
 
     /// <summary>
@@ -233,9 +234,14 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
             ownCount = summary.ItemCount;
             subCount = node.SubCollectionItemCount;
             IsParent = node.Children.Count > 0;
-            applying = true;
-            IncludeSubCollections = summary.IncludeSubCollections;
-            applying = false;
+            if (saving == 0)
+            {
+                // While a toggle is being saved, this read may predate it and would put the check box back (MFC-1118).
+                applying = true;
+                IncludeSubCollections = summary.IncludeSubCollections;
+                applying = false;
+            }
+
             IsVisible = true;
             UpdateChip();
             UpdateSubtitle();
@@ -259,6 +265,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
             return;
         }
 
+        saving++;
         try
         {
             await manager.SetIncludeSubCollectionsAsync(id, include);
@@ -266,6 +273,10 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
         {
             logger.LogWarning(ex, "Couldn't save Include sub-collections");
+        }
+        finally
+        {
+            saving--;
         }
     }
 

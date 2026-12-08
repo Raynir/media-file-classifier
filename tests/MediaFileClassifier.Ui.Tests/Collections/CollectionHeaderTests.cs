@@ -200,6 +200,41 @@ public sealed class CollectionHeaderTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Parent_CountsTheMissingItemsOfItsSubCollections_OnlyWhileTheyAreIncluded()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateParentAsync(ids);
+        var item = (await Library.Items.GetByIdsAsync([ids[2]], Token)).Single();
+        item.ChangeStatus(MediaItemStatus.Missing, DateTimeOffset.UtcNow);
+        await Library.Items.UpdateAsync(item, Token);
+
+        await Header.RefreshAsync();
+        Header.SetShownCount(3);
+        Assert.Equal("3 items (2 + 1 in sub-collections) · 1 missing", Header.Subtitle);
+
+        await Header.ApplyIncludeSubCollectionsAsync(false);
+        await Header.RefreshAsync();
+        Header.SetShownCount(2);
+        Assert.Equal("2 items", Header.Subtitle);
+    }
+
+    [Fact]
+    public async Task ARefreshWhileTheCheckBoxIsSaving_DoesNotPutItBack()
+    {
+        await OpenPanelAsync();
+        var ids = await ItemIdsAsync();
+        await CreateParentAsync(ids);
+        await Header.RefreshAsync();
+
+        // The setter starts saving at once; the refresh may read the collection before or after the save.
+        Header.IncludeSubCollections = false;
+        await Header.RefreshAsync();
+
+        Assert.False(Header.IncludeSubCollections);
+    }
+
+    [Fact]
     public async Task TickingTheCheckBox_SavesTheSettingWithTheCollection()
     {
         await OpenPanelAsync();

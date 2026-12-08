@@ -138,7 +138,10 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
             return new FolderChange(FolderChangeKind.Renamed, path, item.Path.Value, new MediaFileStat(path, file.Length, file.LastWriteTimeUtc));
         })];
         var stopwatch = Stopwatch.StartNew();
-        await ApplyAsync(changes);
+
+        // All 5000 renames are one Apply work item, so the pending count stays at 1 until it ends. It never stalls, but in
+        // a full run it took 58 s of the bed's 60 s "count unchanged" limit (MFC-1111): this test gets 5 minutes.
+        await ApplyAsync(changes, TimeSpan.FromMinutes(5));
         stopwatch.Stop();
         TestContext.Current.TestOutputHelper?.WriteLine($"Relinked {Count} items in {stopwatch.ElapsedMilliseconds} ms");
 
@@ -569,7 +572,9 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
     }
 
     // Deletions are held; the other changes are queued once the gathering is quiet.
-    private async Task ApplyAsync(params FolderChange[] changes)
+    private Task ApplyAsync(params FolderChange[] changes) => ApplyAsync(changes, null);
+
+    private async Task ApplyAsync(FolderChange[] changes, TimeSpan? stallTimeout)
     {
         await bed.Get<ChangeProcessor>().SubmitAsync(bed.Folder.Id, changes, Token);
         if (changes.Any(change => change.Kind != FolderChangeKind.Deleted))
@@ -577,7 +582,7 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
             await AdvanceUntilQueuedAsync(ChangeProcessor.GatherQuiet);
         }
 
-        await bed.WaitUntilIdleAsync();
+        await bed.WaitUntilIdleAsync(stallTimeout);
     }
 
     // Lets time pass and waits for the job it queues. The earlier jobs have finished, so it's a new one.

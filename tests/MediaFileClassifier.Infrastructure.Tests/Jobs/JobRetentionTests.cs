@@ -57,21 +57,31 @@ public sealed class JobRetentionTests : IAsyncLifetime
         var newest = await AddFinishedJobAsync(LibraryTestBed.Start.AddMinutes(5));
         var waiting = new ProcessingJob { Id = Id<ProcessingJob>.New(), Type = "t", Description = "t", CreatedAt = LibraryTestBed.Start };
         await bed.Library.Jobs.AddJobAsync(waiting, [WorkItem.Create(waiting.Id, null, "other", ResourcePool.Cpu, 0, null, LibraryTestBed.Start)], Token);
+
+        // Opened paused (Ask mode with pending work), so the waiting job's work item can't run (MFC-1133). Run, it
+        // fails for want of a handler, becomes the newest finished job, and the KeepOne prune after it deletes
+        // `newest`: the test is about the prune on open only.
+        var processing = new ProcessingSettings(1);
+        var settings = new InMemorySettingsStore();
+        settings.SetValue(processing.ResumeOnOpen, ResumeMode.Ask);
         using var system = new JobSystem(
             [new TestStageHandler("stage", ResourcePool.Cpu)],
-            () => new InMemorySettingsStore(),
-            new ProcessingSettings(1),
+            () => settings,
+            processing,
             new JobProgressTracker(clock),
             clock,
             NullLogger<JobSystem>.Instance,
             retention: KeepOne);
 
-        await system.StartAsync(bed.Library, Token);
+        var scheduler = await system.StartAsync(bed.Library, Token);
+        Assert.True(scheduler.IsPaused);
         await system.StopAsync();
 
         Assert.Null(await bed.Library.Jobs.GetJobAsync(old, Token));
         Assert.NotNull(await bed.Library.Jobs.GetJobAsync(newest, Token));
-        Assert.NotNull(await bed.Library.Jobs.GetJobAsync(waiting.Id, Token));
+        var stillWaiting = await bed.Library.Jobs.GetJobAsync(waiting.Id, Token);
+        Assert.NotNull(stillWaiting);
+        Assert.False(ProcessingJobStateTransitions.IsFinished(stillWaiting.State));
     }
 
     [Fact]

@@ -173,13 +173,15 @@ public sealed partial class ReviewActionFlowTests
         await bed.Sender.Send(new ReviewItemsCommand([bed.Item.Id], ReviewAction.Reject), Token);
         await bed.Sender.Send(new UndoReviewActionCommand(), Token);
 
+        // As a set: the three events can be written in one millisecond, and their IDs then sort at random (D750).
         var events = await bed.Open.Activity.GetPageAsync(new ActivityFilter([ActivityEventType.Review]), 0, 10, Token);
+        HashSet<(string, long, bool)> expected = [(ActivityCounts.Accepted, 2L, false), (ActivityCounts.Rejected, 1L, true), (ActivityCounts.Restored, 1L, true)];
         Assert.Equal(
-            [(ActivityCounts.Accepted, 2L, false), (ActivityCounts.Rejected, 1L, true), (ActivityCounts.Restored, 1L, true)],
-            events.OrderBy(activity => activity.Id.Value).Select(activity => (
+            expected,
+            events.Select(activity => (
                 activity.Counts.Single().Key,
                 activity.Counts.Single().Value,
-                activity.ItemId == bed.Item.Id)));
+                activity.ItemId == bed.Item.Id)).ToHashSet());
     }
 
     [Fact]

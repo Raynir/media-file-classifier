@@ -329,6 +329,32 @@ public sealed class CollectionTreeNavigationTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task RailMark_IsForParentsOnly_AndFollowsTheirSubCollections()
+    {
+        await StartAsync();
+        var trips = await AddAsync("Trips");
+        var wedding = await AddAsync("Wedding");
+        await Panel.RefreshAsync();
+
+        Assert.False(Panel.FindCollection(trips)!.IsParent);
+        Assert.False(Panel.FindCollection(wedding)!.IsParent);
+
+        var italy = await AddAsync("Italy", trips);
+        await Panel.RefreshAsync();
+
+        Assert.True(Panel.FindCollection(trips)!.IsParent);
+        Assert.False(Panel.FindCollection(wedding)!.IsParent);
+        Assert.False(Panel.FindCollection(italy)!.IsParent);
+        Assert.NotNull(Panel.FindCollection(trips)!.ToolTipText);
+        Assert.Null(Panel.FindCollection(wedding)!.ToolTipText);
+
+        await Sender.Send(new UseCases.Collections.DeleteParentCollection.DeleteParentCollectionCommand(italy, SubCollectionsOnDelete.Delete), Token);
+        await Panel.RefreshAsync();
+
+        Assert.False(Panel.FindCollection(trips)!.IsParent);
+    }
+
+    [Fact]
     public async Task Entry_HasTheTreeActionsInTheContextMenu()
     {
         await StartAsync();

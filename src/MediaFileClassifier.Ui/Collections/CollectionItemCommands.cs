@@ -65,11 +65,18 @@ public sealed partial class CollectionItemCommands(
             AppliesTo = () => selection.Count > 0 && session.Current is not null,
             SubmenuLoader = LoadSubmenuAsync,
         });
-        registry.Add(new AppCommand(RemoveFrom, CommandGroups.Item, 410, "Command_RemoveFromCollection", membership.RemoveSelectedFromOpenAsync)
+        var remove = registry.Add(new AppCommand(RemoveFrom, CommandGroups.Item, 410, "Command_RemoveFromCollection", membership.RemoveSelectedFromOpenAsync)
         {
             AppliesTo = () => selection.Count > 0 && membership.OpenCollection() is not null,
-            DynamicLabel = () => membership.OpenCollection() is { } open ? localizer.Format("Collections_RemoveFrom", open.Name.Replace("_", "__", StringComparison.Ordinal)) : null,
+            DynamicLabel = membership.RemoveLabel,
         });
+
+        // The label names the sub-collection that holds the selected items (D708), which takes a lookup per selection.
+        selection.Changed += async (_, _) =>
+        {
+            await membership.WatchRemoveTargetAsync();
+            Avalonia.Threading.Dispatcher.UIThread.Post(remove.Refresh);
+        };
         registry.Add(new AppCommand(CollectionMembership.UndoCommandId, CommandGroups.ShortcutOnly, 23, "Collections_Undo", membership.UndoLastAsync)
         {
             InContextMenu = false,

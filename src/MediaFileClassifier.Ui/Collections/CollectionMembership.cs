@@ -9,6 +9,7 @@ using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Collections.AddToCollection;
 using MediaFileClassifier.UseCases.Collections.GetCollections;
+using MediaFileClassifier.UseCases.Collections.GetCollectionTree;
 using MediaFileClassifier.UseCases.Collections.GetItemCollections;
 using MediaFileClassifier.UseCases.Collections.RemoveFromCollection;
 using MediaFileClassifier.UseCases.Collections.ReorderCollectionItems;
@@ -54,6 +55,8 @@ public sealed class CollectionMembership(
     private const string ToastKey = "collections.membership";
 
     private Func<Task>? undo;
+    private (Id<Collection> Open, IReadOnlyList<(Id<Collection> Id, string Name)> Holders)? removeTargets;
+    private int removeVersion;
 
     /// <summary>
     /// Gets a value indicating whether a change can be undone.
@@ -136,8 +139,9 @@ public sealed class CollectionMembership(
     }
 
     /// <summary>
-    /// Removes the selected items from the open collection. A parent that shows its sub-collections' items holds none of
-    /// them itself, so when nothing was removed a toast says to open the sub-collection instead of doing nothing silently.
+    /// Removes the selected items from the open collection. A parent that shows its sub-collections' items holds only some
+    /// of them itself, so the items go from each collection of the open view that holds them, the sub-collections included
+    /// (D708); the menu names it ("Remove from Italy").
     /// </summary>
     /// <returns>A task that completes when they are removed.</returns>
     public async Task RemoveSelectedFromOpenAsync()
@@ -148,11 +152,146 @@ public sealed class CollectionMembership(
         }
 
         var ids = await SelectedIdsAsync();
-        var removed = await RemoveAsync(open.Id, open.Name, ids);
-        if (removed == 0 && ids.Count > 0 && navigation().SelectedEntry is { Scope: CollectionScope { IncludeSubCollections: true } })
+        var holders = await HoldersInOpenViewAsync(open, ids, CancellationToken.None);
+        if (holders.Count <= 1)
         {
-            Announce(localizer.Format("CollectionsToast_RemoveInSub", open.Name), undoAction: null, NotificationSeverity.Info);
+            // The usual case: one collection, the open one or the one sub-collection that holds the items.
+            var target = holders.Count == 1 ? holders[0] : (open.Id, open.Name);
+            await RemoveAsync(target.Id, target.Name, ids);
+            return;
         }
+
+        List<(Id<Collection> Id, IReadOnlyList<Id<MediaItem>> Items)> removed = [];
+        foreach (var holder in holders)
+        {
+            removed.Add((holder.Id, await sender.Send(new RemoveFromCollectionCommand(holder.Id, ids))));
+        }
+
+        var distinct = removed.SelectMany(change => change.Items).Distinct().Count();
+        if (distinct > 0)
+        {
+            Tell(
+                localizer.Format("CollectionsToast_RemovedFromMany", Format.Number(distinct), Format.Number(removed.Count(change => change.Items.Count > 0))),
+                async () =>
+                {
+                    foreach (var (id, items) in removed.Where(change => change.Items.Count > 0))
+                    {
+                        await sender.Send(new AddToCollectionCommand(id, items));
+                    }
+                });
+        }
+    }
+
+    /// <summary>
+    /// Gets the text of the Remove from collection command, which names where the selected items would be removed from. A
+    /// parent that shows its sub-collections' items names the sub-collection when that is the only one holding them. It
+    /// reads what <see cref="WatchRemoveTargetAsync"/> found for the selection, so it is quick.
+    /// </summary>
+    /// <returns>The text, or <see langword="null"/> when no collection is open.</returns>
+    public string? RemoveLabel()
+    {
+        if (OpenCollection() is not { } open)
+        {
+            return null;
+        }
+
+        static string Escape(string name) => name.Replace("_", "__", StringComparison.Ordinal);
+        // The lookup is only valid while the sub-collections show, so switching Include off falls back to the open collection.
+        if (removeTargets is not { } found || found.Open != open.Id || found.Holders.Count == 0
+            || navigation().SelectedEntry is not { Scope: CollectionScope { IncludeSubCollections: true } })
+        {
+            return localizer.Format("Collections_RemoveFrom", Escape(open.Name));
+        }
+
+        if (found.Holders.Count == 1)
+        {
+            return localizer.Format("Collections_RemoveFrom", Escape(found.Holders[0].Name));
+        }
+
+        return found.Holders.Any(holder => holder.Id == open.Id)
+            ? localizer.Format("Collections_RemoveFromAndSubs", Escape(open.Name))
+            : localizer["Collections_RemoveFromSubs"];
+    }
+
+    /// <summary>
+    /// Finds where the selected items would be removed from, for <see cref="RemoveLabel"/>. Only a parent that shows its
+    /// sub-collections' items needs the lookup; for any other view the label doesn't change.
+    /// </summary>
+    /// <returns>A task that completes when the lookup is stored.</returns>
+    public async Task WatchRemoveTargetAsync()
+    {
+        var current = ++removeVersion;
+        if (OpenCollection() is not { } open
+            || navigation().SelectedEntry is not { Scope: CollectionScope { IncludeSubCollections: true } })
+        {
+            removeTargets = null;
+            return;
+        }
+
+        try
+        {
+            var ids = await SelectedIdsAsync();
+            var holders = await HoldersInOpenViewAsync(open, ids, CancellationToken.None);
+            if (current == removeVersion)
+            {
+                removeTargets = (open.Id, holders);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // E.g. the library closed meanwhile; the label then names the open collection. It runs from an event handler.
+            logger?.LogWarning(ex, "Couldn't look up where the selected items would be removed from");
+            removeTargets = null;
+        }
+    }
+
+    // The collections of the open view that hold at least one of the items: the open one, and with its sub-collections
+    // shown, those below it, in name order.
+    private async Task<IReadOnlyList<(Id<Collection> Id, string Name)>> HoldersInOpenViewAsync((Id<Collection> Id, string Name) open, IReadOnlyList<Id<MediaItem>> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        if (navigation().SelectedEntry is not { Scope: CollectionScope { IncludeSubCollections: true } })
+        {
+            return [open];
+        }
+
+        var inView = Subtree(await sender.Send(new GetCollectionTreeQuery(), cancellationToken), open.Id);
+        var held = await sender.Send(new GetItemCollectionsQuery(ids), cancellationToken);
+        return [.. held.Where(item => inView.Contains(item.Collection.Id)).Select(item => (item.Collection.Id, item.Collection.Name))];
+    }
+
+    private static HashSet<Id<Collection>> Subtree(IEnumerable<CollectionTreeNode> nodes, Id<Collection> id)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Collection.Id == id)
+            {
+                Stack<CollectionTreeNode> pending = new([node]);
+                HashSet<Id<Collection>> ids = [];
+                while (pending.TryPop(out var current))
+                {
+                    ids.Add(current.Collection.Id);
+                    foreach (var child in current.Children)
+                    {
+                        pending.Push(child);
+                    }
+                }
+
+                return ids;
+            }
+
+            var found = Subtree(node.Children, id);
+            if (found.Count > 0)
+            {
+                return found;
+            }
+        }
+
+        return [];
     }
 
     /// <summary>

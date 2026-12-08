@@ -12,7 +12,7 @@ using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
-using MediaFileClassifier.UseCases.Collections.GetCollections;
+using MediaFileClassifier.UseCases.Collections.GetCollectionTree;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
@@ -42,6 +42,9 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     private Id<Collection>? collectionId;
     private int shownCount;
     private int missing;
+    private int ownCount;
+    private int subCount;
+    private bool applying;
     private int version;
 
     /// <summary>
@@ -109,6 +112,20 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial string Subtitle { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether the open collection has sub-collections, so the Include sub-collections check box
+    /// shows (E11-S04, D708).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsParent { get; private set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the open collection shows its sub-collections' items too. Setting it from
+    /// the check box saves it with the collection.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IncludeSubCollections { get; set; } = true;
 
     /// <summary>
     /// Gets a value indicating whether the open collection has no items at all, whatever the search and filters.
@@ -186,14 +203,15 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
 
         try
         {
-            var summaries = await sender.Send(new GetCollectionsQuery());
-            var summary = summaries.FirstOrDefault(candidate => candidate.Id == scope.CollectionId);
+            var roots = await sender.Send(new GetCollectionTreeQuery());
+            var node = Find(roots, scope.CollectionId);
+            var summary = node?.Collection;
             if (current != version)
             {
                 return;
             }
 
-            if (summary is null)
+            if (node is null || summary is null)
             {
                 Clear();
                 navigation().SelectEntry(LibraryNavigation.SectionKey, LibraryNavigation.AllMediaKey);
@@ -201,7 +219,7 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
                 return;
             }
 
-            var lost = await sender.Send(new CountLibraryItemsQuery(new MediaItemFilter { CollectionId = scope.CollectionId, Status = MediaItemStatus.Missing }));
+            var lost = await sender.Send(new CountLibraryItemsQuery(new MediaItemFilter { CollectionId = scope.CollectionId, IncludeSubCollections = scope.IncludeSubCollections, Status = MediaItemStatus.Missing }));
             if (current != version)
             {
                 return;
@@ -212,6 +230,12 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
             missing = lost;
             Name = summary.Name;
             IsEmptyCollection = summary.ItemCount == 0;
+            ownCount = summary.ItemCount;
+            subCount = node.SubCollectionItemCount;
+            IsParent = node.Children.Count > 0;
+            applying = true;
+            IncludeSubCollections = summary.IncludeSubCollections;
+            applying = false;
             IsVisible = true;
             UpdateChip();
             UpdateSubtitle();
@@ -221,6 +245,38 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
             // E.g. the library closed meanwhile; the next change shows the right thing.
             logger.LogWarning(ex, "Couldn't show the collection header");
         }
+    }
+
+    /// <summary>
+    /// Saves the Include sub-collections setting of the open collection, which gives the open view its new scope.
+    /// </summary>
+    /// <param name="include">Whether the collection shows its sub-collections' items too.</param>
+    /// <returns>A task that completes when it is saved.</returns>
+    public async Task ApplyIncludeSubCollectionsAsync(bool include)
+    {
+        if (collectionId is not { } id)
+        {
+            return;
+        }
+
+        try
+        {
+            await manager.SetIncludeSubCollectionsAsync(id, include);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            logger.LogWarning(ex, "Couldn't save Include sub-collections");
+        }
+    }
+
+    partial void OnIncludeSubCollectionsChanged(bool value)
+    {
+        if (!applying)
+        {
+            _ = ApplyIncludeSubCollectionsAsync(value);
+        }
+
+        UpdateSubtitle();
     }
 
     [RelayCommand]
@@ -293,6 +349,9 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         collectionId = null;
         WatchCover();
         missing = 0;
+        ownCount = 0;
+        subCount = 0;
+        IsParent = false;
         IsVisible = false;
         IsEmptyCollection = false;
         Name = string.Empty;
@@ -311,10 +370,33 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
 
     private void UpdateSubtitle()
     {
+        // The split shows only while the grid holds exactly what the collection and its sub-collections hold, so a search or a
+        // filter, which narrows the grid, never makes the numbers contradict each other (D708).
+        var split = IsParent && IncludeSubCollections && subCount > 0 && shownCount > 1 && shownCount == ownCount + subCount;
         var items = shownCount == 1
             ? localizer["CollectionHeader_OneItem"]
-            : localizer.Format("CollectionHeader_Items", Format.Number(shownCount));
+            : split
+                ? localizer.Format("CollectionHeader_ItemsWithSubs", Format.Number(shownCount), Format.Number(ownCount), Format.Number(subCount))
+                : localizer.Format("CollectionHeader_Items", Format.Number(shownCount));
         Subtitle = missing > 0 ? items + " " + localizer.Format("CollectionHeader_Missing", Format.Number(missing)) : items;
+    }
+
+    private static CollectionTreeNode? Find(IEnumerable<CollectionTreeNode> nodes, Id<Collection> id)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Collection.Id == id)
+            {
+                return node;
+            }
+
+            if (Find(node.Children, id) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static void Post(Action action)

@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Infrastructure.Tests.Rescan;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Exclusions;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
@@ -73,7 +74,7 @@ public sealed class ExcludedItemsRescanTests : IAsyncLifetime
         }
         finally
         {
-            Directory.Delete(otherRoot, recursive: true);
+            TemporaryFolder.Delete(otherRoot);
         }
     }
 

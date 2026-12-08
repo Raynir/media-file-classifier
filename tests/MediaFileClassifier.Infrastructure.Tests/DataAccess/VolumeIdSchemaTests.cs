@@ -1,6 +1,5 @@
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -28,7 +27,7 @@ public sealed class VolumeIdSchemaTests
             await db.GetService<IMigrator>().MigrateAsync(migrations[migrations.FindIndex(name => name.EndsWith("_VolumeIds", StringComparison.Ordinal)) - 1], cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await bed.OpenAgainAsync();
 
         Assert.Equal(Library.CurrentSchemaVersion, bed.Library.Library.SchemaVersion);

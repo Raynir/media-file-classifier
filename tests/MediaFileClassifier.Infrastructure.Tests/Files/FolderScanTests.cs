@@ -163,7 +163,7 @@ public sealed class FolderScanTests : IDisposable
         // A recursive delete of the root fails on a link to the root, so links go first, on their own.
         foreach (var link in links)
         {
-            Directory.Delete(link);
+            TemporaryFolder.Delete(link, recursive: false);
         }
 
         temp.Dispose();

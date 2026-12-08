@@ -126,7 +126,7 @@ public sealed class SearchRebuildTests : IAsyncLifetime
             await db.GetService<IMigrator>().MigrateAsync(beforeSearch, cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.Library.ReleaseConnections();
         await bed.Library.OpenAgainAsync();
         await bed.Session.SetCurrentAsync(bed.Library.Library);
         await bed.Index.Ready;

@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.AI.Native;
+using MediaFileClassifier.Testing.Files;
 
 namespace MediaFileClassifier.Infrastructure.Tests.AI.Native;
 
@@ -45,7 +46,7 @@ public sealed class NativeLibraryProviderTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            TemporaryFolder.Delete(directory);
         }
     }
 

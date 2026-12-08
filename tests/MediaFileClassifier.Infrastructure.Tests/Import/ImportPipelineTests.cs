@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.RetryFailedItems;
@@ -254,7 +255,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
     [Fact]
     public async Task Import_MissingFolder_MarksTheFolderOfflineAndQueuesNothing()
     {
-        Directory.Delete(bed.Root, recursive: true);
+        TemporaryFolder.Delete(bed.Root);
 
         var started = await bed.Sender.Send(new UseCases.Import.ImportFolders.ImportFoldersCommand([bed.Folder.Id]), Token);
 

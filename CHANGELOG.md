@@ -4,6 +4,14 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- Test libraries are copied from one migrated template per test process instead of being created and migrated each time, so a `LibraryTestBed` test starts in about 50 ms instead of 250 ms (MFC-1124). Tests no longer clear all SQLite pools or call `Directory.Delete`; `TemporaryLibrary` deletes with retries.
+
+### Fixed
+
+- Flaky `FolderRelinkRaceTests` cleanup: deleting a test library no longer fails when Windows releases `library.db` late (MFC-1112).
+
 ## 1.4.0 — 2026-12-08
 
 ### Added

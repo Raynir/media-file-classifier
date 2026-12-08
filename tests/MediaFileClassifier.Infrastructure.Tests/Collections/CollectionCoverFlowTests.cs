@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Search;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Collections;
 using MediaFileClassifier.UseCases.Collections.CreateCollection;
@@ -56,7 +57,7 @@ public sealed class CollectionCoverFlowTests : IAsyncLifetime
     {
         await services.DisposeAsync();
         await bed.DisposeAsync();
-        Directory.Delete(folder, recursive: true);
+        TemporaryFolder.Delete(folder);
     }
 
     [Fact]

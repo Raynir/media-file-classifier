@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Import;
@@ -250,7 +251,7 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         bed.Copy(SampleMedia.JpegWithExif, "kept.jpg");
         await ImportAsync();
 
-        Directory.Delete(Path.Combine(bed.Root, "trip"), recursive: true);
+        TemporaryFolder.Delete(Path.Combine(bed.Root, "trip"));
         await DeleteAsync("trip");
 
         var items = await bed.ItemsAsync();

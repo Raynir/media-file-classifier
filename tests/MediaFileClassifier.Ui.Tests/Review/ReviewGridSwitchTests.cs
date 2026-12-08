@@ -153,15 +153,22 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
             // Single review takes back what the grid did: the stack holds the grid's entry for it.
             Grid.Open(Grid.Tiles[0]);
             await WaitUntilAsync(() => Review.Item?.Id == items[1].Id);
+
+            // Each step skips itself while Single review is still busy (a key held down must not act on the item being
+            // left), so wait until it can run instead of assuming it can (MFC-1113).
+            await WaitUntilAsync(() => Review.AcceptCommand.CanExecute(null));
             await Review.AcceptCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => Review.UndoCommand.CanExecute(null));
             await Review.UndoCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => Review.UndoText is null && !Review.IsBusy);
             await Review.LeaveAsync();
             await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[1].Id);
 
             // The grid's undo then takes back the grid's own accept, which Single's undo left on the stack.
             Assert.Equal("Accepted 1", Grid.UndoText);
+            await WaitUntilAsync(() => Grid.UndoCommand.CanExecute(null));
             await Grid.UndoCommand.ExecuteAsync(null);
-            Assert.Equal(items.Select(item => item.Id), Grid.Tiles.Select(tile => tile.Id));
+            await WaitUntilAsync(() => Grid.Tiles.Select(tile => tile.Id).SequenceEqual(items.Select(item => item.Id)));
             Assert.Null(Grid.UndoText);
         });
     }

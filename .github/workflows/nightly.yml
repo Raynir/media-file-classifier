@@ -1,0 +1,62 @@
+# Nightly test run on develop (MFC-1125, D748): the Large tests, then the default suite three times in a row while a CPU
+# burner keeps the runner at about 50 % load, to find flaky tests before they reach a pull request. No retries (D745), and
+# it opens nothing by itself: a red run is read by a person, who files a flaky-test bug. Weekdays only, to save minutes.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '0 2 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  large-and-stress:
+    name: Large tests and stress run (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - run: dotnet restore
+
+      - run: dotnet build --configuration Release --no-restore
+
+      # Only the tests of the Size=Large trait (D739). A project without one exits with 8 ("zero tests"), which is fine.
+      - name: Large tests
+        env:
+          MFC_LARGE_TESTS: '1'
+        run: dotnet test --configuration Release --no-build --report-xunit-trx --results-directory TestResults/large --show-slowest-tests 20 --ignore-exit-code 8 --filter-trait "Size=Large"
+
+      # The default suite (Large tests left out) three times in a row under a CPU burner (tools/CpuBurner.ps1). The runs go
+      # one after the other: the burner is the load.
+      - name: Default suite 3 times under load
+        shell: pwsh
+        run: tools/Test-Stress.ps1 -Runs 3 -Parallel 1 -Load 50 -Configuration Release -NoBuild -OutputDirectory TestResults/stress
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: nightly-results
+          path: TestResults/
+          retention-days: 7

@@ -14,6 +14,7 @@ using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Collections.AddToCollection;
 using MediaFileClassifier.UseCases.Collections.CreateCollection;
 using MediaFileClassifier.UseCases.Collections.GetItemCollections;
+using MediaFileClassifier.UseCases.Collections.RemoveFromCollection;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediatR;
@@ -446,6 +447,62 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task RemoveFromLabel_FollowsTheIncludeSetting_WithoutANewSelection()
+    {
+        var membership = await StartAsync();
+        var trips = await CreateAsync("Trips");
+        var italy = (await Sender.Send(new CreateCollectionCommand("Italy", null, trips), Token)).CollectionId!.Value;
+        var (registry, selection) = Commands(membership);
+        var menu = new BrowserContextMenu(registry, Localizer);
+        await Sender.Send(new AddToCollectionCommand(italy, ids), Token);
+        await panel!.RefreshAsync();
+        panel.Select(panel.FindCollection(trips)!);
+        await SelectAllAsync(selection);
+        await membership.WatchRemoveTargetAsync();
+        Assert.Contains("Remove from Italy", menu.Build().Select(entry => entry.PlainLabel));
+
+        await app.Services.GetRequiredService<CollectionManager>().SetIncludeSubCollectionsAsync(trips, include: false);
+
+        Assert.Contains("Remove from Trips", menu.Build().Select(entry => entry.PlainLabel));
+    }
+
+    [Fact]
+    public async Task RemoveFrom_WhenALaterCollectionFails_TellsWhatWasRemoved_AndUndoPutsItBack()
+    {
+        await StartAsync();
+        var trips = await CreateAsync("Trips");
+        var italy = (await Sender.Send(new CreateCollectionCommand("Italy", null, trips), Token)).CollectionId!.Value;
+        await Sender.Send(new AddToCollectionCommand(trips, [ids[0]]), Token);
+        await Sender.Send(new AddToCollectionCommand(italy, [ids[1], ids[2]]), Token);
+        await panel!.RefreshAsync();
+        panel.Select(panel.FindCollection(trips)!);
+
+        // Holders go in name order, so Italy is emptied first and then the removal from Trips fails.
+        var failing = new FailingSender(Sender, failOnRemoveNumber: 2);
+        var membership = new CollectionMembership(
+            failing,
+            selection!,
+            notifications,
+            dialogs,
+            app.Services.GetRequiredService<CollectionManager>(),
+            Localizer,
+            () => panel);
+        await SelectAllAsync(selection!);
+
+        await membership.RemoveSelectedFromOpenAsync();
+
+        Assert.Empty(await MembersAsync(italy));
+        Assert.Equal([ids[0]], await MembersAsync(trips));
+        var toast = notifications.Raised.Single();
+        Assert.Equal("Couldn't remove the items from every collection", toast.Message);
+        Assert.Equal("Undo", toast.Action?.Label);
+
+        await membership.UndoLastAsync();
+
+        Assert.Equal(2, (await MembersAsync(italy)).Count);
+    }
+
+    [Fact]
     public async Task UndoCommand_AppliesOnlyWhileAChangeCanBeUndone_AndRunsIt()
     {
         var membership = await StartAsync();
@@ -571,6 +628,33 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
     }
 
     private SelectionModel? selection;
+
+    // Passes everything on, but throws on the n-th remove-from-collection command.
+    private sealed class FailingSender(ISender inner, int failOnRemoveNumber) : ISender
+    {
+        private int removes;
+
+        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            if (request is RemoveFromCollectionCommand && ++removes == failOnRemoveNumber)
+            {
+                throw new InvalidOperationException("The library closed.");
+            }
+
+            return inner.Send(request, cancellationToken);
+        }
+
+        public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
+            where TRequest : IRequest => inner.Send(request, cancellationToken);
+
+        public Task<object?> Send(object request, CancellationToken cancellationToken = default) => inner.Send(request, cancellationToken);
+
+        public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            inner.CreateStream(request, cancellationToken);
+
+        public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) =>
+            inner.CreateStream(request, cancellationToken);
+    }
 
     private (CommandRegistry Registry, SelectionModel Selection) Commands(CollectionMembership membership)
     {

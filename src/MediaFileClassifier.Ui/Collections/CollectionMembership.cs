@@ -54,6 +54,9 @@ public sealed class CollectionMembership(
 
     private const string ToastKey = "collections.membership";
 
+    // A selection bigger than this isn't looked up for the Remove from label: the label names the open collection (MFC-1116).
+    private const int MaxLabelLookup = 500;
+
     private Func<Task>? undo;
     private (Id<Collection> Open, IReadOnlyList<(Id<Collection> Id, string Name)> Holders)? removeTargets;
     private int removeVersion;
@@ -162,16 +165,35 @@ public sealed class CollectionMembership(
         }
 
         List<(Id<Collection> Id, IReadOnlyList<Id<MediaItem>> Items)> removed = [];
-        foreach (var holder in holders)
+        Exception? failure = null;
+        try
         {
-            removed.Add((holder.Id, await sender.Send(new RemoveFromCollectionCommand(holder.Id, ids))));
+            foreach (var holder in holders)
+            {
+                removed.Add((holder.Id, await sender.Send(new RemoveFromCollectionCommand(holder.Id, ids))));
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // What was removed so far stays, and the toast and Undo below cover exactly that (as the picker does).
+            failure = ex;
+            logger?.LogWarning(ex, "Couldn't remove the items from every collection");
         }
 
         var distinct = removed.SelectMany(change => change.Items).Distinct().Count();
-        if (distinct > 0)
+        if (distinct == 0)
+        {
+            if (failure is not null)
+            {
+                notifications.Notify(new Notification(localizer["CollectionsToast_RemoveFailed"], NotificationSeverity.Warning, Key: ToastKey));
+            }
+        }
+        else
         {
             Tell(
-                localizer.Format("CollectionsToast_RemovedFromMany", Format.Number(distinct), Format.Number(removed.Count(change => change.Items.Count > 0))),
+                failure is not null
+                    ? localizer["CollectionsToast_RemoveFailed"]
+                    : localizer.Format("CollectionsToast_RemovedFromMany", Format.Number(distinct), Format.Number(removed.Count(change => change.Items.Count > 0))),
                 async () =>
                 {
                     foreach (var (id, items) in removed.Where(change => change.Items.Count > 0))
@@ -222,6 +244,7 @@ public sealed class CollectionMembership(
     {
         var current = ++removeVersion;
         if (OpenCollection() is not { } open
+            || selection.Count > MaxLabelLookup
             || navigation().SelectedEntry is not { Scope: CollectionScope { IncludeSubCollections: true } })
         {
             removeTargets = null;

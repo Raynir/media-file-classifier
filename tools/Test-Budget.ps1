@@ -49,7 +49,7 @@ $projects = foreach ($file in $files) {
     $name = if ($storage) { [IO.Path]::GetFileNameWithoutExtension($storage.GetAttribute('storage')) } else { $file.BaseName }
     $times = $trx.SelectSingleNode('/t:TestRun/t:Times', $ns)
     $wall = ([datetimeoffset] $times.GetAttribute('finish') - [datetimeoffset] $times.GetAttribute('start')).TotalSeconds
-    $tests = @($trx.SelectNodes('//t:UnitTestResult[@duration]', $ns) | ForEach-Object {
+    $tests = @($trx.SelectNodes('//t:UnitTestResult', $ns) | ForEach-Object {
         [pscustomobject] @{ Name = $_.GetAttribute('testName'); Seconds = [TimeSpan]::Parse($_.GetAttribute('duration')).TotalSeconds }
     })
     [pscustomobject] @{
@@ -111,16 +111,9 @@ foreach ($project in $projects) {
 }
 
 # The allowlist may only shrink: an entry that no longer names a slow test must go.
-# Only an entry whose tests ran in this run and are all well under the budget (below half of it) counts as stale, so a filtered run
-# or a test at 4.9 s on a fast machine does not flag it.
-function Test-Matches([string] $entry, [string] $testName) {
-    if ($entry.EndsWith('*')) { return $testName.StartsWith($entry.TrimEnd('*'), [StringComparison]::Ordinal) }
-    return $testName -ceq $entry
-}
 $stale = @($allowed | Where-Object {
     $entry = $_
-    $matching = @($projects.Tests | Where-Object { Test-Matches $entry $_.Name })
-    $matching.Count -gt 0 -and -not ($matching | Where-Object { $_.Seconds -ge $TestBudgetSeconds / 2 })
+    -not ($seenSlow | Where-Object { if ($entry.EndsWith('*')) { $_.StartsWith($entry.TrimEnd('*'), [StringComparison]::Ordinal) } else { $_ -ceq $entry } })
 })
 foreach ($entry in $stale) { $violations.Add("allowlist entry is not slow any more, delete it: $entry") }
 

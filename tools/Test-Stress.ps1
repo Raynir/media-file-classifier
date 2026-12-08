@@ -65,8 +65,8 @@ function Enter-FullRunLock {
     if (-not $LockFile) { return }
     $waited = 0
     while ((Test-Path -LiteralPath $LockFile) -and ((Get-Date) - (Get-Item -LiteralPath $LockFile).LastWriteTime).TotalMinutes -lt 20) {
-        if ($waited -ge 30) { throw "The full-run lock $LockFile is still held after 30 minutes: $(Get-Content -LiteralPath $LockFile -Raw -ErrorAction SilentlyContinue). Ask the user." }
-        Write-Host "Waiting for the full-run lock ($LockFile): $(Get-Content -LiteralPath $LockFile -Raw -ErrorAction SilentlyContinue)"
+        if ($waited -ge 30) { throw "The full-run lock $LockFile is still held after 30 minutes: $(Get-Content -LiteralPath $LockFile -Raw). Ask the user." }
+        Write-Host "Waiting for the full-run lock ($LockFile): $(Get-Content -LiteralPath $LockFile -Raw)"
         Start-Sleep -Seconds 60
         $waited++
     }
@@ -83,7 +83,7 @@ $targetArgs = @()
 if ($Project) {
     $path = if (Test-Path -LiteralPath $Project) { $Project } else { Join-Path $repoRoot "tests/MediaFileClassifier.$($Project -replace '^MediaFileClassifier\.', '')" }
     if (-not (Test-Path -LiteralPath $path)) { throw "No test project at '$path'." }
-    $targetArgs += @('--project', "`"$path`"")
+    $targetArgs += @('--project', $path)
 }
 $hostArgs = @()
 if ($Class) { $hostArgs += @('--filter-class', $Class) }
@@ -111,7 +111,7 @@ try {
         while ($next -le $Runs -and $running.Count -lt $Parallel) {
             $runDir = Join-Path $OutputDirectory ('run{0:D3}' -f $next)
             New-Item -ItemType Directory -Force -Path $runDir | Out-Null
-            $argumentList = @('test') + $targetArgs + @('--no-build', '--configuration', $Configuration, '--results-directory', "`"$runDir`"", '--report-xunit-trx')
+            $argumentList = @('test') + $targetArgs + @('--no-build', '--configuration', $Configuration, '--results-directory', $runDir, '--report-xunit-trx')
             if ($hostArgsText) { $argumentList += $hostArgsText }
             $process = Start-Process -FilePath 'dotnet' -ArgumentList $argumentList -WorkingDirectory $repoRoot -PassThru -NoNewWindow `
                 -RedirectStandardOutput (Join-Path $runDir 'output.log') -RedirectStandardError (Join-Path $runDir 'error.log')
@@ -119,7 +119,6 @@ try {
             $next++
         }
         Start-Sleep -Seconds 2
-        if ($lockHeld -and $LockFile -and (Test-Path -LiteralPath $LockFile)) { (Get-Item -LiteralPath $LockFile).LastWriteTime = Get-Date }
         foreach ($index in @($running.Keys)) {
             $process = $running[$index]
             if ($process.HasExited) {

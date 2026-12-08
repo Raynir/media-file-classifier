@@ -46,7 +46,7 @@ public static class TestWait
     /// </summary>
     /// <param name="timeout">The local timeout.</param>
     /// <returns>The timeout for this machine.</returns>
-    public static TimeSpan Scale(TimeSpan timeout) => OnCi ? timeout * CiMultiplier : timeout;
+    public static TimeSpan Scale(TimeSpan timeout) => OnCi && timeout < TimeSpan.MaxValue / CiMultiplier ? timeout * CiMultiplier : timeout;
 
     /// <summary>
     /// Waits until <paramref name="condition"/> holds.
@@ -91,6 +91,7 @@ public static class TestWait
 
         var token = TestContext.Current.CancellationToken;
         var limit = Scale(timeout ?? DefaultTimeout);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero, nameof(timeout));
         var sinceStart = Stopwatch.StartNew();
         var sinceChange = Stopwatch.StartNew();
         var step = FirstPollStep;
@@ -98,34 +99,47 @@ public static class TestWait
         T last = default!;
         while (true)
         {
-            var value = await probe(token);
-            if (until(value))
+            // The limit also stops a probe or a delay that is still running, so a hung probe fails with a description.
+            using var limitSource = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var remaining = limit - (restartOnChange ? sinceChange.Elapsed : sinceStart.Elapsed);
+            limitSource.CancelAfter(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero);
+            try
             {
-                return value;
+                var value = await probe(limitSource.Token);
+                if (until(value))
+                {
+                    return value;
+                }
+
+                if (restartOnChange && (!probed || !EqualityComparer<T>.Default.Equals(value, last)))
+                {
+                    // Moving: count the timeout from now, and look again soon.
+                    sinceChange.Restart();
+                    step = FirstPollStep;
+                }
+
+                probed = true;
+                last = value;
+                if ((restartOnChange ? sinceChange.Elapsed : sinceStart.Elapsed) >= limit)
+                {
+                    throw TimedOut(describe(value));
+                }
+
+                await Task.Delay(step, limitSource.Token);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                throw TimedOut(probed ? describe(last) : "(no value was read)");
             }
 
-            if (restartOnChange && (!probed || !EqualityComparer<T>.Default.Equals(value, last)))
-            {
-                // Moving: count the timeout from now, and look again soon.
-                sinceChange.Restart();
-                step = FirstPollStep;
-            }
-
-            probed = true;
-            last = value;
-            var elapsed = restartOnChange ? sinceChange.Elapsed : sinceStart.Elapsed;
-            if (elapsed >= limit)
-            {
-                throw new TimeoutException(string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Timed out after {0:0.#} s{1} waiting for {2}",
-                    (restartOnChange ? sinceStart.Elapsed : limit).TotalSeconds,
-                    restartOnChange ? string.Format(CultureInfo.InvariantCulture, " ({0:0.#} s without a change)", limit.TotalSeconds) : string.Empty,
-                    describe(value)));
-            }
-
-            await Task.Delay(step, token);
             step = step * 2 < LongestPollStep ? step * 2 : LongestPollStep;
+
+            TimeoutException TimedOut(string what) => new(string.Format(
+                CultureInfo.InvariantCulture,
+                "Timed out after {0:0.#} s{1} waiting for {2}",
+                (restartOnChange ? sinceStart.Elapsed : limit).TotalSeconds,
+                restartOnChange ? string.Format(CultureInfo.InvariantCulture, " ({0:0.#} s without a change)", limit.TotalSeconds) : string.Empty,
+                what));
         }
     }
 }

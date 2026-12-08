@@ -78,4 +78,41 @@ public sealed class TestWaitTests
     {
         Assert.Equal(TestWait.OnCi ? TimeSpan.FromSeconds(30 * TestWait.CiMultiplier) : TimeSpan.FromSeconds(30), TestWait.Scale(TestWait.DefaultTimeout));
     }
+
+    [Fact]
+    public async Task UntilAsync_ProbeThatNeverReturns_TimesOutWithoutAValue()
+    {
+        var error = await Assert.ThrowsAsync<TimeoutException>(() => TestWait.UntilAsync<int>(
+            async token =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return 0;
+            },
+            _ => false,
+            value => $"never {value}",
+            Short));
+
+        Assert.Contains("no value was read", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UntilAsync_RestartOnChange_ValueThatChangesOnceThenStalls_TimesOut()
+    {
+        var calls = 0;
+
+        var error = await Assert.ThrowsAsync<TimeoutException>(() => TestWait.UntilAsync(
+            _ => Task.FromResult(Math.Min(Interlocked.Increment(ref calls), 3)),
+            value => value < 0,
+            value => $"stalled at {value}",
+            Short,
+            restartOnChange: true));
+
+        Assert.Contains("stalled at 3", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UntilAsync_NonPositiveTimeout_IsRejected()
+    {
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => TestWait.UntilAsync(() => true, () => "x", Timeout.InfiniteTimeSpan));
+    }
 }

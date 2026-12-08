@@ -430,10 +430,11 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         bed.Copy(SampleMedia.JpegWithExif, "photo.jpg");
 
         await bed.Get<ChangeProcessor>().SubmitAsync(bed.Folder.Id, [await ChangedAsync("photo.jpg")], Token);
-        clock.Advance(ChangeProcessor.GatherMax);
 
-        // While monitoring is paused the processor arms no timer, so the advance released nothing.
+        // While monitoring is paused the processor arms no timer, so there is nothing for the advance to release.
+        // (Checked before advancing: without the pause check the timer is armed, and the advance would hide it.)
         Assert.Equal(0, clock.ActiveTimerCount);
+        clock.Advance(ChangeProcessor.GatherMax);
         Assert.Empty(await ChangeJobsAsync());
         Assert.Empty(await bed.ItemsAsync());
 

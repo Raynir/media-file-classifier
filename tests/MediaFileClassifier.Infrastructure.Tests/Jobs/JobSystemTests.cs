@@ -214,8 +214,8 @@ public sealed class JobSystemTests : IAsyncLifetime
             JobSchedulerTests.Job(JobPriority.Import, media.Select((item, index) => new WorkItemRequest("work", item.Id, $"{index}"))),
             Token);
 
-        // Stop while it is busy: some quick items done, slow ones running.
-        await TestWait.UntilAsync(() => handler.Started.Count >= 6, () => $"6 started items, saw {handler.Started.Count}");
+        // Stop while it is busy: the first item is a slow one, so two started means slow work is running.
+        await TestWait.UntilAsync(() => handler.Started.Count >= 2, () => $"2 started items, saw {handler.Started.Count}");
 
         var stopwatch = Stopwatch.StartNew();
         await system.StopAsync();

@@ -46,7 +46,10 @@ public sealed class JobRetentionTests : IAsyncLifetime
 
         var jobId = await scheduler.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
 
-        await JobSchedulerTests.WaitUntilAsync(() => bed.Library.Jobs.GetJobAsync(old, Token).Result is null && bed.Library.Jobs.GetJobAsync(older, Token).Result is null);
+        await TestWait.UntilAsync(
+            async token => (await bed.Library.Jobs.GetJobAsync(old, token), await bed.Library.Jobs.GetJobAsync(older, token)),
+            jobs => jobs is (null, null),
+            jobs => $"both old jobs to be pruned; still there: {(jobs.Item1 is null ? 0 : 1) + (jobs.Item2 is null ? 0 : 1)}");
         Assert.Equal(ProcessingJobState.Completed, (await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State);
     }
 

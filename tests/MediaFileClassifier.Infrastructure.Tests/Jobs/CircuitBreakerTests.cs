@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
@@ -9,6 +8,7 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Jobs.Errors;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Jobs;
@@ -24,6 +24,7 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
     private static readonly TimeSpan FastProbe = TimeSpan.FromMilliseconds(100);
 
     private readonly SwitchableProvider provider = new(LmStudio);
+    private readonly ManualClock clock = new();
     private readonly AiProviderRegistry registry;
     private readonly ProviderCircuitBreaker breaker;
     private LibraryTestBed bed = null!;
@@ -32,7 +33,7 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
     public CircuitBreakerTests()
     {
         registry = new AiProviderRegistry([provider], TimeProvider.System);
-        breaker = new ProviderCircuitBreaker(TimeProvider.System, null, registry, FastProbe);
+        breaker = new ProviderCircuitBreaker(clock, null, registry, FastProbe);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -137,12 +138,13 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
         Trip(breaker);
         Assert.Equal(1, changes);
 
-        await Task.Delay(FastProbe * 4, Token);
+        await RunProbesAsync(3);
         Assert.True(breaker.IsOpen(LmStudio));
         Assert.Equal("Switchable lm-studio is down.", Assert.Single(breaker.OpenCircuits).Message);
 
         provider.IsUp = true;
-        await WaitUntilAsync(() => !breaker.IsOpen(LmStudio), "The circuit didn't close.");
+        await RunProbesAsync(1);
+        await TestWait.UntilAsync(() => !breaker.IsOpen(LmStudio), () => "the circuit to close after a healthy probe");
         Assert.Equal(3, changes);
     }
 
@@ -215,10 +217,14 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
         Start(stage);
 
         var jobId = await scheduler!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.AiAnalysis, [.. Enumerable.Range(0, 10).Select(_ => new WorkItemRequest("describe"))]), Token);
-        await opened.Task.WaitAsync(TimeSpan.FromSeconds(15), Token);
-        await WaitUntilAsync(async () => (await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token)).All(item => item.IsParked), "Not every work item was parked.");
+        await opened.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
+        await TestWait.UntilAsync(
+            token => bed.Library.Jobs.GetWorkItemsAsync(jobId, token),
+            items => items.All(item => item.IsParked),
+            items => $"every work item to be parked; {items.Count(item => item.IsParked)} of {items.Count} are");
 
-        await Task.Delay(FastProbe * 3, Token);
+        // Probes that find the provider still down keep the work parked, without failing it.
+        await RunProbesAsync(3);
         var parked = await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token);
         Assert.All(parked, item => Assert.True(item.IsParked));
         Assert.Equal(ProcessingJobState.Running, (await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State);
@@ -228,7 +234,8 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
         Assert.Equal(ProviderCircuitBreaker.FailureThreshold, callsWhileDown);
 
         provider.IsUp = true;
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await RunProbesAsync(1);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
 
         var items = await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token);
         Assert.All(items, item => Assert.Equal(WorkItemState.Completed, item.State));
@@ -247,13 +254,13 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
         using var slow = new ProviderCircuitBreaker(TimeProvider.System, null, registry, TimeSpan.FromHours(1));
         Start(stage, slow);
         var jobId = await scheduler!.EnqueueJobAsync(JobSchedulerTests.Job(JobPriority.AiAnalysis, [new WorkItemRequest("describe")]), Token);
-        await WaitUntilAsync(async () => Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token)).IsParked, "The work item wasn't parked.");
+        await TestWait.UntilAsync(token => bed.Library.Jobs.GetWorkItemsAsync(jobId, token), items => Assert.Single(items).IsParked, _ => "the work item to be parked");
         await scheduler.DisposeAsync();
 
         using var fresh = new ProviderCircuitBreaker(TimeProvider.System, null, registry, TimeSpan.FromHours(1));
         Start(stage, fresh);
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
     }
 
     [Fact]
@@ -287,17 +294,20 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
         }
     }
 
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition, string message)
+    /// <summary>
+    /// Lets the open circuit's probe run <paramref name="times"/> times: each time waits until the probe has armed its
+    /// delay on the fake clock, moves the clock past it, and waits for the health check.
+    /// </summary>
+    private async Task RunProbesAsync(int times)
     {
-        var stopwatch = Stopwatch.StartNew();
-        while (!await condition())
+        for (var probe = 0; probe < times; probe++)
         {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(15), message);
-            await Task.Delay(20, Token);
+            await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => $"the probe delay to be armed; {clock.ActiveTimerCount} armed");
+            var checks = provider.Checks;
+            clock.Advance(FastProbe);
+            await TestWait.UntilAsync(() => provider.Checks > checks, () => $"probe {probe + 1} to check the provider");
         }
     }
-
-    private static Task WaitUntilAsync(Func<bool> condition, string message) => WaitUntilAsync(() => Task.FromResult(condition()), message);
 
     private void Start(IStageHandler stage, IProviderCircuitBreaker? withBreaker = null)
     {
@@ -307,15 +317,13 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
         scheduler.Start(startPaused: false);
     }
 
-    private async Task WaitForJobAsync(Id<ProcessingJob> jobId, ProcessingJobState state) =>
-        await WaitUntilAsync(async () => (await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State == state, $"Timed out waiting for the job to be {state}.");
-
     /// <summary>
     /// A provider that's up or down, like LM Studio being started and stopped.
     /// </summary>
     private sealed class SwitchableProvider(string id) : IAiProvider
     {
         private volatile bool isUp = true;
+        private int checks;
 
         public bool IsUp
         {
@@ -333,8 +341,13 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
 
         public bool IsSupportedOnCurrentPlatform => true;
 
-        public Task<ProviderHealth> CheckHealthAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(IsUp ? ProviderHealth.Healthy : new ProviderHealth(ProviderHealthStatus.Unreachable, $"{DisplayName} is down."));
+        public int Checks => Volatile.Read(ref checks);
+
+        public Task<ProviderHealth> CheckHealthAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref checks);
+            return Task.FromResult(IsUp ? ProviderHealth.Healthy : new ProviderHealth(ProviderHealthStatus.Unreachable, $"{DisplayName} is down."));
+        }
     }
 
     private sealed class ProviderStage(string stage, Func<WorkItemContext, CancellationToken, Task> work) : IFailureAwareStage

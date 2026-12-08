@@ -41,7 +41,7 @@ public sealed class JobSchedulerTests : IAsyncLifetime
         Start([handler]);
 
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, Enumerable.Repeat(new WorkItemRequest("stage"), 20)), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
 
         Assert.Equal(20, handler.Started.Count);
         Assert.True(handler.AlwaysOnThreadPool);
@@ -59,7 +59,7 @@ public sealed class JobSchedulerTests : IAsyncLifetime
 
         var requests = Enumerable.Range(0, 60).SelectMany(_ => new[] { new WorkItemRequest("io"), new WorkItemRequest("cpu"), new WorkItemRequest("ai") });
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, requests), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed, TimeSpan.FromSeconds(60));
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed, TimeSpan.FromSeconds(60));
 
         Assert.Equal(3, io.MaxConcurrent);
         Assert.Equal(2, cpu.MaxConcurrent);
@@ -80,7 +80,7 @@ public sealed class JobSchedulerTests : IAsyncLifetime
         var import = await scheduler.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
         var analysis = await scheduler.EnqueueJobAsync(Job(JobPriority.AiAnalysis, [new WorkItemRequest("stage")]), Token);
         scheduler.Resume();
-        await WaitForJobAsync(maintenance, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(maintenance, ProcessingJobState.Completed);
 
         Assert.Equal([user, import, analysis, hashing, maintenance], handler.Started.Select(item => item.JobId));
     }
@@ -93,7 +93,7 @@ public sealed class JobSchedulerTests : IAsyncLifetime
         Start([handler]);
 
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage", Payload: "bad"), new WorkItemRequest("stage")]), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
 
         var items = await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token);
         var bad = items.Single(item => item.Payload == "bad");
@@ -119,8 +119,8 @@ public sealed class JobSchedulerTests : IAsyncLifetime
         Start([first, second]);
 
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("first")]), Token);
-        await WaitUntilAsync(() => !second.Started.IsEmpty);
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await TestWait.UntilAsync(() => !second.Started.IsEmpty, () => "the second stage to start");
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
 
         Assert.Equal("next", Assert.Single(second.Started).Payload);
         Assert.Equal((int)JobPriority.Import, second.Started.Single().Priority);
@@ -133,10 +133,10 @@ public sealed class JobSchedulerTests : IAsyncLifetime
         var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.WaitAsync(token));
         Start([handler], cpu: 1);
         await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, Enumerable.Repeat(new WorkItemRequest("stage"), 10)), Token);
-        await WaitUntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 1);
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 1, () => $"1 running CPU item, saw {scheduler.GetRunningCount(ResourcePool.Cpu)}");
 
         scheduler.SetPoolLimit(ResourcePool.Cpu, 4);
-        await WaitUntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 4);
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 4, () => $"4 running CPU items, saw {scheduler.GetRunningCount(ResourcePool.Cpu)}");
 
         Assert.Equal(4, scheduler.GetPoolLimit(ResourcePool.Cpu));
         release.Release(10);
@@ -160,7 +160,7 @@ public sealed class JobSchedulerTests : IAsyncLifetime
             scheduler.Boost(firstScreen);
             scheduler.Resume();
             gate.Release(11);
-            await WaitUntilAsync(() => handler.Started.Count == 12);
+            await TestWait.UntilAsync(() => handler.Started.Count == 12, () => $"12 started items, saw {handler.Started.Count}");
 
             var started = handler.Started.ToList();
             Assert.Equal(user, started[0].JobId);
@@ -172,7 +172,7 @@ public sealed class JobSchedulerTests : IAsyncLifetime
             var secondScreen = media.Skip(120).Select(item => item.Id).Except(started.Select(item => item.ItemId!.Value)).Take(10).ToList();
             scheduler.Boost(secondScreen);
             gate.Release(10);
-            await WaitUntilAsync(() => handler.Started.Count == 22);
+            await TestWait.UntilAsync(() => handler.Started.Count == 22, () => $"22 started items, saw {handler.Started.Count}");
 
             Assert.Equivalent(secondScreen, handler.Started.Skip(12).Take(10).Select(item => item.ItemId!.Value));
         }
@@ -204,11 +204,13 @@ public sealed class JobSchedulerTests : IAsyncLifetime
         var jobId = await scheduler!.EnqueueJobAsync(
             Job(JobPriority.AiAnalysis, media.Select((item, index) => new WorkItemRequest("analyze", item.Id, index == 0 ? "fast" : null))),
             Token);
-        await WaitUntilAsync(() => handler.Started.Count == 4 && scheduler.GetRunningCount(ResourcePool.Ai) == 3);
+        await TestWait.UntilAsync(
+            () => handler.Started.Count == 4 && scheduler.GetRunningCount(ResourcePool.Ai) == 3,
+            () => $"4 started and 3 running, saw {handler.Started.Count} and {scheduler.GetRunningCount(ResourcePool.Ai)}");
 
         var stopwatch = Stopwatch.StartNew();
         Assert.True(await scheduler.CancelJobAsync(jobId, Token));
-        await WaitUntilAsync(() => scheduler.GetRunningCount(ResourcePool.Ai) == 0, TimeSpan.FromSeconds(30));
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Ai) == 0, () => $"no running AI items, saw {scheduler.GetRunningCount(ResourcePool.Ai)}");
         stopwatch.Stop();
         TestContext.Current.SendDiagnosticMessage($"Cancelling took {stopwatch.ElapsedMilliseconds} ms");
 
@@ -233,7 +235,7 @@ public sealed class JobSchedulerTests : IAsyncLifetime
     {
         Start([new TestStageHandler("stage", ResourcePool.Cpu)]);
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
 
         Assert.False(await scheduler.CancelJobAsync(jobId, Token));
         Assert.False(await scheduler.CancelJobAsync(Id<ProcessingJob>.New(), Token));
@@ -258,12 +260,12 @@ public sealed class JobSchedulerTests : IAsyncLifetime
         Assert.Equal(new StageProgress("stage", 3, 0, 0, true), Assert.Single(progress.Current.Jobs).Stages[0]);
 
         scheduler.Resume();
-        await WaitUntilAsync(() => progress.Current.Jobs is [{ Failed: 1 }]);
+        await TestWait.UntilAsync(() => progress.Current.Jobs is [{ Failed: 1 }], () => $"one job with 1 failed item, saw {progress.Current.Jobs.Count} jobs, {progress.Current.Jobs.Sum(job => job.Failed)} failed");
         Assert.Equal(2, progress.Current.PendingItems);
 
         gate.Release(2);
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
-        await WaitUntilAsync(() => progress.Current.ActiveJobCount == 0);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+        await TestWait.UntilAsync(() => progress.Current.ActiveJobCount == 0, () => $"no active jobs, saw {progress.Current.ActiveJobCount}");
     }
 
     [Fact]
@@ -280,30 +282,10 @@ public sealed class JobSchedulerTests : IAsyncLifetime
     internal static JobRequest Job(JobPriority priority, IEnumerable<WorkItemRequest> workItems) =>
         new("test", "Test job", priority, [.. workItems]);
 
-    internal static async Task WaitUntilAsync(Func<bool> condition, TimeSpan? timeout = null)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(stopwatch.Elapsed < (timeout ?? TimeSpan.FromSeconds(15)), "Timed out waiting for the condition.");
-            await Task.Delay(10, Token);
-        }
-    }
-
     private void Start(IEnumerable<IStageHandler> handlers, int io = 4, int cpu = 2, int ai = 1, bool startPaused = false)
     {
         var limits = new Dictionary<ResourcePool, int> { [ResourcePool.Io] = io, [ResourcePool.Cpu] = cpu, [ResourcePool.Ai] = ai };
         scheduler = new JobScheduler(bed.Library, handlers, limits, progress = new JobProgressTracker(TimeProvider.System), TimeProvider.System, NullLogger.Instance);
         scheduler.Start(startPaused);
-    }
-
-    private async Task WaitForJobAsync(Id<ProcessingJob> jobId, ProcessingJobState state, TimeSpan? timeout = null)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while ((await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State != state)
-        {
-            Assert.True(stopwatch.Elapsed < (timeout ?? TimeSpan.FromSeconds(15)), $"Timed out waiting for the job to be {state}.");
-            await Task.Delay(20, Token);
-        }
     }
 }

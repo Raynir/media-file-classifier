@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Fixed
+
+- Flaky tests (MFC-1126): `JobRetentionTests` opens its library paused, so the waiting job's work item can't run, fail and become the newest finished job before the prune-on-open check (MFC-1133). `Renamed_FolderOf5000Items` gets a 5-minute stall limit: its 5000 renames are one Apply work item that relinks steadily but took 58 s of the 60 s limit in a full run (MFC-1111). The review activity-log test compares its events as a set instead of in ID order (D750).
+
 ## 1.4.0 — 2026-12-08
 
 ### Added

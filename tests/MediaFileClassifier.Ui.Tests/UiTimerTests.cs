@@ -75,6 +75,26 @@ public sealed class UiTimerTests
     });
 
     [Fact]
+    public Task Tick_WhoseHandlerThrows_DoesNotEndTheTimer() => TestApp.RunAsync(() =>
+    {
+        var clock = new ManualClock();
+        using var timer = new UiTimer(clock, Interval);
+        var ticks = 0;
+        timer.Tick += (_, _) =>
+        {
+            ticks++;
+            throw new InvalidOperationException("handler failed");
+        };
+        timer.Start();
+
+        Assert.Throws<InvalidOperationException>(() => clock.Advance(Interval));
+        Assert.Throws<InvalidOperationException>(() => clock.Advance(Interval));
+
+        Assert.Equal(2, ticks);
+        Assert.True(timer.IsEnabled);
+    });
+
+    [Fact]
     public Task Dispose_DropsAPendingTick_AndLaterStartsDoNothing() => TestApp.RunAsync(() =>
     {
         var clock = new ManualClock();

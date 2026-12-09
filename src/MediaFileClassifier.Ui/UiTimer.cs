@@ -9,12 +9,14 @@ namespace MediaFileClassifier.Ui;
 /// test), otherwise through the dispatcher at background priority, as <see cref="DispatcherTimer"/> does. Like it,
 /// the timer ticks again one <see cref="Interval"/> after a tick ends until it is stopped. A tick that was due or
 /// already posted when <see cref="Stop"/> or <see cref="Dispose"/> ran never reaches <see cref="Tick"/>, and neither
-/// does one from before a restart. Create, start and stop it on the UI thread.
+/// does one from before a restart: every start arms a new clock timer that only knows its own generation. A handler
+/// that throws doesn't end the timer. Create it on the UI thread.
 /// </summary>
 public sealed class UiTimer : IDisposable
 {
     private readonly object gate = new();
-    private readonly ITimer timer;
+    private readonly TimeProvider clock;
+    private ITimer? timer;
     private int generation;
     private bool isEnabled;
     private bool isDisposed;
@@ -27,8 +29,8 @@ public sealed class UiTimer : IDisposable
     public UiTimer(TimeProvider clock, TimeSpan interval)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        this.clock = clock;
         Interval = interval;
-        timer = clock.CreateTimer(OnElapsed, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>
@@ -69,7 +71,7 @@ public sealed class UiTimer : IDisposable
 
             isEnabled = true;
             generation++;
-            timer.Change(Interval, Timeout.InfiniteTimeSpan);
+            Arm();
         }
     }
 
@@ -78,15 +80,15 @@ public sealed class UiTimer : IDisposable
     /// </summary>
     public void Stop()
     {
+        ITimer? old;
         lock (gate)
         {
             isEnabled = false;
             generation++;
-            if (!isDisposed)
-            {
-                timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            }
+            (old, timer) = (timer, null);
         }
+
+        old?.Dispose();
     }
 
     /// <summary>
@@ -94,32 +96,36 @@ public sealed class UiTimer : IDisposable
     /// </summary>
     public void Dispose()
     {
+        ITimer? old;
         lock (gate)
         {
-            if (isDisposed)
-            {
-                return;
-            }
-
             isDisposed = true;
             isEnabled = false;
             generation++;
+            (old, timer) = (timer, null);
         }
 
-        timer.Dispose();
+        old?.Dispose();
     }
 
-    private void OnElapsed(object? state)
+    // Called under the gate. The timer is new for each arming, so a callback already on its way from an earlier one
+    // carries an older generation and is dropped.
+    private void Arm()
     {
-        int due;
+        var due = generation;
+        var old = timer;
+        timer = clock.CreateTimer(_ => OnElapsed(due), null, Interval, Timeout.InfiniteTimeSpan);
+        old?.Dispose();
+    }
+
+    private void OnElapsed(int due)
+    {
         lock (gate)
         {
-            if (!isEnabled)
+            if (!isEnabled || generation != due)
             {
                 return;
             }
-
-            due = generation;
         }
 
         if (Dispatcher.UIThread.CheckAccess())
@@ -142,14 +148,20 @@ public sealed class UiTimer : IDisposable
             }
         }
 
-        Tick?.Invoke(this, EventArgs.Empty);
-
-        lock (gate)
+        try
         {
-            // Not stopped (or restarted) by the handler: tick again one interval after this one ended.
-            if (isEnabled && generation == due)
+            Tick?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            lock (gate)
             {
-                timer.Change(Interval, Timeout.InfiniteTimeSpan);
+                // Not stopped (or restarted) by the handler: tick again one interval after this one ended, also when
+                // the handler threw, as a DispatcherTimer does.
+                if (isEnabled && generation == due)
+                {
+                    Arm();
+                }
             }
         }
     }

@@ -84,7 +84,7 @@ public static class QueryValues
         var (year, month, day) = (numbers[0], numbers.ElementAtOrDefault(1), numbers.ElementAtOrDefault(2));
 
         // The last year allowed leaves room for the day after the period.
-        if (year is < 1 or > 9998 || (parts.Length > 1 && month is < 1 or > 12) || (parts.Length > 2 && (day < 1 || day > DateTime.DaysInMonth(year, month))))
+        if (year is < 2 or > 9998 || (parts.Length > 1 && month is < 1 or > 12) || (parts.Length > 2 && (day < 1 || day > DateTime.DaysInMonth(year, month))))
         {
             return false;
         }

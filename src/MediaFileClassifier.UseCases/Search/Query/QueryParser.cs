@@ -95,7 +95,7 @@ public static class QueryParser
             var close = text.IndexOf('"', quote + 1);
             if (close < 0)
             {
-                Unclosed(start, quote);
+                Unclosed(start, quote, negated);
                 return;
             }
 
@@ -126,7 +126,7 @@ public static class QueryParser
                 var close = text.IndexOf('"', valueStart + 1);
                 if (close < 0)
                 {
-                    Unclosed(start, valueStart);
+                    Unclosed(start, valueStart, negated);
                     return;
                 }
 
@@ -185,10 +185,17 @@ public static class QueryParser
         }
 
         // An unclosed quote: the words after it, to the end of the text, are plain words.
-        private void Unclosed(int start, int quote)
+        private void Unclosed(int start, int quote, bool negated)
         {
             Hints.Add(new QueryHint(new QuerySpan(start, text.Length - start), QueryHintKind.UnclosedQuote));
             position = quote + 1;
+            if (negated)
+            {
+                // The words of an excluded phrase that isn't closed yet must not turn into required words.
+                position = text.Length;
+                return;
+            }
+
             while (position < text.Length)
             {
                 if (char.IsWhiteSpace(text[position]))

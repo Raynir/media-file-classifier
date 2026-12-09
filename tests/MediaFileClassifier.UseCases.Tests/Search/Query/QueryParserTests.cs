@@ -40,6 +40,7 @@ public sealed class QueryParserTests
         { "after:23", QueryHintKind.InvalidValue },
         { "before:2023-13", QueryHintKind.InvalidValue },
         { "before:2023-02-30", QueryHintKind.InvalidValue },
+        { "before:0001", QueryHintKind.InvalidValue },
         { "after:0000", QueryHintKind.InvalidValue },
         { "after:2023-05-01T10", QueryHintKind.InvalidValue },
         { "tag:", QueryHintKind.EmptyValue },
@@ -142,6 +143,8 @@ public sealed class QueryParserTests
     [InlineData("dog \"red car", 4, new[] { "red", "car" })]
     [InlineData("dog ocr:\"red car", 4, new[] { "red", "car" })]
     [InlineData("dog -\"", 4, new string[0])]
+    [InlineData("dog -\"red car", 4, new string[0])]
+    [InlineData("dog -ocr:\"red car", 4, new string[0])]
     public void UnclosedQuote_MakesTheRestPlainWords_WithAHintToTheEnd(string text, int start, string[] words)
     {
         var query = QueryParser.Parse(text);

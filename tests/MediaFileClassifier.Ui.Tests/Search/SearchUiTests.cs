@@ -37,6 +37,20 @@ public sealed class SearchUiTests
     private readonly Localizer localizer = TestLocalizer.EnUs();
     private readonly ManualClock clock = new();
 
+    [Fact]
+    public Task SearchBar_FindSimilarToSeveralItems_ShowsTheirNumberOnTheChip() => TestApp.RunAsync(() =>
+    {
+        var sender = new StubSender();
+        var source = CreateSource(sender);
+        var bar = CreateBar(source, sender);
+        var first = Id<MediaItem>.New();
+
+        source.SetSimilarTo(new SimilarSource(first, "IMG_1.jpg") { ItemIds = [first, Id<MediaItem>.New(), Id<MediaItem>.New()] });
+
+        Assert.True(bar.IsSimilarMode);
+        Assert.Equal("Similar to 3 items", bar.SimilarLabel);
+    });
+
     [Theory]
     [InlineData(SearchFields.Tags, false, false, "Matched in: Tags")]
     [InlineData(SearchFields.OcrText | SearchFields.Title, false, false, "Matched in: Title, Text in the image")]
@@ -257,6 +271,38 @@ public sealed class SearchUiTests
 
         Assert.Equal("4 results", notice.Message);
         Assert.Equal("2 items analyzed with an older model were left out of the semantic search. Re-index them to include them.", notice.Hint);
+    });
+
+    [Fact]
+    public Task Notice_FindSimilarToSeveralItems_SomeNotAnalyzed_SaysHowManyAreUsed() => TestApp.RunAsync(() =>
+    {
+        var sender = new StubSender { Total = 5, Semantic = SemanticSearchStatus.Used, UsedItems = 2 };
+        var source = CreateSource(sender);
+        var notice = new SearchNoticeViewModel(source, localizer);
+        var first = Id<MediaItem>.New();
+
+        source.SetSimilarTo(new SimilarSource(first, "IMG_1.jpg") { ItemIds = [first, Id<MediaItem>.New(), Id<MediaItem>.New()] });
+        _ = source.CountAsync(CancellationToken.None);
+        Pump.Until(() => notice.IsVisible);
+
+        Assert.Equal("5 similar items", notice.Message);
+        Assert.Equal("2 of 3 items are used: the others haven't been analyzed yet.", notice.Hint);
+    });
+
+    [Fact]
+    public Task Notice_FindSimilarToSeveralItems_NotAnalyzed_SaysNoneOfThemWas() => TestApp.RunAsync(() =>
+    {
+        var sender = new StubSender { Total = 0, Semantic = SemanticSearchStatus.NotAnalyzed };
+        var source = CreateSource(sender);
+        var notice = new SearchNoticeViewModel(source, localizer);
+        var first = Id<MediaItem>.New();
+
+        source.SetSimilarTo(new SimilarSource(first, "IMG_1.jpg") { ItemIds = [first, Id<MediaItem>.New()] });
+        _ = source.CountAsync(CancellationToken.None);
+        Pump.Until(() => notice.IsVisible);
+
+        Assert.Equal("No similar items", notice.Message);
+        Assert.Contains("None of these items has been analyzed", notice.Hint, StringComparison.Ordinal);
     });
 
     [Theory]
@@ -562,6 +608,8 @@ public sealed class SearchUiTests
 
         public int Skipped { get; set; }
 
+        public int UsedItems { get; set; }
+
         public SearchMediaQuery? LastQuery { get; private set; }
 
         public ReferenceImageProblem LoadProblem { get; set; }
@@ -577,7 +625,7 @@ public sealed class SearchUiTests
             if (request is FindSimilarQuery)
             {
                 var status = Semantic is SemanticSearchStatus.Used or SemanticSearchStatus.Outdated ? Semantic : SemanticSearchStatus.NotAnalyzed;
-                return Task.FromResult((TResponse)(object)new MediaSearchResults([], Total, [], SearchMode.Similar, status, SkippedCount: Skipped));
+                return Task.FromResult((TResponse)(object)new MediaSearchResults([], Total, [], SearchMode.Similar, status, SkippedCount: Skipped) { UsedItemCount = UsedItems });
             }
 
             if (request is LoadReferenceImageQuery load)

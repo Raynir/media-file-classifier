@@ -10,7 +10,8 @@ namespace MediaFileClassifier.Ui.Search;
 
 /// <summary>
 /// "Find similar" (E09-S03) in the Item menu, the context menu and the preview panel, with <c>Ctrl+Shift+F</c>
-/// (E16-S02): lists the items like the selected one, which the search bar shows as a chip.
+/// (E16-S02): lists the items like the selected one, which the search bar shows as a chip. With several items
+/// selected (E09-S11) it lists the items like all of them.
 /// </summary>
 /// <param name="sender">Sends the queries.</param>
 /// <param name="selection">The media browser's selection.</param>
@@ -26,22 +27,28 @@ public sealed class FindSimilarCommands(ISender sender, SelectionModel selection
         ArgumentNullException.ThrowIfNull(registry);
         registry.Add(new AppCommand(FindSimilar, CommandGroups.Item, 300, "Command_FindSimilar", FindSimilarAsync)
         {
-            AppliesTo = () => selection.Count == 1,
+            AppliesTo = () => selection.Count >= 1,
         });
     }
 
     private async Task FindSimilarAsync()
     {
         var ids = await sender.Send(new ResolveItemSelectionQuery(selection.Snapshot()));
-        if (ids.Count != 1)
+        if (ids.Count == 0)
         {
             return;
         }
 
-        var summaries = await sender.Send(new GetItemSummariesQuery([.. ids]));
-        if (summaries.Count == 1)
+        // The first selected item names the chip and gives its thumbnail; only it is read, since a select-all can be
+        // thousands of items.
+        var summaries = await sender.Send(new GetItemSummariesQuery([ids[0]]));
+        if (summaries.Count == 0)
         {
-            services.GetRequiredService<SearchResultSource>().SetSimilarTo(new SimilarSource(summaries[0].Id, summaries[0].FileName, summaries[0].FileModifiedAt));
+            return;
         }
+
+        var first = summaries[0];
+        services.GetRequiredService<SearchResultSource>().SetSimilarTo(
+            new SimilarSource(first.Id, first.FileName, first.FileModifiedAt) { ItemIds = ids });
     }
 }

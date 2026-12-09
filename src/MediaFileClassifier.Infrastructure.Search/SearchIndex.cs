@@ -131,7 +131,12 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
                 IsLessRelevant = entry.IsLessRelevant,
             })
             .ToList();
-        return new SearchResults(hits, total, terms, skipped) { LessRelevantCount = lessRelevant, SkippedCount = outdated };
+        return new SearchResults(hits, total, terms, skipped)
+        {
+            LessRelevantCount = lessRelevant,
+            SkippedCount = outdated,
+            QueryItemsUsed = query.Vector is { ItemIds.Count: > 0 } && index is not null ? index.CountQueryItems(query.Vector) : 0,
+        };
     }
 
     /// <inheritdoc />

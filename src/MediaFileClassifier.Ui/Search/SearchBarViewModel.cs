@@ -187,7 +187,12 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// <summary>
     /// Gets the chip's text, e.g. <c>Similar to: IMG_1234.jpg</c>, or <see langword="null"/> outside similarity mode.
     /// </summary>
-    public string? SimilarLabel => SimilarTo is { } similar ? Localizer.Current.Format("Search_SimilarTo", similar.Name) : null;
+    public string? SimilarLabel => SimilarTo switch
+    {
+        null => null,
+        { IsSingle: true } similar => Localizer.Current.Format("Search_SimilarTo", similar.Name),
+        { } several => Localizer.Current.Format("Search_SimilarToMany", several.ItemIds.Count),
+    };
 
     /// <summary>
     /// Gets the picture being searched with, shown as the chip, or <see langword="null"/>.

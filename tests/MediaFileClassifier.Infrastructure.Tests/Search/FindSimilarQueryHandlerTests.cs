@@ -42,6 +42,80 @@ public sealed class FindSimilarQueryHandlerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FindSimilar_SeveralItems_FindsMoreLikeTheGroup_AndLeavesTheSelectionOut()
+    {
+        // Three beach photos, two more beach photos, and outliers of other themes.
+        var selected = new[]
+        {
+            await bed.AddItemAsync(1, vector: [1, 0.1f, 0, 0]),
+            await bed.AddItemAsync(2, vector: [1, 0, 0.1f, 0]),
+            await bed.AddItemAsync(3, vector: [1, 0.1f, 0.1f, 0]),
+        };
+        var beach4 = await bed.AddItemAsync(4, vector: [1, 0.05f, 0.05f, 0]);
+        var beach5 = await bed.AddItemAsync(5, vector: [0.9f, 0.2f, 0.2f, 0]);
+        var city = await bed.AddItemAsync(6, vector: [0, 1, 0, 0]);
+        var forest = await bed.AddItemAsync(7, vector: [0, 0, 1, 0]);
+        var night = await bed.AddItemAsync(8, vector: [0, 0, 0, 1]);
+
+        var results = await SendAsync(new FindSimilarQuery([.. selected.Select(item => item.Id)]));
+
+        Assert.Equal(SemanticSearchStatus.Used, results.Semantic);
+        Assert.Equal(SearchMode.Similar, results.Mode);
+        Assert.Equal(5, results.TotalCount);
+        Assert.DoesNotContain(results.Hits, hit => selected.Any(item => item.Id == hit.ItemId));
+        Assert.Equal([beach4.Id, beach5.Id], results.Hits.Take(2).Select(hit => hit.ItemId));
+        var outliers = results.Hits.Where(hit => hit.ItemId == city.Id || hit.ItemId == forest.Id || hit.ItemId == night.Id).ToList();
+        Assert.Equal(3, outliers.Count);
+        Assert.True(results.Hits[1].Similarity > outliers.Max(hit => hit.Similarity));
+    }
+
+    [Fact]
+    public async Task FindSimilar_SeveralItems_UsesTheMeanOfTheirVectors_NotTheFirstOne()
+    {
+        var left = await bed.AddItemAsync(1, vector: [1, 0, 0, 0]);
+        var right = await bed.AddItemAsync(2, vector: [0, 1, 0, 0]);
+        var nearLeft = await bed.AddItemAsync(3, vector: [0.95f, 0.1f, 0, 0]);
+        var between = await bed.AddItemAsync(4, vector: [0.7f, 0.7f, 0, 0]);
+
+        var alone = await SendAsync(new FindSimilarQuery(left.Id));
+        var both = await SendAsync(new FindSimilarQuery([left.Id, right.Id]));
+
+        Assert.Equal(nearLeft.Id, alone.Hits[0].ItemId);
+        Assert.Equal([between.Id, nearLeft.Id], both.Hits.Select(hit => hit.ItemId));
+    }
+
+    [Fact]
+    public async Task FindSimilar_SeveralItems_IgnoresTheOnesWithoutAnEmbedding()
+    {
+        var analyzed = await bed.AddItemAsync(1, vector: [1, 0, 0, 0]);
+        var unanalyzed = await bed.AddItemAsync(2);
+        var close = await bed.AddItemAsync(3, vector: [0.9f, 0.1f, 0, 0]);
+        var far = await bed.AddItemAsync(4, vector: [0, 0, 1, 0]);
+
+        var results = await SendAsync(new FindSimilarQuery([analyzed.Id, unanalyzed.Id]));
+
+        Assert.Equal(SemanticSearchStatus.Used, results.Semantic);
+        Assert.Equal([close.Id, far.Id], results.Hits.Select(hit => hit.ItemId));
+        Assert.Equal(1, results.UsedItemCount);
+
+        var withAnotherAnalyzed = await SendAsync(new FindSimilarQuery([analyzed.Id, unanalyzed.Id, close.Id]));
+        Assert.Equal(2, withAnotherAnalyzed.UsedItemCount);
+    }
+
+    [Fact]
+    public async Task FindSimilar_SeveralItemsWithoutEmbeddings_AreNotAnalyzed()
+    {
+        var first = await bed.AddItemAsync(1);
+        var second = await bed.AddItemAsync(2);
+        await bed.AddItemAsync(3, vector: [1, 0, 0, 0]);
+
+        var results = await SendAsync(new FindSimilarQuery([first.Id, second.Id]));
+
+        Assert.Equal(SemanticSearchStatus.NotAnalyzed, results.Semantic);
+        Assert.Empty(results.Hits);
+    }
+
+    [Fact]
     public async Task FindSimilar_Video_UsesItsItemLevelVector()
     {
         var video = await bed.AddItemAsync(1);

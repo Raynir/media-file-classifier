@@ -642,6 +642,36 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task FindSimilar_SeveralItems_AreNotPinned_AndAllGoToTheQuery()
+    {
+        await OpenLibraryAsync(4);
+        var items = library!.ItemList.Items;
+        sender.Hits = [new SearchHit(items[3].Id, 0.95, null, 0.95f, SearchFields.None), new SearchHit(items[2].Id, 0.4, null, 0.4f, SearchFields.None)];
+        source.SetSimilarTo(new SimilarSource(items[0].Id, "IMG_0.jpg") { ItemIds = [items[0].Id, items[1].Id] });
+
+        var count = await source.CountAsync(Token);
+        var page = await source.GetPageAsync(0, 10, Token);
+
+        Assert.Equal(2, count);
+        Assert.Equal([items[3].Id, items[2].Id], page.Select(item => item.Id));
+        Assert.Equal([items[0].Id, items[1].Id], sender.LastSimilar!.ItemIds);
+        Assert.False(source.GetMatch(items[3].Id)!.IsSource);
+        Assert.Equal([items[3].Id, items[2].Id], await source.GetIdsAsync(0, 10, null, Token));
+    }
+
+    [Fact]
+    public void SimilarSource_IsEqualByItsItems()
+    {
+        var first = Id<MediaItem>.New();
+        var second = Id<MediaItem>.New();
+
+        Assert.Equal(new SimilarSource(first, "a") { ItemIds = [first, second] }, new SimilarSource(first, "a") { ItemIds = [first, second] });
+        Assert.NotEqual(new SimilarSource(first, "a") { ItemIds = [first, second] }, new SimilarSource(first, "a"));
+        Assert.True(new SimilarSource(first, "a").IsSingle);
+        Assert.False(new SimilarSource(first, "a") { ItemIds = [first, second] }.IsSingle);
+    }
+
+    [Fact]
     public async Task FindSimilar_ShowsTheSourceFirst_MarkedSource_AndLeavesItOutOfTheTotal()
     {
         await OpenLibraryAsync(4);
@@ -658,7 +688,7 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Equal([items[3].Id, items[1].Id], rest.Select(item => item.Id));
         Assert.True(source.GetMatch(items[0].Id)!.IsSource);
         Assert.Equal(new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false), source.GetMatch(items[3].Id));
-        Assert.Equal(items[0].Id, sender.LastSimilar!.ItemId);
+        Assert.Equal([items[0].Id], sender.LastSimilar!.ItemIds);
         Assert.Equal(
             new SearchSummary(string.Empty, SearchMode.Similar, SemanticSearchStatus.Used, 2, 0, ShowLessRelevant: false, new SimilarSource(items[0].Id, "IMG_0.jpg")),
             source.Summary);

@@ -164,7 +164,7 @@ public sealed class SemanticQueryEncoderTests : IAsyncLifetime
 
         Assert.NotNull(vector);
         Assert.Equal(1.0, Norm(vector.Vector.Span), 3);
-        Assert.Null(vector.ItemId);
+        Assert.Empty(vector.ItemIds);
         Assert.Equal(before, (await bed.Library.Items.GetIdentitiesAsync(Token)).Count);
         Assert.Equal(0, encoder.CachedCount);
     }

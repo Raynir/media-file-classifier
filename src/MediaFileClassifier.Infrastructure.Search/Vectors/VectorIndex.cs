@@ -120,16 +120,9 @@ internal sealed class VectorIndex : IDisposable
                 return [];
             }
 
-            var vector = query.Vector;
-            var exclude = 0;
-            if (query.ItemId is { } itemId)
+            if (!TryResolve(model, query, out var vector, out var exclude))
             {
-                if (model.GetFirstVector(itemId, out exclude) is not { } first)
-                {
-                    return [];
-                }
-
-                vector = first;
+                return [];
             }
 
             return model.Search(vector.Span, k, mask, exclude, Environment.ProcessorCount);
@@ -199,17 +192,86 @@ internal sealed class VectorIndex : IDisposable
                 return 0;
             }
 
-            if (query.ItemId is { } itemId)
-            {
-                return model.GetFirstVector(itemId, out _) is { } first ? model.MeanSimilarity(first) : 0;
-            }
-
-            return model.MeanSimilarity(query.Vector.Span);
+            return TryResolve(model, query, out var vector, out _) ? model.MeanSimilarity(vector.Span) : 0;
         }
         finally
         {
             gate.ExitReadLock();
         }
+    }
+
+    /// <summary>
+    /// Counts the items of a query from items that have vectors of its model.
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <returns>The number of items; 0 for a query from a vector, or when the model has no vectors.</returns>
+    public int CountQueryItems(SearchVector query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        gate.EnterReadLock();
+        try
+        {
+            return models.TryGetValue(query.ModelId, out var model) ? query.ItemIds.Count(model.HasItem) : 0;
+        }
+        finally
+        {
+            gate.ExitReadLock();
+        }
+    }
+
+    // The vector to score and the documents to leave out. A query from items is the normalised mean of their first
+    // vectors of the model, so a single item scores exactly as itself; false when none of them has one.
+    private static bool TryResolve(ModelVectors model, SearchVector query, out ReadOnlyMemory<float> vector, out IReadOnlySet<int>? exclude)
+    {
+        vector = query.Vector;
+        exclude = null;
+        if (query.ItemIds.Count == 0)
+        {
+            return true;
+        }
+
+        var documents = new HashSet<int>();
+        float[]? sum = null;
+        var count = 0;
+        foreach (var itemId in query.ItemIds)
+        {
+            if (model.GetFirstVector(itemId, out var document) is not { } first)
+            {
+                continue;
+            }
+
+            documents.Add(document);
+            count++;
+            if (sum is null)
+            {
+                sum = first;
+            }
+            else
+            {
+                TensorPrimitives.Add(sum, first, sum);
+            }
+        }
+
+        if (sum is null)
+        {
+            return false;
+        }
+
+        exclude = documents;
+        if (count > 1)
+        {
+            var norm = TensorPrimitives.Norm(sum);
+            if (norm == 0 || !float.IsFinite(norm))
+            {
+                return false;
+            }
+
+            TensorPrimitives.Divide(sum, norm, sum);
+        }
+
+        vector = sum;
+        return true;
     }
 
     /// <summary>
@@ -230,7 +292,7 @@ internal sealed class VectorIndex : IDisposable
                 return [];
             }
 
-            return [.. model.Search(vector, count, null, document, Environment.ProcessorCount)
+            return [.. model.Search(vector, count, null, new HashSet<int> { document }, Environment.ProcessorCount)
                 .Where(hit => hit.Similarity >= minSimilarity)
                 .Select(hit => new ItemSimilarity(hit.ItemId, hit.Similarity))];
         }

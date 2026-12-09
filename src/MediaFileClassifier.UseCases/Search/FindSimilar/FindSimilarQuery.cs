@@ -11,11 +11,21 @@ namespace MediaFileClassifier.UseCases.Search.FindSimilar;
 /// <summary>
 /// "Find similar" (E09-S03-T01): the items that look like one item, by its stored embedding, most similar first.
 /// The item itself isn't a result; the browser shows it first, marked Source (D053). A video or an animated image is
-/// compared by its item-level vector. There's no relevance cut: the nearest candidates are all shown.
+/// compared by its item-level vector. There's no relevance cut: the nearest candidates are all shown. With several
+/// items (E09-S11) the query is the mean of their vectors, and none of them is a result.
 /// </summary>
-/// <param name="ItemId">The item to find similar items to.</param>
-public sealed record FindSimilarQuery(Id<MediaItem> ItemId) : IRequest<MediaSearchResults>
+/// <param name="ItemIds">The items to find similar items to; at least one.</param>
+public sealed record FindSimilarQuery(IReadOnlyList<Id<MediaItem>> ItemIds) : IRequest<MediaSearchResults>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FindSimilarQuery"/> class for one item.
+    /// </summary>
+    /// <param name="itemId">The item to find similar items to.</param>
+    public FindSimilarQuery(Id<MediaItem> itemId)
+        : this([itemId])
+    {
+    }
+
     /// <summary>
     /// Gets the structured filters, such as the browse scope.
     /// </summary>

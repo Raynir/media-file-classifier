@@ -83,7 +83,7 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
             SemanticSearchStatus.ModelMissing => localizer.Get("Search_Hint_ModelMissing"),
             SemanticSearchStatus.IndexNotReady => localizer.Get("Search_Hint_IndexNotReady"),
             SemanticSearchStatus.Failed => localizer.Get("Search_Hint_Failed"),
-            SemanticSearchStatus.NotAnalyzed => localizer.Get("Search_Hint_NotAnalyzed"),
+            SemanticSearchStatus.NotAnalyzed => localizer.Get(summary.SimilarTo is { IsSingle: false } ? "Search_Hint_NotAnalyzedSeveral" : "Search_Hint_NotAnalyzed"),
             SemanticSearchStatus.Outdated => localizer.Get("Search_Hint_Outdated"),
             _ => null,
         };
@@ -91,6 +91,12 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
         {
             // D051: the items analyzed with an older model are left out of the semantic search until re-indexed.
             Hint = localizer.Format("Search_Hint_SkippedOutdated", summary.SkippedCount);
+        }
+
+        if (Hint is null && summary.SimilarTo is { IsSingle: false } several && summary.UsedItemCount is > 0 && summary.UsedItemCount < several.ItemIds.Count)
+        {
+            // E09-S11: the items that aren't analyzed yet don't count towards the query.
+            Hint = localizer.Format("Search_Hint_SomeItemsUsed", summary.UsedItemCount, several.ItemIds.Count);
         }
 
         LessRelevantText = summary.ShowLessRelevant

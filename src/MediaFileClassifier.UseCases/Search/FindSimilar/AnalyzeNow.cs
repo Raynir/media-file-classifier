@@ -143,7 +143,7 @@ public sealed partial class AnalyzeNow
         Watch started;
         lock (gate)
         {
-            if (source.SimilarTo is not { } similar || watch is not null || session.Current is not { } library)
+            if (source.SimilarTo is not { IsSingle: true } similar || watch is not null || session.Current is not { } library)
             {
                 return;
             }
@@ -191,7 +191,7 @@ public sealed partial class AnalyzeNow
     // is shown.
     private void Update()
     {
-        var similar = source.SimilarTo;
+        var similar = source.SimilarTo is { IsSingle: true } one ? one : null;
         var summary = source.Summary;
         bool changed;
         lock (gate)

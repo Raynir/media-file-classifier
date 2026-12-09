@@ -142,6 +142,42 @@ public sealed class VectorIndexTests
     }
 
     [Fact]
+    public void FindSimilar_SeveralItems_StartsFromTheNormalisedMeanOfTheirFirstVectors_AndLeavesThemOut()
+    {
+        var data = SyntheticItems.Create(400, 3, Dimension, seed: 9);
+        using var index = Build(data);
+        var selected = new[] { data[17], data[40], data[41] };
+        var sum = new float[Dimension];
+        foreach (var item in selected)
+        {
+            TensorPrimitives.Add(sum, RoundToHalf(item.Vectors[0]), sum);
+        }
+
+        TensorPrimitives.Divide(sum, TensorPrimitives.Norm(sum), sum);
+
+        var actual = index.Search(SearchVector.FromItems(ModelA, selected.Select(item => item.ItemId)), 10, null);
+
+        var expected = BruteForce(data.Except(selected).ToList(), sum, 10, roundToHalf: true, mask: null);
+        Assert.Equal(expected.Select(hit => hit.Document), actual.Select(hit => hit.DocumentId));
+        Assert.DoesNotContain(actual, hit => selected.Any(item => item.ItemId == hit.ItemId));
+    }
+
+    [Fact]
+    public void FindSimilar_SeveralItems_SkipsThoseWithoutVectors_AndFindsNothingWhenNoneHasOne()
+    {
+        var data = SyntheticItems.Create(50, 1, Dimension, seed: 2);
+        using var index = Build(data);
+
+        var withUnknown = index.Search(SearchVector.FromItems(ModelA, [data[3].ItemId, Id<MediaItem>.New()]), 10, null);
+        var single = index.Search(SearchVector.FromItem(ModelA, data[3].ItemId), 10, null);
+        var none = index.Search(SearchVector.FromItems(ModelA, [Id<MediaItem>.New(), Id<MediaItem>.New()]), 10, null);
+
+        Assert.Equal(single.Select(hit => hit.DocumentId), withUnknown.Select(hit => hit.DocumentId));
+        Assert.Empty(none);
+        Assert.Throws<ArgumentException>(() => SearchVector.FromItems(ModelA, []));
+    }
+
+    [Fact]
     public void FindSimilar_ItemWithoutVectors_FindsNothing()
     {
         using var index = Build(SyntheticItems.Create(50, 1, Dimension, seed: 2));

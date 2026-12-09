@@ -48,7 +48,8 @@ jobs:
       # D747: print the 20 slowest tests, and keep the TRX files of every run to show drift.
       - run: dotnet test --configuration Release --no-build --report-xunit-trx --show-slowest-tests 20
 
-      # D744, D747: fails the job on a default-run test over 5 s (outside the allowlist) or a project over its wall budget.
+      # D744, D747: fails the job on a default-run test over 15 s that is not in the allowlist; 5-15 s, a project over its wall budget
+      # and a stale allowlist entry are warnings in the job summary (see docs/testing.md, "Duration checks").
       - name: Check test durations
         if: ${{ !cancelled() }}
         shell: pwsh

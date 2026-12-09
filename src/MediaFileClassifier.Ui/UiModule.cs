@@ -15,6 +15,7 @@ using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
 using MediaFileClassifier.Ui.Search;
+using MediaFileClassifier.Ui.Search.Popup;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Activity;
@@ -116,6 +117,7 @@ public static class UiModule
             .Register<ToolbarViewModel, ToolbarView>()
             .Register<ThumbnailSizeViewModel, ThumbnailSizeView>()
             .Register<SearchBarViewModel, SearchBarView>()
+            .Register<SearchPopupViewModel, SearchPopupHostView>()
             .Register<ModelManagementViewModel, ModelManagementView>()
             .Register<HardwareSettingsViewModel, HardwareSettingsView>()
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
@@ -308,6 +310,9 @@ public static class UiModule
 
         // Unified search (E09-S01): the box in the toolbar and the notice above the results.
         services.TryAddSingleton<IReferenceImagePicker, AvaloniaReferenceImagePicker>();
+        // The popup under the box (MFC-1140). Stories add sections with
+        // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
+        services.AddSingleton<SearchPopupViewModel>();
         services.AddSingleton(provider => new SearchBarViewModel(
             provider.GetRequiredService<SearchResultSource>(),
             provider.GetRequiredService<ISender>(),
@@ -316,7 +321,8 @@ public static class UiModule
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
-            clock: provider.GetRequiredService<TimeProvider>()));
+            clock: provider.GetRequiredService<TimeProvider>(),
+            suggestions: provider.GetRequiredService<SearchPopupViewModel>()));
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

@@ -17,6 +17,8 @@ namespace MediaFileClassifier.Ui.Views.Search;
 /// </summary>
 public partial class SearchBarView : UserControl
 {
+    private const double MinimumPopupWidth = 360;
+
     private SearchBarViewModel? viewModel;
 
     /// <summary>
@@ -33,6 +35,17 @@ public partial class SearchBarView : UserControl
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
         SearchBox.PastingFromClipboard += OnPasting;
+        SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
+        SearchBox.GotFocus += (_, _) => viewModel?.Suggestions?.SetBoxFocus(true);
+        SearchBox.LostFocus += (_, _) => viewModel?.Suggestions?.SetBoxFocus(false);
+        SearchBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.CaretIndexProperty && viewModel is not null)
+            {
+                viewModel.CaretIndex = SearchBox.CaretIndex;
+            }
+        };
+        SearchBox.SizeChanged += (_, _) => SuggestionContent.Width = Math.Max(MinimumPopupWidth, SearchBox.Bounds.Width);
     }
 
     /// <inheritdoc />
@@ -42,12 +55,21 @@ public partial class SearchBarView : UserControl
         if (viewModel is not null)
         {
             viewModel.FocusRequested -= OnFocusRequested;
+            if (viewModel.Suggestions is { } old)
+            {
+                old.Activated -= OnSuggestionActivated;
+            }
         }
 
         viewModel = DataContext as SearchBarViewModel;
         if (viewModel is not null && VisualRoot is not null)
         {
             viewModel.FocusRequested += OnFocusRequested;
+        }
+
+        if (viewModel?.Suggestions is { } suggestions)
+        {
+            suggestions.Activated += OnSuggestionActivated;
         }
     }
 
@@ -131,6 +153,38 @@ public partial class SearchBarView : UserControl
 
         e.Handled = true;
         _ = PasteAsync(viewModel, clipboard);
+    }
+
+    // D771: the box drives the popup, which gets the keys first. Enter with no highlight searches the text now, and
+    // Esc with the popup closed clears the box, as before the popup existed.
+    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        if (viewModel.Suggestions is { } suggestions && suggestions.HandleKey(e.Key, e.KeyModifiers))
+        {
+            e.Handled = true;
+        }
+        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Enter)
+        {
+            viewModel.SubmitCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Escape && viewModel.ClearCommand.CanExecute(null))
+        {
+            viewModel.ClearCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    // Every activation returns the focus to the box, with the caret at the end.
+    private void OnSuggestionActivated(object? sender, EventArgs e)
+    {
+        SearchBox.Focus();
+        SearchBox.CaretIndex = SearchBox.Text?.Length ?? 0;
     }
 
     private void OnFocusRequested(object? sender, EventArgs e)

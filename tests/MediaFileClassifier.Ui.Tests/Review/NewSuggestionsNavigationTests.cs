@@ -38,59 +38,71 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
     [Fact]
     public async Task LeavingTheQueueWithChoices_Stay_KeepsTheEntryAndTheQueue_Discard_SelectsTheNewEntry()
     {
-        var panel = await OpenPanelAsync();
-        var queue = await OpenQueueAsync(panel);
-        Assert.Single(queue.ChangedRows).Choose(FieldResolution.AcceptNew);
-        var allMedia = panel.Sections[0].Entries[0];
-        var scope = app.Services.GetRequiredService<LibraryItemsSource>().Scope;
+        // On the UI thread, like the app: the panel posts its refreshes there, and from a worker thread they could land mid-test.
+        await TestApp.RunAsync(async () =>
+        {
+            var panel = await OpenPanelAsync();
+            var queue = await OpenQueueAsync(panel);
+            Assert.Single(queue.ChangedRows).Choose(FieldResolution.AcceptNew);
+            var allMedia = panel.Sections[0].Entries[0];
+            var scope = app.Services.GetRequiredService<LibraryItemsSource>().Scope;
 
-        Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay);
-        panel.Select(allMedia);
+            Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay);
+            panel.Select(allMedia);
 
-        Assert.Same(NewSuggestions(panel), panel.SelectedEntry);
-        Assert.Same(NewSuggestions(panel), panel.SelectedItem);
-        Assert.Same(queue, Regions.Browser);
-        Assert.Equal(scope, app.Services.GetRequiredService<LibraryItemsSource>().Scope);
+            Assert.Same(NewSuggestions(panel), panel.SelectedEntry);
+            Assert.Same(NewSuggestions(panel), panel.SelectedItem);
+            Assert.Same(queue, Regions.Browser);
+            Assert.Equal(scope, app.Services.GetRequiredService<LibraryItemsSource>().Scope);
 
-        Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Discard);
-        panel.Select(allMedia);
+            Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Discard);
+            panel.Select(allMedia);
 
-        await TestWait.UntilAsync(() => ReferenceEquals(panel.SelectedEntry, allMedia), () => "ReferenceEquals(panel.SelectedEntry, allMedia)");
-        Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
+            await TestWait.UntilAsync(() => ReferenceEquals(panel.SelectedEntry, allMedia), () => "ReferenceEquals(panel.SelectedEntry, allMedia)");
+            Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
+        });
     }
 
     [Fact]
     public async Task ClosingTheQueue_HighlightsTheBrowsersEntry_SoTheQueueCanBeOpenedAgain()
     {
-        var panel = await OpenPanelAsync();
-        var queue = await OpenQueueAsync(panel);
+        // On the UI thread, like the app: the panel posts its refreshes there, and from a worker thread they could land mid-test.
+        await TestApp.RunAsync(async () =>
+        {
+            var panel = await OpenPanelAsync();
+            var queue = await OpenQueueAsync(panel);
 
-        await queue.CloseCommand.ExecuteAsync(null);
+            await queue.CloseCommand.ExecuteAsync(null);
 
-        Assert.Same(panel.Sections[0].Entries[0], panel.SelectedEntry);
-        Assert.False(NewSuggestions(panel).IsSelected);
-        panel.SelectedItem = NewSuggestions(panel);
-        Assert.IsType<RunComparisonViewModel>(Regions.Browser);
+            Assert.Same(panel.Sections[0].Entries[0], panel.SelectedEntry);
+            Assert.False(NewSuggestions(panel).IsSelected);
+            panel.SelectedItem = NewSuggestions(panel);
+            Assert.IsType<RunComparisonViewModel>(Regions.Browser);
+        });
     }
 
     [Fact]
     public async Task LibraryChange_ClosesTheQueueWithoutAsking_AndDropsItsChoices()
     {
-        var panel = await OpenPanelAsync();
-        var queue = await OpenQueueAsync(panel);
-        Assert.Single(queue.ChangedRows).Choose(FieldResolution.AcceptNew);
-        var asked = 0;
-        Guard.Ask = _ =>
+        // On the UI thread, like the app: the panel posts its refreshes there, and from a worker thread they could land mid-test.
+        await TestApp.RunAsync(async () =>
         {
-            asked++;
-            return Task.FromResult(UnsavedChangesChoice.Stay);
-        };
+            var panel = await OpenPanelAsync();
+            var queue = await OpenQueueAsync(panel);
+            Assert.Single(queue.ChangedRows).Choose(FieldResolution.AcceptNew);
+            var asked = 0;
+            Guard.Ask = _ =>
+            {
+                asked++;
+                return Task.FromResult(UnsavedChangesChoice.Stay);
+            };
 
-        app.Services.GetRequiredService<BrowserPages>().CloseForLibraryChange();
+            app.Services.GetRequiredService<BrowserPages>().CloseForLibraryChange();
 
-        Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
-        Assert.Equal(0, asked);
-        Assert.False(Guard.HasUnsavedChanges);
+            Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
+            Assert.Equal(0, asked);
+            Assert.False(Guard.HasUnsavedChanges);
+        });
     }
 
     public ValueTask DisposeAsync() => app.DisposeAsync();

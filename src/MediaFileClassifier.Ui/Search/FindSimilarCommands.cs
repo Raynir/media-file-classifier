@@ -39,8 +39,9 @@ public sealed class FindSimilarCommands(ISender sender, SelectionModel selection
             return;
         }
 
-        // The first selected item names the chip and gives its thumbnail; the order of the IDs is the selection's.
-        var summaries = await sender.Send(new GetItemSummariesQuery([.. ids]));
+        // The first selected item names the chip and gives its thumbnail; only it is read, since a select-all can be
+        // thousands of items.
+        var summaries = await sender.Send(new GetItemSummariesQuery([ids[0]]));
         if (summaries.Count == 0)
         {
             return;
@@ -48,6 +49,6 @@ public sealed class FindSimilarCommands(ISender sender, SelectionModel selection
 
         var first = summaries[0];
         services.GetRequiredService<SearchResultSource>().SetSimilarTo(
-            new SimilarSource(first.Id, first.FileName, first.FileModifiedAt) { ItemIds = [.. summaries.Select(summary => summary.Id)] });
+            new SimilarSource(first.Id, first.FileName, first.FileModifiedAt) { ItemIds = ids });
     }
 }

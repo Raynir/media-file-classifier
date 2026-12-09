@@ -63,7 +63,7 @@ public static class QueryParser
         private void ReadPart()
         {
             var start = position;
-            var negated = text[start] == '-' && start + 1 < text.Length && !char.IsWhiteSpace(text[start + 1]);
+            var negated = text[start] == '-' && start + 1 < text.Length && (char.IsLetter(text[start + 1]) || text[start + 1] == '"');
             var body = negated ? start + 1 : start;
 
             if (text[body] == '"')

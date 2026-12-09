@@ -94,6 +94,18 @@ public sealed class QueryOperatorTests(QueryOperatorTests.Library library) : ICl
         Assert.Equal(expected, await library.SearchAsync(new SearchMediaQuery { Text = text }));
     }
 
+    [Theory]
+    [InlineData("after:2024 before:2023")]
+    [InlineData("after:2023 before:2023")]
+    public async Task DatesThatLeaveNoRange_AreIgnoredWithAHint(string text)
+    {
+        var mapping = await library.Mapper.MapAsync(QueryParser.Parse(text), Token);
+
+        Assert.True(mapping.Filters.IsEmpty);
+        Assert.All(mapping.Hints, hint => Assert.Equal(QueryHintKind.Contradiction, hint.Kind));
+        Assert.Equal(2, mapping.Hints.Count);
+    }
+
     [Fact]
     public async Task UnknownFolderOrCollection_IsPlainTextWithAHint()
     {

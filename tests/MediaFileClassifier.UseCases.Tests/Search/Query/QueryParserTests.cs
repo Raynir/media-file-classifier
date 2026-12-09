@@ -110,6 +110,8 @@ public sealed class QueryParserTests
 
     [Theory]
     [InlineData("-")]
+    [InlineData("-5")]
+    [InlineData("-.5")]
     [InlineData("t-shirt")]
     [InlineData("10:30")]
     [InlineData("https://example.com")]

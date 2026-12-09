@@ -260,6 +260,13 @@ public sealed class QueryMapper(FilterRegistry filters, IMediaFormatRegistry for
             }
         }
 
+        // The range starts on From and ends before To: nothing fits when it starts at or after its end.
+        if (from is { } begin && to is { } finish && begin >= finish)
+        {
+            mapping.Hint(nodes, QueryHintKind.Contradiction);
+            return state;
+        }
+
         return state.Set(QueryFilterIds.Date, new DateRangeValue(null, from is { } f ? LocalMidnight(f) : null, to is { } t ? LocalMidnight(t) : null));
     }
 

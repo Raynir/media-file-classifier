@@ -48,11 +48,11 @@ jobs:
       # D747: print the 20 slowest tests, and keep the TRX files of every run to show drift.
       - run: dotnet test --configuration Release --no-build --report-xunit-trx --show-slowest-tests 20
 
-      # D744, D747: a default-run test over 5 s or a project over its wall budget. Report-only until MFC-1132 adds -Enforce.
+      # D744, D747: fails the job on a default-run test over 5 s (outside the allowlist) or a project over its wall budget.
       - name: Check test durations
         if: ${{ !cancelled() }}
         shell: pwsh
-        run: tools/Test-Budget.ps1
+        run: tools/Test-Budget.ps1 -Enforce
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

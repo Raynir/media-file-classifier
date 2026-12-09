@@ -1,8 +1,10 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Net;
 using System.Security.Cryptography;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.AI.Models;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.AI.Models;
 
@@ -346,7 +348,7 @@ public sealed class ModelDownloaderTests : IDisposable
                 onRead?.Invoke();
                 if (stall)
                 {
-                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                    await TestWait.NeverAsync(cancellationToken);
                 }
             }
 

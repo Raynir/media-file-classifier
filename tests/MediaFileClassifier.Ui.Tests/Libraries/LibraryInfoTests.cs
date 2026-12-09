@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;

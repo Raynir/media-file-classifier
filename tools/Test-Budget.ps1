@@ -10,7 +10,7 @@
     It writes a per-project duration summary (Markdown) and, on GitHub Actions, adds it to the job summary.
 
     Without -Enforce the script only reports: violations show as warnings and the exit code stays 0. With -Enforce a
-    violation exits with 1. Report-only is the mode until W7 (MFC-1132) turns the check on.
+    violation exits with 1. CI runs with -Enforce (MFC-1132).
 
     -WriteAllowlist rewrites the allowlist from the TRX files: every test over the budget, one name per line.
 

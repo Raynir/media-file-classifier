@@ -1,0 +1,7 @@
+// Banned in src (D746, MFC-1132). A hit is RS0030 and an error. Time-based code takes a TimeProvider (D758, D763).
+M:System.Threading.Thread.Sleep(System.Int32);Never block a thread; await a TimeProvider delay (TimeProvider.Delay) or use UiTimer
+M:System.Threading.Thread.Sleep(System.TimeSpan);Never block a thread; await a TimeProvider delay (TimeProvider.Delay) or use UiTimer
+M:System.Threading.Tasks.Task.Delay(System.Int32);Delay on a TimeProvider (Task.Delay(TimeSpan, TimeProvider, CancellationToken)) so tests can move a clock
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);Delay on a TimeProvider (Task.Delay(TimeSpan, TimeProvider, CancellationToken)) so tests can move a clock
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);Delay on a TimeProvider (Task.Delay(TimeSpan, TimeProvider, CancellationToken)) so tests can move a clock
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);Delay on a TimeProvider (Task.Delay(TimeSpan, TimeProvider, CancellationToken)) so tests can move a clock

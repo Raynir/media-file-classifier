@@ -177,7 +177,7 @@ public sealed class ActivityLogViewModelTests
         changes.Raise();
         Assert.Single(posted);
         posted[0]();
-        await WaitForAsync(() => model.Rows.Count == before.Count + 1);
+        await TestWait.UntilAsync(() => model.Rows.Count == before.Count + 1, () => "model.Rows.Count == before.Count + 1");
 
         Assert.Equal(("Rescan finished", true), (model.Rows[1].Title, before.All(model.Rows.Contains)));
     }
@@ -223,7 +223,7 @@ public sealed class ActivityLogViewModelTests
         }
 
         var sender = new LogSender(log, existing);
-        var model = new ActivityLogViewModel(sender, changes, TestLocalizer.EnUs(), new FixedClock(Now), navigator, null, action => action());
+        var model = new ActivityLogViewModel(sender, changes, TestLocalizer.EnUs(), new ManualClock(Now, TimeZoneInfo.Utc), navigator, null, action => action());
         await model.RefreshAsync(Token);
         var gate = new TaskCompletionSource();
         sender.Gate = gate;
@@ -279,7 +279,7 @@ public sealed class ActivityLogViewModelTests
         }
 
         var sender = new LogSender(log, existing);
-        var model = new ActivityLogViewModel(sender, changes, TestLocalizer.EnUs(), new FixedClock(Now), navigator, null, action => action());
+        var model = new ActivityLogViewModel(sender, changes, TestLocalizer.EnUs(), new ManualClock(Now, TimeZoneInfo.Utc), navigator, null, action => action());
         await model.RefreshAsync(Token);
         var shown = model.Rows.Count;
         sender.Failure = new InvalidDataException("database is locked");
@@ -301,7 +301,7 @@ public sealed class ActivityLogViewModelTests
     {
         Add(ActivityEventType.Import, Now);
         var sender = new LogSender(log, existing) { Failure = new OperationCanceledException() };
-        var model = new ActivityLogViewModel(sender, changes, TestLocalizer.EnUs(), new FixedClock(Now), navigator, null, action => action());
+        var model = new ActivityLogViewModel(sender, changes, TestLocalizer.EnUs(), new ManualClock(Now, TimeZoneInfo.Utc), navigator, null, action => action());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.RefreshAsync(Token));
     }
@@ -312,7 +312,7 @@ public sealed class ActivityLogViewModelTests
         Add(ActivityEventType.Import, Now);
         var session = new SwitchableSession();
         var posted = new List<Action>();
-        var model = new ActivityLogViewModel(new LogSender(log, existing), changes, TestLocalizer.EnUs(), new FixedClock(Now), navigator, null, posted.Add, session);
+        var model = new ActivityLogViewModel(new LogSender(log, existing), changes, TestLocalizer.EnUs(), new ManualClock(Now, TimeZoneInfo.Utc), navigator, null, posted.Add, session);
         model.Attach();
         await model.RefreshAsync(Token);
         log.Events.Clear();
@@ -320,7 +320,7 @@ public sealed class ActivityLogViewModelTests
         session.Raise();
         Assert.Single(posted);
         posted[0]();
-        await WaitForAsync(() => model.IsEmpty);
+        await TestWait.UntilAsync(() => model.IsEmpty, () => "model.IsEmpty");
 
         Assert.Empty(model.Rows);
     }
@@ -350,7 +350,7 @@ public sealed class ActivityLogViewModelTests
 
         clock.Advance(TimeSpan.FromHours(2));
 
-        await WaitForAsync(() => model.Rows[0].Header == "Yesterday");
+        await TestWait.UntilAsync(() => model.Rows[0].Header == "Yesterday", () => "model.Rows[0].Header == \"Yesterday\"");
         Assert.Equal(["Yesterday", "Import finished"], model.Rows.Select(row => row.IsHeader ? row.Header : row.Title));
         model.Detach();
     }
@@ -371,18 +371,8 @@ public sealed class ActivityLogViewModelTests
         Assert.Equal("Today", model.Rows[0].Header);
     }
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++)
-        {
-            await Task.Delay(10, Token);
-        }
-
-        Assert.True(condition());
-    }
-
     private ActivityLogViewModel CreateModel(Action<Action>? post = null) =>
-        new(new LogSender(log, existing), changes, TestLocalizer.EnUs(), new FixedClock(Now), navigator, null, post ?? (action => action()));
+        new(new LogSender(log, existing), changes, TestLocalizer.EnUs(), new ManualClock(Now, TimeZoneInfo.Utc), navigator, null, post ?? (action => action()));
 
     private void Add(
         ActivityEventType type,
@@ -392,13 +382,6 @@ public sealed class ActivityLogViewModelTests
         Dictionary<string, long>? counts = null,
         Id<IndexedFolder>? folder = null) =>
         log.Events.Add(new ActivityEvent(Id<ActivityEvent>.New(), type, severity, at, subject, counts, folder, null));
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 
     private sealed class RecordingNavigator : IActivityNavigator
     {

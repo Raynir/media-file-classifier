@@ -42,7 +42,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.False(review.IsLoading);
         Assert.Equal(1, review.Number);
         Assert.Equal(items[0].Id, review.Editor.ItemId);
-        await WaitUntilAsync(() => review.Progress is { Pending: 3 });
+        await TestWait.UntilAsync(() => review.Progress is { Pending: 3 }, () => "review.Progress is { Pending: 3 }");
         Assert.Contains("of 3", review.PositionText, StringComparison.Ordinal);
         Assert.True(review.AcceptCommand.CanExecute(null));
         Assert.False(review.PreviousCommand.CanExecute(null));
@@ -242,7 +242,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         review.Editor.Descriptive[0].Text = "Puppy";
         await review.SaveEditAsync();
 
-        await WaitUntilAsync(() => review.Item?.Id == items[1].Id);
+        await TestWait.UntilAsync(() => review.Item?.Id == items[1].Id, () => "review.Item?.Id == items[1].Id");
         Assert.False(review.IsEditing);
         Assert.Equal(ReviewOutcome.Edited, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
         Assert.Equal(1, review.SessionReviewed);
@@ -304,7 +304,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         Assert.True(review.IsEnded);
         Assert.False(review.HasItem);
-        await WaitUntilAsync(() => review.Progress is { Pending: 1 });
+        await TestWait.UntilAsync(() => review.Progress is { Pending: 1 }, () => "review.Progress is { Pending: 1 }");
         Assert.True(review.CanReviewSkipped);
         Assert.False(review.IsAllCaughtUp);
 
@@ -331,7 +331,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     {
         var items = await CreateLibraryAsync(8);
         var review = await OpenAsync();
-        await WaitUntilAsync(() => review.PreparedCount == 4);
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
         await Library.Items.DeleteAsync(items[5].Id, Token);
         for (var step = 0; step < 4; step++)
         {
@@ -350,12 +350,12 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     {
         var items = await CreateLibraryAsync(8);
         var review = await OpenAsync();
-        await WaitUntilAsync(() => review.PreparedCount == 4);
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
         Assert.Equal(items.Take(4).Select(item => item.Id), review.PreparedIds.OrderBy(id => items.Select(item => item.Id).ToList().IndexOf(id)));
 
         await review.SkipCommand.ExecuteAsync(null);
         await review.SkipCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => review.PreparedIds.Contains(items[5].Id));
+        await TestWait.UntilAsync(() => review.PreparedIds.Contains(items[5].Id), () => "review.PreparedIds.Contains(items[5].Id)");
 
         Assert.Equal(5, review.PreparedCount);
         Assert.DoesNotContain(items[0].Id, review.PreparedIds);
@@ -367,7 +367,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     {
         await CreateLibraryAsync(4);
         var review = await OpenAsync();
-        await WaitUntilAsync(() => review.PreparedCount == 4);
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
 
         review.Deactivate();
 
@@ -382,14 +382,14 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         const int Count = 300;
         await CreateLibraryAsync(Count);
         var review = await OpenAsync();
-        await WaitUntilAsync(() => review.PreparedCount == 4);
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
 
         var steps = new List<double>();
         for (var index = 0; index < 20; index++)
         {
             await review.SkipCommand.ExecuteAsync(null);
             steps.Add(review.LastStepMilliseconds);
-            await WaitUntilAsync(() => review.PreparedCount == 5 || review.PreparedCount == 4);
+            await TestWait.UntilAsync(() => review.PreparedCount == 5 || review.PreparedCount == 4, () => "review.PreparedCount == 5 || review.PreparedCount == 4");
             await Task.Delay(30, Token);
         }
 
@@ -402,16 +402,6 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var until = DateTime.UtcNow.AddSeconds(10);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < until, "The condition was not met in time.");
-            await Task.Delay(10, Token);
-        }
-    }
 
     private SingleReviewViewModel NewReview(UnsavedChangesGuard? guard = null) =>
         new(app.Services.GetRequiredService<ISender>(), app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs(), guard);

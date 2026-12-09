@@ -5,13 +5,13 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.StatusBar;
 using MediaFileClassifier.Ui.Tests.Commands;
-using MediaFileClassifier.Ui.Tests.Shell;
 using MediaFileClassifier.Ui.ViewModels.Processing;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 using MediaFileClassifier.UseCases.Import.RetryFailedItems;
@@ -37,7 +37,7 @@ public sealed class ProcessingPanelViewModelTests : IDisposable
 
     public ProcessingPanelViewModelTests()
     {
-        feed = new ProgressFeed(progress, new ManualTimeProvider(), action => action());
+        feed = new ProgressFeed(progress, new ManualClock(), action => action());
         panel = new ProcessingPanelViewModel(sender, feed, Localizer.Current, platform);
     }
 
@@ -244,7 +244,7 @@ public sealed class ProcessingPanelViewModelTests : IDisposable
         sender.Queue = new ProcessingQueue([started], []);
 
         progress.Set(Summary(started, null, 0, new StageProgress("rescan", 1, 0, 0, true)));
-        await WaitUntilAsync(() => panel.Active.Count == 1);
+        await TestWait.UntilAsync(() => panel.Active.Count == 1, () => "panel.Active.Count == 1");
 
         Assert.Equal("Rescan", Assert.Single(panel.Active).Description);
     }
@@ -302,14 +302,6 @@ public sealed class ProcessingPanelViewModelTests : IDisposable
 
         Assert.Equal(1, requested);
         Assert.Equal(calls, sender.Calls);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++)
-        {
-            await Task.Delay(10, Token);
-        }
     }
 
     [Fact]

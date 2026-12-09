@@ -26,13 +26,22 @@ public sealed class ManualClock : TimeProvider
     private readonly List<ManualTimer> timers = [];
     private readonly Lock syncRoot = new();
     private readonly DateTimeOffset start;
+    private readonly TimeZoneInfo? localTimeZone;
     private TimeSpan now;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ManualClock"/> class.
     /// </summary>
     /// <param name="start">The time it starts at; the Unix epoch by default.</param>
-    public ManualClock(DateTimeOffset? start = null) => this.start = start ?? DateTimeOffset.UnixEpoch;
+    /// <param name="localTimeZone">The zone <see cref="TimeProvider.GetLocalNow"/> uses; this machine's zone by default.</param>
+    public ManualClock(DateTimeOffset? start = null, TimeZoneInfo? localTimeZone = null)
+    {
+        this.start = start ?? DateTimeOffset.UnixEpoch;
+        this.localTimeZone = localTimeZone;
+    }
+
+    /// <inheritdoc />
+    public override TimeZoneInfo LocalTimeZone => localTimeZone ?? base.LocalTimeZone;
 
     /// <inheritdoc />
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;

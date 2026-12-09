@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Shell;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,7 +14,7 @@ public sealed class LayoutStoreTests
     private static readonly WindowPlacement Docked = new(2600, 40, 1600, 1000, IsMaximized: true);
 
     private readonly FakeSettingsService settings = new();
-    private readonly ManualTimeProvider time = new();
+    private readonly ManualClock time = new();
     private readonly ShellLayout layout = new();
 
     [Fact]

@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Localization;
@@ -182,7 +183,7 @@ public sealed class CollectionCoversTests : IAsyncDisposable
         Assert.True(covers.IsPicking);
         Assert.Equal(0, selection.Count);
         await selection.ApplyAsync(2, SelectionGesture.Replace);
-        await WaitAsync(async () => (await Sender.Send(new GetCollectionCoversQuery(), Token))[id].IsPinned);
+        await TestWait.UntilAsync(async _ => (await Sender.Send(new GetCollectionCoversQuery(), Token))[id].IsPinned, held => held, _ => "the cover to be pinned");
         Assert.False(covers.IsPicking);
         Assert.Equal(ids[2], (await Sender.Send(new GetCollectionCoversQuery(), Token))[id].ItemId);
     }
@@ -225,16 +226,6 @@ public sealed class CollectionCoversTests : IAsyncDisposable
 
     private static NavigationEntry EntryOf(NavigationPanelViewModel panel, Id<Collection> id) =>
         panel.Sections.SelectMany(section => section.Entries).Single(entry => entry.Key == id.ToString());
-
-    private static async Task WaitAsync(Func<Task<bool>> condition)
-    {
-        using var cap = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cap.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!await condition())
-        {
-            await Task.Delay(10, cap.Token);
-        }
-    }
 
     private static MediaItem Item(IndexedFolder folder, string path)
     {

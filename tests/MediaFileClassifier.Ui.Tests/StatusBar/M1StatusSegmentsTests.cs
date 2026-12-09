@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Libraries;
@@ -9,7 +10,6 @@ using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.StatusBar;
 using MediaFileClassifier.Ui.Tests.Browser;
-using MediaFileClassifier.Ui.Tests.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.UseCases.Libraries.CountOfflineFolders;
 
@@ -62,7 +62,7 @@ public sealed class M1StatusSegmentsTests
     {
         var sender = new FakeOfflineSender();
         var progress = new FakeJobProgress();
-        var clock = new ManualTimeProvider();
+        var clock = new ManualClock();
         using var feed = new ProgressFeed(progress, clock, action => action());
         var statusBar = new StatusBarViewModel([new OfflineFoldersStatusSegment(sender, new FakeBrowserSession(), feed, Localizer.Current)]);
         var segment = Assert.Single(statusBar.Right);
@@ -93,7 +93,7 @@ public sealed class M1StatusSegmentsTests
         var sender = new FakeOfflineSender();
         var session = new FakeBrowserSession();
         var progress = new FakeJobProgress();
-        using var feed = new ProgressFeed(progress, new ManualTimeProvider(), action => action());
+        using var feed = new ProgressFeed(progress, new ManualClock(), action => action());
         var statusBar = new StatusBarViewModel([new OfflineFoldersStatusSegment(sender, session, feed, Localizer.Current)]);
         var segment = Assert.Single(statusBar.Right);
 

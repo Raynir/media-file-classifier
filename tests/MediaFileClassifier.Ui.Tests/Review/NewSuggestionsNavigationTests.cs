@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
@@ -54,7 +55,7 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
         Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Discard);
         panel.Select(allMedia);
 
-        await WaitForAsync(() => ReferenceEquals(panel.SelectedEntry, allMedia));
+        await TestWait.UntilAsync(() => ReferenceEquals(panel.SelectedEntry, allMedia), () => "ReferenceEquals(panel.SelectedEntry, allMedia)");
         Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
     }
 
@@ -97,22 +98,12 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
     private static NavigationEntry NewSuggestions(NavigationPanelViewModel panel) =>
         panel.Sections[0].Entries.Single(entry => entry.Key == LibraryNavigation.NewSuggestionsKey);
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 200 && !condition(); attempt++)
-        {
-            await Task.Delay(25, Token);
-        }
-
-        Assert.True(condition());
-    }
-
     private async Task<RunComparisonViewModel> OpenQueueAsync(NavigationPanelViewModel panel)
     {
         panel.Select(NewSuggestions(panel));
         var queue = Assert.IsType<RunComparisonViewModel>(Regions.Browser);
         await queue.Loading;
-        await WaitForAsync(() => queue.ChangedRows.Count > 0);
+        await TestWait.UntilAsync(() => queue.ChangedRows.Count > 0, () => "queue.ChangedRows.Count > 0");
         return queue;
     }
 

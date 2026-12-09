@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Review;
@@ -95,7 +96,7 @@ public sealed class ReviewGridViewModelTests : IAsyncDisposable
         await Grid.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst);
 
         Grid.PageSize = 2;
-        await WaitUntilAsync(() => Grid is { IsLoading: false } && Grid.Tiles.Count == 2);
+        await TestWait.UntilAsync(() => Grid is { IsLoading: false } && Grid.Tiles.Count == 2, () => "Grid is { IsLoading: false } && Grid.Tiles.Count == 2");
         Assert.Equal("Page 1 of 3", Grid.PageText);
         Assert.False(Grid.CanGoPrevious);
         Assert.True(Grid.CanGoNext);
@@ -126,7 +127,7 @@ public sealed class ReviewGridViewModelTests : IAsyncDisposable
 
         Grid.PageSize = 50;
         Grid.TileSize = 240;
-        await WaitUntilAsync(() => Library.Library.Settings is { ReviewPageSize: 50, ReviewTileSize: 240 });
+        await TestWait.UntilAsync(() => Library.Library.Settings is { ReviewPageSize: 50, ReviewTileSize: 240 }, () => "Library.Library.Settings is { ReviewPageSize: 50, ReviewTileSize: 240 }");
         Grid.Deactivate();
         Grid.PageSize = 100;
         Grid.TileSize = 160;
@@ -193,14 +194,4 @@ public sealed class ReviewGridViewModelTests : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var until = DateTime.UtcNow.AddSeconds(30);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < until, "The condition was not met in time.");
-            await Task.Delay(10, Token);
-        }
-    }
 }

@@ -1,8 +1,8 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Processing;
-using MediaFileClassifier.Ui.Tests.Shell;
 
 namespace MediaFileClassifier.Ui.Tests.Processing;
 
@@ -12,7 +12,7 @@ namespace MediaFileClassifier.Ui.Tests.Processing;
 public sealed class ProgressFeedTests : IDisposable
 {
     private readonly FakeJobProgress progress = new();
-    private readonly ManualTimeProvider clock = new();
+    private readonly ManualClock clock = new();
     private readonly List<Action> uiQueue = [];
     private readonly List<ProgressSummary> updates = [];
     private readonly ProgressFeed feed;

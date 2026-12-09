@@ -159,6 +159,7 @@ public sealed class SearchUiTests
         Assert.Equal(item, source.SimilarTo);
 
         // The pause after emptying the box doesn't leave the mode; text typed replaces it.
+        // MFC-1131: waits out the search debounce, until it takes an injectable timer.
         var waitUntil = DateTime.UtcNow.AddMilliseconds(100);
         Pump.Until(() => DateTime.UtcNow > waitUntil);
         Assert.True(bar.IsSimilarMode);

@@ -11,10 +11,15 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 /// </summary>
 /// <param name="connections">Connection factory of the library.</param>
 /// <param name="writer">Writer of the library.</param>
-internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, LibraryWriter writer) : ILibraryMaintenance
+/// <param name="pacing">
+/// Times the waits between the WAL truncate's tries; real time by default. It paces disk work, so it doesn't follow the
+/// library's clock, which tests replace with a fake one (MFC-1130).
+/// </param>
+internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, LibraryWriter writer, TimeProvider? pacing = null) : ILibraryMaintenance
 {
     private const int TruncateAttempts = 30;
     private static readonly TimeSpan TruncateRetryDelay = TimeSpan.FromMilliseconds(100);
+    private readonly TimeProvider pacing = pacing ?? TimeProvider.System;
 
     /// <inheritdoc />
     public Task<IntegrityCheckResult> CheckIntegrityAsync(CancellationToken cancellationToken = default) =>
@@ -82,7 +87,7 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
                     await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                     try
                     {
-                        await TruncateWalAsync(connection, TruncateAttempts, (_, delayToken) => Task.Delay(TruncateRetryDelay, delayToken), token).ConfigureAwait(false);
+                        await TruncateWalAsync(connection, TruncateAttempts, (_, delayToken) => Task.Delay(TruncateRetryDelay, this.pacing, delayToken), token).ConfigureAwait(false);
                     }
                     finally
                     {

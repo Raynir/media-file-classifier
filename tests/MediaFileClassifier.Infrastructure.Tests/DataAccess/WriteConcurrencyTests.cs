@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // load pacing of the concurrency test, MFC-1127 leftovers list; wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Diagnostics;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Tests.TestSupport;

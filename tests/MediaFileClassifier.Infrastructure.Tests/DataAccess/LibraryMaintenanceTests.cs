@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // simulated work of a fake, MFC-1137
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 using MediaFileClassifier.Testing.Sizing;

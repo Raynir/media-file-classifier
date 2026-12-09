@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // negative check that waits for something not to happen, MFC-1128 left waits; wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;

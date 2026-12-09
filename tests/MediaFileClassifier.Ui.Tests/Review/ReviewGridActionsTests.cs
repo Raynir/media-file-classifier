@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
@@ -354,7 +355,7 @@ public sealed class ReviewGridActionsTests : IAsyncDisposable
             if (request is ReviewItemsCommand)
             {
                 Entered.TrySetResult();
-                await Task.Delay(Timeout.Infinite, cancellationToken);
+                await TestWait.NeverAsync(cancellationToken);
             }
 
             return await base.Send(request, cancellationToken);

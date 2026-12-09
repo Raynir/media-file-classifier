@@ -1,0 +1,15 @@
+// Banned in test code (D746, MFC-1132). A hit is RS0030 and an error. How to fix or suppress: docs/testing.md, "Banned APIs".
+M:System.Threading.Thread.Sleep(System.Int32);Wait on a condition with TestWait (Testing/Timing) or move a ManualClock; never sleep
+M:System.Threading.Thread.Sleep(System.TimeSpan);Wait on a condition with TestWait (Testing/Timing) or move a ManualClock; never sleep
+M:System.Threading.Tasks.Task.Delay(System.Int32);Use TestWait, or delay on a TimeProvider (ManualClock); a real-clock delay makes the test slow or flaky
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);Use TestWait, or delay on a TimeProvider (ManualClock); a real-clock delay makes the test slow or flaky
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);Use TestWait, or delay on a TimeProvider (ManualClock); a real-clock delay makes the test slow or flaky
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);Use TestWait, or delay on a TimeProvider (ManualClock); a real-clock delay makes the test slow or flaky
+P:System.DateTime.Now;Take the time from a ManualClock (TimeProvider); a test does not read the wall clock
+P:System.DateTime.UtcNow;Take the time from a ManualClock (TimeProvider); a test does not read the wall clock
+P:System.DateTimeOffset.Now;Take the time from a ManualClock (TimeProvider); a test does not read the wall clock
+P:System.DateTimeOffset.UtcNow;Take the time from a ManualClock (TimeProvider); a test does not read the wall clock
+P:System.TimeProvider.System;Use a ManualClock; the system clock is only for the code under test in production
+M:Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Clears the pools of every parallel test (D743): use Pooling=False in a test bed or clear only your own connection with SqliteConnection.ClearPool
+M:System.IO.Directory.Delete(System.String);Delete through TemporaryFolder / TemporaryLibrary, which retry on a file Windows releases late (D751)
+M:System.IO.Directory.Delete(System.String,System.Boolean);Delete through TemporaryFolder / TemporaryLibrary, which retry on a file Windows releases late (D751)

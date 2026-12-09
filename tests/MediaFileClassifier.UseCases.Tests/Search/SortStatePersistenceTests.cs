@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.UseCases;

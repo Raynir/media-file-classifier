@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
 #if DEBUG
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;

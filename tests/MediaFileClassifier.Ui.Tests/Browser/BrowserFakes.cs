@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // simulated blocking work of a fake, MFC-1137; wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;

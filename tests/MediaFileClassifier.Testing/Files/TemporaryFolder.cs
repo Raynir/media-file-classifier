@@ -43,7 +43,9 @@ public sealed class TemporaryFolder : IDisposable
         {
             try
             {
+#pragma warning disable RS0030 // The one place that deletes a folder: it retries on a file Windows releases late (D751).
                 Directory.Delete(path, recursive);
+#pragma warning restore RS0030
                 return;
             }
             catch (DirectoryNotFoundException)
@@ -57,7 +59,9 @@ public sealed class TemporaryFolder : IDisposable
                     throw;
                 }
 
+#pragma warning disable RS0030 // Backoff of the delete retry above; a synchronous helper has nothing to await (D751).
                 Thread.Sleep(50);
+#pragma warning restore RS0030
             }
         }
     }

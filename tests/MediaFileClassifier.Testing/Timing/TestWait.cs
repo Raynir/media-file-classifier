@@ -31,6 +31,15 @@ public static class TestWait
     private static readonly TimeSpan LongestPollStep = TimeSpan.FromMilliseconds(50);
 
     /// <summary>
+    /// Returns a task that never completes by itself and ends (as canceled) only when <paramref name="token"/> is
+    /// canceled: a fake's "hangs until cancelled" step. It arms no timer, so it replaces <c>Task.Delay(Timeout.Infinite, token)</c>,
+    /// which the banned-API analyzer rejects (D746).
+    /// </summary>
+    /// <param name="token">The token whose cancellation ends the wait.</param>
+    /// <returns>A task that stays pending until the token is canceled.</returns>
+    public static Task NeverAsync(CancellationToken token) => new TaskCompletionSource().Task.WaitAsync(token);
+
+    /// <summary>
     /// Gets the timeout of a wait that names none, before the CI multiplier: 30 seconds.
     /// </summary>
     public static TimeSpan DefaultTimeout { get; } = TimeSpan.FromSeconds(30);
@@ -125,7 +134,9 @@ public static class TestWait
                     throw TimedOut(describe(value));
                 }
 
+#pragma warning disable RS0030 // The poll step of TestWait itself, on the real clock by design (D740).
                 await Task.Delay(step, limitSource.Token);
+#pragma warning restore RS0030
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {

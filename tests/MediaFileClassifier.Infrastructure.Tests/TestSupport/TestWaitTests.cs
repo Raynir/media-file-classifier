@@ -85,7 +85,7 @@ public sealed class TestWaitTests
         var error = await Assert.ThrowsAsync<TimeoutException>(() => TestWait.UntilAsync<int>(
             async token =>
             {
-                await Task.Delay(Timeout.Infinite, token);
+                await TestWait.NeverAsync(token);
                 return 0;
             },
             _ => false,

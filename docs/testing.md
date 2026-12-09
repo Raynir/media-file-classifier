@@ -48,6 +48,21 @@ One public type per file, the file named after the type, in a folder by area (`A
 
 A scenario-specific fake kept local to one file is a private nested class named for the scenario (`FailingImportStore`), not `Fake…`.
 
+## The rules in short
+
+What a test here must and must not do (decisions D738–D764 of MFC-1122). Each line links to the section with the details.
+
+- **Targets (D738):** the full local `dotnet test` takes at most 4 minutes and the CI Windows job at most 8. No known-flaky test stays open: a red develop run caused by a flaky test gets a `flaky-test` bug the same day. A test that fails only in the full run is a bug in the test.
+- **Size (D739, D744):** a test takes at most 5 s in the default run on CI; a slower one is made faster or marked `[Large]` ([Large tests](#large-tests), [Duration checks](#duration-checks-nightly-run-and-stress-script)).
+- **No sleeping (D740):** wait with `TestWait.UntilAsync`, hold work on a gate, or move a `ManualClock`. Time-based product code takes a `TimeProvider` (D741, D758–D760), and Ui view models use `UiTimer` (D763) ([Waiting in tests](#waiting-in-tests)).
+- **Banned APIs (D746):** `Thread.Sleep`, `Task.Delay` without a `TimeProvider`, `DateTime`/`DateTimeOffset` `Now`/`UtcNow`, `TimeProvider.System`, `SqliteConnection.ClearAllPools` and `Directory.Delete` fail the build; see [Banned APIs](#banned-apis).
+- **Libraries and files (D742, D743, D751):** create libraries from the template (`LibraryTestBed`), touch no process-wide state, and clean up only through `TemporaryFolder` / `TemporaryLibrary` ([Temp folders](#temp-folders), [Test libraries](#test-libraries-template-copy-and-sqlite-pools)).
+- **Parallelism (D743):** xunit's defaults stay; only a test whose budget is the point goes in the non-parallel timing collection ([Timing tests and parallelism](#timing-tests-and-parallelism)).
+- **No retries (D745):** no run, local or CI, retries a failed test (no `--retry-failed-tests`). A flaky failure is fixed, not re-run until green. Prove a fix with `tools/Test-Stress.ps1` (D749).
+- **No ID order (D750):** IDs are UUIDv7, so IDs made in the same millisecond sort randomly. Compare unordered results as sets, or order by a property the test set; pick items by property, never "the first N by ID".
+- **Ui tests (D761, D762):** a test whose view model posts to `Dispatcher.UIThread` runs its body in `TestApp.RunAsync`; synchronous bodies keep `Pump.Until`, async bodies use `TestWait.UntilAsync` ([Waiting in tests](#waiting-in-tests), [View models that post to the UI thread](#view-models-that-post-to-the-ui-thread)).
+- **Full runs on this machine:** one full suite at a time (the coordinator's `full-run.lock`, which `tools/Test-Stress.ps1` honours too); plain `dotnet test`, never `--hangdump` ([Running and filtering](#running-and-filtering)).
+
 ## Naming and structure
 
 - One test class per class under test, named `<ClassUnderTest>Tests`, in a folder that mirrors the source folder. Flow tests that cross layers are `<Flow>FlowTests`.
@@ -103,7 +118,7 @@ A test that needs a big fixture takes tens of seconds even alone, and it is the 
 **Pull-request CI** (D747, MFC-1125): the Windows job prints the 20 slowest tests (`--show-slowest-tests 20`), writes the xunit TRX files and runs `tools/Test-Budget.ps1` over them. The TRX files and the per-project summary (`test-durations.md`, also shown in the job summary) are uploaded as the `test-results` artifact of every run, red or green. The job times out after 12 minutes.
 
 - **The budgets (D744):** a default-run test takes at most 5 s, unless it is in `tools/test-budget-allowlist.txt`; a project's wall time stays within 3.5 min (`Infrastructure.Tests`), 2.5 min (`Ui.Tests`) or 30 s (every other project). The allowlist holds one full test name per line (a trailing `*` matches a prefix), and it may only shrink: when a test gets fast, delete its line, and the script lists entries that are not slow any more.
-- **Report-only for now:** the script warns (annotations and the job summary) but does not fail the job. MFC-1132 turns on `-Enforce` once the template and timer work has made the budgets reachable. To check a run on your machine: `dotnet test --report-xunit-trx`, then `tools/Test-Budget.ps1` (add `-Enforce` to see the exit code, and `-WriteAllowlist` to rewrite the allowlist from the TRX files).
+- **Enforced at 30 s (MFC-1132):** CI runs `tools/Test-Budget.ps1 -Enforce`. A test's time is wall time in a run where every test project runs at once, so it swings with the load (in three runs only 1 test was over 5 s every time; 32 were over once). The job therefore fails only on a test over **30 s** (`-FailSeconds`; a 15 s limit failed the first CI run on trivial tests at 15-23 s) that is not in the allowlist, and the summary names it. A test between 5 s and 15 s, a project over its wall budget and a stale allowlist entry are warnings in the job summary: read them, and fix the test or mark it `[Large]`. The allowlist holds the tests that stay slow; never add a line for a new test. To check a run on your machine: `dotnet test --report-xunit-trx`, then `tools/Test-Budget.ps1` (add `-Enforce` to see the exit code, and `-WriteAllowlist` to rewrite the allowlist from the TRX files).
 
 **Nightly run** (D748, `.github/workflows/nightly.yml`): on weekdays at 02:00 UTC, and by hand (`gh workflow run nightly.yml`), it runs the Large tests, then the default suite 3 times in a row while a CPU burner keeps the runner at about 50 % load. There are no retries (D745) and it opens nothing by itself: when it is red, read the `nightly-results` artifact and file a `flaky-test` bug.
 
@@ -187,6 +202,26 @@ clock.Advance(RetryDelay);
 - Advance the fake clock past the moment it would have happened, then assert (`clock.Advance(debounce - TimeSpan.FromMilliseconds(1))`, assert nothing yet; `clock.Advance(TimeSpan.FromMilliseconds(1))`, assert it now).
 - Or wait for a later event that must come after it, then assert: enqueue a second job behind the first and wait for the second to finish, then assert the first never ran its stage; or let a watcher report a marker file created after the change that must be ignored.
 - A bare "wait a bit and check nothing changed" proves nothing on a slow machine; if no clock or later event exists, the product timer needs to become injectable first.
+
+## Banned APIs
+
+The test projects and `src` reference `Microsoft.CodeAnalysis.BannedApiAnalyzers` (D746, MFC-1132). A banned call is **RS0030, an error**, so the build fails. The lists are `tests/BannedSymbols.txt` (every project under `tests/`, `MediaFileClassifier.Testing` included) and `src/BannedSymbols.txt`; each line carries the message that tells you what to use instead.
+
+| Banned | Where | Use instead |
+|---|---|---|
+| `Thread.Sleep` | tests and `src` | `TestWait.UntilAsync`, a gate, or `ManualClock` |
+| `Task.Delay` without a `TimeProvider` | tests and `src` | `Task.Delay(delay, timeProvider, token)` on the injected clock; `TestWait.NeverAsync(token)` for a fake that hangs until cancelled |
+| `DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow` | tests | the time of a `ManualClock` (`clock.GetUtcNow()`, `Tick()`) |
+| `TimeProvider.System` | tests | a `ManualClock` |
+| `SqliteConnection.ClearAllPools` | tests | `Pooling=False`, or `bed.ReleaseConnections()` (D743) |
+| `Directory.Delete` | tests | `TemporaryFolder.Delete` / `Dispose` (D751) |
+
+**Suppressing.** Prefer fixing the call. A suppression is a `#pragma warning disable RS0030 // <reason>` and the comment is required: it names why the call is right here and a Jira key or D-number.
+
+- *The shared helpers that implement the rule* suppress the single call, with `#pragma warning restore RS0030` after it: `TestWait` (its poll step) and `TemporaryFolder` (`Directory.Delete` and its retry back-off); `ManualClock` needs none.
+- *A leftover* is suppressed for the whole file with a pragma on the first line, naming the reason and key. Today's leftovers: LibVLC native-clock delays (`LibVlcPreviewPlayerTests`), the real-clock folder watching flow (D760), simulated stage work in job tests (D756), load pacing, a perf loop and a negative check (MFC-1127, MFC-1128 left waits), and about 85 files that read the wall clock as test data or hand the real clock to the code under test (MFC-1137 burns them down). A new test does not add to that list.
+- In `src`, a `Task.Delay` that cannot take a `TimeProvider` (a native clock, the Debug-only `--smoke` runner) is suppressed the same way, with its reason.
+- `DispatcherTimer` is not banned, but view models use `UiTimer` (D763); the two code-behind timers in `NavigationPanelView` and `LibraryEmbeddedSectionView` stay (D764).
 
 ## Composition tests (full DI)
 

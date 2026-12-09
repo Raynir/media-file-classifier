@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // LibVLC native-clock delays, MFC-1127 leftovers list
 using System.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;

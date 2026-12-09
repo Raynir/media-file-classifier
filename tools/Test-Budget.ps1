@@ -9,8 +9,11 @@
       * an allowlist entry still names a test that is slow (the allowlist may only shrink).
     It writes a per-project duration summary (Markdown) and, on GitHub Actions, adds it to the job summary.
 
-    Without -Enforce the script only reports: violations show as warnings and the exit code stays 0. With -Enforce a
-    violation exits with 1. Report-only is the mode until W7 (MFC-1132) turns the check on.
+    A test's time is its wall time inside a run where every test project runs at once, so it swings with the machine's
+    load: of the tests over 5 s in a run, most are over in that run only. So with -Enforce (CI, MFC-1132) only a test
+    that takes more than -FailSeconds (30 s) and is not in the allowlist fails
+    the run (exit 1). A test between 5 s and 30 s, a project over its wall budget and a stale allowlist entry are
+    warnings. Without -Enforce nothing fails.
 
     -WriteAllowlist rewrites the allowlist from the TRX files: every test over the budget, one name per line.
 
@@ -23,6 +26,7 @@ param(
     [string] $AllowlistPath = (Join-Path $PSScriptRoot 'test-budget-allowlist.txt'),
     [string] $SummaryPath,
     [double] $TestBudgetSeconds = 5,
+    [double] $FailSeconds = 30,
     [switch] $Enforce,
     [switch] $WriteAllowlist
 )
@@ -85,6 +89,7 @@ function Test-Allowed([string] $testName) {
 }
 
 $violations = [Collections.Generic.List[string]]::new()
+$failures = [Collections.Generic.List[string]]::new()
 $report = [Text.StringBuilder]::new()
 [void] $report.AppendLine('## Test durations')
 [void] $report.AppendLine()
@@ -99,7 +104,9 @@ foreach ($project in $projects) {
     $unlisted = @($slow | Where-Object { -not (Test-Allowed $_.Name) })
     foreach ($test in $unlisted) {
         $overBudgetTests.Add([pscustomobject] @{ Project = $project.Name; Name = $test.Name; Seconds = $test.Seconds })
-        $violations.Add(('{0}: {1} took {2:N1} s (budget {3:N0} s, not in the allowlist)' -f $project.Name, $test.Name, $test.Seconds, $TestBudgetSeconds))
+        $message = '{0}: {1} took {2:N1} s (budget {3:N0} s, not in the allowlist)' -f $project.Name, $test.Name, $test.Seconds, $TestBudgetSeconds
+        $violations.Add($message)
+        if ($test.Seconds -gt $FailSeconds) { $failures.Add($message) }
     }
     $wallOver = $project.Wall -gt $project.Budget
     if ($wallOver) {
@@ -142,7 +149,7 @@ if ($stale.Count -gt 0) {
 }
 [void] $report.AppendLine()
 $mode = if ($Enforce) { 'enforced' } else { 'report-only' }
-[void] $report.AppendLine("Mode: $mode. $($violations.Count) violation(s); the allowlist has $($allowed.Count) entries.")
+[void] $report.AppendLine("Mode: $mode (fails over $FailSeconds s). $($violations.Count) warning(s), $($failures.Count) failure(s); the allowlist has $($allowed.Count) entries.")
 
 $text = $report.ToString()
 Set-Content -LiteralPath $SummaryPath -Value $text
@@ -151,9 +158,9 @@ Write-Host $text
 
 foreach ($violation in $violations) {
     if ($env:GITHUB_ACTIONS) {
-        $level = if ($Enforce) { 'error' } else { 'warning' }
+        $level = if ($Enforce -and $failures.Contains($violation)) { 'error' } else { 'warning' }
         Write-Host "::$level title=Test budget::$violation"
     }
     else { Write-Host "BUDGET: $violation" }
 }
-if ($violations.Count -gt 0 -and $Enforce) { exit 1 }
+if ($failures.Count -gt 0 -and $Enforce) { exit 1 }

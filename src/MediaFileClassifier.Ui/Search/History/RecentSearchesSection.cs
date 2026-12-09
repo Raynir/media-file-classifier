@@ -123,8 +123,9 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
         {
             return
             [
-                new SearchPopupRow { Text = localizer.Get("SearchHistory_Clear"), Payload = Answer.Clear },
+                // Cancel first: the first Down lands on it, so Enter never wipes the history by accident.
                 new SearchPopupRow { Text = localizer.Get("SearchHistory_Cancel"), Payload = Answer.Cancel },
+                new SearchPopupRow { Text = localizer.Get("SearchHistory_Clear"), Payload = Answer.Clear },
             ];
         }
 
@@ -284,7 +285,12 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
     // The filters come first, so the box text and the filters change together as D778 says: one search, not two.
     private void Run(RecentSearch search, SearchPopupContext context)
     {
-        source.SetFilters(search.Filters);
+        // A picture loads later; its filters are applied with it, so a missing copy changes nothing.
+        if (search.Mode != SearchHistoryMode.Image)
+        {
+            source.SetFilters(search.Filters);
+        }
+
         switch (search.Mode)
         {
             case SearchHistoryMode.Text:
@@ -321,6 +327,7 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
 
             post(() =>
             {
+                source.SetFilters(search.Filters);
                 if (context.SearchWithPicture is { } searchWithPicture)
                 {
                     searchWithPicture(image);

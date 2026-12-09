@@ -14,7 +14,8 @@ public sealed record ClearRecentSearchesCommand : IRequest<int>;
 /// </summary>
 /// <param name="session">Holds the open library.</param>
 /// <param name="images">Stores the pictures of image searches.</param>
-public sealed class ClearRecentSearchesCommandHandler(ILibrarySession session, ISearchImageStore images) : IRequestHandler<ClearRecentSearchesCommand, int>
+/// <param name="recorder">Told to forget the last recorded search, so running it again is recorded.</param>
+public sealed class ClearRecentSearchesCommandHandler(ILibrarySession session, ISearchImageStore images, SearchHistoryRecorder? recorder = null) : IRequestHandler<ClearRecentSearchesCommand, int>
 {
     /// <inheritdoc />
     public async Task<int> Handle(ClearRecentSearchesCommand request, CancellationToken cancellationToken)
@@ -29,6 +30,7 @@ public sealed class ClearRecentSearchesCommandHandler(ILibrarySession session, I
         try
         {
             var removed = await library.SearchHistory.ClearAsync(cancellationToken).ConfigureAwait(false);
+            recorder?.Forget();
             await SearchImageGate.DeleteUnusedAsync(library, images).ConfigureAwait(false);
             return removed;
         }

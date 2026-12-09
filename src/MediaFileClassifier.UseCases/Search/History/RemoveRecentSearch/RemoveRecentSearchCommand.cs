@@ -18,7 +18,8 @@ public sealed record RemoveRecentSearchCommand(Id<SearchHistoryEntry> Id) : IReq
 /// </summary>
 /// <param name="session">Holds the open library.</param>
 /// <param name="images">Stores the pictures of image searches.</param>
-public sealed class RemoveRecentSearchCommandHandler(ILibrarySession session, ISearchImageStore images) : IRequestHandler<RemoveRecentSearchCommand, bool>
+/// <param name="recorder">Told to forget the last recorded search, so running it again is recorded.</param>
+public sealed class RemoveRecentSearchCommandHandler(ILibrarySession session, ISearchImageStore images, SearchHistoryRecorder? recorder = null) : IRequestHandler<RemoveRecentSearchCommand, bool>
 {
     /// <inheritdoc />
     public async Task<bool> Handle(RemoveRecentSearchCommand request, CancellationToken cancellationToken)
@@ -33,6 +34,7 @@ public sealed class RemoveRecentSearchCommandHandler(ILibrarySession session, IS
         try
         {
             var removed = await library.SearchHistory.RemoveAsync(request.Id, cancellationToken).ConfigureAwait(false);
+            recorder?.Forget();
             await SearchImageGate.DeleteUnusedAsync(library, images).ConfigureAwait(false);
             return removed;
         }

@@ -254,17 +254,17 @@ public sealed class RecentSearchesSectionTests
         var question = section.GetRows(new SearchPopupContext(string.Empty, 0));
 
         Assert.Equal("Clear all recent searches?", section.Header);
-        Assert.Equal(["Clear", "Cancel"], question.Select(row => row.Text));
+        Assert.Equal(["Cancel", "Clear"], question.Select(row => row.Text));
         Assert.Null(section.HeaderAction);
 
-        Assert.Equal(SearchPopupAfter.Refresh, section.Activate(question[1], Context()));
+        Assert.Equal(SearchPopupAfter.Refresh, section.Activate(question[0], Context()));
         Assert.Equal("Recent", section.Header);
         Assert.Equal(2, section.GetRows(new SearchPopupContext(string.Empty, 0)).Count);
         Assert.Equal(0, sender.Clears);
 
         section.RunHeaderAction();
         question = section.GetRows(new SearchPopupContext(string.Empty, 0));
-        Assert.Equal(SearchPopupAfter.Refresh, section.Activate(question[0], Context()));
+        Assert.Equal(SearchPopupAfter.Refresh, section.Activate(question[1], Context()));
 
         Assert.Equal(1, sender.Clears);
         Assert.Empty(section.GetRows(new SearchPopupContext(string.Empty, 0)));

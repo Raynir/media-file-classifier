@@ -87,6 +87,20 @@ public sealed class SearchHistoryRememberSettingTests : IAsyncDisposable
         Assert.Equal("car", Assert.Single(sender.Searches).Text);
     }
 
+    [Fact]
+    public void AfterTheHistoryWasCleared_TheSameSearchIsRecordedAgain()
+    {
+        source.SetText("beach");
+        clock.Advance(SearchHistoryRecorder.PauseDelay);
+        recorder.Forget();
+
+        source.SetText(string.Empty);
+        source.SetText("beach");
+        clock.Advance(SearchHistoryRecorder.PauseDelay);
+
+        Assert.Equal(2, sender.Searches.Count);
+    }
+
     private sealed class RecordingSender : FakeSender
     {
         public List<ExecutedSearch> Searches { get; } = [];

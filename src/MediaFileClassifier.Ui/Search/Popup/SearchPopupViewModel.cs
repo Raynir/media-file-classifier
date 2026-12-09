@@ -229,7 +229,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
             return;
         }
 
-        var at = Math.Max(rows.IndexOf(item), 0);
+        var at = highlight;
         try
         {
             section.Remove(row);

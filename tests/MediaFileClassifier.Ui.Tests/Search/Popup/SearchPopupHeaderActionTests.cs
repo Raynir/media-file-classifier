@@ -90,6 +90,20 @@ public sealed class SearchPopupHeaderActionTests
     }
 
     [Fact]
+    public void Remove_ByTheRowsButton_DoesNotHighlightARow()
+    {
+        var recent = new FakeSearchPopupSection(SearchPopupOrder.Recent, "Recent", "r1", "r2") { RowsCanBeRemoved = true };
+        var host = new SearchPopupViewModel([recent]);
+        host.SetBoxFocus(true);
+        host.Open();
+        Assert.Null(host.Highlighted);
+
+        host.Remove(host.Items.Single(item => item.IsRow && item.Text == "r1"));
+
+        Assert.Null(host.Highlighted);
+    }
+
+    [Fact]
     public void Remove_OfARowThatCantBeRemoved_DoesNothing()
     {
         var recent = new FakeSearchPopupSection(SearchPopupOrder.Recent, "Recent", "r1");

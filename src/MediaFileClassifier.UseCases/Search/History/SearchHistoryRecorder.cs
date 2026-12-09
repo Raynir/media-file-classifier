@@ -63,6 +63,18 @@ public sealed partial class SearchHistoryRecorder : IDisposable
     }
 
     /// <summary>
+    /// Forgets which search was recorded last, after the history was cleared or an entry removed, so the same search
+    /// run again is recorded again.
+    /// </summary>
+    public void Forget()
+    {
+        lock (syncRoot)
+        {
+            recordedKey = null;
+        }
+    }
+
+    /// <summary>
     /// Tells the recorder that a picture read back from the history is the picture of an entry, so searching with it
     /// again is that entry (and not a new one for the smaller stored copy).
     /// </summary>
@@ -163,6 +175,7 @@ public sealed partial class SearchHistoryRecorder : IDisposable
         lock (syncRoot)
         {
             pending = null;
+            recordedKey = null;
             timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
     }

@@ -14,6 +14,7 @@ using MediaFileClassifier.Ui.Models;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
+using MediaFileClassifier.Ui.SavedSearches;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.Platform;
@@ -52,6 +53,7 @@ using MediaFileClassifier.Ui.Views.Activity;
 using MediaFileClassifier.Ui.Views.Duplicates;
 using MediaFileClassifier.Ui.Views.Processing;
 using MediaFileClassifier.Ui.Views.Review;
+using MediaFileClassifier.Ui.Views.SavedSearches;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.Ui.Views.Settings;
 using MediaFileClassifier.Ui.Views.Toolbar;
@@ -90,6 +92,9 @@ public static class UiModule
             .Register<About.AboutViewModel, AboutView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
+            .Register<SavedSearchNameViewModel, SavedSearchNameView>()
+            .Register<DeleteSavedSearchViewModel, DeleteSavedSearchView>()
+            .Register<SaveSearchButtonViewModel, SaveSearchButtonView>()
             .Register<DeleteCollectionViewModel, DeleteCollectionView>()
             .Register<CollectionPickerViewModel, CollectionPickerView>()
             .Register<MoveCollectionViewModel, MoveCollectionView>()
@@ -316,7 +321,29 @@ public static class UiModule
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
-            clock: provider.GetRequiredService<TimeProvider>()));
+            clock: provider.GetRequiredService<TimeProvider>())
+        {
+            SaveButton = provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<SaveSearchButtonViewModel>(),
+        });
+
+        // Saved searches (E09-S09): the star in the search box, its dialogs and the Undo of an update.
+        services.TryAddSingleton<ISavedSearchDialogs, SavedSearchDialogs>();
+        services.AddSingleton(provider => new SavedSearchManager(
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<ISavedSearchDialogs>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetRequiredService<INotificationService>(),
+            provider.GetService<ILibrarySession>())
+        {
+            ShowSearch = search => provider.GetRequiredService<SearchBarViewModel>().ShowSearch(search),
+        });
+        services.AddSingleton(provider => new SaveSearchButtonViewModel(
+            provider.GetRequiredService<SearchResultSource>(),
+            provider.GetRequiredService<SavedSearchManager>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetRequiredService<Func<FilterBarViewModel>>(),
+            provider.GetRequiredService<SortBarViewModel>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SavedSearchCommands>());
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

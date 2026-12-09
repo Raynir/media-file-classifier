@@ -90,6 +90,9 @@
       </StackPanel>
     </TextBox.InnerLeftContent>
     <TextBox.InnerRightContent>
+      <StackPanel Orientation="Horizontal">
+      <!-- Save search (E09-S09-T02): left of the image button. -->
+      <ContentControl x:Name="SaveSearchHost" Content="{Binding SaveButton}" IsVisible="{Binding HasSaveButton}" />
       <Button x:Name="PickImageButton"
               Classes="Icon"
               Command="{Binding PickImageCommand}"
@@ -97,6 +100,7 @@
               AutomationProperties.Name="{l:Loc Search_PickImage}">
         <PathIcon Classes="Small" Data="{StaticResource Icon.Image}" />
       </Button>
+      </StackPanel>
     </TextBox.InnerRightContent>
     <TextBox.KeyBindings>
       <KeyBinding Gesture="Enter" Command="{Binding SubmitCommand}" />

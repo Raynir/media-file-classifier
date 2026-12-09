@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.SavedSearches;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -120,6 +121,16 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// Raised when the search box should take the keyboard focus (Ctrl+F, E16-S02).
     /// </summary>
     public event EventHandler? FocusRequested;
+
+    /// <summary>
+    /// Gets or sets the Save search button in the box (E09-S09-T02), or <see langword="null"/> for none.
+    /// </summary>
+    public SaveSearchButtonViewModel? SaveButton { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the box shows the Save search button.
+    /// </summary>
+    public bool HasSaveButton => SaveButton is not null;
 
     /// <summary>
     /// Gets the box's placeholder: "Search", or "Search in Wedding" inside a collection (D701).
@@ -367,6 +378,31 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         ImageError = null;
         ReferenceImage = image;
         source.SetReferenceImage(image);
+    }
+
+    /// <summary>
+    /// Puts a whole search back in the box and runs it at once (E09-S09, opening a saved search, D784): its text or
+    /// picture shows as typed or as the chip, and "find similar" shows its chip.
+    /// </summary>
+    /// <param name="search">The search.</param>
+    public void ShowSearch(SearchDefinition search)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        timer.Stop();
+        settingImage = true;
+        try
+        {
+            Text = search.Image is null && search.Similar is null ? search.Text : string.Empty;
+        }
+        finally
+        {
+            settingImage = false;
+        }
+
+        ImageError = null;
+        ReferenceImage = search.Similar is null ? search.Image : null;
+        source.Restore(search);
+        Sync();
     }
 
     /// <summary>

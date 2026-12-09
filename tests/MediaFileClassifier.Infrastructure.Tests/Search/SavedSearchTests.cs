@@ -10,8 +10,12 @@ using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.SavedSearches;
+using MediaFileClassifier.UseCases.SavedSearches.DeleteSavedSearch;
+using MediaFileClassifier.UseCases.SavedSearches.GetSavedSearches;
 using MediaFileClassifier.UseCases.SavedSearches.OpenSavedSearch;
+using MediaFileClassifier.UseCases.SavedSearches.RenameSavedSearch;
 using MediaFileClassifier.UseCases.SavedSearches.SaveSearch;
+using MediaFileClassifier.UseCases.SavedSearches.UpdateSavedSearch;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
@@ -168,6 +172,83 @@ public sealed class SavedSearchTests : IAsyncLifetime
         Assert.Empty(await bed.Library.Library.SavedSearches.GetAllAsync(Token));
     }
 
+    [Fact]
+    public async Task Update_ReplacesTheSearch_KeepsTheName_AndUndoPutsTheOldOneBack()
+    {
+        using var app = Create(ImageProvider());
+        var before = new SearchDefinition("beach", FilterState.Empty, SortChoice.SearchDefault);
+        var after = new SearchDefinition("beach -dog", SearchTestBed.FavoritesOnly, new SortChoice(SortMode.Name, Descending: false));
+        var id = (await app.SaveAsync("Beach", before)).Id!.Value;
+
+        var updated = await app.UpdateAsync(id, after);
+        var opened = await app.OpenAsync(id);
+        var undone = await app.UpdateAsync(id, before);
+
+        Assert.Equal(SaveSearchOutcome.Saved, updated);
+        Assert.Equal("Beach", opened?.Name);
+        Assert.True(after.IsSameSearch(opened?.Search));
+        Assert.Equal(SaveSearchOutcome.Saved, undone);
+        Assert.True(before.IsSameSearch((await app.OpenAsync(id))?.Search));
+    }
+
+    [Fact]
+    public async Task Update_NothingToSave_OrAGoneSearch_IsRefused()
+    {
+        using var app = Create(ImageProvider());
+        var text = new SearchDefinition("beach", FilterState.Empty, SortChoice.SearchDefault);
+        var id = (await app.SaveAsync("Beach", text)).Id!.Value;
+
+        Assert.Equal(SaveSearchOutcome.NothingToSave, await app.UpdateAsync(id, text with { Text = "  " }));
+        Assert.Equal(SaveSearchOutcome.NotFound, await app.UpdateAsync(Id<SavedSearch>.New(), text));
+        Assert.True(text.IsSameSearch((await app.OpenAsync(id))?.Search));
+    }
+
+    [Fact]
+    public async Task Rename_FollowsTheNameRule_AndAllowsACaseChangeOfItsOwnName()
+    {
+        using var app = Create(ImageProvider());
+        var text = new SearchDefinition("beach", FilterState.Empty, SortChoice.SearchDefault);
+        var beach = (await app.SaveAsync("Beach", text)).Id!.Value;
+        await app.SaveAsync("Cars", text with { Text = "car" });
+
+        Assert.Equal(SaveSearchOutcome.NameTaken, await app.RenameAsync(beach, " cARS "));
+        Assert.Equal(SaveSearchOutcome.InvalidName, await app.RenameAsync(beach, "  "));
+        Assert.Equal(SaveSearchOutcome.InvalidName, await app.RenameAsync(beach, new string('a', SavedSearch.MaxNameLength + 1)));
+        Assert.Equal(SaveSearchOutcome.NotFound, await app.RenameAsync(Id<SavedSearch>.New(), "Other"));
+        Assert.Equal(SaveSearchOutcome.Saved, await app.RenameAsync(beach, "  BEACH  "));
+        Assert.Equal("BEACH", (await app.OpenAsync(beach))?.Name);
+    }
+
+    [Fact]
+    public async Task Delete_RemovesOnlyTheSavedSearch()
+    {
+        var item = await bed.AddItemAsync(1);
+        using var app = Create(ImageProvider());
+        var id = (await app.SaveAsync("Favorites", new SearchDefinition(string.Empty, SearchTestBed.FavoritesOnly, SortChoice.BrowseDefault))).Id!.Value;
+
+        Assert.True(await app.DeleteAsync(id));
+        Assert.False(await app.DeleteAsync(id));
+        Assert.Null(await app.OpenAsync(id));
+        Assert.NotNull(await bed.Library.Library.Items.GetAsync(item.Id, Token));
+    }
+
+    [Fact]
+    public async Task List_IsSortedAToZIgnoringCase_WithTheKindAndDetail()
+    {
+        var first = await bed.AddItemAsync(1);
+        using var app = Create(ImageProvider());
+        var picture = new ReferenceImage(new AiImage(await File.ReadAllBytesAsync(SampleMedia.JpegWithExif, Token), "image/jpeg", "sea.jpg"), "sea.jpg");
+        await app.SaveAsync("beach", new SearchDefinition("beach", FilterState.Empty, SortChoice.SearchDefault));
+        await app.SaveAsync("Like sea", new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Image: picture));
+        await app.SaveAsync("Alike", new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Similar: new SimilarSource(first.Id, "IMG_1.jpg")));
+
+        var list = await app.ListAsync();
+
+        Assert.Equal(["Alike", "beach", "Like sea"], list.Select(summary => summary.Name));
+        Assert.Equal([SavedSearchKind.Similar, SavedSearchKind.Text, SavedSearchKind.Image], list.Select(summary => summary.Kind));
+        Assert.Equal(["IMG_1.jpg", null, "sea.jpg"], list.Select(summary => summary.Detail));
+    }
+
     private static FakeEmbeddingProvider ImageProvider() => new(dimension: Dimension, imageKey: _ => ReferenceKey);
 
     private async Task<ModelRegistration> RegisterAsync(IAiProvider provider) =>
@@ -193,6 +274,10 @@ public sealed class SavedSearchTests : IAsyncLifetime
             encoder,
             new SaveSearchCommandHandler(bed.Session, converter, bed.Library.Clock),
             new OpenSavedSearchQueryHandler(bed.Session, converter),
+            new UpdateSavedSearchCommandHandler(bed.Session, converter, bed.Library.Clock),
+            new RenameSavedSearchCommandHandler(bed.Session, bed.Library.Clock),
+            new DeleteSavedSearchCommandHandler(bed.Session),
+            new GetSavedSearchesQueryHandler(bed.Session),
             new SearchMediaQueryHandler(bed.Index, encoder, SearchTestBed.Filters, SearchTestBed.Operators, NullLogger<SearchMediaQueryHandler>.Instance));
     }
 
@@ -200,11 +285,23 @@ public sealed class SavedSearchTests : IAsyncLifetime
         SemanticQueryEncoder encoder,
         SaveSearchCommandHandler save,
         OpenSavedSearchQueryHandler open,
+        UpdateSavedSearchCommandHandler update,
+        RenameSavedSearchCommandHandler rename,
+        DeleteSavedSearchCommandHandler delete,
+        GetSavedSearchesQueryHandler list,
         SearchMediaQueryHandler search) : IDisposable
     {
         public Task<SaveSearchResult> SaveAsync(string name, SearchDefinition definition) => save.Handle(new SaveSearchCommand(name, definition), Token);
 
         public Task<OpenedSavedSearch?> OpenAsync(Id<SavedSearch> id) => open.Handle(new OpenSavedSearchQuery(id), Token);
+
+        public Task<SaveSearchOutcome> UpdateAsync(Id<SavedSearch> id, SearchDefinition definition) => update.Handle(new UpdateSavedSearchCommand(id, definition), Token);
+
+        public Task<SaveSearchOutcome> RenameAsync(Id<SavedSearch> id, string name) => rename.Handle(new RenameSavedSearchCommand(id, name), Token);
+
+        public Task<bool> DeleteAsync(Id<SavedSearch> id) => delete.Handle(new DeleteSavedSearchCommand(id), Token);
+
+        public Task<IReadOnlyList<SavedSearchSummary>> ListAsync() => list.Handle(new GetSavedSearchesQuery(), Token);
 
         public Task<MediaSearchResults> SearchAsync(SearchMediaQuery query) => search.Handle(query, Token);
 

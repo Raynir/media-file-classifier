@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.SavedSearches"
+             x:Class="MediaFileClassifier.Ui.Views.SavedSearches.SavedSearchNameView"
+             x:DataType="vm:SavedSearchNameViewModel"
+             Width="{DynamicResource Size.Dialog.Width}"
+             AutomationProperties.Name="{Binding Title}">
+  <!-- Save search popover and Rename saved search (E09-S09-T02): Enter saves, Esc cancels, the error sits under the
+       field, the summary says what is saved. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <TextBlock Classes="Title" Text="{Binding Title}" IsVisible="{Binding HasSummary}" />
+    <StackPanel Spacing="{DynamicResource Space.S}">
+      <TextBlock Text="{l:Loc SavedSearch_Name}" />
+      <TextBox x:Name="NameBox"
+               Text="{Binding Name, Mode=TwoWay}"
+               MaxLength="200"
+               AutomationProperties.Name="{l:Loc SavedSearch_Name}" />
+      <TextBlock x:Name="ErrorText"
+                 Text="{Binding Error}"
+                 IsVisible="{Binding HasError}"
+                 Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                 TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasSummary}">
+      <TextBlock Classes="Secondary Caption" Text="{l:Loc SavedSearch_Saves}" />
+      <TextBlock x:Name="SummaryText" Text="{Binding Summary}" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="CancelButton" Content="{l:Loc SavedSearch_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button x:Name="ConfirmButton" Classes="accent" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

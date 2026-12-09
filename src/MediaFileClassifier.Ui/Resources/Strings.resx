@@ -1662,6 +1662,125 @@
   <data name="Search_AnalyzeFailed" xml:space="preserve">
     <value>Couldn't analyze this item</value>
   </data>
+  <data name="SavedSearch_Save" xml:space="preserve">
+    <value>Save this search…</value>
+  </data>
+  <data name="SavedSearch_SaveName" xml:space="preserve">
+    <value>Save this search</value>
+  </data>
+  <data name="SavedSearch_NothingToSave" xml:space="preserve">
+    <value>Nothing to save yet</value>
+  </data>
+  <data name="SavedSearch_SavedAs" xml:space="preserve">
+    <value>Saved as “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_UpdateTip" xml:space="preserve">
+    <value>Update “{0}”…</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_UpdateName" xml:space="preserve">
+    <value>Update saved search {0}</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_SaveTitle" xml:space="preserve">
+    <value>Save search</value>
+  </data>
+  <data name="SavedSearch_SaveConfirm" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SavedSearch_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SavedSearch_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SavedSearch_Saves" xml:space="preserve">
+    <value>Saves</value>
+  </data>
+  <data name="SavedSearch_NameExists" xml:space="preserve">
+    <value>A saved search named “{0}” already exists.</value>
+    <comment>{0} is the name typed.</comment>
+  </data>
+  <data name="SavedSearch_NameBlank" xml:space="preserve">
+    <value>Type a name.</value>
+  </data>
+  <data name="SavedSearch_NameTooLong" xml:space="preserve">
+    <value>Use 100 characters or fewer.</value>
+  </data>
+  <data name="SavedSearch_ImageUnavailable" xml:space="preserve">
+    <value>Couldn't keep the picture. Install an image search model and try again.</value>
+  </data>
+  <data name="SavedSearch_Gone" xml:space="preserve">
+    <value>That saved search no longer exists.</value>
+  </data>
+  <data name="SavedSearch_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the search. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="SavedSearch_OpenFailed" xml:space="preserve">
+    <value>Couldn't open the saved search. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="SavedSearch_DeleteFailed" xml:space="preserve">
+    <value>Couldn't delete the saved search. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="SavedSearch_ItemsGone" xml:space="preserve">
+    <value>“{0}” can't run: the items it finds similar ones to are no longer in the library.</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_DefaultImage" xml:space="preserve">
+    <value>Like {0}</value>
+    <comment>{0} is the picture's file name.</comment>
+  </data>
+  <data name="SavedSearch_DefaultSimilar" xml:space="preserve">
+    <value>Similar to {0}</value>
+    <comment>{0} is the item's name.</comment>
+  </data>
+  <data name="SavedSearch_DefaultFilters" xml:space="preserve">
+    <value>Filtered search</value>
+  </data>
+  <data name="SavedSearch_Update" xml:space="preserve">
+    <value>Update “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_SaveAsNew" xml:space="preserve">
+    <value>Save as new search…</value>
+  </data>
+  <data name="SavedSearch_Rename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="SavedSearch_Delete" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="SavedSearch_RenameTitle" xml:space="preserve">
+    <value>Rename saved search</value>
+  </data>
+  <data name="SavedSearch_RenameConfirm" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="SavedSearch_DeleteTitle" xml:space="preserve">
+    <value>Delete saved search</value>
+  </data>
+  <data name="SavedSearch_DeleteConfirm" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="SavedSearch_DeletePrompt" xml:space="preserve">
+    <value>Delete “{0}”? Only the saved search goes. Your media and filters aren't touched.</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_Toast_Saved" xml:space="preserve">
+    <value>Saved “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_Toast_Updated" xml:space="preserve">
+    <value>Updated “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
   <data name="Search_PickImage" xml:space="preserve">
     <value>Search with an image</value>
   </data>

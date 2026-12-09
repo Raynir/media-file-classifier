@@ -59,6 +59,13 @@
           <Border Classes="ActiveFilterChip">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="{Binding Text}" VerticalAlignment="Center" MaxWidth="{DynamicResource Size.FilterChip.MaxWidth}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
+              <!-- A filter the search text sets (E09-S10-T03, D787): a small keyboard marker, with the operator as tooltip. -->
+              <TextBlock Classes="FromSearchBar"
+                         Text="&#x2328;"
+                         IsVisible="{Binding IsFromSearchBar}"
+                         VerticalAlignment="Center"
+                         ToolTip.Tip="{Binding FromSearchBarLabel}"
+                         AutomationProperties.Name="{Binding FromSearchBarLabel}" />
               <Button Classes="Icon Small"
                       Command="{Binding RemoveCommand}"
                       ToolTip.Tip="{Binding RemoveLabel}"

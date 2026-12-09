@@ -36,8 +36,23 @@ public partial class SearchBarView : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
         SearchBox.PastingFromClipboard += OnPasting;
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
-        SearchBox.GotFocus += (_, _) => viewModel?.Suggestions?.SetBoxFocus(true);
-        SearchBox.LostFocus += (_, _) => viewModel?.Suggestions?.SetBoxFocus(false);
+
+        // Only the box's own focus counts: the buttons inside it raise the same bubbling events (the syntax help
+        // button hands the focus back to the box, which must not close the panel it has just opened).
+        SearchBox.GotFocus += (_, e) =>
+        {
+            if (e.Source == SearchBox)
+            {
+                viewModel?.Suggestions?.SetBoxFocus(true);
+            }
+        };
+        SearchBox.LostFocus += (_, e) =>
+        {
+            if (e.Source == SearchBox)
+            {
+                viewModel?.Suggestions?.SetBoxFocus(false);
+            }
+        };
         SearchBox.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.CaretIndexProperty && viewModel is not null)
@@ -55,6 +70,7 @@ public partial class SearchBarView : UserControl
         if (viewModel is not null)
         {
             viewModel.FocusRequested -= OnFocusRequested;
+            viewModel.CaretFocusRequested -= OnCaretFocusRequested;
             if (viewModel.Suggestions is { } old)
             {
                 old.Activated -= OnSuggestionActivated;
@@ -65,6 +81,7 @@ public partial class SearchBarView : UserControl
         if (viewModel is not null && VisualRoot is not null)
         {
             viewModel.FocusRequested += OnFocusRequested;
+            viewModel.CaretFocusRequested += OnCaretFocusRequested;
         }
 
         if (viewModel?.Suggestions is { } suggestions)
@@ -81,6 +98,8 @@ public partial class SearchBarView : UserControl
         {
             viewModel.FocusRequested -= OnFocusRequested;
             viewModel.FocusRequested += OnFocusRequested;
+            viewModel.CaretFocusRequested -= OnCaretFocusRequested;
+            viewModel.CaretFocusRequested += OnCaretFocusRequested;
         }
     }
 
@@ -91,6 +110,7 @@ public partial class SearchBarView : UserControl
         if (viewModel is not null)
         {
             viewModel.FocusRequested -= OnFocusRequested;
+            viewModel.CaretFocusRequested -= OnCaretFocusRequested;
         }
     }
 
@@ -183,8 +203,23 @@ public partial class SearchBarView : UserControl
     // Every activation returns the focus to the box, with the caret at the end.
     private void OnSuggestionActivated(object? sender, EventArgs e)
     {
+        if (viewModel?.TakeCaret() is { } caret)
+        {
+            SearchBox.Focus();
+            SearchBox.CaretIndex = Math.Clamp(caret, 0, SearchBox.Text?.Length ?? 0);
+            return;
+        }
+
         SearchBox.Focus();
         SearchBox.CaretIndex = SearchBox.Text?.Length ?? 0;
+    }
+
+    // The syntax help was opened, or inserted an example: the box has the focus, with the caret behind the example.
+    private void OnCaretFocusRequested(object? sender, EventArgs e)
+    {
+        var caret = viewModel?.TakeCaret();
+        SearchBox.Focus();
+        SearchBox.CaretIndex = Math.Clamp(caret ?? SearchBox.Text?.Length ?? 0, 0, SearchBox.Text?.Length ?? 0);
     }
 
     private void OnFocusRequested(object? sender, EventArgs e)

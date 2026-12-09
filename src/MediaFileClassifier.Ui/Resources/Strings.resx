@@ -1965,6 +1965,102 @@
   <data name="Filter_Chip" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>
+  <data name="SearchSyntax_Button" xml:space="preserve">
+    <value>Search syntax</value>
+  </data>
+  <data name="SearchSyntax_ButtonHelp" xml:space="preserve">
+    <value>Shows the operators you can type in the search box</value>
+  </data>
+  <data name="SearchSyntax_Close" xml:space="preserve">
+    <value>Close the search syntax</value>
+  </data>
+  <data name="SearchSyntax_Intro" xml:space="preserve">
+    <value>Type these in the search box. Words with no operator are searched as usual.</value>
+  </data>
+  <data name="SearchSyntax_Quotes" xml:space="preserve">
+    <value>Quotes keep spaces in a value: tag:"red car"</value>
+  </data>
+  <data name="SearchSyntax_Phrase" xml:space="preserve">
+    <value>exact phrase</value>
+  </data>
+  <data name="SearchSyntax_Exclude" xml:space="preserve">
+    <value>leave out items that match “cat”</value>
+  </data>
+  <data name="SearchSyntax_Tag" xml:space="preserve">
+    <value>has the tag</value>
+  </data>
+  <data name="SearchSyntax_Type" xml:space="preserve">
+    <value>images or videos (type:image)</value>
+  </data>
+  <data name="SearchSyntax_Format" xml:space="preserve">
+    <value>file format</value>
+  </data>
+  <data name="SearchSyntax_Folder" xml:space="preserve">
+    <value>inside a folder</value>
+  </data>
+  <data name="SearchSyntax_Collection" xml:space="preserve">
+    <value>in a collection</value>
+  </data>
+  <data name="SearchSyntax_Favorite" xml:space="preserve">
+    <value>favourites only (favorite:no for the rest)</value>
+  </data>
+  <data name="SearchSyntax_Dates" xml:space="preserve">
+    <value>date range</value>
+  </data>
+  <data name="SearchSyntax_Fields" xml:space="preserve">
+    <value>match in one field only</value>
+  </data>
+  <data name="SearchSyntax_RowName" xml:space="preserve">
+    <value>{0}, {1}. Press Enter to insert.</value>
+  </data>
+  <data name="SearchHint_UnknownValue" xml:space="preserve">
+    <value>“{0}” isn't a known {1}, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_UnknownOperator" xml:space="preserve">
+    <value>“{0}” isn't a search operator, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_NoSuchEntity" xml:space="preserve">
+    <value>There's no {0} “{1}” in this library.</value>
+  </data>
+  <data name="SearchHint_OpenQuote" xml:space="preserve">
+    <value>The closing quote is missing, so {0} was searched as text.</value>
+  </data>
+  <data name="SearchHint_Link" xml:space="preserve">
+    <value>Syntax help</value>
+  </data>
+  <data name="SearchHint_EmptyValue" xml:space="preserve">
+    <value>“{0}” has nothing after the colon, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_NoNegation" xml:space="preserve">
+    <value>“{0}” can't be left out with a minus, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_Unavailable" xml:space="preserve">
+    <value>“{0}” can't be used now, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_Contradiction" xml:space="preserve">
+    <value>Some operators cancel each other out, so they were ignored.</value>
+  </data>
+  <data name="SearchHint_Noun_Type" xml:space="preserve">
+    <value>type</value>
+  </data>
+  <data name="SearchHint_Noun_Format" xml:space="preserve">
+    <value>format</value>
+  </data>
+  <data name="SearchHint_Noun_Favorite" xml:space="preserve">
+    <value>favorite answer</value>
+  </data>
+  <data name="SearchHint_Noun_Date" xml:space="preserve">
+    <value>date</value>
+  </data>
+  <data name="Setting_ShowFiltersAsOperators" xml:space="preserve">
+    <value>Show filters as search operators in the search bar</value>
+  </data>
+  <data name="Setting_ShowFiltersAsOperators_Help" xml:space="preserve">
+    <value>Writes a filter you set in the filter panel into the search text as an operator, such as type:video. Off, the text stays as you typed it.</value>
+  </data>
+  <data name="Filter_FromSearchBar" xml:space="preserve">
+    <value>From the search bar: {0}</value>
+  </data>
   <data name="Filter_ChipRemove" xml:space="preserve">
     <value>Remove the {0} filter</value>
   </data>

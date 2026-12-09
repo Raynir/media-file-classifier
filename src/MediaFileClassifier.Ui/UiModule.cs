@@ -313,6 +313,11 @@ public static class UiModule
         // The popup under the box (MFC-1140). Stories add sections with
         // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
         services.AddSingleton<SearchPopupViewModel>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
+
+        // The operators in the search text and the filters follow each other (E09-S10-T03).
+        services.AddSingleton<SearchQuerySync>();
+        services.AddSetting(SearchQuerySync.ShowFiltersAsOperators);
         services.AddSingleton(provider => new SearchBarViewModel(
             provider.GetRequiredService<SearchResultSource>(),
             provider.GetRequiredService<ISender>(),
@@ -322,7 +327,8 @@ public static class UiModule
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
             clock: provider.GetRequiredService<TimeProvider>(),
-            suggestions: provider.GetRequiredService<SearchPopupViewModel>()));
+            suggestions: provider.GetRequiredService<SearchPopupViewModel>(),
+            sync: provider.GetRequiredService<SearchQuerySync>()));
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

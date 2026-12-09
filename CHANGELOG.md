@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Search query operators, part A (MFC-159, E09-S10): the search text understands `"exact phrase"`, `-word`, `tag:`, `type:`, `format:`, `folder:`, `collection:`, `favorite:`, `after:` / `before:` (`2023`, `2023-05`, `2023-05-01`), and `ocr:` / `filename:` / `text:` to match words in those fields only. Field names ignore case and have a few aliases (`tags`, `ext`, `fav`, `file`, `name`). Filter operators set the same filter value as the filter panel, replacing the panel's value for that filter; phrases, excluded words and field words hold for every result, AI matches too. Text the parser doesn't understand is searched as plain text, with a hint for the search bar. Syncing with the filter panel and the syntax help come in part B.
+
 ## 1.4.1 — 2026-12-09
 
 ### Changed

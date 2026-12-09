@@ -23,6 +23,18 @@ internal sealed class SearchSql : IFilterSql
     // taken are wall-clock milliseconds and offsets milliseconds (D071).
     private const string ItemDate = """coalesce(t."date_taken" - coalesce(t."date_taken_offset", 0), m."file_modified_at")""";
 
+    // The text index's columns by field; the stems column is the keyword search's own.
+    private static readonly (SearchFields Field, string Column)[] TextColumns =
+    [
+        (SearchFields.Title, "title"),
+        (SearchFields.Description, "description"),
+        (SearchFields.Tags, "tags"),
+        (SearchFields.OcrText, "ocr_text"),
+        (SearchFields.Transcript, "transcript"),
+        (SearchFields.Other, "other"),
+        (SearchFields.FileName, "file_name"),
+    ];
+
     private readonly List<SqliteParameter> parameters = [];
     private string? membershipOrderJoin;
 
@@ -269,8 +281,32 @@ internal sealed class SearchSql : IFilterSql
             }
         }
 
+        // Query operators (E09-S10): phrases, excluded words and words in some fields only, matched in the text index.
+        foreach (var match in filter.TextMatches ?? [])
+        {
+            if (IsSearchable(match.Text))
+            {
+                conditions.Add($"""d."doc_id" {(match.Exclude ? "NOT IN" : "IN")} (SELECT "rowid" FROM "search_text" WHERE "search_text" MATCH {Add(TextMatchExpression(match))})""");
+            }
+        }
+
         NeedsMediaItem |= conditions.Any(ReadsMediaItem);
         return string.Join(" AND ", conditions);
+    }
+
+    /// <summary>
+    /// Builds the FTS expression of a <see cref="TextMatch"/>: the text as one quoted phrase, limited to the columns of its
+    /// fields, and never the stems column.
+    /// </summary>
+    /// <param name="match">The condition.</param>
+    /// <returns>The expression, for <c>MATCH</c>.</returns>
+    public static string TextMatchExpression(TextMatch match)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        var columns = TextColumns
+            .Where(pair => match.Fields == SearchFields.None || match.Fields.HasFlag(pair.Field))
+            .Select(pair => $"\"{pair.Column}\"");
+        return $"{{{string.Join(' ', columns)}}} : {QuoteFts(match.Text)}{(match.Prefix ? "*" : string.Empty)}";
     }
 
     /// <summary>

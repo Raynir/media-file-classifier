@@ -103,4 +103,10 @@ public sealed record SearchFilter
     /// the search service builds their SQL without knowing the filters.
     /// </summary>
     public IReadOnlyList<FilterCondition>? Conditions { get; init; }
+
+    /// <summary>
+    /// Gets conditions on the item's indexed text from query operators (E09-S10): exact phrases, excluded words and
+    /// words restricted to some fields, or <c>null</c>. Each must hold.
+    /// </summary>
+    public IReadOnlyList<TextMatch>? TextMatches { get; init; }
 }

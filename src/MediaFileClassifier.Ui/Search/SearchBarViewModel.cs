@@ -104,7 +104,11 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
                     OnPropertyChanged(nameof(IsHelpOpen));
                 }
             };
-            suggestions.ContextSource = () => new SearchPopupContext(Text, Math.Clamp(CaretIndex, 0, Text.Length));
+            suggestions.ContextSource = () => new SearchPopupContext(Text, Math.Clamp(CaretIndex, 0, Text.Length))
+            {
+                SearchFor = SearchForText,
+                SearchWithPicture = ShowReferenceImage,
+            };
         }
 
         this.logger = logger ?? NullLogger<SearchBarViewModel>.Instance;
@@ -434,6 +438,18 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        ShowReferenceImage(image);
+    }
+
+    /// <summary>
+    /// Shows a picture that is already checked as the search's chip and searches with it, replacing the text. A search
+    /// from the popup's Recent section does it.
+    /// </summary>
+    /// <param name="image">The picture.</param>
+    public void ShowReferenceImage(ReferenceImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+
         // The picture replaces the text: emptying the box must not start a text search of its own.
         timer.Stop();
         settingImage = true;
@@ -449,6 +465,17 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         ImageError = null;
         ReferenceImage = image;
         source.SetReferenceImage(image);
+    }
+
+    /// <summary>
+    /// Puts text in the box and searches it at once, as a row of the popup that is a search does.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public void SearchForText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Text = text;
+        Submit();
     }
 
     /// <summary>

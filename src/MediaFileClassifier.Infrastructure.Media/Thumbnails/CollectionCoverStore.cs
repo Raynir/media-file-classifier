@@ -1,4 +1,3 @@
-using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using Microsoft.Extensions.Logging;
@@ -140,12 +139,7 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                using var decoded = SkiaDecoding.DecodeStill(codec, ICollectionCoverStore.LongestEdge * 2, ICollectionCoverStore.LongestEdge);
-                using var upright = OrientationTransform.Apply(decoded, (ImageOrientation)(int)codec.EncodedOrigin);
-                using var scaled = ThumbnailEncoder.ScaleDown(upright, ICollectionCoverStore.LongestEdge);
-                using var encoded = (scaled ?? upright).Encode(SKEncodedImageFormat.Webp, ThumbnailEncoder.Quality)
-                    ?? throw new CoverImageException(CoverImageProblem.Unsupported);
-                return encoded.ToArray();
+                return SmallImageCopy.Encode(codec, ICollectionCoverStore.LongestEdge) ?? throw new CoverImageException(CoverImageProblem.Unsupported);
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException)
             {

@@ -14,6 +14,22 @@
     <Style Selector="Border.row.highlighted">
       <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
     </Style>
+    <Style Selector="Border.row.dimmed > Grid">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <!-- The remove button shows on hover or keyboard highlight only (E09-S08, D779). -->
+    <Style Selector="Border.row Button.remove">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.row.removable:pointerover Button.remove">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.row.removable.highlighted Button.remove">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.headerAction.highlighted">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    </Style>
   </UserControl.Styles>
   <Border Background="{DynamicResource Brush.Surface.Panel}"
           BorderBrush="{DynamicResource Brush.Border.Divider}"
@@ -52,10 +68,23 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="pop:SearchPopupItem">
             <Panel>
-              <TextBlock Classes="Tertiary Caption"
-                         IsVisible="{Binding IsHeader}"
-                         Text="{Binding Text}"
-                         Margin="{DynamicResource Padding.Control}" />
+              <Grid IsVisible="{Binding IsHeader}" ColumnDefinitions="*,Auto">
+                <TextBlock Classes="Tertiary Caption"
+                           Text="{Binding Text}"
+                           Margin="{DynamicResource Padding.Control}" />
+                <Border Grid.Column="1"
+                        Classes="headerAction"
+                        Classes.highlighted="{Binding IsHighlighted}"
+                        IsVisible="{Binding HasHeaderAction}"
+                        Background="Transparent"
+                        CornerRadius="{DynamicResource Radius.Control}"
+                        AutomationProperties.Name="{Binding AutomationName}"
+                        PointerPressed="OnRowPressed">
+                  <TextBlock Classes="Tertiary Caption"
+                             Text="{Binding HeaderAction}"
+                             Margin="{DynamicResource Padding.Control}" />
+                </Border>
+              </Grid>
               <Border IsVisible="{Binding IsSeparator}"
                       Height="1"
                       Margin="{DynamicResource Padding.Compact}"
@@ -75,12 +104,14 @@
               </Border>
               <Border Classes="row"
                       Classes.highlighted="{Binding IsHighlighted}"
+                      Classes.dimmed="{Binding IsDimmed}"
+                      Classes.removable="{Binding CanRemove}"
                       IsVisible="{Binding IsRow}"
                       Height="{DynamicResource Size.Control}"
                       Background="Transparent"
                       AutomationProperties.Name="{Binding AutomationName}"
                       PointerPressed="OnRowPressed">
-                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="{DynamicResource Padding.Compact}">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="{DynamicResource Padding.Compact}">
                   <Border Grid.Column="0"
                           Width="2"
                           Background="{DynamicResource Brush.State.Focus}"
@@ -104,7 +135,17 @@
                              Classes="Tertiary"
                              Margin="{DynamicResource Padding.Compact}"
                              VerticalAlignment="Center"
+                             ToolTip.Tip="{Binding TrailingTooltip}"
                              Text="{Binding Trailing}" />
+                  <Button Grid.Column="5"
+                          Classes="Icon Small remove"
+                          Focusable="False"
+                          IsTabStop="False"
+                          ToolTip.Tip="{Binding RemoveTooltip}"
+                          AutomationProperties.Name="{Binding RemoveTooltip}"
+                          Click="OnRemoveClicked">
+                    <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+                  </Button>
                 </Grid>
               </Border>
             </Panel>

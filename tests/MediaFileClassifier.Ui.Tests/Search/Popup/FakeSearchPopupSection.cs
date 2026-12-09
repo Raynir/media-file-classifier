@@ -19,6 +19,24 @@ internal sealed class FakeSearchPopupSection(int order, string header, params st
 
     public bool Throws { get; init; }
 
+    public string? HeaderActionText { get; init; }
+
+    public SearchPopupAfter AfterHeaderAction { get; init; } = SearchPopupAfter.Refresh;
+
+    public int HeaderActionRuns { get; private set; }
+
+    public int ClosedCount { get; private set; }
+
+    public string? HeaderAction => HeaderActionText;
+
+    public SearchPopupAfter RunHeaderAction()
+    {
+        HeaderActionRuns++;
+        return AfterHeaderAction;
+    }
+
+    public void Closed() => ClosedCount++;
+
     public SearchPopupAfter AfterActivate { get; init; } = SearchPopupAfter.Close;
 
     public List<string> Activated { get; } = [];

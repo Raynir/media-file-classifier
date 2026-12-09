@@ -118,6 +118,7 @@ public static class UiModule
             .Register<ThumbnailSizeViewModel, ThumbnailSizeView>()
             .Register<SearchBarViewModel, SearchBarView>()
             .Register<SearchPopupViewModel, SearchPopupHostView>()
+            .Register<SearchSettingsSectionViewModel, SearchSettingsSectionView>()
             .Register<ModelManagementViewModel, ModelManagementView>()
             .Register<HardwareSettingsViewModel, HardwareSettingsView>()
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
@@ -289,7 +290,9 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILogger<KeyframeStripViewModel>>()));
         services.AddSingleton<DetailsPanelViewModel>();
-        services.AddSingleton<IItemOpener>(provider => provider.GetRequiredService<DetailsPanelViewModel>());
+        services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
+            provider.GetRequiredService<DetailsPanelViewModel>(),
+            provider.GetRequiredService<UseCases.Search.History.SearchHistoryRecorder>()));
 
         // Shortcuts (E16-S01): one keymap, bound to physical keys.
         services.AddSingleton<ShortcutReferenceState>();
@@ -312,12 +315,18 @@ public static class UiModule
         services.TryAddSingleton<IReferenceImagePicker, AvaloniaReferenceImagePicker>();
         // The popup under the box (MFC-1140). Stories add sections with
         // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.History.RecentSearchesSection>());
         services.AddSingleton<SearchPopupViewModel>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
 
         // The operators in the search text and the filters follow each other (E09-S10-T03).
         services.AddSingleton<SearchQuerySync>();
         services.AddSetting(SearchQuerySync.ShowFiltersAsOperators);
+
+        // The Search settings page (E09-S08-T03): remembering recent searches and clearing them.
+        services.AddSingleton<SearchSettingsSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Search, "Settings_Search_Heading", provider.GetRequiredService<SearchSettingsSectionViewModel>) { Order = 100 });
         services.AddSingleton(provider => new SearchBarViewModel(
             provider.GetRequiredService<SearchResultSource>(),
             provider.GetRequiredService<ISender>(),

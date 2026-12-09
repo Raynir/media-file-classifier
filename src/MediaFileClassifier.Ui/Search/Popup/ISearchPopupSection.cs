@@ -29,6 +29,13 @@ public interface ISearchPopupSection
     string Header { get; }
 
     /// <summary>
+    /// Gets the text of an action at the right end of the header (such as "Clear all"), or <see langword="null"/> for
+    /// none. It is a stop of the keyboard highlight, before the section's rows; Enter or a click runs
+    /// <see cref="RunHeaderAction"/>.
+    /// </summary>
+    string? HeaderAction => null;
+
+    /// <summary>
     /// Gets the modes the section appears in.
     /// </summary>
     SearchPopupMode Modes { get; }
@@ -59,6 +66,20 @@ public interface ISearchPopupSection
     /// <param name="context">The box text and caret at the time.</param>
     /// <returns>What the popup does next.</returns>
     SearchPopupAfter Activate(SearchPopupRow row, SearchPopupContext context);
+
+    /// <summary>
+    /// Called when the popup closes, so a section can drop what it only showed for the open popup (an inline question).
+    /// </summary>
+    void Closed()
+    {
+    }
+
+    /// <summary>
+    /// Runs the <see cref="HeaderAction"/>. Focus returns to the box on its own.
+    /// </summary>
+    /// <returns>What the popup does next; <see cref="SearchPopupAfter.Refresh"/> by default, so a section can show an
+    /// inline question in place of its rows.</returns>
+    SearchPopupAfter RunHeaderAction() => SearchPopupAfter.Refresh;
 
     /// <summary>
     /// Removes a row whose <see cref="SearchPopupRow.CanRemove"/> is set (Delete on the highlighted row). The popup

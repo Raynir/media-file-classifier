@@ -39,6 +39,22 @@ public sealed record SearchPopupRow
     public bool CanRemove { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the row is shown dimmed (something it needs is gone, such as an item).
+    /// </summary>
+    public bool IsDimmed { get; init; }
+
+    /// <summary>
+    /// Gets the tooltip of the trailing text (a time's full date), or <see langword="null"/>.
+    /// </summary>
+    public string? TrailingTooltip { get; init; }
+
+    /// <summary>
+    /// Gets the tooltip and screen reader name of the row's remove button, shown on hover or highlight for a row with
+    /// <see cref="CanRemove"/>.
+    /// </summary>
+    public string? RemoveTooltip { get; init; }
+
+    /// <summary>
     /// Gets the section's own data for the row (an id, a model), handed back in <c>Activate</c> and <c>Remove</c>.
     /// </summary>
     public object? Payload { get; init; }

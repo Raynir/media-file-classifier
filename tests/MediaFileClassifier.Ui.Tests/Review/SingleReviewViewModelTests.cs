@@ -31,7 +31,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     private IOpenLibrary Library => app.Services.GetRequiredService<ILibrarySession>().Current!;
 
     [Fact]
-    public async Task Open_ShowsTheFirstItemOfTheQueue_WithItsPositionAndProgress()
+    public Task Open_ShowsTheFirstItemOfTheQueue_WithItsPositionAndProgress() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(3);
         var review = NewReview();
@@ -47,10 +47,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Contains("of 3", review.PositionText, StringComparison.Ordinal);
         Assert.True(review.AcceptCommand.CanExecute(null));
         Assert.False(review.PreviousCommand.CanExecute(null));
-    }
+    });
 
     [Fact]
-    public async Task Accept_WritesTheReviewState_MovesToTheNextItem_AndKeepsTheProgressInStep()
+    public Task Accept_WritesTheReviewState_MovesToTheNextItem_AndKeepsTheProgressInStep() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(3);
         var review = await OpenAsync();
@@ -62,10 +62,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Equal(new ReviewProgress(1, 2), review.Progress);
         Assert.NotNull(review.UndoText);
         Assert.Equal(ReviewOutcome.Accepted, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
-    }
+    });
 
     [Fact]
-    public async Task Accept_PressedTwiceAtOnce_ReviewsOnlyTheShownItem_AndDoesNotSkipTheNextOne()
+    public Task Accept_PressedTwiceAtOnce_ReviewsOnlyTheShownItem_AndDoesNotSkipTheNextOne() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(3);
         var review = await OpenAsync();
@@ -77,10 +77,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Equal(items[1].Id, review.Item?.Id);
         Assert.Equal(1, review.SessionReviewed);
         Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[1].Id, Token))?.ReviewStatus);
-    }
+    });
 
     [Fact]
-    public async Task Leave_WhileAStepIsRunning_DoesNotLetTheStepShowTheEndScreen()
+    public Task Leave_WhileAStepIsRunning_DoesNotLetTheStepShowTheEndScreen() => TestApp.RunAsync(async () =>
     {
         await CreateLibraryAsync(2);
         var sender = new GatedSkipSender(app.Services.GetRequiredService<ISender>());
@@ -99,10 +99,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.False(review.IsEnded);
         Assert.False(review.IsActive);
         Assert.Null(review.Item);
-    }
+    });
 
     [Fact]
-    public async Task Undo_AfterAccept_StepsBackToTheItem_AsItWasBefore()
+    public Task Undo_AfterAccept_StepsBackToTheItem_AsItWasBefore() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(3);
         var review = await OpenAsync();
@@ -118,10 +118,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Null(review.UndoText);
         Assert.False(review.UndoCommand.CanExecute(null));
         Assert.True(review.AcceptCommand.CanExecute(null));
-    }
+    });
 
     [Fact]
-    public async Task Undo_AfterSkip_StepsBackWithoutChangingAnything()
+    public Task Undo_AfterSkip_StepsBackWithoutChangingAnything() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var review = await OpenAsync();
@@ -131,10 +131,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         Assert.Equal(items[0].Id, review.Item?.Id);
         Assert.Null(review.UndoText);
-    }
+    });
 
     [Fact]
-    public async Task Undo_OnTheEndScreen_StepsBackToTheLastItem()
+    public Task Undo_OnTheEndScreen_StepsBackToTheLastItem() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(1);
         var review = await OpenAsync();
@@ -146,10 +146,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.False(review.IsEnded);
         Assert.Equal(items[0].Id, review.Item?.Id);
         Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
-    }
+    });
 
     [Fact]
-    public async Task Reanalyze_WhenQueued_LeavesTheItemAndMovesOn_LikeASkip()
+    public Task Reanalyze_WhenQueued_LeavesTheItemAndMovesOn_LikeASkip() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var sender = new QueuingSender(app.Services.GetRequiredService<ISender>());
@@ -162,10 +162,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Equal(items[1].Id, review.Item?.Id);
         Assert.Contains("Re-analysing", review.UndoText, StringComparison.Ordinal);
         Assert.Equal(0, review.SessionReviewed);
-    }
+    });
 
     [Fact]
-    public async Task Reanalyze_WhenNothingCanBeQueued_ShowsAnErrorAndStaysOnTheItem()
+    public Task Reanalyze_WhenNothingCanBeQueued_ShowsAnErrorAndStaysOnTheItem() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var review = await OpenAsync();
@@ -174,10 +174,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         Assert.Equal(items[0].Id, review.Item?.Id);
         Assert.NotNull(review.ActionError);
-    }
+    });
 
     [Fact]
-    public async Task Reject_MarksTheItemRejected_AndMovesOn()
+    public Task Reject_MarksTheItemRejected_AndMovesOn() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var review = await OpenAsync();
@@ -186,10 +186,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         Assert.Equal(items[1].Id, review.Item?.Id);
         Assert.Equal(ReviewOutcome.Rejected, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
-    }
+    });
 
     [Fact]
-    public async Task Skip_KeepsTheItemUnreviewed_AndMovesOn()
+    public Task Skip_KeepsTheItemUnreviewed_AndMovesOn() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var review = await OpenAsync();
@@ -199,10 +199,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Equal(items[1].Id, review.Item?.Id);
         Assert.Equal(0, review.SessionReviewed);
         Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
-    }
+    });
 
     [Fact]
-    public async Task Previous_GoesBackToTheItemJustLeft_AndForwardAgainWithoutReadingTheQueue()
+    public Task Previous_GoesBackToTheItemJustLeft_AndForwardAgainWithoutReadingTheQueue() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(3);
         var review = await OpenAsync();
@@ -216,10 +216,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         await review.SkipCommand.ExecuteAsync(null);
         Assert.Equal(items[1].Id, review.Item?.Id);
-    }
+    });
 
     [Fact]
-    public async Task Previous_ToAnAcceptedItem_ShowsItsReviewedLine()
+    public Task Previous_ToAnAcceptedItem_ShowsItsReviewedLine() => TestApp.RunAsync(async () =>
     {
         await CreateLibraryAsync(2);
         var review = await OpenAsync();
@@ -229,10 +229,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         Assert.NotNull(review.ReviewedLine);
         Assert.Contains("Accepted", review.ReviewedLine, StringComparison.Ordinal);
-    }
+    });
 
     [Fact]
-    public async Task Edit_SwitchesToTheEditor_AndSavingMarksTheItemEditedAndMovesOn()
+    public Task Edit_SwitchesToTheEditor_AndSavingMarksTheItemEditedAndMovesOn() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var review = await OpenAsync();
@@ -247,10 +247,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.False(review.IsEditing);
         Assert.Equal(ReviewOutcome.Edited, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
         Assert.Equal(1, review.SessionReviewed);
-    }
+    });
 
     [Fact]
-    public async Task Escape_WhileEditing_DiscardsTheEdit_AndStaysOnTheItem()
+    public Task Escape_WhileEditing_DiscardsTheEdit_AndStaysOnTheItem() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var closed = false;
@@ -264,10 +264,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.False(review.Editor.IsDirty);
         Assert.False(closed);
         Assert.Equal(items[0].Id, review.Item?.Id);
-    }
+    });
 
     [Fact]
-    public async Task Escape_NotEditing_ClosesTheReview()
+    public Task Escape_NotEditing_ClosesTheReview() => TestApp.RunAsync(async () =>
     {
         await CreateLibraryAsync(1);
         var closed = false;
@@ -276,10 +276,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         await review.EscapeAsync();
 
         Assert.True(closed);
-    }
+    });
 
     [Fact]
-    public async Task Leave_WithStagedEdits_AsksFirst_AndStaysWhenTheUserDoes()
+    public Task Leave_WithStagedEdits_AsksFirst_AndStaysWhenTheUserDoes() => TestApp.RunAsync(async () =>
     {
         await CreateLibraryAsync(1);
         var guard = new UnsavedChangesGuard(TestLocalizer.EnUs()) { Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay) };
@@ -293,10 +293,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         Assert.False(closed);
         Assert.True(review.Editor.IsDirty);
-    }
+    });
 
     [Fact]
-    public async Task LastItem_ShowsTheEndScreen_AndReviewSkippedStartsAgainFromTheTop()
+    public Task LastItem_ShowsTheEndScreen_AndReviewSkippedStartsAgainFromTheTop() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(2);
         var review = await OpenAsync();
@@ -314,10 +314,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.False(review.IsEnded);
         Assert.Equal(items[0].Id, review.Item?.Id);
         Assert.Equal(1, review.Number);
-    }
+    });
 
     [Fact]
-    public async Task EmptyQueue_ShowsAllCaughtUp()
+    public Task EmptyQueue_ShowsAllCaughtUp() => TestApp.RunAsync(async () =>
     {
         await CreateLibraryAsync(0);
         var review = await OpenAsync();
@@ -325,10 +325,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.True(review.IsEnded);
         Assert.True(review.IsAllCaughtUp);
         Assert.False(review.CanAct);
-    }
+    });
 
     [Fact]
-    public async Task AnItemRemovedWhileWalking_IsLeftOut_AndTheNextOneShows()
+    public Task AnItemRemovedWhileWalking_IsLeftOut_AndTheNextOneShows() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(8);
         var review = await OpenAsync();
@@ -344,10 +344,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         await review.SkipCommand.ExecuteAsync(null);
 
         Assert.Equal(items[6].Id, review.Item?.Id);
-    }
+    });
 
     [Fact]
-    public async Task Preload_HoldsThePreviousTheShownAndTheNextThreeItems_AndLetsGoOfTheRest()
+    public Task Preload_HoldsThePreviousTheShownAndTheNextThreeItems_AndLetsGoOfTheRest() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(8);
         var review = await OpenAsync();
@@ -361,10 +361,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Equal(5, review.PreparedCount);
         Assert.DoesNotContain(items[0].Id, review.PreparedIds);
         Assert.Contains(items[1].Id, review.PreparedIds);
-    }
+    });
 
     [Fact]
-    public async Task Deactivate_LetsGoOfEverythingPrepared()
+    public Task Deactivate_LetsGoOfEverythingPrepared() => TestApp.RunAsync(async () =>
     {
         await CreateLibraryAsync(4);
         var review = await OpenAsync();
@@ -375,10 +375,10 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Equal(0, review.PreparedCount);
         Assert.False(review.IsActive);
         Assert.Null(review.Item);
-    }
+    });
 
     [Fact]
-    public async Task Step_ToAPreloadedItem_ShowsWithinTheTarget()
+    public Task Step_ToAPreloadedItem_ShowsWithinTheTarget() => TestApp.RunAsync(async () =>
     {
         const int Count = 300;
         await CreateLibraryAsync(Count);
@@ -400,7 +400,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         {
             Assert.True(steps.Order().ElementAt(steps.Count / 2) < 100, "the median preloaded step is under 100 ms (D021)");
         }
-    }
+    });
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
 

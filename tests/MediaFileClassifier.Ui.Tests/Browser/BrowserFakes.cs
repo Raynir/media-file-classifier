@@ -171,6 +171,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public ICollectionRepository Collections => null!;
 
+        public ISavedSearchRepository SavedSearches => null!;
+
         public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
         public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();

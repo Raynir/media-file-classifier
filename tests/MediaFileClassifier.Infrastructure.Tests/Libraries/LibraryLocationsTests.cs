@@ -133,6 +133,8 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public Abstractions.Repositories.ICollectionRepository Collections => throw new NotSupportedException();
 
+        public Abstractions.Repositories.ISavedSearchRepository SavedSearches => throw new NotSupportedException();
+
         public Abstractions.Repositories.IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
         public Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();

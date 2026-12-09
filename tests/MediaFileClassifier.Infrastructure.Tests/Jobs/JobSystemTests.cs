@@ -195,13 +195,14 @@ public sealed class JobSystemTests : IAsyncLifetime
     [Fact]
     public async Task StopAsync_DuringHeavyProcessing_StopsWithinSeconds_AndResumesWithoutLosingWork()
     {
-        // Every third item is slow, like an AI call; the others are quick. Each commits one write at the end.
+        // Every third item is slow, like an AI call, and runs until it's cancelled; the others are quick. Each commits
+        // one write at the end.
         var media = Enumerable.Range(0, 120).Select(bed.NewItem).ToList();
         await bed.Library.Items.AddRangeAsync(media, Token);
         static bool IsSlow(WorkItem workItem) => int.Parse(workItem.Payload!, CultureInfo.InvariantCulture) % 3 == 0;
         async Task Work(WorkItemContext context, CancellationToken token)
         {
-            await Task.Delay(IsSlow(context.WorkItem) ? 60_000 : 20, token);
+            await Task.Delay(IsSlow(context.WorkItem) ? Timeout.InfiniteTimeSpan : TimeSpan.FromMilliseconds(20), token);
             var item = (await context.Library.Items.GetAsync(context.WorkItem.ItemId!.Value, token))!;
             item.SetFavorite(true, DateTimeOffset.UtcNow);
             await context.Library.Items.UpdateAsync(item, token);
@@ -216,7 +217,7 @@ public sealed class JobSystemTests : IAsyncLifetime
             JobSchedulerTests.Job(JobPriority.Import, media.Select((item, index) => new WorkItemRequest("work", item.Id, $"{index}"))),
             Token);
 
-        // Stop while it is busy: a slow item has started, and it runs for a minute unless it's stopped.
+        // Stop while it is busy: a slow item has started, and it runs until it's stopped.
         await TestWait.UntilAsync(
             () => handler.Started.Any(IsSlow),
             () => $"a slow item to start, saw {handler.Started.Count} started items");

@@ -20,8 +20,8 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
 {
     private const string LmStudio = "lm-studio";
 
-    // No jitter at all: a retry is due at once, so the retries before the circuit opens wait for nothing (MFC-1129).
-    // RetryTests cover the back-off itself.
+    // The full jitter always picks zero: every retry is due at once, so the retries before the circuit opens wait for
+    // nothing (MFC-1129). RetryTests cover the back-off itself.
     private static readonly RetryPolicy ImmediatePolicy = new(5, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(100)) { NextRandom = () => 0 };
     private static readonly TimeSpan FastProbe = TimeSpan.FromMilliseconds(100);
 

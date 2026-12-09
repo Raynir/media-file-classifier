@@ -22,6 +22,8 @@ One popup under the search box (`SearchBarView`) with **sections** owned by diff
 - **After an activation** the box gets the focus back with the caret at the end.
 - **Opening:** `SearchPopupViewModel.Update` (typing), `SetBoxFocus` (the box focused while empty opens the `Empty` sections; losing the focus closes the popup).
 
+- **Not built by the host (the Stories that add real sections do it):** the box's `AutomationProperties.HelpText` ("Press Down arrow for suggestions") and the polite live announcement of the row count. A section must not depend on `SearchBarViewModel`: the host is built with the search bar, so that would be a cycle.
+
 ## Tests
 
 `FakeSearchPopupSection` in `tests/MediaFileClassifier.Ui.Tests/Search/Popup` is a section with fixed rows that records what was activated and removed. Test your section's own rows against `GetRows`/`Activate` directly, and its place in the popup with a `SearchPopupViewModel` built from your section and the fake. The popup is a separate window, so the UI smoke tool's screenshots don't show it.

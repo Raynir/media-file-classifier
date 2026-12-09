@@ -89,6 +89,43 @@ public sealed class SearchPopupViewTests
 
             Assert.False(host.IsOpen);
             Assert.Equal("be", bar.Text);
+
+            // With the popup closed, Esc clears the box as before the popup existed.
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(string.Empty, bar.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Popup_EnterWithoutHighlight_SearchesTheTextAtOnce_AndClosesThePopup() => TestApp.RunAsync(() =>
+    {
+        var section = new FakeSearchPopupSection(SearchPopupOrder.Tags, "Tags", "a");
+        var host = new SearchPopupViewModel([section]);
+        var sender = new FakeSender();
+        var source = new SearchResultSource(new LibraryItemsSource(sender, new FakeBrowserSession(open: false), TimeProvider.System), sender);
+        var bar = new SearchBarViewModel(source, sender, new NoPicker(), TestLocalizer.EnUs(), TimeSpan.FromSeconds(30), clock: new ManualClock(), suggestions: host);
+        var view = new SearchBarView { DataContext = bar };
+        var window = new Window { Content = view, Width = 500, Height = 100 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            view.FindControl<TextBox>("SearchBox")!.Focus();
+            window.KeyTextInput("be");
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(host.IsOpen);
+
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(host.IsOpen);
+            Assert.Empty(section.Activated);
+            Assert.Equal("be", source.Text);
         }
         finally
         {

@@ -205,6 +205,19 @@ public sealed class SearchPopupViewModelTests
     }
 
     [Fact]
+    public void Update_SameRowsAgain_KeepsTheHighlightOnTheRow()
+    {
+        var host = Host(new FakeSearchPopupSection(SearchPopupOrder.Tags, "Tags", "a", "b"));
+        host.Update(Typed);
+        host.HandleKey(Key.Down, KeyModifiers.None);
+        host.HandleKey(Key.Down, KeyModifiers.None);
+
+        host.Update(new SearchPopupContext("be", 1));
+
+        Assert.Equal("b", host.Highlighted?.Text);
+    }
+
+    [Fact]
     public void Highlight_IsOnOneRowOnly()
     {
         var host = Host(new FakeSearchPopupSection(SearchPopupOrder.Tags, "Tags", "a", "b"));

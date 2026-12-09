@@ -246,6 +246,8 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
 
     private void Rebuild(SearchPopupContext context, int keepHighlightAt)
     {
+        // A caret move or a refresh that leaves the same row keeps the highlight on it.
+        var previous = highlight >= 0 ? rows[highlight] : null;
         var lines = new List<SearchPopupItem>();
         var newRows = new List<SearchPopupItem>();
         var opens = false;
@@ -317,7 +319,8 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
 
         rows.Clear();
         rows.AddRange(newRows);
-        SetHighlight(keepHighlightAt < 0 ? -1 : Math.Min(keepHighlightAt, rows.Count - 1));
+        var same = previous is null ? -1 : rows.FindIndex(row => row.Section == previous.Section && row.Row == previous.Row);
+        SetHighlight(keepHighlightAt >= 0 ? Math.Min(keepHighlightAt, rows.Count - 1) : same);
         IsOpen = true;
     }
 

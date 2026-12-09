@@ -35,10 +35,10 @@
               <TextBlock Classes="Tertiary Caption"
                          IsVisible="{Binding IsHeader}"
                          Text="{Binding Text}"
-                         Margin="12,8,12,2" />
+                         Margin="{DynamicResource Padding.Control}" />
               <Border IsVisible="{Binding IsSeparator}"
                       Height="1"
-                      Margin="0,4"
+                      Margin="{DynamicResource Padding.Compact}"
                       Background="{DynamicResource Brush.Border.Divider}" />
               <Border Classes="row"
                       Classes.highlighted="{Binding IsHighlighted}"
@@ -47,31 +47,32 @@
                       Background="Transparent"
                       AutomationProperties.Name="{Binding AutomationName}"
                       PointerPressed="OnRowPressed">
-                <DockPanel>
-                  <Border DockPanel.Dock="Left"
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="{DynamicResource Padding.Compact}">
+                  <Border Grid.Column="0"
                           Width="2"
                           Background="{DynamicResource Brush.State.Focus}"
                           IsVisible="{Binding IsHighlighted}" />
-                  <PathIcon DockPanel.Dock="Left"
+                  <PathIcon Grid.Column="1"
                             Classes="Small"
-                            Margin="10,0,8,0"
+                            Margin="{DynamicResource Padding.Control}"
                             Data="{Binding Icon}"
                             IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <TextBlock DockPanel.Dock="Right"
-                             Classes="Tertiary"
-                             Margin="8,0,12,0"
+                  <TextBlock Grid.Column="2"
                              VerticalAlignment="Center"
-                             Text="{Binding Trailing}" />
-                  <TextBlock DockPanel.Dock="Right"
-                             Classes="Tertiary"
-                             Margin="8,0,0,0"
-                             VerticalAlignment="Center"
-                             Text="{Binding Caption}" />
-                  <TextBlock VerticalAlignment="Center"
-                             Margin="12,0,0,0"
+                             Margin="{DynamicResource Padding.Compact}"
                              TextTrimming="CharacterEllipsis"
                              Text="{Binding Text}" />
-                </DockPanel>
+                  <TextBlock Grid.Column="3"
+                             Classes="Tertiary"
+                             Margin="{DynamicResource Padding.Compact}"
+                             VerticalAlignment="Center"
+                             Text="{Binding Caption}" />
+                  <TextBlock Grid.Column="4"
+                             Classes="Tertiary"
+                             Margin="{DynamicResource Padding.Compact}"
+                             VerticalAlignment="Center"
+                             Text="{Binding Trailing}" />
+                </Grid>
               </Border>
             </Panel>
           </DataTemplate>

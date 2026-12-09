@@ -106,7 +106,7 @@
            PlacementTarget="{Binding #SearchBox}"
            Placement="BottomEdgeAlignedLeft"
            IsLightDismissEnabled="False"
-           IsOpen="{Binding Suggestions.IsOpen, Mode=OneWay}">
+           IsOpen="{Binding IsSuggestionsOpen, Mode=OneWay}">
       <ContentControl x:Name="SuggestionContent" Content="{Binding Suggestions}" Focusable="False" />
     </Popup>
   </Panel>

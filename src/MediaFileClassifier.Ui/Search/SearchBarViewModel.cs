@@ -80,6 +80,13 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         Suggestions = suggestions;
         if (suggestions is not null)
         {
+            suggestions.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SearchPopupViewModel.IsOpen))
+                {
+                    OnPropertyChanged(nameof(IsSuggestionsOpen));
+                }
+            };
             suggestions.ContextSource = () => new SearchPopupContext(Text, Math.Clamp(CaretIndex, 0, Text.Length));
         }
 
@@ -134,6 +141,12 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// Gets the popup under the box, whose sections other Stories add (MFC-1140), or <see langword="null"/> without one.
     /// </summary>
     public SearchPopupViewModel? Suggestions { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the popup is open. The view binds to this, not to <c>Suggestions.IsOpen</c>,
+    /// which would log a binding warning when there is no popup.
+    /// </summary>
+    public bool IsSuggestionsOpen => Suggestions?.IsOpen ?? false;
 
     /// <summary>
     /// Gets or sets the caret's index in the box; the view keeps it current. While the popup is open, moving the caret

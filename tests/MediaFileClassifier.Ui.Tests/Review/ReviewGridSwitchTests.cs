@@ -103,7 +103,9 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
 
         await Review.LeaveAsync();
 
-        await TestWait.UntilAsync(() => Grid.FocusedTile?.Id == items[3].Id, () => "Grid.FocusedTile?.Id == items[3].Id");
+        await TestWait.UntilAsync(
+            () => Grid is { IsLoading: false } && Grid.FocusedTile?.Id == items[3].Id && Grid.Tiles.Select(tile => tile.Id).SequenceEqual([items[3].Id, items[4].Id]),
+            () => $"the grid settled with item 3 focused; loading {Grid.IsLoading}, focused {Grid.FocusedTile?.Id}");
         Assert.Equal([items[3].Id, items[4].Id], Grid.Tiles.Select(tile => tile.Id));
         Assert.Equal([items[4].Id], Grid.SelectedTiles.Select(tile => tile.Id));
     }

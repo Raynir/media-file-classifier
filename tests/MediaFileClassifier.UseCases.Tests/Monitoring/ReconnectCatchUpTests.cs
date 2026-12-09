@@ -110,8 +110,10 @@ public sealed class ReconnectCatchUpTests
 
         // A second notification while one waits doesn't ask twice.
         await bed.Handler.Handle(new FoldersReconnected([folder.Id]), Token);
+        await TestWait.UntilAsync(() => bed.Clock.ActiveTimerCount > 0, () => "the busy-retry timer to be armed");
         bed.Clock.Advance(ReconnectCatchUp.BusyRetry - TimeSpan.FromSeconds(1));
         Assert.Single(bed.Sender.Syncs);
+        Assert.True(bed.Clock.ActiveTimerCount > 0);
         await AdvanceUntilAsync(bed, () => bed.Sender.Syncs.Count() == 2);
         await AdvanceUntilAsync(bed, () => bed.Sender.Syncs.Count() == 3);
         await bed.CatchUp.WaitAsync();

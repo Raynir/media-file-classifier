@@ -95,10 +95,8 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
 
         // The item changes before the search that runs again has counted: the offer doesn't come back meanwhile.
         analyzerStates.Set(AnalyzerState.Done(item, AnalyzerKeys.Embedding, null, Now.AddSeconds(5)));
-        analyzerStates.Hold = true;
+        // The commit already marked the watch, so this change triggers no read of the states: nothing to wait for.
         library!.ItemList.RaiseChanged();
-        await analyzerStates.Read.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
-        analyzerStates.Release();
         Assert.Equal(AnalyzeNowState.Analyzing, analyzeNow.State);
 
         sender.Semantic = SemanticSearchStatus.Used;
@@ -322,6 +320,7 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
                 held = null;
             }
 
+            Hold = false;
             pending?.Reading.SetResult(pending.Value.Found);
         }
 
@@ -354,7 +353,6 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
                 return reading.Task;
             }
 
-            Read.TrySetResult();
             return Task.FromResult(found);
         }
 

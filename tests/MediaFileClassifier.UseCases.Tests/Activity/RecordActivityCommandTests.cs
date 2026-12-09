@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Tests.Libraries;
@@ -78,12 +79,7 @@ public sealed class RecordActivityCommandTests
         var library = new FakeOpenLibrary(LibraryLayout.For(Path.GetTempPath(), "x"), "x");
         await session.SetCurrentAsync(library);
         var changes = new ActivityChanges();
-        var handler = new RecordActivityCommandHandler(session, new FixedClock(now), changes, NullLogger<RecordActivityCommandHandler>.Instance);
+        var handler = new RecordActivityCommandHandler(session, new ManualClock(now), changes, NullLogger<RecordActivityCommandHandler>.Instance);
         return (handler, library, changes);
-    }
-
-    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

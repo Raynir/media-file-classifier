@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
@@ -188,7 +189,7 @@ public sealed class ActivityJobRecorderTests
         bed.Recorder.Start();
         bed.Recorder.Start();
         bed.Progress.Finish(Finished(ImportStages.ImportJob, bed.JobId, items: 3, failed: 0));
-        await bed.Sender.WaitForAsync(1, Token);
+        await bed.Sender.WaitForAsync(1);
 
         Assert.Single(bed.Sender.Commands);
     }
@@ -283,14 +284,7 @@ public sealed class ActivityJobRecorderTests
 
         public bool Throws { get; set; }
 
-        public async Task WaitForAsync(int count, CancellationToken cancellationToken)
-        {
-            var deadline = DateTime.UtcNow.AddSeconds(10);
-            while (commands.Count < count && DateTime.UtcNow < deadline)
-            {
-                await Task.Delay(10, cancellationToken);
-            }
-        }
+        public Task WaitForAsync(int count) => TestWait.UntilAsync(() => commands.Count >= count, () => $"{count} recorded activities, saw {commands.Count}");
 
         protected override object? Handle(object request)
         {

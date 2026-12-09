@@ -96,11 +96,7 @@ public sealed class FolderWatchManagerTests
         await bed.Manager.RefreshAsync();
         Assert.Equal([folder.Id], bed.Manager.WatchedFolders);
 
-        for (var tries = 0; bed.Publisher.Of<FolderMonitoringChanged>().Count < 3; tries++)
-        {
-            Assert.True(tries < 500, "The changes weren't published.");
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
+        await TestWait.UntilAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count >= 3, () => $"3 monitoring changes, saw {bed.Publisher.Of<FolderMonitoringChanged>().Count}");
     }
 
     [Fact]
@@ -112,18 +108,9 @@ public sealed class FolderWatchManagerTests
         var before = bed.Publisher.Of<FolderMonitoringChanged>().Count;
 
         bed.Pause.Pause();
-        await WaitForAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count >= before + 1);
+        await TestWait.UntilAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count >= before + 1, () => "the pause to be published");
         bed.Pause.Resume();
-        await WaitForAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count >= before + 2);
-    }
-
-    private static async Task WaitForAsync(Func<bool> done)
-    {
-        for (var tries = 0; !done(); tries++)
-        {
-            Assert.True(tries < 500, "The change wasn't published.");
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
+        await TestWait.UntilAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count >= before + 2, () => "the resume to be published");
     }
 
     [Fact]
@@ -296,8 +283,8 @@ public sealed class FolderWatchManagerTests
         await bed.StartAsync();
         bed.Pause.Pause();
 
+        // The overflow is handled on this thread, up to the rescan's wait for the pause to end.
         bed.Factory.Fail(@"E:\Photos", overflow: true);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.Empty(bed.Sender.Rescans);
 
         bed.Pause.Resume();
@@ -548,20 +535,23 @@ public sealed class FolderWatchManagerTests
     }
 
     /// <summary>
-    /// Moves the clock on by the retry wait until the condition holds; a retry's wait starts on a thread-pool thread.
+    /// Moves the clock on by the retry wait each time a retry waits, until the condition holds; a retry's wait starts on a thread-pool thread.
     /// </summary>
     private static Task AdvanceUntilAsync(Bed bed, Func<bool> condition) => AdvanceUntilAsync(bed, FolderWatchManager.BusyRetry, condition);
 
     private static async Task AdvanceUntilAsync(Bed bed, TimeSpan by, Func<bool> condition)
     {
-        bed.Clock.Advance(by);
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (!condition() && DateTime.UtcNow < end)
-        {
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
+        await TestWait.UntilAsync(
+            () =>
+            {
+                if (!condition() && bed.Clock.ActiveTimerCount > 0)
+                {
+                    bed.Clock.Advance(by);
+                }
 
-        Assert.True(condition());
+                return condition();
+            },
+            () => $"the retry to run after {by}");
     }
 
     [Fact]

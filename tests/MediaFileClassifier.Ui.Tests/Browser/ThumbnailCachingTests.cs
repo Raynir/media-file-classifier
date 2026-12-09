@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -115,9 +116,23 @@ public sealed class ThumbnailCachingTests
     public Task Tile_NeverShowsTheThumbnailOfAnItemItNoLongerShows() => TestApp.RunAsync(() =>
     {
         var gates = new Dictionary<string, ManualResetEventSlim> { ["a"] = new(), ["b"] = new() };
+        var startedA = new ManualResetEventSlim();
+        var decodedA = new ManualResetEventSlim();
+        var staleBitmap = NewBitmap();
         using var bitmaps = new ThumbnailBitmapCache(10 * BitmapBytes, 2, path =>
         {
-            gates[path].Wait(TimeSpan.FromSeconds(10));
+            if (path == "a")
+            {
+                startedA.Set();
+            }
+
+            gates[path].Wait(TestWait.Scale(TimeSpan.FromSeconds(10)));
+            if (path == "a")
+            {
+                decodedA.Set();
+                return staleBitmap;
+            }
+
             return NewBitmap();
         });
         var files = new FakeThumbnailCache();
@@ -127,15 +142,28 @@ public sealed class ThumbnailCachingTests
         var tile = new ThumbnailTileViewModel(new ThumbnailLoader(new FakeBrowserSession(), files, bitmaps), 160, 120);
 
         tile.Show(0, FakeResultSource.Summary(source.Ids[0], 0), ThumbnailSize.Small);
-        tile.Show(0, FakeResultSource.Summary(source.Ids[1], 1), ThumbnailSize.Small);
-        gates["a"].Set();
-        Thread.Sleep(50);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        Assert.Null(tile.Thumbnail);
 
+        // The first item's decode is under way (and held at its gate) when the tile moves on.
+        Assert.True(startedA.Wait(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken));
+        tile.Show(0, FakeResultSource.Summary(source.Ids[1], 1), ThumbnailSize.Small);
+        var shown = new List<object?>();
+        tile.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ThumbnailTileViewModel.Thumbnail))
+            {
+                shown.Add(tile.Thumbnail);
+            }
+        };
+
+        // The first item's thumbnail is decoded after the tile moved on; the second one follows only once that is done,
+        // so a stale result would have been shown before it.
+        gates["a"].Set();
+        Assert.True(decodedA.Wait(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken));
         gates["b"].Set();
         Pump.Until(() => tile.Thumbnail is not null);
+
         Assert.Equal(source.Ids[1], tile.Item?.Id);
+        Assert.DoesNotContain(staleBitmap, shown);
     });
 
     [Theory]

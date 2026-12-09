@@ -21,6 +21,7 @@ namespace MediaFileClassifier.Ui.Collections;
 /// <param name="logger">Logs a submenu that failed to load.</param>
 /// <param name="ordering">Reorders the open collection, or <see langword="null"/> to offer no moves.</param>
 /// <param name="covers">Pins an item as the open collection's cover, or <see langword="null"/> to offer no Set as cover.</param>
+/// <param name="clock">Times the wait for the selection to settle, or <see langword="null"/> for the system clock.</param>
 public sealed partial class CollectionItemCommands(
     CollectionMembership membership,
     SelectionModel selection,
@@ -28,7 +29,8 @@ public sealed partial class CollectionItemCommands(
     Localizer localizer,
     ILogger<CollectionItemCommands>? logger = null,
     CollectionOrdering? ordering = null,
-    CollectionCovers? covers = null) : ICommandContributor
+    CollectionCovers? covers = null,
+    TimeProvider? clock = null) : ICommandContributor
 {
     /// <summary>The ID of Add to collection.</summary>
     public const string AddTo = "item.add-to-collection";
@@ -83,7 +85,7 @@ public sealed partial class CollectionItemCommands(
             var mine = settling = new CancellationTokenSource();
             try
             {
-                await Task.Delay(RemoveLabelDelay, mine.Token);
+                await Task.Delay(RemoveLabelDelay, clock ?? TimeProvider.System, mine.Token);
                 await membership.WatchRemoveTargetAsync();
                 Avalonia.Threading.Dispatcher.UIThread.Post(remove.Refresh);
             }

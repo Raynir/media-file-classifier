@@ -53,7 +53,11 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
 
     private Localizer Localizer => app.Services.GetRequiredService<Localizer>();
 
-    public ValueTask DisposeAsync() => app.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        panel?.Dispose();
+        return app.DisposeAsync();
+    }
 
     [Fact]
     public async Task Add_PutsTheItemsIn_SaysHowManyWereThereAlready_AndUndoRemovesOnlyWhatWasAdded()

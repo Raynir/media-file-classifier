@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
@@ -19,13 +18,15 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="guard">Asks about staged changes before a new library replaces the open one (E07-S12-T01).</param>
 /// <param name="deleteLibrary">Makes a fresh delete-library view model, or <c>null</c> where deleting isn't offered.</param>
 /// <param name="localizer">UI strings, for the notice after deleting, or <c>null</c> for none.</param>
+/// <param name="clock">Times the folders refresh, or <c>null</c> for the system clock.</param>
 public sealed class LibraryDialogs(
     Func<CreateLibraryViewModel> createLibrary,
     Func<IndexedFoldersViewModel> indexedFolders,
     ILogger<LibraryDialogs>? logger = null,
     UnsavedChangesGuard? guard = null,
     Func<DeleteLibraryViewModel>? deleteLibrary = null,
-    Localizer? localizer = null)
+    Localizer? localizer = null,
+    TimeProvider? clock = null)
 {
     /// <summary>
     /// How often the folders dialog lists the folders again, so states and counts follow an import.
@@ -131,7 +132,7 @@ public sealed class LibraryDialogs(
         var viewModel = indexedFolders();
         var window = new IndexedFoldersWindow { DataContext = viewModel };
         viewModel.CloseRequested += (_, _) => window.Close();
-        var timer = new DispatcherTimer { Interval = FoldersRefreshInterval };
+        using var timer = new UiTimer(clock ?? TimeProvider.System, FoldersRefreshInterval);
         timer.Tick += async (_, _) =>
         {
             try

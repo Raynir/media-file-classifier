@@ -9,6 +9,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Search;
@@ -30,7 +31,10 @@ namespace MediaFileClassifier.Ui.Tests.Search;
 /// </summary>
 public sealed class SearchUiTests
 {
+    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(30);
+
     private readonly Localizer localizer = TestLocalizer.EnUs();
+    private readonly ManualClock clock = new();
 
     [Theory]
     [InlineData(SearchFields.Tags, false, false, "Matched in: Tags")]
@@ -143,6 +147,40 @@ public sealed class SearchUiTests
     });
 
     [Fact]
+    public Task SearchBar_SearchesOnceTheTypingPauses_EachKeystrokeRestartsThePause() => TestApp.RunAsync(() =>
+    {
+        var source = CreateSource(new StubSender());
+        var bar = CreateBar(source, new StubSender());
+
+        bar.Text = "bea";
+        clock.Advance(Pause - TimeSpan.FromMilliseconds(1));
+        bar.Text = "beach";
+        clock.Advance(Pause - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(string.Empty, source.Text);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal("beach", source.Text);
+    });
+
+    [Fact]
+    public Task SearchBar_DoesNotSearchAfterEnter_OrAfterItIsDisposed() => TestApp.RunAsync(() =>
+    {
+        var source = CreateSource(new StubSender());
+        var bar = CreateBar(source, new StubSender());
+        bar.Text = "lake";
+        bar.SubmitCommand.Execute(null);
+        bar.Text = "lake";
+        bar.Text = "lakes";
+        bar.Dispose();
+
+        clock.Advance(Pause * 2);
+
+        Assert.Equal("lake", source.Text);
+        Assert.Equal(0, clock.ActiveTimerCount);
+    });
+
+    [Fact]
     public Task SearchBar_FindSimilar_ShowsTheChip_TextReplacesIt_AndClearingLeavesIt() => TestApp.RunAsync(() =>
     {
         var sender = new StubSender();
@@ -159,9 +197,7 @@ public sealed class SearchUiTests
         Assert.Equal(item, source.SimilarTo);
 
         // The pause after emptying the box doesn't leave the mode; text typed replaces it.
-        // MFC-1131: waits out the search debounce, until it takes an injectable timer.
-        var waitUntil = DateTime.UtcNow.AddMilliseconds(100);
-        Pump.Until(() => DateTime.UtcNow > waitUntil);
+        clock.Advance(Pause);
         Assert.True(bar.IsSimilarMode);
         bar.Text = "lake";
         bar.SubmitCommand.Execute(null);
@@ -190,7 +226,7 @@ public sealed class SearchUiTests
         var sender = new StubSender { Semantic = semantic };
         var source = CreateSource(sender);
         var analyzeNow = new AnalyzeNow(source, sender, new FakeBrowserSession(open: false));
-        var bar = new SearchBarViewModel(source, sender, new StubPicker(), localizer, TimeSpan.FromMilliseconds(30), analyzeNow: analyzeNow);
+        var bar = new SearchBarViewModel(source, sender, new StubPicker(), localizer, Pause, analyzeNow: analyzeNow, clock: clock);
 
         source.SetSimilarTo(new SimilarSource(Id<MediaItem>.New(), "IMG_1.jpg"));
         _ = source.CountAsync(CancellationToken.None);
@@ -297,7 +333,7 @@ public sealed class SearchUiTests
         Assert.True(bar.ClearCommand.CanExecute(null));
 
         // The empty box must not start a text search that drops the picture.
-        Pump.For(TimeSpan.FromMilliseconds(100));
+        clock.Advance(Pause);
         Assert.Same(bar.ReferenceImage, source.ReferenceImage);
 
         _ = source.CountAsync(CancellationToken.None);
@@ -508,7 +544,7 @@ public sealed class SearchUiTests
     private static ReferenceImage Image(string name) => new(new AiImage(new byte[] { 1 }, "image/png", name), name);
 
     private SearchBarViewModel CreateBar(SearchResultSource source, StubSender sender, StubPicker? picker = null) =>
-        new(source, sender, picker ?? new StubPicker(), localizer, TimeSpan.FromMilliseconds(30));
+        new(source, sender, picker ?? new StubPicker(), localizer, Pause, clock: clock);
 
     private static SearchResultSource CreateSource(StubSender sender) =>
         new(new LibraryItemsSource(sender, new FakeBrowserSession(open: false), TimeProvider.System), sender);

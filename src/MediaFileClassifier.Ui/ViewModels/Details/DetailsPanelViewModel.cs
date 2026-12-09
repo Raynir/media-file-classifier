@@ -899,7 +899,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
                 return;
             }
 
-            await Task.Delay(OriginalDelay, token);
+            await Task.Delay(OriginalDelay, clock, token);
             if (item.MediaType == MediaType.AnimatedImage && await TryPlayAnimationAsync(item, load, token))
             {
                 return;

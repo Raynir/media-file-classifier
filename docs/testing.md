@@ -180,7 +180,7 @@ await TestWait.UntilAsync(() => clock.ActiveTimerCount > 0, () => "the retry del
 clock.Advance(RetryDelay);
 ```
 
-`GetTimestamp` and `GetElapsedTime` follow the fake time as well. Product code that still uses a fixed delay or `TimeProvider.System` can't be driven this way; until its timer is injectable (D741, MFC-1129–1131), its tests wait on a condition with `TestWait` (the remaining cases are listed in the MFC-1127 PR).
+`GetTimestamp` and `GetElapsedTime` follow the fake time as well. Product code that still uses a fixed delay or `TimeProvider.System` can't be driven this way (D741); its tests wait on a condition with `TestWait`. Ui view models use `UiTimer` (`Ui/UiTimer.cs`), a `DispatcherTimer` replacement on the injected `TimeProvider`: give the view model the `ManualClock`, and in a `TestApp.RunAsync` body `Advance` runs the tick at once, on the UI thread (a clock firing on another thread posts the tick to the dispatcher, so call `Dispatcher.UIThread.RunJobs()`). A view model that owns a `UiTimer` is `IDisposable`; after `Dispose` or `Stop` no tick runs.
 
 **Prove that something did *not* happen** without sleeping:
 

@@ -28,7 +28,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Browser;
 /// <see cref="ThumbnailLoader"/>, and the items on screen without a thumbnail are boosted in the job system (D150).
 /// Clicks and keys change the shared <see cref="SelectionModel"/> (E14-S03). Use it on the UI thread.
 /// </summary>
-public sealed partial class ThumbnailGridViewModel : ViewModelBase
+public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
 {
     /// <summary>
     /// The smallest tile width, in device-independent pixels.
@@ -80,9 +80,9 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     private readonly SelectionModel selection;
     private readonly BrowserContextMenu? contextMenu;
     private readonly HashSet<ThumbnailRowViewModel> attached = [];
-    private readonly DispatcherTimer refreshTimer;
-    private readonly DispatcherTimer boostTimer;
-    private readonly DispatcherTimer saveTimer;
+    private readonly UiTimer refreshTimer;
+    private readonly UiTimer boostTimer;
+    private readonly UiTimer saveTimer;
     private HashSet<Id<MediaItem>> boosted = [];
     private double viewportWidth;
     private double viewportOffset;
@@ -113,6 +113,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
     /// <param name="settings">The setting values, for Show file names, or <see langword="null"/> to always show them.</param>
     /// <param name="header">The collection header above the results while a collection is open (E11-S03), or <see langword="null"/>.</param>
     /// <param name="ordering">Reorders the open collection (E11-S03), or <see langword="null"/> for no reordering.</param>
+    /// <param name="clock">Times the refresh, boost and size-save delays, or <see langword="null"/> for the system clock.</param>
     public ThumbnailGridViewModel(
         IMediaResultSource source,
         ThumbnailLoader loader,
@@ -127,9 +128,11 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
         ILogger<ThumbnailGridViewModel>? logger = null,
         ISettingsStore? settings = null,
         CollectionHeaderViewModel? header = null,
-        CollectionOrdering? ordering = null)
+        CollectionOrdering? ordering = null,
+        TimeProvider? clock = null)
     {
         Ordering = ordering;
+        clock ??= TimeProvider.System;
         this.logger = logger ?? NullLogger<ThumbnailGridViewModel>.Instance;
         Header = header;
         if (header is not null)
@@ -176,20 +179,20 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
         selection.KnownId = index => pages.Get(index)?.Id;
         selection.Changed += (_, _) => UpdateTileStates();
         Rows = new ThumbnailRowList(CreateRow);
-        ListColumns = new ListColumnsViewModel(settings);
-        refreshTimer = new DispatcherTimer { Interval = RefreshDelay };
+        ListColumns = new ListColumnsViewModel(settings, clock);
+        refreshTimer = new UiTimer(clock, RefreshDelay);
         refreshTimer.Tick += (_, _) =>
         {
             refreshTimer.Stop();
             _ = RefreshAsync();
         };
-        boostTimer = new DispatcherTimer { Interval = BoostDelay };
+        boostTimer = new UiTimer(clock, BoostDelay);
         boostTimer.Tick += (_, _) =>
         {
             boostTimer.Stop();
             Boost();
         };
-        saveTimer = new DispatcherTimer { Interval = SaveDelay };
+        saveTimer = new UiTimer(clock, SaveDelay);
         saveTimer.Tick += (_, _) =>
         {
             saveTimer.Stop();
@@ -1039,5 +1042,14 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase
         {
             // The size is only a convenience; the next change tries again.
         }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        refreshTimer.Dispose();
+        boostTimer.Dispose();
+        saveTimer.Dispose();
+        ListColumns.Dispose();
     }
 }

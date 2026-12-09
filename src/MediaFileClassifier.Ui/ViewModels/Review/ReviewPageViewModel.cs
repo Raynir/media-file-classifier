@@ -24,6 +24,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     private static readonly TimeSpan RefreshDelay = TimeSpan.FromSeconds(1);
 
     private readonly ISender sender;
+    private readonly TimeProvider clock;
     private readonly ILibrarySession session;
     private readonly Localizer localizer;
     private readonly ILogger logger;
@@ -40,13 +41,16 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
     /// <param name="localizer">UI strings.</param>
     /// <param name="logger">Logs figures that could not be loaded.</param>
     /// <param name="grid">The grid review of the queue (E08-S04), or <see langword="null"/> when it isn't offered.</param>
+    /// <param name="clock">Times the refresh delay, or <see langword="null"/> for the system clock.</param>
     public ReviewPageViewModel(
         ISender sender,
         ILibrarySession session,
         Localizer localizer,
         ILogger<ReviewPageViewModel>? logger = null,
-        ReviewGridViewModel? grid = null)
+        ReviewGridViewModel? grid = null,
+        TimeProvider? clock = null)
     {
+        this.clock = clock ?? TimeProvider.System;
         ArgumentNullException.ThrowIfNull(localizer);
 
         this.sender = sender;
@@ -428,7 +432,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
 
     private async Task RefreshAfterDelayAsync()
     {
-        await Task.Delay(RefreshDelay);
+        await Task.Delay(RefreshDelay, clock);
         refreshPending = false;
         if (watched is not null)
         {

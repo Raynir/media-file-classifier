@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.UseCases.Browsing;
@@ -306,16 +307,19 @@ internal sealed class FakeItemOpener : IItemOpener
 }
 
 /// <summary>
-/// Runs the UI thread's queued work until a condition holds, for work that finishes on the thread pool.
+/// Runs the UI thread's queued work until a condition holds, for work that finishes on the thread pool. It is the
+/// synchronous twin of <see cref="TestWait"/> for test bodies that can't await (it keeps the dispatcher running while
+/// it polls) and times out like it, with the same CI multiplier.
 /// </summary>
 internal static class Pump
 {
     public static void Until(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var limit = TestWait.Scale(TestWait.DefaultTimeout);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting on the UI thread.");
+            Assert.True(waited.Elapsed < limit, $"Timed out after {limit.TotalSeconds:0.#} s waiting on the UI thread.");
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(5);
         }

@@ -106,13 +106,14 @@ public sealed class ReconnectCatchUpTests
         bed.Sender.Outcomes.Enqueue(StartRescanOutcome.Busy);
 
         await bed.Handler.Handle(new FoldersReconnected([folder.Id]), Token);
-        await WaitUntilAsync(() => bed.Sender.Syncs.Count() == 1);
+        await TestWait.UntilAsync(() => bed.Sender.Syncs.Count() == 1, () => $"the first sync, saw {bed.Sender.Syncs.Count()}");
 
         // A second notification while one waits doesn't ask twice.
         await bed.Handler.Handle(new FoldersReconnected([folder.Id]), Token);
+        await TestWait.UntilAsync(() => bed.Clock.ActiveTimerCount > 0, () => "the busy-retry timer to be armed");
         bed.Clock.Advance(ReconnectCatchUp.BusyRetry - TimeSpan.FromSeconds(1));
-        await Task.Delay(50, Token);
         Assert.Single(bed.Sender.Syncs);
+        Assert.True(bed.Clock.ActiveTimerCount > 0);
         await AdvanceUntilAsync(bed, () => bed.Sender.Syncs.Count() == 2);
         await AdvanceUntilAsync(bed, () => bed.Sender.Syncs.Count() == 3);
         await bed.CatchUp.WaitAsync();
@@ -137,15 +138,16 @@ public sealed class ReconnectCatchUpTests
         bed.Sender.Outcomes.Enqueue(StartRescanOutcome.Busy);
 
         await bed.Handler.Handle(new FoldersReconnected([folder.Id]), Token);
-        await WaitUntilAsync(() => bed.Sender.Syncs.Count() == 1);
+        await TestWait.UntilAsync(() => bed.Sender.Syncs.Count() == 1, () => $"the first sync, saw {bed.Sender.Syncs.Count()}");
         if (syncs > 1)
         {
             await AdvanceUntilAsync(bed, () => bed.Sender.Syncs.Count() == syncs);
         }
 
         await bed.CatchUp.WaitAsync().WaitAsync(TimeSpan.FromSeconds(10), Token);
-        bed.Clock.Advance(ReconnectCatchUp.BusyRetry);
-        await Task.Delay(50, Token);
+
+        // The catch-up gave up, so no retry waits for the clock.
+        Assert.Equal(0, bed.Clock.ActiveTimerCount);
         Assert.Equal(syncs, bed.Sender.Syncs.Count());
     }
 
@@ -157,7 +159,7 @@ public sealed class ReconnectCatchUpTests
         bed.Sender.Then = StartRescanOutcome.Busy;
 
         await bed.Handler.Handle(new FoldersReconnected([folder.Id]), Token);
-        await WaitUntilAsync(() => bed.Sender.Syncs.Count() == 1);
+        await TestWait.UntilAsync(() => bed.Sender.Syncs.Count() == 1, () => $"the first sync, saw {bed.Sender.Syncs.Count()}");
         folder.MarkOffline(Now);
         bed.Library.FolderList.Seed(folder);
 
@@ -175,7 +177,7 @@ public sealed class ReconnectCatchUpTests
         bed.Sender.Then = StartRescanOutcome.Busy;
 
         await bed.Handler.Handle(new FoldersReconnected([folder.Id]), Token);
-        await WaitUntilAsync(() => bed.Sender.Syncs.Count() == 1);
+        await TestWait.UntilAsync(() => bed.Sender.Syncs.Count() == 1, () => $"the first sync, saw {bed.Sender.Syncs.Count()}");
         await bed.Session.SetCurrentAsync(null);
 
         // The retry's timer isn't there yet when the first sync is seen, so one advance may come too early.
@@ -217,31 +219,21 @@ public sealed class ReconnectCatchUpTests
         Assert.Equal(2, bed.Sender.Syncs.Count());
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (!condition() && DateTime.UtcNow < end)
-        {
-            await Task.Delay(10, Token);
-        }
-
-        Assert.True(condition());
-    }
-
     /// <summary>
-    /// Moves the clock on by the retry wait until the condition holds; a retry's wait starts on a thread-pool thread.
+    /// Moves the clock on by the retry wait each time a retry waits, until the condition holds; a retry's wait starts on
+    /// a thread-pool thread.
     /// </summary>
-    private static async Task AdvanceUntilAsync(Bed bed, Func<bool> condition)
-    {
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (!condition() && DateTime.UtcNow < end)
+    private static Task AdvanceUntilAsync(Bed bed, Func<bool> condition) => TestWait.UntilAsync(
+        () =>
         {
-            bed.Clock.Advance(ReconnectCatchUp.BusyRetry);
-            await Task.Delay(20, Token);
-        }
+            if (!condition() && bed.Clock.ActiveTimerCount > 0)
+            {
+                bed.Clock.Advance(ReconnectCatchUp.BusyRetry);
+            }
 
-        Assert.True(condition());
-    }
+            return condition();
+        },
+        () => "the catch-up's retry to run");
 
     /// <summary>
     /// A catch-up on a fake library, with a sender that records the syncs.

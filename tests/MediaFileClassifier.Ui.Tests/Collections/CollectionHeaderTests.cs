@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Localization;
@@ -243,18 +244,15 @@ public sealed class CollectionHeaderTests : IAsyncDisposable
 
         gate.HoldNextRead();
         var refresh = header.RefreshAsync();
-        await gate.ReadTaken.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await gate.ReadTaken.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
 
         header.IncludeSubCollections = false;
         await header.ApplyIncludeSubCollectionsAsync(false);
-        for (var i = 0; i < 3000 && Browse.Scope is not CollectionScope { IncludeSubCollections: false }; i++)
-        {
-            await Task.Delay(10, Token);
-        }
+        await TestWait.UntilAsync(() => Browse.Scope is CollectionScope { IncludeSubCollections: false }, () => $"the scope to drop sub-collections, saw {Browse.Scope}");
 
         Assert.Equal(new CollectionScope(trips), Browse.Scope);
         gate.Release();
-        await refresh.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await refresh.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
 
         Assert.False(header.IncludeSubCollections);
     }
@@ -269,10 +267,7 @@ public sealed class CollectionHeaderTests : IAsyncDisposable
 
         Header.IncludeSubCollections = false;
 
-        for (var i = 0; i < 1000 && Browse.Scope is not CollectionScope { IncludeSubCollections: false }; i++)
-        {
-            await Task.Delay(10, Token);
-        }
+        await TestWait.UntilAsync(() => Browse.Scope is CollectionScope { IncludeSubCollections: false }, () => $"the scope to drop sub-collections, saw {Browse.Scope}");
 
         Assert.Equal(new CollectionScope(trips), Browse.Scope);
         Assert.False((await Library.Collections.GetAllAsync(Token)).Single(collection => collection.Id == trips).IncludeSubCollections);

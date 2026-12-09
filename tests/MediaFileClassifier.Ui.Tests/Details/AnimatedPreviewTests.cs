@@ -8,6 +8,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
@@ -270,17 +271,6 @@ public sealed class AnimatedPreviewTests : IDisposable
 
         stream.WriteByte(0x3B);
         return stream.ToArray();
-    }
-
-    private sealed class ManualClock : TimeProvider
-    {
-        private long milliseconds;
-
-        public override long TimestampFrequency => 1000;
-
-        public override long GetTimestamp() => milliseconds;
-
-        public void Advance(long by) => milliseconds += by;
     }
 
     private sealed class PathFiles(string path) : IMediaFileSource

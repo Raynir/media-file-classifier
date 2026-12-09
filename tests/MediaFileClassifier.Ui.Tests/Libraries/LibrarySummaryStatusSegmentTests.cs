@@ -1,10 +1,10 @@
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Libraries.Statistics;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.StatusBar;
-using MediaFileClassifier.Ui.Tests.Shell;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediatR;
@@ -18,7 +18,7 @@ namespace MediaFileClassifier.Ui.Tests.Libraries;
 public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
 {
     private readonly TestServices app = TestServices.Build();
-    private readonly ManualTimeProvider clock = new();
+    private readonly ManualClock clock = new();
     private readonly List<IDisposable> disposables = [];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -33,11 +33,13 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
         Assert.NotNull(segment.Command);
 
         await CreateLibraryAsync();
-        await WaitUntilAsync(() =>
-        {
-            clock.Advance(LibraryStatisticsMonitor.RefreshInterval);
-            return segment.IsVisible && segment.Text?.StartsWith(Format.Number(3), StringComparison.Ordinal) == true;
-        });
+        await TestWait.UntilAsync(
+            () =>
+            {
+                clock.Advance(LibraryStatisticsMonitor.RefreshInterval);
+                return segment.IsVisible && segment.Text?.StartsWith(Format.Number(3), StringComparison.Ordinal) == true;
+            },
+            () => $"the segment to show 3 items; it shows {segment.Text}");
 
         Assert.Equal($"{Format.Number(3)} in library · {Format.Number(2)} pending", segment.Text);
         Assert.Equal(
@@ -45,7 +47,7 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
             segment.ToolTip);
 
         await app.Services.GetRequiredService<ILibrarySession>().SetCurrentAsync(null);
-        await WaitUntilAsync(() => !segment.IsVisible);
+        await TestWait.UntilAsync(() => !segment.IsVisible, () => "!segment.IsVisible");
     }
 
     [Fact]
@@ -53,13 +55,13 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
     {
         var folder = await CreateLibraryAsync();
         var segment = NewSegment();
-        await WaitUntilAsync(() => segment.IsVisible);
+        await TestWait.UntilAsync(() => segment.IsVisible, () => "segment.IsVisible");
 
         // Import: new items arrive as Discovered.
         var added = Item(folder, "c.jpg", MediaType.Image);
         await Library.Items.AddAsync(added, Token);
         clock.Advance(LibraryStatisticsMonitor.RefreshInterval);
-        await WaitUntilAsync(() => segment.Text?.StartsWith(Format.Number(4), StringComparison.Ordinal) == true);
+        await TestWait.UntilAsync(() => segment.Text?.StartsWith(Format.Number(4), StringComparison.Ordinal) == true, () => "segment.Text?.StartsWith(Format.Number(4), StringComparison.Ordinal) == true");
         Assert.Equal($"{Format.Number(4)} in library · {Format.Number(3)} pending", segment.Text);
 
         // Analysis: every pending item ends up indexed.
@@ -72,7 +74,7 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
         }
 
         clock.Advance(LibraryStatisticsMonitor.RefreshInterval);
-        await WaitUntilAsync(() => segment.Text == $"{Format.Number(4)} in library");
+        await TestWait.UntilAsync(() => segment.Text == $"{Format.Number(4)} in library", () => "segment.Text == $\"{Format.Number(4)} in library\"");
     }
 
     public async ValueTask DisposeAsync()
@@ -83,16 +85,6 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
         }
 
         await app.DisposeAsync();
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The condition wasn't met in time.");
-            await Task.Delay(10, Token);
-        }
     }
 
     private static MediaItem Item(IndexedFolder folder, string path, MediaType type)

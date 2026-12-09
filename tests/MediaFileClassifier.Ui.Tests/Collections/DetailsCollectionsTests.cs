@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Localization;
@@ -213,7 +214,7 @@ public sealed class DetailsCollectionsTests : IAsyncDisposable
 
         await SelectAsync(1, 1);
 
-        await WaitAsync(() => section.Chips.Count == 1);
+        await TestWait.UntilAsync(() => section.Chips.Count == 1, () => "section.Chips.Count == 1");
         Assert.Equal("Wedding", section.Chips.Single().Name);
     }
 
@@ -225,16 +226,6 @@ public sealed class DetailsCollectionsTests : IAsyncDisposable
         var item = MediaItem.Discover(folder.Id, RelativePath.From(path), MediaType.Image, 1, now, now, null, now);
         item.ChangeStatus(MediaItemStatus.Pending, now);
         return item;
-    }
-
-    private static async Task WaitAsync(Func<bool> condition)
-    {
-        using var cap = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cap.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!condition())
-        {
-            await Task.Delay(10, cap.Token);
-        }
     }
 
     private async Task SelectAsync(int first, int last)

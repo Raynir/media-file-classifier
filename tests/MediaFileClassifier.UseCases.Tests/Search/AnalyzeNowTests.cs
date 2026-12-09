@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
@@ -94,9 +95,8 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
 
         // The item changes before the search that runs again has counted: the offer doesn't come back meanwhile.
         analyzerStates.Set(AnalyzerState.Done(item, AnalyzerKeys.Embedding, null, Now.AddSeconds(5)));
+        // The commit already marked the watch, so this change triggers no read of the states: nothing to wait for.
         library!.ItemList.RaiseChanged();
-        await analyzerStates.Read.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
-        await Task.Delay(50, Token);
         Assert.Equal(AnalyzeNowState.Analyzing, analyzeNow.State);
 
         sender.Semantic = SemanticSearchStatus.Used;
@@ -147,7 +147,7 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
         // The next search of the item still finds no embedding, and the outcome stays until the user tries again.
         await source.CountAsync(Token);
         Assert.Equal(AnalyzeNowState.Failed, analyzeNow.State);
-        clock.Now = Now.AddSeconds(10);
+        clock.Advance(TimeSpan.FromSeconds(10));
         await analyzeNow.AnalyzeAsync(Token);
         Assert.Equal(AnalyzeNowState.Analyzing, analyzeNow.State);
         Assert.Equal(2, sender.Analyses.Count);
@@ -160,9 +160,10 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
         analyzerStates.Set(AnalyzerState.Failed(item, AnalyzerKeys.Embedding, "model_error", null, "Permanent", isRetryable: true, Now.AddMinutes(-5)));
         await analyzeNow.AnalyzeAsync(Token);
 
+        analyzerStates.Hold = true;
         library!.ItemList.RaiseChanged();
-        await analyzerStates.Read.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
-        await Task.Delay(50, Token);
+        await analyzerStates.Read.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
+        analyzerStates.Release();
 
         Assert.Equal(AnalyzeNowState.Analyzing, analyzeNow.State);
     }
@@ -249,23 +250,7 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
         await session.SetCurrentAsync(library);
     }
 
-    private async Task WaitForStateAsync(AnalyzeNowState expected)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (analyzeNow.State != expected && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(10, Token);
-        }
-
-        Assert.Equal(expected, analyzeNow.State);
-    }
-
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
+    private Task WaitForStateAsync(AnalyzeNowState expected) => TestWait.UntilAsync(() => analyzeNow.State == expected, () => $"the state {expected}, saw {analyzeNow.State}");
 
     private sealed class FakeEmbeddings : IEmbeddingRepository
     {
@@ -316,7 +301,28 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
         private readonly Lock gate = new();
         private readonly List<AnalyzerState> states = [];
 
+        private (TaskCompletionSource<IReadOnlyList<AnalyzerState>> Reading, IReadOnlyList<AnalyzerState> Found)? held;
+
         public TaskCompletionSource Read { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>
+        /// Gets or sets a value indicating whether a read waits for <see cref="Release"/>, so a test knows the reader has
+        /// handled what it read: its continuation runs inside <see cref="Release"/>.
+        /// </summary>
+        public bool Hold { get; set; }
+
+        public void Release()
+        {
+            (TaskCompletionSource<IReadOnlyList<AnalyzerState>> Reading, IReadOnlyList<AnalyzerState> Found)? pending;
+            lock (gate)
+            {
+                pending = held;
+                held = null;
+            }
+
+            Hold = false;
+            pending?.Reading.SetResult(pending.Value.Found);
+        }
 
         public void Set(AnalyzerState state)
         {
@@ -335,7 +341,18 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
                 found = [.. states.Where(state => state.ItemId == itemId)];
             }
 
-            Read.TrySetResult();
+            if (Hold)
+            {
+                var reading = new TaskCompletionSource<IReadOnlyList<AnalyzerState>>();
+                lock (gate)
+                {
+                    held = (reading, found);
+                }
+
+                Read.TrySetResult();
+                return reading.Task;
+            }
+
             return Task.FromResult(found);
         }
 

@@ -59,6 +59,7 @@ public sealed class ListColumnsTests
         }
 
         Assert.Equal(writes, store.WriteCount);
+        // MFC-1131: waits for the column-width save debounce, until it takes an injectable timer.
         await Task.Delay(700);
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 

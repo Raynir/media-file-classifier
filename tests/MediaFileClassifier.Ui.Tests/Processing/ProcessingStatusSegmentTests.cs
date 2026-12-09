@@ -1,10 +1,10 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.StatusBar;
-using MediaFileClassifier.Ui.Tests.Shell;
 
 namespace MediaFileClassifier.Ui.Tests.Processing;
 
@@ -19,7 +19,7 @@ public sealed class ProcessingStatusSegmentTests
     public void Segment_IsVisibleOnlyWhileAJobIsActive()
     {
         var progress = new FakeJobProgress();
-        using var feed = new ProgressFeed(progress, new ManualTimeProvider(), action => action());
+        using var feed = new ProgressFeed(progress, new ManualClock(), action => action());
         var statusBar = new StatusBarViewModel([new ProcessingStatusSegment(feed, Localizer.Current)]);
         var segment = Assert.Single(statusBar.Right);
         Assert.Equal(ProcessingStatusSegment.SegmentId, segment.Id);
@@ -38,7 +38,7 @@ public sealed class ProcessingStatusSegmentTests
     {
         var progress = new FakeJobProgress();
         var jobs = new PausedJobSystem();
-        var clock = new ManualTimeProvider();
+        var clock = new ManualClock();
         using var feed = new ProgressFeed(progress, clock, action => action());
         var statusBar = new StatusBarViewModel([new ProcessingStatusSegment(feed, Localizer.Current, jobs: jobs)]);
         var segment = Assert.Single(statusBar.Right);
@@ -60,7 +60,7 @@ public sealed class ProcessingStatusSegmentTests
         var progress = new FakeJobProgress();
         var jobs = new PausedJobSystem();
         jobs.Resume();
-        using var feed = new ProgressFeed(progress, new ManualTimeProvider(), action => action());
+        using var feed = new ProgressFeed(progress, new ManualClock(), action => action());
         using var pause = new ProcessingPause(feed, jobs, action => action());
         var statusBar = new StatusBarViewModel([new ProcessingStatusSegment(feed, Localizer.Current, jobs: jobs, pause: pause), new ProcessingPauseSegment(feed, pause, Localizer.Current)]);
         var indicator = statusBar.Right.Single(segment => segment.Id == ProcessingStatusSegment.SegmentId);
@@ -94,7 +94,7 @@ public sealed class ProcessingStatusSegmentTests
     {
         var jobs = new PausedJobSystem();
         jobs.Resume();
-        using var feed = new ProgressFeed(new FakeJobProgress(), new ManualTimeProvider(), action => action());
+        using var feed = new ProgressFeed(new FakeJobProgress(), new ManualClock(), action => action());
         using var pause = new ProcessingPause(feed, jobs, action => action());
         var statusBar = new StatusBarViewModel([new ProcessingPauseSegment(feed, pause, Localizer.Current)]);
         var button = Assert.Single(statusBar.Right);

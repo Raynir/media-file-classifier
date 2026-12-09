@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Review;
@@ -37,7 +38,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         var pages = app.Services.GetRequiredService<BrowserPages>();
         var page = app.Services.GetRequiredService<ReviewPageViewModel>();
         pages.ShowReview();
-        await WaitUntilAsync(() => page.Progress is not null);
+        await TestWait.UntilAsync(() => page.Progress is not null, () => "page.Progress is not null");
         Assert.False(Regions.IsFullWindow);
         Assert.True(Regions.IsChromeVisible);
 
@@ -47,7 +48,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         Assert.True(Regions.IsFullWindow);
         Assert.False(Regions.IsChromeVisible);
         Assert.False(Regions.IsToolbarShown);
-        await WaitUntilAsync(() => Review.HasItem);
+        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
 
         await Review.LeaveAsync();
 
@@ -69,7 +70,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         Assert.False(Commands[SingleReviewCommands.Leave].IsApplicable);
 
         page.StartReviewing();
-        await WaitUntilAsync(() => Review.HasItem);
+        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
 
         Assert.True(Commands[SingleReviewCommands.Accept].IsApplicable);
         Assert.True(Commands[SingleReviewCommands.Leave].IsApplicable);
@@ -104,16 +105,6 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var until = DateTime.UtcNow.AddSeconds(10);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < until, "The condition was not met in time.");
-            await Task.Delay(10, Token);
-        }
-    }
 
     private sealed class MissingFileDecoder : IPreviewDecoder
     {

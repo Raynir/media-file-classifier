@@ -119,7 +119,7 @@ public sealed class FolderPollerTests
 
         await bed.AdvanceAsync(2 * Interval);
         Assert.Empty(bed.Sender.Polls);
-        await WaitForAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count >= published + 3);
+        await TestWait.UntilAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count >= published + 3, () => $"3 more monitoring changes, saw {bed.Publisher.Of<FolderMonitoringChanged>().Count - published}");
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class FolderPollerTests
         Assert.Empty(bed.Poller.PolledFolders);
         await bed.AdvanceAsync(2 * Interval);
         Assert.Empty(bed.Sender.Polls);
-        await WaitForAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count > published);
+        await TestWait.UntilAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count > published, () => "a monitoring change to be published");
 
         bed.Settings.SetValue(KnownSettings.MonitoringEnabled, true);
         await bed.Poller.RefreshAsync();
@@ -185,7 +185,7 @@ public sealed class FolderPollerTests
 
         // Wait for the pause itself, not for the queued poll: the sender queues the poll before it runs OnPoll, and a
         // Resume that comes before that Pause would leave the round waiting forever (MFC-1083).
-        await WaitForAsync(() => bed.Pause.IsPaused);
+        await TestWait.UntilAsync(() => bed.Pause.IsPaused, () => "monitoring to be paused");
         Assert.False(bed.Poller.WaitForPollsAsync().IsCompleted);
         Assert.Single(bed.Sender.Polls);
 
@@ -204,7 +204,7 @@ public sealed class FolderPollerTests
 
         await bed.AdvanceAsync(Interval);
 
-        await WaitForAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count > published);
+        await TestWait.UntilAsync(() => bed.Publisher.Of<FolderMonitoringChanged>().Count > published, () => "a monitoring change to be published");
     }
 
     [Fact]
@@ -253,15 +253,6 @@ public sealed class FolderPollerTests
 
         Assert.Empty(bed.Sender.Polls);
         Assert.False(bed.Poller.IsPolling);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var tries = 0; !condition(); tries++)
-        {
-            Assert.True(tries < 500, "The condition wasn't met in time.");
-            await Task.Delay(10, Token);
-        }
     }
 
     private sealed class Bed : IDisposable

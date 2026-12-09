@@ -35,7 +35,7 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
         var items = await ShowGridAsync(5, pageSize: 2);
 
         Grid.Open(Grid.Tiles[1]);
-        await WaitUntilAsync(() => Review.Item?.Id == items[1].Id);
+        await TestWait.UntilAsync(() => Review.Item?.Id == items[1].Id, () => "Review.Item?.Id == items[1].Id");
         Assert.True(Pages.IsSingleReviewShown);
 
         await Review.AcceptCommand.ExecuteAsync(null);
@@ -51,7 +51,7 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
 
         Assert.True(Grid.OpenSelected());
 
-        await WaitUntilAsync(() => Review.Item?.Id == items[0].Id);
+        await TestWait.UntilAsync(() => Review.Item?.Id == items[0].Id, () => "Review.Item?.Id == items[0].Id");
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
 
         Grid.OpenSelected();
 
-        await WaitUntilAsync(() => Review.Item?.Id == items[2].Id);
+        await TestWait.UntilAsync(() => Review.Item?.Id == items[2].Id, () => "Review.Item?.Id == items[2].Id");
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
     {
         var items = await ShowGridAsync(5, pageSize: 2);
         Grid.Open(Grid.Tiles[0]);
-        await WaitUntilAsync(() => Review.Item?.Id == items[0].Id);
+        await TestWait.UntilAsync(() => Review.Item?.Id == items[0].Id, () => "Review.Item?.Id == items[0].Id");
         await Review.SkipCommand.ExecuteAsync(null);
         await Review.SkipCommand.ExecuteAsync(null);
         await Review.SkipCommand.ExecuteAsync(null);
@@ -79,7 +79,10 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
 
         await Review.LeaveAsync();
 
-        await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[3].Id);
+        // The grid shows the page and then focuses the tile: wait until it has settled, not only for the focus.
+        await TestWait.UntilAsync(
+            () => Grid is { IsLoading: false, PageIndex: 1, FocusedTile.IsFocused: true } && Grid.FocusedTile.Id == items[3].Id && Grid.Tiles.Select(tile => tile.Id).SequenceEqual([items[2].Id, items[3].Id]),
+            () => $"page 1 loaded with item 3 focused; page {Grid.PageIndex}, loading {Grid.IsLoading}, focused {Grid.FocusedTile?.Id}");
         Assert.Equal(1, Grid.PageIndex);
         Assert.Equal(2, Grid.PageSize);
         Assert.Equal([items[2].Id, items[3].Id], Grid.Tiles.Select(tile => tile.Id));
@@ -92,7 +95,7 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
         var items = await ShowGridAsync(5);
         Grid.Select(Grid.Tiles[4], ReviewSelectMode.Replace);
         Grid.Open(Grid.Tiles[0]);
-        await WaitUntilAsync(() => Review.Item?.Id == items[0].Id);
+        await TestWait.UntilAsync(() => Review.Item?.Id == items[0].Id, () => "Review.Item?.Id == items[0].Id");
         await Review.AcceptCommand.ExecuteAsync(null);
         await Review.AcceptCommand.ExecuteAsync(null);
         await Review.AcceptCommand.ExecuteAsync(null);
@@ -100,7 +103,9 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
 
         await Review.LeaveAsync();
 
-        await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[3].Id);
+        await TestWait.UntilAsync(
+            () => Grid is { IsLoading: false } && Grid.FocusedTile?.Id == items[3].Id && Grid.Tiles.Select(tile => tile.Id).SequenceEqual([items[3].Id, items[4].Id]),
+            () => $"the grid settled with item 3 focused; loading {Grid.IsLoading}, focused {Grid.FocusedTile?.Id}");
         Assert.Equal([items[3].Id, items[4].Id], Grid.Tiles.Select(tile => tile.Id));
         Assert.Equal([items[4].Id], Grid.SelectedTiles.Select(tile => tile.Id));
     }
@@ -110,14 +115,14 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
     {
         var items = await ShowGridAsync(2);
         Grid.Open(Grid.Tiles[0]);
-        await WaitUntilAsync(() => Review.Item?.Id == items[0].Id);
+        await TestWait.UntilAsync(() => Review.Item?.Id == items[0].Id, () => "Review.Item?.Id == items[0].Id");
         await Review.AcceptCommand.ExecuteAsync(null);
         await Review.AcceptCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => Review.IsEnded);
+        await TestWait.UntilAsync(() => Review.IsEnded, () => "Review.IsEnded");
 
         await Review.LeaveAsync();
 
-        await WaitUntilAsync(() => Grid is { IsPageDone: true });
+        await TestWait.UntilAsync(() => Grid is { IsPageDone: true }, () => "Grid is { IsPageDone: true }");
         Assert.Empty(Grid.Tiles);
     }
 
@@ -130,11 +135,11 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
         Assert.True(key.IsApplicable);
 
         await key.ExecuteAsync();
-        await WaitUntilAsync(() => Review.Item?.Id == items[0].Id);
+        await TestWait.UntilAsync(() => Review.Item?.Id == items[0].Id, () => "Review.Item?.Id == items[0].Id");
         Assert.True(key.IsApplicable);
         await key.ExecuteAsync();
 
-        await WaitUntilAsync(() => !Pages.IsSingleReviewShown && Grid.FocusedTile?.Id == items[0].Id);
+        await TestWait.UntilAsync(() => !Pages.IsSingleReviewShown && Grid.FocusedTile?.Id == items[0].Id, () => "!Pages.IsSingleReviewShown && Grid.FocusedTile?.Id == items[0].Id");
     }
 
     [Fact]
@@ -152,50 +157,40 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
 
             // Single review takes back what the grid did: the stack holds the grid's entry for it.
             Grid.Open(Grid.Tiles[0]);
-            await WaitUntilAsync(() => Review.Item?.Id == items[1].Id);
+            await TestWait.UntilAsync(() => Review.Item?.Id == items[1].Id, () => "Review.Item?.Id == items[1].Id");
 
             // Each step skips itself while Single review is still busy (a key held down must not act on the item being
             // left), so wait until it can run instead of assuming it can (MFC-1113).
-            await WaitUntilAsync(() => Review.AcceptCommand.CanExecute(null));
+            await TestWait.UntilAsync(() => Review.AcceptCommand.CanExecute(null), () => "Review.AcceptCommand.CanExecute(null)");
             await Review.AcceptCommand.ExecuteAsync(null);
-            await WaitUntilAsync(() => Review.UndoCommand.CanExecute(null));
+            await TestWait.UntilAsync(() => Review.UndoCommand.CanExecute(null), () => "Review.UndoCommand.CanExecute(null)");
             await Review.UndoCommand.ExecuteAsync(null);
-            await WaitUntilAsync(() => Review.UndoText is null && !Review.IsBusy);
+            await TestWait.UntilAsync(() => Review.UndoText is null && !Review.IsBusy, () => "Review.UndoText is null && !Review.IsBusy");
             await Review.LeaveAsync();
-            await WaitUntilAsync(() => Grid.FocusedTile?.Id == items[1].Id);
+            await TestWait.UntilAsync(() => Grid.FocusedTile?.Id == items[1].Id, () => "Grid.FocusedTile?.Id == items[1].Id");
 
             // The grid's undo then takes back the grid's own accept, which Single's undo left on the stack.
             Assert.Equal("Accepted 1", Grid.UndoText);
-            await WaitUntilAsync(() => Grid.UndoCommand.CanExecute(null));
+            await TestWait.UntilAsync(() => Grid.UndoCommand.CanExecute(null), () => "Grid.UndoCommand.CanExecute(null)");
             await Grid.UndoCommand.ExecuteAsync(null);
-            await WaitUntilAsync(() => Grid.Tiles.Select(tile => tile.Id).SequenceEqual(items.Select(item => item.Id)));
+            await TestWait.UntilAsync(() => Grid.Tiles.Select(tile => tile.Id).SequenceEqual(items.Select(item => item.Id)), () => "Grid.Tiles.Select(tile => tile.Id).SequenceEqual(items.Select(item => item.Id))");
             Assert.Null(Grid.UndoText);
         });
     }
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var until = DateTime.UtcNow.AddSeconds(30);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < until, "The condition was not met in time.");
-            await Task.Delay(10, Token);
-        }
-    }
-
     private async Task<IReadOnlyList<MediaItem>> ShowGridAsync(int count, int? pageSize = null)
     {
         var items = await ReviewTestLibrary.CreateAsync(app, count);
         var page = app.Services.GetRequiredService<ReviewPageViewModel>();
         Pages.ShowReview();
-        await WaitUntilAsync(() => Grid is { IsActive: true, IsLoading: false } && Grid.Tiles.Count == count);
+        await TestWait.UntilAsync(() => Grid is { IsActive: true, IsLoading: false } && Grid.Tiles.Count == count, () => "Grid is { IsActive: true, IsLoading: false } && Grid.Tiles.Count == count");
         Assert.NotNull(page.Grid);
         if (pageSize is { } size)
         {
             Grid.PageSize = size;
-            await WaitUntilAsync(() => Grid is { IsLoading: false } && Grid.Tiles.Count == Math.Min(size, count));
+            await TestWait.UntilAsync(() => Grid is { IsLoading: false } && Grid.Tiles.Count == Math.Min(size, count), () => "Grid is { IsLoading: false } && Grid.Tiles.Count == Math.Min(size, count)");
         }
 
         return items;

@@ -143,15 +143,29 @@ public sealed class SearchSettingsSectionViewModelTests : IDisposable
         Assert.True(section.IsOff);
     }
 
+    [Fact]
+    public async Task ClearHistory_ThatFails_SaysSoInsteadOfCleared()
+    {
+        sender.Fails = true;
+
+        section.AskClearCommand.Execute(null);
+        section.ConfirmClearCommand.Execute(null);
+        await section.Clearing;
+
+        Assert.Equal("Couldn't clear the recent searches.", section.Status);
+    }
+
     private sealed class ClearingSender : FakeSender
     {
+        public bool Fails { get; set; }
+
         public int Clears { get; private set; }
 
         protected override object? Handle(object request)
         {
             Assert.IsType<ClearRecentSearchesCommand>(request);
             Clears++;
-            return 1;
+            return Fails ? throw new InvalidOperationException("The database can't be written.") : 1;
         }
     }
 }

@@ -32,7 +32,8 @@ public sealed partial class SearchHistoryRecorder : IDisposable
     private readonly Lock syncRoot = new();
     private ExecutedSearch? pending;
     private string? recordedKey;
-    private (ReferenceImage Image, string Hash)? lastImage;
+    private string? shownFor;
+    private (WeakReference<ReferenceImage> Image, string Hash)? lastImage;
     private bool isDisposed;
 
     /// <summary>
@@ -147,6 +148,7 @@ public sealed partial class SearchHistoryRecorder : IDisposable
             // The same search refreshed (e.g. items imported) keeps its wait; another one starts it again.
             if (pending?.MatchKey != search.MatchKey)
             {
+                shownFor = null;
                 Wait(search);
             }
         }
@@ -157,8 +159,10 @@ public sealed partial class SearchHistoryRecorder : IDisposable
         lock (syncRoot)
         {
             // The pause counts from when the results are shown, when they come after the search started.
-            if (pending is not null && source.Summary is not null && Current()?.MatchKey == pending.MatchKey)
+            // Only the first time: refreshes of the same results (an import running) must not push the wait back.
+            if (pending is not null && shownFor != pending.MatchKey && source.Summary is not null && Current()?.MatchKey == pending.MatchKey)
             {
+                shownFor = pending.MatchKey;
                 Wait(pending);
             }
         }
@@ -228,13 +232,13 @@ public sealed partial class SearchHistoryRecorder : IDisposable
             return known;
         }
 
-        if (lastImage is { } last && ReferenceEquals(last.Image, image))
+        if (lastImage is { } last && last.Image.TryGetTarget(out var cached) && ReferenceEquals(cached, image))
         {
             return last.Hash;
         }
 
         var hash = SearchHistoryKeys.HashImage(image);
-        lastImage = (image, hash);
+        lastImage = (new WeakReference<ReferenceImage>(image), hash);
         return hash;
     }
 

@@ -186,10 +186,10 @@ public sealed partial class SearchSettingsSectionViewModel : ViewModelBase, IDis
             await sender.Send(new ClearRecentSearchesCommand()).ConfigureAwait(true);
             Status = localizer.Get("Settings_Search_Cleared");
         }
-        catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException or IOException)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // The library closed meanwhile: there is nothing left to clear.
-            _ = exception;
+            // The library closed meanwhile, or its database can't be written: say so rather than "cleared".
+            Status = localizer.Get("Settings_Search_ClearFailed");
         }
     }
 

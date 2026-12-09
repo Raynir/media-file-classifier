@@ -5119,4 +5119,7 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Settings_Search_NoLibrary" xml:space="preserve">
     <value>Open a library to clear its recent searches.</value>
   </data>
+  <data name="Settings_Search_ClearFailed" xml:space="preserve">
+    <value>Couldn't clear the recent searches.</value>
+  </data>
 </root>

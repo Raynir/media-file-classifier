@@ -256,6 +256,7 @@ public sealed class ToolbarViewTests
             .AddSingleton<ISettingsStore>(new InMemorySettingsStore())
             .AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress())
             .AddSingleton<Infrastructure.Abstractions.Libraries.ILibrarySession>(new FakeBrowserSession(open: false))
+            .AddLogging()
             .AddUseCases()
             .AddUi();
 

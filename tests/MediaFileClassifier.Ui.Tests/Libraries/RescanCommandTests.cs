@@ -81,6 +81,7 @@ public sealed class RescanCommandTests
             .AddSingleton<ISettingsStore>(new InMemorySettingsStore())
             .AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress())
             .AddSingleton<Infrastructure.Abstractions.Libraries.ILibrarySession>(new FakeBrowserSession(open))
+            .AddLogging()
             .AddUseCases()
             .AddUi()
             .BuildServiceProvider();

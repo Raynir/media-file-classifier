@@ -36,7 +36,20 @@ internal sealed class LibraryWriter : IAsyncDisposable
     /// <param name="connections">Connection factory of the library.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The writer. The caller disposes it.</returns>
-    public static async Task<LibraryWriter> StartAsync(LibraryConnectionFactory connections, CancellationToken cancellationToken)
+    public static Task<LibraryWriter> StartAsync(LibraryConnectionFactory connections, CancellationToken cancellationToken) =>
+        StartAsync(connections, TimeProvider.System, cancellationToken);
+
+    /// <summary>
+    /// Opens the write connection, turns off its automatic checkpoint, and starts the writer and its checkpointer.
+    /// </summary>
+    /// <param name="connections">Connection factory of the library.</param>
+    /// <param name="pacing">
+    /// Times the checkpointer's interval. Real time in the app: it paces disk work, so it doesn't follow the library's
+    /// clock, which tests replace with a fake one (MFC-1130).
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The writer. The caller disposes it.</returns>
+    public static async Task<LibraryWriter> StartAsync(LibraryConnectionFactory connections, TimeProvider pacing, CancellationToken cancellationToken)
     {
         var connection = await connections.OpenAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -47,7 +60,7 @@ internal sealed class LibraryWriter : IAsyncDisposable
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            var checkpointer = await WalCheckpointer.StartAsync(connections, cancellationToken).ConfigureAwait(false);
+            var checkpointer = await WalCheckpointer.StartAsync(connections, pacing, cancellationToken).ConfigureAwait(false);
             return new LibraryWriter(connection, checkpointer);
         }
         catch

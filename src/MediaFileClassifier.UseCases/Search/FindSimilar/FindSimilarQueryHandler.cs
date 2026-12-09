@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.UseCases.Search.Filters;
@@ -38,50 +39,17 @@ public sealed class FindSimilarQueryHandler(ISearchIndex index, ILibrarySession 
             return Empty(SemanticSearchStatus.NotAnalyzed);
         }
 
-        // Each item's image vectors; an item with none is left out of the query (E09-S11).
-        var imageModels = new List<Id<ModelRegistration>>();
-        var activeModelItems = 0;
-        var active = library.Library.Settings.ActiveSearchModelId;
-        foreach (var itemId in request.ItemIds.Distinct())
+        var itemIds = request.ItemIds.Distinct().ToList();
+        var modelId = await ChooseModelAsync(library, itemIds, cancellationToken).ConfigureAwait(false);
+        if (modelId is not { } model)
         {
-            var embeddings = await library.Embeddings.GetAsync(itemId, cancellationToken).ConfigureAwait(false);
-            if (PickModel(embeddings) is { } itemModel)
-            {
-                imageModels.Add(itemModel);
-            }
-
-            if (active is { } activeId && embeddings.Any(embedding => embedding.Kind == EmbeddingKind.Image && embedding.ModelId == activeId))
-            {
-                activeModelItems++;
-            }
-        }
-
-        if (imageModels.Count == 0)
-        {
-            return Empty(SemanticSearchStatus.NotAnalyzed);
-        }
-
-        // During a model migration (E06-S07-T05) the active search model's vectors win; otherwise the model most
-        // of the items were analyzed with, the first one's on a tie.
-        Id<ModelRegistration> modelId;
-        if (active is { } activeModel)
-        {
-            if (activeModelItems == 0)
-            {
-                return Empty(SemanticSearchStatus.Outdated);
-            }
-
-            modelId = activeModel;
-        }
-        else
-        {
-            modelId = imageModels.GroupBy(model => model).OrderByDescending(group => group.Count()).First().Key;
+            return Empty(await MissingStatusAsync(library, itemIds, cancellationToken).ConfigureAwait(false));
         }
 
         var results = await index.SearchAsync(
             new SearchQuery
             {
-                Vector = SearchVector.FromItems(modelId, request.ItemIds),
+                Vector = SearchVector.FromItems(model, itemIds),
                 Filter = request.Filters.ApplyTo(request.Filter, filters),
                 Sort = request.Sort,
                 ReverseSort = request.ReverseSort,
@@ -90,8 +58,67 @@ public sealed class FindSimilarQueryHandler(ISearchIndex index, ILibrarySession 
                 IncludeMatchedFields = false,
             },
             cancellationToken).ConfigureAwait(false);
-        var status = results.VectorSearchSkipped ? SemanticSearchStatus.IndexNotReady : SemanticSearchStatus.Used;
-        return new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Similar, status, SkippedCount: results.SkippedCount);
+        if (results.VectorSearchSkipped)
+        {
+            return new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Similar, SemanticSearchStatus.IndexNotReady, SkippedCount: results.SkippedCount);
+        }
+
+        // None of the items has a vector of the model: they are not analyzed, or only with an older model.
+        if (results.QueryItemsUsed == 0)
+        {
+            return Empty(await MissingStatusAsync(library, itemIds, cancellationToken).ConfigureAwait(false));
+        }
+
+        return new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Similar, SemanticSearchStatus.Used, SkippedCount: results.SkippedCount)
+        {
+            UsedItemCount = itemIds.Count > 1 ? results.QueryItemsUsed : 0,
+        };
+    }
+
+    // The model whose vectors the query is in. During a model migration (E06-S07-T05) it is the active search model,
+    // and with a single model in use it is that one: neither needs a read per item, which a large selection would
+    // repeat on every page. Only when the library mixes models without an active one does it read the items'
+    // embeddings, for the model most of them were analyzed with (the first one's on a tie).
+    private static async Task<Id<ModelRegistration>?> ChooseModelAsync(IOpenLibrary library, IReadOnlyList<Id<MediaItem>> itemIds, CancellationToken cancellationToken)
+    {
+        if (library.Library.Settings.ActiveSearchModelId is { } active)
+        {
+            return active;
+        }
+
+        var inUse = await library.Embeddings.GetModelsInUseAsync(cancellationToken).ConfigureAwait(false);
+        if (inUse.Count <= 1)
+        {
+            return inUse.Count == 0 ? null : inUse[0];
+        }
+
+        var imageModels = new List<Id<ModelRegistration>>();
+        foreach (var itemId in itemIds)
+        {
+            var embeddings = await library.Embeddings.GetAsync(itemId, cancellationToken).ConfigureAwait(false);
+            if (PickModel(embeddings) is { } itemModel)
+            {
+                imageModels.Add(itemModel);
+            }
+        }
+
+        return imageModels.Count == 0 ? null : imageModels.GroupBy(model => model).OrderByDescending(group => group.Count()).First().Key;
+    }
+
+    // Why no item gave a vector: Outdated when one has image vectors of another model only, else NotAnalyzed. It stops at
+    // the first such item, and the list of results is empty here, so a page is not read again and again.
+    private static async Task<SemanticSearchStatus> MissingStatusAsync(IOpenLibrary library, IReadOnlyList<Id<MediaItem>> itemIds, CancellationToken cancellationToken)
+    {
+        foreach (var itemId in itemIds)
+        {
+            var embeddings = await library.Embeddings.GetAsync(itemId, cancellationToken).ConfigureAwait(false);
+            if (embeddings.Any(embedding => embedding.Kind == EmbeddingKind.Image))
+            {
+                return SemanticSearchStatus.Outdated;
+            }
+        }
+
+        return SemanticSearchStatus.NotAnalyzed;
     }
 
     // The model of the item's newest item-level vector (a still's only vector, a video's mean, D228), else of its

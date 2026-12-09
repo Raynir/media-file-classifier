@@ -93,6 +93,12 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
             Hint = localizer.Format("Search_Hint_SkippedOutdated", summary.SkippedCount);
         }
 
+        if (Hint is null && summary.SimilarTo is { IsSingle: false } several && summary.UsedItemCount is > 0 && summary.UsedItemCount < several.ItemIds.Count)
+        {
+            // E09-S11: the items that aren't analyzed yet don't count towards the query.
+            Hint = localizer.Format("Search_Hint_SomeItemsUsed", summary.UsedItemCount, several.ItemIds.Count);
+        }
+
         LessRelevantText = summary.ShowLessRelevant
             ? localizer.Get("Search_HideLessRelevant")
             : summary.LessRelevantCount > 0 ? localizer.Format("Search_ShowLessRelevant", summary.LessRelevantCount) : null;

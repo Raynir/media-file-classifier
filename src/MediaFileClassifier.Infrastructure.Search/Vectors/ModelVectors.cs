@@ -113,6 +113,13 @@ internal sealed class ModelVectors(int dimension)
     }
 
     /// <summary>
+    /// Gets whether an item has vectors of this model.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <returns><c>true</c> if it has.</returns>
+    public bool HasItem(Id<MediaItem> itemId) => ordinalsByItem.ContainsKey(itemId);
+
+    /// <summary>
     /// Copies an item's first vector: its whole-item vector, or its first keyframe's.
     /// </summary>
     /// <param name="itemId">The item.</param>

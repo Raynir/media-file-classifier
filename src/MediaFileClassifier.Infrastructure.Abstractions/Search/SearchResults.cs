@@ -32,6 +32,12 @@ public sealed record SearchResults(IReadOnlyList<SearchHit> Hits, int TotalCount
     /// They can still be found by keyword.
     /// </summary>
     public int SkippedCount { get; init; }
+
+    /// <summary>
+    /// Gets how many of the items of a query from items (<see cref="SearchVector.FromItems"/>) have a vector of the
+    /// model, so they made up the query; 0 for other queries.
+    /// </summary>
+    public int QueryItemsUsed { get; init; }
 }
 
 /// <summary>

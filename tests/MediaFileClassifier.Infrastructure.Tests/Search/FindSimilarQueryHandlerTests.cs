@@ -96,6 +96,10 @@ public sealed class FindSimilarQueryHandlerTests : IAsyncLifetime
 
         Assert.Equal(SemanticSearchStatus.Used, results.Semantic);
         Assert.Equal([close.Id, far.Id], results.Hits.Select(hit => hit.ItemId));
+        Assert.Equal(1, results.UsedItemCount);
+
+        var withAnotherAnalyzed = await SendAsync(new FindSimilarQuery([analyzed.Id, unanalyzed.Id, close.Id]));
+        Assert.Equal(2, withAnotherAnalyzed.UsedItemCount);
     }
 
     [Fact]

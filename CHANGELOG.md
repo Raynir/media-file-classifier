@@ -6,7 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
-- Find similar to several items (MFC-160, E09-S11): with several items selected, Find similar (Item menu, context menu, Ctrl+Shift+F) lists the items that look like all of them, using the mean of their embeddings as the query. The selected items aren't in the results, and the search bar chip reads "Similar to N items". Selected items that aren't analyzed yet are ignored; if none is, the notice says so. One selected item works as before.
+- Find similar to several items (MFC-160, E09-S11): with several items selected, Find similar (Item menu, context menu, Ctrl+Shift+F) lists the items that look like all of them, using the mean of their embeddings as the query. The selected items aren't in the results, and the search bar chip reads "Similar to N items". Selected items that aren't analyzed yet are ignored, and the notice says how many of them are used ("2 of 3 items are used"); if none is analyzed, it says so. One selected item works as before.
 
 ## 1.4.1 — 2026-12-09
 

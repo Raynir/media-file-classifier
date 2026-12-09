@@ -4,8 +4,9 @@ using System.Text;
 namespace MediaFileClassifier.UseCases.Search.SearchMedia;
 
 /// <summary>
-/// Cleans what the user typed before it's searched (E09-S01-T02). The text stays plain text (D022): nothing in it is
-/// read as an operator, and the search index quotes every word for FTS5 itself.
+/// Cleans what the user typed before it's searched (E09-S01-T02). The text stays plain text as far as the index is
+/// concerned (D022): the search index quotes every word for FTS5 itself. Query operators (<c>tag:</c>, <c>"phrase"</c>,
+/// <c>-word</c>) are read from this cleaned text by the query parser, not here.
 /// </summary>
 public static class SearchText
 {

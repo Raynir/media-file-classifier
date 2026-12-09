@@ -33,373 +33,373 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     [Fact]
     public Task Open_ShowsTheFirstItemOfTheQueue_WithItsPositionAndProgress() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(3);
-            var review = NewReview();
+        var items = await CreateLibraryAsync(3);
+        var review = NewReview();
 
-            await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
+        await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
 
-            Assert.Equal(items[0].Id, review.Item?.Id);
-            Assert.True(review.IsActive);
-            Assert.False(review.IsLoading);
-            Assert.Equal(1, review.Number);
-            Assert.Equal(items[0].Id, review.Editor.ItemId);
-            await TestWait.UntilAsync(() => review.Progress is { Pending: 3 }, () => "review.Progress is { Pending: 3 }");
-            Assert.Contains("of 3", review.PositionText, StringComparison.Ordinal);
-            Assert.True(review.AcceptCommand.CanExecute(null));
-            Assert.False(review.PreviousCommand.CanExecute(null));
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.True(review.IsActive);
+        Assert.False(review.IsLoading);
+        Assert.Equal(1, review.Number);
+        Assert.Equal(items[0].Id, review.Editor.ItemId);
+        await TestWait.UntilAsync(() => review.Progress is { Pending: 3 }, () => "review.Progress is { Pending: 3 }");
+        Assert.Contains("of 3", review.PositionText, StringComparison.Ordinal);
+        Assert.True(review.AcceptCommand.CanExecute(null));
+        Assert.False(review.PreviousCommand.CanExecute(null));
     });
 
     [Fact]
     public Task Accept_WritesTheReviewState_MovesToTheNextItem_AndKeepsTheProgressInStep() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(3);
-            var review = await OpenAsync();
+        var items = await CreateLibraryAsync(3);
+        var review = await OpenAsync();
 
-            await review.AcceptCommand.ExecuteAsync(null);
+        await review.AcceptCommand.ExecuteAsync(null);
 
-            Assert.Equal(items[1].Id, review.Item?.Id);
-            Assert.Equal(1, review.SessionReviewed);
-            Assert.Equal(new ReviewProgress(1, 2), review.Progress);
-            Assert.NotNull(review.UndoText);
-            Assert.Equal(ReviewOutcome.Accepted, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
+        Assert.Equal(items[1].Id, review.Item?.Id);
+        Assert.Equal(1, review.SessionReviewed);
+        Assert.Equal(new ReviewProgress(1, 2), review.Progress);
+        Assert.NotNull(review.UndoText);
+        Assert.Equal(ReviewOutcome.Accepted, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
     });
 
     [Fact]
     public Task Accept_PressedTwiceAtOnce_ReviewsOnlyTheShownItem_AndDoesNotSkipTheNextOne() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(3);
-            var review = await OpenAsync();
+        var items = await CreateLibraryAsync(3);
+        var review = await OpenAsync();
 
-            var first = review.AcceptCommand.ExecuteAsync(null);
-            var second = review.AcceptCommand.ExecuteAsync(null);
-            await Task.WhenAll(first, second);
+        var first = review.AcceptCommand.ExecuteAsync(null);
+        var second = review.AcceptCommand.ExecuteAsync(null);
+        await Task.WhenAll(first, second);
 
-            Assert.Equal(items[1].Id, review.Item?.Id);
-            Assert.Equal(1, review.SessionReviewed);
-            Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[1].Id, Token))?.ReviewStatus);
+        Assert.Equal(items[1].Id, review.Item?.Id);
+        Assert.Equal(1, review.SessionReviewed);
+        Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[1].Id, Token))?.ReviewStatus);
     });
 
     [Fact]
     public Task Leave_WhileAStepIsRunning_DoesNotLetTheStepShowTheEndScreen() => TestApp.RunAsync(async () =>
     {
-            await CreateLibraryAsync(2);
-            var sender = new GatedSkipSender(app.Services.GetRequiredService<ISender>());
-            var review = new SingleReviewViewModel(sender, app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
-            await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
-            await review.SkipCommand.ExecuteAsync(null);
-            sender.Arm();
+        await CreateLibraryAsync(2);
+        var sender = new GatedSkipSender(app.Services.GetRequiredService<ISender>());
+        var review = new SingleReviewViewModel(sender, app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
+        await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
+        await review.SkipCommand.ExecuteAsync(null);
+        sender.Arm();
 
-            // The second skip is held while its undo entry is written; the review is left meanwhile.
-            var skipping = review.SkipCommand.ExecuteAsync(null);
-            await sender.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
-            review.Deactivate();
-            sender.Release();
-            await skipping;
+        // The second skip is held while its undo entry is written; the review is left meanwhile.
+        var skipping = review.SkipCommand.ExecuteAsync(null);
+        await sender.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        review.Deactivate();
+        sender.Release();
+        await skipping;
 
-            Assert.False(review.IsEnded);
-            Assert.False(review.IsActive);
-            Assert.Null(review.Item);
+        Assert.False(review.IsEnded);
+        Assert.False(review.IsActive);
+        Assert.Null(review.Item);
     });
 
     [Fact]
     public Task Undo_AfterAccept_StepsBackToTheItem_AsItWasBefore() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(3);
-            var review = await OpenAsync();
-            await review.AcceptCommand.ExecuteAsync(null);
-            Assert.True(review.UndoCommand.CanExecute(null));
+        var items = await CreateLibraryAsync(3);
+        var review = await OpenAsync();
+        await review.AcceptCommand.ExecuteAsync(null);
+        Assert.True(review.UndoCommand.CanExecute(null));
 
-            await review.UndoCommand.ExecuteAsync(null);
+        await review.UndoCommand.ExecuteAsync(null);
 
-            Assert.Equal(items[0].Id, review.Item?.Id);
-            Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
-            Assert.Equal(0, review.SessionReviewed);
-            Assert.Equal(new ReviewProgress(0, 3), review.Progress);
-            Assert.Null(review.UndoText);
-            Assert.False(review.UndoCommand.CanExecute(null));
-            Assert.True(review.AcceptCommand.CanExecute(null));
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
+        Assert.Equal(0, review.SessionReviewed);
+        Assert.Equal(new ReviewProgress(0, 3), review.Progress);
+        Assert.Null(review.UndoText);
+        Assert.False(review.UndoCommand.CanExecute(null));
+        Assert.True(review.AcceptCommand.CanExecute(null));
     });
 
     [Fact]
     public Task Undo_AfterSkip_StepsBackWithoutChangingAnything() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var review = await OpenAsync();
-            await review.SkipCommand.ExecuteAsync(null);
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
+        await review.SkipCommand.ExecuteAsync(null);
 
-            await review.UndoCommand.ExecuteAsync(null);
+        await review.UndoCommand.ExecuteAsync(null);
 
-            Assert.Equal(items[0].Id, review.Item?.Id);
-            Assert.Null(review.UndoText);
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Null(review.UndoText);
     });
 
     [Fact]
     public Task Undo_OnTheEndScreen_StepsBackToTheLastItem() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(1);
-            var review = await OpenAsync();
-            await review.RejectCommand.ExecuteAsync(null);
-            Assert.True(review.IsEnded);
+        var items = await CreateLibraryAsync(1);
+        var review = await OpenAsync();
+        await review.RejectCommand.ExecuteAsync(null);
+        Assert.True(review.IsEnded);
 
-            await review.UndoCommand.ExecuteAsync(null);
+        await review.UndoCommand.ExecuteAsync(null);
 
-            Assert.False(review.IsEnded);
-            Assert.Equal(items[0].Id, review.Item?.Id);
-            Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
+        Assert.False(review.IsEnded);
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
     });
 
     [Fact]
     public Task Reanalyze_WhenQueued_LeavesTheItemAndMovesOn_LikeASkip() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var sender = new QueuingSender(app.Services.GetRequiredService<ISender>());
-            var review = new SingleReviewViewModel(sender, app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
-            await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
+        var items = await CreateLibraryAsync(2);
+        var sender = new QueuingSender(app.Services.GetRequiredService<ISender>());
+        var review = new SingleReviewViewModel(sender, app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
+        await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
 
-            await review.ReanalyzeCommand.ExecuteAsync(null);
+        await review.ReanalyzeCommand.ExecuteAsync(null);
 
-            Assert.Equal([items[0].Id], sender.Reanalyzed);
-            Assert.Equal(items[1].Id, review.Item?.Id);
-            Assert.Contains("Re-analysing", review.UndoText, StringComparison.Ordinal);
-            Assert.Equal(0, review.SessionReviewed);
+        Assert.Equal([items[0].Id], sender.Reanalyzed);
+        Assert.Equal(items[1].Id, review.Item?.Id);
+        Assert.Contains("Re-analysing", review.UndoText, StringComparison.Ordinal);
+        Assert.Equal(0, review.SessionReviewed);
     });
 
     [Fact]
     public Task Reanalyze_WhenNothingCanBeQueued_ShowsAnErrorAndStaysOnTheItem() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var review = await OpenAsync();
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
 
-            await review.ReanalyzeCommand.ExecuteAsync(null);
+        await review.ReanalyzeCommand.ExecuteAsync(null);
 
-            Assert.Equal(items[0].Id, review.Item?.Id);
-            Assert.NotNull(review.ActionError);
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.NotNull(review.ActionError);
     });
 
     [Fact]
     public Task Reject_MarksTheItemRejected_AndMovesOn() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var review = await OpenAsync();
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
 
-            await review.RejectCommand.ExecuteAsync(null);
+        await review.RejectCommand.ExecuteAsync(null);
 
-            Assert.Equal(items[1].Id, review.Item?.Id);
-            Assert.Equal(ReviewOutcome.Rejected, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
+        Assert.Equal(items[1].Id, review.Item?.Id);
+        Assert.Equal(ReviewOutcome.Rejected, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
     });
 
     [Fact]
     public Task Skip_KeepsTheItemUnreviewed_AndMovesOn() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var review = await OpenAsync();
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
 
-            await review.SkipCommand.ExecuteAsync(null);
+        await review.SkipCommand.ExecuteAsync(null);
 
-            Assert.Equal(items[1].Id, review.Item?.Id);
-            Assert.Equal(0, review.SessionReviewed);
-            Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
+        Assert.Equal(items[1].Id, review.Item?.Id);
+        Assert.Equal(0, review.SessionReviewed);
+        Assert.Equal(ReviewStatus.Unreviewed, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewStatus);
     });
 
     [Fact]
     public Task Previous_GoesBackToTheItemJustLeft_AndForwardAgainWithoutReadingTheQueue() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(3);
-            var review = await OpenAsync();
-            await review.SkipCommand.ExecuteAsync(null);
+        var items = await CreateLibraryAsync(3);
+        var review = await OpenAsync();
+        await review.SkipCommand.ExecuteAsync(null);
 
-            await review.PreviousCommand.ExecuteAsync(null);
+        await review.PreviousCommand.ExecuteAsync(null);
 
-            Assert.Equal(items[0].Id, review.Item?.Id);
-            Assert.Equal(1, review.Number);
-            Assert.False(review.PreviousCommand.CanExecute(null));
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Equal(1, review.Number);
+        Assert.False(review.PreviousCommand.CanExecute(null));
 
-            await review.SkipCommand.ExecuteAsync(null);
-            Assert.Equal(items[1].Id, review.Item?.Id);
+        await review.SkipCommand.ExecuteAsync(null);
+        Assert.Equal(items[1].Id, review.Item?.Id);
     });
 
     [Fact]
     public Task Previous_ToAnAcceptedItem_ShowsItsReviewedLine() => TestApp.RunAsync(async () =>
     {
-            await CreateLibraryAsync(2);
-            var review = await OpenAsync();
-            await review.AcceptCommand.ExecuteAsync(null);
+        await CreateLibraryAsync(2);
+        var review = await OpenAsync();
+        await review.AcceptCommand.ExecuteAsync(null);
 
-            await review.PreviousCommand.ExecuteAsync(null);
+        await review.PreviousCommand.ExecuteAsync(null);
 
-            Assert.NotNull(review.ReviewedLine);
-            Assert.Contains("Accepted", review.ReviewedLine, StringComparison.Ordinal);
+        Assert.NotNull(review.ReviewedLine);
+        Assert.Contains("Accepted", review.ReviewedLine, StringComparison.Ordinal);
     });
 
     [Fact]
     public Task Edit_SwitchesToTheEditor_AndSavingMarksTheItemEditedAndMovesOn() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var review = await OpenAsync();
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
 
-            review.EditCommand.Execute(null);
-            Assert.True(review.IsEditing);
-            Assert.False(review.AcceptCommand.CanExecute(null));
-            review.Editor.Descriptive[0].Text = "Puppy";
-            await review.SaveEditAsync();
+        review.EditCommand.Execute(null);
+        Assert.True(review.IsEditing);
+        Assert.False(review.AcceptCommand.CanExecute(null));
+        review.Editor.Descriptive[0].Text = "Puppy";
+        await review.SaveEditAsync();
 
-            await TestWait.UntilAsync(() => review.Item?.Id == items[1].Id, () => "review.Item?.Id == items[1].Id");
-            Assert.False(review.IsEditing);
-            Assert.Equal(ReviewOutcome.Edited, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
-            Assert.Equal(1, review.SessionReviewed);
+        await TestWait.UntilAsync(() => review.Item?.Id == items[1].Id, () => "review.Item?.Id == items[1].Id");
+        Assert.False(review.IsEditing);
+        Assert.Equal(ReviewOutcome.Edited, (await Library.Items.GetAsync(items[0].Id, Token))?.ReviewOutcome);
+        Assert.Equal(1, review.SessionReviewed);
     });
 
     [Fact]
     public Task Escape_WhileEditing_DiscardsTheEdit_AndStaysOnTheItem() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var closed = false;
-            var review = await OpenAsync(() => closed = true);
-            review.EditCommand.Execute(null);
-            review.Editor.Descriptive[0].Text = "Puppy";
+        var items = await CreateLibraryAsync(2);
+        var closed = false;
+        var review = await OpenAsync(() => closed = true);
+        review.EditCommand.Execute(null);
+        review.Editor.Descriptive[0].Text = "Puppy";
 
-            await review.EscapeAsync();
+        await review.EscapeAsync();
 
-            Assert.False(review.IsEditing);
-            Assert.False(review.Editor.IsDirty);
-            Assert.False(closed);
-            Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.False(review.IsEditing);
+        Assert.False(review.Editor.IsDirty);
+        Assert.False(closed);
+        Assert.Equal(items[0].Id, review.Item?.Id);
     });
 
     [Fact]
     public Task Escape_NotEditing_ClosesTheReview() => TestApp.RunAsync(async () =>
     {
-            await CreateLibraryAsync(1);
-            var closed = false;
-            var review = await OpenAsync(() => closed = true);
+        await CreateLibraryAsync(1);
+        var closed = false;
+        var review = await OpenAsync(() => closed = true);
 
-            await review.EscapeAsync();
+        await review.EscapeAsync();
 
-            Assert.True(closed);
+        Assert.True(closed);
     });
 
     [Fact]
     public Task Leave_WithStagedEdits_AsksFirst_AndStaysWhenTheUserDoes() => TestApp.RunAsync(async () =>
     {
-            await CreateLibraryAsync(1);
-            var guard = new UnsavedChangesGuard(TestLocalizer.EnUs()) { Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay) };
-            var closed = false;
-            var review = NewReview(guard);
-            await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => closed = true);
-            review.EditCommand.Execute(null);
-            review.Editor.Descriptive[0].Text = "Puppy";
+        await CreateLibraryAsync(1);
+        var guard = new UnsavedChangesGuard(TestLocalizer.EnUs()) { Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay) };
+        var closed = false;
+        var review = NewReview(guard);
+        await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => closed = true);
+        review.EditCommand.Execute(null);
+        review.Editor.Descriptive[0].Text = "Puppy";
 
-            await review.LeaveAsync();
+        await review.LeaveAsync();
 
-            Assert.False(closed);
-            Assert.True(review.Editor.IsDirty);
+        Assert.False(closed);
+        Assert.True(review.Editor.IsDirty);
     });
 
     [Fact]
     public Task LastItem_ShowsTheEndScreen_AndReviewSkippedStartsAgainFromTheTop() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(2);
-            var review = await OpenAsync();
-            await review.SkipCommand.ExecuteAsync(null);
-            await review.AcceptCommand.ExecuteAsync(null);
+        var items = await CreateLibraryAsync(2);
+        var review = await OpenAsync();
+        await review.SkipCommand.ExecuteAsync(null);
+        await review.AcceptCommand.ExecuteAsync(null);
 
-            Assert.True(review.IsEnded);
-            Assert.False(review.HasItem);
-            await TestWait.UntilAsync(() => review.Progress is { Pending: 1 }, () => "review.Progress is { Pending: 1 }");
-            Assert.True(review.CanReviewSkipped);
-            Assert.False(review.IsAllCaughtUp);
+        Assert.True(review.IsEnded);
+        Assert.False(review.HasItem);
+        await TestWait.UntilAsync(() => review.Progress is { Pending: 1 }, () => "review.Progress is { Pending: 1 }");
+        Assert.True(review.CanReviewSkipped);
+        Assert.False(review.IsAllCaughtUp);
 
-            await review.ReviewSkippedCommand.ExecuteAsync(null);
+        await review.ReviewSkippedCommand.ExecuteAsync(null);
 
-            Assert.False(review.IsEnded);
-            Assert.Equal(items[0].Id, review.Item?.Id);
-            Assert.Equal(1, review.Number);
+        Assert.False(review.IsEnded);
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Equal(1, review.Number);
     });
 
     [Fact]
     public Task EmptyQueue_ShowsAllCaughtUp() => TestApp.RunAsync(async () =>
     {
-            await CreateLibraryAsync(0);
-            var review = await OpenAsync();
+        await CreateLibraryAsync(0);
+        var review = await OpenAsync();
 
-            Assert.True(review.IsEnded);
-            Assert.True(review.IsAllCaughtUp);
-            Assert.False(review.CanAct);
+        Assert.True(review.IsEnded);
+        Assert.True(review.IsAllCaughtUp);
+        Assert.False(review.CanAct);
     });
 
     [Fact]
     public Task AnItemRemovedWhileWalking_IsLeftOut_AndTheNextOneShows() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(8);
-            var review = await OpenAsync();
-            await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
-            await Library.Items.DeleteAsync(items[5].Id, Token);
-            for (var step = 0; step < 4; step++)
-            {
-                await review.SkipCommand.ExecuteAsync(null);
-            }
-
-            Assert.Equal(items[4].Id, review.Item?.Id);
-
+        var items = await CreateLibraryAsync(8);
+        var review = await OpenAsync();
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
+        await Library.Items.DeleteAsync(items[5].Id, Token);
+        for (var step = 0; step < 4; step++)
+        {
             await review.SkipCommand.ExecuteAsync(null);
+        }
 
-            Assert.Equal(items[6].Id, review.Item?.Id);
+        Assert.Equal(items[4].Id, review.Item?.Id);
+
+        await review.SkipCommand.ExecuteAsync(null);
+
+        Assert.Equal(items[6].Id, review.Item?.Id);
     });
 
     [Fact]
     public Task Preload_HoldsThePreviousTheShownAndTheNextThreeItems_AndLetsGoOfTheRest() => TestApp.RunAsync(async () =>
     {
-            var items = await CreateLibraryAsync(8);
-            var review = await OpenAsync();
-            await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
-            Assert.Equal(items.Take(4).Select(item => item.Id), review.PreparedIds.OrderBy(id => items.Select(item => item.Id).ToList().IndexOf(id)));
+        var items = await CreateLibraryAsync(8);
+        var review = await OpenAsync();
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
+        Assert.Equal(items.Take(4).Select(item => item.Id), review.PreparedIds.OrderBy(id => items.Select(item => item.Id).ToList().IndexOf(id)));
 
-            await review.SkipCommand.ExecuteAsync(null);
-            await review.SkipCommand.ExecuteAsync(null);
-            await TestWait.UntilAsync(() => review.PreparedIds.Contains(items[5].Id), () => "review.PreparedIds.Contains(items[5].Id)");
+        await review.SkipCommand.ExecuteAsync(null);
+        await review.SkipCommand.ExecuteAsync(null);
+        await TestWait.UntilAsync(() => review.PreparedIds.Contains(items[5].Id), () => "review.PreparedIds.Contains(items[5].Id)");
 
-            Assert.Equal(5, review.PreparedCount);
-            Assert.DoesNotContain(items[0].Id, review.PreparedIds);
-            Assert.Contains(items[1].Id, review.PreparedIds);
+        Assert.Equal(5, review.PreparedCount);
+        Assert.DoesNotContain(items[0].Id, review.PreparedIds);
+        Assert.Contains(items[1].Id, review.PreparedIds);
     });
 
     [Fact]
     public Task Deactivate_LetsGoOfEverythingPrepared() => TestApp.RunAsync(async () =>
     {
-            await CreateLibraryAsync(4);
-            var review = await OpenAsync();
-            await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
+        await CreateLibraryAsync(4);
+        var review = await OpenAsync();
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
 
-            review.Deactivate();
+        review.Deactivate();
 
-            Assert.Equal(0, review.PreparedCount);
-            Assert.False(review.IsActive);
-            Assert.Null(review.Item);
+        Assert.Equal(0, review.PreparedCount);
+        Assert.False(review.IsActive);
+        Assert.Null(review.Item);
     });
 
     [Fact]
     public Task Step_ToAPreloadedItem_ShowsWithinTheTarget() => TestApp.RunAsync(async () =>
     {
-            const int Count = 300;
-            await CreateLibraryAsync(Count);
-            var review = await OpenAsync();
-            await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
+        const int Count = 300;
+        await CreateLibraryAsync(Count);
+        var review = await OpenAsync();
+        await TestWait.UntilAsync(() => review.PreparedCount == 4, () => "review.PreparedCount == 4");
 
-            var steps = new List<double>();
-            for (var index = 0; index < 20; index++)
-            {
-                await review.SkipCommand.ExecuteAsync(null);
-                steps.Add(review.LastStepMilliseconds);
-                await TestWait.UntilAsync(() => review.PreparedCount == 5 || review.PreparedCount == 4, () => "review.PreparedCount == 5 || review.PreparedCount == 4");
-                await Task.Delay(30, Token);
-            }
+        var steps = new List<double>();
+        for (var index = 0; index < 20; index++)
+        {
+            await review.SkipCommand.ExecuteAsync(null);
+            steps.Add(review.LastStepMilliseconds);
+            await TestWait.UntilAsync(() => review.PreparedCount == 5 || review.PreparedCount == 4, () => "review.PreparedCount == 5 || review.PreparedCount == 4");
+            await Task.Delay(30, Token);
+        }
 
-            TestContext.Current.TestOutputHelper?.WriteLine($"Preloaded step over {Count} items (ms): min {steps.Min():F1}, median {steps.Order().ElementAt(steps.Count / 2):F1}, max {steps.Max():F1}; all: {string.Join(' ', steps.Select(step => step.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))}");
-            Assert.Equal(21, review.Number);
-            if (TestPerformance.Enabled)
-            {
-                Assert.True(steps.Order().ElementAt(steps.Count / 2) < 100, "the median preloaded step is under 100 ms (D021)");
-            }
+        TestContext.Current.TestOutputHelper?.WriteLine($"Preloaded step over {Count} items (ms): min {steps.Min():F1}, median {steps.Order().ElementAt(steps.Count / 2):F1}, max {steps.Max():F1}; all: {string.Join(' ', steps.Select(step => step.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))}");
+        Assert.Equal(21, review.Number);
+        if (TestPerformance.Enabled)
+        {
+            Assert.True(steps.Order().ElementAt(steps.Count / 2) < 100, "the median preloaded step is under 100 ms (D021)");
+        }
     });
 
     public async ValueTask DisposeAsync() => await app.DisposeAsync();

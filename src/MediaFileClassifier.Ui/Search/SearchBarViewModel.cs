@@ -503,8 +503,10 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        Suggestions.TogglePanel();
-        CaretFocusRequested?.Invoke(this, EventArgs.Empty);
+        if (Suggestions.TogglePanel())
+        {
+            CaretFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     // The syntax help inserts its example where the caret is, with a space after it so the next word starts fresh.

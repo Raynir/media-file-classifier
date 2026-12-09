@@ -226,6 +226,8 @@ public sealed partial class SearchQuerySync : IDisposable
         Hint = hint;
         if (!filters.Equals(source.Filters))
         {
+            // Before the change is announced, so it isn't taken for one made in the panel.
+            lastSeen = filters;
             source.SetFilters(filters);
         }
 
@@ -311,7 +313,7 @@ public sealed partial class SearchQuerySync : IDisposable
         if (existing.Count == 0)
         {
             var added = QueryFormatter.Format(written);
-            return added.Length == 0 ? query.Text : query.Text.Length == 0 ? added : query.Text + " " + added;
+            return added.Length == 0 ? value : query.Text.Length == 0 ? added : query.Text + " " + added;
         }
 
         // The operators go where the first one was; the others go.

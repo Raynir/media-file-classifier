@@ -30,7 +30,7 @@
       <Grid ColumnDefinitions="*,Auto"
             Margin="{DynamicResource Padding.Control}"
             IsVisible="{Binding IsPanelOpen}">
-        <TextBlock Grid.Column="0" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding PanelTitle}" />
+        <TextBlock Grid.Column="0" Classes="Label" VerticalAlignment="Center" Text="{Binding PanelTitle}" />
         <Button Grid.Column="1"
                 Classes="Icon Small"
                 Focusable="False"

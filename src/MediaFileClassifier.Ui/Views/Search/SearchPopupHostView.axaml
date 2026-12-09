@@ -19,12 +19,32 @@
           BorderBrush="{DynamicResource Brush.Border.Divider}"
           BorderThickness="1"
           CornerRadius="{DynamicResource Radius.Control}"
-          MaxHeight="420"
+          MaxHeight="480"
           ClipToBounds="True"
           Focusable="False">
     <ScrollViewer x:Name="Scroller"
                   VerticalScrollBarVisibility="Auto"
                   Focusable="False">
+      <StackPanel>
+      <!-- The help panel (E09-S10-T04): a title with a close button and an intro above the rows, a note below. -->
+      <Grid ColumnDefinitions="*,Auto"
+            Margin="{DynamicResource Padding.Control}"
+            IsVisible="{Binding IsPanelOpen}">
+        <TextBlock Grid.Column="0" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding PanelTitle}" />
+        <Button Grid.Column="1"
+                Classes="Icon Small"
+                Focusable="False"
+                Command="{Binding ClosePanelCommand}"
+                ToolTip.Tip="{l:Loc SearchSyntax_Close}"
+                AutomationProperties.Name="{l:Loc SearchSyntax_Close}">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+        </Button>
+      </Grid>
+      <TextBlock Classes="Secondary"
+                 TextWrapping="Wrap"
+                 Margin="{DynamicResource Padding.Control}"
+                 IsVisible="{Binding PanelIntro, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Text="{Binding PanelIntro}" />
       <ItemsControl x:Name="List"
                     ItemsSource="{Binding Items}"
                     Focusable="False"
@@ -40,6 +60,19 @@
                       Height="1"
                       Margin="{DynamicResource Padding.Compact}"
                       Background="{DynamicResource Brush.Border.Divider}" />
+              <Border Classes="row"
+                      Classes.highlighted="{Binding IsHighlighted}"
+                      IsVisible="{Binding IsPanel}"
+                      MinHeight="{DynamicResource Size.Control}"
+                      Background="Transparent"
+                      AutomationProperties.Name="{Binding AutomationName}"
+                      PointerPressed="OnRowPressed">
+                <Grid ColumnDefinitions="Auto,200,*" Margin="{DynamicResource Padding.Compact}">
+                  <Border Grid.Column="0" Width="2" Background="{DynamicResource Brush.State.Focus}" IsVisible="{Binding IsHighlighted}" />
+                  <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}" TextTrimming="CharacterEllipsis" Text="{Binding Text}" />
+                  <TextBlock Grid.Column="2" Classes="Tertiary" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}" TextWrapping="Wrap" Text="{Binding Meaning}" />
+                </Grid>
+              </Border>
               <Border Classes="row"
                       Classes.highlighted="{Binding IsHighlighted}"
                       IsVisible="{Binding IsRow}"
@@ -78,6 +111,12 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <TextBlock Classes="Tertiary Caption"
+                 TextWrapping="Wrap"
+                 Margin="{DynamicResource Padding.Control}"
+                 IsVisible="{Binding PanelNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Text="{Binding PanelNote}" />
+      </StackPanel>
     </ScrollViewer>
   </Border>
 </UserControl>

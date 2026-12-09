@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Ui.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,6 +21,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     private readonly List<SearchPopupItem> rows = [];
     private int highlight = -1;
     private bool hasFocus;
+    private string panelText = string.Empty;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SearchPopupViewModel"/> class.
@@ -38,6 +40,12 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     public event EventHandler? Activated;
 
     /// <summary>
+    /// Raised when a row of a panel was chosen: the text to put in the box at the caret (E09-S10). The search bar
+    /// inserts it and moves the caret behind it.
+    /// </summary>
+    public event Action<string>? TextInserted;
+
+    /// <summary>
     /// Gets or sets where the box's current text and caret come from. The search bar sets it.
     /// </summary>
     public Func<SearchPopupContext>? ContextSource { get; set; }
@@ -52,6 +60,35 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial bool IsOpen { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a panel (the syntax help) shows in place of the list.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsPanelOpen { get; private set; }
+
+    /// <summary>
+    /// Gets the open panel's title, or empty.
+    /// </summary>
+    [ObservableProperty]
+    public partial string PanelTitle { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the open panel's intro, or empty.
+    /// </summary>
+    [ObservableProperty]
+    public partial string PanelIntro { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the open panel's note, or empty.
+    /// </summary>
+    [ObservableProperty]
+    public partial string PanelNote { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether some section has a panel to show, so the search box offers it.
+    /// </summary>
+    public bool HasPanel => sections.Any(section => section.Panel is not null);
 
     /// <summary>
     /// Gets the row the keyboard highlight is on, or <see langword="null"/> when the focus is in the box alone.
@@ -71,6 +108,13 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     public void Update(SearchPopupContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        // A caret move leaves the panel as it is; typing leaves it.
+        if (IsPanelOpen && context.Text == panelText)
+        {
+            return;
+        }
+
         if (hasFocus)
         {
             Rebuild(context, keepHighlightAt: -1);
@@ -93,6 +137,10 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
         {
             Close();
         }
+        else if (IsPanelOpen)
+        {
+            // The panel was opened from the "?" button and stays.
+        }
         else if (CurrentContext().Mode == SearchPopupMode.Empty)
         {
             Rebuild(CurrentContext(), keepHighlightAt: -1);
@@ -114,6 +162,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     /// </summary>
     public void Close()
     {
+        ClearPanel();
         Items.Clear();
         rows.Clear();
         SetHighlight(-1);
@@ -174,6 +223,18 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
             return;
         }
 
+        if (IsPanelOpen)
+        {
+            Close();
+            if (row.Payload is string insert)
+            {
+                TextInserted?.Invoke(insert);
+            }
+
+            Activated?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         var context = CurrentContext();
         var after = SearchPopupAfter.Close;
         try
@@ -185,7 +246,11 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
             LogSectionFailed(logger, ex, section.GetType().Name);
         }
 
-        if (after == SearchPopupAfter.Refresh)
+        if (after == SearchPopupAfter.ShowPanel && section.Panel is { } panel)
+        {
+            ShowPanel(panel, section);
+        }
+        else if (after == SearchPopupAfter.Refresh)
         {
             Rebuild(CurrentContext(), keepHighlightAt: -1);
         }
@@ -197,8 +262,75 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
         Activated?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Closes the open panel and returns the focus to the box (the panel's close button).
+    /// </summary>
+    [RelayCommand]
+    public void ClosePanel()
+    {
+        Close();
+        Activated?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Shows the first section panel in place of the list, or closes it when it is open (the "?" button, E09-S10). The
+    /// highlight goes to the first row.
+    /// </summary>
+    /// <returns><see langword="true"/> if the panel is open now.</returns>
+    public bool TogglePanel()
+    {
+        if (IsPanelOpen)
+        {
+            Close();
+            return false;
+        }
+
+        var owner = sections.FirstOrDefault(section => section.Panel is not null);
+        if (owner?.Panel is not { } panel)
+        {
+            return false;
+        }
+
+        hasFocus = true;
+        ShowPanel(panel, owner);
+        return true;
+    }
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The search popup section {Section} failed and is left out")]
     private static partial void LogSectionFailed(ILogger logger, Exception exception, string section);
+
+    private void ShowPanel(SearchPopupPanel panel, ISearchPopupSection owner)
+    {
+        Items.Clear();
+        rows.Clear();
+        foreach (var row in panel.Rows)
+        {
+            var item = new SearchPopupItem(SearchPopupItemKind.Row, row.Text, owner, row, isPanel: true);
+            Items.Add(item);
+            rows.Add(item);
+        }
+
+        panelText = CurrentContext().Text;
+        PanelTitle = panel.Title;
+        PanelIntro = panel.Intro;
+        PanelNote = panel.Note;
+        IsPanelOpen = true;
+        IsOpen = true;
+        SetHighlight(rows.Count > 0 ? 0 : -1);
+    }
+
+    private void ClearPanel()
+    {
+        if (!IsPanelOpen)
+        {
+            return;
+        }
+
+        IsPanelOpen = false;
+        PanelTitle = string.Empty;
+        PanelIntro = string.Empty;
+        PanelNote = string.Empty;
+    }
 
     private SearchPopupContext CurrentContext() => ContextSource?.Invoke() ?? new SearchPopupContext(string.Empty, 0);
 
@@ -246,6 +378,8 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
 
     private void Rebuild(SearchPopupContext context, int keepHighlightAt)
     {
+        ClearPanel();
+
         // A caret move or a refresh that leaves the same row keeps the highlight on it.
         var previous = highlight >= 0 ? rows[highlight] : null;
         var lines = new List<SearchPopupItem>();

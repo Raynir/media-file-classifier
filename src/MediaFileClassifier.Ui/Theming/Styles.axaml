@@ -166,6 +166,9 @@
   <Style Selector="Button.Icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Brush.State.Pressed}" />
   </Style>
+  <Style Selector="Button.Icon.Selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+  </Style>
   <Style Selector="Button.Icon:disabled">
     <Setter Property="Opacity" Value="{DynamicResource Opacity.Disabled}" />
   </Style>

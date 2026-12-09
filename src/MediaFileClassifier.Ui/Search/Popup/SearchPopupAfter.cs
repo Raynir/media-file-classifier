@@ -15,4 +15,9 @@ public enum SearchPopupAfter
     /// suggestion that leaves more to suggest).
     /// </summary>
     Refresh,
+
+    /// <summary>
+    /// Shows the section's <see cref="ISearchPopupSection.Panel"/> in the popup in place of the list.
+    /// </summary>
+    ShowPanel,
 }

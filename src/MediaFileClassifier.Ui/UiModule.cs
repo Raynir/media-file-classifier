@@ -287,7 +287,9 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILogger<KeyframeStripViewModel>>()));
         services.AddSingleton<DetailsPanelViewModel>();
-        services.AddSingleton<IItemOpener>(provider => provider.GetRequiredService<DetailsPanelViewModel>());
+        services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
+            provider.GetRequiredService<DetailsPanelViewModel>(),
+            provider.GetRequiredService<UseCases.Search.History.SearchHistoryRecorder>()));
 
         // Shortcuts (E16-S01): one keymap, bound to physical keys.
         services.AddSingleton<ShortcutReferenceState>();

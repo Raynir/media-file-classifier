@@ -52,6 +52,11 @@ public sealed record LibraryLayout
     /// </summary>
     public const string CoversFolderName = "covers";
 
+    /// <summary>
+    /// Name of the folder with the pictures of the image searches in the search history (E09-S08).
+    /// </summary>
+    public const string SearchImagesFolderName = "search-images";
+
     private LibraryLayout(string rootDirectory) => RootDirectory = rootDirectory;
 
     /// <summary>
@@ -85,6 +90,11 @@ public sealed record LibraryLayout
     public string CoversDirectory => Path.Combine(RootDirectory, CoversFolderName);
 
     /// <summary>
+    /// Gets the folder with the pictures of the image searches in the search history.
+    /// </summary>
+    public string SearchImagesDirectory => Path.Combine(RootDirectory, SearchImagesFolderName);
+
+    /// <summary>
     /// Gets the path of a custom cover by its file name, as stored in the collection.
     /// </summary>
     /// <param name="fileName">The file name only; a name with a folder part is refused.</param>
@@ -99,6 +109,23 @@ public sealed record LibraryLayout
         }
 
         return Path.Combine(CoversDirectory, fileName);
+    }
+
+    /// <summary>
+    /// Gets the path of a stored search picture by its file name, as stored in the search history.
+    /// </summary>
+    /// <param name="fileName">The file name only; a name with a folder part is refused.</param>
+    /// <returns>The full path.</returns>
+    /// <exception cref="ArgumentException">The name has a folder part.</exception>
+    public string GetSearchImagePath(string fileName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (Path.GetFileName(fileName) != fileName)
+        {
+            throw new ArgumentException("A search picture is a file name, without a folder.", nameof(fileName));
+        }
+
+        return Path.Combine(SearchImagesDirectory, fileName);
     }
 
     /// <summary>

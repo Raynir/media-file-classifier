@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pop="using:MediaFileClassifier.Ui.Search.Popup"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Search.SearchPopupHostView"
+             x:DataType="pop:SearchPopupViewModel"
+             Focusable="False">
+  <!-- The one popup under the search box (MFC-1140, D770): sections' headers and rows in the row anatomy of
+       designs/E09-S07-search-suggestions.md. It never takes the keyboard focus; the search box drives it. -->
+  <UserControl.Styles>
+    <Style Selector="Border.row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <Style Selector="Border.row.highlighted">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    </Style>
+  </UserControl.Styles>
+  <Border Background="{DynamicResource Brush.Surface.Panel}"
+          BorderBrush="{DynamicResource Brush.Border.Divider}"
+          BorderThickness="1"
+          CornerRadius="{DynamicResource Radius.Control}"
+          MaxHeight="420"
+          ClipToBounds="True"
+          Focusable="False">
+    <ScrollViewer x:Name="Scroller"
+                  VerticalScrollBarVisibility="Auto"
+                  Focusable="False">
+      <ItemsControl x:Name="List"
+                    ItemsSource="{Binding Items}"
+                    Focusable="False"
+                    AutomationProperties.Name="{l:Loc SearchPopup_ListName}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="pop:SearchPopupItem">
+            <Panel>
+              <TextBlock Classes="Tertiary Caption"
+                         IsVisible="{Binding IsHeader}"
+                         Text="{Binding Text}"
+                         Margin="{DynamicResource Padding.Control}" />
+              <Border IsVisible="{Binding IsSeparator}"
+                      Height="1"
+                      Margin="{DynamicResource Padding.Compact}"
+                      Background="{DynamicResource Brush.Border.Divider}" />
+              <Border Classes="row"
+                      Classes.highlighted="{Binding IsHighlighted}"
+                      IsVisible="{Binding IsRow}"
+                      Height="{DynamicResource Size.Control}"
+                      Background="Transparent"
+                      AutomationProperties.Name="{Binding AutomationName}"
+                      PointerPressed="OnRowPressed">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="{DynamicResource Padding.Compact}">
+                  <Border Grid.Column="0"
+                          Width="2"
+                          Background="{DynamicResource Brush.State.Focus}"
+                          IsVisible="{Binding IsHighlighted}" />
+                  <PathIcon Grid.Column="1"
+                            Classes="Small"
+                            Margin="{DynamicResource Padding.Control}"
+                            Data="{Binding Icon}"
+                            IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <TextBlock Grid.Column="2"
+                             VerticalAlignment="Center"
+                             Margin="{DynamicResource Padding.Compact}"
+                             TextTrimming="CharacterEllipsis"
+                             Text="{Binding Text}" />
+                  <TextBlock Grid.Column="3"
+                             Classes="Tertiary"
+                             Margin="{DynamicResource Padding.Compact}"
+                             VerticalAlignment="Center"
+                             Text="{Binding Caption}" />
+                  <TextBlock Grid.Column="4"
+                             Classes="Tertiary"
+                             Margin="{DynamicResource Padding.Compact}"
+                             VerticalAlignment="Center"
+                             Text="{Binding Trailing}" />
+                </Grid>
+              </Border>
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Border>
+</UserControl>

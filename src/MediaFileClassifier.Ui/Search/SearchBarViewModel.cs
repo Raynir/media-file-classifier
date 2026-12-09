@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Search.Popup;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -62,6 +63,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// <param name="scope">The collection header, which names the open collection for the placeholder (E11-S03-T01), or
     /// <see langword="null"/> for the plain "Search".</param>
     /// <param name="clock">Times the keystroke pause, or <see langword="null"/> for the system clock.</param>
+    /// <param name="suggestions">The popup under the box (MFC-1140), or <see langword="null"/> for none.</param>
     public SearchBarViewModel(
         SearchResultSource source,
         ISender sender,
@@ -72,8 +74,22 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         AnalyzeNow? analyzeNow = null,
         ILogger<SearchBarViewModel>? logger = null,
         CollectionHeaderViewModel? scope = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        SearchPopupViewModel? suggestions = null)
     {
+        Suggestions = suggestions;
+        if (suggestions is not null)
+        {
+            suggestions.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SearchPopupViewModel.IsOpen))
+                {
+                    OnPropertyChanged(nameof(IsSuggestionsOpen));
+                }
+            };
+            suggestions.ContextSource = () => new SearchPopupContext(Text, Math.Clamp(CaretIndex, 0, Text.Length));
+        }
+
         this.logger = logger ?? NullLogger<SearchBarViewModel>.Instance;
         PlaceholderText = localizer.Get("Search_Placeholder");
         if (scope is not null)
@@ -120,6 +136,39 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// Raised when the search box should take the keyboard focus (Ctrl+F, E16-S02).
     /// </summary>
     public event EventHandler? FocusRequested;
+
+    /// <summary>
+    /// Gets the popup under the box, whose sections other Stories add (MFC-1140), or <see langword="null"/> without one.
+    /// </summary>
+    public SearchPopupViewModel? Suggestions { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the popup is open. The view binds to this, not to <c>Suggestions.IsOpen</c>,
+    /// which would log a binding warning when there is no popup.
+    /// </summary>
+    public bool IsSuggestionsOpen => Suggestions?.IsOpen ?? false;
+
+    /// <summary>
+    /// Gets or sets the caret's index in the box; the view keeps it current. While the popup is open, moving the caret
+    /// asks the sections for their rows again.
+    /// </summary>
+    public int CaretIndex
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            if (Suggestions is { IsOpen: true })
+            {
+                Suggestions.Update(new SearchPopupContext(Text, Math.Clamp(value, 0, Text.Length)));
+            }
+        }
+    }
 
     /// <summary>
     /// Gets the box's placeholder: "Search", or "Search in Wedding" inside a collection (D701).
@@ -389,6 +438,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             RemoveImage();
         }
 
+        Suggestions?.Update(new SearchPopupContext(value, Math.Clamp(CaretIndex, 0, value.Length)));
         lastTyped = value;
         lastKeystroke = Stopwatch.GetTimestamp();
         timer.Stop();

@@ -1,0 +1,347 @@
+using System.Collections.ObjectModel;
+using Avalonia.Input;
+using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Ui.ViewModels;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MediaFileClassifier.Ui.Search.Popup;
+
+/// <summary>
+/// The search popup host under the search box (MFC-1140, D770 to D772): one popup whose lines come from the
+/// registered <see cref="ISearchPopupSection"/>s. It decides which sections show, keeps the highlight across them and
+/// implements the keyboard model of D771. The search box keeps the focus; its view passes the keys to
+/// <see cref="HandleKey"/>, and the text and caret through <see cref="Update"/>.
+/// </summary>
+public sealed partial class SearchPopupViewModel : ViewModelBase
+{
+    private readonly ISearchPopupSection[] sections;
+    private readonly ILogger logger;
+    private readonly List<SearchPopupItem> rows = [];
+    private int highlight = -1;
+    private bool hasFocus;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SearchPopupViewModel"/> class.
+    /// </summary>
+    /// <param name="sections">The registered sections, in any order.</param>
+    /// <param name="logger">Logger for a section that fails.</param>
+    public SearchPopupViewModel(IEnumerable<ISearchPopupSection> sections, ILogger<SearchPopupViewModel>? logger = null)
+    {
+        this.sections = [.. sections.OrderBy(section => section.Order)];
+        this.logger = logger ?? NullLogger<SearchPopupViewModel>.Instance;
+    }
+
+    /// <summary>
+    /// Raised after a row was activated, so the view puts the focus back in the box with the caret at the end.
+    /// </summary>
+    public event EventHandler? Activated;
+
+    /// <summary>
+    /// Gets or sets where the box's current text and caret come from. The search bar sets it.
+    /// </summary>
+    public Func<SearchPopupContext>? ContextSource { get; set; }
+
+    /// <summary>
+    /// Gets the lines drawn: headers, rows and the separator before the footer, in order.
+    /// </summary>
+    public ObservableCollection<SearchPopupItem> Items { get; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether the popup is open.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    /// <summary>
+    /// Gets the row the keyboard highlight is on, or <see langword="null"/> when the focus is in the box alone.
+    /// </summary>
+    public SearchPopupItem? Highlighted => highlight >= 0 ? rows[highlight] : null;
+
+    /// <summary>
+    /// Gets the number of rows (not headers) on screen.
+    /// </summary>
+    public int RowCount => rows.Count;
+
+    /// <summary>
+    /// Updates the popup for the box's text, as typed. It opens when the sections have rows and the box has the focus,
+    /// and closes when they have none.
+    /// </summary>
+    /// <param name="context">The box text and caret.</param>
+    public void Update(SearchPopupContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (hasFocus)
+        {
+            Rebuild(context, keepHighlightAt: -1);
+        }
+        else
+        {
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// Tells the popup the box took or lost the keyboard focus. Taking it with an empty box opens the popup for the
+    /// <see cref="SearchPopupMode.Empty"/> sections; losing it closes the popup.
+    /// </summary>
+    /// <param name="focused">Whether the box has the focus.</param>
+    public void SetBoxFocus(bool focused)
+    {
+        hasFocus = focused;
+        if (!focused)
+        {
+            Close();
+        }
+        else if (CurrentContext().Mode == SearchPopupMode.Empty)
+        {
+            Rebuild(CurrentContext(), keepHighlightAt: -1);
+        }
+    }
+
+    /// <summary>
+    /// Opens the popup if any section has rows for the box's text.
+    /// </summary>
+    /// <returns><see langword="true"/> if the popup is open.</returns>
+    public bool Open()
+    {
+        Rebuild(CurrentContext(), keepHighlightAt: -1);
+        return IsOpen;
+    }
+
+    /// <summary>
+    /// Closes the popup and clears the highlight.
+    /// </summary>
+    public void Close()
+    {
+        Items.Clear();
+        rows.Clear();
+        SetHighlight(-1);
+        IsOpen = false;
+    }
+
+    /// <summary>
+    /// Handles a key pressed in the search box (D771).
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="modifiers">The modifier keys held.</param>
+    /// <returns><see langword="true"/> if the popup used the key, so the box must not; <see langword="false"/> to leave
+    /// it to the box (Enter with no highlight still searches, Esc with the popup closed still clears the box, and Tab
+    /// moves on).</returns>
+    public bool HandleKey(Key key, KeyModifiers modifiers)
+    {
+        switch (key)
+        {
+            case Key.Down when modifiers == KeyModifiers.Alt:
+                return Open();
+            case Key.Down when modifiers == KeyModifiers.None:
+                return Move(forward: true);
+            case Key.Up when modifiers == KeyModifiers.None:
+                return Move(forward: false);
+            case Key.Enter when modifiers == KeyModifiers.None:
+                if (Highlighted is { } item)
+                {
+                    Activate(item);
+                    return true;
+                }
+
+                // Searches the text now, as before; the popup is not needed any more.
+                Close();
+                return false;
+            case Key.Escape when modifiers == KeyModifiers.None && IsOpen:
+                Close();
+                return true;
+            case Key.Tab:
+                Close();
+                return false;
+            case Key.Delete when modifiers == KeyModifiers.None && Highlighted is { Row.CanRemove: true } removable:
+                Remove(removable);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Activates a row, as Enter or a click does.
+    /// </summary>
+    /// <param name="item">A row of <see cref="Items"/>.</param>
+    public void Activate(SearchPopupItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item is not { Section: { } section, Row: { } row })
+        {
+            return;
+        }
+
+        var context = CurrentContext();
+        var after = SearchPopupAfter.Close;
+        try
+        {
+            after = section.Activate(row, context);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogSectionFailed(logger, ex, section.GetType().Name);
+        }
+
+        if (after == SearchPopupAfter.Refresh)
+        {
+            Rebuild(CurrentContext(), keepHighlightAt: -1);
+        }
+        else
+        {
+            Close();
+        }
+
+        Activated?.Invoke(this, EventArgs.Empty);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The search popup section {Section} failed and is left out")]
+    private static partial void LogSectionFailed(ILogger logger, Exception exception, string section);
+
+    private SearchPopupContext CurrentContext() => ContextSource?.Invoke() ?? new SearchPopupContext(string.Empty, 0);
+
+    private void Remove(SearchPopupItem item)
+    {
+        if (item is not { Section: { } section, Row: { } row })
+        {
+            return;
+        }
+
+        var at = highlight;
+        try
+        {
+            section.Remove(row);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogSectionFailed(logger, ex, section.GetType().Name);
+        }
+
+        Rebuild(CurrentContext(), keepHighlightAt: at);
+    }
+
+    // Down and Up open the popup if it's closed, then move through all rows of all sections. Past the last row the
+    // highlight goes back to the box (none); Up from the box or the first row goes to the last row.
+    private bool Move(bool forward)
+    {
+        if (!IsOpen)
+        {
+            if (!Open())
+            {
+                return false;
+            }
+
+            SetHighlight(forward ? 0 : rows.Count - 1);
+            return true;
+        }
+
+        var next = forward
+            ? (highlight == rows.Count - 1 ? -1 : highlight + 1)
+            : (highlight <= 0 ? rows.Count - 1 : highlight - 1);
+        SetHighlight(next);
+        return true;
+    }
+
+    private void Rebuild(SearchPopupContext context, int keepHighlightAt)
+    {
+        // A caret move or a refresh that leaves the same row keeps the highlight on it.
+        var previous = highlight >= 0 ? rows[highlight] : null;
+        var lines = new List<SearchPopupItem>();
+        var newRows = new List<SearchPopupItem>();
+        var opens = false;
+        var separated = false;
+        var anyRows = false;
+        foreach (var section in sections)
+        {
+            if ((section.Modes & context.Mode) == 0)
+            {
+                continue;
+            }
+
+            IReadOnlyList<SearchPopupRow> sectionRows;
+            try
+            {
+                sectionRows = section.GetRows(context);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                LogSectionFailed(logger, ex, section.GetType().Name);
+                continue;
+            }
+
+            if (sectionRows.Count == 0)
+            {
+                continue;
+            }
+
+            // A footer needs another section's rows to show; it is drawn after a separator, not under a header.
+            if (!section.OpensPopup && anyRows && !separated)
+            {
+                lines.Add(new SearchPopupItem(SearchPopupItemKind.Separator));
+                separated = true;
+            }
+
+            if (!section.OpensPopup && !anyRows)
+            {
+                // Decided once the other sections after it are known: footers come last by order, but don't rely on it.
+                continue;
+            }
+
+            if (section.Header.Length > 0)
+            {
+                lines.Add(new SearchPopupItem(SearchPopupItemKind.Header, section.Header, section));
+            }
+
+            foreach (var row in sectionRows)
+            {
+                var item = new SearchPopupItem(SearchPopupItemKind.Row, row.Text, section, row);
+                lines.Add(item);
+                newRows.Add(item);
+            }
+
+            anyRows = true;
+            opens |= section.OpensPopup;
+        }
+
+        if (!opens)
+        {
+            Close();
+            return;
+        }
+
+        Items.Clear();
+        foreach (var line in lines)
+        {
+            Items.Add(line);
+        }
+
+        rows.Clear();
+        rows.AddRange(newRows);
+        var same = previous is null ? -1 : rows.FindIndex(row => row.Section == previous.Section && row.Row == previous.Row);
+        SetHighlight(keepHighlightAt >= 0 ? Math.Min(keepHighlightAt, rows.Count - 1) : same);
+        IsOpen = true;
+    }
+
+    private void SetHighlight(int index)
+    {
+        if (highlight >= 0 && highlight < rows.Count)
+        {
+            rows[highlight].IsHighlighted = false;
+        }
+
+        highlight = index;
+        if (index >= 0 && index < rows.Count)
+        {
+            rows[index].IsHighlighted = true;
+        }
+        else
+        {
+            highlight = -1;
+        }
+
+        OnPropertyChanged(nameof(Highlighted));
+        OnPropertyChanged(nameof(RowCount));
+    }
+}

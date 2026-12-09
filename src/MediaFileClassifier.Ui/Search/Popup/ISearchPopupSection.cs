@@ -47,6 +47,12 @@ public interface ISearchPopupSection
     bool OpensPopup => true;
 
     /// <summary>
+    /// Gets the panel the section shows in place of the list when a row's <see cref="Activate"/> returns
+    /// <see cref="SearchPopupAfter.ShowPanel"/>, or <see langword="null"/> for none.
+    /// </summary>
+    SearchPopupPanel? Panel => null;
+
+    /// <summary>
     /// Returns the section's rows for the box's current text, already limited to the section's maximum.
     /// </summary>
     /// <param name="context">The box text, caret and mode.</param>

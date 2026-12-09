@@ -8,8 +8,9 @@ namespace MediaFileClassifier.Ui.Search.Popup;
 /// </summary>
 public sealed partial class SearchPopupItem : ObservableObject
 {
-    internal SearchPopupItem(SearchPopupItemKind kind, string text = "", ISearchPopupSection? section = null, SearchPopupRow? row = null, string? headerAction = null)
+    internal SearchPopupItem(SearchPopupItemKind kind, string text = "", ISearchPopupSection? section = null, SearchPopupRow? row = null, bool isPanel = false, string? headerAction = null)
     {
+        IsPanel = isPanel;
         Kind = kind;
         Text = text;
         Section = section;
@@ -73,9 +74,19 @@ public sealed partial class SearchPopupItem : ObservableObject
     public bool IsHeader => Kind == SearchPopupItemKind.Header;
 
     /// <summary>
-    /// Gets a value indicating whether the line is a row.
+    /// Gets a value indicating whether the line is a row of a list.
     /// </summary>
-    public bool IsRow => Kind == SearchPopupItemKind.Row;
+    public bool IsRow => Kind == SearchPopupItemKind.Row && !IsPanel;
+
+    /// <summary>
+    /// Gets a value indicating whether the line is a row of a <see cref="SearchPopupPanel"/>.
+    /// </summary>
+    public bool IsPanel { get; }
+
+    /// <summary>
+    /// Gets the row's caption for a panel row, which shows it as the meaning after the text.
+    /// </summary>
+    public string Meaning => Row?.Caption ?? string.Empty;
 
     /// <summary>
     /// Gets a value indicating whether the line is a separator.

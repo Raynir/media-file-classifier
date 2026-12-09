@@ -91,13 +91,26 @@
         </StackPanel>
       </TextBox.InnerLeftContent>
       <TextBox.InnerRightContent>
-        <Button x:Name="PickImageButton"
-                Classes="Icon"
-                Command="{Binding PickImageCommand}"
-                ToolTip.Tip="{l:Loc Search_PickImage}"
-                AutomationProperties.Name="{l:Loc Search_PickImage}">
-          <PathIcon Classes="Small" Data="{StaticResource Icon.Image}" />
-        </Button>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <!-- The syntax help (E09-S10-T04, D790): opens the help panel in the popup. -->
+          <Button x:Name="SyntaxHelpButton"
+                  Classes="Icon"
+                  Classes.Selected="{Binding IsHelpOpen}"
+                  IsVisible="{Binding HasSyntaxHelp}"
+                  Command="{Binding ToggleSyntaxHelpCommand}"
+                  ToolTip.Tip="{l:Loc SearchSyntax_Button}"
+                  AutomationProperties.Name="{l:Loc SearchSyntax_Button}"
+                  AutomationProperties.HelpText="{l:Loc SearchSyntax_ButtonHelp}">
+            <PathIcon Classes="Small" Data="{StaticResource Icon.Help}" />
+          </Button>
+          <Button x:Name="PickImageButton"
+                  Classes="Icon"
+                  Command="{Binding PickImageCommand}"
+                  ToolTip.Tip="{l:Loc Search_PickImage}"
+                  AutomationProperties.Name="{l:Loc Search_PickImage}">
+            <PathIcon Classes="Small" Data="{StaticResource Icon.Image}" />
+          </Button>
+        </StackPanel>
       </TextBox.InnerRightContent>
       <!-- Enter and Escape are handled in SearchBarView.axaml.cs: the popup (D771) gets them first. -->
     </TextBox>

@@ -82,6 +82,7 @@ public sealed class RescanCommandTests
             .AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress())
             .AddSingleton<Infrastructure.Abstractions.Libraries.ILibrarySession>(new FakeBrowserSession(open))
             .AddLogging()
+            .AddSingleton<Infrastructure.Abstractions.Formats.IMediaFormatRegistry>(new Infrastructure.Media.Formats.MediaFormatRegistry([]))
             .AddUseCases()
             .AddUi()
             .BuildServiceProvider();

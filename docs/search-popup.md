@@ -15,6 +15,13 @@ One popup under the search box (`SearchBarView`) with **sections** owned by diff
 2. Return rows as `SearchPopupRow` (`Text`, `Caption`, `Trailing`, `Icon`, `AutomationName`, `CanRemove`, and your own `Payload`). All rows use the one row template of the design; a section needing something it can't draw (the Help panel, an inline "Clear all") extends the host first, in the Story that needs it.
 3. Register it in your layer's module: `services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>());`.
 
+## A panel in place of the list (E09-S10)
+
+A section can show a **panel** in the popup instead of the list: `ISearchPopupSection.Panel` gives a `SearchPopupPanel` (title, intro, rows, note), and a row's `Activate` returns `SearchPopupAfter.ShowPanel` to open it. `SearchPopupViewModel.TogglePanel()` opens or closes the first section's panel (the search box's `?` button). The syntax help (`SearchSyntaxSection`, the footer row "Search syntax") is the one panel so far. In a panel:
+
+- the rows are the panel's own (`Text` is the example shown, `Caption` what it means, `Payload` the string to insert); ↑↓ move the highlight, Esc or the close button close it, and a caret move keeps it open while typing leaves it;
+- choosing a row (Enter or a click) does **not** call the section: the host raises `TextInserted` with the payload, the search bar puts it at the caret with a space after it, and the box gets the focus back with the caret behind it.
+
 ## What the host does
 
 - **Which sections show:** on each keystroke, when the box takes focus, and when the caret moves while the popup is open, the host asks every section whose `Modes` include the current mode. No rows from any section that `OpensPopup`: no popup (D770).
@@ -26,7 +33,7 @@ One popup under the search box (`SearchBarView`) with **sections** owned by diff
 
 ## Tests
 
-`FakeSearchPopupSection` in `tests/MediaFileClassifier.Ui.Tests/Search/Popup` is a section with fixed rows that records what was activated and removed. Test your section's own rows against `GetRows`/`Activate` directly, and its place in the popup with a `SearchPopupViewModel` built from your section and the fake. The popup is a separate window, so the UI smoke tool's screenshots don't show it.
+`FakeSearchPopupSection` in `tests/MediaFileClassifier.Ui.Tests/Search/Popup` is a section with fixed rows that records what was activated and removed. Test your section's own rows against `GetRows`/`Activate` directly, and its place in the popup with a `SearchPopupViewModel` built from your section and the fake. The popup is a separate window: the UI smoke tool captures it with `popup-shot` (`tools/ui-smoke/search-operators.smoke`).
 
 ## Extras the Recent section added (E09-S08)
 

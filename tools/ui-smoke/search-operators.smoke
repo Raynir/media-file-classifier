@@ -1,0 +1,20 @@
+# Query operators (E09-S10, MFC-159 part B): operators in the search text show as marked chips and in the filter
+# panel, a text that wasn't understood gets a hint in the notice bar, and the "?" button opens the syntax help.
+window 1400x900
+command view.theme-light
+library sample
+
+focus SearchBox
+type beach type:video colour:red
+key Enter
+wait-for visible ActiveFilters
+wait 800ms
+shot 01-operators-chip-and-hint
+
+focus SyntaxHelpButton
+key Space
+wait 500ms
+wait-for popup
+wait 300ms
+popup-shot 02-syntax-help
+key Escape

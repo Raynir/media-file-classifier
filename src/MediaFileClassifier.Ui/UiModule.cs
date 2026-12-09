@@ -317,6 +317,11 @@ public static class UiModule
         // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.History.RecentSearchesSection>());
         services.AddSingleton<SearchPopupViewModel>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
+
+        // The operators in the search text and the filters follow each other (E09-S10-T03).
+        services.AddSingleton<SearchQuerySync>();
+        services.AddSetting(SearchQuerySync.ShowFiltersAsOperators);
 
         // The Search settings page (E09-S08-T03): remembering recent searches and clearing them.
         services.AddSingleton<SearchSettingsSectionViewModel>();
@@ -331,7 +336,8 @@ public static class UiModule
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
             clock: provider.GetRequiredService<TimeProvider>(),
-            suggestions: provider.GetRequiredService<SearchPopupViewModel>()));
+            suggestions: provider.GetRequiredService<SearchPopupViewModel>(),
+            sync: provider.GetRequiredService<SearchQuerySync>()));
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

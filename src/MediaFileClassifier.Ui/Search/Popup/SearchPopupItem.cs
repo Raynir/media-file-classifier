@@ -8,12 +8,13 @@ namespace MediaFileClassifier.Ui.Search.Popup;
 /// </summary>
 public sealed partial class SearchPopupItem : ObservableObject
 {
-    internal SearchPopupItem(SearchPopupItemKind kind, string text = "", ISearchPopupSection? section = null, SearchPopupRow? row = null)
+    internal SearchPopupItem(SearchPopupItemKind kind, string text = "", ISearchPopupSection? section = null, SearchPopupRow? row = null, string? headerAction = null)
     {
         Kind = kind;
         Text = text;
         Section = section;
         Row = row;
+        HeaderAction = headerAction;
     }
 
     /// <summary>
@@ -35,6 +36,36 @@ public sealed partial class SearchPopupItem : ObservableObject
     /// Gets the row, or <see langword="null"/> for a header or separator.
     /// </summary>
     public SearchPopupRow? Row { get; }
+
+    /// <summary>
+    /// Gets the text of the header's action ("Clear all"), or <see langword="null"/> for none.
+    /// </summary>
+    public string? HeaderAction { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the line is a header with an action: it is a stop of the highlight.
+    /// </summary>
+    public bool HasHeaderAction => IsHeader && HeaderAction is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether the row is shown dimmed.
+    /// </summary>
+    public bool IsDimmed => Row?.IsDimmed ?? false;
+
+    /// <summary>
+    /// Gets the tooltip of the row's trailing text, or <see langword="null"/>.
+    /// </summary>
+    public string? TrailingTooltip => Row?.TrailingTooltip;
+
+    /// <summary>
+    /// Gets a value indicating whether the row has a remove button.
+    /// </summary>
+    public bool CanRemove => Row?.CanRemove ?? false;
+
+    /// <summary>
+    /// Gets the tooltip of the remove button, or <see langword="null"/>.
+    /// </summary>
+    public string? RemoveTooltip => Row?.RemoveTooltip;
 
     /// <summary>
     /// Gets a value indicating whether the line is a section header.
@@ -69,7 +100,7 @@ public sealed partial class SearchPopupItem : ObservableObject
     /// <summary>
     /// Gets what a screen reader says for the line.
     /// </summary>
-    public string AutomationName => Row?.AutomationName ?? Text;
+    public string AutomationName => Row?.AutomationName ?? (HasHeaderAction ? HeaderAction! : Text);
 
     /// <summary>
     /// Gets or sets a value indicating whether the keyboard highlight is on the row.

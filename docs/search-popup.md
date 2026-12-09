@@ -27,3 +27,12 @@ One popup under the search box (`SearchBarView`) with **sections** owned by diff
 ## Tests
 
 `FakeSearchPopupSection` in `tests/MediaFileClassifier.Ui.Tests/Search/Popup` is a section with fixed rows that records what was activated and removed. Test your section's own rows against `GetRows`/`Activate` directly, and its place in the popup with a `SearchPopupViewModel` built from your section and the fake. The popup is a separate window, so the UI smoke tool's screenshots don't show it.
+
+## Extras the Recent section added (E09-S08)
+
+All optional, with defaults that leave existing sections unchanged:
+
+- `ISearchPopupSection.HeaderAction` (text, default none) and `RunHeaderAction()`: an action at the right end of the header ("Clear all"). It is a stop of the keyboard highlight before the section's rows (Enter or a click runs it; default result `Refresh`). A section shows a question in place by changing its `Header` and returning its own rows (Recent returns "Clear" and "Cancel" rows).
+- `ISearchPopupSection.Closed()`: called on each section when an open popup closes, to drop a question that was asked.
+- `SearchPopupRow.IsDimmed`, `TrailingTooltip`, `RemoveTooltip`: a dimmed row, a tooltip on the trailing text, and the text of the row's remove button. A row with `CanRemove` shows an × on hover or highlight; a click calls `SearchPopupViewModel.Remove(item)`, as Delete does.
+- `SearchPopupContext.SearchFor(text)` and `SearchWithPicture(image)`: what a section that runs a search calls to put text or a picture chip in the box and search at once (the search bar sets them; the section never references `SearchBarViewModel`).

@@ -114,6 +114,21 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     /// </summary>
     public void Close()
     {
+        if (IsOpen)
+        {
+            foreach (var section in sections)
+            {
+                try
+                {
+                    section.Closed();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    LogSectionFailed(logger, ex, section.GetType().Name);
+                }
+            }
+        }
+
         Items.Clear();
         rows.Clear();
         SetHighlight(-1);
@@ -169,7 +184,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     public void Activate(SearchPopupItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item is not { Section: { } section, Row: { } row })
+        if (item.Section is not { } section || (item.Row is null && !item.HasHeaderAction))
         {
             return;
         }
@@ -178,7 +193,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
         var after = SearchPopupAfter.Close;
         try
         {
-            after = section.Activate(row, context);
+            after = item.Row is { } row ? section.Activate(row, context) : section.RunHeaderAction();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -202,14 +217,19 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
 
     private SearchPopupContext CurrentContext() => ContextSource?.Invoke() ?? new SearchPopupContext(string.Empty, 0);
 
-    private void Remove(SearchPopupItem item)
+    /// <summary>
+    /// Removes a row that has a remove button, as Delete on the highlighted row and a click on its button do.
+    /// </summary>
+    /// <param name="item">A row of <see cref="Items"/>.</param>
+    public void Remove(SearchPopupItem item)
     {
-        if (item is not { Section: { } section, Row: { } row })
+        ArgumentNullException.ThrowIfNull(item);
+        if (item is not { Section: { } section, Row: { CanRemove: true } row })
         {
             return;
         }
 
-        var at = highlight;
+        var at = Math.Max(rows.IndexOf(item), 0);
         try
         {
             section.Remove(row);
@@ -291,7 +311,14 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
 
             if (section.Header.Length > 0)
             {
-                lines.Add(new SearchPopupItem(SearchPopupItemKind.Header, section.Header, section));
+                var header = new SearchPopupItem(SearchPopupItemKind.Header, section.Header, section, headerAction: section.HeaderAction);
+                lines.Add(header);
+
+                // A header with an action is the first stop of its section for the keyboard (D771).
+                if (header.HasHeaderAction)
+                {
+                    newRows.Add(header);
+                }
             }
 
             foreach (var row in sectionRows)
@@ -319,7 +346,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
 
         rows.Clear();
         rows.AddRange(newRows);
-        var same = previous is null ? -1 : rows.FindIndex(row => row.Section == previous.Section && row.Row == previous.Row);
+        var same = previous is null ? -1 : rows.FindIndex(row => row.Section == previous.Section && row.Row == previous.Row && row.Kind == previous.Kind);
         SetHighlight(keepHighlightAt >= 0 ? Math.Min(keepHighlightAt, rows.Count - 1) : same);
         IsOpen = true;
     }

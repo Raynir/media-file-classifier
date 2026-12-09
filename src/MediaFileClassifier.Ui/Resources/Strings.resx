@@ -5038,4 +5038,85 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>Couldn't delete the collection. {0}</value>
     <comment>{0} is the reason.</comment>
   </data>
+  <data name="SettingsCategory_Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchHistory_Header" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="SearchHistory_ClearAll" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="SearchHistory_ClearAllAutomation" xml:space="preserve">
+    <value>Clear all recent searches</value>
+  </data>
+  <data name="SearchHistory_ClearPrompt" xml:space="preserve">
+    <value>Clear all recent searches?</value>
+  </data>
+  <data name="SearchHistory_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SearchHistory_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SearchHistory_Remove" xml:space="preserve">
+    <value>Remove from recent searches</value>
+  </data>
+  <data name="SearchHistory_Similar" xml:space="preserve">
+    <value>Similar to {0}</value>
+  </data>
+  <data name="SearchHistory_SimilarMany" xml:space="preserve">
+    <value>Similar to {0} items</value>
+  </data>
+  <data name="SearchHistory_Unavailable" xml:space="preserve">
+    <value>No longer available</value>
+  </data>
+  <data name="SearchHistory_JustNow" xml:space="preserve">
+    <value>Just now</value>
+  </data>
+  <data name="SearchHistory_MinutesAgo" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="SearchHistory_HoursAgo" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="SearchHistory_Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="SearchHistory_RowName" xml:space="preserve">
+    <value>Recent search {0}. Press Delete to remove.</value>
+  </data>
+  <data name="SearchHistory_FilterMore" xml:space="preserve">
+    <value>+{0}</value>
+  </data>
+  <data name="Settings_Search_Heading" xml:space="preserve">
+    <value>Recent searches</value>
+  </data>
+  <data name="Settings_Search_History" xml:space="preserve">
+    <value>Remember recent searches</value>
+  </data>
+  <data name="Settings_Search_HistoryHelp" xml:space="preserve">
+    <value>Keeps the last 50 searches in this library.</value>
+  </data>
+  <data name="Settings_Search_ClearHistory" xml:space="preserve">
+    <value>Clear history…</value>
+  </data>
+  <data name="Settings_Search_HistoryOff" xml:space="preserve">
+    <value>Recent searches are off.</value>
+  </data>
+  <data name="Settings_Search_DisablePrompt" xml:space="preserve">
+    <value>Also delete the existing recent searches?</value>
+  </data>
+  <data name="Settings_Search_DeleteThem" xml:space="preserve">
+    <value>Delete them</value>
+  </data>
+  <data name="Settings_Search_KeepThem" xml:space="preserve">
+    <value>Keep them</value>
+  </data>
+  <data name="Settings_Search_Cleared" xml:space="preserve">
+    <value>Recent searches cleared.</value>
+  </data>
+  <data name="Settings_Search_NoLibrary" xml:space="preserve">
+    <value>Open a library to clear its recent searches.</value>
+  </data>
 </root>

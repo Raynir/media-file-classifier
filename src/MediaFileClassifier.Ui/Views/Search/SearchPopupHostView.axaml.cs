@@ -48,6 +48,15 @@ public partial class SearchPopupHostView : UserControl
         }
     }
 
+    private void OnRemoveClicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (viewModel is not null && (sender as Control)?.DataContext is SearchPopupItem item)
+        {
+            viewModel.Remove(item);
+        }
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SearchPopupViewModel.Highlighted) && viewModel?.Highlighted is { } item)

@@ -283,6 +283,37 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         UpdateChips(state);
     }
 
+    /// <summary>
+    /// Describes a filter state in the words of its chips ("Type: Video"), one text per chip, for the recent searches
+    /// (E09-S08). A filter that isn't offered here (no longer registered) is left out.
+    /// </summary>
+    /// <param name="state">The filters.</param>
+    /// <returns>The texts, in filter order.</returns>
+    public IReadOnlyList<string> Describe(FilterState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var texts = new List<string>();
+        foreach (var editor in Editors)
+        {
+            if (state.Get(editor.Id) is not { } value)
+            {
+                continue;
+            }
+
+            if (editor is MultiSelectFilterViewModel { ValuesAreEntities: true } entities)
+            {
+                texts.AddRange(entities.DescribeEach(value).Select(each => localizer.Format("Filter_Chip", editor.Title, each.Text)));
+            }
+            else
+            {
+                var text = editor.Describe(value);
+                texts.Add(text.Length == 0 ? editor.Title : localizer.Format("Filter_Chip", editor.Title, text));
+            }
+        }
+
+        return texts;
+    }
+
     private void UpdateChips(FilterState state)
     {
         var chips = new List<FilterChipViewModel>();

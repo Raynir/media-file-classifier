@@ -118,6 +118,7 @@ public static class UiModule
             .Register<ThumbnailSizeViewModel, ThumbnailSizeView>()
             .Register<SearchBarViewModel, SearchBarView>()
             .Register<SearchPopupViewModel, SearchPopupHostView>()
+            .Register<SearchSettingsSectionViewModel, SearchSettingsSectionView>()
             .Register<ModelManagementViewModel, ModelManagementView>()
             .Register<HardwareSettingsViewModel, HardwareSettingsView>()
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
@@ -314,7 +315,13 @@ public static class UiModule
         services.TryAddSingleton<IReferenceImagePicker, AvaloniaReferenceImagePicker>();
         // The popup under the box (MFC-1140). Stories add sections with
         // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.History.RecentSearchesSection>());
         services.AddSingleton<SearchPopupViewModel>();
+
+        // The Search settings page (E09-S08-T03): remembering recent searches and clearing them.
+        services.AddSingleton<SearchSettingsSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Search, "Settings_Search_Heading", provider.GetRequiredService<SearchSettingsSectionViewModel>) { Order = 100 });
         services.AddSingleton(provider => new SearchBarViewModel(
             provider.GetRequiredService<SearchResultSource>(),
             provider.GetRequiredService<ISender>(),

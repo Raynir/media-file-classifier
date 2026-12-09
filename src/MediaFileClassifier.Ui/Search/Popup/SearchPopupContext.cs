@@ -11,4 +11,15 @@ public sealed record SearchPopupContext(string Text, int Caret)
     /// Gets the mode the popup is in for this text.
     /// </summary>
     public SearchPopupMode Mode => Text.Length == 0 ? SearchPopupMode.Empty : SearchPopupMode.Typing;
+
+    /// <summary>
+    /// Gets what a section that runs a search calls to put text in the box and search it at once (E09-S08), or
+    /// <see langword="null"/> where there is no box.
+    /// </summary>
+    public Action<string>? SearchFor { get; init; }
+
+    /// <summary>
+    /// Gets what a section calls to show a picture as the box's chip and search with it, or <see langword="null"/>.
+    /// </summary>
+    public Action<UseCases.Search.LoadReferenceImage.ReferenceImage>? SearchWithPicture { get; init; }
 }

@@ -20,7 +20,9 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
 {
     private const string LmStudio = "lm-studio";
 
-    private static readonly RetryPolicy FastPolicy = new(5, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(100)) { NextRandom = () => 1 };
+    // The full jitter always picks zero: every retry is due at once, so the retries before the circuit opens wait for
+    // nothing (MFC-1129). RetryTests cover the back-off itself.
+    private static readonly RetryPolicy ImmediatePolicy = new(5, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(100)) { NextRandom = () => 0 };
     private static readonly TimeSpan FastProbe = TimeSpan.FromMilliseconds(100);
 
     private readonly SwitchableProvider provider = new(LmStudio);
@@ -239,7 +241,7 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
 
         var items = await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token);
         Assert.All(items, item => Assert.Equal(WorkItemState.Completed, item.State));
-        Assert.All(items, item => Assert.True(item.RetryCount < FastPolicy.MaxAttempts - 1));
+        Assert.All(items, item => Assert.True(item.RetryCount < ImmediatePolicy.MaxAttempts - 1));
         Assert.Empty(stage.Failures);
     }
 
@@ -313,7 +315,7 @@ public sealed class CircuitBreakerTests : IAsyncLifetime
     {
         var limits = new Dictionary<ResourcePool, int> { [ResourcePool.Io] = 2, [ResourcePool.Cpu] = 2, [ResourcePool.Ai] = 1 };
         var classifier = new ErrorClassifier([new AiExceptionClassifier()]);
-        scheduler = new JobScheduler(bed.Library, [stage], limits, new JobProgressTracker(TimeProvider.System), TimeProvider.System, NullLogger.Instance, null, classifier, FastPolicy, withBreaker ?? breaker);
+        scheduler = new JobScheduler(bed.Library, [stage], limits, new JobProgressTracker(TimeProvider.System), TimeProvider.System, NullLogger.Instance, null, classifier, ImmediatePolicy, withBreaker ?? breaker);
         scheduler.Start(startPaused: false);
     }
 

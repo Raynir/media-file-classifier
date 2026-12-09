@@ -51,9 +51,12 @@ public sealed class FolderWatchingFlowTests
             copied = DateTimeOffset.UtcNow;
         }
 
-        // A file created after the copy: the watcher reports events in order, so a late event of the copy is recorded
-        // before the marker's, is due no later, and is reported with it or before it. The buffer runs on the real clock
-        // here, because the copy and the file system's events do (MFC-1130).
+        await TestWait.UntilAsync(() => !reported.IsEmpty, () => "the copied file to be reported");
+
+        // A file created after the report: the watcher reports events in order, so a late event of the copy is recorded
+        // before the marker's, is due no later, and is reported with it or before it (a locked clip only waits longer,
+        // and then the marker's report proves nothing; so the clip's first report is waited for above). The buffer runs
+        // on the real clock here, because the copy and the file system's events do (MFC-1130).
         await File.WriteAllTextAsync(folder.Combine("marker.txt"), "after the copy", token);
         await TestWait.UntilAsync(
             () => reported.Any(entry => entry.Change.RelativePath == "marker.txt"),

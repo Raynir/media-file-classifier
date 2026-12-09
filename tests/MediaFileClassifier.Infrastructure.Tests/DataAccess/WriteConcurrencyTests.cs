@@ -131,21 +131,31 @@ public sealed class WriteConcurrencyTests
         using var folder = new TemporaryFolder();
         var database = new FileInfo(Path.Combine(folder.Path, "library.db"));
         var clock = new ManualClock();
-        await using var writer = await LibraryWriter.StartAsync(new LibraryConnectionFactory(database.FullName), clock, Token);
+        var connections = new LibraryConnectionFactory(database.FullName);
+        var writer = await LibraryWriter.StartAsync(connections, clock, Token);
+        try
+        {
+            // The first request checkpoints at once, then the checkpointer waits out the interval on the clock.
+            await AddPagesAsync();
+            await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => "the checkpointer to wait for the interval");
+            var afterFirst = Length();
+            Assert.True(afterFirst > 0, "The first checkpoint wrote nothing to the database file.");
 
-        // The first request checkpoints at once, then the checkpointer waits out the interval on the clock.
-        await AddPagesAsync();
-        await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => "the checkpointer to wait for the interval");
-        var afterFirst = Length();
-        Assert.True(afterFirst > 0, "The first checkpoint wrote nothing to the database file.");
+            // Requests within the interval wait for it.
+            await AddPagesAsync();
+            clock.Advance(WalCheckpointer.Interval - TimeSpan.FromMilliseconds(1));
+            Assert.Equal(1, clock.ActiveTimerCount);
+            Assert.Equal(afterFirst, Length());
 
-        // Requests within the interval wait for it.
-        await AddPagesAsync();
-        clock.Advance(WalCheckpointer.Interval - TimeSpan.FromMilliseconds(1));
-        Assert.Equal(afterFirst, Length());
-
-        clock.Advance(TimeSpan.FromMilliseconds(1));
-        await TestWait.UntilAsync(() => Length() > afterFirst, () => $"the next checkpoint to grow the database file; it's still {Length()} bytes");
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+            await TestWait.UntilAsync(() => Length() > afterFirst, () => $"the next checkpoint to grow the database file; it's still {Length()} bytes");
+        }
+        finally
+        {
+            // Closes the pooled connections too, so the folder can be deleted.
+            await writer.DisposeAsync();
+            connections.Close();
+        }
 
         long Length()
         {

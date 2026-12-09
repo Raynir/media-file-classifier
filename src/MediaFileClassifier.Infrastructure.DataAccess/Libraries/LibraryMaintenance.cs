@@ -87,7 +87,7 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
                     await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                     try
                     {
-                        await TruncateWalAsync(connection, TruncateAttempts, (_, delayToken) => Task.Delay(TruncateRetryDelay, this.pacing, delayToken), token).ConfigureAwait(false);
+                        await TruncateWalAsync(connection, TruncateAttempts, (_, delayToken) => Task.Delay(TruncateRetryDelay, pacing, delayToken), token).ConfigureAwait(false);
                     }
                     finally
                     {

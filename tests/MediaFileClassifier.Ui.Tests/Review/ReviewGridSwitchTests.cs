@@ -79,7 +79,10 @@ public sealed class ReviewGridSwitchTests : IAsyncDisposable
 
         await Review.LeaveAsync();
 
-        await TestWait.UntilAsync(() => Grid.FocusedTile?.Id == items[3].Id, () => "Grid.FocusedTile?.Id == items[3].Id");
+        // The grid shows the page and then focuses the tile: wait until it has settled, not only for the focus.
+        await TestWait.UntilAsync(
+            () => Grid is { IsLoading: false, PageIndex: 1, FocusedTile.IsFocused: true } && Grid.FocusedTile.Id == items[3].Id && Grid.Tiles.Select(tile => tile.Id).SequenceEqual([items[2].Id, items[3].Id]),
+            () => $"page 1 loaded with item 3 focused; page {Grid.PageIndex}, loading {Grid.IsLoading}, focused {Grid.FocusedTile?.Id}");
         Assert.Equal(1, Grid.PageIndex);
         Assert.Equal(2, Grid.PageSize);
         Assert.Equal([items[2].Id, items[3].Id], Grid.Tiles.Select(tile => tile.Id));

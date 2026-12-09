@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
@@ -452,14 +453,22 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         var change = await ChangedAsync("photo.jpg");
         await bed.Library.Folders.DeleteAsync(bed.Folder.Id, Token);
 
-        await bed.Get<ChangeProcessor>().SubmitAsync(bed.Folder.Id, [change], Token);
+        using var otherRoot = new TemporaryFolder();
+        var other = IndexedFolder.Create(bed.Library.Library.Id, otherRoot.Path, otherRoot.Path, clock.GetUtcNow());
+        await bed.Library.Folders.AddAsync(other, Token);
+        var processor = bed.Get<ChangeProcessor>();
+
+        await processor.SubmitAsync(bed.Folder.Id, [change], Token);
         clock.Advance(ChangeProcessor.GatherQuiet);
 
-        // MFC-1130: the release drops the changes and leaves no trace to wait for; this waits for it to have run.
-        await Task.Delay(300, Token);
+        // The dropped release leaves no trace to wait for, so this waits for a later one (MFC-1130): releases queue
+        // their jobs one at a time, so the other folder's job is queued only after the removed folder's release ended.
+        await processor.SubmitAsync(other.Id, [new FolderChange(FolderChangeKind.Changed, "later.jpg")], Token);
+        clock.Advance(ChangeProcessor.GatherQuiet);
+        await TestWait.UntilAsync(_ => ChangeJobsAsync(), all => all.Count > 0, all => $"the other folder's change job; {all.Count} jobs");
         await bed.WaitUntilIdleAsync();
 
-        Assert.Empty(await ChangeJobsAsync());
+        Assert.Equal(other.Id, Assert.Single(await ChangeJobsAsync()).FolderId);
         Assert.Empty(await bed.ItemsAsync());
     }
 

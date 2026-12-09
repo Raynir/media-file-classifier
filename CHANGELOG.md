@@ -4,6 +4,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.4.1 — 2026-12-09
+
 ### Changed
 
 - Flaky `SingleReviewViewModelTests` fixed (MFC-1138, developer-facing, no change to the app): the review view model keeps its walk state on the UI thread in the app, but the tests ran its steps on thread-pool threads, where a late read-ahead could overwrite the queue and shift the walk by one item. The tests now run on the UI thread (`TestApp.RunAsync`, D761).

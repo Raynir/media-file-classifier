@@ -41,7 +41,7 @@ public sealed class SearchSettingsSectionViewModelTests : IDisposable
         section.RememberRecent = false;
 
         Assert.True(section.IsAskingDisable);
-        Assert.True(section.RememberRecent);
+        Assert.False(section.RememberRecent);
         Assert.True(Remembered);
         Assert.False(section.IsOff);
     }

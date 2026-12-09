@@ -47,8 +47,8 @@ public sealed partial class SearchSettingsSectionViewModel : ViewModelBase, IDis
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether searches are remembered. Turning it off doesn't take effect until the
-    /// user answers <see cref="IsAskingDisable"/>.
+    /// Gets or sets a value indicating whether searches are remembered. Turning it off is stored only when the user
+    /// answers <see cref="IsAskingDisable"/> with "Delete them" or "Keep them"; "Cancel" turns it back on.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOff))]
@@ -133,7 +133,7 @@ public sealed partial class SearchSettingsSectionViewModel : ViewModelBase, IDis
     private void CancelDisable()
     {
         IsAskingDisable = false;
-        OnPropertyChanged(nameof(IsOff));
+        Show(true);
     }
 
     partial void OnRememberRecentChanged(bool value)
@@ -151,8 +151,8 @@ public sealed partial class SearchSettingsSectionViewModel : ViewModelBase, IDis
             return;
         }
 
-        // Stays on until the user says what to do with the history already kept.
-        Show(true);
+        // The box shows what the user did, but nothing is stored (recording goes on) until they say what to do with
+        // the history already kept.
         IsAskingClear = false;
         IsAskingDisable = true;
         OnPropertyChanged(nameof(IsOff));

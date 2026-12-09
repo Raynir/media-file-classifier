@@ -38,12 +38,37 @@ public sealed record SearchSummary(
     int SkippedCount = 0);
 
 /// <summary>
-/// The item a "find similar" search (E09-S03) started from.
+/// The item, or the several items (E09-S11), a "find similar" search (E09-S03) started from.
 /// </summary>
-/// <param name="ItemId">The item.</param>
+/// <param name="ItemId">The item, or the first of the items.</param>
 /// <param name="Name">Its file name, for the chip ("Similar to: IMG_1234").</param>
 /// <param name="FileModifiedAt">Its file modification time, to load the chip's thumbnail.</param>
-public sealed record SimilarSource(Id<MediaItem> ItemId, string Name, DateTimeOffset FileModifiedAt = default);
+public sealed record SimilarSource(Id<MediaItem> ItemId, string Name, DateTimeOffset FileModifiedAt = default)
+{
+    private readonly IReadOnlyList<Id<MediaItem>>? items;
+
+    /// <summary>
+    /// Gets all the items the search started from, <see cref="ItemId"/> first. The chip shows their number when
+    /// there are several.
+    /// </summary>
+    public IReadOnlyList<Id<MediaItem>> ItemIds
+    {
+        get => items ?? [ItemId];
+        init => items = value;
+    }
+
+    /// <summary>
+    /// Gets whether the search started from one item, which is shown first in the results; several aren't.
+    /// </summary>
+    public bool IsSingle => ItemIds.Count == 1;
+
+    /// <inheritdoc />
+    public bool Equals(SimilarSource? other) =>
+        other is not null && ItemId == other.ItemId && Name == other.Name && FileModifiedAt == other.FileModifiedAt && ItemIds.SequenceEqual(other.ItemIds);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(ItemId, Name, FileModifiedAt, ItemIds.Count);
+}
 
 /// <summary>
 /// The result source of the media browser from M2 (E09-S01-T05): the unified text search while the search text has
@@ -388,7 +413,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
             async token =>
             {
                 // The source of a "find similar" search is result 0, before the hits.
-                var source = offset == 0 ? search.Similar : null;
+                var source = offset == 0 ? search.PinnedSource : null;
                 var take = Math.Min(limit, SearchQuery.MaxLimit) - (source is null ? 0 : 1);
                 var hits = take == 0
                     ? []
@@ -461,7 +486,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
         // Every result is in the browse scope, whose newest item is first in the item list; the pinned source of a
         // "find similar" search may come from outside it.
-        if (search.Similar is { } similar && (newest is not { } scopeNewest || !ItemSelection.IsUpTo(similar.ItemId, scopeNewest)))
+        if (search.PinnedSource is { } similar && (newest is not { } scopeNewest || !ItemSelection.IsUpTo(similar.ItemId, scopeNewest)))
         {
             newest = similar.ItemId;
         }
@@ -517,7 +542,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
                 async token =>
                 {
                     var ids = new List<Id<MediaItem>>();
-                    if (search.Similar is { } similar)
+                    if (search.PinnedSource is { } similar)
                     {
                         ids.Add(similar.ItemId);
                     }
@@ -700,7 +725,10 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         public bool IsSearch => HasSummary || Sort != RepositoryOrder;
 
         // How many results come before the hits: the source of a "find similar" search.
-        public int Pinned => Similar is null ? 0 : 1;
+        public int Pinned => PinnedSource is null ? 0 : 1;
+
+        // The source is shown first only when it is one item; several are left out of the results (E09-S11).
+        public SimilarSource? PinnedSource => Similar is { IsSingle: true } ? Similar : null;
 
         public CancellationTokenSource Cancellation { get; } = new();
 
@@ -709,7 +737,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         public ConcurrentDictionary<Id<MediaItem>, ResultMatch> Matches { get; } = new();
 
         public IRequest<MediaSearchResults> Query(int offset, int limit, bool includeFields) => Similar is { } similar
-            ? new FindSimilarQuery(similar.ItemId) { Filter = Filter, Filters = Filters, Sort = Sort.Mode, ReverseSort = Sort.ReverseSort, Offset = offset, Limit = limit }
+            ? new FindSimilarQuery(similar.ItemIds) { Filter = Filter, Filters = Filters, Sort = Sort.Mode, ReverseSort = Sort.ReverseSort, Offset = offset, Limit = limit }
             : new SearchMediaQuery
             {
                 Text = Text,

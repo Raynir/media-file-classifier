@@ -1,0 +1,15 @@
+# "Find similar" to several selected items (E09-S11, MFC-550). Steps are described in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/find-similar-several.smoke --out artifacts/ui-smoke
+# The sample library isn't analyzed (no AI model), so the command and the chip are checked, not the ranking.
+window 1400x900
+command view.theme-light
+library sample
+
+# The Select all command selects every item, and the same command works for them: the chip counts the items.
+select jpeg-exif.jpg
+command edit.select-all
+shot 01-selected
+command item.find-similar
+wait-for visible SimilarChip
+wait 1s
+shot 02-several-items

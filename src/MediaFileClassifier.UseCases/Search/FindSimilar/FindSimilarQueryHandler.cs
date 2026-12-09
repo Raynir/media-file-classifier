@@ -11,10 +11,12 @@ namespace MediaFileClassifier.UseCases.Search.FindSimilar;
 
 /// <summary>
 /// Runs <see cref="FindSimilarQuery"/>: a vector search from the item's own embedding
-/// (<see cref="SearchVector.FromItem"/>), so nothing is encoded. An item without an embedding comes back as
+/// (<see cref="SearchVector.FromItems"/>), so nothing is encoded. An item without an embedding comes back as
 /// <see cref="SemanticSearchStatus.NotAnalyzed"/>, for "Analyze now" (D036). Once the library has an active search
 /// model, only its vectors are compared, and an item with only older vectors comes back as
-/// <see cref="SemanticSearchStatus.Outdated"/> (D051, E06-S07-T05).
+/// <see cref="SemanticSearchStatus.Outdated"/> (D051, E06-S07-T05). With several items (E09-S11) the query is the
+/// normalised mean of the vectors of those that have one; the others are ignored, and the status is NotAnalyzed or
+/// Outdated only when none of them has a usable vector.
 /// </summary>
 /// <param name="index">The search index.</param>
 /// <param name="session">The open library, to read the item's embeddings.</param>
@@ -31,26 +33,55 @@ public sealed class FindSimilarQueryHandler(ISearchIndex index, ILibrarySession 
             return Empty(SemanticSearchStatus.Unavailable);
         }
 
-        var embeddings = await library.Embeddings.GetAsync(request.ItemId, cancellationToken).ConfigureAwait(false);
-        if (PickModel(embeddings) is not { } modelId)
+        if (request.ItemIds.Count == 0)
         {
             return Empty(SemanticSearchStatus.NotAnalyzed);
         }
 
-        if (library.Library.Settings.ActiveSearchModelId is { } active && active != modelId)
+        // Each item's image vectors; an item with none is left out of the query (E09-S11).
+        var imageModels = new List<Id<ModelRegistration>>();
+        var activeModelItems = 0;
+        var active = library.Library.Settings.ActiveSearchModelId;
+        foreach (var itemId in request.ItemIds.Distinct())
         {
-            if (!embeddings.Any(embedding => embedding.Kind == EmbeddingKind.Image && embedding.ModelId == active))
+            var embeddings = await library.Embeddings.GetAsync(itemId, cancellationToken).ConfigureAwait(false);
+            if (PickModel(embeddings) is { } itemModel)
+            {
+                imageModels.Add(itemModel);
+            }
+
+            if (active is { } activeId && embeddings.Any(embedding => embedding.Kind == EmbeddingKind.Image && embedding.ModelId == activeId))
+            {
+                activeModelItems++;
+            }
+        }
+
+        if (imageModels.Count == 0)
+        {
+            return Empty(SemanticSearchStatus.NotAnalyzed);
+        }
+
+        // During a model migration (E06-S07-T05) the active search model's vectors win; otherwise the model most
+        // of the items were analyzed with, the first one's on a tie.
+        Id<ModelRegistration> modelId;
+        if (active is { } activeModel)
+        {
+            if (activeModelItems == 0)
             {
                 return Empty(SemanticSearchStatus.Outdated);
             }
 
-            modelId = active;
+            modelId = activeModel;
+        }
+        else
+        {
+            modelId = imageModels.GroupBy(model => model).OrderByDescending(group => group.Count()).First().Key;
         }
 
         var results = await index.SearchAsync(
             new SearchQuery
             {
-                Vector = SearchVector.FromItem(modelId, request.ItemId),
+                Vector = SearchVector.FromItems(modelId, request.ItemIds),
                 Filter = request.Filters.ApplyTo(request.Filter, filters),
                 Sort = request.Sort,
                 ReverseSort = request.ReverseSort,

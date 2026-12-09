@@ -167,10 +167,10 @@ internal sealed class ModelVectors(int dimension)
     /// <param name="query">The query, L2-normalised, with <see cref="Dimension"/> values.</param>
     /// <param name="k">Number of items to return.</param>
     /// <param name="mask">Which document IDs may be returned, indexed by document ID; <c>null</c> for all.</param>
-    /// <param name="excludeDocumentId">A document to leave out, e.g. the item a similarity search starts from; 0 for none.</param>
+    /// <param name="excludeDocumentIds">Documents to leave out, e.g. the items a similarity search starts from; <c>null</c> for none.</param>
     /// <param name="parallelism">Most threads to score on.</param>
     /// <returns>The items, most similar first; ties by document ID.</returns>
-    public IReadOnlyList<VectorHit> Search(ReadOnlySpan<float> query, int k, bool[]? mask, int excludeDocumentId, int parallelism)
+    public IReadOnlyList<VectorHit> Search(ReadOnlySpan<float> query, int k, bool[]? mask, IReadOnlySet<int>? excludeDocumentIds, int parallelism)
     {
         if (query.Length != Dimension)
         {
@@ -184,11 +184,11 @@ internal sealed class ModelVectors(int dimension)
         var parts = new TopK[ranges.Count];
         if (ranges.Count == 1)
         {
-            parts[0] = ScoreRange(ranges[0].Start, ranges[0].End, queryArray, k, mask, excludeDocumentId);
+            parts[0] = ScoreRange(ranges[0].Start, ranges[0].End, queryArray, k, mask, excludeDocumentIds);
         }
         else
         {
-            Parallel.For(0, ranges.Count, i => parts[i] = ScoreRange(ranges[i].Start, ranges[i].End, queryArray, k, mask, excludeDocumentId));
+            Parallel.For(0, ranges.Count, i => parts[i] = ScoreRange(ranges[i].Start, ranges[i].End, queryArray, k, mask, excludeDocumentIds));
         }
 
         var result = new TopK(k);
@@ -350,7 +350,7 @@ internal sealed class ModelVectors(int dimension)
         return ranges;
     }
 
-    private TopK ScoreRange(int start, int end, float[] query, int k, bool[]? mask, int excludeDocumentId)
+    private TopK ScoreRange(int start, int end, float[] query, int k, bool[]? mask, IReadOnlySet<int>? excludeDocumentIds)
     {
         var topK = new TopK(k);
         var scratch = new float[Dimension];
@@ -360,7 +360,7 @@ internal sealed class ModelVectors(int dimension)
             var ordinal = vectorOrdinals[v];
             var runEnd = v + vectorCounts[ordinal];
             var document = documentIds[ordinal];
-            if (!removed[ordinal] && document != excludeDocumentId && (mask is null || (document < mask.Length && mask[document])))
+            if (!removed[ordinal] && (excludeDocumentIds is null || !excludeDocumentIds.Contains(document)) && (mask is null || (document < mask.Length && mask[document])))
             {
                 var best = float.NegativeInfinity;
                 for (var i = v; i < runEnd; i++)

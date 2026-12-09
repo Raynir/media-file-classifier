@@ -10,11 +10,11 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Search;
 /// </summary>
 public sealed record SearchVector
 {
-    private SearchVector(Id<ModelRegistration> modelId, ReadOnlyMemory<float> vector, Id<MediaItem>? itemId)
+    private SearchVector(Id<ModelRegistration> modelId, ReadOnlyMemory<float> vector, IReadOnlyList<Id<MediaItem>> itemIds)
     {
         ModelId = modelId;
         Vector = vector;
-        ItemId = itemId;
+        ItemIds = itemIds;
     }
 
     /// <summary>
@@ -23,14 +23,14 @@ public sealed record SearchVector
     public Id<ModelRegistration> ModelId { get; }
 
     /// <summary>
-    /// Gets the query vector; empty for <see cref="FromItem"/>.
+    /// Gets the query vector; empty for <see cref="FromItem"/> and <see cref="FromItems"/>.
     /// </summary>
     public ReadOnlyMemory<float> Vector { get; }
 
     /// <summary>
-    /// Gets the item to find similar items to, or <c>null</c>.
+    /// Gets the items to find similar items to; empty for a query from a vector.
     /// </summary>
-    public Id<MediaItem>? ItemId { get; }
+    public IReadOnlyList<Id<MediaItem>> ItemIds { get; }
 
     /// <summary>
     /// Creates a query from a vector, such as an encoded text query or reference image. It's L2-normalised here, so
@@ -70,7 +70,7 @@ public sealed record SearchVector
             normalised[i] = vector[i] / norm;
         }
 
-        return new SearchVector(modelId, normalised, null);
+        return new SearchVector(modelId, normalised, []);
     }
 
     /// <summary>
@@ -81,5 +81,22 @@ public sealed record SearchVector
     /// <param name="modelId">The model.</param>
     /// <param name="itemId">The item.</param>
     /// <returns>The query vector.</returns>
-    public static SearchVector FromItem(Id<ModelRegistration> modelId, Id<MediaItem> itemId) => new(modelId, ReadOnlyMemory<float>.Empty, itemId);
+    public static SearchVector FromItem(Id<ModelRegistration> modelId, Id<MediaItem> itemId) => new(modelId, ReadOnlyMemory<float>.Empty, [itemId]);
+
+    /// <summary>
+    /// Creates a "find similar" query from several indexed items (E09-S11): the L2-normalised mean of their first
+    /// vectors of a model. The items themselves are left out of the results. Items without a vector of the model
+    /// don't count towards the mean; if none has one, the query finds nothing by vector.
+    /// </summary>
+    /// <param name="modelId">The model.</param>
+    /// <param name="itemIds">The items. At least one.</param>
+    /// <returns>The query vector.</returns>
+    /// <exception cref="ArgumentException">There are no items.</exception>
+    public static SearchVector FromItems(Id<ModelRegistration> modelId, IEnumerable<Id<MediaItem>> itemIds)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+
+        var distinct = itemIds.Distinct().ToList();
+        return distinct.Count == 0 ? throw new ArgumentException("There are no items.", nameof(itemIds)) : new SearchVector(modelId, ReadOnlyMemory<float>.Empty, distinct);
+    }
 }

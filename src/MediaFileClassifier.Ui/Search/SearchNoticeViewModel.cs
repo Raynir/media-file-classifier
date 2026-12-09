@@ -83,7 +83,7 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
             SemanticSearchStatus.ModelMissing => localizer.Get("Search_Hint_ModelMissing"),
             SemanticSearchStatus.IndexNotReady => localizer.Get("Search_Hint_IndexNotReady"),
             SemanticSearchStatus.Failed => localizer.Get("Search_Hint_Failed"),
-            SemanticSearchStatus.NotAnalyzed => localizer.Get("Search_Hint_NotAnalyzed"),
+            SemanticSearchStatus.NotAnalyzed => localizer.Get(summary.SimilarTo is { IsSingle: false } ? "Search_Hint_NotAnalyzedSeveral" : "Search_Hint_NotAnalyzed"),
             SemanticSearchStatus.Outdated => localizer.Get("Search_Hint_Outdated"),
             _ => null,
         };

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
@@ -196,40 +195,42 @@ public sealed class JobSystemTests : IAsyncLifetime
     [Fact]
     public async Task StopAsync_DuringHeavyProcessing_StopsWithinSeconds_AndResumesWithoutLosingWork()
     {
-        // Every third item is slow, like an AI call; the others are quick. Each commits one write at the end.
+        // Every third item is slow, like an AI call, and runs until it's cancelled; the others are quick. Each commits
+        // one write at the end.
         var media = Enumerable.Range(0, 120).Select(bed.NewItem).ToList();
         await bed.Library.Items.AddRangeAsync(media, Token);
+        static bool IsSlow(WorkItem workItem) => int.Parse(workItem.Payload!, CultureInfo.InvariantCulture) % 3 == 0;
         async Task Work(WorkItemContext context, CancellationToken token)
         {
-            await Task.Delay(int.Parse(context.WorkItem.Payload!, CultureInfo.InvariantCulture) % 3 == 0 ? 60_000 : 20, token);
+            await Task.Delay(IsSlow(context.WorkItem) ? Timeout.InfiniteTimeSpan : TimeSpan.FromMilliseconds(20), token);
             var item = (await context.Library.Items.GetAsync(context.WorkItem.ItemId!.Value, token))!;
             item.SetFavorite(true, DateTimeOffset.UtcNow);
             await context.Library.Items.UpdateAsync(item, token);
         }
 
+        // The grace period runs on a fake clock (MFC-1129), so the test moves through it instead of waiting 2 s.
+        var clock = new ManualClock(LibraryTestBed.Start);
         var handler = new TestStageHandler("work", ResourcePool.Cpu, Work);
-        system = CreateSystem(handler);
+        system = CreateSystem(processing, clock, handler);
         var scheduler = await system.StartAsync(bed.Library, Token);
         var jobId = await scheduler.EnqueueJobAsync(
             JobSchedulerTests.Job(JobPriority.Import, media.Select((item, index) => new WorkItemRequest("work", item.Id, $"{index}"))),
             Token);
 
-        // Stop while it is busy: the first item is a slow one, so two started means slow work is running.
-        await TestWait.UntilAsync(() => handler.Started.Count >= 2, () => $"2 started items, saw {handler.Started.Count}");
+        // Stop while it is busy: a slow item has started, and it runs until it's stopped.
+        await TestWait.UntilAsync(
+            () => handler.Started.Any(IsSlow),
+            () => $"a slow item to start, saw {handler.Started.Count} started items");
 
-        var stopwatch = Stopwatch.StartNew();
-        await system.StopAsync();
-        stopwatch.Stop();
-        TestContext.Current.SendDiagnosticMessage($"Stopping took {stopwatch.ElapsedMilliseconds} ms");
+        // The running work gets the grace period to finish: the slow work outlasts it, so the stop waits until it's
+        // over, then cancels the slow work instead of awaiting it.
+        var stopping = system.StopAsync();
+        await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => $"the grace delay to be armed; {clock.ActiveTimerCount} armed");
+        clock.Advance(JobScheduler.StopGracePeriod - TimeSpan.FromMilliseconds(1));
+        Assert.False(stopping.IsCompleted, "The stop finished before the grace period was over.");
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await stopping.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
         await bed.ReopenAsync();
-
-        // The slow work takes a minute, so stopping well under that shows it was stopped, not awaited. The grace period
-        // is 2 s, so it's under 4 s on an idle machine (MFC_PERF_TESTS=1, TestPerformance).
-        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30));
-        if (TestPerformance.Enabled)
-        {
-            Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(4));
-        }
 
         Assert.True((await bed.Library.Maintenance.CheckIntegrityAsync(Token)).IsOk);
         var stored = await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token);
@@ -344,5 +345,8 @@ public sealed class JobSystemTests : IAsyncLifetime
     }
 
     private JobSystem CreateSystem(ProcessingSettings definitions, params IStageHandler[] handlers) =>
-        new(handlers, () => settings, definitions, Progress, TimeProvider.System, NullLogger<JobSystem>.Instance);
+        CreateSystem(definitions, TimeProvider.System, handlers);
+
+    private JobSystem CreateSystem(ProcessingSettings definitions, TimeProvider clock, params IStageHandler[] handlers) =>
+        new(handlers, () => settings, definitions, Progress, clock, NullLogger<JobSystem>.Instance);
 }

@@ -116,10 +116,16 @@ public sealed class ThumbnailCachingTests
     public Task Tile_NeverShowsTheThumbnailOfAnItemItNoLongerShows() => TestApp.RunAsync(() =>
     {
         var gates = new Dictionary<string, ManualResetEventSlim> { ["a"] = new(), ["b"] = new() };
+        var startedA = new ManualResetEventSlim();
         var decodedA = new ManualResetEventSlim();
         var staleBitmap = NewBitmap();
         using var bitmaps = new ThumbnailBitmapCache(10 * BitmapBytes, 2, path =>
         {
+            if (path == "a")
+            {
+                startedA.Set();
+            }
+
             gates[path].Wait(TestWait.Scale(TimeSpan.FromSeconds(10)));
             if (path == "a")
             {
@@ -136,6 +142,9 @@ public sealed class ThumbnailCachingTests
         var tile = new ThumbnailTileViewModel(new ThumbnailLoader(new FakeBrowserSession(), files, bitmaps), 160, 120);
 
         tile.Show(0, FakeResultSource.Summary(source.Ids[0], 0), ThumbnailSize.Small);
+
+        // The first item's decode is under way (and held at its gate) when the tile moves on.
+        Assert.True(startedA.Wait(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken));
         tile.Show(0, FakeResultSource.Summary(source.Ids[1], 1), ThumbnailSize.Small);
         var shown = new List<object?>();
         tile.PropertyChanged += (_, e) =>

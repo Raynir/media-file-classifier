@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Browser;
@@ -13,7 +12,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Browser;
 /// update when <see cref="LayoutChanged"/> fires. Columns can be shown, hidden, resized and moved (the thumbnail stays
 /// first), and the setup is kept in an app setting, so it survives a restart (E14-S02-T02). Use it on the UI thread.
 /// </summary>
-public sealed partial class ListColumnsViewModel : ViewModelBase
+public sealed partial class ListColumnsViewModel : ViewModelBase, IDisposable
 {
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
 
@@ -35,17 +34,18 @@ public sealed partial class ListColumnsViewModel : ViewModelBase
     ];
 
     private readonly ISettingsStore? settings;
-    private readonly DispatcherTimer saveTimer;
+    private readonly UiTimer saveTimer;
     private bool applying;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ListColumnsViewModel"/> class.
     /// </summary>
     /// <param name="settings">Keeps the setup, or <see langword="null"/> for the default setup, not kept.</param>
-    public ListColumnsViewModel(ISettingsStore? settings = null)
+    /// <param name="clock">Times the save delay, or <see langword="null"/> for the system clock.</param>
+    public ListColumnsViewModel(ISettingsStore? settings = null, TimeProvider? clock = null)
     {
         this.settings = settings;
-        saveTimer = new DispatcherTimer { Interval = SaveDelay };
+        saveTimer = new UiTimer(clock ?? TimeProvider.System, SaveDelay);
         saveTimer.Tick += (_, _) => SaveNow();
         Apply(settings is null ? DefaultSetup() : Parse(settings.Get(BrowserSettings.ListColumns)));
     }
@@ -255,5 +255,11 @@ public sealed partial class ListColumnsViewModel : ViewModelBase
             saveTimer.Stop();
             saveTimer.Start();
         }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        saveTimer.Dispose();
     }
 }

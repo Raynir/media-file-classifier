@@ -27,7 +27,7 @@ namespace MediaFileClassifier.Ui.Search;
 /// browsing. For an item without an embedding, the chip offers "Analyze now" (E09-S03-T03) and shows how the analysis
 /// goes; the results appear by themselves once it's done.
 /// </summary>
-public sealed partial class SearchBarViewModel : ViewModelBase
+public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
 {
     /// <summary>
     /// How long the text must rest before it is searched (MFC-990). D031's 300 ms budget starts when it ends.
@@ -41,7 +41,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase
     private readonly ThumbnailLoader? thumbnails;
     private readonly AnalyzeNow? analyzeNow;
     private readonly ILogger logger;
-    private readonly DispatcherTimer timer;
+    private readonly UiTimer timer;
     private long lastKeystroke;
     private string lastTyped = string.Empty;
     private bool settingImage;
@@ -61,6 +61,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase
     /// <param name="logger">Logger; it gets the time from the last keystroke to the results (E09-S02-T03).</param>
     /// <param name="scope">The collection header, which names the open collection for the placeholder (E11-S03-T01), or
     /// <see langword="null"/> for the plain "Search".</param>
+    /// <param name="clock">Times the keystroke pause, or <see langword="null"/> for the system clock.</param>
     public SearchBarViewModel(
         SearchResultSource source,
         ISender sender,
@@ -70,7 +71,8 @@ public sealed partial class SearchBarViewModel : ViewModelBase
         ThumbnailLoader? thumbnails = null,
         AnalyzeNow? analyzeNow = null,
         ILogger<SearchBarViewModel>? logger = null,
-        CollectionHeaderViewModel? scope = null)
+        CollectionHeaderViewModel? scope = null,
+        TimeProvider? clock = null)
     {
         this.logger = logger ?? NullLogger<SearchBarViewModel>.Instance;
         PlaceholderText = localizer.Get("Search_Placeholder");
@@ -92,7 +94,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase
         this.localizer = localizer;
         this.thumbnails = thumbnails;
         this.analyzeNow = analyzeNow;
-        timer = new DispatcherTimer { Interval = delay ?? DefaultDelay };
+        timer = new UiTimer(clock ?? TimeProvider.System, delay ?? DefaultDelay);
         timer.Tick += (_, _) => Submit();
         source.SummaryChanged += (_, _) => LogLatency();
         source.Changed += (_, _) =>
@@ -465,5 +467,16 @@ public sealed partial class SearchBarViewModel : ViewModelBase
         thumbnailLoading = null;
         thumbnailLease = lease;
         SimilarThumbnail = lease?.Bitmap;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        timer.Dispose();
+        thumbnailLoading?.Cancel();
+        thumbnailLoading?.Dispose();
+        thumbnailLoading = null;
+        thumbnailLease?.Dispose();
+        thumbnailLease = null;
     }
 }

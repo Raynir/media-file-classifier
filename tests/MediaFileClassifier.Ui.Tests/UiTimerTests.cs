@@ -1,0 +1,124 @@
+using Avalonia.Threading;
+using MediaFileClassifier.Testing.Timing;
+
+namespace MediaFileClassifier.Ui.Tests;
+
+/// <summary>
+/// Tests for <see cref="UiTimer"/>, the view models' timer on an injected clock (MFC-1131).
+/// </summary>
+public sealed class UiTimerTests
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(100);
+
+    [Fact]
+    public Task Tick_FollowsTheClock_AndRepeatsUntilStopped() => TestApp.RunAsync(() =>
+    {
+        var clock = new ManualClock();
+        using var timer = new UiTimer(clock, Interval);
+        var ticks = 0;
+        timer.Tick += (_, _) => ticks++;
+
+        timer.Start();
+        clock.Advance(Interval - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(0, ticks);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(1, ticks);
+        clock.Advance(Interval);
+        Assert.Equal(2, ticks);
+
+        timer.Stop();
+        clock.Advance(Interval * 3);
+
+        Assert.Equal(2, ticks);
+        Assert.False(timer.IsEnabled);
+    });
+
+    [Fact]
+    public Task Start_WhileRunning_DoesNotMoveTheTick_AndStopThenStartRestartsThePause() => TestApp.RunAsync(() =>
+    {
+        var clock = new ManualClock();
+        using var timer = new UiTimer(clock, Interval);
+        var ticks = 0;
+        timer.Tick += (_, _) => ticks++;
+
+        timer.Start();
+        clock.Advance(Interval / 2);
+        timer.Start();
+        clock.Advance(Interval / 2);
+        Assert.Equal(1, ticks);
+
+        timer.Stop();
+        timer.Start();
+        clock.Advance(Interval - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(1, ticks);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(2, ticks);
+    });
+
+    [Fact]
+    public Task Tick_StoppedInItsHandler_DoesNotRepeat() => TestApp.RunAsync(() =>
+    {
+        var clock = new ManualClock();
+        using var timer = new UiTimer(clock, Interval);
+        var ticks = 0;
+        timer.Tick += (_, _) =>
+        {
+            ticks++;
+            timer.Stop();
+        };
+
+        timer.Start();
+        clock.Advance(Interval * 5);
+
+        Assert.Equal(1, ticks);
+        Assert.Equal(0, clock.ActiveTimerCount);
+    });
+
+    [Fact]
+    public Task Dispose_DropsAPendingTick_AndLaterStartsDoNothing() => TestApp.RunAsync(() =>
+    {
+        var clock = new ManualClock();
+        var timer = new UiTimer(clock, Interval);
+        var ticks = 0;
+        timer.Tick += (_, _) => ticks++;
+        timer.Start();
+
+        timer.Dispose();
+        timer.Start();
+        clock.Advance(Interval * 3);
+
+        Assert.Equal(0, ticks);
+        Assert.False(timer.IsEnabled);
+        Assert.Equal(0, clock.ActiveTimerCount);
+    });
+
+    [Fact]
+    public Task Tick_FiredOnAnotherThread_ReachesTheUiThread_UnlessStoppedBeforeItRuns() => TestApp.RunAsync(() =>
+    {
+        var clock = new ManualClock();
+        using var timer = new UiTimer(clock, Interval);
+        var tickThreads = new List<int>();
+        timer.Tick += (_, _) => tickThreads.Add(Environment.CurrentManagedThreadId);
+        timer.Start();
+
+        // The clock fires on a thread pool thread, as the system clock does: the tick is posted to this thread.
+        AdvanceOnAnotherThread(clock);
+        Assert.Empty(tickThreads);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal([Environment.CurrentManagedThreadId], tickThreads);
+
+        // A tick that was posted when the timer is stopped never runs.
+        AdvanceOnAnotherThread(clock);
+        timer.Stop();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(tickThreads);
+    });
+
+    // Waits by spinning: a blocking wait on the UI thread would let the dispatcher run the posted tick.
+    private static void AdvanceOnAnotherThread(ManualClock clock)
+    {
+        var advancing = Task.Run(() => clock.Advance(Interval), TestContext.Current.CancellationToken);
+        SpinWait.SpinUntil(() => advancing.IsCompleted);
+        advancing.GetAwaiter().GetResult();
+    }
+}

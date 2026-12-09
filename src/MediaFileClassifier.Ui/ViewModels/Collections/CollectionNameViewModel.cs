@@ -21,6 +21,7 @@ public sealed partial class CollectionNameViewModel : ViewModelBase
     private readonly IReadOnlyList<string> siblings;
     private readonly Func<string, Task<CollectionNameError?>> save;
     private readonly TimeSpan errorDelay;
+    private readonly TimeProvider clock;
     private CancellationTokenSource? pause;
 
     /// <summary>
@@ -36,6 +37,7 @@ public sealed partial class CollectionNameViewModel : ViewModelBase
     /// <see cref="ErrorDelay"/>.</param>
     /// <param name="parentName">The name of the collection a new one is created in (E11-S04), or <see langword="null"/>
     /// for a top-level one.</param>
+    /// <param name="clock">Times the error delay, or <see langword="null"/> for the system clock.</param>
     public CollectionNameViewModel(
         bool isRename,
         string initialName,
@@ -43,7 +45,8 @@ public sealed partial class CollectionNameViewModel : ViewModelBase
         Func<string, Task<CollectionNameError?>> save,
         Localizer localizer,
         TimeSpan? errorDelay = null,
-        string? parentName = null)
+        string? parentName = null,
+        TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(siblings);
         ArgumentNullException.ThrowIfNull(save);
@@ -53,6 +56,7 @@ public sealed partial class CollectionNameViewModel : ViewModelBase
         this.save = save;
         this.localizer = localizer;
         this.errorDelay = errorDelay ?? ErrorDelay;
+        this.clock = clock ?? TimeProvider.System;
         Title = parentName is not null && !isRename
             ? localizer.Format("CollectionName_TitleNewSub", parentName)
             : localizer[isRename ? "CollectionName_TitleRename" : "CollectionName_TitleNew"];
@@ -136,7 +140,7 @@ public sealed partial class CollectionNameViewModel : ViewModelBase
     {
         try
         {
-            await Task.Delay(errorDelay, token);
+            await Task.Delay(errorDelay, clock, token);
         }
         catch (OperationCanceledException)
         {

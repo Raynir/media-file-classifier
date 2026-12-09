@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Threading;
 using MediaFileClassifier.Ui.ViewModels.Processing;
 using MediaFileClassifier.Ui.Views.Processing;
 
@@ -12,7 +11,8 @@ namespace MediaFileClassifier.Ui.Processing;
 /// never having opened it, changes nothing about them.
 /// </summary>
 /// <param name="viewModel">The processing panel's view model.</param>
-public sealed class ProcessingPanelPresenter(ProcessingPanelViewModel viewModel)
+/// <param name="clock">Times the refresh, or <c>null</c> for the system clock.</param>
+public sealed class ProcessingPanelPresenter(ProcessingPanelViewModel viewModel, TimeProvider? clock = null)
 {
     /// <summary>
     /// How often the window lists the jobs again, so states and the recent list follow the work. Counts and the time
@@ -44,13 +44,13 @@ public sealed class ProcessingPanelPresenter(ProcessingPanelViewModel viewModel)
         }
 
         var opened = new ProcessingPanelWindow { DataContext = viewModel };
-        var timer = new DispatcherTimer { Interval = RefreshInterval };
+        var timer = new UiTimer(clock ?? TimeProvider.System, RefreshInterval);
         timer.Tick += async (_, _) => await viewModel.RefreshAsync();
         EventHandler requested = (_, _) => opened.Close();
         viewModel.CloseRequested += requested;
         opened.Closed += (_, _) =>
         {
-            timer.Stop();
+            timer.Dispose();
             viewModel.Detach();
             viewModel.CloseRequested -= requested;
             window = null;

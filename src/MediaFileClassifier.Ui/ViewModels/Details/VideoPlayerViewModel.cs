@@ -51,6 +51,7 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private readonly ShellLayout? layout;
     private readonly Localizer localizer;
     private readonly ILogger logger;
+    private readonly TimeProvider clock;
     private IMediaPreviewPlayer? player;
     private CancellationTokenSource? opening;
     private string? openPath;
@@ -68,14 +69,17 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     /// <param name="layout">The shell layout, to pause while the preview or the panel is hidden; or <see langword="null"/>.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="logger">Logs playback failures, or <see langword="null"/> for none.</param>
+    /// <param name="clock">Times the open delay, or <see langword="null"/> for the system clock.</param>
     public VideoPlayerViewModel(
         IMediaPreviewPlayerFactory? factory,
         ISender? sender,
         ICapabilityGate? capabilities,
         ShellLayout? layout,
         Localizer localizer,
-        ILogger<VideoPlayerViewModel>? logger = null)
+        ILogger<VideoPlayerViewModel>? logger = null,
+        TimeProvider? clock = null)
     {
+        this.clock = clock ?? TimeProvider.System;
         this.factory = factory;
         this.sender = sender;
         this.capabilities = capabilities;
@@ -394,7 +398,7 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     {
         try
         {
-            await Task.Delay(OpenDelay, token);
+            await Task.Delay(OpenDelay, clock, token);
         }
         catch (OperationCanceledException)
         {

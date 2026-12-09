@@ -28,6 +28,7 @@ namespace MediaFileClassifier.Ui.Notifications;
 /// <param name="logger">Logs a quick sync summary that couldn't be made, or <see langword="null"/> for none.</param>
 /// <param name="tally">Tells which import jobs are folder monitoring's (E04-S06-T03), or <see langword="null"/> for none.</param>
 /// <param name="settings">Holds the size a monitored batch must have to be notified, or <see langword="null"/> for the default.</param>
+/// <param name="clock">Times the wait for a quick sync's summary, or <see langword="null"/> for the system clock.</param>
 public sealed class JobNotifications(
     IJobProgress progress,
     INotificationService notifications,
@@ -35,7 +36,8 @@ public sealed class JobNotifications(
     ISender? summaries = null,
     ILogger<JobNotifications>? logger = null,
     MonitoringTally? tally = null,
-    ISettingsStore? settings = null)
+    ISettingsStore? settings = null,
+    TimeProvider? clock = null)
 {
     private const int QuickSyncSummaryAttempts = 5;
     private static readonly TimeSpan QuickSyncSummaryWait = TimeSpan.FromMilliseconds(200);
@@ -184,7 +186,7 @@ public sealed class JobNotifications(
             summary = await summaries.Send(new GetRescanSummaryQuery(finished.Progress.JobId), cancellationToken).ConfigureAwait(false);
             if (summary is null)
             {
-                await Task.Delay(QuickSyncSummaryWait, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(QuickSyncSummaryWait, clock ?? TimeProvider.System, cancellationToken).ConfigureAwait(false);
             }
         }
 

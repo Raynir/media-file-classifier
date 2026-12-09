@@ -589,7 +589,9 @@ public sealed partial class LibVlcPreviewPlayer : IMediaPreviewPlayer
 
     private async Task WatchFirstFrameAsync(int opened)
     {
+#pragma warning disable RS0030 // Times LibVLC's native playback clock, which no test clock can move (MFC-1127 leftovers list).
         await Task.Delay(FirstFrameTimeout).ConfigureAwait(false);
+#pragma warning restore RS0030
         lock (gate)
         {
             if (generation != opened || shownFirstFrame || failed || path is null)

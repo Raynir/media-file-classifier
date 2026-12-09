@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // perf-loop pacing, MFC-1128 left waits
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;

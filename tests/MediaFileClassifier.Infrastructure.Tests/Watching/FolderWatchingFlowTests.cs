@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // real-clock folder watching flow, D760; wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Collections.Concurrent;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;

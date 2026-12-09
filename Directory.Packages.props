@@ -54,6 +54,7 @@
     <PackageVersion Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
     <!-- Analyzers -->
     <PackageVersion Include="StyleCop.Analyzers" Version="1.2.0-beta.556" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" />
     <!-- Testing -->
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
     <!-- Only the extensibility contracts (ITraitAttribute) for the shared [Large] attribute in the Testing project (MFC-1123). -->

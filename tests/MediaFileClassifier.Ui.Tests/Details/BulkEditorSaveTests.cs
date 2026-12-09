@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -227,7 +228,7 @@ public sealed class BulkEditorSaveTests
 
                         Store.Set(Snapshots(WrittenBeforeBlocking));
                         Started.SetResult();
-                        await Task.Delay(Timeout.Infinite, cancellationToken);
+                        await TestWait.NeverAsync(cancellationToken);
                     }
 
                     Store.Set(Snapshots(WrittenWhenDone));

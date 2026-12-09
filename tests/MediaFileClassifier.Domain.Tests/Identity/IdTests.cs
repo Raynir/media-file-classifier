@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // crosses a millisecond tick so the UUIDv7 values differ, there is no clock to fake
 using MediaFileClassifier.Domain.Identity;
 
 namespace MediaFileClassifier.Domain.Tests.Identity;

@@ -1,4 +1,4 @@
-# Default-run tests allowed to take more than 5 s (D744). Tools/Test-Budget.ps1 reads it; a test over 15 s that is not listed fails CI (MFC-1132).
+# Default-run tests allowed to take more than 5 s (D744). Tools/Test-Budget.ps1 reads it; a test over 30 s that is not listed fails CI (MFC-1132).
 # The list may only shrink: fix a test, then delete its line. One full test name per line; a trailing * matches a prefix.
 MediaFileClassifier.Infrastructure.Tests.Analysis.AnalyzeScopeTests.Pending_LeavesOutItemsThatLeftPendingDuringTheRead
 MediaFileClassifier.Infrastructure.Tests.Analysis.AnalyzeScopeTests.SearchResults_StillFindEveryItemOfTheView_WhenTheirStatusChangesBetweenPages

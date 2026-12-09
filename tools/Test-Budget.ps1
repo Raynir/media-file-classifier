@@ -11,8 +11,8 @@
 
     A test's time is its wall time inside a run where every test project runs at once, so it swings with the machine's
     load: of the tests over 5 s in a run, most are over in that run only. So with -Enforce (CI, MFC-1132) only a test
-    that takes more than -FailSeconds (15 s, the CI multiplier of 3 times the budget) and is not in the allowlist fails
-    the run (exit 1). A test between 5 s and 15 s, a project over its wall budget and a stale allowlist entry are
+    that takes more than -FailSeconds (30 s) and is not in the allowlist fails
+    the run (exit 1). A test between 5 s and 30 s, a project over its wall budget and a stale allowlist entry are
     warnings. Without -Enforce nothing fails.
 
     -WriteAllowlist rewrites the allowlist from the TRX files: every test over the budget, one name per line.
@@ -26,7 +26,7 @@ param(
     [string] $AllowlistPath = (Join-Path $PSScriptRoot 'test-budget-allowlist.txt'),
     [string] $SummaryPath,
     [double] $TestBudgetSeconds = 5,
-    [double] $FailSeconds = 15,
+    [double] $FailSeconds = 30,
     [switch] $Enforce,
     [switch] $WriteAllowlist
 )

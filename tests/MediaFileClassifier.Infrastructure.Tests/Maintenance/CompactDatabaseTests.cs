@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.UseCases.Maintenance.CompactDatabase;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -30,6 +31,7 @@ public sealed class CompactDatabaseTests : IAsyncLifetime
         await bed.DisposeAsync();
     }
 
+    [Large]
     [Fact]
     public async Task Compact_AfterALargeDelete_ShrinksTheFile_AndKeepsTheData()
     {
@@ -52,6 +54,7 @@ public sealed class CompactDatabaseTests : IAsyncLifetime
         Assert.Null(result.After);
     }
 
+    [Large]
     [Fact]
     public async Task Compact_WhileJobsHaveWork_RefusesAndLeavesTheFileAlone()
     {

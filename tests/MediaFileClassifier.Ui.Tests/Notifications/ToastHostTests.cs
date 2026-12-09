@@ -1,9 +1,9 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Tests.Commands;
-using MediaFileClassifier.Ui.Tests.Shell;
 using MediaFileClassifier.UseCases.Common.Notifications;
 
 namespace MediaFileClassifier.Ui.Tests.Notifications;
@@ -14,7 +14,7 @@ namespace MediaFileClassifier.Ui.Tests.Notifications;
 public sealed class ToastHostTests
 {
     private readonly InMemorySettingsStore settings = new();
-    private readonly ManualTimeProvider clock = new();
+    private readonly ManualClock clock = new();
     private readonly CommandRegistry commands = new([], TestLocalizer.EnUs(), new FakeCapabilityGate());
     private readonly NotificationService service;
     private readonly JobNotifications jobs;

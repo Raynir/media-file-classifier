@@ -18,7 +18,8 @@ namespace MediaFileClassifier.Ui.Rescan;
 /// <param name="sender">Sends the use cases.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="session">Holds the open library, or <c>null</c> where there's none.</param>
-public sealed class RescanRunner(ISender sender, Localizer localizer, ILibrarySession? session = null)
+/// <param name="clock">Times the polling, or <c>null</c> for the system clock.</param>
+public sealed class RescanRunner(ISender sender, Localizer localizer, ILibrarySession? session = null, TimeProvider? clock = null)
 {
     /// <summary>
     /// How often a running rescan is asked whether it has finished.
@@ -77,7 +78,7 @@ public sealed class RescanRunner(ISender sender, Localizer localizer, ILibrarySe
         {
             while (session is null || ReferenceEquals(session.Current, library))
             {
-                await Task.Delay(PollInterval);
+                await Task.Delay(PollInterval, clock ?? TimeProvider.System);
                 if (await sender.Send(new GetRescanSummaryQuery(jobId)) is { } summary)
                 {
                     Finished?.Invoke(this, summary);

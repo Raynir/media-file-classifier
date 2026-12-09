@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.ViewModels.Analysis;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
@@ -167,7 +168,7 @@ public sealed class AnalysisProfileViewModelTests
 
         page.Analyzers[2].Enabled = false;
         page.Analyzers[0].Enabled = false;
-        await WaitAsync(() => sender.Saved.Count == 2);
+        await TestWait.UntilAsync(() => sender.Saved.Count == 2, () => "sender.Saved.Count == 2");
 
         var last = sender.Saved.Last();
         Assert.False(last.Find(AnalyzerKeys.Ocr)!.Enabled);
@@ -226,7 +227,7 @@ public sealed class AnalysisProfileViewModelTests
 
         page.Analyzers[0].Enabled = false;
 
-        await WaitAsync(() => page.HasError);
+        await TestWait.UntilAsync(() => page.HasError, () => "page.HasError");
         Assert.True(page.HasError);
         Assert.True(page.Analyzers[0].Enabled);
     }
@@ -255,7 +256,7 @@ public sealed class AnalysisProfileViewModelTests
 
         page.Analyzers[1].SelectedModel = page.Analyzers[1].ModelOptions.Single(option => option.Value == "gemma");
 
-        await WaitAsync(() => page.HasOutdated);
+        await TestWait.UntilAsync(() => page.HasOutdated, () => "page.HasOutdated");
         Assert.Equal(count, page.OutdatedCount);
         Assert.Equal(text, page.OutdatedText);
         Assert.Equal(1, sender.OutdatedQueries);
@@ -320,7 +321,7 @@ public sealed class AnalysisProfileViewModelTests
 
         page.Analyzers[2].Enabled = false;
 
-        await WaitAsync(() => sender.OutdatedQueries == 1);
+        await TestWait.UntilAsync(() => sender.OutdatedQueries == 1, () => "sender.OutdatedQueries == 1");
         Assert.Equal(1, sender.OutdatedQueries);
         Assert.False(page.HasOutdated);
     }
@@ -333,19 +334,11 @@ public sealed class AnalysisProfileViewModelTests
 
         page.Analyzers[2].Enabled = false;
 
-        await WaitAsync(() => sender.OutdatedQueries == 2);
-        await WaitAsync(() => !page.HasOutdated);
+        await TestWait.UntilAsync(() => sender.OutdatedQueries == 2, () => "sender.OutdatedQueries == 2");
+        await TestWait.UntilAsync(() => !page.HasOutdated, () => "!page.HasOutdated");
         Assert.False(page.HasOutdated);
         Assert.False(page.HasError);
         Assert.False(sender.Saved.Last().Find(AnalyzerKeys.Ocr)!.Enabled);
-    }
-
-    private static async Task WaitAsync(Func<bool> done)
-    {
-        for (var i = 0; i < 200 && !done(); i++)
-        {
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
     }
 
     private AnalysisProfileViewModel Create() => new(sender, store, TestLocalizer.EnUs());
@@ -356,7 +349,7 @@ public sealed class AnalysisProfileViewModelTests
         await page.RefreshAsync();
         sender.Outdated = 3;
         page.Analyzers[0].Enabled = false;
-        await WaitAsync(() => page.HasOutdated);
+        await TestWait.UntilAsync(() => page.HasOutdated, () => "page.HasOutdated");
         Assert.True(page.HasOutdated);
         return page;
     }

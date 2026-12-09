@@ -329,7 +329,7 @@ public sealed class SearchStoreTests : IAsyncLifetime
             await db.GetService<IMigrator>().MigrateAsync(beforeSearch, cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await bed.OpenAgainAsync();
 
         Assert.True(await bed.Library.Search.IsRebuildNeededAsync(Token));
@@ -350,7 +350,7 @@ public sealed class SearchStoreTests : IAsyncLifetime
             await db.GetService<IMigrator>().MigrateAsync(beforePrefixes, cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         Assert.Contains("prefix = '2 3'", await ReadTextTableSqlAsync(), StringComparison.Ordinal);
         await bed.OpenAgainAsync();
 
@@ -376,7 +376,7 @@ public sealed class SearchStoreTests : IAsyncLifetime
             await db.GetService<IMigrator>().MigrateAsync(beforeSortKeys, cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await bed.OpenAgainAsync();
 
         Assert.False(await bed.Library.Search.IsRebuildNeededAsync(Token));
@@ -426,7 +426,7 @@ public sealed class SearchStoreTests : IAsyncLifetime
             await db.GetService<IMigrator>().MigrateAsync(beforeStems, cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         Assert.DoesNotContain("\"stems\"", await ReadTextTableSqlAsync(), StringComparison.Ordinal);
         await bed.OpenAgainAsync();
 
@@ -525,7 +525,7 @@ public sealed class SearchStoreTests : IAsyncLifetime
             await db.GetService<IMigrator>().MigrateAsync(beforeStems, cancellationToken: Token);
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         await RemoveTagFormsFromTheIndexAsync();
         await bed.OpenAgainAsync();
 

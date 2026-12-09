@@ -1,9 +1,11 @@
+#pragma warning disable RS0030 // negative check that waits for something not to happen, MFC-1128 left waits; wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Testing.Platform;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Monitoring;
 using MediaFileClassifier.UseCases.Monitoring.GetFolderMonitoring;
@@ -119,8 +121,8 @@ public sealed class IndexedFoldersFlowTests : IAsyncDisposable
         Assert.Equal(MonitoringMode.Auto, row.SelectedMode!.Mode);
 
         row.SelectedMode = row.ModeOptions.Single(option => option.Mode == MonitoringMode.Manual);
-        await WaitUntilAsync(async () => (await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Manual);
-        await WaitUntilAsync(() => Task.FromResult(row.ShowsManual));
+        await TestWait.UntilAsync(async _ => (await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Manual, held => held, _ => "(await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Manual");
+        await TestWait.UntilAsync(() => row.ShowsManual, () => "row.ShowsManual");
         Assert.Equal(MonitoringMode.Manual, row.SelectedMode.Mode);
         Assert.StartsWith("Nothing runs on its own", row.ModeNote, StringComparison.Ordinal);
     }
@@ -145,21 +147,12 @@ public sealed class IndexedFoldersFlowTests : IAsyncDisposable
 
         viewModel.SelectedFolder = row;
         viewModel.UsePollCommand.Execute(null);
-        await WaitUntilAsync(async () => (await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Poll);
+        await TestWait.UntilAsync(async _ => (await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Poll, held => held, _ => "(await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Poll");
 
         row.ApplyMonitoring(new FolderMonitoringInfo(folder.Id, MonitoringMode.Poll, MonitoringMode.Poll, FolderMonitoringState.Polling, true, null, DateTimeOffset.UtcNow.AddMinutes(15)));
         Assert.False(row.SuggestsPoll);
         Assert.True(row.HasNextPoll);
         Assert.True(row.ShowsPolling);
-    }
-
-    private static async Task WaitUntilAsync(Func<Task<bool>> done)
-    {
-        for (var tries = 0; !await done(); tries++)
-        {
-            Assert.True(tries < 500, "The condition wasn't met.");
-            await Task.Delay(10, Token);
-        }
     }
 
     [Fact]
@@ -236,7 +229,7 @@ public sealed class IndexedFoldersFlowTests : IAsyncDisposable
         await viewModel.RefreshAsync();
 
         viewModel.SelectedFolder = Assert.Single(viewModel.Folders);
-        await WaitUntilAsync(() => viewModel.HasOtherDrive);
+        await TestWait.UntilAsync(() => viewModel.HasOtherDrive, () => "viewModel.HasOtherDrive");
         Assert.StartsWith($"{photos} leads to another drive now", viewModel.OtherDriveNote, StringComparison.Ordinal);
         viewModel.UseThisDriveCommand.Execute(null);
         Assert.Equal($"Use the drive now at {photos} as this folder's drive? The 0 items keep their metadata, and the folder is synced with the drive: files that aren't on it are marked Missing.", viewModel.Confirmation);
@@ -246,7 +239,7 @@ public sealed class IndexedFoldersFlowTests : IAsyncDisposable
         var stored = (await library.Folders.GetAsync(folder.Id, Token))!;
         Assert.Equal((FolderStatus.Online, "5E6F-7A8B"), (stored.Status, stored.VolumeId));
         Assert.Equal($"{photos} is Online on its new drive and is being synced.", viewModel.Message);
-        await WaitUntilAsync(() => !viewModel.HasOtherDrive);
+        await TestWait.UntilAsync(() => !viewModel.HasOtherDrive, () => "!viewModel.HasOtherDrive");
     }
 
     [Fact]
@@ -275,17 +268,8 @@ public sealed class IndexedFoldersFlowTests : IAsyncDisposable
         volumes.Volumes[Path.GetPathRoot(photos)!] = "5E6F-7A8B";
         viewModel.SelectedFolder = null;
         viewModel.SelectedFolder = row;
-        await WaitUntilAsync(() => viewModel.HasOtherDrive);
+        await TestWait.UntilAsync(() => viewModel.HasOtherDrive, () => "viewModel.HasOtherDrive");
     }
 
     public ValueTask DisposeAsync() => app.DisposeAsync();
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        for (var tries = 0; !condition(); tries++)
-        {
-            Assert.True(tries < 100, "Timed out waiting for the dialog.");
-            await Task.Delay(50, Token);
-        }
-    }
 }

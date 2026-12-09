@@ -1,5 +1,6 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Collections.Concurrent;
-using System.Diagnostics;
+using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
@@ -14,6 +15,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Hashing;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.AI.Imaging;
@@ -28,8 +30,9 @@ using MediaFileClassifier.Infrastructure.Tests.AI.Embeddings;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
-using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Hardware;
+using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.ImportFolders;
@@ -178,36 +181,35 @@ internal sealed class ImportTestBed : IAsyncDisposable
 
     /// <summary>
     /// Waits until no work is pending. The wait fails when the pending count hasn't changed for <paramref name="stallTimeout"/>
-    /// (a stuck queue), so a slow machine running the whole solution's tests doesn't fail a queue that is still draining.
-    /// </summary>
-    public Task WaitUntilIdleAsync(TimeSpan? stallTimeout = null) =>
-        WaitUntilDrainedAsync(token => Library.Jobs.CountPendingAsync(token), stallTimeout ?? TimeSpan.FromSeconds(60));
-
-    /// <summary>
-    /// Polls the pending count until it's zero. Any change of the count is progress: an import starts with only its
+    /// (a stuck queue; 60 s, times the CI multiplier, by default), so a slow machine running the whole solution's tests
+    /// doesn't fail a queue that is still draining. Any change of the count is progress: an import starts with only its
     /// discovery pending, and the count then grows while discovery queues the files before it drains (MFC-1069).
     /// </summary>
-    internal static async Task WaitUntilDrainedAsync(Func<CancellationToken, Task<int>> countPending, TimeSpan stallTimeout)
+    /// <param name="stallTimeout">How long the count may stay the same.</param>
+    /// <returns>A task that completes when the queue is empty.</returns>
+    public Task WaitUntilIdleAsync(TimeSpan? stallTimeout = null) =>
+        TestWait.UntilAsync(
+            token => Library.Jobs.CountPendingAsync(token),
+            pending => pending == 0,
+            pending => $"the import to finish: {pending} work items still pending",
+            stallTimeout ?? TimeSpan.FromSeconds(60),
+            restartOnChange: true);
+
+    /// <summary>
+    /// Waits until at least <paramref name="count"/> activity events of <paramref name="type"/> are recorded; the
+    /// recorder writes them after the job's own work, on another thread.
+    /// </summary>
+    /// <param name="type">The event type.</param>
+    /// <param name="count">How many.</param>
+    /// <returns>The first page of events of that type.</returns>
+    public async Task<IReadOnlyList<ActivityEvent>> WaitForActivityAsync(ActivityEventType type, int count = 1)
     {
-        var sinceChange = Stopwatch.StartNew();
-        int? last = null;
-        while (true)
-        {
-            var pending = await countPending(Token);
-            if (pending == 0)
-            {
-                return;
-            }
-
-            if (pending != last)
-            {
-                last = pending;
-                sinceChange.Restart();
-            }
-
-            Assert.True(sinceChange.Elapsed < stallTimeout, $"Timed out waiting for the import: {pending} work items still pending, the count unchanged for {stallTimeout.TotalSeconds:0.#} s.");
-            await Task.Delay(20, Token);
-        }
+        var filter = new ActivityFilter([type]);
+        await TestWait.UntilAsync(
+            token => Library.Activity.CountAsync(filter, token),
+            recorded => recorded >= count,
+            recorded => $"{count} {type} activity events; {recorded} recorded");
+        return await Library.Activity.GetPageAsync(filter, 0, 50, TestContext.Current.CancellationToken);
     }
 
     public async Task<IReadOnlyList<MediaItem>> ItemsAsync() =>

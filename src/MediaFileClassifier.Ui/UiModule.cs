@@ -277,7 +277,8 @@ public static class UiModule
             provider.GetService<ICapabilityGate>(),
             provider.GetRequiredService<ShellLayout>(),
             provider.GetRequiredService<Localizer>(),
-            provider.GetService<ILogger<VideoPlayerViewModel>>()));
+            provider.GetService<ILogger<VideoPlayerViewModel>>(),
+            provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<KeyframePictureLoader>();
         services.AddSingleton(provider => new KeyframeStripViewModel(
             provider.GetService<ISender>(),
@@ -314,7 +315,8 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
-            scope: provider.GetRequiredService<CollectionHeaderViewModel>()));
+            scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
+            clock: provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // LibVLC native-clock delays, MFC-1127 leftovers list
 using System.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
@@ -47,26 +48,28 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
 
         player.Open(Path.Combine(SampleMedia.Directory, file), TimeSpan.Zero, play: false);
 
-        await WaitForAsync(() => player.State == PlaybackState.Paused);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Paused, () => $"player.State == PlaybackState.Paused; it's {player.State}");
         Assert.Equal((width, height), sink.LastSize);
         var framesWhilePaused = sink.Frames;
         var pausedAt = player.Position;
+
+        // MFC-1127: LibVLC's media clock is native and real; only time passing can show the position stays.
         await Task.Delay(300, TestContext.Current.CancellationToken);
 
         // LibVLC may draw the paused picture again, but it doesn't move on.
         Assert.Equal(pausedAt, player.Position);
         Assert.Equal(PlaybackState.Paused, player.State);
-        await WaitForAsync(() => player.Duration > TimeSpan.Zero);
+        await TestWait.UntilAsync(() => player.Duration > TimeSpan.Zero, () => $"player.Duration > TimeSpan.Zero; it's {player.Duration}");
         Assert.InRange(player.Duration.TotalSeconds, seconds - 0.2, seconds + 0.2);
 
         player.Play();
-        await WaitForAsync(() => player.State == PlaybackState.Playing);
-        await WaitForAsync(() => player.State == PlaybackState.Ended);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Ended, () => $"player.State == PlaybackState.Ended; it's {player.State}");
         Assert.True(sink.Frames > framesWhilePaused + 5, $"Only {sink.Frames} frames.");
         Assert.Equal(player.Duration, player.Position);
 
         player.Play();
-        await WaitForAsync(() => player.State == PlaybackState.Playing);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
         Assert.True(player.Position < player.Duration);
     }
 
@@ -75,13 +78,13 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     {
         using var player = CreatePlayer();
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: false);
-        await WaitForAsync(() => player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero, () => $"player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero; it's {player.State}");
         var frames = sink.Frames;
 
         player.Seek(TimeSpan.FromSeconds(1.2));
 
         Assert.Equal(TimeSpan.FromSeconds(1.2), player.Position);
-        await WaitForAsync(() => sink.Frames > frames);
+        await TestWait.UntilAsync(() => sink.Frames > frames, () => $"sink.Frames > frames; it's {sink.Frames}");
         Assert.Equal(PlaybackState.Paused, player.State);
         Assert.InRange(player.Position.TotalSeconds, 0.8, 1.3);
     }
@@ -91,7 +94,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     {
         using var player = CreatePlayer();
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: false);
-        await WaitForAsync(() => player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero, () => $"player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero; it's {player.State}");
 
         player.Seek(TimeSpan.FromMinutes(5));
 
@@ -105,7 +108,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
 
         player.Open(SampleMedia.ShortVideo, TimeSpan.FromSeconds(1), play: false);
 
-        await WaitForAsync(() => player.State == PlaybackState.Paused);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Paused, () => $"player.State == PlaybackState.Paused; it's {player.State}");
         Assert.InRange(player.Position.TotalSeconds, 0.7, 1.1);
     }
 
@@ -116,7 +119,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
 
         player.Open(SampleMedia.AudioOnlyMp4, TimeSpan.Zero, play: false);
 
-        await WaitForAsync(() => player.State == PlaybackState.Failed, LibVlcPreviewPlayer.FirstFrameTimeout + Timeout);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Failed, () => $"the player to fail; it's {player.State}", LibVlcPreviewPlayer.FirstFrameTimeout + TestWait.DefaultTimeout);
         Assert.NotNull(player.Error);
         Assert.Equal(0, sink.Frames);
     }
@@ -128,7 +131,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
 
         player.Open(Path.Combine(SampleMedia.Directory, "no-such-file.mp4"), TimeSpan.Zero, play: false);
 
-        await WaitForAsync(() => player.State == PlaybackState.Failed, LibVlcPreviewPlayer.FirstFrameTimeout + Timeout);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Failed, () => $"the player to fail; it's {player.State}", LibVlcPreviewPlayer.FirstFrameTimeout + TestWait.DefaultTimeout);
     }
 
     [Fact]
@@ -136,11 +139,13 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     {
         using var player = CreatePlayer();
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: true);
-        await WaitForAsync(() => player.State == PlaybackState.Playing);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
 
         player.Close();
-        await WaitForAsync(() => player.State == PlaybackState.Closed);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Closed, () => $"player.State == PlaybackState.Closed; it's {player.State}");
         player.Play();
+
+        // MFC-1127: the command runs on the player's own queue and leaves no trace when closed; give it time to run.
         await Task.Delay(200, TestContext.Current.CancellationToken);
 
         Assert.Equal(PlaybackState.Closed, player.State);
@@ -156,7 +161,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
 
         player.Open(SampleMedia.HevcVideo, TimeSpan.Zero, play: false);
 
-        await WaitForAsync(() => player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero, () => $"player.State == PlaybackState.Paused && player.Duration > TimeSpan.Zero; it's {player.State}");
         Assert.Equal((160, 120), sink.LastSize);
         Assert.InRange(player.Duration.TotalSeconds, 0.8, 1.2);
     }
@@ -182,7 +187,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
 
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: false);
 
-        await WaitForAsync(() => player.State == PlaybackState.Paused);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Paused, () => $"player.State == PlaybackState.Paused; it's {player.State}");
         Assert.Equal((120, 90), sink.LastSize);
     }
 
@@ -191,7 +196,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     {
         var player = CreatePlayer();
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: true);
-        await WaitForAsync(() => player.State == PlaybackState.Playing);
+        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
 
         var stopwatch = Stopwatch.StartNew();
         player.Dispose();
@@ -207,16 +212,6 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
         if (TestPerformance.Enabled)
         {
             Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3), $"Disposing took {stopwatch.Elapsed}.");
-        }
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition, TimeSpan? timeout = null)
-    {
-        var deadline = DateTime.UtcNow + (timeout ?? Timeout);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for the player.");
-            await Task.Delay(20, TestContext.Current.CancellationToken);
         }
     }
 

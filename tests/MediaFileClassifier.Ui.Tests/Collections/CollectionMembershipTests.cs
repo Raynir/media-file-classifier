@@ -1,7 +1,9 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
@@ -52,7 +54,11 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
 
     private Localizer Localizer => app.Services.GetRequiredService<Localizer>();
 
-    public ValueTask DisposeAsync() => app.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        panel?.Dispose();
+        return app.DisposeAsync();
+    }
 
     [Fact]
     public async Task Add_PutsTheItemsIn_SaysHowManyWereThereAlready_AndUndoRemovesOnlyWhatWasAdded()
@@ -589,18 +595,8 @@ public sealed class CollectionMembershipTests : IAsyncDisposable
     {
         // Building the context menu refreshes the commands, which loads the submenu.
         var submenu = new BrowserContextMenu(registry, Localizer.Current).Build().OfType<DynamicSubmenu>().Single();
-        await WaitAsync(() => submenu.Items.Count > 0);
+        await TestWait.UntilAsync(() => submenu.Items.Count > 0, () => "submenu.Items.Count > 0");
         return submenu;
-    }
-
-    private static async Task WaitAsync(Func<bool> condition)
-    {
-        using var cap = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cap.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!condition())
-        {
-            await Task.Delay(10, cap.Token);
-        }
     }
 
     private async Task<CollectionMembership> StartAsync()

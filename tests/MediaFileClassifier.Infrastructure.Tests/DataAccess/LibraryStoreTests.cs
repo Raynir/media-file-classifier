@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -5,11 +6,12 @@ using MediaFileClassifier.Infrastructure.DataAccess;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 using MediaFileClassifier.Testing.Libraries;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using MediaFileClassifier.Testing.Sizing;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -24,7 +26,7 @@ public sealed class LibraryStoreTests
     public async Task CreateAsync_MakesFolderWithDatabaseThumbnailsAndLock()
     {
         using var temporary = TemporaryLibrary.Reserve("Holidays");
-        var store = LibraryTestBed.CreateStore(new TestClock(LibraryTestBed.Start));
+        var store = LibraryTestBed.CreateStore(new ManualClock(LibraryTestBed.Start));
 
         await using (var library = await store.CreateAsync(temporary.ParentDirectory, "Holidays", Token))
         {
@@ -75,7 +77,7 @@ public sealed class LibraryStoreTests
     public async Task CreateAsync_FailsAfterDatabaseIsWritten_RemovesFolderSoItCanBeCreatedAgain()
     {
         using var temporary = TemporaryLibrary.Reserve();
-        var failing = new LibraryStore(new TestClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        var failing = new LibraryStore(new ManualClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => failing.CreateAsync(temporary.ParentDirectory, "test", Token));
 
@@ -89,7 +91,7 @@ public sealed class LibraryStoreTests
     {
         using var temporary = TemporaryLibrary.Reserve();
         Directory.CreateDirectory(temporary.LibraryDirectory);
-        var failing = new LibraryStore(new TestClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        var failing = new LibraryStore(new ManualClock(LibraryTestBed.Start), new ThrowingLogger<LibraryStore>(), Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => failing.CreateAsync(temporary.ParentDirectory, "test", Token));
 
@@ -208,7 +210,7 @@ public sealed class LibraryStoreTests
             command.ExecuteNonQuery();
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
 
         var exception = await Assert.ThrowsAsync<LibraryOpenException>(() => bed.Store.OpenAsync(bed.Temporary.LibraryDirectory, Token));
 
@@ -228,13 +230,14 @@ public sealed class LibraryStoreTests
             command.ExecuteNonQuery();
         }
 
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
 
         await bed.OpenAgainAsync();
 
         Assert.Equal(Library.CurrentSchemaVersion, bed.Library.Library.SchemaVersion);
     }
 
+    [Large]
     [Fact]
     public async Task OpenAsync_LibraryAtEachOlderVersion_BacksUpAndUpgradesKeepingData()
     {
@@ -257,7 +260,7 @@ public sealed class LibraryStoreTests
                 await db.GetService<IMigrator>().MigrateAsync(migrations[version - 1], cancellationToken: Token);
             }
 
-            SqliteConnection.ClearAllPools();
+            bed.ReleaseConnections();
 
             await bed.OpenAgainAsync();
 

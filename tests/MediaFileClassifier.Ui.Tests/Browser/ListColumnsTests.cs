@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.Views.Browser;
@@ -47,10 +48,11 @@ public sealed class ListColumnsTests
     });
 
     [Fact]
-    public Task Changes_AreSavedAfterAPause_NotOnEveryStep() => TestApp.RunAsync(async () =>
+    public Task Changes_AreSavedAfterAPause_NotOnEveryStep() => TestApp.RunAsync(() =>
     {
         var store = new InMemorySettingsStore();
-        var columns = new ListColumnsViewModel(store);
+        var clock = new ManualClock();
+        var columns = new ListColumnsViewModel(store, clock);
         var writes = store.WriteCount;
 
         for (var width = 300; width < 340; width += 4)
@@ -58,12 +60,28 @@ public sealed class ListColumnsTests
             columns.Resize(ListColumnKind.Name, width);
         }
 
+        clock.Advance(TimeSpan.FromMilliseconds(499));
         Assert.Equal(writes, store.WriteCount);
-        await Task.Delay(700);
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        clock.Advance(TimeSpan.FromMilliseconds(1));
 
         Assert.Equal(writes + 1, store.WriteCount);
         Assert.Contains("Name:336", store.Get(BrowserSettings.ListColumns), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task AChange_IsNotSaved_ByATimerThatOutlivesTheViewModel() => TestApp.RunAsync(() =>
+    {
+        var store = new InMemorySettingsStore();
+        var clock = new ManualClock();
+        var columns = new ListColumnsViewModel(store, clock);
+        var writes = store.WriteCount;
+        columns.Resize(ListColumnKind.Name, 333);
+
+        columns.Dispose();
+        clock.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(writes, store.WriteCount);
+        Assert.Equal(0, clock.ActiveTimerCount);
     });
 
     [Theory]

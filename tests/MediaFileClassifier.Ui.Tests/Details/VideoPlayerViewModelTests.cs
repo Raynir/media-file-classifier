@@ -1,9 +1,11 @@
+using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Controls;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Shell;
@@ -28,6 +30,7 @@ public sealed class VideoPlayerViewModelTests
     private readonly FakeCapabilityGate gate = new();
     private readonly ShellLayout layout = new();
     private readonly FakeKeyframes keyframes = new();
+    private readonly ManualClock clock = new();
 
     [Fact]
     public Task Show_AVideo_OpensItPausedAfterTheDelay() => TestApp.RunAsync(() =>
@@ -39,7 +42,7 @@ public sealed class VideoPlayerViewModelTests
         Assert.True(video.IsActive);
         Assert.True(video.IsOpening);
         Assert.Empty(factory.Players);
-        Settle(video);
+        Settle();
         Assert.Equal([@"Open C:\media\a.mp4 00:00:00 paused"], factory.Player.Requests);
         Assert.Same(video.Frames, factory.Player.Sink);
         Assert.False(video.TogglePlayCommand.CanExecute(null));
@@ -92,7 +95,7 @@ public sealed class VideoPlayerViewModelTests
         video.Show(Item(MediaType.Video, "a.mp4"));
         video.JumpTo(TimeSpan.FromSeconds(83));
         Assert.Equal(TimeSpan.FromSeconds(83), video.Position);
-        Settle(video);
+        Settle();
         video.JumpTo(TimeSpan.FromSeconds(84));
 
         Assert.Equal(
@@ -123,7 +126,7 @@ public sealed class VideoPlayerViewModelTests
         Assert.Equal("Close", factory.Player.Requests[^1]);
         Assert.False(video.IsActive);
         Assert.Equal(PlaybackState.Closed, video.State);
-        Pump.For(VideoPlayerViewModel.OpenDelay * 2);
+        Settle();
         Assert.Single(factory.Players);
         Assert.DoesNotContain(factory.Player.Requests, request => request.Contains("b.jpg", StringComparison.Ordinal));
 
@@ -139,9 +142,9 @@ public sealed class VideoPlayerViewModelTests
         video.Show(Item(MediaType.Video, "a.mp4"));
         video.Show(Item(MediaType.Video, "b.mp4"));
         video.Show(Item(MediaType.Video, "c.mp4"));
-        Settle(video);
+        Settle();
         video.Show(Item(MediaType.Video, "d.mp4"));
-        Settle(video);
+        Settle();
 
         Assert.Single(factory.Players);
         Assert.Equal(
@@ -170,7 +173,7 @@ public sealed class VideoPlayerViewModelTests
         using var video = Create();
 
         video.Show(Item(MediaType.Video, "a.mp4", availability));
-        Pump.For(VideoPlayerViewModel.OpenDelay * 2);
+        Settle();
 
         Assert.False(video.IsActive);
         Assert.Empty(factory.Players);
@@ -183,7 +186,7 @@ public sealed class VideoPlayerViewModelTests
         using var video = Create();
 
         video.Show(Item(MediaType.Video, "a.mp4"));
-        Pump.For(VideoPlayerViewModel.OpenDelay * 2);
+        Settle();
 
         Assert.True(video.IsActive);
         Assert.Equal(PlaybackState.Failed, video.State);
@@ -214,14 +217,14 @@ public sealed class VideoPlayerViewModelTests
         video.ToggleMuteCommand.Execute(null);
 
         video.Show(Item(MediaType.Video, "a.mp4"));
-        Settle(video);
+        Settle();
 
         Assert.Equal((40, true), (factory.Player.Volume, factory.Player.IsMuted));
         Assert.Equal("Unmute", video.MuteText);
         video.Volume = 75;
         video.ToggleMuteCommand.Execute(null);
         video.Show(Item(MediaType.Video, "b.mp4"));
-        Settle(video);
+        Settle();
         Assert.Equal((75, false), (factory.Player.Volume, factory.Player.IsMuted));
         Assert.Equal("Mute", video.MuteText);
     });
@@ -271,7 +274,7 @@ public sealed class VideoPlayerViewModelTests
         keyframes.Gate = new TaskCompletionSource();
         video.Show(Item(MediaType.Video, "b.mp4"));
         Assert.Empty(video.Markers);
-        Settle(video);
+        Settle();
         video.Show(Item(MediaType.Image, "c.jpg"));
         keyframes.Gate.SetResult();
         Pump.For(TimeSpan.FromMilliseconds(50));
@@ -297,7 +300,7 @@ public sealed class VideoPlayerViewModelTests
 
         video.Dispose();
         video.Show(Item(MediaType.Video, "b.mp4"));
-        Pump.For(VideoPlayerViewModel.OpenDelay * 2);
+        Settle();
 
         Assert.True(factory.Player.IsDisposed);
         Assert.Single(factory.Players);
@@ -348,15 +351,20 @@ public sealed class VideoPlayerViewModelTests
             id, fileName, Path.GetExtension(fileName).TrimStart('.'), type, 1000, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, MediaItemStatus.Indexed, null, location, null, null, null, []);
     }
 
-    private static void Settle(VideoPlayerViewModel video) => Pump.For(VideoPlayerViewModel.OpenDelay * 2);
+    // The open delay passes on the fake clock, and the continuation that follows it runs on this thread.
+    private void Settle()
+    {
+        clock.Advance(VideoPlayerViewModel.OpenDelay);
+        Dispatcher.UIThread.RunJobs();
+    }
 
-    private VideoPlayerViewModel Create() => new(factory, keyframes, gate, layout, Localizer.Current);
+    private VideoPlayerViewModel Create() => new(factory, keyframes, gate, layout, Localizer.Current, clock: clock);
 
     private VideoPlayerViewModel Opened()
     {
         var video = Create();
         video.Show(Item(MediaType.Video, "a.mp4"));
-        Settle(video);
+        Settle();
         factory.Player.SetState(PlaybackState.Paused, TimeSpan.FromSeconds(90));
         Pump.Until(() => video.State == PlaybackState.Paused);
         return video;

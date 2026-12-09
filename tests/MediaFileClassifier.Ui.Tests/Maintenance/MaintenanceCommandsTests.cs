@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Maintenance;
@@ -154,7 +155,7 @@ public sealed class MaintenanceCommandsTests
         sender.OnRebuild = async (_, token) =>
         {
             started.SetResult();
-            await Task.Delay(Timeout.Infinite, token);
+            await TestWait.NeverAsync(token);
         };
 
         var refresh = Commands().RefreshIndexAsync();
@@ -291,7 +292,7 @@ public sealed class MaintenanceCommandsTests
         {
             command.Progress!.Report(0.426);
             reported.SetResult();
-            await Task.Delay(Timeout.Infinite, token);
+            await TestWait.NeverAsync(token);
         };
 
         var refresh = Commands().RefreshIndexAsync();

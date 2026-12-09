@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
@@ -161,13 +162,7 @@ public sealed class DuplicatesViewModelTests
 
         public IgnoreDuplicateGroupCommand? LastIgnore { get; private set; }
 
-        public async Task WaitForQueryAsync(DuplicateGroupSort sort)
-        {
-            while (!sorts.Contains(sort))
-            {
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
-        }
+        public Task WaitForQueryAsync(DuplicateGroupSort sort) => TestWait.UntilAsync(() => sorts.Contains(sort), () => $"a query sorted by {sort}");
 
         protected override object? Handle(object request)
         {

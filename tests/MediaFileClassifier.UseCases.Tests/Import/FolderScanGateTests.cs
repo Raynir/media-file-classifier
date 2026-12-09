@@ -1,3 +1,4 @@
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Import;
 
 namespace MediaFileClassifier.UseCases.Tests.Import;
@@ -7,8 +8,6 @@ namespace MediaFileClassifier.UseCases.Tests.Import;
 /// </summary>
 public sealed class FolderScanGateTests
 {
-    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(100);
-
     private readonly FolderScanGate gate = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -31,11 +30,10 @@ public sealed class FolderScanGateTests
         var exclusive = gate.EnterExclusiveAsync(Token);
 
         first.Dispose();
-        await Task.Delay(Short, Token);
         Assert.False(exclusive.IsCompleted);
 
         second.Dispose();
-        (await exclusive.WaitAsync(TimeSpan.FromSeconds(5), Token)).Dispose();
+        (await exclusive.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
     }
 
     [Fact]
@@ -43,12 +41,10 @@ public sealed class FolderScanGateTests
     {
         var exclusive = await gate.EnterExclusiveAsync(Token);
         var shared = gate.EnterSharedAsync(Token);
-
-        await Task.Delay(Short, Token);
         Assert.False(shared.IsCompleted);
 
         exclusive.Dispose();
-        (await shared.WaitAsync(TimeSpan.FromSeconds(5), Token)).Dispose();
+        (await shared.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
     }
 
     [Fact]
@@ -57,16 +53,14 @@ public sealed class FolderScanGateTests
         var first = await gate.EnterSharedAsync(Token);
         var exclusive = gate.EnterExclusiveAsync(Token);
         var later = gate.EnterSharedAsync(Token);
-
-        await Task.Delay(Short, Token);
         Assert.False(later.IsCompleted);
 
         first.Dispose();
-        var hold = await exclusive.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        var hold = await exclusive.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token);
         Assert.False(later.IsCompleted);
 
         hold.Dispose();
-        (await later.WaitAsync(TimeSpan.FromSeconds(5), Token)).Dispose();
+        (await later.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
     }
 
     [Fact]
@@ -82,8 +76,8 @@ public sealed class FolderScanGateTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => other);
 
         exclusive.Dispose();
-        (await gate.EnterSharedAsync(Token).WaitAsync(TimeSpan.FromSeconds(5), Token)).Dispose();
-        (await gate.EnterExclusiveAsync(Token).WaitAsync(TimeSpan.FromSeconds(5), Token)).Dispose();
+        (await gate.EnterSharedAsync(Token).WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
+        (await gate.EnterExclusiveAsync(Token).WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
     }
 
     [Fact]
@@ -95,10 +89,9 @@ public sealed class FolderScanGateTests
 
         first.Dispose();
         first.Dispose();
-        await Task.Delay(Short, Token);
 
         Assert.False(exclusive.IsCompleted);
         second.Dispose();
-        (await exclusive.WaitAsync(TimeSpan.FromSeconds(5), Token)).Dispose();
+        (await exclusive.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
     }
 }

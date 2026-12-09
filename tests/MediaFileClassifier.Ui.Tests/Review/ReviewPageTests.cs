@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
@@ -5,6 +6,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Review;
@@ -86,7 +88,7 @@ public sealed class ReviewPageTests : IAsyncDisposable
         Assert.Equal(["Whole library", "Folder: photos"], page.ScopeOptions.Select(option => option.Label));
 
         page.SelectedScope = page.ScopeOptions[1];
-        await WaitForAsync(() => page.Progress is not null);
+        await TestWait.UntilAsync(() => page.Progress is not null, () => "page.Progress is not null");
         Assert.Equal(new ReviewProgress(1, 3), page.Progress);
         page.Deactivate();
     }
@@ -108,11 +110,11 @@ public sealed class ReviewPageTests : IAsyncDisposable
 
         // A folder with nothing pending shows the empty-scope state, not "all caught up".
         page.SelectedScope = page.ScopeOptions[1];
-        await WaitForAsync(() => page.Progress is not null);
+        await TestWait.UntilAsync(() => page.Progress is not null, () => "page.Progress is not null");
         Assert.True(page.IsScopeEmpty);
         Assert.False(page.IsCaughtUp);
         page.ShowWholeLibraryCommand.Execute(null);
-        await WaitForAsync(() => page.Progress is not null);
+        await TestWait.UntilAsync(() => page.Progress is not null, () => "page.Progress is not null");
         Assert.True(page.IsCaughtUp);
         page.Deactivate();
     }
@@ -179,16 +181,6 @@ public sealed class ReviewPageTests : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => app.DisposeAsync();
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 200 && !condition(); attempt++)
-        {
-            await Task.Delay(25, Token);
-        }
-
-        Assert.True(condition());
-    }
 
     private async Task<IReadOnlyList<MediaItem>> CreateLibraryAsync(int analysed, int unanalysed)
     {

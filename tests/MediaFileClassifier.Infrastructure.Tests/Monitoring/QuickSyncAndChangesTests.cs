@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Discovery;
@@ -55,8 +56,16 @@ public sealed class QuickSyncAndChangesTests : IAsyncLifetime
         var stat = await bed.Get<IMediaFileSource>().GetStatAsync(new FileLocation(bed.Folder.ToHandle(), "new.png"), Token);
         await bed.Get<ChangeProcessor>().SubmitAsync(bed.Folder.Id, [new FolderChange(FolderChangeKind.Changed, "new.png", Stat: stat)], Token);
         clock.Advance(ChangeProcessor.GatherQuiet);
-        await WaitForChangeJobAsync();
-        await Task.Delay(200, Token);
+        var change = await TestWait.UntilAsync(
+            async token => (await bed.Library.Jobs.GetUnfinishedJobsAsync(token)).FirstOrDefault(job => job.Description.StartsWith("Import changes", StringComparison.Ordinal)),
+            job => job is not null,
+            _ => "the change to be queued");
+
+        // The change is applied while the sync's listing is still held.
+        await TestWait.UntilAsync(
+            token => bed.Library.Jobs.GetWorkItemsAsync(change!.Id, token),
+            items => items.Any(item => item.Stage == ChangeProcessingStages.Apply && item.State != WorkItemState.Queued),
+            items => $"the change's apply to start; {string.Join(", ", items.Select(item => $"{item.Stage} {item.State}"))}");
         discovery.Resume();
         await bed.WaitUntilIdleAsync();
 
@@ -67,16 +76,6 @@ public sealed class QuickSyncAndChangesTests : IAsyncLifetime
         foreach (var job in jobs)
         {
             Assert.DoesNotContain(await bed.Library.Jobs.GetWorkItemsAsync(job.Id, Token), item => item.State != WorkItemState.Completed);
-        }
-    }
-
-    private async Task WaitForChangeJobAsync()
-    {
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!(await bed.Library.Jobs.GetUnfinishedJobsAsync(Token)).Any(job => job.Description.StartsWith("Import changes", StringComparison.Ordinal)))
-        {
-            Assert.True(DateTime.UtcNow < end, "The change wasn't queued.");
-            await Task.Delay(20, Token);
         }
     }
 

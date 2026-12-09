@@ -1,7 +1,9 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Diagnostics;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.TestSupport;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
 
@@ -53,6 +55,7 @@ public sealed class LibraryStatisticsTests : IAsyncLifetime
         Assert.Equal(LibraryStatistics.Empty, statistics);
     }
 
+    [Large]
     [Fact]
     public async Task Statistics_At100kItems_ReturnInUnder100Ms()
     {

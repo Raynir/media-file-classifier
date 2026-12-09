@@ -1,0 +1,23 @@
+# Search-as-you-type and list view on the injected timers (MFC-1131). Steps are described in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/search-debounce.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+library sample
+shot 01-browse
+
+# Typing alone starts the search once the keystrokes pause (no Enter).
+focus SearchBox
+type jpeg
+wait 1500ms
+shot 02-typed-search
+
+# Emptying the box goes back to browsing after the pause.
+key Ctrl+A
+key Delete
+wait 1500ms
+shot 03-cleared
+
+# The list view builds its column save timer.
+command view.list
+wait-for visible ListHeader
+shot 04-list

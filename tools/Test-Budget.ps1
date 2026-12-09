@@ -1,0 +1,166 @@
+<#
+.SYNOPSIS
+    Checks the test durations in xunit TRX files against the budgets of D744 (MFC-1125, D747).
+
+.DESCRIPTION
+    Reads every *.trx under -ResultsDirectory (one per test project) and checks:
+      * a default-run test takes at most -TestBudgetSeconds (5 s), unless it is in the allowlist;
+      * a project's wall time stays within its budget (Infrastructure 3.5 min, Ui 2.5 min, every other project 30 s);
+      * an allowlist entry still names a test that is slow (the allowlist may only shrink).
+    It writes a per-project duration summary (Markdown) and, on GitHub Actions, adds it to the job summary.
+
+    A test's time is its wall time inside a run where every test project runs at once, so it swings with the machine's
+    load: of the tests over 5 s in a run, most are over in that run only. So with -Enforce (CI, MFC-1132) only a test
+    that takes more than -FailSeconds (30 s) and is not in the allowlist fails
+    the run (exit 1). A test between 5 s and 30 s, a project over its wall budget and a stale allowlist entry are
+    warnings. Without -Enforce nothing fails.
+
+    -WriteAllowlist rewrites the allowlist from the TRX files: every test over the budget, one name per line.
+
+    Allowlist format (tools/test-budget-allowlist.txt): one full test name per line as in the TRX, '#' starts a comment,
+    and a trailing '*' matches a prefix (for a parameterised test: the name up to the '(').
+#>
+[CmdletBinding()]
+param(
+    [string] $ResultsDirectory = 'TestResults',
+    [string] $AllowlistPath = (Join-Path $PSScriptRoot 'test-budget-allowlist.txt'),
+    [string] $SummaryPath,
+    [double] $TestBudgetSeconds = 5,
+    [double] $FailSeconds = 30,
+    [switch] $Enforce,
+    [switch] $WriteAllowlist
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Wall budget per project in seconds; a project not listed gets the default.
+$projectBudgets = @{
+    'MediaFileClassifier.Infrastructure.Tests' = 210
+    'MediaFileClassifier.Ui.Tests'             = 150
+}
+$defaultProjectBudget = 30
+
+if (-not $SummaryPath) { $SummaryPath = Join-Path $ResultsDirectory 'test-durations.md' }
+
+$files = @(Get-ChildItem -Path $ResultsDirectory -Filter '*.trx' -Recurse -File)
+if ($files.Count -eq 0) { throw "No .trx files under '$ResultsDirectory'. Run dotnet test with --report-xunit-trx first." }
+
+$projects = foreach ($file in $files) {
+    [xml] $trx = Get-Content -LiteralPath $file.FullName -Raw
+    $ns = [Xml.XmlNamespaceManager]::new($trx.NameTable)
+    $ns.AddNamespace('t', 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010')
+    $storage = $trx.SelectSingleNode('//t:UnitTest[@storage]', $ns)
+    $name = if ($storage) { [IO.Path]::GetFileNameWithoutExtension($storage.GetAttribute('storage')) } else { $file.BaseName }
+    $times = $trx.SelectSingleNode('/t:TestRun/t:Times', $ns)
+    $wall = ([datetimeoffset] $times.GetAttribute('finish') - [datetimeoffset] $times.GetAttribute('start')).TotalSeconds
+    $tests = @($trx.SelectNodes('//t:UnitTestResult[@duration]', $ns) | ForEach-Object {
+        [pscustomobject] @{ Name = $_.GetAttribute('testName'); Seconds = [TimeSpan]::Parse($_.GetAttribute('duration')).TotalSeconds }
+    })
+    [pscustomobject] @{
+        Name   = $name
+        Wall   = $wall
+        Budget = if ($projectBudgets.ContainsKey($name)) { $projectBudgets[$name] } else { $defaultProjectBudget }
+        Tests  = $tests
+    }
+}
+$projects = @($projects | Sort-Object Name)
+
+if ($WriteAllowlist) {
+    $slow = $projects.Tests | Where-Object { $_.Seconds -gt $TestBudgetSeconds } | ForEach-Object { $_.Name } | Sort-Object -Unique
+    $header = @(
+        "# Default-run tests allowed to take more than $TestBudgetSeconds s (D744). Tools/Test-Budget.ps1 reads it.",
+        '# The list may only shrink: fix a test, then delete its line. One full test name per line; a trailing * matches a prefix.'
+    )
+    Set-Content -LiteralPath $AllowlistPath -Value ($header + $slow)
+    Write-Host "Wrote $($slow.Count) names to $AllowlistPath"
+    return
+}
+
+$allowed = @()
+if (Test-Path -LiteralPath $AllowlistPath) {
+    $allowed = @(Get-Content -LiteralPath $AllowlistPath | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+}
+function Test-Allowed([string] $testName) {
+    foreach ($entry in $allowed) {
+        if ($entry.EndsWith('*')) { if ($testName.StartsWith($entry.TrimEnd('*'), [StringComparison]::Ordinal)) { return $true } }
+        elseif ($testName -ceq $entry) { return $true }
+    }
+    return $false
+}
+
+$violations = [Collections.Generic.List[string]]::new()
+$failures = [Collections.Generic.List[string]]::new()
+$report = [Text.StringBuilder]::new()
+[void] $report.AppendLine('## Test durations')
+[void] $report.AppendLine()
+[void] $report.AppendLine('| Project | Tests | Wall time | Budget | Slowest test | Over 5 s | Result |')
+[void] $report.AppendLine('|---|---:|---:|---:|---:|---:|---|')
+
+$overBudgetTests = [Collections.Generic.List[object]]::new()
+$seenSlow = [Collections.Generic.HashSet[string]]::new()
+foreach ($project in $projects) {
+    $slow = @($project.Tests | Where-Object { $_.Seconds -gt $TestBudgetSeconds })
+    foreach ($test in $slow) { [void] $seenSlow.Add($test.Name) }
+    $unlisted = @($slow | Where-Object { -not (Test-Allowed $_.Name) })
+    foreach ($test in $unlisted) {
+        $overBudgetTests.Add([pscustomobject] @{ Project = $project.Name; Name = $test.Name; Seconds = $test.Seconds })
+        $message = '{0}: {1} took {2:N1} s (budget {3:N0} s, not in the allowlist)' -f $project.Name, $test.Name, $test.Seconds, $TestBudgetSeconds
+        $violations.Add($message)
+        if ($test.Seconds -gt $FailSeconds) { $failures.Add($message) }
+    }
+    $wallOver = $project.Wall -gt $project.Budget
+    if ($wallOver) {
+        $violations.Add(('{0}: wall time {1:N0} s is over its budget of {2:N0} s' -f $project.Name, $project.Wall, $project.Budget))
+    }
+    $slowest = ($project.Tests | Measure-Object -Property Seconds -Maximum).Maximum
+    $result = if ($wallOver -or $unlisted.Count -gt 0) { 'over budget' } else { 'ok' }
+    [void] $report.AppendLine(('| {0} | {1} | {2:N0} s | {3:N0} s | {4:N1} s | {5} | {6} |' -f $project.Name, $project.Tests.Count, $project.Wall, $project.Budget, $slowest, $slow.Count, $result))
+}
+
+# The allowlist may only shrink: an entry that no longer names a slow test must go.
+# Only an entry whose tests ran in this run and are all well under the budget (below half of it) counts as stale, so a filtered run
+# or a test at 4.9 s on a fast machine does not flag it.
+function Test-Matches([string] $entry, [string] $testName) {
+    if ($entry.EndsWith('*')) { return $testName.StartsWith($entry.TrimEnd('*'), [StringComparison]::Ordinal) }
+    return $testName -ceq $entry
+}
+$stale = @($allowed | Where-Object {
+    $entry = $_
+    $matching = @($projects.Tests | Where-Object { Test-Matches $entry $_.Name })
+    $matching.Count -gt 0 -and -not ($matching | Where-Object { $_.Seconds -ge $TestBudgetSeconds / 2 })
+})
+foreach ($entry in $stale) { $violations.Add("allowlist entry is not slow any more, delete it: $entry") }
+
+if ($overBudgetTests.Count -gt 0) {
+    [void] $report.AppendLine()
+    [void] $report.AppendLine("### Tests over $TestBudgetSeconds s that are not in the allowlist")
+    [void] $report.AppendLine()
+    [void] $report.AppendLine('| Seconds | Test | Project |')
+    [void] $report.AppendLine('|---:|---|---|')
+    foreach ($test in ($overBudgetTests | Sort-Object Seconds -Descending)) {
+        [void] $report.AppendLine(('| {0:N1} | `{1}` | {2} |' -f $test.Seconds, $test.Name, $test.Project))
+    }
+}
+if ($stale.Count -gt 0) {
+    [void] $report.AppendLine()
+    [void] $report.AppendLine('### Allowlist entries that are not slow any more (delete them)')
+    [void] $report.AppendLine()
+    foreach ($entry in $stale) { [void] $report.AppendLine("- ``$entry``") }
+}
+[void] $report.AppendLine()
+$mode = if ($Enforce) { 'enforced' } else { 'report-only' }
+[void] $report.AppendLine("Mode: $mode (fails over $FailSeconds s). $($violations.Count) warning(s), $($failures.Count) failure(s); the allowlist has $($allowed.Count) entries.")
+
+$text = $report.ToString()
+Set-Content -LiteralPath $SummaryPath -Value $text
+if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $text }
+Write-Host $text
+
+foreach ($violation in $violations) {
+    if ($env:GITHUB_ACTIONS) {
+        $level = if ($Enforce -and $failures.Contains($violation)) { 'error' } else { 'warning' }
+        Write-Host "::$level title=Test budget::$violation"
+    }
+    else { Write-Host "BUDGET: $violation" }
+}
+if ($failures.Count -gt 0 -and $Enforce) { exit 1 }

@@ -21,7 +21,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Navigation;
 /// refreshed when a library opens and, at most once a second, while its items change (E13-S02-T04). Collapsed, the
 /// panel is the icon rail (D108). Use it on the UI thread.
 /// </summary>
-public sealed partial class NavigationPanelViewModel : ViewModelBase
+public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposable
 {
     /// <summary>
     /// The shortest time between two count refreshes while items change.
@@ -37,7 +37,8 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
     private IMediaItemRepository? watched;
     private IDuplicateGroupRepository? watchedDuplicates;
     private IAnalyzerStateRepository? watchedAnalysis;
-    private DispatcherTimer? refreshTimer;
+    private readonly TimeProvider clock;
+    private UiTimer? refreshTimer;
     private bool refreshPending;
     private NavigationEntry? selected;
 
@@ -50,13 +51,15 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
     /// <param name="layout">The panel's collapsed state and the collapsed sections.</param>
     /// <param name="dialogs">Raises when the folders dialog closes.</param>
     /// <param name="pages">Swaps pages such as Duplicates with the media browser, or <c>null</c> for none.</param>
+    /// <param name="clock">Times the refresh, or <c>null</c> for the system clock.</param>
     public NavigationPanelViewModel(
         IEnumerable<INavigationContributor> contributors,
         LibraryItemsSource source,
         ILibrarySession session,
         ShellLayout layout,
         LibraryDialogs dialogs,
-        BrowserPages? pages = null)
+        BrowserPages? pages = null,
+        TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(contributors);
         ArgumentNullException.ThrowIfNull(dialogs);
@@ -65,6 +68,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         this.source = source;
         this.session = session;
         this.layout = layout;
+        this.clock = clock ?? TimeProvider.System;
         this.pages = pages;
         if (pages is not null)
         {
@@ -435,7 +439,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         refreshPending = true;
         if (refreshTimer is null)
         {
-            refreshTimer = new DispatcherTimer { Interval = RefreshInterval };
+            refreshTimer = new UiTimer(clock, RefreshInterval);
             refreshTimer.Tick += async (_, _) =>
             {
                 refreshTimer.Stop();
@@ -455,5 +459,11 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase
         }
 
         refreshTimer.Start();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        refreshTimer?.Dispose();
     }
 }

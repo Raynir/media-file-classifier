@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Tests.Import;
@@ -79,7 +80,7 @@ public sealed class PartialFolderRescanTests : IAsyncLifetime
     [Fact]
     public async Task Reconcile_PartialFolderGone_IsOfflineAndNothingIsMissing()
     {
-        Directory.Delete(downloads.Path, recursive: true);
+        TemporaryFolder.Delete(downloads.Path);
 
         var result = await bed.Get<Reconciler>().ReconcileAsync(bed.Library, [partial], Token);
 

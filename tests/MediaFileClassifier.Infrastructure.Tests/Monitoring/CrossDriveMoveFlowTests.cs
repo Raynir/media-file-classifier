@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
@@ -200,12 +201,7 @@ public sealed class CrossDriveMoveFlowTests : IAsyncLifetime
     {
         var jobs = (await AllJobsAsync()).Count;
         clock.Advance(time);
-        var end = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while ((await AllJobsAsync()).Count <= jobs)
-        {
-            Assert.True(DateTime.UtcNow < end, "The changes weren't queued.");
-            await Task.Delay(20, Token);
-        }
+        await TestWait.UntilAsync(_ => AllJobsAsync(), all => all.Count > jobs, all => $"a new job after {jobs}; {all.Count} jobs");
     }
 
     private async Task<IReadOnlyList<Domain.Jobs.ProcessingJob>> AllJobsAsync() =>

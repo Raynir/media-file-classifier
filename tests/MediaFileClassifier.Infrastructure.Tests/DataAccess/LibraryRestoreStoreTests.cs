@@ -1,5 +1,4 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
-using Microsoft.Data.Sqlite;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -88,7 +87,7 @@ public sealed class LibraryRestoreStoreTests : IAsyncLifetime
     {
         var backup = await BackUpAsync();
         await bed.Library.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         var original = await File.ReadAllBytesAsync(Database, Token);
         await File.WriteAllBytesAsync(Database + "-wal", [1, 2, 3], Token);
         await File.WriteAllBytesAsync(Database + "-shm", [4], Token);
@@ -119,7 +118,7 @@ public sealed class LibraryRestoreStoreTests : IAsyncLifetime
     {
         var backup = await BackUpAsync();
         await bed.Library.DisposeAsync();
-        SqliteConnection.ClearAllPools();
+        bed.ReleaseConnections();
         var original = await File.ReadAllBytesAsync(Database, Token);
         await File.WriteAllTextAsync(Path.Combine(Backups, "library-damaged-20261030-120000-000.db"), "taken", Token);
 

@@ -18,15 +18,17 @@ internal sealed class WalCheckpointer : IAsyncDisposable
     public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(500);
 
     private readonly SqliteConnection connection;
+    private readonly TimeProvider pacing;
     private readonly Channel<bool> requests = Channel.CreateBounded<bool>(
         new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
 
     private readonly CancellationTokenSource stopping = new();
     private readonly Task loop;
 
-    private WalCheckpointer(SqliteConnection connection)
+    private WalCheckpointer(SqliteConnection connection, TimeProvider pacing)
     {
         this.connection = connection;
+        this.pacing = pacing;
         loop = Task.Run(RunAsync);
     }
 
@@ -34,12 +36,14 @@ internal sealed class WalCheckpointer : IAsyncDisposable
     /// Opens the checkpoint connection and starts the checkpointer.
     /// </summary>
     /// <param name="connections">Connection factory of the library.</param>
+    /// <param name="pacing">Times the <see cref="Interval"/> between checkpoints.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The checkpointer. The caller disposes it.</returns>
-    public static async Task<WalCheckpointer> StartAsync(LibraryConnectionFactory connections, CancellationToken cancellationToken)
+    public static async Task<WalCheckpointer> StartAsync(LibraryConnectionFactory connections, TimeProvider pacing, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(pacing);
         var connection = await connections.OpenAsync(cancellationToken).ConfigureAwait(false);
-        return new WalCheckpointer(connection);
+        return new WalCheckpointer(connection, pacing);
     }
 
     /// <summary>
@@ -77,7 +81,7 @@ internal sealed class WalCheckpointer : IAsyncDisposable
                     // The next request tries again; the WAL keeps every commit until then.
                 }
 
-                await Task.Delay(Interval, stopping.Token).ConfigureAwait(false);
+                await Task.Delay(Interval, pacing, stopping.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)

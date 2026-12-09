@@ -1,3 +1,4 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -195,7 +196,7 @@ public sealed class ModelStoreTierTests : IDisposable
             File.Move(file, Path.Combine(versionDirectory, Path.GetFileName(file)));
         }
 
-        Directory.Delete(model.Directory);
+        TemporaryFolder.Delete(model.Directory, recursive: false);
         var manifestPath = Path.Combine(versionDirectory, "manifest.json");
         var manifest = JsonNode.Parse(await File.ReadAllTextAsync(manifestPath, Token))!.AsObject();
         manifest.Remove("tierId");

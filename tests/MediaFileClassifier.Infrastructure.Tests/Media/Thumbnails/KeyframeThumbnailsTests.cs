@@ -1,8 +1,10 @@
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
+using MediaFileClassifier.Testing.Files;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkiaSharp;
 
@@ -27,7 +29,7 @@ public sealed class KeyframeThumbnailsTests : IDisposable
     {
         if (Directory.Exists(root))
         {
-            Directory.Delete(root, recursive: true);
+            TemporaryFolder.Delete(root);
         }
     }
 

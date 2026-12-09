@@ -1,16 +1,17 @@
-using System.Diagnostics;
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
-using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Analysis.Outdated;
@@ -105,12 +106,7 @@ public sealed class ReindexTests : IAsyncDisposable
         await bed!.Sender.Send(new UpdateAnalysisProfileCommand(Profile(slow)), Token);
 
         var result = await bed.Sender.Send(new AnalyzeScopeCommand(AnalysisScope.Outdated), Token);
-        var stopwatch = Stopwatch.StartNew();
-        while (Volatile.Read(ref started) < 2)
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), "The re-index never reached a second item.");
-            await Task.Delay(20, Token);
-        }
+        await TestWait.UntilAsync(() => Volatile.Read(ref started) >= 2, () => $"the re-index to reach a second item; {Volatile.Read(ref started)} started");
 
         await bed.Jobs.Current!.CancelJobAsync(result.JobId!.Value, Token);
         release.Set();

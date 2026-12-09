@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Editing;
@@ -351,7 +352,7 @@ public sealed class SuggestionQueueTests
 
         private static async Task<EditMetadataResult> HoldAsync(CancellationToken cancellationToken)
         {
-            await Task.Delay(Timeout.Infinite, cancellationToken);
+            await TestWait.NeverAsync(cancellationToken);
             return new EditMetadataResult([]);
         }
 

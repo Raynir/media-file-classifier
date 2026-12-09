@@ -1,6 +1,5 @@
-using System.Diagnostics;
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Security.Cryptography;
-using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -8,6 +7,7 @@ using MediaFileClassifier.Infrastructure.AI.Models;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Jobs;
@@ -77,14 +77,15 @@ public sealed class WaitingForModelTests : IAsyncLifetime
         Start(embed);
 
         var jobId = await scheduler!.EnqueueJobAsync(Job(Enumerable.Repeat(new WorkItemRequest(EmbedStage), 10)), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.WaitingForModel);
-        await Task.Delay(100, Token);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.WaitingForModel);
+
+        // The job waits because the dispatcher held its work back for the model: none of it can have started.
         Assert.Empty(embed.Started);
         Assert.Equal(0, await bed.Library.Jobs.CountPendingAsync(Token));
 
         await InstallModelAsync();
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
         Assert.Equal(10, embed.Started.Count);
         Assert.All(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token), item => Assert.Equal(WorkItemState.Completed, item.State));
     }
@@ -99,7 +100,7 @@ public sealed class WaitingForModelTests : IAsyncLifetime
         var jobId = await scheduler!.EnqueueJobAsync(
             Job([.. Enumerable.Repeat(new WorkItemRequest(EmbedStage), 3), .. Enumerable.Repeat(new WorkItemRequest(ThumbnailStage), 5)]),
             Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.WaitingForModel);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.WaitingForModel);
 
         Assert.Equal(5, thumbnails.Started.Count);
         Assert.Empty(embed.Started);
@@ -113,12 +114,12 @@ public sealed class WaitingForModelTests : IAsyncLifetime
         var thumbnails = new TestStageHandler(ThumbnailStage, ResourcePool.Cpu);
         Start(thumbnails, new ModelStage(EmbedStage));
         var jobId = await scheduler!.EnqueueJobAsync(Job([new WorkItemRequest(EmbedStage)]), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.WaitingForModel);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.WaitingForModel);
 
         Assert.True(await scheduler.EnqueueWorkAsync(jobId, [new WorkItemRequest(ThumbnailStage), new WorkItemRequest(ThumbnailStage)], Token));
 
-        await WaitUntilAsync(() => thumbnails.Started.Count == 2);
-        await WaitForJobAsync(jobId, ProcessingJobState.WaitingForModel);
+        await TestWait.UntilAsync(() => thumbnails.Started.Count == 2, () => $"thumbnails.Started.Count == 2; it's {thumbnails.Started.Count}");
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.WaitingForModel);
     }
 
     [Fact]
@@ -126,7 +127,7 @@ public sealed class WaitingForModelTests : IAsyncLifetime
     {
         Start(new ModelStage(EmbedStage));
         var jobId = await scheduler!.EnqueueJobAsync(Job([new WorkItemRequest(EmbedStage), new WorkItemRequest(EmbedStage)]), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.WaitingForModel);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.WaitingForModel);
         await scheduler.DisposeAsync();
         scheduler = null;
 
@@ -134,7 +135,7 @@ public sealed class WaitingForModelTests : IAsyncLifetime
         var embed = new ModelStage(EmbedStage);
         Start(embed);
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
         Assert.Equal(2, embed.Started.Count);
     }
 
@@ -143,11 +144,11 @@ public sealed class WaitingForModelTests : IAsyncLifetime
     {
         Start(new ModelStage(EmbedStage));
         var jobId = await scheduler!.EnqueueJobAsync(Job([new WorkItemRequest(EmbedStage)]), Token);
-        await WaitForJobAsync(jobId, ProcessingJobState.WaitingForModel);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.WaitingForModel);
 
         Assert.True(await scheduler.CancelJobAsync(jobId, Token));
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Cancelled);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Cancelled);
     }
 
     [Fact]
@@ -159,21 +160,11 @@ public sealed class WaitingForModelTests : IAsyncLifetime
 
         var jobId = await scheduler!.EnqueueJobAsync(Job([new WorkItemRequest(EmbedStage)]), Token);
 
-        await WaitForJobAsync(jobId, ProcessingJobState.Completed);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
         Assert.Single(embed.Started);
     }
 
     private static JobRequest Job(IEnumerable<WorkItemRequest> workItems) => new("test.analysis", "Analyze", JobPriority.Import, [.. workItems]);
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(15), "Timed out waiting for the condition.");
-            await Task.Delay(10, Token);
-        }
-    }
 
     private async Task InstallModelAsync()
     {
@@ -192,17 +183,6 @@ public sealed class WaitingForModelTests : IAsyncLifetime
         var limits = new Dictionary<ResourcePool, int> { [ResourcePool.Io] = 2, [ResourcePool.Cpu] = 2, [ResourcePool.Ai] = 1 };
         scheduler = new JobScheduler(bed.Library, handlers, limits, new JobProgressTracker(TimeProvider.System), TimeProvider.System, NullLogger.Instance, availability);
         scheduler.Start(startPaused: false);
-    }
-
-    private async Task WaitForJobAsync(Id<ProcessingJob> jobId, ProcessingJobState state)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        ProcessingJobState current;
-        while ((current = (await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State) != state)
-        {
-            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(15), $"Timed out waiting for the job to be {state}; it's {current}.");
-            await Task.Delay(20, Token);
-        }
     }
 
     /// <summary>

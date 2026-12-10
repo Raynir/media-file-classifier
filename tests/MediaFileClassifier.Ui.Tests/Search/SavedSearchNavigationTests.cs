@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Testing.Media;
@@ -29,6 +30,7 @@ using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.Tests.Search;
 
@@ -335,6 +337,23 @@ public sealed class SavedSearchNavigationTests
     });
 
     [Fact]
+    public Task FindSimilarEntry_WhoseItemPictureFailsToLoad_IsTriedAndLoggedOnce_NotOnEveryRefresh() => TestApp.RunAsync(async () =>
+    {
+        var session = new FailingSession();
+        using var bitmaps = new ThumbnailBitmapCache();
+        var logger = new WarningCounter();
+        var app = new App(localizer, thumbnails: new ThumbnailLoader(session, new FakeThumbnailCache(), bitmaps), logger: logger);
+        app.Sender.Add("alike", new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Similar: new SimilarSource(Id<MediaItem>.New(), "IMG_1.jpg", DateTimeOffset.UnixEpoch)));
+
+        await app.Navigation.RefreshAsync(CancellationToken.None);
+        await app.Navigation.RefreshAsync(CancellationToken.None);
+        await app.Navigation.RefreshAsync(CancellationToken.None);
+
+        Assert.Equal((1, 1), (session.Reads, logger.Warnings));
+        Assert.Null(app.Navigation.Section.Entries[0].ToolTipImage);
+    });
+
+    [Fact]
     public Task Counts_ForTwentySearches_DoLittleWorkOnTheUiThread() => TestApp.RunAsync(async () =>
     {
         var app = new App(localizer);
@@ -426,13 +445,53 @@ public sealed class SavedSearchNavigationTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private sealed class FailingSession : ILibrarySession
+    {
+        public event EventHandler? CurrentChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public int Reads { get; private set; }
+
+        public IOpenLibrary? Current
+        {
+            get
+            {
+                Reads++;
+                throw new IOException("the drive went away");
+            }
+        }
+
+        public Task SetCurrentAsync(IOpenLibrary? library) => Task.CompletedTask;
+    }
+
+    private sealed class WarningCounter : ILogger<SavedSearchNavigation>
+    {
+        public int Warnings { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings++;
+            }
+        }
+    }
+
     private sealed class App
     {
-        public App(Localizer localizer, InMemorySettingsStore? settings = null, ThumbnailLoader? thumbnails = null)
+        public App(Localizer localizer, InMemorySettingsStore? settings = null, ThumbnailLoader? thumbnails = null, ILogger<SavedSearchNavigation>? logger = null)
         {
             Items = new LibraryItemsSource(Sender, new FakeBrowserSession(open: false), Clock);
             Manager = new SavedSearchManager(Sender, Dialogs, localizer, new FakeNotifications()) { ShowSearch = search => Shown = search };
-            Navigation = new SavedSearchNavigation(Sender, Manager, localizer, settings, Items, thumbnails: thumbnails, currentSearch: () => Current, clock: Clock);
+            Navigation = new SavedSearchNavigation(Sender, Manager, localizer, settings, Items, thumbnails: thumbnails, currentSearch: () => Current, clock: Clock, logger: logger);
         }
 
         public StoreSender Sender { get; } = new();

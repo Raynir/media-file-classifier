@@ -616,7 +616,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
             var key = summary is { Kind: SavedSearchKind.Similar, ItemId: { } itemId, ItemModifiedAt: { } modified } && thumbnails is not null
                 ? FormattableString.Invariant($"{itemId}:{modified.UtcTicks}")
                 : null;
-            if (key == tracked.Entry.ToolTipImageKey)
+            if (key == tracked.Entry.ToolTipImageKey || (key is not null && key == tracked.FailedPictureKey))
             {
                 continue;
             }
@@ -630,6 +630,8 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
+                    // Remembered, so the next refresh doesn't try and log again until the item or its file changes.
+                    tracked.FailedPictureKey = key;
                     logger.LogWarning(exception, "Couldn't load the picture of a saved search");
                 }
             }
@@ -647,6 +649,8 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         public int? Count { get; set; }
 
         public bool Failed { get; set; }
+
+        public string? FailedPictureKey { get; set; }
 
         public AsyncRelayCommand? Update { get; init; }
     }

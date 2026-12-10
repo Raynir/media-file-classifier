@@ -38,6 +38,18 @@ public static class TestApp
     /// Runs an async test body on the headless UI thread, for code that decodes bitmaps or touches controls between awaits.
     /// </summary>
     /// <param name="action">The body.</param>
-    /// <returns>A task that completes with it.</returns>
-    public static Task RunAsync(Func<Task> action) => Session.Dispatch(action, TestContext.Current.CancellationToken);
+    /// <returns>A task that completes when the whole body has run, and fails if the body fails.</returns>
+    /// <remarks>
+    /// The body goes through the session's <c>Func&lt;Task&lt;TResult&gt;&gt;</c> overload, which keeps the headless
+    /// dispatcher running until the body's task ends. Passing the body as a plain <c>Func&lt;Task&gt;</c> would bind to
+    /// <c>Func&lt;TResult&gt;</c>: the returned task would end at the body's first await and hide later failures (MFC-1141).
+    /// </remarks>
+    public static Task RunAsync(Func<Task> action)
+        => Session.Dispatch(
+            async () =>
+            {
+                await action();
+                return true;
+            },
+            TestContext.Current.CancellationToken);
 }

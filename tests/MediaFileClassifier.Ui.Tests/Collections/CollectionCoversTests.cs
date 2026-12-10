@@ -13,6 +13,7 @@ using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Navigation;
+using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
@@ -48,10 +49,13 @@ public sealed class CollectionCoversTests : IAsyncDisposable
             services.AddSingleton<ICollectionDialogs>(dialogs);
             services.AddSingleton<ICoverImagePicker>(picker);
             services.AddSingleton<ICollectionCoverStore>(new CollectionCoverStore(NullLogger<CollectionCoverStore>.Instance));
-            services.AddSingleton<INotificationService>(notifications);
             services.AddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], TimeProvider.System));
             services.AddSingleton<IMediaResultSource>(provider => provider.GetRequiredService<LibraryItemsSource>());
         });
+
+        // AddUi registers INotificationService after configure runs, so a fake registered there is never used by the
+        // container's services (MFC-1141); record what the real service raises too. It raises at once on the UI thread.
+        app.Services.GetRequiredService<NotificationService>().Raised += (_, notification) => notifications.Notify(notification);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

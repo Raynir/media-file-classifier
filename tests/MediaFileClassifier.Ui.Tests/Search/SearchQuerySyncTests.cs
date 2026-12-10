@@ -47,7 +47,7 @@ public sealed class SearchQuerySyncTests
         Assert.Equal("From the search bar: type:video", chip.FromSearchBarLabel);
 
         // The panel's own control shows it too.
-        Assert.True(bed.Filters.Editors.OfType<BooleanFilterViewModel>().Single().IsOn);
+        Pump.Until(() => bed.Filters.Editors.OfType<BooleanFilterViewModel>().Single().IsOn);
         Assert.Equal("beach type:video favorite:yes", bed.Bar.Text);
     });
 

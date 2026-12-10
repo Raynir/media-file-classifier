@@ -125,7 +125,7 @@
                Opacity="0"
                IsHitTestVisible="False"
                Focusable="False"
-               Text="{Binding Suggestions.Announcement}"
+               Text="{Binding Announcement}"
                AutomationProperties.LiveSetting="Polite" />
     <Popup x:Name="SuggestionPopup"
            PlacementTarget="{Binding #SearchBox}"

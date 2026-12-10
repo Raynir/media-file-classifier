@@ -166,16 +166,17 @@ public sealed partial class SuggestionDataCache : IDisposable
         }
     }
 
+    // A stub library in a test container may have no repositories; there is nothing to watch then.
     private void Watch()
     {
         Unwatch();
         watched = session.Current;
         if (watched is not null)
         {
-            watched.Items.Changed += OnContentChangedEvent;
-            watched.Metadata.Changed += OnContentChangedEvent;
-            watched.Collections.Changed += OnContentChangedEvent;
-            watched.Folders.Changed += OnContentChangedEvent;
+            watched.Items?.Changed += OnContentChangedEvent;
+            watched.Metadata?.Changed += OnContentChangedEvent;
+            watched.Collections?.Changed += OnContentChangedEvent;
+            watched.Folders?.Changed += OnContentChangedEvent;
         }
     }
 
@@ -183,10 +184,10 @@ public sealed partial class SuggestionDataCache : IDisposable
     {
         if (watched is not null)
         {
-            watched.Items.Changed -= OnContentChangedEvent;
-            watched.Metadata.Changed -= OnContentChangedEvent;
-            watched.Collections.Changed -= OnContentChangedEvent;
-            watched.Folders.Changed -= OnContentChangedEvent;
+            watched.Items?.Changed -= OnContentChangedEvent;
+            watched.Metadata?.Changed -= OnContentChangedEvent;
+            watched.Collections?.Changed -= OnContentChangedEvent;
+            watched.Folders?.Changed -= OnContentChangedEvent;
             watched = null;
         }
     }

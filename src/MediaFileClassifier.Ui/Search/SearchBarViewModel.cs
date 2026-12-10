@@ -100,6 +100,10 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
                 {
                     OnPropertyChanged(nameof(IsSuggestionsOpen));
                 }
+                else if (e.PropertyName == nameof(SearchPopupViewModel.Announcement))
+                {
+                    OnPropertyChanged(nameof(Announcement));
+                }
                 else if (e.PropertyName == nameof(SearchPopupViewModel.IsPanelOpen))
                 {
                     OnPropertyChanged(nameof(IsHelpOpen));
@@ -174,6 +178,12 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// Gets the popup under the box, whose sections other Stories add (MFC-1140), or <see langword="null"/> without one.
     /// </summary>
     public SearchPopupViewModel? Suggestions { get; }
+
+    /// <summary>
+    /// Gets the popup's live announcement, or empty without a popup; the view binds to this, not to
+    /// <c>Suggestions.Announcement</c>, which would log a binding warning when there is no popup.
+    /// </summary>
+    public string Announcement => Suggestions?.Announcement ?? string.Empty;
 
     /// <summary>
     /// Gets a value indicating whether the popup is open. The view binds to this, not to <c>Suggestions.IsOpen</c>,

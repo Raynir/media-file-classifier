@@ -69,6 +69,19 @@ public sealed class FilterBySection : ISearchPopupSection
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(context);
+        if (row.Payload is not (TagSource or CollectionSource))
+        {
+            return SearchPopupAfter.Close;
+        }
+
+        // The word goes first (with the space after it, so no gap is left): changing the filters can rewrite the text
+        // (operators follow the chips), which would leave the offsets of the word pointing into something else.
+        if (CaretWord.Find(context.Text, context.Caret) is { } word && context.ReplaceText is { } replace)
+        {
+            var end = word.End < context.Text.Length && char.IsWhiteSpace(context.Text[word.End]) ? word.End + 1 : word.End;
+            replace(word.Start, end - word.Start, string.Empty);
+        }
+
         switch (row.Payload)
         {
             case TagSource tag:
@@ -82,15 +95,6 @@ public sealed class FilterBySection : ISearchPopupSection
                 var values = source.Filters.Get(QueryFilterIds.Collection) is MultiSelectValue current ? current.Values : [];
                 source.SetFilters(source.Filters.Set(QueryFilterIds.Collection, new MultiSelectValue([.. values, SubOptionValue.With(collection.Value)])));
                 break;
-            default:
-                return SearchPopupAfter.Close;
-        }
-
-        // The word the user was typing goes (with the space after it, so no gap is left); the rest of the text stays.
-        if (CaretWord.Find(context.Text, context.Caret) is { } word && context.ReplaceText is { } replace)
-        {
-            var end = word.End < context.Text.Length && char.IsWhiteSpace(context.Text[word.End]) ? word.End + 1 : word.End;
-            replace(word.Start, end - word.Start, string.Empty);
         }
 
         return SearchPopupAfter.Refresh;

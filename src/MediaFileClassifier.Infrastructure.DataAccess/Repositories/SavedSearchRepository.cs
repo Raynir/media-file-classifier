@@ -1,4 +1,6 @@
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
@@ -26,6 +28,23 @@ internal sealed partial class SavedSearchRepository(
     public Task<IReadOnlyList<SavedSearch>> GetAllAsync(CancellationToken cancellationToken = default) =>
         connections.ReadAsync<IReadOnlyList<SavedSearch>>(
             async (db, token) => await db.SavedSearches.AsNoTracking().ToListAsync(token).ConfigureAwait(false),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<SavedSearchListing>> GetListingsAsync(CancellationToken cancellationToken = default) =>
+        connections.ReadAsync<IReadOnlyList<SavedSearchListing>>(
+            async (db, token) => await db.SavedSearches.AsNoTracking()
+                .Select(search => new SavedSearchListing(
+                    search.Id,
+                    search.Name,
+                    EF.Property<SavedSearchKind>(search, "Kind"),
+                    EF.Property<IReadOnlyList<Id<MediaItem>>>(search, "SimilarItemIds"),
+                    EF.Property<string?>(search, "SimilarName"),
+                    EF.Property<string?>(search, "ImageName"),
+                    EF.Property<byte[]?>(search, "ImageCopy") != null
+                        && EF.Property<float[]?>(search, "ImageEmbedding") != null
+                        && EF.Property<Id<ModelRegistration>?>(search, "ImageModelId") != null))
+                .ToListAsync(token).ConfigureAwait(false),
             cancellationToken);
 
     /// <inheritdoc />

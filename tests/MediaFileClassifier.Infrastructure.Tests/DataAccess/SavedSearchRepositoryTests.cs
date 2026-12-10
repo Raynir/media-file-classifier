@@ -45,6 +45,27 @@ public sealed class SavedSearchRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetListings_EveryKind_GivesWhatTheListNeedsAndWhetherTheImageIsThere()
+    {
+        var text = SavedSearch.Create("Text", Query("text"), bed.Clock.GetUtcNow());
+        var image = SavedSearch.Create("Image", Query("image"), bed.Clock.GetUtcNow());
+        var similar = SavedSearch.Create("Similar", Query("similar"), bed.Clock.GetUtcNow());
+        foreach (var search in new[] { text, image, similar })
+        {
+            await Searches.AddAsync(search, Token);
+        }
+
+        await bed.ReopenAsync();
+        var listings = (await bed.Library.SavedSearches.GetListingsAsync(Token)).ToDictionary(listing => listing.Name);
+
+        Assert.Equal((SavedSearchKind.Text, false), (listings["Text"].Kind, listings["Text"].HasImage));
+        Assert.Equal((SavedSearchKind.Image, "sea.jpg", true), (listings["Image"].Kind, listings["Image"].ImageName, listings["Image"].HasImage));
+        Assert.Equal("IMG_1.jpg", listings["Similar"].SimilarName);
+        Assert.Equal(Query("similar").SimilarItemIds, listings["Similar"].SimilarItemIds);
+        Assert.Equal(image.Id, listings["Image"].Id);
+    }
+
+    [Fact]
     public async Task Add_NameOfAnotherIgnoringCaseAndSpaces_IsRefused()
     {
         await Searches.AddAsync(SavedSearch.Create("Red cars", Query("text"), bed.Clock.GetUtcNow()), Token);

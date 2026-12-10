@@ -1,0 +1,40 @@
+# A date preset chosen over a stale after: operator (MFC-1143): the operator goes from the text, the preset stays.
+# Run: dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/date-preset-operator.smoke --out artifacts/ui-smoke
+# Keys: 9 Tabs reach the Date combo box in the filter panel; the third Down picks a preset (Last 30 days).
+window 1400x900
+command view.theme-light
+library sample
+
+focus SearchBox
+type beach after:2023
+key Enter
+wait-for visible ActiveFilters
+wait 800ms
+shot 01-operator-chip
+
+focus FiltersButton
+key Space
+wait-for popup
+wait 400ms
+popup-shot 02-filter-panel
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Space
+wait 400ms
+popup-shot 03-dropdown
+popup-key Down
+popup-key Down
+popup-key Down
+popup-key Enter
+wait 800ms
+popup-shot 04-preset-picked
+key Escape
+wait 800ms
+shot 05-after-preset

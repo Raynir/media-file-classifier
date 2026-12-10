@@ -41,13 +41,14 @@ public sealed class SearchQuerySyncTests
 
         Assert.Equal(new MultiSelectValue(["Video"]), bed.Source.Filters.Get("media-type"));
         Assert.Equal(new BooleanValue(true), bed.Source.Filters.Get("favorite"));
-        Pump.Until(() => bed.Filters.Chips.Count == 2);
+        await TestWait.UntilAsync(() => bed.Filters.Chips.Count == 2, () => $"2 chips, saw {bed.Filters.Chips.Count}");
         var chip = bed.Filters.Chips.Single(item => item.FilterId == "media-type");
         Assert.True(chip.IsFromSearchBar);
         Assert.Equal("From the search bar: type:video", chip.FromSearchBarLabel);
 
         // The panel's own control shows it too.
-        Pump.Until(() => bed.Filters.Editors.OfType<BooleanFilterViewModel>().Single().IsOn);
+        // Through a posted update, after the chips (MFC-1141).
+        await TestWait.UntilAsync(() => bed.Filters.Editors.OfType<BooleanFilterViewModel>().Single().IsOn, () => "the favorites check box to be on");
         Assert.Equal("beach type:video favorite:yes", bed.Bar.Text);
     });
 

@@ -110,8 +110,9 @@ public sealed class CollectionCoversTests : IAsyncDisposable
     });
 
     [Fact]
-    public async Task ChoosingAnImage_CancellingThePicker_ChangesNothing()
+    public Task ChoosingAnImage_CancellingThePicker_ChangesNothing() => TestApp.RunAsync(async () =>
     {
+        // On the UI thread, so a notification would reach the recorder at once (MFC-1141).
         await OpenPanelAsync();
         var id = await CreateAsync("Wedding");
         picker.Path = null;
@@ -120,7 +121,7 @@ public sealed class CollectionCoversTests : IAsyncDisposable
 
         Assert.Empty(notifications.Raised);
         Assert.Empty(await Sender.Send(new GetCollectionCoversQuery(), Token));
-    }
+    });
 
     [Fact]
     public Task Reset_ReturnsTheEntryToItsIcon_AndDeletesTheCopy() => TestApp.RunAsync(async () =>

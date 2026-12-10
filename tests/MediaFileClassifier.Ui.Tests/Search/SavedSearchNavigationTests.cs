@@ -465,6 +465,7 @@ public sealed class SavedSearchNavigationTests
         app.Sender.Add("cars", Text("cars"));
         app.Manager.Forget();
         await TestWait.UntilAsync(() => app.Navigation.Section.Entries.Count == 2, () => "two entries");
+        Dispatcher.UIThread.RunJobs();
         Advance(app, SavedSearchNavigation.RecountDelay);
         await app.Navigation.Counting;
 

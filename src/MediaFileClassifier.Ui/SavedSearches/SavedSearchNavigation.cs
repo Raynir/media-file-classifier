@@ -414,7 +414,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
             await RefreshListAsync(CancellationToken.None);
 
             // Opening, clearing or renaming a saved search, or deleting one, changes no count: only a search that has no
-            // count yet (a new one) needs counting.
+            // count yet (a new one, or one whose count failed) needs counting.
             if (!disposed && (!counted || NeedsCount()))
             {
                 ScheduleRecount();
@@ -428,7 +428,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
     }
 
     private bool NeedsCount() =>
-        known.Values.Any(tracked => tracked.Summary?.Kind == SavedSearchKind.Text && tracked.Count is null && !tracked.Failed);
+        known.Values.Any(tracked => tracked.Summary?.Kind == SavedSearchKind.Text && tracked.Count is null);
 
     private void OnLibraryChanged()
     {
@@ -626,6 +626,11 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
             var key = summary is { Kind: SavedSearchKind.Similar, ItemId: { } itemId, ItemModifiedAt: { } modified } && thumbnails is not null
                 ? FormattableString.Invariant($"{itemId}:{modified.UtcTicks}")
                 : null;
+            if (key != tracked.FailedPictureKey)
+            {
+                tracked.FailedPictureKey = null;
+            }
+
             if (key == tracked.Entry.ToolTipImageKey || (key is not null && key == tracked.FailedPictureKey))
             {
                 continue;

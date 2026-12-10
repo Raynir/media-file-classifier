@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -20,6 +21,13 @@ public interface ISavedSearchRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The saved searches, in no particular order.</returns>
     Task<IReadOnlyList<SavedSearch>> GetAllAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets what the navigation panel lists of every saved search, without the picture and embedding of image searches.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The listings, in no particular order.</returns>
+    Task<IReadOnlyList<SavedSearchListing>> GetListingsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets a saved search.
@@ -80,3 +88,22 @@ public enum SavedSearchWriteOutcome
     /// <summary>Another saved search has the name.</summary>
     NameTaken,
 }
+
+/// <summary>
+/// The columns of a saved search that a list needs; the BLOB columns of an image search stay in the database.
+/// </summary>
+/// <param name="Id">Its ID.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Kind">The kind of search it runs, as stored.</param>
+/// <param name="SimilarItemIds">The items of a "find similar" search.</param>
+/// <param name="SimilarName">The first item's file name of a "find similar" search.</param>
+/// <param name="ImageName">The reference picture's file name of an image search.</param>
+/// <param name="HasImage">Whether an image search still has its embedding, model and picture, which the list doesn't load.</param>
+public sealed record SavedSearchListing(
+    Id<SavedSearch> Id,
+    string Name,
+    SavedSearchKind Kind,
+    IReadOnlyList<Id<MediaItem>> SimilarItemIds,
+    string? SimilarName,
+    string? ImageName,
+    bool HasImage);

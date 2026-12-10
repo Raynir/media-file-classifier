@@ -39,6 +39,20 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
     </Style>
   </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <!-- A row's tooltip: the picture of a "find similar" saved search (E09-S09-T03) above the wrapped text. -->
+    <DataTemplate DataType="nav:NavigationToolTip">
+      <StackPanel Spacing="{DynamicResource Space.XS}" MaxWidth="{DynamicResource Size.ToolTip.MaxWidth}">
+        <Image Source="{Binding Image}"
+               IsVisible="{Binding Image, Converter={x:Static ObjectConverters.IsNotNull}}"
+               MaxWidth="160"
+               MaxHeight="160"
+               Stretch="Uniform"
+               HorizontalAlignment="Left" />
+        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
 
   <Panel>
     <!-- Expanded: the sections as a tree. -->
@@ -69,19 +83,7 @@
         </TreeDataTemplate>
         <TreeDataTemplate DataType="nav:NavigationEntry" ItemsSource="{Binding Children}">
           <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">
-          <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
-            <ToolTip.Tip>
-              <!-- The picture of a "find similar" saved search (E09-S09-T03) above the text. -->
-              <StackPanel Spacing="{DynamicResource Space.XS}">
-                <Image Source="{Binding ToolTipImage}"
-                       IsVisible="{Binding ToolTipImage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       MaxWidth="160"
-                       MaxHeight="160"
-                       Stretch="Uniform"
-                       HorizontalAlignment="Left" />
-                <TextBlock Text="{Binding ToolTip}" />
-              </StackPanel>
-            </ToolTip.Tip>
+          <DockPanel HorizontalSpacing="{DynamicResource Space.S}" ToolTip.Tip="{Binding ToolTipContent}">
             <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{Binding Icon}"
                       IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
             <!-- A collection's cover (E11-S03-T03), lazily loaded; the icon shows until it is ready. -->
@@ -125,19 +127,8 @@
                             Classes.DropTarget="{Binding IsDropTarget}"
                             Command="{Binding $parent[UserControl].((vm:NavigationPanelViewModel)DataContext).SelectCommand}"
                             CommandParameter="{Binding}"
+                            ToolTip.Tip="{Binding ToolTipContent}"
                             AutomationProperties.Name="{Binding AutomationName}">
-                      <ToolTip.Tip>
-                              <!-- The picture of a "find similar" saved search (E09-S09-T03) above the text. -->
-                              <StackPanel Spacing="{DynamicResource Space.XS}">
-                                <Image Source="{Binding ToolTipImage}"
-                                       IsVisible="{Binding ToolTipImage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                       MaxWidth="160"
-                                       MaxHeight="160"
-                                       Stretch="Uniform"
-                                       HorizontalAlignment="Left" />
-                                <TextBlock Text="{Binding ToolTip}" />
-                              </StackPanel>
-                            </ToolTip.Tip>
                       <Panel>
                         <PathIcon Data="{Binding Icon}"
                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />

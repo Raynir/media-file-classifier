@@ -45,11 +45,11 @@ public sealed class GetSavedSearchesQueryHandler(ILibrarySession session) : IReq
             return [];
         }
 
-        var all = await library.SavedSearches.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var all = await library.SavedSearches.GetListingsAsync(cancellationToken).ConfigureAwait(false);
 
         // The first item of each "find similar" search, for its thumbnail (E09-S09-T03); one read for all of them.
-        var firstIds = all.Select(saved => saved.Query).Where(query => query.Kind == SavedSearchKind.Similar && query.SimilarItemIds.Count > 0)
-            .Select(query => query.SimilarItemIds[0]).Distinct().ToList();
+        var firstIds = all.Where(saved => saved.Kind == SavedSearchKind.Similar && saved.SimilarItemIds.Count > 0)
+            .Select(saved => saved.SimilarItemIds[0]).Distinct().ToList();
         var firstItems = firstIds.Count == 0
             ? new Dictionary<Id<MediaItem>, MediaItemSummary>()
             : (await library.Items.GetSummariesByIdsAsync(firstIds, cancellationToken).ConfigureAwait(false)).ToDictionary(item => item.Id);
@@ -60,18 +60,23 @@ public sealed class GetSavedSearchesQueryHandler(ILibrarySession session) : IReq
         ];
     }
 
-    private static SavedSearchSummary Summarize(SavedSearch saved, Dictionary<Id<MediaItem>, MediaItemSummary> firstItems)
+    private static SavedSearchSummary Summarize(SavedSearchListing saved, Dictionary<Id<MediaItem>, MediaItemSummary> firstItems)
     {
-        var query = saved.Query;
-        var detail = query.Kind switch
+        // As SavedSearchQuery.FromStored reads it: an image search without its picture, or a "find similar" without
+        // items, is a text search.
+        var kind = saved.Kind switch
         {
-            SavedSearchKind.Image => query.ImageName,
-            SavedSearchKind.Similar => query.SimilarName,
+            SavedSearchKind.Similar when saved.SimilarItemIds.Count > 0 => SavedSearchKind.Similar,
+            SavedSearchKind.Image when saved.HasImage && !string.IsNullOrWhiteSpace(saved.ImageName) => SavedSearchKind.Image,
+            _ => SavedSearchKind.Text,
+        };
+        var detail = kind switch
+        {
+            SavedSearchKind.Image => saved.ImageName,
+            SavedSearchKind.Similar => string.IsNullOrWhiteSpace(saved.SimilarName) ? "?" : saved.SimilarName,
             _ => null,
         };
-        var first = query.Kind == SavedSearchKind.Similar && query.SimilarItemIds.Count > 0 && firstItems.TryGetValue(query.SimilarItemIds[0], out var item)
-            ? item
-            : null;
-        return new SavedSearchSummary(saved.Id, saved.Name, query.Kind, detail, first?.Id, first?.FileModifiedAt);
+        var first = kind == SavedSearchKind.Similar && firstItems.TryGetValue(saved.SimilarItemIds[0], out var item) ? item : null;
+        return new SavedSearchSummary(saved.Id, saved.Name, kind, detail, first?.Id, first?.FileModifiedAt);
     }
 }

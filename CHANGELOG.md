@@ -15,6 +15,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- A row of the navigation panel with no tooltip text no longer opens an empty bubble, and a long tooltip wraps instead of running off the screen (MFC-1146).
 - Choosing a date preset ("Last 7 days") while the search text still has an `after:` or `before:` operator removed the operator and dropped the preset as well; the preset now stays as a panel filter (MFC-1143, D788).
 
 ## 1.4.1 — 2026-12-09

@@ -109,6 +109,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             {
                 SearchFor = SearchForText,
                 SearchWithPicture = ShowReferenceImage,
+                ReplaceText = ReplaceRange,
             };
         }
 
@@ -570,6 +571,16 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         {
             CaretFocusRequested?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    // A suggestion takes the place of the word it completes; the view puts the caret behind it.
+    private void ReplaceRange(int start, int length, string replacement)
+    {
+        start = Math.Clamp(start, 0, Text.Length);
+        length = Math.Clamp(length, 0, Text.Length - start);
+        Text = Text[..start] + replacement + Text[(start + length)..];
+        pendingCaret = start + replacement.Length;
+        CaretIndex = pendingCaret.Value;
     }
 
     // The syntax help inserts its example where the caret is, with a space after it so the next word starts fresh.

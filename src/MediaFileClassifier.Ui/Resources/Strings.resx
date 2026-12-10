@@ -5423,4 +5423,10 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="SearchPopup_Saved_RowName" xml:space="preserve">
     <value>Saved search {0}</value>
   </data>
+  <data name="SearchPopup_Header_Values" xml:space="preserve">
+    <value>Values for {0}:</value>
+  </data>
+  <data name="SearchPopup_Row_Value" xml:space="preserve">
+    <value>{0}, {1} items</value>
+  </data>
 </root>

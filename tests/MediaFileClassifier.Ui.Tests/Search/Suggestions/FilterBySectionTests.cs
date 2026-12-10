@@ -111,6 +111,41 @@ public sealed class FilterBySectionTests
         Assert.Equal(SearchPopupMode.Typing, section.Modes);
     });
 
+    [Fact]
+    public Task ChoosingATag_AddsItToTheTagsFilter_RemovesTheWord_AndAsksAgain() => TestApp.RunAsync(async () =>
+    {
+        using var cache = await LoadedAsync(Beaches());
+        var section = new FilterBySection(cache, source, localizer);
+        source.SetFilters(FilterState.Empty.Set(QueryFilterIds.Tags, new IncludeExcludeValue(["sunset"], ["dark"], matchAll: false)));
+        var edits = new List<(int Start, int Length, string With)>();
+        var context = new SearchPopupContext("cats be dogs", 7) { ReplaceText = (start, length, with) => edits.Add((start, length, with)) };
+        var row = section.GetRows(context)[0];
+
+        var after = section.Activate(row, context);
+
+        Assert.Equal(SearchPopupAfter.Refresh, after);
+        var tags = Assert.IsType<IncludeExcludeValue>(source.Filters.Get(QueryFilterIds.Tags));
+        Assert.Equal(["beach", "sunset"], tags.Include.Order());
+        Assert.Equal(["dark"], tags.Exclude);
+        Assert.False(tags.MatchAll);
+        Assert.Equal((5, 3, string.Empty), Assert.Single(edits));
+    });
+
+    [Fact]
+    public Task ChoosingACollection_AddsItWithItsSubCollections_AndTheWordAtTheEndLeavesNoSpaceBehind() => TestApp.RunAsync(async () =>
+    {
+        using var cache = await LoadedAsync(Beaches());
+        var section = new FilterBySection(cache, source, localizer);
+        var edits = new List<(int Start, int Length, string With)>();
+        var context = new SearchPopupContext("cats Beach t", 12) { ReplaceText = (start, length, with) => edits.Add((start, length, with)) };
+        var row = section.GetRows(context).Single(candidate => candidate.Payload is CollectionSource);
+
+        section.Activate(row, context);
+
+        Assert.Equal([SubOptionValue.With("c1")], Assert.IsType<MultiSelectValue>(source.Filters.Get(QueryFilterIds.Collection)).Values);
+        Assert.Equal((11, 1, string.Empty), Assert.Single(edits));
+    });
+
     private static SuggestionData Beaches() => new(
         [new TagSource("beach", 128), new TagSource("beach party", 14), new TagSource("sunset", 90)],
         [new CollectionSource("c1", "Beach trips", ["Beach trips"], 52), new CollectionSource("c2", "Cars", ["Cars"], 3)],

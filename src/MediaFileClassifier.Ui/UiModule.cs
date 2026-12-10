@@ -340,6 +340,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.History.RecentSearchesSection>());
         services.AddSingleton<Search.Suggestions.SuggestionDataCache>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.FilterBySection>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.OperatorValuesSection>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.SavedSearchesSection>());
         services.AddSingleton<SearchPopupViewModel>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());

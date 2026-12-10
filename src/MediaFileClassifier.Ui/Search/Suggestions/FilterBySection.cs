@@ -49,7 +49,7 @@ public sealed class FilterBySection : ISearchPopupSection
     public IReadOnlyList<SearchPopupRow> GetRows(SearchPopupContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (CaretWord.Find(context.Text, context.Caret) is not { } word)
+        if (OperatorValue.Find(context.Text, context.Caret) is not null || CaretWord.Find(context.Text, context.Caret) is not { } word)
         {
             return [];
         }
@@ -69,7 +69,31 @@ public sealed class FilterBySection : ISearchPopupSection
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(context);
-        return SearchPopupAfter.Close;
+        switch (row.Payload)
+        {
+            case TagSource tag:
+                var tags = source.Filters.Get(QueryFilterIds.Tags) as IncludeExcludeValue;
+                source.SetFilters(source.Filters.Set(
+                    QueryFilterIds.Tags,
+                    new IncludeExcludeValue([.. tags?.Include ?? [], tag.Name], tags?.Exclude, tags?.MatchAll ?? true)));
+                break;
+            case CollectionSource collection:
+                // With its sub-collections, as `collection:` in the text does.
+                var values = source.Filters.Get(QueryFilterIds.Collection) is MultiSelectValue current ? current.Values : [];
+                source.SetFilters(source.Filters.Set(QueryFilterIds.Collection, new MultiSelectValue([.. values, SubOptionValue.With(collection.Value)])));
+                break;
+            default:
+                return SearchPopupAfter.Close;
+        }
+
+        // The word the user was typing goes (with the space after it, so no gap is left); the rest of the text stays.
+        if (CaretWord.Find(context.Text, context.Caret) is { } word && context.ReplaceText is { } replace)
+        {
+            var end = word.End < context.Text.Length && char.IsWhiteSpace(context.Text[word.End]) ? word.End + 1 : word.End;
+            replace(word.Start, end - word.Start, string.Empty);
+        }
+
+        return SearchPopupAfter.Refresh;
     }
 
     private static Geometry? Icon(string key) =>

@@ -338,6 +338,9 @@ public static class UiModule
         // The popup under the box (MFC-1140). Stories add sections with
         // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.History.RecentSearchesSection>());
+        services.AddSingleton<Search.Suggestions.SuggestionDataCache>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.FilterBySection>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.SavedSearchesSection>());
         services.AddSingleton<SearchPopupViewModel>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
 

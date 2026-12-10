@@ -15,7 +15,8 @@
              VerticalAlignment="Center"
              Text="{Binding Text}"
              PlaceholderText="{Binding PlaceholderText}"
-             AutomationProperties.Name="{Binding PlaceholderText}">
+             AutomationProperties.Name="{Binding PlaceholderText}"
+             AutomationProperties.HelpText="{l:Loc Search_HelpText}">
       <TextBox.InnerLeftContent>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center">
           <PathIcon Classes="Small" Data="{StaticResource Icon.Search}" Margin="{DynamicResource Padding.Compact}" />
@@ -117,6 +118,15 @@
       <!-- Enter and Escape are handled in SearchBarView.axaml.cs: the popup (D771) gets them first. -->
     </TextBox>
     <!-- The popup of MFC-1140: sections from other Stories appear here. It never takes the focus from the box. -->
+    <!-- The polite live announcement of the popup's row count (E09-S07-T02); nothing to see. -->
+    <TextBlock x:Name="SuggestionAnnouncement"
+               Width="1"
+               Height="1"
+               Opacity="0"
+               IsHitTestVisible="False"
+               Focusable="False"
+               Text="{Binding Suggestions.Announcement}"
+               AutomationProperties.LiveSetting="Polite" />
     <Popup x:Name="SuggestionPopup"
            PlacementTarget="{Binding #SearchBox}"
            Placement="BottomEdgeAlignedLeft"

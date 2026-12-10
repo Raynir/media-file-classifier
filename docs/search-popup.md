@@ -29,7 +29,8 @@ A section can show a **panel** in the popup instead of the list: `ISearchPopupSe
 - **After an activation** the box gets the focus back with the caret at the end.
 - **Opening:** `SearchPopupViewModel.Update` (typing), `SetBoxFocus` (the box focused while empty opens the `Empty` sections; losing the focus closes the popup).
 
-- **Not built by the host (the Stories that add real sections do it):** the box's `AutomationProperties.HelpText` ("Press Down arrow for suggestions") and the polite live announcement of the row count. A section must not depend on `SearchBarViewModel`: the host is built with the search bar, so that would be a cycle.
+- **Accessibility (E09-S07-T02):** the search box's `AutomationProperties.HelpText` is "Press Down arrow for suggestions" (`Search_HelpText`), and `SearchPopupViewModel.Announcement` ("5 suggestions", "No suggestions") is a polite live region next to the box, changed with the row count at most once every 400 ms (a change inside it waits for the rest). A section must not depend on `SearchBarViewModel`: the host is built with the search bar, so that would be a cycle.
+- **Sections built so far:** Recent (100), Filter by (200, `FilterBySection`: tags then collections for the word under the caret, from the in-memory `SuggestionDataCache`), Saved searches (300, `SavedSearchesSection`), Footer (900).
 
 ## Tests
 

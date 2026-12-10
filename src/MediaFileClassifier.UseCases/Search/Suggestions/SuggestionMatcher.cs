@@ -121,7 +121,7 @@ public static class SuggestionMatcher
     /// </summary>
     /// <param name="name">The name.</param>
     /// <returns>The folded name, then the folded rest from each later word on.</returns>
-    internal static IReadOnlyList<string> WordKeys(string name)
+    public static IReadOnlyList<string> WordKeys(string name)
     {
         var folded = Fold(name);
         var keys = new List<string> { folded };

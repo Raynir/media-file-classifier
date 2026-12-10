@@ -419,6 +419,32 @@ public sealed class SavedSearchNavigationTests
     });
 
     [Fact]
+    public Task OpeningOrClearingASearch_DoesNotRecount_ButANewSearchIsCounted() => TestApp.RunAsync(async () =>
+    {
+        var app = new App(localizer);
+        var id = app.Sender.Add("beach", Text("beach"));
+        await app.Navigation.RefreshAsync(CancellationToken.None);
+        await app.Navigation.Counting;
+        var counted = app.Sender.CountRequests;
+
+        await app.Manager.OpenAsync(id);
+        app.Manager.Forget();
+        Dispatcher.UIThread.RunJobs();
+        Advance(app, SavedSearchNavigation.RecountDelay);
+        await app.Navigation.Counting;
+
+        Assert.Equal(counted, app.Sender.CountRequests);
+
+        app.Sender.Add("cars", Text("cars"));
+        app.Manager.Forget();
+        await TestWait.UntilAsync(() => app.Navigation.Section.Entries.Count == 2, () => "two entries");
+        Advance(app, SavedSearchNavigation.RecountDelay);
+        await app.Navigation.Counting;
+
+        Assert.Equal(["5", "4"], app.Navigation.Section.Entries.Select(entry => entry.CountText));
+    });
+
+    [Fact]
     public Task AfterDispose_ChangesInTheSavedSearchesAreIgnored() => TestApp.RunAsync(async () =>
     {
         var app = new App(localizer);

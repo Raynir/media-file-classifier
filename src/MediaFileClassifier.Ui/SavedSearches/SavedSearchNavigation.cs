@@ -411,7 +411,14 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
     {
         try
         {
-            await RefreshAsync(CancellationToken.None);
+            await RefreshListAsync(CancellationToken.None);
+
+            // Opening, clearing or renaming a saved search, or deleting one, changes no count: only a search that has no
+            // count yet (a new one) needs counting.
+            if (!disposed && (!counted || NeedsCount()))
+            {
+                ScheduleRecount();
+            }
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or ObjectDisposedException)
         {
@@ -419,6 +426,9 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
             logger.LogWarning(exception, "Couldn't list the saved searches");
         }
     }
+
+    private bool NeedsCount() =>
+        known.Values.Any(tracked => tracked.Summary?.Kind == SavedSearchKind.Text && tracked.Count is null && !tracked.Failed);
 
     private void OnLibraryChanged()
     {

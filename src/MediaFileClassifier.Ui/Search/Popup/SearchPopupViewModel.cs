@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,7 +15,7 @@ namespace MediaFileClassifier.Ui.Search.Popup;
 /// implements the keyboard model of D771. The search box keeps the focus; its view passes the keys to
 /// <see cref="HandleKey"/>, and the text and caret through <see cref="Update"/>.
 /// </summary>
-public sealed partial class SearchPopupViewModel : ViewModelBase
+public sealed partial class SearchPopupViewModel : ViewModelBase, IDisposable
 {
     private readonly ISearchPopupSection[] sections;
     private readonly ILogger logger;
@@ -22,16 +23,25 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     private int highlight = -1;
     private bool hasFocus;
     private string panelText = string.Empty;
+    private readonly Localizer? localizer;
+    private readonly TimeProvider clock;
+    private UiTimer? announceTimer;
+    private DateTimeOffset lastAnnounced = DateTimeOffset.MinValue;
+    private string pendingAnnouncement = string.Empty;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SearchPopupViewModel"/> class.
     /// </summary>
     /// <param name="sections">The registered sections, in any order.</param>
     /// <param name="logger">Logger for a section that fails.</param>
-    public SearchPopupViewModel(IEnumerable<ISearchPopupSection> sections, ILogger<SearchPopupViewModel>? logger = null)
+    /// <param name="localizer">UI strings for the live announcement, or <see langword="null"/> for none.</param>
+    /// <param name="clock">Times the announcements, or <see langword="null"/> for the system clock.</param>
+    public SearchPopupViewModel(IEnumerable<ISearchPopupSection> sections, ILogger<SearchPopupViewModel>? logger = null, Localizer? localizer = null, TimeProvider? clock = null)
     {
         this.sections = [.. sections.OrderBy(section => section.Order)];
         this.logger = logger ?? NullLogger<SearchPopupViewModel>.Instance;
+        this.localizer = localizer;
+        this.clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -51,6 +61,11 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     public Func<SearchPopupContext>? ContextSource { get; set; }
 
     /// <summary>
+    /// Gets the shortest time between two announcements; a change within it is announced when it has passed.
+    /// </summary>
+    public static TimeSpan AnnounceInterval { get; } = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>
     /// Gets the lines drawn: headers, rows and the separator before the footer, in order.
     /// </summary>
     public ObservableCollection<SearchPopupItem> Items { get; } = [];
@@ -60,6 +75,17 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial bool IsOpen { get; private set; }
+
+    /// <inheritdoc />
+    public void Dispose() => announceTimer?.Dispose();
+
+    /// <summary>
+    /// Gets what a screen reader says about the list ("5 suggestions", "No suggestions"), a polite live announcement
+    /// that changes with the number of rows, at most once every <see cref="AnnounceInterval"/> (D773). Empty until
+    /// the popup has been open.
+    /// </summary>
+    [ObservableProperty]
+    public partial string Announcement { get; private set; } = string.Empty;
 
     /// <summary>
     /// Gets a value indicating whether a panel (the syntax help) shows in place of the list.
@@ -160,7 +186,11 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
     /// <summary>
     /// Closes the popup and clears the highlight.
     /// </summary>
-    public void Close()
+    public void Close() => Close(announce: false);
+
+    // Only a popup that closes because its rows ran out says so ("No suggestions"); one that is closed on purpose
+    // (a row chosen, Esc, the focus leaving) is not news to a screen reader.
+    private void Close(bool announce)
     {
         if (IsOpen)
         {
@@ -177,11 +207,16 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
             }
         }
 
+        var wasOpen = IsOpen;
         ClearPanel();
         Items.Clear();
         rows.Clear();
         SetHighlight(-1);
         IsOpen = false;
+        if (wasOpen && announce)
+        {
+            Announce(0);
+        }
     }
 
     /// <summary>
@@ -468,7 +503,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
 
         if (!opens)
         {
-            Close();
+            Close(announce: true);
             return;
         }
 
@@ -483,6 +518,45 @@ public sealed partial class SearchPopupViewModel : ViewModelBase
         var same = previous is null ? -1 : rows.FindIndex(row => row.Section == previous.Section && row.Row == previous.Row && row.Kind == previous.Kind);
         SetHighlight(keepHighlightAt >= 0 ? Math.Min(keepHighlightAt, rows.Count - 1) : same);
         IsOpen = true;
+        Announce(newRows.Count(row => row.IsRow));
+    }
+
+    // Said after each change of the list, at most once per AnnounceInterval: a change inside it waits for the rest of it.
+    private void Announce(int count)
+    {
+        if (localizer is null)
+        {
+            return;
+        }
+
+        pendingAnnouncement = count == 0 ? localizer.Get("SearchPopup_Announce_None") : localizer.Format("SearchPopup_Announce_Count", count);
+        var wait = lastAnnounced + AnnounceInterval - clock.GetUtcNow();
+        if (wait <= TimeSpan.Zero)
+        {
+            Say();
+            return;
+        }
+
+        if (announceTimer is null)
+        {
+            announceTimer = new UiTimer(clock, wait);
+            announceTimer.Tick += (_, _) =>
+            {
+                announceTimer.Stop();
+                Say();
+            };
+        }
+
+        announceTimer.Interval = wait;
+        announceTimer.Start();
+    }
+
+    private void Say()
+    {
+        announceTimer?.Stop();
+        lastAnnounced = clock.GetUtcNow();
+        Announcement = string.Empty;
+        Announcement = pendingAnnouncement;
     }
 
     private void SetHighlight(int index)

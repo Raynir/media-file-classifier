@@ -45,7 +45,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         this.timeProvider = timeProvider;
         Folders = new FolderRepository(connections, writer);
         Items = new MediaItemRepository(connections, writer, loggerFactory.CreateLogger<MediaItemRepository>());
-        Metadata = new ItemMetadataRepository(connections, writer, timeProvider);
+        Metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);

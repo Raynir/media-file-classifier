@@ -46,6 +46,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     private readonly UiTimer timer;
     private readonly SearchQuerySync? sync;
     private int? pendingCaret;
+    private bool typing;
     private long lastKeystroke;
     private string lastTyped = string.Empty;
     private bool settingImage;
@@ -100,6 +101,10 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
                 {
                     OnPropertyChanged(nameof(IsSuggestionsOpen));
                 }
+                else if (e.PropertyName == nameof(SearchPopupViewModel.Announcement))
+                {
+                    OnPropertyChanged(nameof(Announcement));
+                }
                 else if (e.PropertyName == nameof(SearchPopupViewModel.IsPanelOpen))
                 {
                     OnPropertyChanged(nameof(IsHelpOpen));
@@ -109,6 +114,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             {
                 SearchFor = SearchForText,
                 SearchWithPicture = ShowReferenceImage,
+                ReplaceText = ReplaceRange,
             };
         }
 
@@ -175,6 +181,12 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     public SearchPopupViewModel? Suggestions { get; }
 
     /// <summary>
+    /// Gets the popup's live announcement, or empty without a popup; the view binds to this, not to
+    /// <c>Suggestions.Announcement</c>, which would log a binding warning when there is no popup.
+    /// </summary>
+    public string Announcement => Suggestions?.Announcement ?? string.Empty;
+
+    /// <summary>
     /// Gets a value indicating whether the popup is open. The view binds to this, not to <c>Suggestions.IsOpen</c>,
     /// which would log a binding warning when there is no popup.
     /// </summary>
@@ -211,9 +223,11 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             }
 
             field = value;
-            if (Suggestions is { IsOpen: true })
+            // Typing sets the text first and moves the caret right after: the popup asks again with the new caret, also
+            // when it was closed, because the suggestions follow the word at the caret.
+            if (Suggestions is { IsOpen: true } || typing)
             {
-                Suggestions.Update(new SearchPopupContext(Text, Math.Clamp(value, 0, Text.Length)));
+                Suggestions?.Update(new SearchPopupContext(Text, Math.Clamp(value, 0, Text.Length)));
             }
         }
     }
@@ -553,6 +567,8 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         }
 
         Suggestions?.Update(new SearchPopupContext(value, Math.Clamp(CaretIndex, 0, value.Length)));
+        typing = true;
+        Dispatcher.UIThread.Post(() => typing = false);
         lastTyped = value;
         lastKeystroke = Stopwatch.GetTimestamp();
         timer.Stop();
@@ -570,6 +586,16 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         {
             CaretFocusRequested?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    // A suggestion takes the place of the word it completes; the view puts the caret behind it.
+    private void ReplaceRange(int start, int length, string replacement)
+    {
+        start = Math.Clamp(start, 0, Text.Length);
+        length = Math.Clamp(length, 0, Text.Length - start);
+        Text = Text[..start] + replacement + Text[(start + length)..];
+        pendingCaret = start + replacement.Length;
+        CaretIndex = pendingCaret.Value;
     }
 
     // The syntax help inserts its example where the caret is, with a space after it so the next word starts fresh.

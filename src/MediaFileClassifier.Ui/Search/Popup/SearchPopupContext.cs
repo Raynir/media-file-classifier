@@ -22,4 +22,11 @@ public sealed record SearchPopupContext(string Text, int Caret)
     /// Gets what a section calls to show a picture as the box's chip and search with it, or <see langword="null"/>.
     /// </summary>
     public Action<UseCases.Search.LoadReferenceImage.ReferenceImage>? SearchWithPicture { get; init; }
+
+    /// <summary>
+    /// Gets what a section calls to replace part of the box text (E09-S07): the start, the length of what goes and
+    /// what comes instead. The caret goes behind the replacement, and the box keeps the focus. <see langword="null"/>
+    /// where there is no box.
+    /// </summary>
+    public Action<int, int, string>? ReplaceText { get; init; }
 }

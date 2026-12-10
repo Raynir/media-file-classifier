@@ -1,0 +1,39 @@
+# Search suggestions (E09-S07, MFC-156): the "Filter by" section while typing, the operator values after a colon, and
+# choosing a suggestion adds a filter chip and takes the word out of the box.
+window 1400x900
+command view.theme-light
+library sample
+
+# Tags beach, sea and sunset on one item, and a collection; the suggestions reload 3 s after the changes.
+seed-runs agree jpeg-exif.jpg
+start collection.new
+wait-for dialog
+dialog-type Sea trips
+dialog-click Create
+wait-for no-dialog
+wait 4500ms
+
+focus SearchBox
+type s
+key End
+wait 800ms
+shot 00-typed
+wait-for popup
+wait 300ms
+popup-shot 01-filter-by
+
+key Down
+key Enter
+wait 800ms
+shot 02-chip-after-choosing
+
+focus SearchBox
+type  type:
+wait 500ms
+wait-for popup
+wait 300ms
+popup-shot 03-operator-values
+key Down
+key Enter
+wait 800ms
+shot 04-operator-completed

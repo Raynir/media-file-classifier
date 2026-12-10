@@ -5390,4 +5390,43 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Settings_Search_ClearFailed" xml:space="preserve">
     <value>Couldn't clear the recent searches.</value>
   </data>
+  <data name="SearchPopup_Header_Filter" xml:space="preserve">
+    <value>Filter by</value>
+  </data>
+  <data name="SearchPopup_Kind_Tag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="SearchPopup_Kind_Collection" xml:space="preserve">
+    <value>Collection</value>
+  </data>
+  <data name="SearchPopup_Row_Tag" xml:space="preserve">
+    <value>Tag {0}, {1} items</value>
+  </data>
+  <data name="SearchPopup_Row_Collection" xml:space="preserve">
+    <value>Collection {0}, {1} items</value>
+  </data>
+  <data name="SearchPopup_Row_CollectionNoCount" xml:space="preserve">
+    <value>Collection {0}</value>
+  </data>
+  <data name="SearchPopup_Announce_Count" xml:space="preserve">
+    <value>{0} suggestions</value>
+  </data>
+  <data name="SearchPopup_Announce_None" xml:space="preserve">
+    <value>No suggestions</value>
+  </data>
+  <data name="Search_HelpText" xml:space="preserve">
+    <value>Press Down arrow for suggestions</value>
+  </data>
+  <data name="SearchPopup_Saved_Header" xml:space="preserve">
+    <value>Saved searches</value>
+  </data>
+  <data name="SearchPopup_Saved_RowName" xml:space="preserve">
+    <value>Saved search {0}</value>
+  </data>
+  <data name="SearchPopup_Header_Values" xml:space="preserve">
+    <value>Values for {0}:</value>
+  </data>
+  <data name="SearchPopup_Row_Value" xml:space="preserve">
+    <value>{0}, {1} items</value>
+  </data>
 </root>

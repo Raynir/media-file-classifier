@@ -12,6 +12,18 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 public interface IItemMetadataRepository
 {
     /// <summary>
+    /// Raised after a write through this repository changed the metadata of items (values or tags), on the writing
+    /// thread, once per write or batch; e.g. so the search suggestions reload the tags (E09-S07). Items that are
+    /// forgotten or excluded raise <see cref="IMediaItemRepository.Changed"/> instead. A repository that never raises it
+    /// may leave it as this no-op.
+    /// </summary>
+    event EventHandler? Changed
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
     /// Loads the metadata of an item. An item with no metadata yet gets an empty one.
     /// </summary>
     /// <param name="itemId">The item.</param>

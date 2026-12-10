@@ -338,6 +338,18 @@ public static class UiModule
         // The popup under the box (MFC-1140). Stories add sections with
         // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.History.RecentSearchesSection>());
+        services.AddSingleton<Search.Suggestions.SuggestionDataCache>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.FilterBySection>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.OperatorValuesSection>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.Suggestions.SavedSearchesSection>(provider => new Search.Suggestions.SavedSearchesSection(
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<SavedSearchManager>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetRequiredService<ILibrarySession>(),
+            // Without thumbnails (some test containers) there are no browser pages to swap.
+            provider.GetService<IThumbnailCache>() is null ? null : provider.GetService<BrowserPages>(),
+            provider.GetService<UseCases.Browsing.LibraryItems.LibraryItemsSource>(),
+            logger: provider.GetService<ILogger<Search.Suggestions.SavedSearchesSection>>())));
         services.AddSingleton<SearchPopupViewModel>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
 

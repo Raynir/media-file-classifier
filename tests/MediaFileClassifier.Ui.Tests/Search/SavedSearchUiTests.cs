@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Logging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -13,6 +14,7 @@ using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.SavedSearches;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Tests.Browser;
+using MediaFileClassifier.Ui.Views.SavedSearches;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Common.Notifications;
@@ -257,6 +259,7 @@ public sealed class SavedSearchUiTests
             app.Bar.SaveButton = app.Star;
             app.Source.SetText("beach");
             var window = new Window { Content = new SearchBarView { DataContext = app.Bar }, Width = 500, Height = 300 };
+            window.DataTemplates.Add(new FuncDataTemplate<SaveSearchButtonViewModel>((_, _) => new SaveSearchButtonView(), true));
             window.Show();
             Dispatcher.UIThread.RunJobs();
             var star = ((SearchBarView)window.Content!).FindControl<ContentControl>("SaveSearchHost")!.GetVisualDescendants().OfType<Button>().First(button => button.Name == "StarButton");

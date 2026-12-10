@@ -186,6 +186,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         recountTimer?.Dispose();
         counting?.Cancel();
         counting?.Dispose();
+        counting = null;
         listing.Dispose();
         foreach (var tracked in known.Values)
         {
@@ -411,6 +412,11 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
 
     private void StartRecount()
     {
+        if (disposed)
+        {
+            return;
+        }
+
         counted = true;
 
         // The run it replaces may still be in a query with its token, so it disposes its source itself when it ends.

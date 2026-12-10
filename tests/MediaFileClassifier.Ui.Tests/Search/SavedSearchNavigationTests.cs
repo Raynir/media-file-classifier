@@ -8,6 +8,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
@@ -56,6 +57,7 @@ public sealed class SavedSearchNavigationTests
         app.Sender.Add("Like sea", new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Image: Picture("sea.jpg")));
         app.Sender.Add("alike", new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Similar: new SimilarSource(Id<MediaItem>.New(), "IMG_1.jpg")));
         await app.Navigation.RefreshAsync(CancellationToken.None);
+        Advance(app, TimeSpan.FromSeconds(3));
         await app.Navigation.Counting;
 
         var entries = app.Navigation.Section.Entries;
@@ -277,7 +279,7 @@ public sealed class SavedSearchNavigationTests
         var warnings = new List<string>();
         var previous = Logger.Sink;
         Logger.Sink = new SavedSearchUiTests.WarningSink(warnings);
-        await using var services = TestServices.Build();
+        await using var services = TestServices.Build(fullStack: true, configure: collection => collection.AddSearch());
         try
         {
             var sender = services.Services.GetRequiredService<ISender>();

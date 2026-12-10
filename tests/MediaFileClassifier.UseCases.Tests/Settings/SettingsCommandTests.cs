@@ -78,6 +78,28 @@ public sealed class SettingsCommandTests
         Assert.Equal(1, store.Get(KnownSettings.RetainedPreviousRuns));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(SettingCategories.Search)]
+    public async Task Reset_AllOrSearch_TurnsRememberRecentSearchesBackOn(string? category)
+    {
+        store.SetValue(UseCases.Search.History.SearchHistorySettings.RememberRecent, false);
+
+        await new ResetSettingsCommandHandler(registry, store).Handle(new ResetSettingsCommand(category), CancellationToken.None);
+
+        Assert.True(store.Get(UseCases.Search.History.SearchHistorySettings.RememberRecent));
+    }
+
+    [Fact]
+    public async Task Reset_AnotherCategory_LeavesRememberRecentSearchesAlone()
+    {
+        store.SetValue(UseCases.Search.History.SearchHistorySettings.RememberRecent, false);
+
+        await new ResetSettingsCommandHandler(registry, store).Handle(new ResetSettingsCommand(SettingCategories.General), CancellationToken.None);
+
+        Assert.False(store.Get(UseCases.Search.History.SearchHistorySettings.RememberRecent));
+    }
+
     private Task<SetSettingValueResult> SetAsync(SettingDefinition setting, object value)
         => new SetSettingValueCommandHandler(store).Handle(new SetSettingValueCommand(setting, value), CancellationToken.None);
 }

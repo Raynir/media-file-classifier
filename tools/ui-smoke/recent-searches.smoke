@@ -1,0 +1,44 @@
+# Recent searches (MFC-157, E09-S08): a search is remembered after a pause, the popup lists it under the empty box,
+# and Settings > Search remembers or clears the history. The popup is a separate window, so only the page shows.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/recent-searches.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+
+# A search that rests on its results for two seconds is recorded.
+focus SearchBox
+type jpeg
+wait 3500ms
+shot 01-searched
+
+# Emptying the box and focusing it again opens the popup with the Recent section.
+key Ctrl+A
+key Delete
+wait 1500ms
+shot 02-cleared
+
+# Settings > Search.
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-select Search
+wait 1000ms
+dialog-shot 03-search-settings
+
+# Clear history asks in place.
+dialog-click ClearHistoryButton
+wait 300ms
+dialog-shot 04-clear-asks
+dialog-click ConfirmClearButton
+wait 500ms
+dialog-shot 05-cleared
+
+# Turning remembering off asks what to do with what is kept.
+dialog-click RememberRecentBox
+wait 300ms
+dialog-shot 06-turn-off-asks
+dialog-click KeepThemButton
+wait 300ms
+dialog-shot 07-off

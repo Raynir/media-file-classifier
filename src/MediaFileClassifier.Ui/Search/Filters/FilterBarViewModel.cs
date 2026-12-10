@@ -42,6 +42,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     private readonly QuickFilterViewModel favorites;
     private readonly LibraryItemsSource? browse;
     private readonly ILibrarySession? session;
+    private readonly SearchQuerySync? sync;
     private List<Task> optionLoads = [];
     private bool inCollection;
 
@@ -57,15 +58,20 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     /// <see langword="null"/> to never hide it.</param>
     /// <param name="session">The open library, whose changes reload the lists of collections (E11-S02-T05), or
     /// <see langword="null"/> for none.</param>
+    /// <param name="sync">Says which filters the search text sets, for the keyboard marker on their chips
+    /// (E09-S10-T03), or <see langword="null"/> for no marker.</param>
     public FilterBarViewModel(
         SearchResultSource source,
         FilterRegistry registry,
         Localizer localizer,
         FilterStatePersistence? persistence = null,
         LibraryItemsSource? browse = null,
-        ILibrarySession? session = null)
+        ILibrarySession? session = null,
+        SearchQuerySync? sync = null)
     {
         _ = persistence;
+        this.sync = sync;
+
         this.browse = browse;
         this.session = session;
         inCollection = browse?.Scope is CollectionScope;
@@ -85,6 +91,11 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         }
 
         source.Changed += (_, _) => Dispatcher.UIThread.Post(Sync);
+        if (sync is not null)
+        {
+            sync.Changed += (_, _) => UpdateChips(source.Filters);
+        }
+
         if (browse is not null)
         {
             browse.Changed += (_, _) => Dispatcher.UIThread.Post(OnScopeChanged);
@@ -283,11 +294,43 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         UpdateChips(state);
     }
 
+    /// <summary>
+    /// Describes a filter state in the words of its chips ("Type: Video"), one text per chip, for the recent searches
+    /// (E09-S08). A filter that isn't offered here (no longer registered) is left out.
+    /// </summary>
+    /// <param name="state">The filters.</param>
+    /// <returns>The texts, in filter order.</returns>
+    public IReadOnlyList<string> Describe(FilterState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var texts = new List<string>();
+        foreach (var editor in Editors)
+        {
+            if (state.Get(editor.Id) is not { } value)
+            {
+                continue;
+            }
+
+            if (editor is MultiSelectFilterViewModel { ValuesAreEntities: true } entities)
+            {
+                texts.AddRange(entities.DescribeEach(value).Select(each => localizer.Format("Filter_Chip", editor.Title, each.Text)));
+            }
+            else
+            {
+                var text = editor.Describe(value);
+                texts.Add(text.Length == 0 ? editor.Title : localizer.Format("Filter_Chip", editor.Title, text));
+            }
+        }
+
+        return texts;
+    }
+
     private void UpdateChips(FilterState state)
     {
         var chips = new List<FilterChipViewModel>();
         foreach (var editor in Editors)
         {
+            var bar = FromSearchBar(editor.Id);
             if (state.Get(editor.Id) is { } selected && editor is MultiSelectFilterViewModel { ValuesAreEntities: true } entities)
             {
                 // One chip per value, so each can go on its own: "Collection: Wedding ×" (D700).
@@ -298,7 +341,9 @@ public sealed partial class FilterBarViewModel : ViewModelBase
                         editor.Id,
                         localizer.Format("Filter_Chip", editor.Title, label),
                         localizer.Format("Filter_ChipRemove", label),
-                        () => Apply(current => rest.Count == 0 ? current.Remove(editor.Id) : current.Set(editor.Id, new MultiSelectValue(rest)))));
+                        () => Apply(current => rest.Count == 0 ? current.Remove(editor.Id) : current.Set(editor.Id, new MultiSelectValue(rest))),
+                        bar.Operators,
+                        bar.Label));
                 }
             }
             else if (state.Get(editor.Id) is { } value)
@@ -308,7 +353,9 @@ public sealed partial class FilterBarViewModel : ViewModelBase
                     editor.Id,
                     text.Length == 0 ? editor.Title : localizer.Format("Filter_Chip", editor.Title, text),
                     localizer.Format("Filter_ChipRemove", editor.Title),
-                    () => Apply(current => current.Remove(editor.Id))));
+                    () => Apply(current => current.Remove(editor.Id)),
+                    bar.Operators,
+                    bar.Label));
             }
         }
 
@@ -321,6 +368,12 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             }
         }
     }
+
+    // The operators in the search text that set the filter, with the marker's tooltip; none when the panel set it.
+    private (string? Operators, string? Label) FromSearchBar(string filterId) =>
+        sync is not null && sync.OwnedFilters.Contains(filterId) && sync.DescribeOperators(filterId) is { } operators
+            ? (operators, localizer.Format("Filter_FromSearchBar", operators))
+            : (null, null);
 
     private void UpdateQuickFilters(FilterState state)
     {

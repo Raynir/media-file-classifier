@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -137,6 +138,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
     public ICollectionRepository Collections => throw new NotSupportedException();
 
     public ISavedSearchRepository SavedSearches => throw new NotSupportedException();
+
+    public ISearchHistoryRepository SearchHistory { get; set; } = new FakeSearchHistoryRepository();
 
     public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
@@ -569,4 +572,57 @@ internal sealed class FakeKeyframeRepository : IKeyframeRepository
         Keyframes[itemId] = keyframes;
         return Task.CompletedTask;
     }
+}
+
+/// <summary>
+/// A search history kept in memory, with the repository's rules: the same match key is one entry, newest first.
+/// </summary>
+internal sealed class FakeSearchHistoryRepository : ISearchHistoryRepository
+{
+    private readonly List<SearchHistoryEntry> entries = [];
+
+    public event EventHandler? Changed;
+
+    public IReadOnlyList<SearchHistoryEntry> Entries => [.. entries.OrderByDescending(entry => entry.ExecutedAt)];
+
+    public Task RecordAsync(SearchHistoryEntry entry, int keep = SearchHistoryEntry.MaxEntries, CancellationToken cancellationToken = default)
+    {
+        entries.RemoveAll(old => old.MatchKey == entry.MatchKey);
+        entries.Add(entry);
+        entries.RemoveAll(old => !Entries.Take(keep).Contains(old));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
+    }
+
+    public Task<SearchHistoryEntry?> FindAsync(string matchKey, CancellationToken cancellationToken = default) =>
+        Task.FromResult(entries.SingleOrDefault(entry => entry.MatchKey == matchKey));
+
+    public Task<IReadOnlyList<SearchHistoryEntry>> GetRecentAsync(int limit = SearchHistoryEntry.MaxEntries, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<SearchHistoryEntry>>([.. Entries.Take(limit)]);
+
+    public Task<bool> RemoveAsync(Id<SearchHistoryEntry> id, CancellationToken cancellationToken = default)
+    {
+        var removed = entries.RemoveAll(entry => entry.Id == id) > 0;
+        if (removed)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return Task.FromResult(removed);
+    }
+
+    public Task<int> ClearAsync(CancellationToken cancellationToken = default)
+    {
+        var count = entries.Count;
+        entries.Clear();
+        if (count > 0)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return Task.FromResult(count);
+    }
+
+    public Task<IReadOnlySet<string>> GetImageFilesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlySet<string>>(entries.Where(entry => entry.ImageFile is not null).Select(entry => entry.ImageFile!).ToHashSet(StringComparer.OrdinalIgnoreCase));
 }

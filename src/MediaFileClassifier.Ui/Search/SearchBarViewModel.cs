@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.SavedSearches;
+using MediaFileClassifier.Ui.Search.Popup;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -43,6 +44,8 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     private readonly AnalyzeNow? analyzeNow;
     private readonly ILogger logger;
     private readonly UiTimer timer;
+    private readonly SearchQuerySync? sync;
+    private int? pendingCaret;
     private long lastKeystroke;
     private string lastTyped = string.Empty;
     private bool settingImage;
@@ -63,6 +66,9 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// <param name="scope">The collection header, which names the open collection for the placeholder (E11-S03-T01), or
     /// <see langword="null"/> for the plain "Search".</param>
     /// <param name="clock">Times the keystroke pause, or <see langword="null"/> for the system clock.</param>
+    /// <param name="suggestions">The popup under the box (MFC-1140), or <see langword="null"/> for none.</param>
+    /// <param name="sync">Keeps the operators in the text and the filters in step (E09-S10-T03), or <see langword="null"/>
+    /// to leave the text alone.</param>
     public SearchBarViewModel(
         SearchResultSource source,
         ISender sender,
@@ -73,8 +79,39 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         AnalyzeNow? analyzeNow = null,
         ILogger<SearchBarViewModel>? logger = null,
         CollectionHeaderViewModel? scope = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        SearchPopupViewModel? suggestions = null,
+        SearchQuerySync? sync = null)
     {
+        Suggestions = suggestions;
+        this.sync = sync;
+        if (sync is not null)
+        {
+            sync.TextRewritten += OnTextRewritten;
+            sync.HelpRequested += (_, _) => ShowSyntaxHelp(open: true);
+        }
+
+        if (suggestions is not null)
+        {
+            suggestions.TextInserted += InsertText;
+            suggestions.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SearchPopupViewModel.IsOpen))
+                {
+                    OnPropertyChanged(nameof(IsSuggestionsOpen));
+                }
+                else if (e.PropertyName == nameof(SearchPopupViewModel.IsPanelOpen))
+                {
+                    OnPropertyChanged(nameof(IsHelpOpen));
+                }
+            };
+            suggestions.ContextSource = () => new SearchPopupContext(Text, Math.Clamp(CaretIndex, 0, Text.Length))
+            {
+                SearchFor = SearchForText,
+                SearchWithPicture = ShowReferenceImage,
+            };
+        }
+
         this.logger = logger ?? NullLogger<SearchBarViewModel>.Instance;
         PlaceholderText = localizer.Get("Search_Placeholder");
         if (scope is not null)
@@ -131,6 +168,55 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// Gets a value indicating whether the box shows the Save search button.
     /// </summary>
     public bool HasSaveButton => SaveButton is not null;
+
+    /// <summary>
+    /// Gets the popup under the box, whose sections other Stories add (MFC-1140), or <see langword="null"/> without one.
+    /// </summary>
+    public SearchPopupViewModel? Suggestions { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the popup is open. The view binds to this, not to <c>Suggestions.IsOpen</c>,
+    /// which would log a binding warning when there is no popup.
+    /// </summary>
+    public bool IsSuggestionsOpen => Suggestions?.IsOpen ?? false;
+
+    /// <summary>
+    /// Raised when the box should take the focus without selecting its text, with the caret where <see cref="TakeCaret"/>
+    /// says (after the syntax help inserted an example, E09-S10-T04).
+    /// </summary>
+    public event EventHandler? CaretFocusRequested;
+
+    /// <summary>
+    /// Gets a value indicating whether the syntax help is offered: some popup section has the panel for it.
+    /// </summary>
+    public bool HasSyntaxHelp => Suggestions?.HasPanel ?? false;
+
+    /// <summary>
+    /// Gets a value indicating whether the syntax help shows; the "?" button is pressed then.
+    /// </summary>
+    public bool IsHelpOpen => Suggestions?.IsPanelOpen ?? false;
+
+    /// <summary>
+    /// Gets or sets the caret's index in the box; the view keeps it current. While the popup is open, moving the caret
+    /// asks the sections for their rows again.
+    /// </summary>
+    public int CaretIndex
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            if (Suggestions is { IsOpen: true })
+            {
+                Suggestions.Update(new SearchPopupContext(Text, Math.Clamp(value, 0, Text.Length)));
+            }
+        }
+    }
 
     /// <summary>
     /// Gets the box's placeholder: "Search", or "Search in Wedding" inside a collection (D701).
@@ -363,6 +449,18 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        ShowReferenceImage(image);
+    }
+
+    /// <summary>
+    /// Shows a picture that is already checked as the search's chip and searches with it, replacing the text. A search
+    /// from the popup's Recent section does it.
+    /// </summary>
+    /// <param name="image">The picture.</param>
+    public void ShowReferenceImage(ReferenceImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+
         // The picture replaces the text: emptying the box must not start a text search of its own.
         timer.Stop();
         settingImage = true;
@@ -406,12 +504,41 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Puts text in the box and searches it at once, as a row of the popup that is a search does.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public void SearchForText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Text = text;
+        Submit();
+    }
+
+    /// <summary>
     /// Shows that a picture couldn't be read, for example from a drop.
     /// </summary>
     public void ShowUnreadableImage() => ImageError = localizer.Get("Search_ImageError_Unreadable");
 
+    /// <summary>
+    /// Opens the syntax help in the popup, or closes it when it is open (the "?" button, D790).
+    /// </summary>
+    [RelayCommand]
+    public void ToggleSyntaxHelp() => ShowSyntaxHelp(open: false);
+
+    /// <summary>
+    /// Gets where the caret goes after the box was given the focus by <see cref="CaretFocusRequested"/>, once.
+    /// </summary>
+    /// <returns>The caret's index, or <see langword="null"/> for the end of the text.</returns>
+    public int? TakeCaret()
+    {
+        var caret = pendingCaret;
+        pendingCaret = null;
+        return caret;
+    }
+
     partial void OnTextChanged(string value)
     {
+        sync?.OnTextChanged(value);
         if (settingImage)
         {
             return;
@@ -425,10 +552,51 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             RemoveImage();
         }
 
+        Suggestions?.Update(new SearchPopupContext(value, Math.Clamp(CaretIndex, 0, value.Length)));
         lastTyped = value;
         lastKeystroke = Stopwatch.GetTimestamp();
         timer.Stop();
         timer.Start();
+    }
+
+    private void ShowSyntaxHelp(bool open)
+    {
+        if (Suggestions is null || (open && Suggestions.IsPanelOpen))
+        {
+            return;
+        }
+
+        if (Suggestions.TogglePanel())
+        {
+            CaretFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // The syntax help inserts its example where the caret is, with a space after it so the next word starts fresh.
+    private void InsertText(string insert)
+    {
+        var caret = Math.Clamp(CaretIndex, 0, Text.Length);
+        var before = Text[..caret];
+        var lead = before.Length > 0 && !char.IsWhiteSpace(before[^1]) ? " " : string.Empty;
+        var after = Text[caret..];
+        var added = lead + insert + (after.Length > 0 && char.IsWhiteSpace(after[0]) ? string.Empty : " ");
+        Text = before + added + after;
+
+        // The popup raises Activated next, and the view puts the caret there.
+        pendingCaret = before.Length + added.Length;
+    }
+
+    // The filters changed in the panel and the operators in the text follow (E09-S10-T03). A picture or a "find
+    // similar" search has no text to write to.
+    private void OnTextRewritten(string value)
+    {
+        if (ReferenceImage is not null || SimilarTo is not null)
+        {
+            return;
+        }
+
+        Text = value;
+        Submit();
     }
 
     // The time from the last keystroke to the results being known: the pause, the search and the hand-over to this

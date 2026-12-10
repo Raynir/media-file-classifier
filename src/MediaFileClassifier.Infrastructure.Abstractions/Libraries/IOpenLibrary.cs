@@ -91,6 +91,11 @@ public interface IOpenLibrary : IAsyncDisposable
     ISavedSearchRepository SavedSearches { get; }
 
     /// <summary>
+    /// Gets the recent searches (E09-S08).
+    /// </summary>
+    ISearchHistoryRepository SearchHistory { get; }
+
+    /// <summary>
     /// Gets the visual near-duplicate queue and groups (E12-S02).
     /// </summary>
     IVisualDuplicateRepository VisualDuplicates { get; }

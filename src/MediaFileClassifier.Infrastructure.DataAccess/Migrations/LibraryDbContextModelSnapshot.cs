@@ -1364,6 +1364,57 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.ToTable("saved_search");
                 });
 
+            modelBuilder.Entity("MediaFileClassifier.Domain.Searches.SearchHistoryEntry", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("ExecutedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("executed_at");
+
+                    b.Property<string>("FiltersJson")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("filters_json");
+
+                    b.Property<string>("ImageFile")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("image_file");
+
+                    b.Property<string>("MatchKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("match_key");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("SimilarItemIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("similar_item_ids");
+
+                    b.Property<string>("SourceName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_name");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExecutedAt");
+
+                    b.HasIndex("MatchKey")
+                        .IsUnique();
+
+                    b.ToTable("search_history_entry");
+                });
+
             modelBuilder.Entity("MediaFileClassifier.Domain.Analysis.AnalysisRun", b =>
                 {
                     b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)

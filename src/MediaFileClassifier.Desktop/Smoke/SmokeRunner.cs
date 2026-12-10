@@ -7,6 +7,7 @@ using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -1066,6 +1067,16 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             }
 
             if (content is not null && TopLevel.GetTopLevel(content) is { } top && top != window)
+            {
+                return top;
+            }
+        }
+
+        // A popup placed in the page, such as the search popup under the search box (MFC-1140). It is a logical child
+        // only, so the visual tree doesn't have it.
+        foreach (var popup in window.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.Popup>())
+        {
+            if (popup is { IsOpen: true, Child: { } child } && TopLevel.GetTopLevel(child) is { } top && top != window)
             {
                 return top;
             }

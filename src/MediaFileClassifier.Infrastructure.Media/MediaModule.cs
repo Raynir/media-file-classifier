@@ -39,6 +39,7 @@ public static class MediaModule
         services.TryAddSingleton<IKeyframeThumbnails, KeyframeThumbnails>();
         services.TryAddSingleton<ICollectionCoverStore, CollectionCoverStore>();
         services.TryAddSingleton<ISearchImageCopier, SearchImageCopier>();
+        services.TryAddSingleton<Abstractions.Search.ISearchImageStore, SearchImageStore>();
         services.TryAddSingleton<IPreviewDecoder, SkiaPreviewDecoder>();
         services.TryAddSingleton<IFrameSampler, FrameSampler>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, JpegFormatHandler>());

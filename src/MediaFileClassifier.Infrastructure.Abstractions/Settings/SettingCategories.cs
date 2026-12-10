@@ -15,6 +15,9 @@ public static class SettingCategories
     /// <summary>Library: settings of the open library.</summary>
     public const string Library = "Library";
 
+    /// <summary>Search: the search popup and its recent searches.</summary>
+    public const string Search = "Search";
+
     /// <summary>AI and models: providers, endpoints and models.</summary>
     public const string AiModels = "AiModels";
 
@@ -24,5 +27,5 @@ public static class SettingCategories
     /// <summary>
     /// Gets every category in sidebar order. Shortcuts and Privacy come later (E16, E17-S06).
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [General, Appearance, Library, AiModels, Processing];
+    public static IReadOnlyList<string> All { get; } = [General, Appearance, Library, Search, AiModels, Processing];
 }

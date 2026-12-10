@@ -68,6 +68,7 @@ public static class UseCasesModule
         services.TryAddSingleton<SavedSearches.SavedSearchConverter>();
         services.TryAddSingleton<IMediaResultSource>(provider => provider.GetRequiredService<Search.SearchResults.SearchResultSource>());
         services.TryAddSingleton<Search.FindSimilar.AnalyzeNow>();
+        services.TryAddSingleton<Search.History.SearchHistoryRecorder>();
         services.AddSetting(KnownSettings.InformationalNotifications);
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);

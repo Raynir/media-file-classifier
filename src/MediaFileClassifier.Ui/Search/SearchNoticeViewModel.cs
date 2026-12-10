@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.UseCases.Search.Query;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 
@@ -16,16 +17,27 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
 {
     private readonly SearchResultSource source;
     private readonly Localizer localizer;
+    private readonly SearchQuerySync? sync;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SearchNoticeViewModel"/> class.
     /// </summary>
     /// <param name="source">The search results.</param>
     /// <param name="localizer">UI strings.</param>
-    public SearchNoticeViewModel(SearchResultSource source, Localizer localizer)
+    /// <param name="sync">Says which part of the search text was searched as plain text (E09-S10-T03), or
+    /// <see langword="null"/> for no hint about it.</param>
+    public SearchNoticeViewModel(SearchResultSource source, Localizer localizer, SearchQuerySync? sync = null)
     {
         this.source = source;
         this.localizer = localizer;
+        this.sync = sync;
+        if (sync is not null)
+        {
+            sync.Changed += (_, _) => UpdateQueryHint();
+            localizer.Changed += (_, _) => UpdateQueryHint();
+            UpdateQueryHint();
+        }
+
         source.SummaryChanged += (_, _) => Dispatcher.UIThread.Post(Update);
         Update();
     }
@@ -49,6 +61,13 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
     public partial string? Hint { get; private set; }
 
     /// <summary>
+    /// Gets the quiet extra line about a part of the search text that was searched as plain text (D789), or
+    /// <see langword="null"/> when the whole text was understood.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? QueryHint { get; private set; }
+
+    /// <summary>
     /// Gets the text of the less relevant option, or <see langword="null"/> when there is none to show.
     /// </summary>
     [ObservableProperty]
@@ -59,6 +78,39 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
     /// </summary>
     [RelayCommand]
     public void ToggleLessRelevant() => source.SetShowLessRelevant(!source.ShowLessRelevant);
+
+    /// <summary>
+    /// Opens the syntax help, from the hint's "Syntax help" link.
+    /// </summary>
+    [RelayCommand]
+    public void ShowSyntaxHelp() => sync?.RequestHelp();
+
+    private void UpdateQueryHint()
+    {
+        QueryHint = sync?.Hint is { } hint ? Describe(hint) : null;
+    }
+
+    private string Describe(SearchQueryHint hint)
+    {
+        var field = hint.Field is { } name && QueryFields.TryParse(name, out var known) ? known : (QueryField?)null;
+        return hint.Kind switch
+        {
+            QueryHintKind.UnknownField => localizer.Format("SearchHint_UnknownOperator", hint.Token),
+            QueryHintKind.InvalidValue => localizer.Format("SearchHint_UnknownValue", hint.Token, localizer.Get(field switch
+            {
+                QueryField.Type => "SearchHint_Noun_Type",
+                QueryField.Format => "SearchHint_Noun_Format",
+                QueryField.Favorite => "SearchHint_Noun_Favorite",
+                _ => "SearchHint_Noun_Date",
+            })),
+            QueryHintKind.NotFound => localizer.Format("SearchHint_NoSuchEntity", field is { } named ? QueryFields.NameOf(named) : hint.Field ?? string.Empty, hint.Value),
+            QueryHintKind.UnclosedQuote => localizer.Format("SearchHint_OpenQuote", hint.Token),
+            QueryHintKind.EmptyValue => localizer.Format("SearchHint_EmptyValue", hint.Token),
+            QueryHintKind.NegationNotSupported => localizer.Format("SearchHint_NoNegation", hint.Token),
+            QueryHintKind.Unavailable => localizer.Format("SearchHint_Unavailable", hint.Token),
+            _ => localizer.Get("SearchHint_Contradiction"),
+        };
+    }
 
     private void Update()
     {

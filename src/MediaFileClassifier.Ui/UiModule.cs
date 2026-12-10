@@ -16,6 +16,7 @@ using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
 using MediaFileClassifier.Ui.SavedSearches;
 using MediaFileClassifier.Ui.Search;
+using MediaFileClassifier.Ui.Search.Popup;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Activity;
@@ -121,6 +122,8 @@ public static class UiModule
             .Register<ToolbarViewModel, ToolbarView>()
             .Register<ThumbnailSizeViewModel, ThumbnailSizeView>()
             .Register<SearchBarViewModel, SearchBarView>()
+            .Register<SearchPopupViewModel, SearchPopupHostView>()
+            .Register<SearchSettingsSectionViewModel, SearchSettingsSectionView>()
             .Register<ModelManagementViewModel, ModelManagementView>()
             .Register<HardwareSettingsViewModel, HardwareSettingsView>()
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
@@ -292,7 +295,9 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILogger<KeyframeStripViewModel>>()));
         services.AddSingleton<DetailsPanelViewModel>();
-        services.AddSingleton<IItemOpener>(provider => provider.GetRequiredService<DetailsPanelViewModel>());
+        services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
+            provider.GetRequiredService<DetailsPanelViewModel>(),
+            provider.GetRequiredService<UseCases.Search.History.SearchHistoryRecorder>()));
 
         // Shortcuts (E16-S01): one keymap, bound to physical keys.
         services.AddSingleton<ShortcutReferenceState>();
@@ -313,6 +318,20 @@ public static class UiModule
 
         // Unified search (E09-S01): the box in the toolbar and the notice above the results.
         services.TryAddSingleton<IReferenceImagePicker, AvaloniaReferenceImagePicker>();
+        // The popup under the box (MFC-1140). Stories add sections with
+        // services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, MySection>()); see docs/search-popup.md.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, Search.History.RecentSearchesSection>());
+        services.AddSingleton<SearchPopupViewModel>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
+
+        // The operators in the search text and the filters follow each other (E09-S10-T03).
+        services.AddSingleton<SearchQuerySync>();
+        services.AddSetting(SearchQuerySync.ShowFiltersAsOperators);
+
+        // The Search settings page (E09-S08-T03): remembering recent searches and clearing them.
+        services.AddSingleton<SearchSettingsSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Search, "Settings_Search_Heading", provider.GetRequiredService<SearchSettingsSectionViewModel>) { Order = 100 });
         services.AddSingleton(provider => new SearchBarViewModel(
             provider.GetRequiredService<SearchResultSource>(),
             provider.GetRequiredService<ISender>(),
@@ -321,7 +340,9 @@ public static class UiModule
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
-            clock: provider.GetRequiredService<TimeProvider>())
+            clock: provider.GetRequiredService<TimeProvider>(),
+            suggestions: provider.GetRequiredService<SearchPopupViewModel>(),
+            sync: provider.GetRequiredService<SearchQuerySync>())
         {
             SaveButton = provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<SaveSearchButtonViewModel>(),
         });

@@ -104,7 +104,7 @@ public sealed class OperatorValuesSection : ISearchPopupSection
         ],
         QueryField.Folder => [.. cache.Data.Folders.Select(folder => new Candidate(folder.Name, folder.Name, folder.Path, null, "Icon.FolderOpen"))],
         QueryField.Format => [.. cache.Data.Formats.Select(format => new Candidate(format, format, null, null, null))],
-        QueryField.Type => [new Candidate("image", "image", null, null, "Icon.Image"), new Candidate("video", "video", null, null, null)],
+        QueryField.Type => [new Candidate("image", "image", null, null, "Icon.Image"), new Candidate("video", "video", null, null, "Icon.Image")],
         QueryField.Favorite => [new Candidate("yes", "yes", null, null, "Icon.Star"), new Candidate("no", "no", null, null, null)],
         _ => [],
     };

@@ -46,6 +46,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     private readonly UiTimer timer;
     private readonly SearchQuerySync? sync;
     private int? pendingCaret;
+    private bool typing;
     private long lastKeystroke;
     private string lastTyped = string.Empty;
     private bool settingImage;
@@ -222,9 +223,11 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             }
 
             field = value;
-            if (Suggestions is { IsOpen: true })
+            // Typing sets the text first and moves the caret right after: the popup asks again with the new caret, also
+            // when it was closed, because the suggestions follow the word at the caret.
+            if (Suggestions is { IsOpen: true } || typing)
             {
-                Suggestions.Update(new SearchPopupContext(Text, Math.Clamp(value, 0, Text.Length)));
+                Suggestions?.Update(new SearchPopupContext(Text, Math.Clamp(value, 0, Text.Length)));
             }
         }
     }
@@ -564,6 +567,8 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         }
 
         Suggestions?.Update(new SearchPopupContext(value, Math.Clamp(CaretIndex, 0, value.Length)));
+        typing = true;
+        Dispatcher.UIThread.Post(() => typing = false);
         lastTyped = value;
         lastKeystroke = Stopwatch.GetTimestamp();
         timer.Stop();

@@ -4,9 +4,20 @@ window 1400x900
 command view.theme-light
 library sample
 
+# Tags beach, sea and sunset on one item, and a collection; the suggestions reload 3 s after the changes.
+seed-runs agree jpeg-exif.jpg
+start collection.new
+wait-for dialog
+dialog-type Sea trips
+dialog-click Create
+wait-for no-dialog
+wait 4500ms
+
 focus SearchBox
-type a
-wait 1500ms
+type s
+key End
+wait 800ms
+shot 00-typed
 wait-for popup
 wait 300ms
 popup-shot 01-filter-by

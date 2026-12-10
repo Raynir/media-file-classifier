@@ -177,7 +177,7 @@ public sealed class SearchQuerySyncTests
         Assert.Equal("beach", bed.Bar.Text);
     });
 
-    [Fact(Skip = "MFC-1143: the sync drops the preset together with the stale operator")]
+    [Fact]
     public Task APresetDate_ReplacesAStaleDateOperator_ItCannotBeWrittenAs() => TestApp.RunAsync(async () =>
     {
         var bed = new Bed(localizer);

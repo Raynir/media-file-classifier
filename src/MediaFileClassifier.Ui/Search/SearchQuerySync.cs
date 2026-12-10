@@ -272,20 +272,29 @@ public sealed partial class SearchQuerySync : IDisposable
     {
         var start = text;
         var rewritten = start;
+        var panelOnly = new List<string>();
         foreach (var id in changed)
         {
-            rewritten = await RewriteAsync(rewritten, id).ConfigureAwait(true);
+            rewritten = await RewriteAsync(rewritten, id, panelOnly).ConfigureAwait(true);
         }
 
         // Text typed while this was worked out wins.
         if (rewritten != start && start == text)
         {
+            // The panel's filters that have no operator are no longer set by the text, so the rewritten text must not
+            // remove them (MFC-1143).
+            var released = panelOnly.Count(id => owned.Remove(id));
             text = rewritten;
+            if (released > 0)
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+
             TextRewritten?.Invoke(rewritten);
         }
     }
 
-    private async Task<string> RewriteAsync(string value, string id)
+    private async Task<string> RewriteAsync(string value, string id, List<string> panelOnly)
     {
         var query = QueryParser.Parse(SearchText.Normalise(value));
         var fields = OperatorsOf[id];
@@ -307,6 +316,10 @@ public sealed partial class SearchQuerySync : IDisposable
             if (operators.Unexpressed.Count == 0)
             {
                 written.AddRange(operators.Nodes);
+            }
+            else
+            {
+                panelOnly.Add(id);
             }
         }
 

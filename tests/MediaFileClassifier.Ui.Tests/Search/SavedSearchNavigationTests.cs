@@ -1,7 +1,9 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Logging;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Identity;
@@ -297,6 +299,16 @@ public sealed class SavedSearchNavigationTests
             var names = window.GetVisualDescendants().OfType<TreeViewItem>().Select(AutomationProperties.GetName).ToList();
             Assert.Contains("Saved searches", names);
             Assert.Contains("Saved search beach, 0 items", names);
+
+            // The row's tooltip is the text object, which the view's template shows wrapped.
+            var beachRow = window.GetVisualDescendants().OfType<TreeViewItem>().First(item => AutomationProperties.GetName(item) == "Saved search beach, 0 items")
+                .GetVisualDescendants().OfType<DockPanel>().First(row => ToolTip.GetTip(row) is not null);
+            Assert.Equal("beach · 0", Assert.IsType<NavigationToolTip>(ToolTip.GetTip(beachRow)).Text);
+            ToolTip.SetIsOpen(beachRow, true);
+            Dispatcher.UIThread.RunJobs();
+            var shown = window.GetVisualDescendants().OfType<TextBlock>().Concat(beachRow.GetLogicalDescendants().OfType<TextBlock>()).ToList();
+            Assert.Contains(shown, text => text is { Text: "beach · 0", TextWrapping: TextWrapping.Wrap });
+            ToolTip.SetIsOpen(beachRow, false);
             Assert.Contains("All media", names);
 
             // The rail names its buttons the same way.
@@ -311,6 +323,21 @@ public sealed class SavedSearchNavigationTests
         }
 
         Assert.True(warnings.Count == 0, string.Join(Environment.NewLine, warnings));
+    });
+
+    [Fact]
+    public Task ToolTip_IsOnlyOffered_WhenThereIsSomethingToShow() => TestApp.RunAsync(async () =>
+    {
+        var plain = new NavigationEntry("plain", string.Empty, "Icon.Search", scope: null);
+        var named = new NavigationEntry("named", "beach", "Icon.Search", scope: null);
+        Assert.Null(plain.ToolTipContent);
+        Assert.Equal("beach", named.ToolTipContent?.Text);
+
+        plain.ToolTipText = "A long saved search name";
+        Assert.Equal("A long saved search name", plain.ToolTipContent?.Text);
+        plain.ToolTipText = null;
+        Assert.Null(plain.ToolTipContent);
+        await Task.CompletedTask;
     });
 
     [Fact]

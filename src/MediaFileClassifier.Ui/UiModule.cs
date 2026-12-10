@@ -205,6 +205,22 @@ public static class UiModule
         // Navigation panel (E13-S02). Features add sections through INavigationContributor.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, LibraryNavigation>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, CollectionNavigation>());
+
+        // Saved searches (E09-S09-T03): after Collections, with live counts.
+        services.AddSingleton(provider => new SavedSearchNavigation(
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<SavedSearchManager>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetService<ISettingsStore>(),
+            provider.GetService<UseCases.Browsing.LibraryItems.LibraryItemsSource>(),
+            provider.GetService<BrowserPages>(),
+            provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
+            provider.GetService<SearchResultSource>() is null ? null : () => provider.GetRequiredService<SearchResultSource>().Capture(),
+            provider.GetRequiredService<NavigationPanelViewModel>,
+            provider.GetService<ILibrarySession>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<ILogger<SavedSearchNavigation>>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, SavedSearchNavigation>(provider => provider.GetRequiredService<SavedSearchNavigation>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, FolderNavigation>());
         services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
         services.AddSingleton<CollectionManager>();
@@ -271,6 +287,7 @@ public static class UiModule
         services.TryAddSingleton<IRemoveItemsDialog, RemoveItemsDialog>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RemoveItemsCommands>());
         services.AddSetting(RemoveItemsCommands.AskBeforeRemoving);
+        services.AddSetting(SavedSearchNavigation.ShowCounts);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Collections.CollectionsChanged>, CollectionChangeHandler>();

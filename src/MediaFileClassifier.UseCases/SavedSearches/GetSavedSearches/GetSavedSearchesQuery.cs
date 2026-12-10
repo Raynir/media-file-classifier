@@ -1,7 +1,9 @@
 using System.Globalization;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.SavedSearches.GetSavedSearches;
@@ -18,7 +20,16 @@ public sealed record GetSavedSearchesQuery : IRequest<IReadOnlyList<SavedSearchS
 /// <param name="Name">Its name.</param>
 /// <param name="Kind">The kind of search it runs.</param>
 /// <param name="Detail">The picture's file name of an image search, or the first item's name of a "find similar" search.</param>
-public sealed record SavedSearchSummary(Id<SavedSearch> Id, string Name, SavedSearchKind Kind, string? Detail = null);
+/// <param name="ItemId">The first item of a "find similar" search, for its thumbnail in the entry's tooltip, or <see langword="null"/>
+/// for other kinds and when it is gone.</param>
+/// <param name="ItemModifiedAt">When that item's file last changed, which names its thumbnail.</param>
+public sealed record SavedSearchSummary(
+    Id<SavedSearch> Id,
+    string Name,
+    SavedSearchKind Kind,
+    string? Detail = null,
+    Id<MediaItem>? ItemId = null,
+    DateTimeOffset? ItemModifiedAt = null);
 
 /// <summary>
 /// Handles <see cref="GetSavedSearchesQuery"/>.
@@ -35,14 +46,21 @@ public sealed class GetSavedSearchesQueryHandler(ILibrarySession session) : IReq
         }
 
         var all = await library.SavedSearches.GetAllAsync(cancellationToken).ConfigureAwait(false);
+
+        // The first item of each "find similar" search, for its thumbnail (E09-S09-T03); one read for all of them.
+        var firstIds = all.Select(saved => saved.Query).Where(query => query.Kind == SavedSearchKind.Similar && query.SimilarItemIds.Count > 0)
+            .Select(query => query.SimilarItemIds[0]).Distinct().ToList();
+        var firstItems = firstIds.Count == 0
+            ? new Dictionary<Id<MediaItem>, MediaItemSummary>()
+            : (await library.Items.GetSummariesByIdsAsync(firstIds, cancellationToken).ConfigureAwait(false)).ToDictionary(item => item.Id);
         var comparer = StringComparer.Create(CultureInfo.CurrentUICulture, ignoreCase: true);
         return
         [
-            .. all.Select(Summarize).OrderBy(summary => summary.Name, comparer).ThenBy(summary => summary.Id.Value),
+            .. all.Select(saved => Summarize(saved, firstItems)).OrderBy(summary => summary.Name, comparer).ThenBy(summary => summary.Id.Value),
         ];
     }
 
-    private static SavedSearchSummary Summarize(SavedSearch saved)
+    private static SavedSearchSummary Summarize(SavedSearch saved, Dictionary<Id<MediaItem>, MediaItemSummary> firstItems)
     {
         var query = saved.Query;
         var detail = query.Kind switch
@@ -51,6 +69,9 @@ public sealed class GetSavedSearchesQueryHandler(ILibrarySession session) : IReq
             SavedSearchKind.Similar => query.SimilarName,
             _ => null,
         };
-        return new SavedSearchSummary(saved.Id, saved.Name, query.Kind, detail);
+        var first = query.Kind == SavedSearchKind.Similar && query.SimilarItemIds.Count > 0 && firstItems.TryGetValue(query.SimilarItemIds[0], out var item)
+            ? item
+            : null;
+        return new SavedSearchSummary(saved.Id, saved.Name, query.Kind, detail, first?.Id, first?.FileModifiedAt);
     }
 }

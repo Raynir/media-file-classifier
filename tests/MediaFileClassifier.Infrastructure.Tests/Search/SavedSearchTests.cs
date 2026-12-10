@@ -8,8 +8,10 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.SavedSearches;
+using MediaFileClassifier.UseCases.SavedSearches.CountSavedSearch;
 using MediaFileClassifier.UseCases.SavedSearches.DeleteSavedSearch;
 using MediaFileClassifier.UseCases.SavedSearches.GetSavedSearches;
 using MediaFileClassifier.UseCases.SavedSearches.OpenSavedSearch;
@@ -20,6 +22,7 @@ using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
 using MediaFileClassifier.UseCases.Search.SearchResults;
+using MediatR;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkiaSharp;
 
@@ -247,6 +250,28 @@ public sealed class SavedSearchTests : IAsyncLifetime
         Assert.Equal(["Alike", "beach", "Like sea"], list.Select(summary => summary.Name));
         Assert.Equal([SavedSearchKind.Similar, SavedSearchKind.Text, SavedSearchKind.Image], list.Select(summary => summary.Kind));
         Assert.Equal(["IMG_1.jpg", null, "sea.jpg"], list.Select(summary => summary.Detail));
+        Assert.Equal([first.Id, null, null], list.Select(summary => summary.ItemId));
+        Assert.Equal(first.FileModifiedAt, list[0].ItemModifiedAt);
+    }
+
+    [Fact]
+    public async Task Count_IsTheTotalOfTheSameSearch_OverTheWholeLibrary_AndNoneForAFindSimilarSearch()
+    {
+        var first = await bed.AddItemAsync(1, "beach day");
+        await bed.AddItemAsync(2, "beach night");
+        await bed.AddItemAsync(3, "mountain");
+        using var app = Create(provider: null);
+        var beach = (await app.SaveAsync("beach", new SearchDefinition("beach", FilterState.Empty, SortChoice.SearchDefault))).Id!.Value;
+        var none = (await app.SaveAsync("none", new SearchDefinition("volcano", FilterState.Empty, SortChoice.SearchDefault))).Id!.Value;
+        var alike = (await app.SaveAsync("alike", new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Similar: new SimilarSource(first.Id, "IMG_1.jpg")))).Id!.Value;
+
+        var shown = await app.SearchAsync(new SearchMediaQuery { Text = "beach" });
+
+        Assert.Equal(2, shown.TotalCount);
+        Assert.Equal(2, await app.CountAsync(beach));
+        Assert.Equal(0, await app.CountAsync(none));
+        Assert.Null(await app.CountAsync(alike));
+        Assert.Null(await app.CountAsync(Id<SavedSearch>.New()));
     }
 
     private static FakeEmbeddingProvider ImageProvider() => new(dimension: Dimension, imageKey: _ => ReferenceKey);
@@ -270,6 +295,7 @@ public sealed class SavedSearchTests : IAsyncLifetime
         var registry = new AiProviderRegistry(provider is null ? [] : [provider], bed.Library.Clock);
         var encoder = new SemanticQueryEncoder(registry, bed.Session, bed.Library.Clock);
         var converter = new SavedSearchConverter(bed.Session, encoder, new SearchImageCopier(), new FilterStateSerializer(SearchTestBed.Filters, NullLogger<FilterStateSerializer>.Instance));
+        var search = new SearchMediaQueryHandler(bed.Index, encoder, SearchTestBed.Filters, SearchTestBed.Operators, NullLogger<SearchMediaQueryHandler>.Instance);
         return new TestApp(
             encoder,
             new SaveSearchCommandHandler(bed.Session, converter, bed.Library.Clock),
@@ -278,7 +304,8 @@ public sealed class SavedSearchTests : IAsyncLifetime
             new RenameSavedSearchCommandHandler(bed.Session, bed.Library.Clock),
             new DeleteSavedSearchCommandHandler(bed.Session),
             new GetSavedSearchesQueryHandler(bed.Session),
-            new SearchMediaQueryHandler(bed.Index, encoder, SearchTestBed.Filters, SearchTestBed.Operators, NullLogger<SearchMediaQueryHandler>.Instance));
+            search,
+            new CountSavedSearchQueryHandler(bed.Session, converter, new SearchSender(search)));
     }
 
     private sealed class TestApp(
@@ -289,7 +316,8 @@ public sealed class SavedSearchTests : IAsyncLifetime
         RenameSavedSearchCommandHandler rename,
         DeleteSavedSearchCommandHandler delete,
         GetSavedSearchesQueryHandler list,
-        SearchMediaQueryHandler search) : IDisposable
+        SearchMediaQueryHandler search,
+        CountSavedSearchQueryHandler count) : IDisposable
     {
         public Task<SaveSearchResult> SaveAsync(string name, SearchDefinition definition) => save.Handle(new SaveSearchCommand(name, definition), Token);
 
@@ -305,6 +333,18 @@ public sealed class SavedSearchTests : IAsyncLifetime
 
         public Task<MediaSearchResults> SearchAsync(SearchMediaQuery query) => search.Handle(query, Token);
 
+        public Task<int?> CountAsync(Id<SavedSearch> id) => count.Handle(new CountSavedSearchQuery(id), Token);
+
         public void Dispose() => encoder.Dispose();
     }
+}
+
+/// <summary>
+/// Runs <see cref="SearchMediaQuery"/> with the real handler, for the use cases that send it, such as counting a saved search.
+/// </summary>
+/// <param name="search">The search handler.</param>
+internal sealed class SearchSender(SearchMediaQueryHandler search) : FakeSender
+{
+    public override async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+        request is SearchMediaQuery query ? (TResponse)(object)await search.Handle(query, cancellationToken) : await base.Send(request, cancellationToken);
 }

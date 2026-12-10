@@ -1662,6 +1662,59 @@
   <data name="Search_AnalyzeFailed" xml:space="preserve">
     <value>Couldn't analyze this item</value>
   </data>
+  <data name="Navigation_SavedSearches" xml:space="preserve">
+    <value>Saved searches</value>
+  </data>
+  <data name="SavedSearch_Empty" xml:space="preserve">
+    <value>No saved searches yet. Use the star in the search bar.</value>
+  </data>
+  <data name="SavedSearch_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="SavedSearch_UpdateWithCurrent" xml:space="preserve">
+    <value>Update with current search</value>
+  </data>
+  <data name="SavedSearch_CountPending" xml:space="preserve">
+    <value>…</value>
+    <comment>Shown in place of the count while a saved search is counted.</comment>
+  </data>
+  <data name="SavedSearch_CountFailedMark" xml:space="preserve">
+    <value>–</value>
+    <comment>Shown in place of the count when a saved search could not be counted.</comment>
+  </data>
+  <data name="SavedSearch_CountFailed" xml:space="preserve">
+    <value>Couldn't count this search.</value>
+  </data>
+  <data name="SavedSearch_ToolTipFailed" xml:space="preserve">
+    <value>{0} · Couldn't count this search.</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_EntryName" xml:space="preserve">
+    <value>Saved search {0}</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryName_One" xml:space="preserve">
+    <value>Saved search {0}, 1 item</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryName_Other" xml:space="preserve">
+    <value>Saved search {0}, {1} items</value>
+    <comment>{0} is the saved search name, {1} the number of items; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryNameCounting" xml:space="preserve">
+    <value>Saved search {0}, counting</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryNameFailed" xml:space="preserve">
+    <value>Saved search {0}, couldn't count</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="Setting_ShowSavedSearchCounts" xml:space="preserve">
+    <value>Show counts for saved searches</value>
+  </data>
+  <data name="Setting_ShowSavedSearchCounts_Help" xml:space="preserve">
+    <value>When on, the navigation panel shows how many items each saved text search finds, updated a few seconds after items change.</value>
+  </data>
   <data name="SavedSearch_Save" xml:space="preserve">
     <value>Save this search…</value>
   </data>

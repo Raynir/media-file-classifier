@@ -14,6 +14,11 @@ public abstract partial class NavigationNode : ObservableObject
     public partial bool IsExpanded { get; set; }
 
     /// <summary>
+    /// Gets the name screen readers announce for the row.
+    /// </summary>
+    public abstract string AutomationName { get; }
+
+    /// <summary>
     /// Called after <see cref="IsExpanded"/> changed.
     /// </summary>
     /// <param name="value">The new value.</param>

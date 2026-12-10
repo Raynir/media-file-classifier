@@ -16,6 +16,7 @@ using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Common.Notifications;
+using MediaFileClassifier.UseCases.SavedSearches.CountSavedSearch;
 using MediaFileClassifier.UseCases.SavedSearches.DeleteSavedSearch;
 using MediaFileClassifier.UseCases.SavedSearches.GetSavedSearches;
 using MediaFileClassifier.UseCases.SavedSearches.OpenSavedSearch;
@@ -312,7 +313,7 @@ public sealed class SavedSearchUiTests
         public Task<PickedImage?> PickAsync() => Task.FromResult<PickedImage?>(null);
     }
 
-    private sealed class WarningSink(List<string> messages) : ILogSink
+    internal sealed class WarningSink(List<string> messages) : ILogSink
     {
         public bool IsEnabled(LogEventLevel level, string area) => level >= LogEventLevel.Warning && area == LogArea.Binding;
 
@@ -339,6 +340,20 @@ internal sealed class StoreSender : FakeSender
     public Exception? Failure { get; set; }
 
     public int SearchCount { get; private set; }
+
+    /// <summary>Gets or sets the count a saved text search finds; the length of its text unless set.</summary>
+    public Func<StoredSearch, int> CountOf { get; set; } = saved => saved.Search.Text.Length;
+
+    /// <summary>Gets or sets what counting throws, or <see langword="null"/>.</summary>
+    public Exception? CountFailure { get; set; }
+
+    /// <summary>Gets or sets a gate each count waits on (on the thread pool) after reading its value, or <see langword="null"/>.</summary>
+    public SemaphoreSlim? CountGate { get; set; }
+
+    /// <summary>Gets how many counts were asked for.</summary>
+    public int CountRequests => Volatile.Read(ref countRequests);
+
+    private int countRequests;
 
     public Id<SavedSearch> Add(string name, SearchDefinition search)
     {
@@ -383,12 +398,34 @@ internal sealed class StoreSender : FakeSender
                 return Saved.RemoveAll(saved => saved.Id == delete.Id) > 0;
             case GetSavedSearchesQuery:
                 return (IReadOnlyList<SavedSearchSummary>)[.. Saved.OrderBy(saved => saved.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(saved => new SavedSearchSummary(saved.Id, saved.Name, saved.Search.Image is not null ? SavedSearchKind.Image : saved.Search.Similar is not null ? SavedSearchKind.Similar : SavedSearchKind.Text))];
+                    .Select(saved => new SavedSearchSummary(
+                        saved.Id,
+                        saved.Name,
+                        saved.Search.Image is not null ? SavedSearchKind.Image : saved.Search.Similar is not null ? SavedSearchKind.Similar : SavedSearchKind.Text,
+                        saved.Search.Image?.Name ?? saved.Search.Similar?.Name,
+                        saved.Search.Similar?.ItemId,
+                        saved.Search.Similar?.FileModifiedAt))];
+            case CountSavedSearchQuery count:
+                return Count(count.Id);
             case OpenSavedSearchQuery open:
                 return Find(open.Id) is { } opened ? new OpenedSavedSearch(opened.Name, opened.Search) : null;
             default:
                 return base.Handle(request);
         }
+    }
+
+    // Runs on the thread pool, as the panel counts there.
+    private int? Count(Id<SavedSearch> id)
+    {
+        Interlocked.Increment(ref countRequests);
+        var found = Find(id);
+        int? value = found is { Search.Image: null, Search.Similar: null } ? CountOf(found) : null;
+        if (CountGate is { } gate && !gate.Wait(TimeSpan.FromSeconds(30)))
+        {
+            throw new TimeoutException("The test never opened the count gate.");
+        }
+
+        return CountFailure is { } failure ? throw failure : value;
     }
 
     internal sealed record StoredSearch(Id<SavedSearch> Id, string Name, SearchDefinition Search);

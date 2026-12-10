@@ -53,3 +53,42 @@ internal sealed class VectorComparer()
 {
     private static bool AreEqual(ReadOnlyMemory<float> left, ReadOnlyMemory<float> right) => left.Span.SequenceEqual(right.Span);
 }
+
+/// <summary>
+/// Stores a vector as a little-endian single-precision BLOB, 4 bytes per dimension, where it must come back exactly, such
+/// as a saved search's reference image embedding (E09-S09).
+/// </summary>
+internal sealed class FloatVectorConverter()
+    : ValueConverter<float[], byte[]>(vector => ToBytes(vector), bytes => FromBytes(bytes))
+{
+    private static byte[] ToBytes(float[] vector)
+    {
+        var bytes = new byte[vector.Length * sizeof(float)];
+        for (var i = 0; i < vector.Length; i++)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(i * sizeof(float)), vector[i]);
+        }
+
+        return bytes;
+    }
+
+    private static float[] FromBytes(byte[] bytes)
+    {
+        var values = new float[bytes.Length / sizeof(float)];
+        for (var i = 0; i < values.Length; i++)
+        {
+            values[i] = BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(i * sizeof(float)));
+        }
+
+        return values;
+    }
+}
+
+/// <summary>
+/// Compares <see cref="float"/> arrays by content.
+/// </summary>
+internal sealed class FloatVectorComparer()
+    : ValueComparer<float[]>(
+        (left, right) => left == null ? right == null : right != null && left.SequenceEqual(right),
+        vector => vector.Length,
+        vector => vector.ToArray());

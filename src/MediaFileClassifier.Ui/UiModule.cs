@@ -14,6 +14,7 @@ using MediaFileClassifier.Ui.Models;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
+using MediaFileClassifier.Ui.SavedSearches;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Search.Popup;
 using MediaFileClassifier.Ui.Search.Filters;
@@ -53,6 +54,7 @@ using MediaFileClassifier.Ui.Views.Activity;
 using MediaFileClassifier.Ui.Views.Duplicates;
 using MediaFileClassifier.Ui.Views.Processing;
 using MediaFileClassifier.Ui.Views.Review;
+using MediaFileClassifier.Ui.Views.SavedSearches;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.Ui.Views.Settings;
 using MediaFileClassifier.Ui.Views.Toolbar;
@@ -91,6 +93,9 @@ public static class UiModule
             .Register<About.AboutViewModel, AboutView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
+            .Register<SavedSearchNameViewModel, SavedSearchNameView>()
+            .Register<DeleteSavedSearchViewModel, DeleteSavedSearchView>()
+            .Register<SaveSearchButtonViewModel, SaveSearchButtonView>()
             .Register<DeleteCollectionViewModel, DeleteCollectionView>()
             .Register<CollectionPickerViewModel, CollectionPickerView>()
             .Register<MoveCollectionViewModel, MoveCollectionView>()
@@ -200,6 +205,22 @@ public static class UiModule
         // Navigation panel (E13-S02). Features add sections through INavigationContributor.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, LibraryNavigation>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, CollectionNavigation>());
+
+        // Saved searches (E09-S09-T03): after Collections, with live counts.
+        services.AddSingleton(provider => new SavedSearchNavigation(
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<SavedSearchManager>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetService<ISettingsStore>(),
+            provider.GetService<UseCases.Browsing.LibraryItems.LibraryItemsSource>(),
+            provider.GetService<BrowserPages>(),
+            provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
+            provider.GetService<SearchResultSource>() is null ? null : () => provider.GetRequiredService<SearchResultSource>().Capture(),
+            provider.GetRequiredService<NavigationPanelViewModel>,
+            provider.GetService<ILibrarySession>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<ILogger<SavedSearchNavigation>>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, SavedSearchNavigation>(provider => provider.GetRequiredService<SavedSearchNavigation>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INavigationContributor, FolderNavigation>());
         services.TryAddSingleton<ICollectionDialogs, CollectionDialogs>();
         services.AddSingleton<CollectionManager>();
@@ -266,6 +287,7 @@ public static class UiModule
         services.TryAddSingleton<IRemoveItemsDialog, RemoveItemsDialog>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RemoveItemsCommands>());
         services.AddSetting(RemoveItemsCommands.AskBeforeRemoving);
+        services.AddSetting(SavedSearchNavigation.ShowCounts);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Collections.CollectionsChanged>, CollectionChangeHandler>();
@@ -337,7 +359,29 @@ public static class UiModule
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
             clock: provider.GetRequiredService<TimeProvider>(),
             suggestions: provider.GetRequiredService<SearchPopupViewModel>(),
-            sync: provider.GetRequiredService<SearchQuerySync>()));
+            sync: provider.GetRequiredService<SearchQuerySync>())
+        {
+            SaveButton = provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<SaveSearchButtonViewModel>(),
+        });
+
+        // Saved searches (E09-S09): the star in the search box, its dialogs and the Undo of an update.
+        services.TryAddSingleton<ISavedSearchDialogs, SavedSearchDialogs>();
+        services.AddSingleton(provider => new SavedSearchManager(
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<ISavedSearchDialogs>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetRequiredService<INotificationService>(),
+            provider.GetService<ILibrarySession>())
+        {
+            ShowSearch = search => provider.GetRequiredService<SearchBarViewModel>().ShowSearch(search),
+        });
+        services.AddSingleton(provider => new SaveSearchButtonViewModel(
+            provider.GetRequiredService<SearchResultSource>(),
+            provider.GetRequiredService<SavedSearchManager>(),
+            provider.GetRequiredService<Localizer>(),
+            provider.GetRequiredService<Func<FilterBarViewModel>>(),
+            provider.GetRequiredService<SortBarViewModel>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SavedSearchCommands>());
         services.AddSingleton<SearchNoticeViewModel>();
         services.AddSingleton<FilterBarViewModel>();
         services.AddSingleton<Func<FilterBarViewModel>>(provider => provider.GetRequiredService<FilterBarViewModel>);

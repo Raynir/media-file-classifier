@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Errors;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Media.Formats;
@@ -37,6 +38,7 @@ public static class MediaModule
         services.TryAddSingleton<IThumbnailCache, ThumbnailCache>();
         services.TryAddSingleton<IKeyframeThumbnails, KeyframeThumbnails>();
         services.TryAddSingleton<ICollectionCoverStore, CollectionCoverStore>();
+        services.TryAddSingleton<ISearchImageCopier, SearchImageCopier>();
         services.TryAddSingleton<Abstractions.Search.ISearchImageStore, SearchImageStore>();
         services.TryAddSingleton<IPreviewDecoder, SkiaPreviewDecoder>();
         services.TryAddSingleton<IFrameSampler, FrameSampler>();

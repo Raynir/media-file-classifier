@@ -103,6 +103,8 @@
                   AutomationProperties.HelpText="{l:Loc SearchSyntax_ButtonHelp}">
             <PathIcon Classes="Small" Data="{StaticResource Icon.Help}" />
           </Button>
+          <!-- Save search (E09-S09-T02): between the syntax help and the image button. -->
+          <ContentControl x:Name="SaveSearchHost" Content="{Binding SaveButton}" IsVisible="{Binding HasSaveButton}" />
           <Button x:Name="PickImageButton"
                   Classes="Icon"
                   Command="{Binding PickImageCommand}"

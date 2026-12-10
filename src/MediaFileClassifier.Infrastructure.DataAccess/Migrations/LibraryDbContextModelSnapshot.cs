@@ -1308,6 +1308,26 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("filters_json");
 
+                    b.Property<byte[]>("ImageCopy")
+                        .HasColumnType("BLOB")
+                        .HasColumnName("image_copy");
+
+                    b.Property<byte[]>("ImageEmbedding")
+                        .HasColumnType("BLOB")
+                        .HasColumnName("image_embedding");
+
+                    b.Property<string>("ImageModelId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("image_model_id");
+
+                    b.Property<string>("ImageName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("image_name");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -1318,9 +1338,26 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("query_text");
 
+                    b.Property<string>("SimilarItemIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("similar_item_ids");
+
+                    b.Property<string>("SimilarName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("similar_name");
+
                     b.Property<int>("Sort")
                         .HasColumnType("INTEGER")
                         .HasColumnName("sort");
+
+                    b.Property<bool>("SortDescending")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_descending");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at");
 
                     b.HasKey("Id");
 

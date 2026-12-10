@@ -143,7 +143,7 @@ public sealed class SearchMediaQueryHandler(
     {
         try
         {
-            var vector = await encoder.EncodeImageAsync(image.Image, cancellationToken).ConfigureAwait(false);
+            var vector = await encoder.EncodeImageAsync(image.Image, image.StoredVector, cancellationToken).ConfigureAwait(false);
             return vector is null ? (null, SemanticSearchStatus.Unavailable) : (vector, SemanticSearchStatus.Used);
         }
         catch (AiProviderException exception) when (exception.Kind == AiFailureKind.ModelMissing)

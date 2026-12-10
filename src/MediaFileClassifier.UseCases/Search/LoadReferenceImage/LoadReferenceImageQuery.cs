@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Search.LoadReferenceImage;
@@ -23,7 +24,15 @@ public sealed record LoadReferenceImageQuery(ReadOnlyMemory<byte> Content, strin
 /// </summary>
 /// <param name="Image">The encoded picture for the image embedding model.</param>
 /// <param name="Name">The file name, shown on the chip.</param>
-public sealed record ReferenceImage(AiImage Image, string Name);
+public sealed record ReferenceImage(AiImage Image, string Name)
+{
+    /// <summary>
+    /// Gets the picture's embedding as a saved search stored it (E09-S09), or <see langword="null"/> for a picture the user
+    /// just gave. While it is in the active search model's space the search uses it as it is; otherwise
+    /// <see cref="Image"/>, the saved small copy, is encoded again.
+    /// </summary>
+    public SearchVector? StoredVector { get; init; }
+}
 
 /// <summary>
 /// The result of <see cref="LoadReferenceImageQuery"/>: the reference image, or why the picture can't be used.

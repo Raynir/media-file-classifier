@@ -195,6 +195,45 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
     }
 
     /// <summary>
+    /// Marks an entry of a section as the selected one without doing what picking it does, e.g. the saved search that was
+    /// just saved or opened from the search bar (E09-S09-T03), whose search already shows.
+    /// </summary>
+    /// <param name="sectionKey">The section's key.</param>
+    /// <param name="entryKey">The entry's key within the section.</param>
+    /// <returns>The entry, or <see langword="null"/> when there is none with the key.</returns>
+    public NavigationEntry? HighlightEntry(string sectionKey, string entryKey)
+    {
+        var entry = Sections.FirstOrDefault(section => section.Key == sectionKey)?.Entries
+            .Select(candidate => candidate.Find(found => found.Key == entryKey))
+            .FirstOrDefault(found => found is not null);
+        if (entry is not { IsSelectable: true } || ReferenceEquals(entry, selected))
+        {
+            return entry;
+        }
+
+        if (selected is not null)
+        {
+            selected.IsSelected = false;
+        }
+
+        selected = entry;
+        entry.IsSelected = true;
+        ExpandAncestors(entry);
+        restoring = true;
+        try
+        {
+            SelectedItem = entry;
+        }
+        finally
+        {
+            restoring = false;
+        }
+
+        OnPropertyChanged(nameof(SelectedEntry));
+        return entry;
+    }
+
+    /// <summary>
     /// Finds the entry of a collection, at any depth of the Collections tree (E11-S04).
     /// </summary>
     /// <param name="id">The collection.</param>

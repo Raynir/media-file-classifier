@@ -137,6 +137,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public ICollectionRepository Collections => throw new NotSupportedException();
 
+    public ISavedSearchRepository SavedSearches => throw new NotSupportedException();
+
     public ISearchHistoryRepository SearchHistory { get; set; } = new FakeSearchHistoryRepository();
 
     public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();

@@ -349,6 +349,45 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     }
 
     /// <summary>
+    /// Gets the whole search set up now (E09-S09-T01): text, picture or "find similar" items, filters and the order in use.
+    /// </summary>
+    /// <returns>The search.</returns>
+    public SearchDefinition Capture()
+    {
+        var search = current;
+        return new SearchDefinition(search.Text, search.Filters, search.Sort, search.Image, search.Similar);
+    }
+
+    /// <summary>
+    /// Puts a whole search back at once (E09-S09, opening a saved search): its text, picture or "find similar" items, its
+    /// filters, and its order, which becomes the search order or, for filters alone, the browse order. It runs once,
+    /// within the current browse scope. A manual order, or relevance while browsing, is ignored.
+    /// </summary>
+    /// <param name="search">The search.</param>
+    public void Restore(SearchDefinition search)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        var text = search.Image is null && search.Similar is null && !string.IsNullOrWhiteSpace(search.Text) ? search.Text : string.Empty;
+        var image = search.Similar is null ? search.Image : null;
+        Replace(old =>
+        {
+            if (search.IsSearchContext)
+            {
+                if (search.Sort.Mode != SortMode.Manual)
+                {
+                    searchSort = search.Sort;
+                }
+            }
+            else if (!IsCollectionOpen && search.Sort.Mode is not (SortMode.Relevance or SortMode.Manual))
+            {
+                browseSort = search.Sort;
+            }
+
+            return Create(text, showLessRelevant: false, ScopeFilter(), image, search.Similar, search.Filters);
+        });
+    }
+
+    /// <summary>
     /// Runs the current "find similar" search again, e.g. once its item has been analyzed (E09-S03-T03).
     /// </summary>
     public void RefreshSimilar() => Replace(old => old.Similar is { } similar ? Create(string.Empty, old.ShowLessRelevant, old.Filter, similar: similar, filters: old.Filters) : null);

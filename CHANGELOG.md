@@ -12,6 +12,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Find similar to several items (MFC-160, E09-S11): with several items selected, Find similar (Item menu, context menu, Ctrl+Shift+F) lists the items that look like all of them, using the mean of their embeddings as the query. The selected items aren't in the results, and the search bar chip reads "Similar to N items". Selected items that aren't analyzed yet are ignored, and the notice says how many of them are used ("2 of 3 items are used"); if none is analyzed, it says so. One selected item works as before.
 - Recent searches (MFC-157, E09-S08, D777–D780): searches you ran are remembered per library and listed first in the search popup (the Recent section) under the empty box, newest first: up to 8 rows, or up to 3 whose text has a word starting with what you typed. A search counts after 2 seconds on its results with nothing changed, or at once when you open a result; typing letter by letter is one entry, and browsing with filters only isn't recorded. Text searches, Find similar (several items too) and picture searches are remembered; a picture search keeps a small copy of the picture, so it still runs after the file is moved. Choosing a row (or Enter on it) puts back its text, filters and mode and searches at once; rows whose items or picture are gone are dimmed and say "No longer available". Each row has an × on hover (Delete on the keyboard) that removes it, and the header's "Clear all" asks in place first. Settings → Search has "Remember recent searches" (on by default, asks whether to delete the existing ones when turned off) and "Clear history…". The popup host gained a header action (a keyboard stop), a remove button on removable rows, dimmed rows, a trailing tooltip and a `Closed` hook for sections. New library schema 29 (table `search_history_entry`).
 
+### Fixed
+
+- Choosing a date preset ("Last 7 days") while the search text still has an `after:` or `before:` operator removed the operator and dropped the preset as well; the preset now stays as a panel filter (MFC-1143, D788).
+
 ## 1.4.1 — 2026-12-09
 
 ### Changed

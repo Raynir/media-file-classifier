@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Reflection;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
@@ -8,6 +10,7 @@ using MediaFileClassifier.Infrastructure.DataAccess.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Search;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 
@@ -20,9 +23,16 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 /// <param name="connections">Connection factory of the library.</param>
 /// <param name="writer">Writer of the library.</param>
 /// <param name="timeProvider">Clock, for the tag operations.</param>
-internal sealed class ItemMetadataRepository(LibraryConnectionFactory connections, LibraryWriter writer, TimeProvider timeProvider)
+/// <param name="logger">Logs listeners of <see cref="Changed"/> that fail.</param>
+internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory connections, LibraryWriter writer, TimeProvider timeProvider, ILogger<ItemMetadataRepository> logger)
     : IItemMetadataRepository
 {
+    // Listeners that failed already: a later failure of the same one is logged at debug level.
+    private readonly ConcurrentDictionary<MethodInfo, byte> failedListeners = new();
+
+    /// <inheritdoc />
+    public event EventHandler? Changed;
+
     /// <inheritdoc />
     public Task<ItemMetadata> GetAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>
         connections.ReadAsync((db, token) => LoadAsync(db, itemId, token), cancellationToken);
@@ -45,15 +55,7 @@ internal sealed class ItemMetadataRepository(LibraryConnectionFactory connection
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        return writer.ExecuteAsync(
-            async (db, token) =>
-            {
-                var metadata = await LoadExistingAsync(db, itemId, token).ConfigureAwait(false);
-                var result = change(metadata);
-                await ReplaceAsync(db, metadata, token).ConfigureAwait(false);
-                return (metadata, result);
-            },
-            cancellationToken);
+        return UpdateOneAsync(itemId, change, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -109,6 +111,7 @@ internal sealed class ItemMetadataRepository(LibraryConnectionFactory connection
             changed.AddRange(batchChanged);
             if (batchChanged.Count > 0)
             {
+                RaiseChanged();
                 written?.Invoke(batchChanged);
             }
         }
@@ -222,6 +225,64 @@ internal sealed class ItemMetadataRepository(LibraryConnectionFactory connection
                     }
                 },
                 cancellationToken).ConfigureAwait(false);
+            RaiseChanged();
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "A listener of the metadata changes ({Listener}) failed; later failures of it are logged at debug level")]
+    private partial void LogListenerFailed(Exception exception, string listener);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "A listener of the metadata changes ({Listener}) failed again")]
+    private partial void LogListenerFailedAgain(Exception exception, string listener);
+
+    private async Task<(ItemMetadata Metadata, TResult Result)> UpdateOneAsync<TResult>(
+        Id<MediaItem> itemId,
+        Func<ItemMetadata, TResult> change,
+        CancellationToken cancellationToken)
+    {
+        var updated = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var metadata = await LoadExistingAsync(db, itemId, token).ConfigureAwait(false);
+                var result = change(metadata);
+                await ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                return (metadata, result);
+            },
+            cancellationToken).ConfigureAwait(false);
+        RaiseChanged();
+        return updated;
+    }
+
+    // As MediaItemRepository's: a failing listener never fails the write that raised it.
+    private void RaiseChanged()
+    {
+        if (Changed is not { } changed)
+        {
+            return;
+        }
+
+        foreach (var listener in changed.GetInvocationList().Cast<EventHandler>())
+        {
+            try
+            {
+                listener(this, EventArgs.Empty);
+            }
+            catch (OperationCanceledException)
+            {
+                // E.g. the listener's work was cancelled as the library closes; there is nothing to report.
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                var name = listener.Method.DeclaringType?.FullName ?? listener.Method.Name;
+                if (failedListeners.TryAdd(listener.Method, 0))
+                {
+                    LogListenerFailed(exception, name);
+                }
+                else
+                {
+                    LogListenerFailedAgain(exception, name);
+                }
+            }
         }
     }
 
@@ -330,6 +391,7 @@ internal sealed class ItemMetadataRepository(LibraryConnectionFactory connection
                     }
                 },
                 cancellationToken).ConfigureAwait(false);
+            RaiseChanged();
         }
     }
 

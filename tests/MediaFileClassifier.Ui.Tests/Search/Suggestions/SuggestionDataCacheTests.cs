@@ -64,6 +64,29 @@ public sealed class SuggestionDataCacheTests
     });
 
     [Fact]
+    public Task ChangesThatNeverStop_ReloadAtTheLatestAfterThirtySeconds() => TestApp.RunAsync(async () =>
+    {
+        var library = ChangingLibrary.Create();
+        await session.SetCurrentAsync(library);
+        sender.Next = Data("beach");
+        using var cache = new SuggestionDataCache(sender, session, clock);
+        await TestWait.UntilAsync(() => cache.Data.Tags.Count == 1, () => $"one tag, saw {cache.Data.Tags.Count}");
+        sender.Next = Data("beach", "sunset");
+
+        // A change every two seconds, as during an import: the wait is never over by itself.
+        for (var second = 0; second < 28; second += 2)
+        {
+            Raise(library, "Items");
+            Advance(TimeSpan.FromSeconds(2));
+        }
+
+        Raise(library, "Items");
+        Advance(TimeSpan.FromSeconds(3));
+        await TestWait.UntilAsync(() => cache.Data.Tags.Count == 2, () => $"two tags, saw {cache.Data.Tags.Count}");
+        Assert.Equal(2, sender.Loads);
+    });
+
+    [Fact]
     public Task ANewerLoad_ReplacesAnOlderOneStillRunning_WhoseDataNeverShows() => TestApp.RunAsync(async () =>
     {
         var library = ChangingLibrary.Create();

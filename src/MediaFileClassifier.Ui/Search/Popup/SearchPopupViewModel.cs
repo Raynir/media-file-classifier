@@ -186,7 +186,11 @@ public sealed partial class SearchPopupViewModel : ViewModelBase, IDisposable
     /// <summary>
     /// Closes the popup and clears the highlight.
     /// </summary>
-    public void Close()
+    public void Close() => Close(announce: false);
+
+    // Only a popup that closes because its rows ran out says so ("No suggestions"); one that is closed on purpose
+    // (a row chosen, Esc, the focus leaving) is not news to a screen reader.
+    private void Close(bool announce)
     {
         if (IsOpen)
         {
@@ -209,7 +213,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase, IDisposable
         rows.Clear();
         SetHighlight(-1);
         IsOpen = false;
-        if (wasOpen)
+        if (wasOpen && announce)
         {
             Announce(0);
         }
@@ -499,7 +503,7 @@ public sealed partial class SearchPopupViewModel : ViewModelBase, IDisposable
 
         if (!opens)
         {
-            Close();
+            Close(announce: true);
             return;
         }
 

@@ -25,7 +25,8 @@ public sealed class SearchPopupAnnouncementTests
         clock.Advance(SearchPopupViewModel.AnnounceInterval);
         Dispatcher.UIThread.RunJobs();
         clock.Advance(SearchPopupViewModel.AnnounceInterval);
-        host.Close();
+        section.Rows.Clear();
+        host.Update(new SearchPopupContext("bez", 3));
         Assert.Equal("No suggestions", host.Announcement);
         return Task.CompletedTask;
     });
@@ -46,6 +47,22 @@ public sealed class SearchPopupAnnouncementTests
         clock.Advance(TimeSpan.FromMilliseconds(300));
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("1 suggestions", host.Announcement);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ClosingOnPurpose_SaysNothing() => TestApp.RunAsync(() =>
+    {
+        using var host = Host();
+        host.SetBoxFocus(true);
+        host.Update(new SearchPopupContext("be", 2));
+        clock.Advance(SearchPopupViewModel.AnnounceInterval);
+        Dispatcher.UIThread.RunJobs();
+        clock.Advance(SearchPopupViewModel.AnnounceInterval);
+
+        host.Close();
+
+        Assert.Equal("3 suggestions", host.Announcement);
         return Task.CompletedTask;
     });
 

@@ -22,6 +22,11 @@ public sealed partial class SuggestionDataCache : IDisposable
     /// </summary>
     public static readonly TimeSpan ReloadDelay = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// The longest a reload is put off by changes that keep coming (a long import), so the suggestions don't go stale.
+    /// </summary>
+    public static readonly TimeSpan MaxReloadWait = TimeSpan.FromSeconds(30);
+
     private readonly ISender sender;
     private readonly ILibrarySession session;
     private readonly TimeProvider clock;
@@ -29,6 +34,7 @@ public sealed partial class SuggestionDataCache : IDisposable
     private readonly ILogger<SuggestionDataCache> logger;
     private IOpenLibrary? watched;
     private UiTimer? reloadTimer;
+    private DateTimeOffset waitingSince;
     private CancellationTokenSource? loading;
     private bool disposed;
 
@@ -115,7 +121,20 @@ public sealed partial class SuggestionDataCache : IDisposable
             };
         }
 
-        // Each change starts the wait again: the data loads once the changes stop.
+        // Each change starts the wait again: the data loads once the changes stop, or after MaxReloadWait of changes.
+        var now = clock.GetUtcNow();
+        if (reloadTimer.IsEnabled)
+        {
+            if (now - waitingSince >= MaxReloadWait - ReloadDelay)
+            {
+                return;
+            }
+        }
+        else
+        {
+            waitingSince = now;
+        }
+
         reloadTimer.Stop();
         reloadTimer.Start();
     }

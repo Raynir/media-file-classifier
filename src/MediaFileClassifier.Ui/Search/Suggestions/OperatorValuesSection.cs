@@ -54,6 +54,8 @@ public sealed class OperatorValuesSection : ISearchPopupSection
             return [];
         }
 
+        // Collections or folders with the same name show as one row: the operator takes the name, and the filter it
+        // makes covers every collection (folder) of that name, as typing it by hand does.
         var candidates = Candidates(operatorValue.Field);
         var used = UsedValues(context.Text, operatorValue);
         var values = SuggestionMatcher.Values(candidates.Select(candidate => candidate.Value), operatorValue.Prefix, used, Limit);

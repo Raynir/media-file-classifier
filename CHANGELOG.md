@@ -14,7 +14,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
-- Choosing a date preset ("Last 7 days") while the search text still has an `after:` or `before:` operator removed the operator and dropped the preset as well; the preset now stays as a panel filter (MFC-1143, D788). The same went for a tags filter set to "any of", which has no operator either.
+- Choosing a date preset ("Last 7 days") while the search text still has an `after:` or `before:` operator removed the operator and dropped the preset as well; the preset now stays as a panel filter (MFC-1143, D788).
 
 ## 1.4.1 — 2026-12-09
 

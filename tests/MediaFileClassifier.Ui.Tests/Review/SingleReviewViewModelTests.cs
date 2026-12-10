@@ -24,7 +24,9 @@ namespace MediaFileClassifier.Ui.Tests.Review;
 /// </summary>
 public sealed class SingleReviewViewModelTests : IAsyncDisposable
 {
-    private readonly TestServices app = TestServices.Build(configure: services => services.AddSingleton<IPreviewDecoder, MissingFileDecoder>());
+    // The full stack: a review write publishes a metadata change, and its handler refreshes the grid, which needs the
+    // job system (MFC-1141).
+    private readonly TestServices app = TestServices.Build(fullStack: true, configure: AddMissingFileDecoder);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -167,8 +169,11 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
     [Fact]
     public Task Reanalyze_WhenNothingCanBeQueued_ShowsAnErrorAndStaysOnTheItem() => TestApp.RunAsync(async () =>
     {
-        var items = await CreateLibraryAsync(2);
-        var review = await OpenAsync();
+        // Without the job system nothing can be queued; Re-analyze writes nothing, so the grid is never refreshed.
+        await using var bare = TestServices.Build(configure: AddMissingFileDecoder);
+        var items = await ReviewTestLibrary.CreateAsync(bare, 2);
+        var review = new SingleReviewViewModel(bare.Services.GetRequiredService<ISender>(), bare.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
+        await review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
 
         await review.ReanalyzeCommand.ExecuteAsync(null);
 
@@ -414,6 +419,8 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         return review;
     }
 
+    private static void AddMissingFileDecoder(IServiceCollection services) => services.AddSingleton<IPreviewDecoder, MissingFileDecoder>();
+
     private Task<IReadOnlyList<MediaItem>> CreateLibraryAsync(int count) => ReviewTestLibrary.CreateAsync(app, count);
 
     // The items have no files, so the screen-sized image can't be read, as for a file that went missing.
@@ -423,7 +430,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
             throw new FileNotFoundException("The file is not there.");
     }
 
-    // Answers Re-analyze as the job system would, which the test app does not have.
+    // Answers Re-analyze as the job system would, without starting a real job.
     private sealed class QueuingSender(ISender inner) : MediaFileClassifier.Testing.UseCases.ForwardingSender(inner)
     {
         public List<Id<MediaItem>> Reanalyzed { get; } = [];

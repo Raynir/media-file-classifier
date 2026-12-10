@@ -67,6 +67,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
     private readonly Func<SearchDefinition>? currentSearch;
     private readonly ILogger logger;
     private readonly TimeProvider clock;
+    private readonly ILibrarySession? session;
     private readonly Dictionary<Id<SavedSearch>, Tracked> known = [];
     private readonly SemaphoreSlim listing = new(1, 1);
     private UiTimer? recountTimer;
@@ -115,32 +116,33 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         this.thumbnails = thumbnails;
         this.currentSearch = currentSearch;
         this.clock = clock ?? TimeProvider.System;
+        this.session = session;
         this.logger = logger ?? NullLogger<SavedSearchNavigation>.Instance;
         Section = new NavigationSection(SectionKey, localizer.Get("Navigation_SavedSearches"), order: 60);
         if (panel is not null)
         {
             manager.SelectEntry = async id =>
             {
+                if (disposed)
+                {
+                    return;
+                }
+
                 await RefreshListAsync(CancellationToken.None);
                 panel().HighlightEntry(SectionKey, id.ToString());
             };
         }
 
-        manager.Changed += (_, _) => Post(OnManagerChanged);
+        manager.Changed += OnManagerChangedEvent;
+        manager.Updated += OnManagerUpdatedEvent;
         if (settings is not null)
         {
-            settings.Changed += (_, e) =>
-            {
-                if (e.Setting == ShowCounts)
-                {
-                    Post(OnShowCountsChanged);
-                }
-            };
+            settings.Changed += OnSettingChangedEvent;
         }
 
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Post(OnLibraryChanged);
+            session.CurrentChanged += OnSessionChangedEvent;
         }
     }
 
@@ -183,6 +185,19 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         }
 
         disposed = true;
+        manager.Changed -= OnManagerChangedEvent;
+        manager.Updated -= OnManagerUpdatedEvent;
+        manager.SelectEntry = null;
+        if (settings is not null)
+        {
+            settings.Changed -= OnSettingChangedEvent;
+        }
+
+        if (session is not null)
+        {
+            session.CurrentChanged -= OnSessionChangedEvent;
+        }
+
         recountTimer?.Dispose();
         counting?.Cancel();
         counting?.Dispose();
@@ -192,6 +207,34 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         {
             tracked.Entry.SetToolTipImage(null, null);
         }
+    }
+
+    private void OnManagerChangedEvent(object? sender, EventArgs e) => Post(OnManagerChanged);
+
+    private void OnManagerUpdatedEvent(object? sender, Id<SavedSearch> id) => Post(() => OnSearchUpdated(id));
+
+    private void OnSettingChangedEvent(object? sender, SettingChangedEventArgs e)
+    {
+        if (e.Setting == ShowCounts)
+        {
+            Post(OnShowCountsChanged);
+        }
+    }
+
+    private void OnSessionChangedEvent(object? sender, EventArgs e) => Post(OnLibraryChanged);
+
+    // Its search was replaced: the count of the old one no longer holds, so show the placeholder and count again at once.
+    private void OnSearchUpdated(Id<SavedSearch> id)
+    {
+        if (disposed || !known.TryGetValue(id, out var tracked))
+        {
+            return;
+        }
+
+        tracked.Count = null;
+        tracked.Failed = false;
+        Show(tracked);
+        RecountNow();
     }
 
     private static void Post(Action action)
@@ -254,11 +297,26 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
             }
 
             Reconcile(Section.Entries, desired);
-            await ShowItemPicturesAsync(cancellationToken);
+            try
+            {
+                await ShowItemPicturesAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // A picture that can't be shown must not stop the list from counting.
+                logger.LogWarning(exception, "Couldn't show the pictures of the saved searches");
+            }
         }
         finally
         {
-            listing.Release();
+            try
+            {
+                listing.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Disposed while this listing was under way.
+            }
         }
     }
 
@@ -336,6 +394,11 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
 
     private void OnManagerChanged()
     {
+        if (disposed)
+        {
+            return;
+        }
+
         foreach (var tracked in known.Values)
         {
             tracked.Update?.NotifyCanExecuteChanged();
@@ -359,6 +422,11 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
 
     private void OnLibraryChanged()
     {
+        if (disposed)
+        {
+            return;
+        }
+
         recountTimer?.Stop();
         counting?.Cancel();
         counted = false;
@@ -366,6 +434,11 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
 
     private void OnShowCountsChanged()
     {
+        if (disposed)
+        {
+            return;
+        }
+
         recountTimer?.Stop();
         counting?.Cancel();
         foreach (var tracked in known.Values)
@@ -441,10 +514,12 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         }
         finally
         {
-            if (!ReferenceEquals(run, counting))
+            if (ReferenceEquals(run, counting))
             {
-                run.Dispose();
+                counting = null;
             }
+
+            run.Dispose();
         }
     }
 
@@ -469,8 +544,9 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
             {
                 return;
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception)
             {
+                // Also a cancellation the run didn't ask for (a timeout inside the query): that search failed, the rest go on.
                 logger.LogWarning(exception, "Couldn't count the saved search {Id}", id);
                 failed = true;
             }
@@ -480,10 +556,24 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
                 return;
             }
 
-            if (!known.TryGetValue(id, out var current) || !ReferenceEquals(current, tracked) || (count is null && !failed))
+            if (!known.TryGetValue(id, out var current) || !ReferenceEquals(current, tracked))
             {
-                // Deleted meanwhile, or no longer a text search: the next listing shows it as it is.
+                // Deleted meanwhile: the next listing drops it.
                 continue;
+            }
+
+            if (count is null && !failed)
+            {
+                if (tracked.Summary?.Kind != SavedSearchKind.Text)
+                {
+                    // No longer a text search: no count, as the next listing shows it.
+                    tracked.Count = null;
+                    Show(tracked);
+                    continue;
+                }
+
+                // A text search that gave no number (the library closed under it): the count failed, not "counting" for ever.
+                failed = true;
             }
 
             tracked.Count = count;

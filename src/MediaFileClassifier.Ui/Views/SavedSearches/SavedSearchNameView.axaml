@@ -15,7 +15,11 @@
       <TextBox x:Name="NameBox"
                Text="{Binding Name, Mode=TwoWay}"
                MaxLength="200"
-               AutomationProperties.Name="{l:Loc SavedSearch_Name}" />
+               AutomationProperties.Name="{l:Loc SavedSearch_Name}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding ConfirmCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
       <TextBlock x:Name="ErrorText"
                  Text="{Binding Error}"
                  IsVisible="{Binding HasError}"

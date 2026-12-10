@@ -64,6 +64,11 @@ public sealed class SavedSearchManager
     public event EventHandler? Changed;
 
     /// <summary>
+    /// Raised when a saved search's search was replaced (an update or its undo), with its ID: counts taken for the old one no longer hold.
+    /// </summary>
+    public event EventHandler<Id<SavedSearch>>? Updated;
+
+    /// <summary>
     /// Gets the saved search the current search was opened from or last saved as, with the search it stores, or
     /// <see langword="null"/>.
     /// </summary>
@@ -163,6 +168,7 @@ public sealed class SavedSearchManager
         }
 
         undo = (opened.Id, opened.Search);
+        Updated?.Invoke(this, opened.Id);
         SetOpened(opened with { Search = current });
         notifications.Notify(new Notification(
             localizer.Format("SavedSearch_Toast_Updated", opened.Name),
@@ -196,6 +202,7 @@ public sealed class SavedSearchManager
             return;
         }
 
+        Updated?.Invoke(this, id);
         if (Opened is { } opened && opened.Id == id)
         {
             SetOpened(opened with { Search = previous });

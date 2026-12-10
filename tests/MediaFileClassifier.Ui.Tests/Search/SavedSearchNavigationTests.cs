@@ -366,6 +366,56 @@ public sealed class SavedSearchNavigationTests
         }
     });
 
+    [Fact]
+    public Task Counts_WhenOneSearchTimesOut_ThatOneShowsADash_AndTheRestAreCounted() => TestApp.RunAsync(async () =>
+    {
+        var app = new App(localizer);
+        app.Sender.Add("beach", Text("beach"));
+        app.Sender.Add("cars", Text("cars"));
+        app.Sender.CountOf = saved => saved.Name == "beach" ? throw new TaskCanceledException("timed out") : 7;
+
+        await app.Navigation.RefreshAsync(CancellationToken.None);
+        await app.Navigation.Counting;
+
+        Assert.Equal(["–", "7"], app.Navigation.Section.Entries.Select(entry => entry.CountText));
+    });
+
+    [Fact]
+    public Task UpdatingTheOpenedSearch_DropsItsOldCount_AndCountsTheNewOneAtOnce() => TestApp.RunAsync(async () =>
+    {
+        var app = new App(localizer);
+        var id = app.Sender.Add("beach", Text("beach"));
+        await app.Navigation.RefreshAsync(CancellationToken.None);
+        await app.Navigation.Counting;
+        var beach = app.Navigation.Section.Entries[0];
+        Assert.Equal("5", beach.CountText);
+        await app.Manager.OpenAsync(id);
+
+        app.Sender.CountOf = _ => 2;
+        await app.Manager.UpdateAsync(Text("sea"));
+        Assert.Equal("…", beach.CountText);
+        await app.Navigation.Counting;
+
+        Assert.Equal("2", beach.CountText);
+    });
+
+    [Fact]
+    public Task AfterDispose_ChangesInTheSavedSearchesAreIgnored() => TestApp.RunAsync(async () =>
+    {
+        var app = new App(localizer);
+        var id = app.Sender.Add("beach", Text("beach"));
+        await app.Navigation.RefreshAsync(CancellationToken.None);
+        await app.Navigation.Counting;
+        await app.Manager.OpenAsync(id);
+        var requests = app.Sender.CountRequests;
+
+        app.Navigation.Dispose();
+        await app.Manager.UpdateAsync(Text("sea"));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(requests, app.Sender.CountRequests);
+    });
+
     private static SearchDefinition Text(string text) => new(text, FilterState.Empty, SortChoice.SearchDefault);
 
     private static ReferenceImage Picture(string name) => new(new AiImage(new byte[] { 1, 2, 3 }, "image/jpeg", name), name);

@@ -74,6 +74,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                 defaultValue: 0L);
 
             migrationBuilder.Sql("""UPDATE "saved_search" SET "updated_at" = "created_at";""");
+            // Descending is the natural direction of every sort but Name (1) and Manual (5), which run ascending.
+            migrationBuilder.Sql("""UPDATE "saved_search" SET "sort_descending" = 0 WHERE "sort" IN (1, 5);""");
         }
 
         /// <inheritdoc />

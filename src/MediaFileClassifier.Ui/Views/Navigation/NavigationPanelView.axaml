@@ -46,6 +46,7 @@
               ItemsSource="{Binding Sections}"
               SelectedItem="{Binding SelectedItem}"
               IsVisible="{Binding !IsCollapsed}"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
               Padding="{DynamicResource Padding.StatusSegment}"
               AutomationProperties.Name="{l:Loc Navigation_Panel}"
               ContextRequested="OnContextRequested">

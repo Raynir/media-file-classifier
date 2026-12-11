@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Changed
 
 - Self-contained build (MFC-161, E19-S01): the release publish settings (self-contained, win-x64, Release) now live in a checked-in publish profile, `src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`, which `New-Release.ps1` uses, so a release workflow can run the same `dotnet publish -p:PublishProfile=win-x64`.
+- Native dependencies in the published build (MFC-161, E19-S01): `tools/clean-machine/` has a check that the published build carries and loads every native library (ONNX Runtime and DirectML, SkiaSharp, HarfBuzz, ANGLE, SQLite, LibVLC), starts without .NET, FFmpeg or VLC on `PATH` and logs them as available, plus a Windows Sandbox file and a manual feature checklist for a clean VM. ONNX Runtime needs the Visual C++ Redistributable 2015-2022 (x64), which the build doesn't bundle; FFmpeg stays unbundled (D068). See `docs/native-dependencies.md`.
 
 ## 1.5.0 — 2026-12-11
 

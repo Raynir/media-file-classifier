@@ -57,6 +57,22 @@ This section summarizes the proposed decision; DECISIONS.md is the source of tru
 - **Installer (E19):** if FFmpeg is bundled, ship an **LGPL** build: shared libraries, configured without `--enable-gpl` or `--enable-nonfree`. LGPL requires the license notice, a written offer of the exact source, and letting users replace the binaries, which separate executables or DLLs allow. A **GPL** build, such as the common gyan.dev "full" and "essentials" builds that include x264/x265, would make the distributed bundle subject to the GPL, so don't ship one. The probe reports whether the installed build is GPL.
 - **Android:** deferred to E20. The platform media APIs may make FFmpeg unnecessary there.
 
+## The published build on a clean machine (MFC-859)
+
+What the release zip carries and needs, checked with `tools/clean-machine/` (see its README for the scripts, the Windows Sandbox file and the manual feature pass):
+
+| Native dependency | In the zip | Notes |
+|---|---|---|
+| .NET runtime | Yes (self-contained) | `hostfxr`, `hostpolicy`, `coreclr`; no .NET install needed. |
+| ONNX Runtime + DirectML | Yes: `onnxruntime.dll`, `onnxruntime_providers_shared.dll`, `DirectML.dll` | `onnxruntime.dll` needs the **Visual C++ Redistributable 2015-2022 (x64)** (`vcruntime140`, `vcruntime140_1`, `msvcp140`, `msvcp140_1`). It is not bundled (user decision 2026-12-11): the installer installs it and the release notes list it. Without it a model reports `NativeLibraryMissing`. |
+| SkiaSharp, HarfBuzzSharp, ANGLE | Yes: `libSkiaSharp.dll`, `libHarfBuzzSharp.dll`, `av_libglesv2.dll` | Statically linked CRT; no extra imports. |
+| SQLite | Yes: `e_sqlite3.dll` | |
+| LibVLC | Yes: `libvlc/win-x64` (`libvlc.dll`, `libvlccore.dll`, 75 plugin files) | Video preview works without FFmpeg. |
+| FFmpeg, FFprobe | **No** (D068, user decision 2026-12-11: stay unbundled) | Video analysis and video keyframes stay off until the user installs FFmpeg. |
+| Whisper.net, Tesseract | Not in the app yet | |
+
+`Test-PublishedBuild.ps1` checks the files, the imports, a start-up with `PATH` cut down to Windows and an empty data folder, the log's native-dependency lines and `LoadLibrary` on every native library.
+
 ## Video playback (D070)
 
 The playback spike (MFC-54, [docs/spikes/media-playback.md](spikes/media-playback.md)) chose LibVLC for in-app video (D070). `Infrastructure.Playback` implements `IMediaPreviewPlayer` with it (E14-S06); that project references only the managed LibVLCSharp, and each head adds the native LibVLC.

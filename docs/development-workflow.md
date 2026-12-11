@@ -37,8 +37,9 @@ The branching and commit rules (D064).
    pwsh tools/publish-release/New-Release.ps1
    ```
 
-   The script reads the version from `Directory.Build.props`, takes the notes from the `## <version>` section of `CHANGELOG.md`, publishes `win-x64` self-contained (about 340 MB unpacked), zips it to `artifacts/release/<version>/MediaFileClassifier-<version>-win-x64.zip` (about 120 MB) with a `.sha256` file, and runs `gh release create v<version>` with the notes and both files. It refuses to run unless the tree is clean and HEAD is the pushed tag. A version with a suffix (`1.1.0-rc.1`) becomes a pre-release.
-6. Merge `main` back into `develop`.
+   The script reads the version from `Directory.Build.props`, takes the notes from the `## <version>` section of `CHANGELOG.md`, publishes with the `win-x64` publish profile (`src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`: self-contained, ReadyToRun, no trimming; a release workflow can run the same `dotnet publish -p:PublishProfile=win-x64`; about 305 MB unpacked), zips it to `artifacts/release/<version>/MediaFileClassifier-<version>-win-x64.zip` (about 124 MB) with a `.sha256` file, records the size (zip, unpacked and a breakdown by native library, in `size-report.md` and in the release notes), and runs `gh release create v<version>` with the notes and both files. It refuses to run unless the tree is clean and HEAD is the pushed tag. A version with a suffix (`1.1.0-rc.1`) becomes a pre-release.
+6. Add the release's row to `docs/release-sizes.md` (the script prints it and warns when the zip grew more than 10%). `pwsh tools/clean-machine/Test-PublishedBuild.ps1 artifacts/release/<version>/publish` checks the build's native libraries; `tools/clean-machine/README.md` has the manual pass for a clean VM.
+7. Merge `main` back into `develop`.
 
 To try the flow before the tag exists, run it with `-DryRun` (builds and zips, prints the `gh` command) or `-Draft` (creates a draft release that only people with write access see; delete it with `gh release delete <tag> --yes`). Both also take `-Section Unreleased` for the notes, and `-Version 0.0.0-trial`. `-SkipBuild` reuses an earlier zip.
 

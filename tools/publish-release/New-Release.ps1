@@ -10,7 +10,10 @@
          self-contained) and zips it, with a SHA-256 file. The zip also holds
          LICENSE, THIRD_PARTY_NOTICES.md and licenses/ (the LGPL-2.1 text for LibVLC and the DirectML licence,
          from tools/publish-release/licenses);
-      4. runs "gh release create" with the notes and both files.
+      4. records the size (MFC-861): zip and unpacked size and a breakdown by native library, in
+         artifacts/release/<version>/size-report.md and as a "Download size" section at the end of the release notes;
+         it warns when the zip grew more than 10% over the last row of docs/release-sizes.md;
+      5. runs "gh release create" with the notes and both files.
     GitHub Actions is not used: this works from any machine that has the .NET SDK and an authenticated gh.
 
     A real release needs a clean working tree, HEAD on the tag v<version>, and that tag pushed to origin.
@@ -47,6 +50,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+[System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture   # sizes print as 124.1, not 124,1
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..' '..'))
 
 function Invoke-Native([string] $Command, [string[]] $Arguments) {
@@ -54,6 +58,35 @@ function Invoke-Native([string] $Command, [string[]] $Arguments) {
     if ($LASTEXITCODE -ne 0) {
         throw "$Command $($Arguments -join ' ') failed with exit code $LASTEXITCODE."
     }
+}
+
+function Get-SizeReport([string] $PublishDir, [string] $Zip, [string] $Version) {
+    $zipMb = (Get-Item $Zip).Length / 1MB
+    $lines = @('| Part | Size (MB) |', '|---|---:|')
+    $total = 0
+    if (Test-Path $PublishDir) {
+        $root = (Resolve-Path $PublishDir).Path
+        $files = Get-ChildItem $root -Recurse -File
+        $total = ($files | Measure-Object Length -Sum).Sum
+        $parts = [ordered]@{
+            'ONNX Runtime (onnxruntime*.dll)'             = { $_.Name -like 'onnxruntime*.dll' }
+            'DirectML.dll'                                = { $_.Name -eq 'DirectML.dll' }
+            'SkiaSharp, HarfBuzzSharp, ANGLE'             = { $_.Name -in 'libSkiaSharp.dll', 'libHarfBuzzSharp.dll', 'av_libglesv2.dll' }
+            'SQLite (e_sqlite3.dll)'                      = { $_.Name -eq 'e_sqlite3.dll' }
+            'LibVLC (libvlc/)'                            = { $_.FullName.StartsWith((Join-Path $root 'libvlc'), [StringComparison]::OrdinalIgnoreCase) }
+            '.NET runtime (CLR, host, GC, diagnostics)'   = { $_.Name -match '^(coreclr|clrjit|clrgc|clrgcexp|clretwrc|hostfxr|hostpolicy|mscordaccore.*|mscordbi|mscorrc|msquic|createdump)\.(dll|exe)$' }
+            'Managed assemblies (.NET libraries, app and packages)' = { $_.Extension -eq '.dll' }
+            'Other files (licences, resources, settings)' = { $true }
+        }
+        $left = @($files)
+        foreach ($name in $parts.Keys) {
+            $match = $left | Where-Object $parts[$name]
+            $left = @($left | Where-Object { $_ -notin $match })
+            $lines += '| {0} | {1:N1} |' -f $name, (($match | Measure-Object Length -Sum).Sum / 1MB)
+        }
+    }
+    $head = @("Media File Classifier $Version, win-x64 self-contained, ReadyToRun.", '', ('Zip: **{0:N1} MB**. Unpacked: **{1:N1} MB**.' -f $zipMb, ($total / 1MB)), '')
+    return @{ Text = ($head + $lines) -join [Environment]::NewLine; ZipMb = $zipMb; UnpackedMb = $total / 1MB }
 }
 
 $trial = $Draft -or $DryRun
@@ -111,6 +144,20 @@ if (-not $SkipBuild) {
     Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $zip -CompressionLevel Optimal
 }
 if (-not (Test-Path $zip)) { throw "$zip doesn't exist. Run without -SkipBuild." }
+$size = Get-SizeReport $publishDir $zip $Version
+Set-Content -Path (Join-Path $output 'size-report.md') -Value $size.Text -Encoding utf8
+Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Model analysis needs the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe), and video analysis needs FFmpeg installed separately (docs/native-dependencies.md).' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
+$notes = Get-Content $notesFile -Raw
+Write-Host $size.Text
+$history = Get-Content (Join-Path 'docs' 'release-sizes.md') -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\|\s*\d+\.\d+' }
+if ($history) {
+    $last = ($history | Select-Object -Last 1) -split '\|' | ForEach-Object { $_.Trim() }
+    $previous = [double]($last[2] -replace '[^\d.,]', '' -replace ',', '.')
+    if ($previous -gt 0 -and $size.ZipMb -gt $previous * 1.1) {
+        Write-Warning ('The zip grew {0:P0} over {1} ({2:N1} MB to {3:N1} MB). Check the breakdown above, then add the row to docs/release-sizes.md.' -f ($size.ZipMb / $previous - 1), $last[1], $previous, $size.ZipMb)
+    }
+}
+Write-Host ('Add to docs/release-sizes.md: | {0} | {1:N1} | {2:N1} | <what changed> |' -f $Version, $size.ZipMb, $size.UnpackedMb)
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -Path $hashFile -Value "$hash  $zipName" -Encoding ascii
 '{0}: {1:N1} MB, sha256 {2}' -f $zipName, ((Get-Item $zip).Length / 1MB), $hash | Write-Host

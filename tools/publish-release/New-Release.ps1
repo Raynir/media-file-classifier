@@ -6,7 +6,8 @@
     Run from the repository root on the release's tag (docs/development-workflow.md, "Releases"). It:
       1. reads the version from <Version> in Directory.Build.props (the tag is v<version>);
       2. takes the release notes from the "## <version> — <date>" section of CHANGELOG.md;
-      3. publishes the desktop app self-contained for win-x64 and zips it, with a SHA-256 file. The zip also holds
+      3. publishes the desktop app with the win-x64 publish profile (src/MediaFileClassifier.Desktop/Properties/PublishProfiles,
+         self-contained) and zips it, with a SHA-256 file. The zip also holds
          LICENSE, THIRD_PARTY_NOTICES.md and licenses/ (the LGPL-2.1 text for LibVLC and the DirectML licence,
          from tools/publish-release/licenses);
       4. runs "gh release create" with the notes and both files.
@@ -101,7 +102,7 @@ New-Item -ItemType Directory -Force $output | Out-Null
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
 if (-not $SkipBuild) {
     Remove-Item $publishDir, $zip, $hashFile -Recurse -Force -ErrorAction SilentlyContinue
-    Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-c', 'Release', '-r', 'win-x64', '--self-contained', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
+    Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-p:PublishProfile=win-x64', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
     foreach ($required in @('LICENSE', 'THIRD_PARTY_NOTICES.md', $licenseSource)) {
         if (-not (Test-Path $required)) { throw "$required is missing: the release zip must carry the licence texts." }
     }

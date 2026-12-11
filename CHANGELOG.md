@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- Self-contained build (MFC-161, E19-S01): the release publish settings (self-contained, win-x64, Release) now live in a checked-in publish profile, `src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`, which `New-Release.ps1` uses, so a release workflow can run the same `dotnet publish -p:PublishProfile=win-x64`.
+
 ## 1.5.0 — 2026-12-11
 
 ### Added

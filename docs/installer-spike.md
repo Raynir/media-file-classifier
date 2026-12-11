@@ -54,6 +54,12 @@ All 18 checks of `Test-VelopackSpike.ps1` passed:
 - uninstall removed the install folder, the shortcut and the uninstall entry;
 - the app-data folder kept all 20 files outside `logs\`.
 
+These builds have no ReadyToRun. 1.6.0 turns it on (MFC-857), and `docs/release-sizes.md` puts its zip at 124 MB
+instead of 93 MB, so expect `Setup.exe` and the full package to be about 30 MB bigger. A delta between two
+ReadyToRun builds still carries only the assemblies that changed, but a precompiled assembly differs more between
+builds than an IL-only one. The 1.6.0 numbers weren't measured, because the `win-x64` publish profile isn't on
+develop yet (see the PR).
+
 A delta grows with what changed. A release that bumps ONNX Runtime, FFmpeg or LibVLC re-ships those files, still
 compressed. A client more than 10 deltas behind, or one for which the deltas add up to more than the full package,
 downloads the full package instead.
@@ -112,7 +118,7 @@ pwsh tools/installer-spike/Test-VelopackSpike.ps1    # install, start, delta upd
 
 **E19-S02 (installer)**
 - Add the `Velopack` package to `MediaFileClassifier.Desktop`, and put `VelopackApp.Build().Run()` first in `Main`.
-- Pack with `vpk pack --packId MediaFileClassifier.App --packTitle "Media File Classifier" --mainExe
+- Publish with the `win-x64` publish profile (MFC-857), then pack with `vpk pack --packId MediaFileClassifier.App --packTitle "Media File Classifier" --mainExe
   MediaFileClassifier.Desktop.exe --runtime win-x64 --icon <ico>`, with `--shortcuts StartMenuRoot` (plus `Desktop`
   if the optional desktop shortcut stays) and `LICENSE`, `THIRD_PARTY_NOTICES.md` and `licenses\` in the pack folder.
 - Add the in-app "Remove app data" action: it deletes settings, logs, caches and models (never libraries) and then

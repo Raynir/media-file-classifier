@@ -1,0 +1,22 @@
+<!-- Windows Sandbox: a clean Windows with no .NET, no FFmpeg, no Visual C++ runtime beyond what Windows ships.
+     Edit the two host folders (the unzipped release, and this repository's tools/clean-machine), then open this file.
+     The check runs on start; the result stays in the console window. -->
+<Configuration>
+  <VGpu>Enable</VGpu>
+  <Networking>Enable</Networking>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\path\to\unzipped\MediaFileClassifier-win-x64</HostFolder>
+      <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\app</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\path\to\repository\tools\clean-machine</HostFolder>
+      <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\check</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell -NoExit -ExecutionPolicy Bypass -Command "winget install --id Microsoft.PowerShell -e --accept-source-agreements --accept-package-agreements; &amp; 'C:\Program Files\PowerShell\7\pwsh.exe' -NoExit -File C:\Users\WDAGUtilityAccount\Desktop\check\Test-PublishedBuild.ps1 C:\Users\WDAGUtilityAccount\Desktop\app"</Command>
+  </LogonCommand>
+</Configuration>

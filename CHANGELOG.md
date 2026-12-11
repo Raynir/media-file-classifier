@@ -4,6 +4,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.5.0 — 2026-12-11
+
 ### Added
 
 - Search popup host (MFC-1140, E09-S07, developer-facing, no visible change yet): the search box has an empty popup under it that sections from other Stories plug into through `ISearchPopupSection` (recent searches, suggestions, saved searches, the syntax footer). It owns the keyboard (Up/Down move one highlight across sections, Enter chooses, Esc closes the popup before it clears the box, Tab closes it, Delete removes a removable row, Alt+Down opens it). Enter with no highlight still searches, and Esc with the popup closed still clears the box. See `docs/search-popup.md`.

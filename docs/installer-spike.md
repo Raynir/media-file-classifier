@@ -92,6 +92,8 @@ downloads the full package instead.
    `vpk pack --msi` (Velopack's own WiX fork, so no maintenance fee), if it's ever needed.
 5. **`Update.exe` is a GUI-subsystem program.** Scripts must wait for it (`Start-Process -Wait`). Uninstall finishes
    from a detached `cmd.exe` that removes the folder after about 3 s.
+   In one run, `Setup.exe --silent -- --data-dir <dir>` (arguments for the app after `--`) hung without logging
+   anything, so the test doesn't pass app arguments to Setup.
 6. **Each GitHub release holds one full package and one delta.** CI must `vpk download github` the previous release
    before `vpk pack`, so the delta is made against it. A Beta channel needs its own `--channel beta` feed file
    (`releases.beta.json`) and prerelease GitHub releases (`GithubSource(..., prerelease: true)`).

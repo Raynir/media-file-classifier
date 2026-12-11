@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Runs on the current user account, without elevation. Steps:
-      1. records the app-data folder %LOCALAPPDATA%\MediaFileClassifier (every file outside logs\, with size and time);
+      1. records the app-data folder %LOCALAPPDATA%\MediaFileClassifier (the names of every file outside logs\);
       2. runs the first version's Setup.exe --silent and checks the install folder, the Start menu shortcut and the
          per-user uninstall entry (HKCU, so no admin rights);
       3. starts the installed app, checks that its main window opens, and closes it;
@@ -14,9 +14,9 @@
       5. uninstalls with "Update.exe uninstall --silent" and checks that the install folder, shortcut and uninstall
          entry are gone while the app-data folder is unchanged.
 
-    Steps 3 and 4 start the app with --data-dir pointing at a temporary folder, so they don't touch the real app data.
-    Setup.exe itself starts the installed app once after installing (on the real app data, as a user's first run
-    would); the script closes that window at once. Step 5 compares the app-data file list before and after.
+    Steps 3 and 4 start the app with --data-dir on a temporary folder, so the real app data isn't touched; Setup.exe
+    --silent doesn't start the app. Step 5 compares the app-data file list
+    before and after.
 
 .EXAMPLE
     pwsh tools/installer-spike/Test-VelopackSpike.ps1
@@ -31,6 +31,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PackId -eq 'MediaFileClassifier') { throw 'The pack id must differ from the app-data folder name: uninstall deletes %LOCALAPPDATA%\<PackId>.' }
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..' '..'))
 
 $root = Join-Path $env:LOCALAPPDATA $PackId
@@ -39,6 +40,8 @@ $exeName = 'MediaFileClassifier.Desktop.exe'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Media File Classifier (spike).lnk'
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$PackId"
 $releases = (Resolve-Path (Join-Path $Output 'releases')).Path
+$dataDir = Join-Path ([IO.Path]::GetTempPath()) 'mfc-installer-spike-data'
+Remove-Item $dataDir -Recurse -Force -ErrorAction SilentlyContinue
 $results = [ordered]@{}
 
 function Check([string] $Name, [bool] $Passed, [string] $Detail = '') {
@@ -55,15 +58,14 @@ function Invoke-Update([string] $Exe, [string[]] $Arguments) {
 function Get-AppDataSnapshot {
     if (-not (Test-Path $appData)) { return @() }
     Get-ChildItem $appData -Recurse -File |
-        Where-Object { $_.FullName -notlike (Join-Path $appData 'logs*') } |
+        Where-Object { -not $_.FullName.StartsWith((Join-Path $appData 'logs') + '\', [StringComparison]::OrdinalIgnoreCase) } |
         ForEach-Object { $_.FullName.Substring($appData.Length) } |
         Sort-Object
 }
 
 function Test-AppStarts([string] $Label) {
     if ($SkipAppStart) { Write-Host "skip $Label (-SkipAppStart)"; return }
-    Get-Process ($exeName -replace '\.exe$') -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root*" } | Stop-Process -Force
-    $dataDir = Join-Path ([IO.Path]::GetTempPath()) 'mfc-installer-spike-data'
+    Get-Process ($exeName -replace '\.exe$') -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" } | Stop-Process -Force
     $process = Start-Process (Join-Path $root 'current' $exeName) -ArgumentList '--data-dir', "`"$dataDir`"" -PassThru
     $deadline = (Get-Date).AddSeconds(60)
     while ((Get-Date) -lt $deadline -and -not $process.HasExited -and $process.MainWindowHandle -eq 0) {
@@ -91,9 +93,10 @@ Check 'Setup.exe manifest asks for no elevation (asInvoker)' $setupManifest
 $watch = [Diagnostics.Stopwatch]::StartNew()
 $install = Start-Process $setup -ArgumentList '--silent' -PassThru -Wait
 Check "install $From exit code 0" ($install.ExitCode -eq 0) ('{0:N1} s' -f $watch.Elapsed.TotalSeconds)
-# Setup.exe --silent doesn't start the app; an interactive install does. Close it if it runs.
+# Setup.exe --silent doesn't start the app (an interactive install does). Close it if it runs anyway.
+# Passing "-- --data-dir <dir>" to Setup.exe made it hang without logging anything, so it isn't used.
 Start-Sleep -Seconds 2
-Get-Process ($exeName -replace '\.exe$') -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root*" } | Stop-Process -Force
+Get-Process ($exeName -replace '\.exe$') -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" } | Stop-Process -Force
 $exe = Join-Path $root 'current' $exeName
 Check 'installed under %LOCALAPPDATA%' (Test-Path $exe) $root
 Check "installed version is $From" ((Get-Item $exe).VersionInfo.ProductVersion -like "$From*") (Get-Item $exe).VersionInfo.ProductVersion
@@ -130,13 +133,13 @@ Check 'uninstall exit code 0' ($code -eq 0) ('{0:N1} s' -f $watch.Elapsed.TotalS
 # Update.exe finishes the removal from a detached process; wait for the folder to go.
 $deadline = (Get-Date).AddSeconds(30)
 while ((Get-Date) -lt $deadline -and (Test-Path $root)) { Start-Sleep -Milliseconds 500 }
-Check 'install folder removed' (-not (Test-Path (Join-Path $root 'current')))  $(if (Test-Path $root) { 'left: ' + ((Get-ChildItem $root -Name) -join ', ') } else { 'gone' })
+Check 'install folder removed' (-not (Test-Path $root))  $(if (Test-Path $root) { 'left: ' + ((Get-ChildItem $root -Name) -join ', ') } else { 'gone' })
 Check 'Start menu shortcut removed' (-not (Test-Path $shortcut))
 Check 'uninstall entry removed' (-not (Test-Path $uninstallKey))
 $after = Get-AppDataSnapshot
 $diff = Compare-Object $before $after
 Check 'app data kept: same files (outside logs)' (($null -eq $diff) -and $before.Count -gt 0) "$($before.Count) files before, $($after.Count) after"
-Remove-Item $uninstallUpdate -Force -ErrorAction SilentlyContinue
+Remove-Item $uninstallUpdate, $dataDir -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host ''
 $failed = @($results.Values | Where-Object { $_ -ne 'pass' }).Count

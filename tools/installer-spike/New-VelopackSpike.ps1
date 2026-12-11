@@ -70,6 +70,10 @@ function Add-VelopackSdk([string] $Source) {
 }
 
 $releases = Join-Path $Output 'releases'
+$artifacts = [IO.Path]::GetFullPath('artifacts') + [IO.Path]::DirectorySeparatorChar
+if (-not [IO.Path]::GetFullPath($Output).StartsWith($artifacts, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "-Output must be under $artifacts, because the script deletes it first."
+}
 Remove-Item $Output -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $releases | Out-Null
 $releases = (Resolve-Path $releases).Path
@@ -81,6 +85,7 @@ for ($i = 0; $i -lt $Refs.Count; $i++) {
     $publish = Join-Path ([IO.Path]::GetTempPath()) "mfc-installer-spike-$version-publish"
     git worktree remove --force $source 2>$null
     Remove-Item $source, $publish -Recurse -Force -ErrorAction SilentlyContinue
+    git worktree prune
     Invoke-Native git @('worktree', 'add', '--detach', $source, $ref)
     try {
         Add-VelopackSdk $source
@@ -102,7 +107,10 @@ for ($i = 0; $i -lt $Refs.Count; $i++) {
         Copy-Item (Join-Path $releases "$PackId-$Channel-Setup.exe") (Join-Path $Output "$PackId-$version-Setup.exe")
     }
     finally {
-        git worktree remove --force $source
+        dotnet build-server shutdown | Out-Null
+        git worktree remove --force $source 2>$null
+        Remove-Item $source -Recurse -Force -ErrorAction SilentlyContinue
+        git worktree prune
         Remove-Item $publish -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

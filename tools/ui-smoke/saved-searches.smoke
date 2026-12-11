@@ -1,0 +1,32 @@
+# Saved searches (MFC-158, E09-S09): the star in the search box saves a search, the navigation panel lists it with a live
+# count, and opening it restores the search. Popups are separate windows, so popup-shot shows the Save flyout.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/saved-searches.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+
+# The navigation panel starts with its empty row; a search is typed and the star saves it.
+shot 01-no-saved-searches
+focus SearchBox
+type jpeg
+wait 1500ms
+focus StarButton
+key Space
+wait 600ms
+popup-shot 02-save-popover
+popup-key Tab
+popup-key Tab
+popup-key Space
+wait 9s
+shot 03-saved-with-count
+
+# Another search leaves the saved one; the entry brings it back.
+focus SearchBox
+key Ctrl+A
+type gif
+wait 1500ms
+nav jpeg
+wait 1500ms
+shot 04-reopened

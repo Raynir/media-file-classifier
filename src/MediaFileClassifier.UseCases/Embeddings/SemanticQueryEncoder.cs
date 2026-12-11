@@ -161,11 +161,47 @@ public sealed partial class SemanticQueryEncoder : IDisposable
     }
 
     /// <summary>
+    /// Gets the vector of a picture a saved search stored with its embedding (E09-S09): the stored vector while it is in the
+    /// active search model's space, so the search runs exactly as saved, else the picture's encoding with that model.
+    /// </summary>
+    /// <param name="image">The picture: the saved search's small copy.</param>
+    /// <param name="stored">The stored embedding, or <see langword="null"/> to encode the picture.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>See <see cref="EncodeImageAsync(AiImage, CancellationToken)"/>.</returns>
+    /// <exception cref="AiProviderException">The picture had to be encoded, and that failed.</exception>
+    public async Task<SearchVector?> EncodeImageAsync(AiImage image, SearchVector? stored, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (stored is null)
+        {
+            return await EncodeImageAsync(image, cancellationToken).ConfigureAwait(false);
+        }
+
+        // The provider's identity can be incomplete until its model loads, so a stored vector whose registration doesn't
+        // match it yet is checked once more against the model id of the picture's own encoding.
+        var library = session.Current;
+        var provider = library is null ? null : await SearchModels.FindSearchProviderAsync<IImageEmbeddingProvider>(registry, library, cancellationToken).ConfigureAwait(false);
+        if (library is null || provider is null)
+        {
+            return null;
+        }
+
+        var registrations = await library.Models.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        if (registrations.FirstOrDefault(registration => registration.Id == stored.ModelId) is { } model && provider.Model.Matches(model))
+        {
+            return stored;
+        }
+
+        var encoded = await EncodeImageAsync(image, cancellationToken).ConfigureAwait(false);
+        return encoded is not null && encoded.ModelId == stored.ModelId ? stored : encoded;
+    }
+
+    /// <summary>
     /// Encodes a picture file for image-to-image search (E06-S03-T04). The file is only read.
     /// </summary>
     /// <param name="path">The picture file.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>See <see cref="EncodeImageAsync"/>.</returns>
+    /// <returns>See <see cref="EncodeImageAsync(AiImage, CancellationToken)"/>.</returns>
     /// <exception cref="IOException">The file can't be read.</exception>
     public async Task<SearchVector?> EncodeImageFileAsync(string path, CancellationToken cancellationToken)
     {

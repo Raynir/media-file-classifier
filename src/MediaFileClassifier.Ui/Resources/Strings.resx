@@ -1611,6 +1611,9 @@
   <data name="Search_SimilarTo" xml:space="preserve">
     <value>Similar to: {0}</value>
   </data>
+  <data name="Search_SimilarToMany" xml:space="preserve">
+    <value>Similar to {0} items</value>
+  </data>
   <data name="Search_ClearSimilar" xml:space="preserve">
     <value>Leave find similar</value>
   </data>
@@ -1628,6 +1631,12 @@
   </data>
   <data name="Search_NoSimilarResults" xml:space="preserve">
     <value>No similar items</value>
+  </data>
+  <data name="Search_Hint_NotAnalyzedSeveral" xml:space="preserve">
+    <value>None of these items has been analyzed yet, so there's nothing to compare them with.</value>
+  </data>
+  <data name="Search_Hint_SomeItemsUsed" xml:space="preserve">
+    <value>{0} of {1} items are used: the others haven't been analyzed yet.</value>
   </data>
   <data name="Search_Hint_NotAnalyzed" xml:space="preserve">
     <value>This item hasn't been analyzed yet, so there's nothing to compare it with.</value>
@@ -1652,6 +1661,181 @@
   </data>
   <data name="Search_AnalyzeFailed" xml:space="preserve">
     <value>Couldn't analyze this item</value>
+  </data>
+  <data name="Navigation_SavedSearches" xml:space="preserve">
+    <value>Saved searches</value>
+  </data>
+  <data name="SavedSearch_Empty" xml:space="preserve">
+    <value>No saved searches yet. Use the star in the search bar.</value>
+  </data>
+  <data name="SavedSearch_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="SavedSearch_UpdateWithCurrent" xml:space="preserve">
+    <value>Update with current search</value>
+  </data>
+  <data name="SavedSearch_CountPending" xml:space="preserve">
+    <value>…</value>
+    <comment>Shown in place of the count while a saved search is counted.</comment>
+  </data>
+  <data name="SavedSearch_CountFailedMark" xml:space="preserve">
+    <value>–</value>
+    <comment>Shown in place of the count when a saved search could not be counted.</comment>
+  </data>
+  <data name="SavedSearch_CountFailed" xml:space="preserve">
+    <value>Couldn't count this search.</value>
+  </data>
+  <data name="SavedSearch_ToolTipFailed" xml:space="preserve">
+    <value>{0} · Couldn't count this search.</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_EntryName" xml:space="preserve">
+    <value>Saved search {0}</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryName_One" xml:space="preserve">
+    <value>Saved search {0}, 1 item</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryName_Other" xml:space="preserve">
+    <value>Saved search {0}, {1} items</value>
+    <comment>{0} is the saved search name, {1} the number of items; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryNameCounting" xml:space="preserve">
+    <value>Saved search {0}, counting</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="SavedSearch_EntryNameFailed" xml:space="preserve">
+    <value>Saved search {0}, couldn't count</value>
+    <comment>{0} is the saved search name; read by screen readers.</comment>
+  </data>
+  <data name="Setting_ShowSavedSearchCounts" xml:space="preserve">
+    <value>Show counts for saved searches</value>
+  </data>
+  <data name="Setting_ShowSavedSearchCounts_Help" xml:space="preserve">
+    <value>When on, the navigation panel shows how many items each saved text search finds, updated a few seconds after items change.</value>
+  </data>
+  <data name="SavedSearch_Save" xml:space="preserve">
+    <value>Save this search…</value>
+  </data>
+  <data name="SavedSearch_SaveName" xml:space="preserve">
+    <value>Save this search</value>
+  </data>
+  <data name="SavedSearch_NothingToSave" xml:space="preserve">
+    <value>Nothing to save yet</value>
+  </data>
+  <data name="SavedSearch_SavedAs" xml:space="preserve">
+    <value>Saved as “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_UpdateTip" xml:space="preserve">
+    <value>Update “{0}”…</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_UpdateName" xml:space="preserve">
+    <value>Update saved search {0}</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_SaveTitle" xml:space="preserve">
+    <value>Save search</value>
+  </data>
+  <data name="SavedSearch_SaveConfirm" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SavedSearch_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SavedSearch_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SavedSearch_Saves" xml:space="preserve">
+    <value>Saves</value>
+  </data>
+  <data name="SavedSearch_NameExists" xml:space="preserve">
+    <value>A saved search named “{0}” already exists.</value>
+    <comment>{0} is the name typed.</comment>
+  </data>
+  <data name="SavedSearch_NameBlank" xml:space="preserve">
+    <value>Type a name.</value>
+  </data>
+  <data name="SavedSearch_NameTooLong" xml:space="preserve">
+    <value>Use 100 characters or fewer.</value>
+  </data>
+  <data name="SavedSearch_ImageUnavailable" xml:space="preserve">
+    <value>Couldn't keep the picture. Install an image search model and try again.</value>
+  </data>
+  <data name="SavedSearch_Gone" xml:space="preserve">
+    <value>That saved search no longer exists.</value>
+  </data>
+  <data name="SavedSearch_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the search. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="SavedSearch_OpenFailed" xml:space="preserve">
+    <value>Couldn't open the saved search. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="SavedSearch_DeleteFailed" xml:space="preserve">
+    <value>Couldn't delete the saved search. {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="SavedSearch_ItemsGone" xml:space="preserve">
+    <value>“{0}” can't run: the items it finds similar ones to are no longer in the library.</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_DefaultImage" xml:space="preserve">
+    <value>Like {0}</value>
+    <comment>{0} is the picture's file name.</comment>
+  </data>
+  <data name="SavedSearch_DefaultSimilar" xml:space="preserve">
+    <value>Similar to {0}</value>
+    <comment>{0} is the item's name.</comment>
+  </data>
+  <data name="SavedSearch_DefaultFilters" xml:space="preserve">
+    <value>Filtered search</value>
+  </data>
+  <data name="SavedSearch_Update" xml:space="preserve">
+    <value>Update “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_SaveAsNew" xml:space="preserve">
+    <value>Save as new search…</value>
+  </data>
+  <data name="SavedSearch_Rename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="SavedSearch_Delete" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="SavedSearch_RenameTitle" xml:space="preserve">
+    <value>Rename saved search</value>
+  </data>
+  <data name="SavedSearch_RenameConfirm" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="SavedSearch_DeleteTitle" xml:space="preserve">
+    <value>Delete saved search</value>
+  </data>
+  <data name="SavedSearch_DeleteConfirm" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="SavedSearch_DeletePrompt" xml:space="preserve">
+    <value>Delete “{0}”? Only the saved search goes. Your media and filters aren't touched.</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_Toast_Saved" xml:space="preserve">
+    <value>Saved “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_Toast_Updated" xml:space="preserve">
+    <value>Updated “{0}”</value>
+    <comment>{0} is the saved search name.</comment>
+  </data>
+  <data name="SavedSearch_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="SearchPopup_ListName" xml:space="preserve">
+    <value>Search suggestions</value>
   </data>
   <data name="Search_PickImage" xml:space="preserve">
     <value>Search with an image</value>
@@ -1952,6 +2136,102 @@
   </data>
   <data name="Filter_Chip" xml:space="preserve">
     <value>{0}: {1}</value>
+  </data>
+  <data name="SearchSyntax_Button" xml:space="preserve">
+    <value>Search syntax</value>
+  </data>
+  <data name="SearchSyntax_ButtonHelp" xml:space="preserve">
+    <value>Shows the operators you can type in the search box</value>
+  </data>
+  <data name="SearchSyntax_Close" xml:space="preserve">
+    <value>Close the search syntax</value>
+  </data>
+  <data name="SearchSyntax_Intro" xml:space="preserve">
+    <value>Type these in the search box. Words with no operator are searched as usual.</value>
+  </data>
+  <data name="SearchSyntax_Quotes" xml:space="preserve">
+    <value>Quotes keep spaces in a value: tag:"red car"</value>
+  </data>
+  <data name="SearchSyntax_Phrase" xml:space="preserve">
+    <value>exact phrase</value>
+  </data>
+  <data name="SearchSyntax_Exclude" xml:space="preserve">
+    <value>leave out items that match “cat”</value>
+  </data>
+  <data name="SearchSyntax_Tag" xml:space="preserve">
+    <value>has the tag</value>
+  </data>
+  <data name="SearchSyntax_Type" xml:space="preserve">
+    <value>images or videos (type:image)</value>
+  </data>
+  <data name="SearchSyntax_Format" xml:space="preserve">
+    <value>file format</value>
+  </data>
+  <data name="SearchSyntax_Folder" xml:space="preserve">
+    <value>inside a folder</value>
+  </data>
+  <data name="SearchSyntax_Collection" xml:space="preserve">
+    <value>in a collection</value>
+  </data>
+  <data name="SearchSyntax_Favorite" xml:space="preserve">
+    <value>favourites only (favorite:no for the rest)</value>
+  </data>
+  <data name="SearchSyntax_Dates" xml:space="preserve">
+    <value>date range</value>
+  </data>
+  <data name="SearchSyntax_Fields" xml:space="preserve">
+    <value>match in one field only</value>
+  </data>
+  <data name="SearchSyntax_RowName" xml:space="preserve">
+    <value>{0}, {1}. Press Enter to insert.</value>
+  </data>
+  <data name="SearchHint_UnknownValue" xml:space="preserve">
+    <value>“{0}” isn't a known {1}, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_UnknownOperator" xml:space="preserve">
+    <value>“{0}” isn't a search operator, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_NoSuchEntity" xml:space="preserve">
+    <value>There's no {0} “{1}” in this library.</value>
+  </data>
+  <data name="SearchHint_OpenQuote" xml:space="preserve">
+    <value>The closing quote is missing, so {0} was searched as text.</value>
+  </data>
+  <data name="SearchHint_Link" xml:space="preserve">
+    <value>Syntax help</value>
+  </data>
+  <data name="SearchHint_EmptyValue" xml:space="preserve">
+    <value>“{0}” has nothing after the colon, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_NoNegation" xml:space="preserve">
+    <value>“{0}” can't be left out with a minus, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_Unavailable" xml:space="preserve">
+    <value>“{0}” can't be used now, so it was searched as text.</value>
+  </data>
+  <data name="SearchHint_Contradiction" xml:space="preserve">
+    <value>Some operators cancel each other out, so they were ignored.</value>
+  </data>
+  <data name="SearchHint_Noun_Type" xml:space="preserve">
+    <value>type</value>
+  </data>
+  <data name="SearchHint_Noun_Format" xml:space="preserve">
+    <value>format</value>
+  </data>
+  <data name="SearchHint_Noun_Favorite" xml:space="preserve">
+    <value>favorite answer</value>
+  </data>
+  <data name="SearchHint_Noun_Date" xml:space="preserve">
+    <value>date</value>
+  </data>
+  <data name="Setting_ShowFiltersAsOperators" xml:space="preserve">
+    <value>Show filters as search operators in the search bar</value>
+  </data>
+  <data name="Setting_ShowFiltersAsOperators_Help" xml:space="preserve">
+    <value>Writes a filter you set in the filter panel into the search text as an operator, such as type:video. Off, the text stays as you typed it.</value>
+  </data>
+  <data name="Filter_FromSearchBar" xml:space="preserve">
+    <value>From the search bar: {0}</value>
   </data>
   <data name="Filter_ChipRemove" xml:space="preserve">
     <value>Remove the {0} filter</value>
@@ -5025,5 +5305,128 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionsToast_DeleteFailed" xml:space="preserve">
     <value>Couldn't delete the collection. {0}</value>
     <comment>{0} is the reason.</comment>
+  </data>
+  <data name="SettingsCategory_Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchHistory_Header" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="SearchHistory_ClearAll" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="SearchHistory_ClearAllAutomation" xml:space="preserve">
+    <value>Clear all recent searches</value>
+  </data>
+  <data name="SearchHistory_ClearPrompt" xml:space="preserve">
+    <value>Clear all recent searches?</value>
+  </data>
+  <data name="SearchHistory_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SearchHistory_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SearchHistory_Remove" xml:space="preserve">
+    <value>Remove from recent searches</value>
+  </data>
+  <data name="SearchHistory_Similar" xml:space="preserve">
+    <value>Similar to {0}</value>
+  </data>
+  <data name="SearchHistory_SimilarMany" xml:space="preserve">
+    <value>Similar to {0} items</value>
+  </data>
+  <data name="SearchHistory_Unavailable" xml:space="preserve">
+    <value>No longer available</value>
+  </data>
+  <data name="SearchHistory_JustNow" xml:space="preserve">
+    <value>Just now</value>
+  </data>
+  <data name="SearchHistory_MinutesAgo" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="SearchHistory_HoursAgo" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="SearchHistory_Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="SearchHistory_RowName" xml:space="preserve">
+    <value>Recent search {0}. Press Delete to remove.</value>
+  </data>
+  <data name="SearchHistory_FilterMore" xml:space="preserve">
+    <value>+{0}</value>
+  </data>
+  <data name="Settings_Search_Heading" xml:space="preserve">
+    <value>Recent searches</value>
+  </data>
+  <data name="Settings_Search_History" xml:space="preserve">
+    <value>Remember recent searches</value>
+  </data>
+  <data name="Settings_Search_HistoryHelp" xml:space="preserve">
+    <value>Keeps the last 50 searches in this library.</value>
+  </data>
+  <data name="Settings_Search_ClearHistory" xml:space="preserve">
+    <value>Clear history…</value>
+  </data>
+  <data name="Settings_Search_HistoryOff" xml:space="preserve">
+    <value>Recent searches are off.</value>
+  </data>
+  <data name="Settings_Search_DisablePrompt" xml:space="preserve">
+    <value>Also delete the existing recent searches?</value>
+  </data>
+  <data name="Settings_Search_DeleteThem" xml:space="preserve">
+    <value>Delete them</value>
+  </data>
+  <data name="Settings_Search_KeepThem" xml:space="preserve">
+    <value>Keep them</value>
+  </data>
+  <data name="Settings_Search_Cleared" xml:space="preserve">
+    <value>Recent searches cleared.</value>
+  </data>
+  <data name="Settings_Search_NoLibrary" xml:space="preserve">
+    <value>Open a library to clear its recent searches.</value>
+  </data>
+  <data name="Settings_Search_ClearFailed" xml:space="preserve">
+    <value>Couldn't clear the recent searches.</value>
+  </data>
+  <data name="SearchPopup_Header_Filter" xml:space="preserve">
+    <value>Filter by</value>
+  </data>
+  <data name="SearchPopup_Kind_Tag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="SearchPopup_Kind_Collection" xml:space="preserve">
+    <value>Collection</value>
+  </data>
+  <data name="SearchPopup_Row_Tag" xml:space="preserve">
+    <value>Tag {0}, {1} items</value>
+  </data>
+  <data name="SearchPopup_Row_Collection" xml:space="preserve">
+    <value>Collection {0}, {1} items</value>
+  </data>
+  <data name="SearchPopup_Row_CollectionNoCount" xml:space="preserve">
+    <value>Collection {0}</value>
+  </data>
+  <data name="SearchPopup_Announce_Count" xml:space="preserve">
+    <value>{0} suggestions</value>
+  </data>
+  <data name="SearchPopup_Announce_None" xml:space="preserve">
+    <value>No suggestions</value>
+  </data>
+  <data name="Search_HelpText" xml:space="preserve">
+    <value>Press Down arrow for suggestions</value>
+  </data>
+  <data name="SearchPopup_Saved_Header" xml:space="preserve">
+    <value>Saved searches</value>
+  </data>
+  <data name="SearchPopup_Saved_RowName" xml:space="preserve">
+    <value>Saved search {0}</value>
+  </data>
+  <data name="SearchPopup_Header_Values" xml:space="preserve">
+    <value>Values for {0}:</value>
+  </data>
+  <data name="SearchPopup_Row_Value" xml:space="preserve">
+    <value>{0}, {1} items</value>
   </data>
 </root>

@@ -31,6 +31,7 @@ public static class UseCasesModule
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<SettingRegistry>();
         services.TryAddSingleton<Search.Filters.FilterRegistry>();
+        services.TryAddSingleton<Search.Query.QueryMapper>();
         services.TryAddSingleton<Infrastructure.Abstractions.AI.IAnalysisProvenanceSource, Analysis.Outdated.AnalysisProvenanceSource>();
         services.TryAddSingleton<Search.Filters.FilterStateSerializer>();
         services.TryAddSingleton<Search.Filters.FilterStatePersistence>();
@@ -64,8 +65,10 @@ public static class UseCasesModule
         services.TryAddSingleton<Embeddings.SemanticQueryEncoder>();
         services.TryAddSingleton<Embeddings.EmbeddingModelMigration>();
         services.TryAddSingleton<Search.SearchResults.SearchResultSource>();
+        services.TryAddSingleton<SavedSearches.SavedSearchConverter>();
         services.TryAddSingleton<IMediaResultSource>(provider => provider.GetRequiredService<Search.SearchResults.SearchResultSource>());
         services.TryAddSingleton<Search.FindSimilar.AnalyzeNow>();
+        services.TryAddSingleton<Search.History.SearchHistoryRecorder>();
         services.AddSetting(KnownSettings.InformationalNotifications);
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);

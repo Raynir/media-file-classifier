@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.SearchSettingsSectionView"
+             x:DataType="vm:SearchSettingsSectionViewModel">
+  <!-- Recent searches (E09-S08-T03, designs/E09-S08-search-history.md section 2): the switch, what it does, and
+       Clear history…. The questions are asked in place; focus goes to Cancel, so Enter never deletes by accident. -->
+  <StackPanel Spacing="{DynamicResource Space.S}">
+    <CheckBox x:Name="RememberRecentBox"
+              IsChecked="{Binding RememberRecent}"
+              Content="{l:Loc Settings_Search_History}" />
+    <TextBlock Classes="Secondary"
+               Margin="{DynamicResource Padding.Compact}"
+               Text="{l:Loc Settings_Search_HistoryHelp}"
+               TextWrapping="Wrap" />
+    <TextBlock x:Name="OffText"
+               Classes="Secondary"
+               IsVisible="{Binding IsOff}"
+               Margin="{DynamicResource Padding.Compact}"
+               Text="{l:Loc Settings_Search_HistoryOff}" />
+
+    <StackPanel x:Name="DisablePrompt" IsVisible="{Binding IsAskingDisable}" Spacing="{DynamicResource Space.S}">
+      <TextBlock Text="{l:Loc Settings_Search_DisablePrompt}" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="DeleteThemButton" Content="{l:Loc Settings_Search_DeleteThem}" Command="{Binding DeleteThemCommand}" />
+        <Button x:Name="KeepThemButton" Content="{l:Loc Settings_Search_KeepThem}" Command="{Binding KeepThemCommand}" />
+        <Button x:Name="CancelDisableButton" Content="{l:Loc SearchHistory_Cancel}" Command="{Binding CancelDisableCommand}" />
+      </StackPanel>
+    </StackPanel>
+
+    <Button x:Name="ClearHistoryButton"
+            HorizontalAlignment="Left"
+            IsVisible="{Binding !IsAskingClear}"
+            Content="{l:Loc Settings_Search_ClearHistory}"
+            Command="{Binding AskClearCommand}" />
+    <TextBlock Classes="Secondary"
+               IsVisible="{Binding !HasLibrary}"
+               Margin="{DynamicResource Padding.Compact}"
+               Text="{l:Loc Settings_Search_NoLibrary}"
+               TextWrapping="Wrap" />
+    <StackPanel x:Name="ClearPrompt" IsVisible="{Binding IsAskingClear}" Spacing="{DynamicResource Space.S}">
+      <TextBlock Text="{l:Loc SearchHistory_ClearPrompt}" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="ConfirmClearButton" Content="{l:Loc SearchHistory_Clear}" Command="{Binding ConfirmClearCommand}" />
+        <Button x:Name="CancelClearButton" Content="{l:Loc SearchHistory_Cancel}" Command="{Binding CancelClearCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <TextBlock x:Name="StatusText"
+               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               Text="{Binding Status}"
+               TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

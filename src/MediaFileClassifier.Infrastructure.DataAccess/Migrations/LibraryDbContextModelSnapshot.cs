@@ -1308,6 +1308,26 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("filters_json");
 
+                    b.Property<byte[]>("ImageCopy")
+                        .HasColumnType("BLOB")
+                        .HasColumnName("image_copy");
+
+                    b.Property<byte[]>("ImageEmbedding")
+                        .HasColumnType("BLOB")
+                        .HasColumnName("image_embedding");
+
+                    b.Property<string>("ImageModelId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("image_model_id");
+
+                    b.Property<string>("ImageName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("image_name");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -1318,13 +1338,81 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("query_text");
 
+                    b.Property<string>("SimilarItemIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("similar_item_ids");
+
+                    b.Property<string>("SimilarName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("similar_name");
+
                     b.Property<int>("Sort")
                         .HasColumnType("INTEGER")
                         .HasColumnName("sort");
 
+                    b.Property<bool>("SortDescending")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_descending");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at");
+
                     b.HasKey("Id");
 
                     b.ToTable("saved_search");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Searches.SearchHistoryEntry", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("ExecutedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("executed_at");
+
+                    b.Property<string>("FiltersJson")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("filters_json");
+
+                    b.Property<string>("ImageFile")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("image_file");
+
+                    b.Property<string>("MatchKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("match_key");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("SimilarItemIds")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("similar_item_ids");
+
+                    b.Property<string>("SourceName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_name");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExecutedAt");
+
+                    b.HasIndex("MatchKey")
+                        .IsUnique();
+
+                    b.ToTable("search_history_entry");
                 });
 
             modelBuilder.Entity("MediaFileClassifier.Domain.Analysis.AnalysisRun", b =>

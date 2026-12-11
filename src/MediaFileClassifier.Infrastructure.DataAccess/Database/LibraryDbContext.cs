@@ -96,6 +96,11 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
     public DbSet<DuplicateResolutionMember> DuplicateResolutionMembers => Set<DuplicateResolutionMember>();
 
     /// <summary>
+    /// Gets the recent searches (E09-S08).
+    /// </summary>
+    public DbSet<SearchHistoryEntry> SearchHistory => Set<SearchHistoryEntry>();
+
+    /// <summary>
     /// Converts a PascalCase name to snake_case, e.g. <c>AcceptedFrom_RunId</c> to <c>accepted_from_run_id</c>.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -135,6 +140,7 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
         configurationBuilder.Properties<Id<ActivityEvent>>().HaveConversion<IdConverter<ActivityEvent>>();
         configurationBuilder.Properties<Id<DuplicateGroup>>().HaveConversion<IdConverter<DuplicateGroup>>();
         configurationBuilder.Properties<Id<DuplicateResolution>>().HaveConversion<IdConverter<DuplicateResolution>>();
+        configurationBuilder.Properties<Id<SearchHistoryEntry>>().HaveConversion<IdConverter<SearchHistoryEntry>>();
 
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UnixMillisecondsConverter>();
         configurationBuilder.Properties<DateTime>().HaveConversion<WallClockMillisecondsConverter>();

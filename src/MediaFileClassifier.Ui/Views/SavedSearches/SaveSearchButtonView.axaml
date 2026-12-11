@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.SavedSearches"
+             x:Class="MediaFileClassifier.Ui.Views.SavedSearches.SaveSearchButtonView"
+             x:DataType="vm:SaveSearchButtonViewModel">
+  <!-- The star in the search box (E09-S09-T02, D783, D784): an outline to save, filled once saved, with a dot once the
+       search differs from the saved one. It opens the Save search popover, or the menu of the opened saved search. -->
+  <Button x:Name="StarButton"
+          Classes="Icon"
+          IsEnabled="{Binding IsEnabled}"
+          ToolTip.Tip="{Binding ToolTipText}"
+          ToolTip.ShowOnDisabled="True"
+          AutomationProperties.Name="{Binding AutomationName}"
+          AutomationProperties.HelpText="{Binding ToolTipText}">
+    <Panel>
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Star}" IsVisible="{Binding IsOutline}" />
+      <PathIcon x:Name="FilledStar" Classes="Small" Data="{StaticResource Icon.StarFilled}" IsVisible="{Binding IsFilled}" />
+      <Ellipse x:Name="ModifiedDot"
+               Width="6"
+               Height="6"
+               HorizontalAlignment="Right"
+               VerticalAlignment="Top"
+               Fill="{DynamicResource Brush.Text.Primary}"
+               IsVisible="{Binding IsModified}" />
+    </Panel>
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedRight">
+        <Panel>
+          <!-- The menu of the opened saved search. -->
+          <StackPanel x:Name="Menu" IsVisible="{Binding IsMenuShown}" MinWidth="220">
+            <Button x:Name="UpdateItem"
+                    Classes="MenuRow"
+                    Content="{Binding UpdateLabel}"
+                    IsVisible="{Binding IsModified}"
+                    Command="{Binding UpdateCommand}" />
+            <Button x:Name="SaveAsNewItem" Classes="MenuRow" Content="{l:Loc SavedSearch_SaveAsNew}" Command="{Binding SaveAsNewCommand}" />
+            <Button x:Name="RenameItem" Classes="MenuRow" Content="{l:Loc SavedSearch_Rename}" Command="{Binding RenameCommand}" />
+            <Button x:Name="DeleteItem" Classes="MenuRow" Content="{l:Loc SavedSearch_Delete}" Command="{Binding DeleteCommand}" />
+          </StackPanel>
+          <!-- The Save search form. -->
+          <ContentControl x:Name="FormHost" Content="{Binding Form}" IsVisible="{Binding HasForm}" />
+        </Panel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+  <UserControl.Styles>
+    <Style Selector="Button.MenuRow">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Control}" />
+    </Style>
+  </UserControl.Styles>
+</UserControl>

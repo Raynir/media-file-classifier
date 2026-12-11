@@ -1,0 +1,163 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pop="using:MediaFileClassifier.Ui.Search.Popup"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Search.SearchPopupHostView"
+             x:DataType="pop:SearchPopupViewModel"
+             Focusable="False">
+  <!-- The one popup under the search box (MFC-1140, D770): sections' headers and rows in the row anatomy of
+       designs/E09-S07-search-suggestions.md. It never takes the keyboard focus; the search box drives it. -->
+  <UserControl.Styles>
+    <Style Selector="Border.row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <Style Selector="Border.row.highlighted">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    </Style>
+    <Style Selector="Border.row.dimmed > Grid">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <!-- The remove button shows on hover or keyboard highlight only (E09-S08, D779). -->
+    <Style Selector="Border.row Button.remove">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.row.removable:pointerover Button.remove">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.row.removable.highlighted Button.remove">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.headerAction.highlighted">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    </Style>
+  </UserControl.Styles>
+  <Border Background="{DynamicResource Brush.Surface.Panel}"
+          BorderBrush="{DynamicResource Brush.Border.Divider}"
+          BorderThickness="1"
+          CornerRadius="{DynamicResource Radius.Control}"
+          MaxHeight="480"
+          ClipToBounds="True"
+          Focusable="False">
+    <ScrollViewer x:Name="Scroller"
+                  VerticalScrollBarVisibility="Auto"
+                  Focusable="False">
+      <StackPanel>
+      <!-- The help panel (E09-S10-T04): a title with a close button and an intro above the rows, a note below. -->
+      <Grid ColumnDefinitions="*,Auto"
+            Margin="{DynamicResource Padding.Control}"
+            IsVisible="{Binding IsPanelOpen}">
+        <TextBlock Grid.Column="0" Classes="Label" VerticalAlignment="Center" Text="{Binding PanelTitle}" />
+        <Button Grid.Column="1"
+                Classes="Icon Small"
+                Focusable="False"
+                Command="{Binding ClosePanelCommand}"
+                ToolTip.Tip="{l:Loc SearchSyntax_Close}"
+                AutomationProperties.Name="{l:Loc SearchSyntax_Close}">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+        </Button>
+      </Grid>
+      <TextBlock Classes="Secondary"
+                 TextWrapping="Wrap"
+                 Margin="{DynamicResource Padding.Control}"
+                 IsVisible="{Binding PanelIntro, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Text="{Binding PanelIntro}" />
+      <ItemsControl x:Name="List"
+                    ItemsSource="{Binding Items}"
+                    Focusable="False"
+                    AutomationProperties.Name="{l:Loc SearchPopup_ListName}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="pop:SearchPopupItem">
+            <Panel>
+              <Grid IsVisible="{Binding IsHeader}" ColumnDefinitions="*,Auto">
+                <TextBlock Classes="Tertiary Caption"
+                           Text="{Binding Text}"
+                           Margin="{DynamicResource Padding.Control}" />
+                <Border Grid.Column="1"
+                        Classes="headerAction"
+                        Classes.highlighted="{Binding IsHighlighted}"
+                        IsVisible="{Binding HasHeaderAction}"
+                        Background="Transparent"
+                        CornerRadius="{DynamicResource Radius.Control}"
+                        AutomationProperties.Name="{Binding AutomationName}"
+                        PointerPressed="OnRowPressed">
+                  <TextBlock Classes="Tertiary Caption"
+                             Text="{Binding HeaderAction}"
+                             Margin="{DynamicResource Padding.Control}" />
+                </Border>
+              </Grid>
+              <Border IsVisible="{Binding IsSeparator}"
+                      Height="1"
+                      Margin="{DynamicResource Padding.Compact}"
+                      Background="{DynamicResource Brush.Border.Divider}" />
+              <Border Classes="row"
+                      Classes.highlighted="{Binding IsHighlighted}"
+                      IsVisible="{Binding IsPanel}"
+                      MinHeight="{DynamicResource Size.Control}"
+                      Background="Transparent"
+                      AutomationProperties.Name="{Binding AutomationName}"
+                      PointerPressed="OnRowPressed">
+                <Grid ColumnDefinitions="Auto,200,*" Margin="{DynamicResource Padding.Compact}">
+                  <Border Grid.Column="0" Width="2" Background="{DynamicResource Brush.State.Focus}" IsVisible="{Binding IsHighlighted}" />
+                  <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}" TextTrimming="CharacterEllipsis" Text="{Binding Text}" />
+                  <TextBlock Grid.Column="2" Classes="Tertiary" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}" TextWrapping="Wrap" Text="{Binding Meaning}" />
+                </Grid>
+              </Border>
+              <Border Classes="row"
+                      Classes.highlighted="{Binding IsHighlighted}"
+                      Classes.dimmed="{Binding IsDimmed}"
+                      Classes.removable="{Binding CanRemove}"
+                      IsVisible="{Binding IsRow}"
+                      Height="{DynamicResource Size.Control}"
+                      Background="Transparent"
+                      AutomationProperties.Name="{Binding AutomationName}"
+                      PointerPressed="OnRowPressed">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="{DynamicResource Padding.Compact}">
+                  <Border Grid.Column="0"
+                          Width="2"
+                          Background="{DynamicResource Brush.State.Focus}"
+                          IsVisible="{Binding IsHighlighted}" />
+                  <PathIcon Grid.Column="1"
+                            Classes="Small"
+                            Margin="{DynamicResource Padding.Control}"
+                            Data="{Binding Icon}"
+                            IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <TextBlock Grid.Column="2"
+                             VerticalAlignment="Center"
+                             Margin="{DynamicResource Padding.Compact}"
+                             TextTrimming="CharacterEllipsis"
+                             Text="{Binding Text}" />
+                  <TextBlock Grid.Column="3"
+                             Classes="Tertiary"
+                             Margin="{DynamicResource Padding.Compact}"
+                             VerticalAlignment="Center"
+                             Text="{Binding Caption}" />
+                  <TextBlock Grid.Column="4"
+                             Classes="Tertiary"
+                             Margin="{DynamicResource Padding.Compact}"
+                             VerticalAlignment="Center"
+                             ToolTip.Tip="{Binding TrailingTooltip}"
+                             Text="{Binding Trailing}" />
+                  <Button Grid.Column="5"
+                          Classes="Icon Small remove"
+                          Focusable="False"
+                          IsTabStop="False"
+                          ToolTip.Tip="{Binding RemoveTooltip}"
+                          AutomationProperties.Name="{Binding RemoveTooltip}"
+                          Click="OnRemoveClicked">
+                    <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+                  </Button>
+                </Grid>
+              </Border>
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="Tertiary Caption"
+                 TextWrapping="Wrap"
+                 Margin="{DynamicResource Padding.Control}"
+                 IsVisible="{Binding PanelNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 Text="{Binding PanelNote}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

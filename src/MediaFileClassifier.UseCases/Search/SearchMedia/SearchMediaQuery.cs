@@ -86,7 +86,14 @@ public sealed record MediaSearchResults(
     SearchMode Mode,
     SemanticSearchStatus Semantic,
     int LessRelevantCount = 0,
-    int SkippedCount = 0);
+    int SkippedCount = 0)
+{
+    /// <summary>
+    /// Gets how many of the several items of a "find similar" search (E09-S11) made up the query, because they have
+    /// vectors of the model; 0 for other searches.
+    /// </summary>
+    public int UsedItemCount { get; init; }
+}
 
 /// <summary>
 /// Which searches produced a result list.

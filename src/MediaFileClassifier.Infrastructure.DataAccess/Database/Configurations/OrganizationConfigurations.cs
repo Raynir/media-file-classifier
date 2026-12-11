@@ -1,5 +1,7 @@
 using MediaFileClassifier.Domain.Activity;
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Collections;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
@@ -50,12 +52,32 @@ internal sealed class CollectionMembershipConfiguration : IEntityTypeConfigurati
 }
 
 /// <summary>
-/// Maps <see cref="SavedSearch"/>.
+/// Maps <see cref="SavedSearch"/> (E09-S09-T01, schema 30). The search's columns are private to the entity and read
+/// through <see cref="SavedSearch.Query"/>; the items of a "find similar" search are a JSON array, the reference image's
+/// embedding is a full-precision BLOB (4 bytes per dimension, so it runs exactly as saved) and its small copy a BLOB.
 /// </summary>
 internal sealed class SavedSearchConfiguration : IEntityTypeConfiguration<SavedSearch>
 {
     /// <inheritdoc />
-    public void Configure(EntityTypeBuilder<SavedSearch> builder) => builder.HasKey(search => search.Id);
+    public void Configure(EntityTypeBuilder<SavedSearch> builder)
+    {
+        builder.HasKey(search => search.Id);
+        builder.Property(search => search.Name);
+        builder.Property(search => search.CreatedAt);
+        builder.Property(search => search.UpdatedAt);
+        builder.Property<SavedSearchKind>("Kind");
+        builder.Property<string>("QueryText");
+        builder.Property<string?>("FiltersJson");
+        builder.Property<SortMode>("Sort");
+        builder.Property<bool>("SortDescending");
+        builder.Property<IReadOnlyList<Id<MediaItem>>>("SimilarItemIds").HasConversion(new ItemIdListConverter(), new ItemIdListComparer());
+        builder.Property<string?>("SimilarName");
+        builder.Property<string?>("ImageName");
+        builder.Property<float[]>("ImageEmbedding").HasConversion(new FloatVectorConverter(), new FloatVectorComparer());
+        builder.Property<Id<ModelRegistration>?>("ImageModelId");
+        builder.Property<byte[]?>("ImageCopy");
+        builder.Ignore(search => search.Query);
+    }
 }
 
 /// <summary>

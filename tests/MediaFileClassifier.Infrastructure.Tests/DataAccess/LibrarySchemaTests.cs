@@ -49,7 +49,7 @@ public sealed class LibrarySchemaTests
         var embedding = Embedding.Create(item.Id, bed.Model, EmbeddingKind.Image, [0.5f, -0.25f, 0.125f, 1f], Now, keyframe.Id);
         var collection = Collection.Create("Trips", Now);
         var membership = new CollectionMembership(collection.Id, item.Id, Now);
-        var search = new SavedSearch { Id = Id<SavedSearch>.New(), Name = "Beaches", QueryText = "beach", Sort = SortMode.Date, CreatedAt = Now };
+        var search = SavedSearch.Create("Beaches", SavedSearchQuery.ForText("beach", filtersJson: null, SortMode.Date, descending: true), Now);
         var job = new ProcessingJob
         {
             Id = Id<ProcessingJob>.New(),
@@ -82,7 +82,8 @@ public sealed class LibrarySchemaTests
 
             Assert.Equal(collection.Name, (await db.Collections.SingleAsync(Token)).Name);
             Assert.Equal(membership, await db.CollectionMemberships.SingleAsync(Token));
-            Assert.Equal(search, await db.SavedSearches.SingleAsync(Token));
+            var storedSearch = await db.SavedSearches.SingleAsync(Token);
+            Assert.Equal((search.Id, search.Name, search.CreatedAt, search.Query), (storedSearch.Id, storedSearch.Name, storedSearch.CreatedAt, storedSearch.Query));
             var loadedJob = await db.ProcessingJobs.SingleAsync(Token);
             Assert.Equal(job.ItemIds, loadedJob.ItemIds);
             Assert.Equal(job.State, loadedJob.State);

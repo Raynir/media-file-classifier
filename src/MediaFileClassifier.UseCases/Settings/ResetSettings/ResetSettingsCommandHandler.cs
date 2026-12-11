@@ -13,7 +13,15 @@ public sealed class ResetSettingsCommandHandler(SettingRegistry registry, ISetti
     /// <inheritdoc />
     public Task Handle(ResetSettingsCommand request, CancellationToken cancellationToken)
     {
-        store.Reset(request.Category is null ? registry.All : registry.InCategory(request.Category));
+        var settings = request.Category is null ? registry.All : registry.InCategory(request.Category);
+
+        // Shown by its own section of the Search page rather than a generated editor, so it isn't in the registry.
+        if (request.Category is null or SettingCategories.Search)
+        {
+            settings = [.. settings, Search.History.SearchHistorySettings.RememberRecent];
+        }
+
+        store.Reset(settings);
         return Task.CompletedTask;
     }
 }

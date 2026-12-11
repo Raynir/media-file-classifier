@@ -9,6 +9,7 @@ using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.UseCases.Search.Filters;
+using MediaFileClassifier.UseCases.Search.Query;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Search;
@@ -22,6 +23,11 @@ internal sealed class SearchTestBed : IAsyncDisposable
     /// Gets the registered filters of the app: the media type and file format filters (E10-S01).
     /// </summary>
     public static FilterRegistry Filters { get; } = new([new MediaTypeFilter(), new FileFormatFilter(FormatTestSupport.CreateRegistry()), new FavoriteTestFilter()]);
+
+    /// <summary>
+    /// Gets the query operator mapper over <see cref="Filters"/>.
+    /// </summary>
+    public static QueryMapper Operators { get; } = new(Filters, FormatTestSupport.CreateRegistry());
 
     /// <summary>
     /// Gets the active filters that keep only favorites, through a filter registered by the tests alone.

@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
@@ -13,6 +14,7 @@ using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Tests.Search.Filters;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
+using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediaFileClassifier.UseCases.Tests.Libraries;
@@ -642,6 +644,36 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task FindSimilar_SeveralItems_AreNotPinned_AndAllGoToTheQuery()
+    {
+        await OpenLibraryAsync(4);
+        var items = library!.ItemList.Items;
+        sender.Hits = [new SearchHit(items[3].Id, 0.95, null, 0.95f, SearchFields.None), new SearchHit(items[2].Id, 0.4, null, 0.4f, SearchFields.None)];
+        source.SetSimilarTo(new SimilarSource(items[0].Id, "IMG_0.jpg") { ItemIds = [items[0].Id, items[1].Id] });
+
+        var count = await source.CountAsync(Token);
+        var page = await source.GetPageAsync(0, 10, Token);
+
+        Assert.Equal(2, count);
+        Assert.Equal([items[3].Id, items[2].Id], page.Select(item => item.Id));
+        Assert.Equal([items[0].Id, items[1].Id], sender.LastSimilar!.ItemIds);
+        Assert.False(source.GetMatch(items[3].Id)!.IsSource);
+        Assert.Equal([items[3].Id, items[2].Id], await source.GetIdsAsync(0, 10, null, Token));
+    }
+
+    [Fact]
+    public void SimilarSource_IsEqualByItsItems()
+    {
+        var first = Id<MediaItem>.New();
+        var second = Id<MediaItem>.New();
+
+        Assert.Equal(new SimilarSource(first, "a") { ItemIds = [first, second] }, new SimilarSource(first, "a") { ItemIds = [first, second] });
+        Assert.NotEqual(new SimilarSource(first, "a") { ItemIds = [first, second] }, new SimilarSource(first, "a"));
+        Assert.True(new SimilarSource(first, "a").IsSingle);
+        Assert.False(new SimilarSource(first, "a") { ItemIds = [first, second] }.IsSingle);
+    }
+
+    [Fact]
     public async Task FindSimilar_ShowsTheSourceFirst_MarkedSource_AndLeavesItOutOfTheTotal()
     {
         await OpenLibraryAsync(4);
@@ -658,7 +690,7 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Equal([items[3].Id, items[1].Id], rest.Select(item => item.Id));
         Assert.True(source.GetMatch(items[0].Id)!.IsSource);
         Assert.Equal(new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false), source.GetMatch(items[3].Id));
-        Assert.Equal(items[0].Id, sender.LastSimilar!.ItemId);
+        Assert.Equal([items[0].Id], sender.LastSimilar!.ItemIds);
         Assert.Equal(
             new SearchSummary(string.Empty, SearchMode.Similar, SemanticSearchStatus.Used, 2, 0, ShowLessRelevant: false, new SimilarSource(items[0].Id, "IMG_0.jpg")),
             source.Summary);
@@ -707,6 +739,71 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Equal(4, changes);
         Assert.Equal(3, await source.CountAsync(Token));
         Assert.Null(source.Summary);
+    }
+
+    [Fact]
+    public async Task Restore_TextWithOperatorsFiltersAndOrder_RunsItOnce_AndCapturesTheSame()
+    {
+        await OpenLibraryAsync(1);
+        source.SetText("sunset");
+        var saved = new SearchDefinition("beach type:video -dog", Videos, new SortChoice(SortMode.Name, Descending: false));
+        var changes = 0;
+        source.Changed += (_, _) => changes++;
+
+        source.Restore(saved);
+        await source.CountAsync(Token);
+
+        Assert.Equal(1, changes);
+        Assert.True(saved.IsSameSearch(source.Capture()));
+        Assert.Equal("beach type:video -dog", sender.LastQuery?.Text);
+        Assert.Equal(Videos, sender.LastQuery?.Filters);
+        Assert.Equal((SortMode.Name, false), (sender.LastQuery?.Sort, sender.LastQuery?.ReverseSort));
+        Assert.Equal(new SortChoice(SortMode.Name, Descending: false), source.SearchSort);
+    }
+
+    [Fact]
+    public async Task Restore_FiltersAlone_BrowsesWithThemInTheSavedBrowseOrder()
+    {
+        await OpenLibraryAsync(1);
+        source.SetText("sunset");
+        var saved = new SearchDefinition(string.Empty, Videos, new SortChoice(SortMode.Size, Descending: true));
+
+        source.Restore(saved);
+
+        Assert.True(saved.IsSameSearch(source.Capture()));
+        Assert.Equal(string.Empty, source.Text);
+        Assert.Equal(new SortChoice(SortMode.Size, Descending: true), source.BrowseSort);
+    }
+
+    [Fact]
+    public async Task Restore_ImageOrSimilar_ReplacesTheTextAndKeepsTheirFiltersAndOrder()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        source.SetText("sunset");
+        var image = new ReferenceImage(new AiImage(new byte[] { 1 }, "image/webp", "sea.jpg"), "sea.jpg");
+        var similar = new SimilarSource(items[0].Id, "IMG_0.jpg") { ItemIds = [items[0].Id, items[1].Id] };
+        var date = new SortChoice(SortMode.Date, Descending: false);
+
+        source.Restore(new SearchDefinition(string.Empty, Videos, date, Image: image));
+        var byImage = source.Capture();
+        source.Restore(new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Similar: similar));
+        var bySimilar = source.Capture();
+
+        Assert.Equal((string.Empty, image, Videos, date), (byImage.Text, byImage.Image, byImage.Filters, byImage.Sort));
+        Assert.Equal((string.Empty, (ReferenceImage?)null, similar, SortChoice.SearchDefault), (bySimilar.Text, bySimilar.Image, bySimilar.Similar, bySimilar.Sort));
+        Assert.Equal(similar, source.SimilarTo);
+    }
+
+    [Fact]
+    public void SearchDefinition_HasContent_OnlyWithSomethingToSave()
+    {
+        var empty = new SearchDefinition("  ", FilterState.Empty, SortChoice.SearchDefault);
+
+        Assert.False(empty.HasContent);
+        Assert.True((empty with { Text = "a" }).HasContent);
+        Assert.True((empty with { Filters = Videos }).HasContent);
+        Assert.False((empty with { Filters = Videos }).IsSearchContext);
     }
 
     private async Task OpenLibraryAsync(int count)

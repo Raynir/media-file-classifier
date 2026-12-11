@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
+using MediaFileClassifier.UseCases.Search.Query;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -18,25 +19,29 @@ namespace MediaFileClassifier.UseCases.Search.SearchMedia;
 /// <param name="index">The search index.</param>
 /// <param name="encoder">The query encoder.</param>
 /// <param name="filters">The registered filters, for the request's <see cref="SearchMediaQuery.Filters"/>.</param>
+/// <param name="operators">Maps the operators in the text (E09-S10) to filters and text conditions.</param>
 /// <param name="logger">Logger.</param>
 public sealed class SearchMediaQueryHandler(
     ISearchIndex index,
     SemanticQueryEncoder encoder,
     FilterRegistry filters,
+    QueryMapper operators,
     ILogger<SearchMediaQueryHandler> logger) : IRequestHandler<SearchMediaQuery, MediaSearchResults>
 {
     /// <inheritdoc />
     public async Task<MediaSearchResults> Handle(SearchMediaQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var filter = request.Filters.ApplyTo(request.Filter, filters);
-
         if (request.ReferenceImage is { } image)
         {
-            return await SearchByImageAsync(request, image, filter, cancellationToken).ConfigureAwait(false);
+            return await SearchByImageAsync(request, image, request.Filters.ApplyTo(request.Filter, filters), cancellationToken).ConfigureAwait(false);
         }
 
-        var text = SearchText.Normalise(request.Text);
+        // Operators in the text (E09-S10) set filters, replacing the panel's value for the same filter, and add
+        // conditions on the indexed text; the words left are searched as before.
+        var query = await operators.MapAsync(QueryParser.Parse(SearchText.Normalise(request.Text)), cancellationToken).ConfigureAwait(false);
+        var filter = query.ApplyTo(query.ApplyTo(request.Filters).ApplyTo(request.Filter, filters));
+        var text = query.Text;
         if (text.Length == 0)
         {
             var listed = await index.SearchAsync(
@@ -138,7 +143,7 @@ public sealed class SearchMediaQueryHandler(
     {
         try
         {
-            var vector = await encoder.EncodeImageAsync(image.Image, cancellationToken).ConfigureAwait(false);
+            var vector = await encoder.EncodeImageAsync(image.Image, image.StoredVector, cancellationToken).ConfigureAwait(false);
             return vector is null ? (null, SemanticSearchStatus.Unavailable) : (vector, SemanticSearchStatus.Used);
         }
         catch (AiProviderException exception) when (exception.Kind == AiFailureKind.ModelMissing)

@@ -432,10 +432,10 @@
     <Border DockPanel.Dock="Top"
             IsVisible="{Binding Notice.IsVisible}"
             Padding="{DynamicResource Padding.Compact}">
-      <StackPanel Orientation="Horizontal"
-                  Spacing="{DynamicResource Space.M}"
-                  DataContext="{Binding Notice}"
+      <StackPanel DataContext="{Binding Notice}"
                   x:DataType="search:SearchNoticeViewModel">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="{DynamicResource Space.M}">
         <TextBlock Classes="Secondary" Text="{Binding Message}" VerticalAlignment="Center" />
         <TextBlock Classes="Secondary"
                    Text="{Binding Hint}"
@@ -445,6 +445,17 @@
                 Content="{Binding LessRelevantText}"
                 Command="{Binding ToggleLessRelevantCommand}"
                 IsVisible="{Binding LessRelevantText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+        <!-- Part of the text was searched as plain text (E09-S10-T03, D789): one quiet line and a link to the syntax help. -->
+        <StackPanel x:Name="QueryHintLine"
+                    Orientation="Horizontal"
+                    IsVisible="{Binding QueryHint, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="Tertiary"
+                     Text="{Binding QueryHint}"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+          <HyperlinkButton Content="{l:Loc SearchHint_Link}" Command="{Binding ShowSyntaxHelpCommand}" />
+        </StackPanel>
       </StackPanel>
     </Border>
     <!-- The list view's column header (E14-S02); it follows the list's horizontal scrolling. -->

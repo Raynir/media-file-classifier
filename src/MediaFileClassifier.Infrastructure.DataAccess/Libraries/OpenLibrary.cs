@@ -45,7 +45,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         this.timeProvider = timeProvider;
         Folders = new FolderRepository(connections, writer);
         Items = new MediaItemRepository(connections, writer, loggerFactory.CreateLogger<MediaItemRepository>());
-        Metadata = new ItemMetadataRepository(connections, writer, timeProvider);
+        Metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);
@@ -57,6 +57,8 @@ internal sealed class OpenLibrary : IOpenLibrary
         ReviewQueue = new ReviewQueue(connections);
         DuplicateResolutions = new DuplicateResolutionRepository(connections, writer, duplicates, loggerFactory.CreateLogger<DuplicateResolutionRepository>());
         Collections = new CollectionRepository(connections, writer, loggerFactory.CreateLogger<CollectionRepository>());
+        SavedSearches = new SavedSearchRepository(connections, writer, loggerFactory.CreateLogger<SavedSearchRepository>());
+        SearchHistory = new SearchHistoryRepository(connections, writer, loggerFactory.CreateLogger<SearchHistoryRepository>());
         Embeddings = new EmbeddingRepository(connections, writer);
         Search = new SearchStore(connections, writer);
         Maintenance = new LibraryMaintenance(connections, writer);
@@ -101,6 +103,13 @@ internal sealed class OpenLibrary : IOpenLibrary
     /// <inheritdoc />
     public ICollectionRepository Collections { get; }
 
+    /// <inheritdoc />
+    public ISavedSearchRepository SavedSearches { get; }
+
+    /// <inheritdoc />
+    public ISearchHistoryRepository SearchHistory { get; }
+
+    /// <inheritdoc />
     public IVisualDuplicateRepository VisualDuplicates { get; }
 
     /// <inheritdoc />

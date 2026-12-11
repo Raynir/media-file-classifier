@@ -22,6 +22,7 @@ public sealed partial class NavigationEntry : NavigationNode
     private Task? loading;
     private Geometry? icon;
     private ThumbnailLease? coverLease;
+    private ThumbnailLease? toolTipLease;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="NavigationEntry"/> class.
@@ -107,7 +108,7 @@ public sealed partial class NavigationEntry : NavigationNode
     /// Gets or sets the tooltip that replaces the usual one, e.g. a parent collection's totals, or <see langword="null"/>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(ToolTip), nameof(ToolTipContent))]
     public partial string? ToolTipText { get; set; }
 
     /// <summary>
@@ -164,7 +165,7 @@ public sealed partial class NavigationEntry : NavigationNode
     /// <summary>
     /// Gets the resource key of the icon.
     /// </summary>
-    public string IconKey { get; }
+    public string IconKey { get; private set; }
 
     /// <summary>
     /// Gets the icon geometry, or <c>null</c>.
@@ -172,6 +173,23 @@ public sealed partial class NavigationEntry : NavigationNode
     public Geometry? Icon => icon ??= IconKey.Length > 0 && Application.Current?.TryGetResource(IconKey, null, out var resource) == true
         ? resource as Geometry
         : null;
+
+    /// <summary>
+    /// Changes the icon, e.g. when a saved search was updated with another kind of search (E09-S09-T03).
+    /// </summary>
+    /// <param name="iconKey">The resource key of the new icon.</param>
+    public void SetIcon(string iconKey)
+    {
+        ArgumentNullException.ThrowIfNull(iconKey);
+        if (iconKey == IconKey)
+        {
+            return;
+        }
+
+        IconKey = iconKey;
+        icon = null;
+        OnPropertyChanged(nameof(Icon));
+    }
 
     /// <summary>
     /// Gets or sets the picture shown in place of the icon, e.g. a collection's cover (E11-S03), or <see langword="null"/>
@@ -184,6 +202,33 @@ public sealed partial class NavigationEntry : NavigationNode
     /// Gets the key of the cover shown, which changes when the picture does, or <see langword="null"/> for none.
     /// </summary>
     public string? CoverKey { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the picture the tooltip shows above its text, e.g. the item of a "find similar" saved search
+    /// (E09-S09-T03), or <see langword="null"/> for text alone. Set through <see cref="SetToolTipImage"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolTipContent))]
+    public partial Bitmap? ToolTipImage { get; private set; }
+
+    /// <summary>
+    /// Gets the key of the tooltip's picture, which changes when the picture does, or <see langword="null"/> for none.
+    /// </summary>
+    public string? ToolTipImageKey { get; private set; }
+
+    /// <summary>
+    /// Shows a picture in the tooltip, and lets go of the one shown before.
+    /// </summary>
+    /// <param name="key">Identifies the picture; it changes when the picture does.</param>
+    /// <param name="lease">The lease on the picture, or <see langword="null"/> for none.</param>
+    public void SetToolTipImage(string? key, ThumbnailLease? lease)
+    {
+        var old = toolTipLease;
+        toolTipLease = lease;
+        ToolTipImageKey = key;
+        ToolTipImage = lease?.Bitmap;
+        old?.Dispose();
+    }
 
     /// <summary>
     /// Shows a picture in place of the icon, and lets go of the one shown before.
@@ -209,39 +254,65 @@ public sealed partial class NavigationEntry : NavigationNode
     /// Gets or sets the text shown.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(ToolTip), nameof(ToolTipContent), nameof(AutomationName))]
     public partial string Label { get; set; }
+
+    /// <summary>
+    /// Gets or sets the name screen readers announce in place of the label, e.g. "Saved search Red cars, 12 items"
+    /// (E09-S09-T03), or <see langword="null"/> for the label.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutomationName))]
+    public partial string? AccessibleName { get; set; }
+
+    /// <inheritdoc />
+    public override string AutomationName => AccessibleName ?? Label;
 
     /// <summary>
     /// Gets or sets a longer description for the tooltip, e.g. a folder's full path, or <c>null</c> for the label.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(ToolTip), nameof(ToolTipContent))]
     public partial string? Description { get; set; }
 
     /// <summary>
     /// Gets or sets the live count, or <c>null</c> when the entry has none.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CountText), nameof(TrailingText), nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(CountText), nameof(TrailingText), nameof(ToolTip), nameof(ToolTipContent))]
     public partial int? Count { get; set; }
+
+    /// <summary>
+    /// Gets or sets what shows in place of a count that isn't known, e.g. "…" while a saved search is counted (E09-S09-T03),
+    /// or <see langword="null"/> for nothing.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountText), nameof(TrailingText), nameof(ToolTip), nameof(ToolTipContent))]
+    public partial string? CountPlaceholder { get; set; }
 
     /// <summary>
     /// Gets the count as shown.
     /// </summary>
-    public string? CountText => Count is { } count && !(count == 0 && HidesZeroCount) ? Format.Number(count) : null;
+    public string? CountText => Count is { } count
+        ? (count == 0 && HidesZeroCount ? null : Format.Number(count))
+        : CountPlaceholder;
 
     /// <summary>
     /// Gets or sets a value indicating whether the entry's folder can't be reached (D025).
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    [NotifyPropertyChangedFor(nameof(ToolTip), nameof(ToolTipContent))]
     public partial bool IsOffline { get; set; }
 
     /// <summary>
     /// Gets or sets the text that explains <see cref="IsOffline"/>, set by the entry's owner.
     /// </summary>
     public string? OfflineText { get; set; }
+
+    /// <summary>
+    /// Gets what the row's tooltip shows, or <see langword="null"/> when there is nothing to show, so no empty bubble opens.
+    /// </summary>
+    public NavigationToolTip? ToolTipContent => string.IsNullOrEmpty(ToolTip) && ToolTipImage is null ? null : new NavigationToolTip(ToolTip, ToolTipImage);
 
     /// <summary>
     /// Gets the tooltip: the description or label, the count, and the offline state.
@@ -373,3 +444,10 @@ public sealed partial class NavigationEntry : NavigationNode
         }
     }
 }
+
+/// <summary>
+/// What a navigation row's tooltip shows: its text, and a picture above it for e.g. a "find similar" saved search.
+/// </summary>
+/// <param name="Text">The text.</param>
+/// <param name="Image">The picture, or <see langword="null"/> for text alone.</param>
+public sealed record NavigationToolTip(string Text, Bitmap? Image);

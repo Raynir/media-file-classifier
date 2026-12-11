@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.SavedSearches"
+             x:Class="MediaFileClassifier.Ui.Views.SavedSearches.DeleteSavedSearchView"
+             x:DataType="vm:DeleteSavedSearchViewModel"
+             MaxWidth="460">
+  <!-- Delete saved search (E09-S09-T02, D785): the focus starts on Cancel, so Enter doesn't delete by accident. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <TextBlock x:Name="QuestionText" Text="{Binding Question}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="DeleteButton" Content="{l:Loc SavedSearch_DeleteConfirm}" Command="{Binding DeleteCommand}" />
+      <Button x:Name="CancelButton" Content="{l:Loc SavedSearch_Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

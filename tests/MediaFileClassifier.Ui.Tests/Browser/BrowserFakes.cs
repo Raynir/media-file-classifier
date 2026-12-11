@@ -152,7 +152,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
         // LibraryItemsSource, which the search box needs, reads this when it is created; it only watches it for changes.
         public IMediaItemRepository Items => null!;
 
-        public IItemMetadataRepository Metadata => throw new NotSupportedException();
+        // The suggestion data watches this for changes.
+        public IItemMetadataRepository Metadata => null!;
 
         public IModelRegistrationRepository Models => throw new NotSupportedException();
 
@@ -170,6 +171,10 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
         public IDuplicateResolutionRepository DuplicateResolutions => null!;
 
         public ICollectionRepository Collections => null!;
+
+        public ISavedSearchRepository SavedSearches => null!;
+
+        public ISearchHistoryRepository SearchHistory { get; } = new Search.History.FakeSearchHistoryEvents();
 
         public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 

@@ -12,6 +12,7 @@
   <UserControl.Styles>
     <Style Selector="TreeViewItem" x:DataType="nav:NavigationNode">
       <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
     </Style>
     <Style Selector="Button.Rail">
       <Setter Property="Width" Value="{DynamicResource Size.Control}" />
@@ -38,6 +39,20 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
     </Style>
   </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <!-- A row's tooltip: the picture of a "find similar" saved search (E09-S09-T03) above the wrapped text. -->
+    <DataTemplate DataType="nav:NavigationToolTip">
+      <StackPanel Spacing="{DynamicResource Space.XS}" MaxWidth="{DynamicResource Size.ToolTip.MaxWidth}">
+        <Image Source="{Binding Image}"
+               IsVisible="{Binding Image, Converter={x:Static ObjectConverters.IsNotNull}}"
+               MaxWidth="160"
+               MaxHeight="160"
+               Stretch="Uniform"
+               HorizontalAlignment="Left" />
+        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
 
   <Panel>
     <!-- Expanded: the sections as a tree. -->
@@ -45,6 +60,7 @@
               ItemsSource="{Binding Sections}"
               SelectedItem="{Binding SelectedItem}"
               IsVisible="{Binding !IsCollapsed}"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
               Padding="{DynamicResource Padding.StatusSegment}"
               AutomationProperties.Name="{l:Loc Navigation_Panel}"
               ContextRequested="OnContextRequested">
@@ -67,7 +83,7 @@
         </TreeDataTemplate>
         <TreeDataTemplate DataType="nav:NavigationEntry" ItemsSource="{Binding Children}">
           <Border Classes="NavRow" Classes.DropTarget="{Binding IsDropTarget}">
-          <DockPanel HorizontalSpacing="{DynamicResource Space.S}" ToolTip.Tip="{Binding ToolTip}">
+          <DockPanel HorizontalSpacing="{DynamicResource Space.S}" ToolTip.Tip="{Binding ToolTipContent}">
             <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{Binding Icon}"
                       IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />
             <!-- A collection's cover (E11-S03-T03), lazily loaded; the icon shows until it is ready. -->
@@ -111,8 +127,8 @@
                             Classes.DropTarget="{Binding IsDropTarget}"
                             Command="{Binding $parent[UserControl].((vm:NavigationPanelViewModel)DataContext).SelectCommand}"
                             CommandParameter="{Binding}"
-                            ToolTip.Tip="{Binding ToolTip}"
-                            AutomationProperties.Name="{Binding Label}">
+                            ToolTip.Tip="{Binding ToolTipContent}"
+                            AutomationProperties.Name="{Binding AutomationName}">
                       <Panel>
                         <PathIcon Data="{Binding Icon}"
                                   IsVisible="{Binding CoverImage, Converter={x:Static ObjectConverters.IsNull}}" />

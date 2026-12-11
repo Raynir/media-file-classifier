@@ -39,6 +39,9 @@ public sealed class NavigationSection : NavigationNode
     /// </summary>
     public string Title { get; }
 
+    /// <inheritdoc />
+    public override string AutomationName => Title;
+
     /// <summary>
     /// Gets where the section goes: lower first.
     /// </summary>

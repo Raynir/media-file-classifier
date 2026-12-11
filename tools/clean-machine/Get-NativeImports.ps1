@@ -6,7 +6,7 @@
     A clean Windows machine has the Windows system DLLs but not necessarily the Visual C++ runtime (vcruntime140.dll,
     msvcp140.dll, ...). This reads the import table of every native .dll under the publish folder and prints, per
     import that isn't in the folder, whether it is a Windows API set or system DLL ("system") or something the user
-    would have to install ("MISSING"). Works on any machine: it parses the files and loads nothing.
+    would have to install ("MISSING"). Works on any machine: it parses the files and loads nothing. Delay-loaded imports are not covered.
 
 .PARAMETER PublishDir
     The published app folder (the unzipped release).
@@ -14,6 +14,7 @@
 .EXAMPLE
     pwsh tools/clean-machine/Get-NativeImports.ps1 artifacts/release/1.6.0/publish
 #>
+#requires -Version 7
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $PublishDir)
 
@@ -32,8 +33,9 @@ public static class PeImports
         var result = new List<string>();
         using var stream = File.OpenRead(path);
         using var pe = new PEReader(stream);
+        if (pe.PEHeaders.PEHeader == null) return Array.Empty<string>();
         var directory = pe.PEHeaders.PEHeader.ImportTableDirectory;
-        if (directory.Size == 0) return Array.Empty<string>();
+        if (pe.PEHeaders.PEHeader == null || directory.Size == 0) return Array.Empty<string>();
         var sections = pe.PEHeaders.SectionHeaders;
         int ToOffset(int rva)
         {
@@ -65,7 +67,11 @@ Get-ChildItem $root -Recurse -File -Filter *.dll | ForEach-Object { $carried[$_.
 $system = Join-Path $env:WINDIR 'System32'
 
 $rows = foreach ($dll in Get-ChildItem $root -Recurse -File -Filter *.dll) {
-    try { $imports = [PeImports]::Read($dll.FullName) } catch { continue }   # managed-only or unreadable
+    try { $imports = [PeImports]::Read($dll.FullName) }
+    catch {
+        [pscustomobject]@{ Library = [IO.Path]::GetRelativePath($root, $dll.FullName); Import = "(unreadable: $($_.Exception.Message))"; Kind = 'unreadable' }
+        continue
+    }
     foreach ($import in $imports) {
         $name = $import.ToLowerInvariant()
         if ($carried.ContainsKey($name)) { continue }
@@ -76,6 +82,10 @@ $rows = foreach ($dll in Get-ChildItem $root -Recurse -File -Filter *.dll) {
         [pscustomobject]@{ Library = [IO.Path]::GetRelativePath($root, $dll.FullName); Import = $import; Kind = $kind }
     }
 }
+$rows = @($rows)
 $rows | Where-Object Kind -ne 'system' | Sort-Object Kind, Import, Library | Format-Table -AutoSize
 $summary = $rows | Where-Object Kind -ne 'system' | Group-Object Import | ForEach-Object { '{0}: {1} librar{2}' -f $_.Name, $_.Count, $(if ($_.Count -eq 1) { 'y' } else { 'ies' }) }
 if ($summary) { Write-Host "Imports the build doesn't carry (not Windows system DLLs):`n  $($summary -join "`n  ")" } else { Write-Host 'Every import is in the build or is a Windows system DLL.' }
+
+# Rows the caller can use: returned as output objects only when dot-sourced is not needed; exit status for scripts.
+if ($rows | Where-Object { $_.Kind -in 'unknown', 'unreadable' -or ($_.Kind -eq 'MISSING' -and $_.Library -ne 'onnxruntime.dll' -and $_.Library -ne 'onnxruntime_providers_shared.dll') }) { exit 2 }

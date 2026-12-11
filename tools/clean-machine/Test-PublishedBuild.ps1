@@ -10,9 +10,9 @@
        Windows folders (so no FFmpeg, no VLC, no .NET), and an empty app-data folder (--data-dir). It waits
        for the main window, then reads the log and checks what each native dependency reported.
     4. Loads every native library of the build with LoadLibrary, the way the app's P/Invokes do, and reports failures
-       with the Windows error code (126 = a dependency such as the Visual C++ runtime is missing).
+       with the Windows error code (126 = a dependency is missing; for onnxruntime.dll that is the known Visual C++ Redistributable prerequisite and is reported without failing).
     On a developer machine this is a simulation: System32 still holds the Visual C++ runtime and DirectML. The real
-    thing is a clean Windows VM, see tools/clean-machine/README.md. Exit code 1 when anything failed.
+    thing is a clean Windows VM, see tools/clean-machine/README.md. Exit code 1 when anything failed. Needs PowerShell 7 (pwsh).
 
 .PARAMETER PublishDir
     The published app folder (the unzipped release).
@@ -23,6 +23,7 @@
 .EXAMPLE
     pwsh tools/clean-machine/Test-PublishedBuild.ps1 artifacts/release/1.6.0/publish
 #>
+#requires -Version 7
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $PublishDir, [int] $WaitSeconds = 20)
 
@@ -49,6 +50,7 @@ Write-Host 'FFmpeg is not bundled (D068): video analysis needs a local install a
 # 2. Imports.
 Write-Host "`nImports:"
 & (Join-Path $PSScriptRoot 'Get-NativeImports.ps1') $root
+if ($LASTEXITCODE -eq 2) { $failures.Add('Imports other than the Visual C++ runtime of onnxruntime are missing or unreadable (see the table).') }
 
 # 3. Start-up with a stripped environment.
 $appData = Join-Path ([IO.Path]::GetTempPath()) ("mfc-clean-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -109,16 +111,18 @@ public static class NativeLoader
     }
 }
 '@
-$natives = Get-ChildItem $root -File -Filter *.dll | Where-Object {
+$natives = @(Get-ChildItem $root -File -Filter *.dll | Where-Object {
     $name = $_.Name
     $name -in 'onnxruntime.dll', 'DirectML.dll', 'libSkiaSharp.dll', 'libHarfBuzzSharp.dll', 'av_libglesv2.dll', 'e_sqlite3.dll'
-}
+})
 $natives += Get-Item (Join-Path $root 'libvlc/win-x64/libvlccore.dll'), (Join-Path $root 'libvlc/win-x64/libvlc.dll') -ErrorAction SilentlyContinue
 Write-Host "`nLoadLibrary:"
 foreach ($native in $natives) {
     $code = [NativeLoader]::Try($native.FullName)
-    Write-Host ('  {0,-24} {1}' -f $native.Name, $(if ($code -eq 0) { 'ok' } else { "FAILED, error $code" }))
-    if ($code -ne 0) { $failures.Add("$($native.Name) doesn't load (error $code).") }
+    # Error 126 on onnxruntime.dll is the known prerequisite: the Visual C++ Redistributable (user decision 2026-12-11).
+    $prerequisite = $code -eq 126 -and $native.Name -eq 'onnxruntime.dll'
+    Write-Host ('  {0,-24} {1}' -f $native.Name, $(if ($code -eq 0) { 'ok' } elseif ($prerequisite) { 'needs the Visual C++ Redistributable (error 126), expected on a clean machine; reported, not a failure' } else { "FAILED, error $code" }))
+    if ($code -ne 0 -and -not $prerequisite) { $failures.Add("$($native.Name) doesn't load (error $code).") }
 }
 Remove-Item $appData -Recurse -Force -ErrorAction SilentlyContinue
 

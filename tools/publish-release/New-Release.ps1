@@ -64,7 +64,12 @@ function Get-SizeReport([string] $PublishDir, [string] $Zip, [string] $Version) 
     $zipMb = (Get-Item $Zip).Length / 1MB
     $lines = @('| Part | Size (MB) |', '|---|---:|')
     $total = 0
-    if (Test-Path $PublishDir) {
+    if (-not (Test-Path $PublishDir)) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $Zip).Path)
+        try { $total = ($archive.Entries | Measure-Object Length -Sum).Sum } finally { $archive.Dispose() }
+        $lines += '| (publish folder gone: total from the zip, no breakdown) | |'
+    } else {
         $root = (Resolve-Path $PublishDir).Path
         $files = Get-ChildItem $root -Recurse -File
         $total = ($files | Measure-Object Length -Sum).Sum
@@ -149,7 +154,11 @@ Set-Content -Path (Join-Path $output 'size-report.md') -Value $size.Text -Encodi
 Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Model analysis needs the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe), and video analysis needs FFmpeg installed separately (docs/native-dependencies.md).' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
 $notes = Get-Content $notesFile -Raw
 Write-Host $size.Text
-$history = Get-Content (Join-Path 'docs' 'release-sizes.md') -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\|\s*\d+\.\d+' }
+$current = [version]($Version -replace '-.*$', '')
+$history = Get-Content (Join-Path 'docs' 'release-sizes.md') -ErrorAction SilentlyContinue |
+    Where-Object { $_ -match '^\|\s*\d+\.\d+\.\d+' } |
+    Where-Object { [version](($_ -split '\|')[1].Trim() -replace '-.*$', '') -lt $current } |
+    Sort-Object { [version](($_ -split '\|')[1].Trim() -replace '-.*$', '') }
 if ($history) {
     $last = ($history | Select-Object -Last 1) -split '\|' | ForEach-Object { $_.Trim() }
     $previous = [double]($last[2] -replace '[^\d.,]', '' -replace ',', '.')

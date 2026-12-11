@@ -12,12 +12,12 @@ Checks that the published build runs where nothing of the developer setup exists
 ## On a real clean machine (a fresh Windows 11 VM)
 
 1. Unzip `MediaFileClassifier-<version>-win-x64.zip` and copy this `tools/clean-machine` folder next to it.
-2. `pwsh` is not needed: `powershell -ExecutionPolicy Bypass -File Test-PublishedBuild.ps1 <unzipped folder>` works with Windows PowerShell 5.1 as well.
+2. Install PowerShell 7 (`winget install Microsoft.PowerShell`); the scripts don't run on Windows PowerShell 5.1. Then `pwsh -File Test-PublishedBuild.ps1 <unzipped folder>`. A missing Visual C++ Redistributable is reported for `onnxruntime.dll` without failing the check; install it before the model-analysis step.
 3. Then the manual feature pass below.
 
 ## Windows Sandbox
 
-When the feature is on (Windows Pro/Enterprise), `MediaFileClassifier.wsb` maps this folder and the unzipped build read-only and runs the script on start. Edit the two host paths in it first.
+When the feature is on (Windows Pro/Enterprise), `MediaFileClassifier.wsb` maps this folder and the unzipped build read-only and installs PowerShell 7 with winget and runs the script on start (needs network; if winget isn't there yet, install PowerShell 7 by hand and run the script). Edit the two host paths in it first.
 
 ## What a clean Windows 11 needs that the build does not carry
 

@@ -65,7 +65,7 @@ What the release zip carries and needs, checked with `tools/clean-machine/` (see
 |---|---|---|
 | .NET runtime | Yes (self-contained) | `hostfxr`, `hostpolicy`, `coreclr`; no .NET install needed. |
 | ONNX Runtime + DirectML | Yes: `onnxruntime.dll`, `onnxruntime_providers_shared.dll`, `DirectML.dll` | `onnxruntime.dll` needs the **Visual C++ Redistributable 2015-2022 (x64)** (`vcruntime140`, `vcruntime140_1`, `msvcp140`, `msvcp140_1`). It is not bundled (user decision 2026-12-11): the installer installs it and the release notes list it. Without it a model reports `NativeLibraryMissing`. |
-| SkiaSharp, HarfBuzzSharp, ANGLE | Yes: `libSkiaSharp.dll`, `libHarfBuzzSharp.dll`, `av_libglesv2.dll` | Statically linked CRT; no extra imports. |
+| SkiaSharp, HarfBuzzSharp, ANGLE | Yes: `libSkiaSharp.dll`, `libHarfBuzzSharp.dll`, `av_libglesv2.dll` | No imports outside Windows system DLLs (checked by `Get-NativeImports.ps1`; delay-loaded imports aren't covered). |
 | SQLite | Yes: `e_sqlite3.dll` | |
 | LibVLC | Yes: `libvlc/win-x64` (`libvlc.dll`, `libvlccore.dll`, 75 plugin files) | Video preview works without FFmpeg. |
 | FFmpeg, FFprobe | **No** (D068, user decision 2026-12-11: stay unbundled) | Video analysis and video keyframes stay off until the user installs FFmpeg. |

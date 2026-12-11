@@ -17,6 +17,6 @@
     </MappedFolder>
   </MappedFolders>
   <LogonCommand>
-    <Command>powershell -NoExit -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\Desktop\check\Test-PublishedBuild.ps1 C:\Users\WDAGUtilityAccount\Desktop\app</Command>
+    <Command>powershell -NoExit -ExecutionPolicy Bypass -Command "winget install --id Microsoft.PowerShell -e --accept-source-agreements --accept-package-agreements; &amp; 'C:\Program Files\PowerShell\7\pwsh.exe' -NoExit -File C:\Users\WDAGUtilityAccount\Desktop\check\Test-PublishedBuild.ps1 C:\Users\WDAGUtilityAccount\Desktop\app"</Command>
   </LogonCommand>
 </Configuration>

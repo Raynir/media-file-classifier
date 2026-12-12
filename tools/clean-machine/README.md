@@ -7,13 +7,15 @@ Checks that the published build runs where nothing of the developer setup exists
 | Script | What it does |
 |---|---|
 | `Get-NativeImports.ps1 <publish dir>` | Reads the import table of every native library and lists the DLLs it needs that the build doesn't carry. |
+| `Get-InstallState.ps1 [-Library <folder>]` | Read-only: prints the installer's traces for the current account (install folder and version, shortcuts, uninstall entries, app data size, VC++ runtime, whether the account is an administrator) and whether a library folder is still there. Runs on Windows PowerShell 5.1. |
 | `Test-PublishedBuild.ps1 <publish dir>` | Checks the expected files, runs the import check, starts the app with .NET and `PATH` stripped and an empty `--data-dir`, waits for the main window, checks the log (SkiaSharp and LibVLC available) and calls `LoadLibrary` on every native library. Exit code 1 on any failure. |
 
 ## On a real clean machine (a fresh Windows 11 VM)
 
-1. Unzip `MediaFileClassifier-<version>-win-x64.zip` and copy this `tools/clean-machine` folder next to it.
-2. Install PowerShell 7 (`winget install Microsoft.PowerShell`); the scripts don't run on Windows PowerShell 5.1. Then `pwsh -File Test-PublishedBuild.ps1 <unzipped folder>`. A missing Visual C++ Redistributable is reported for `onnxruntime.dll` without failing the check; install it before the model-analysis step.
+1. Unzip the portable `MediaFileClassifier-<version>-win-x64.zip` and copy this `tools/clean-machine` folder next to it. The app is in the zip's `current` folder.
+2. Install PowerShell 7 (`winget install Microsoft.PowerShell`); `Test-PublishedBuild.ps1` doesn't run on Windows PowerShell 5.1. Then `pwsh -File Test-PublishedBuild.ps1 <unzipped folder>\current`. A missing Visual C++ Redistributable is reported for `onnxruntime.dll` without failing the check; install it before the model-analysis step.
 3. Then the manual feature pass below.
+4. Then the installer: run the scenarios of [docs/installer-test-matrix.md](../../docs/installer-test-matrix.md) (fresh install with and without the VC++ runtime, upgrade from a 1.5.0 zip, reinstall, uninstall and reinstall, Remove app data) with `Get-InstallState.ps1` after each step, and record the results there.
 
 ## Windows Sandbox
 
@@ -21,7 +23,7 @@ When the feature is on (Windows Pro/Enterprise), `MediaFileClassifier.wsb` maps 
 
 ## What a clean Windows 11 needs that the build does not carry
 
-- **Visual C++ Redistributable 2015-2022 (x64).** `onnxruntime.dll` imports `vcruntime140`, `vcruntime140_1`, `msvcp140` and `msvcp140_1`. Without them, model analysis fails with a missing native library. Decision (user, 2026-12-11): not bundled; the installer (MFC-162) installs it, and the zip's release notes list it as a requirement. Microsoft download: <https://aka.ms/vs/17/release/vc_redist.x64.exe>.
+- **Visual C++ Redistributable 2015-2022 (x64).** `onnxruntime.dll` imports `vcruntime140`, `vcruntime140_1`, `msvcp140` and `msvcp140_1`. Without them, model analysis fails with a missing native library. Decision (user, 2026-12-11): not bundled; `Setup.exe` installs it when it's missing (one UAC prompt, the only step that needs administrator rights; MFC-863), and the release notes list it for the portable zip. Microsoft download: <https://aka.ms/vs/17/release/vc_redist.x64.exe>.
 - **FFmpeg** is not bundled (D068): videos get file-level metadata and no keyframe analysis until the user installs it (an `ffmpeg` folder next to the app, or `PATH`).
 
 ## Manual feature pass (on the VM, in this order)

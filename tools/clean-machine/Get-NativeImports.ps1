@@ -79,7 +79,7 @@ $rows = foreach ($dll in Get-ChildItem $root -Recurse -File -Filter *.dll) {
                 elseif ($name -match '^(vcruntime|msvcp|concrt|vcomp|vccorlib)\d' -or $name -match '^(msvcr|msvcp)\d+\.dll$') { 'MISSING' }
                 elseif (Test-Path (Join-Path $system $name)) { 'system' }
                 else { 'unknown' }
-        [pscustomobject]@{ Library = [IO.Path]::GetRelativePath($root, $dll.FullName); Import = $import; Kind = $kind }
+        [pscustomobject]@{ Library = [IO.Path]::GetRelativePath($root, $dll.FullName); Import = $import; Kind = $kind; OnThisMachine = [bool](Test-Path (Join-Path $system $import)) }
     }
 }
 $rows = @($rows)

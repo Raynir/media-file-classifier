@@ -8,7 +8,7 @@ namespace MediaFileClassifier.Infrastructure.NativeDependencies;
 
 /// <summary>
 /// Finds the <c>ffmpeg</c> and <c>ffprobe</c> executables and asks FFmpeg for its version. The MVP uses a local
-/// install, found in an <c>ffmpeg</c> folder next to the app or on <c>PATH</c> (D068, tentative).
+/// install, found in an <c>ffmpeg</c> folder (or its <c>bin</c> subfolder) next to the app, or on <c>PATH</c> (D068, tentative).
 /// </summary>
 /// <param name="searchDirectories">Folders to look in, in order.</param>
 public sealed partial class FfmpegProbe(IReadOnlyList<string> searchDirectories) : INativeDependencyProbe
@@ -22,7 +22,7 @@ public sealed partial class FfmpegProbe(IReadOnlyList<string> searchDirectories)
     public IReadOnlyList<CapabilityDefinition> Capabilities { get; } = [KnownCapabilities.VideoAnalysis];
 
     /// <summary>
-    /// Gets the default search order: the <c>ffmpeg</c> folder next to the app, then every folder on <c>PATH</c>.
+    /// Gets the default search order: the <c>ffmpeg</c> folder next to the app, its <c>bin</c> subfolder (where FFmpeg downloads unpack), then every folder on <c>PATH</c>.
     /// </summary>
     /// <returns>The folders to search.</returns>
     public static IReadOnlyList<string> GetDefaultSearchDirectories()
@@ -31,6 +31,7 @@ public sealed partial class FfmpegProbe(IReadOnlyList<string> searchDirectories)
         return
         [
             Path.Combine(AppContext.BaseDirectory, "ffmpeg"),
+            Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin"),
             .. path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(directory => directory.Trim('"')),
         ];

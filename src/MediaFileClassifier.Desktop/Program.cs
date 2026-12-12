@@ -47,8 +47,13 @@ internal static partial class Program
         VelopackApp.Build().Run();
 
         var appPaths = DataDirectoryArgument(args) is { } dataDirectory ? new AppPaths(dataDirectory) : new AppPaths();
+        var defaultPaths = appPaths;
         int? smokeExitCode = null;
         StartSmoke(args, ref appPaths, ref smokeExitCode);
+
+        // Removing app data (MFC-865) accepts another folder than %LOCALAPPDATA%\MediaFileClassifier only when the user
+        // chose it with --data-dir, or the smoke tool gave the run its own.
+        var dataDirectoryChosen = DataDirectoryArgument(args) is not null || !ReferenceEquals(appPaths, defaultPaths);
         if (smokeExitCode is { } usageError)
         {
             return usageError;
@@ -71,6 +76,9 @@ internal static partial class Program
             builder.Services
                 .AddSerilog()
                 .AddSingleton<IAppPaths>(appPaths)
+                .AddSingleton(provider => new WindowsAppDataRemover(
+                    appPaths, dataDirectoryChosen, provider.GetRequiredService<ILogger<WindowsAppDataRemover>>()))
+                .AddSingleton<IAppDataRemover>(provider => provider.GetRequiredService<WindowsAppDataRemover>())
                 .AddDesktopPlatform()
                 .AddInfrastructure()
                 .AddAi()
@@ -141,6 +149,9 @@ internal static partial class Program
                     AttachSmoke(lifetime, host.Services);
                 });
             host.StopAsync().GetAwaiter().GetResult();
+
+            // "Remove app data" (MFC-865): the folder is deleted by a helper once this process has exited.
+            host.Services.GetRequiredService<WindowsAppDataRemover>().StartScheduledRemoval();
             logger.LogInformation("Exited with code {ExitCode}", exitCode);
             return exitCode;
         }

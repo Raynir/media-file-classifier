@@ -149,7 +149,7 @@ public sealed class ShellCommands : ICommandContributor
         });
     }
 
-    private static void ExitApp()
+    internal static void ExitApp()
     {
         // TryShutdown closes the windows the normal way, so the quit confirmation (D027) can still ask.
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

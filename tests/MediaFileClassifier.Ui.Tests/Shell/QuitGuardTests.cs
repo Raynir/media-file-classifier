@@ -37,6 +37,25 @@ public sealed class QuitGuardTests
     }
 
     [Fact]
+    public async Task ConfirmAndStopAsync_AfterQuitWithoutAsking_StopsWithoutAsking()
+    {
+        jobs.Pending = 12;
+        var guard = Guard();
+        guard.QuitWithoutAsking();
+        var asked = false;
+
+        var quit = await guard.ConfirmAndStopAsync(_ =>
+        {
+            asked = true;
+            return Task.FromResult(false);
+        });
+
+        Assert.True(quit);
+        Assert.False(asked);
+        Assert.True(jobs.Stopped);
+    }
+
+    [Fact]
     public async Task ConfirmAndStopAsync_Cancelled_KeepsRunning()
     {
         jobs.Pending = 1;

@@ -23,6 +23,7 @@ public sealed partial class QuitGuard(
     IJobSystem jobs, ISettingsStore settings, ProcessingSettings processing, Localizer localizer, ILogger<QuitGuard> logger, UnsavedChangesGuard? unsaved = null)
 {
     private bool readyToClose;
+    private bool askBeforeQuitting = true;
 
     /// <summary>
     /// Guards a window's closing.
@@ -55,6 +56,12 @@ public sealed partial class QuitGuard(
     }
 
     /// <summary>
+    /// Makes the next quit stop the jobs without asking, for a quit the user has already confirmed, such as
+    /// "Remove app data" (MFC-865).
+    /// </summary>
+    public void QuitWithoutAsking() => askBeforeQuitting = false;
+
+    /// <summary>
     /// Decides whether to quit, and stops the jobs if so.
     /// </summary>
     /// <param name="ask">Shows the confirmation and returns whether the user chose to quit.</param>
@@ -64,7 +71,7 @@ public sealed partial class QuitGuard(
         ArgumentNullException.ThrowIfNull(ask);
 
         var pending = await jobs.CountPendingAsync().ConfigureAwait(true);
-        if (pending > 0 && settings.Get(processing.ConfirmQuitWhileProcessing))
+        if (askBeforeQuitting && pending > 0 && settings.Get(processing.ConfirmQuitWhileProcessing))
         {
             var confirmation = new QuitConfirmationViewModel(pending, localizer);
             if (!await ask(confirmation).ConfigureAwait(true))

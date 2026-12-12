@@ -109,10 +109,11 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
         var tier = entry.GetTier(tierId);
 
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var folder = GetDownloadFolder(entry, tier);
+        string? folder = null;
         var finished = false;
         try
         {
+            folder = GetDownloadFolder(entry, tier);
             if (await store.FindAsync(entry.ModelId, entry.Version, tier.TierId, cancellationToken).ConfigureAwait(false) is not null)
             {
                 finished = true;
@@ -179,7 +180,7 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
         finally
         {
             // An interrupted download keeps its files, so the next one resumes them (E19-S03-T02).
-            if (finished)
+            if (finished && folder is not null)
             {
                 DeleteFinishedDownload(folder);
             }
@@ -327,13 +328,31 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
 
     private async Task DownloadFileAsync(ModelCatalogFile file, string path, Action<long> onProgress, CancellationToken cancellationToken)
     {
+        var resumed = File.Exists(path);
+        try
+        {
+            await DownloadFileCoreAsync(file, path, onProgress, restartOnBadRange: true, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        catch (ModelDownloadException ex) when (ex.Failure == ModelDownloadFailure.HashMismatch)
+        {
+            // A damaged file isn't resumed: the next try starts it again.
+            TryDeleteFile(path);
+            if (!resumed)
+            {
+                throw;
+            }
+
+            // The bytes kept from an earlier try may be what was damaged (e.g. a power loss), so start once from zero.
+            LogResumedFileDamaged(ex, file.FileName);
+        }
+
         try
         {
             await DownloadFileCoreAsync(file, path, onProgress, restartOnBadRange: true, cancellationToken).ConfigureAwait(false);
         }
         catch (ModelDownloadException ex) when (ex.Failure == ModelDownloadFailure.HashMismatch)
         {
-            // A damaged file isn't resumed: the next download starts it again.
             TryDeleteFile(path);
             throw;
         }
@@ -343,7 +362,6 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
     {
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var saving = false;
-        stall.CancelAfter(stallTimeout);
         try
         {
             var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -353,6 +371,8 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
                 saving = true;
                 var received = await HashExistingAsync(path, file, hash, buffer, cancellationToken).ConfigureAwait(false);
                 saving = false;
+
+                // The stall timer starts once the existing bytes are hashed, which can take long on a slow drive.
                 stall.CancelAfter(stallTimeout);
                 if (received < file.Size)
                 {
@@ -364,7 +384,7 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
 
                     using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
                     var append = received > 0;
-                    if (append && !IsResumedFrom(response, received, file.Size))
+                    if (append && (response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable) && !IsResumedFrom(response, received, file.Size))
                     {
                         if (response.StatusCode is HttpStatusCode.RequestedRangeNotSatisfiable or HttpStatusCode.PartialContent)
                         {
@@ -522,13 +542,25 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
 
         void Visit(string directory)
         {
-            if (IsAbandoned(directory))
+            string[] children;
+            try
             {
-                TryDeleteDirectory(directory);
+                if (IsAbandoned(directory))
+                {
+                    TryDeleteDirectory(directory);
+                    return;
+                }
+
+                children = Directory.GetDirectories(directory);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // E.g. a folder that can't be read: leave it, and go on with the others.
+                LogCleanupFailed(ex, directory);
                 return;
             }
 
-            foreach (var child in Directory.GetDirectories(directory))
+            foreach (var child in children)
             {
                 Visit(child);
             }
@@ -552,6 +584,11 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
     {
         var root = Path.GetFullPath(DownloadsDirectory);
         var target = Path.GetFullPath(folder);
+        if (!Directory.Exists(target))
+        {
+            return;
+        }
+
         try
         {
             for (var parent = Path.GetDirectoryName(target);
@@ -606,6 +643,9 @@ public sealed partial class ModelDownloader : IModelDownloader, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Download of {FileName} failed, try {Attempt} of {Retries} again in {Seconds} s")]
     private partial void LogRetrying(Exception exception, string fileName, int attempt, int retries, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The resumed {FileName} failed its check; downloading it again from the start")]
+    private partial void LogResumedFileDamaged(Exception exception, string fileName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The server can't resume {FileName} (answered {Status}); downloading it from the start")]
     private partial void LogRestarting(string fileName, int status);

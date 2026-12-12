@@ -268,7 +268,7 @@ public sealed class ModelDownloaderTests : IDisposable
         System.IO.File.SetLastWriteTimeUtc(Path.Combine(recent, "vision.onnx"), DateTime.UtcNow.AddDays(-6));
         var abandonedTier = Path.Combine(DownloadsDirectory, "other", "2", "standard");
         Directory.CreateDirectory(abandonedTier);
-        System.IO.File.SetLastWriteTimeUtc(System.IO.File.Create(Path.Combine(abandonedTier, "a.onnx")).Name, DateTime.UtcNow);
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(abandonedTier, "a.onnx"), [1], Token);
         System.IO.File.SetLastWriteTimeUtc(Path.Combine(abandonedTier, "a.onnx"), DateTime.UtcNow.AddDays(-8));
         var empty = Path.Combine(DownloadsDirectory, "empty", "1", "standard");
         Directory.CreateDirectory(empty);
@@ -355,23 +355,58 @@ public sealed class ModelDownloaderTests : IDisposable
     }
 
     [Fact]
-    public async Task Download_CorruptedPartialFile_IsRejectedAndDeleted_ThenDownloadsAgain()
+    public async Task Download_DamagedPartialFile_IsDownloadedAgainFromTheStart()
     {
         var damaged = text[..(64 * 1024)];
         damaged[100] ^= 0xFF;
         await WritePartialAsync(TextPartial, damaged);
         using var downloader = CreateDownloader();
 
+        await downloader.DownloadAsync(entry, "standard", null, Token);
+
+        Assert.Equal([null, 64 * 1024, null], handler.RangeStarts);
+        await AssertInstalledAsync();
+    }
+
+    [Fact]
+    public async Task Download_DamagedPartialFile_AndADamagedServerFile_IsRejectedAndDeleted()
+    {
+        var corrupted = (byte[])text.Clone();
+        corrupted[^1] ^= 0xFF;
+        await WritePartialAsync(TextPartial, corrupted[..(64 * 1024)]);
+        handler.Serve(entry.Default.Files[1].Url, corrupted);
+        using var downloader = CreateDownloader();
+
         var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
 
         Assert.Equal(ModelDownloadFailure.HashMismatch, error.Failure);
-        Assert.Equal(64 * 1024, handler.RangeStarts.Last());
+        Assert.Equal([null, 64 * 1024, null], handler.RangeStarts);
         Assert.False(System.IO.File.Exists(TextPartial));
         await AssertNotInstalledAsync();
+    }
 
+    [Fact]
+    public async Task Download_ServerErrorOnAResumedFile_KeepsThePartialFile()
+    {
+        await WritePartialAsync(TextPartial, text[..(64 * 1024)]);
+        handler.Fail(entry.Default.Files[1].Url, HttpStatusCode.ServiceUnavailable);
+        using var downloader = CreateDownloader();
+
+        var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
+
+        Assert.Equal(ModelDownloadFailure.Network, error.Failure);
+        Assert.Equal(64 * 1024, new FileInfo(TextPartial).Length);
+    }
+
+    [Fact]
+    public async Task Download_EntryWithABadFolderName_FailsAndReleasesTheGate()
+    {
+        var bad = entry with { Version = "a/../.." };
+        using var downloader = CreateDownloader();
+
+        await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(bad, "standard", null, Token));
         await downloader.DownloadAsync(entry, "standard", null, Token);
 
-        Assert.Null(handler.RangeStarts.Last());
         await AssertInstalledAsync();
     }
 

@@ -109,9 +109,10 @@ public sealed partial class ModelCatalogUpdater : IDisposable
         {
             throw;
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            // Offline, timed out, or the cache can't be written: the catalogue in use stays.
+            // Offline, timed out, an unreadable answer (e.g. an unknown charset from a proxy), or the cache can't be
+            // written: the catalogue in use stays.
             LogFetchFailed(logger, url, ex.Message);
             return false;
         }

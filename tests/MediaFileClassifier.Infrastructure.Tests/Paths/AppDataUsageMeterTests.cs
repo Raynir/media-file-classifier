@@ -15,7 +15,7 @@ public sealed class AppDataUsageMeterTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
-    public async Task MeasureAsync_SumsEveryFileInTheDataFolder()
+    public async Task MeasureAsync_SumsTheAppsOwnFiles_NotOthersInTheFolder()
     {
         var paths = new AppPaths(folder.Path);
         Directory.CreateDirectory(paths.LogsDirectory);
@@ -23,10 +23,16 @@ public sealed class AppDataUsageMeterTests : IDisposable
         await File.WriteAllBytesAsync(paths.SettingsFile, new byte[100], Token);
         await File.WriteAllBytesAsync(Path.Combine(paths.LogsDirectory, "mfc-1.log"), new byte[250], Token);
         await File.WriteAllBytesAsync(Path.Combine(paths.CacheDirectory, "thumbnails", "a.webp"), new byte[4000], Token);
+        await File.WriteAllBytesAsync(paths.BenchmarkFile, new byte[50], Token);
+
+        // What the user put in the folder isn't the app's: it stays when app data is removed, so it doesn't count.
+        Directory.CreateDirectory(Path.Combine(folder.Path, "Photos"));
+        await File.WriteAllBytesAsync(Path.Combine(folder.Path, "Photos", "a.jpg"), new byte[9000], Token);
+        await File.WriteAllBytesAsync(Path.Combine(folder.Path, "notes.txt"), new byte[7], Token);
 
         var size = await new AppDataUsageMeter(paths).MeasureAsync(Token);
 
-        Assert.Equal(4350, size);
+        Assert.Equal(4400, size);
     }
 
     [Fact]

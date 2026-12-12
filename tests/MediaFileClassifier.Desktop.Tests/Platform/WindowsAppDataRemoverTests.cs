@@ -89,12 +89,30 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
             + " & (if /i %a==\"MediaFileClassifier.Desktop.exe\" set \"MFC_APP_SEEN=1\")))";
         const string Idle = "if defined MFC_TASKLIST_OK if not defined MFC_APP_SEEN";
         const string Delay = Tools + "ping.exe\" -n 2 127.0.0.1 >nul";
+        const string Data = "\"%MFC_REMOVE_APP_DATA%";
+        const string Deletes =
+            "(if not exist " + Data + "\\settings.json\\\" del /f /q " + Data + "\\settings.json\")"
+            + " & (if not exist " + Data + "\\settings.json.tmp\\\" del /f /q " + Data + "\\settings.json.tmp\")"
+            + " & (if not exist " + Data + "\\settings.json.corrupt\\\" del /f /q " + Data + "\\settings.json.corrupt\")"
+            + " & (if not exist " + Data + "\\benchmark.json\\\" del /f /q " + Data + "\\benchmark.json\")"
+            + " & (if not exist " + Data + "\\benchmark.json.tmp\\\" del /f /q " + Data + "\\benchmark.json.tmp\")"
+            + " & rd /s /q " + Data + "\\logs\" & rd /s /q " + Data + "\\cache\" & rd /s /q " + Data + "\\models\""
+            + " & rd " + Data + "\" 2>nul";
+        const string Left = "set \"MFC_ENTRY_LEFT=\""
+            + " & (if exist " + Data + "\\settings.json\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\settings.json.tmp\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\settings.json.corrupt\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\benchmark.json\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\benchmark.json.tmp\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\logs\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\cache\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\models\" set \"MFC_ENTRY_LEFT=1\")";
         Assert.Equal(
             "/d /q /v:off /e:on /s /c \"set \"MFC_APP_EXITED=\""
             + " & (for /l %i in (1,1,60) do @if not defined MFC_APP_EXITED (" + Scan
             + " & (if defined MFC_TASKLIST_OK if not defined MFC_PID_SEEN set \"MFC_APP_EXITED=1\") & if not defined MFC_APP_EXITED " + Delay + "))"
-            + " & if defined MFC_APP_EXITED if defined MFC_REMOVE_APP_DATA (" + Scan + " & " + Idle + " (rd /s /q \"%MFC_REMOVE_APP_DATA%\""
-            + " & if exist \"%MFC_REMOVE_APP_DATA%\" (" + Delay + " & " + Delay + " & " + Scan + " & " + Idle + " rd /s /q \"%MFC_REMOVE_APP_DATA%\")))\"",
+            + " & if defined MFC_APP_EXITED if defined MFC_REMOVE_APP_DATA (" + Scan + " & " + Idle + " (" + Deletes + " & " + Left
+            + " & if defined MFC_ENTRY_LEFT (" + Delay + " & " + Delay + " & " + Scan + " & " + Idle + " (" + Deletes + "))))\"",
             arguments);
     }
 
@@ -165,7 +183,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
     public void Schedule_WithAKnownLibraryInside_RefusesAndStartsNothing()
     {
         var data = DataFolder("data");
-        var library = Path.Combine(data, "libraries", "Family.mfc");
+        var library = Path.Combine(data, "cache", "libraries", "Family.mfc");
         var remover = Create(data);
 
         var check = remover.ScheduleRemovalOnExit([temp.Combine("Other.mfc"), library]);
@@ -180,7 +198,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
     public void Check_WithALibraryDatabaseInside_Refuses_EvenWhenTheAppDoesNotKnowIt()
     {
         var data = DataFolder("data");
-        var library = Path.Combine(data, "old", "Trips.mfc");
+        var library = Path.Combine(data, "models", "old", "Trips.mfc");
         Directory.CreateDirectory(library);
         File.WriteAllText(Path.Combine(library, "library.db"), string.Empty);
 
@@ -195,8 +213,8 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         var data = DataFolder("data");
         var remover = Create(data);
         remover.ScheduleRemovalOnExit([]);
-        Directory.CreateDirectory(Path.Combine(data, "New.mfc"));
-        File.WriteAllText(Path.Combine(data, "New.mfc", "library.db"), string.Empty);
+        Directory.CreateDirectory(Path.Combine(data, "cache", "New.mfc"));
+        File.WriteAllText(Path.Combine(data, "cache", "New.mfc", "library.db"), string.Empty);
 
         remover.StartScheduledRemoval();
 
@@ -314,11 +332,68 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         var outside = temp.Combine("outside");
         Directory.CreateDirectory(Path.Combine(outside, "Trips.mfc"));
         File.WriteAllText(Path.Combine(outside, "Trips.mfc", "library.db"), string.Empty);
-        CreateJunction(Path.Combine(data, "link"), outside);
+        Directory.CreateDirectory(Path.Combine(data, "cache"));
+        CreateJunction(Path.Combine(data, "cache", "link"), outside);
 
         var check = Create(data).Check([]);
 
         Assert.Equal(AppDataRemovalStatus.Allowed, check.Status);
+    }
+
+    [Fact]
+    public void Check_WithALibraryOutsideTheAppsOwnFolders_IsAllowed_AsItIsKept()
+    {
+        var data = DataFolder("data");
+        var library = Path.Combine(data, "libraries", "Family.mfc");
+        Directory.CreateDirectory(library);
+        File.WriteAllText(Path.Combine(library, "library.db"), string.Empty);
+
+        var check = Create(data).Check([library]);
+
+        Assert.Equal(AppDataRemovalStatus.Allowed, check.Status);
+    }
+
+    [Fact]
+    public void AppDataEntries_ListEveryPathOfAppPaths()
+    {
+        // A new app path must be added to the list, or Remove app data would leave it behind (or not measure it).
+        var data = temp.Combine("data");
+        var paths = new AppPaths(data);
+        var properties = typeof(AppPaths).GetProperties()
+            .Where(property => property.PropertyType == typeof(string) && property.Name != nameof(AppPaths.DataDirectory))
+            .ToList();
+
+        Assert.NotEmpty(properties);
+        foreach (var property in properties)
+        {
+            var name = Path.GetRelativePath(data, (string)property.GetValue(paths)!);
+            var entry = Assert.Single(AppDataEntries.All, entry => entry.Name == name);
+            Assert.Equal(property.Name.EndsWith("Directory", StringComparison.Ordinal), entry.IsFolder);
+        }
+
+        Assert.All(AppDataEntries.All, entry => Assert.Matches("^[A-Za-z0-9._-]+$", entry.Name));
+    }
+
+    [Fact]
+    public async Task Helper_DeletesOnlyTheAppsOwnEntries_AndKeepsWhatTheUserPutThere()
+    {
+        var data = DataFolder("data");
+        Directory.CreateDirectory(Path.Combine(data, "logs"));
+        File.WriteAllText(Path.Combine(data, "logs", "mfc-1.log"), "log");
+        Directory.CreateDirectory(Path.Combine(data, "models", "siglip2"));
+        File.WriteAllText(Path.Combine(data, "benchmark.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(data, "Photos"));
+        File.WriteAllText(Path.Combine(data, "Photos", "a.jpg"), "jpg");
+        File.WriteAllText(Path.Combine(data, "notes.txt"), "mine");
+        using var blocker = StartBlocker();
+        using var helper = StartHelper(blocker.Id, data, maxWaitSeconds: 30, imageName: "mfc-not-running.exe");
+
+        blocker.Kill();
+        await helper.WaitForExitAsync(Token);
+
+        Assert.All(AppDataEntries.All, entry => Assert.False(Path.Exists(Path.Combine(data, entry.Name)), entry.Name));
+        Assert.True(File.Exists(Path.Combine(data, "Photos", "a.jpg")));
+        Assert.True(File.Exists(Path.Combine(data, "notes.txt")));
     }
 
     private static void CreateJunction(string link, string target)

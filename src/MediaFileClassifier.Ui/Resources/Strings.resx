@@ -5453,7 +5453,7 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>Remove app data?</value>
   </data>
   <data name="AppData_ConfirmMessage" xml:space="preserve">
-    <value>This deletes your settings, logs, caches and downloaded models ({0}), then closes Media File Classifier. Your libraries and media files are not touched. You can open them again later with Open library. This can't be undone.</value>
+    <value>This deletes your settings, logs, caches and downloaded models ({0}), then closes Media File Classifier. Your libraries, your media files and other files in the folder are not touched. You can open them again later with Open library. This can't be undone.</value>
     <comment>{0} is the size of the app data folder, e.g. 1.2 GB.</comment>
   </data>
   <data name="AppData_ConfirmRemove" xml:space="preserve">

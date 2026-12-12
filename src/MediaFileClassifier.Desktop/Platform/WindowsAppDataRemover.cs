@@ -9,7 +9,8 @@ using Microsoft.Extensions.Logging;
 namespace MediaFileClassifier.Desktop.Platform;
 
 /// <summary>
-/// Removes the app data folder after the app exits, on Windows (MFC-865, D832).
+/// Removes the app's own data after the app exits, on Windows (MFC-865, D832): the entries of
+/// <see cref="AppDataEntries.All"/> in the data folder, then the folder itself if nothing else is left in it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -18,8 +19,9 @@ namespace MediaFileClassifier.Desktop.Platform;
 /// <see cref="StartScheduledRemoval"/>, called by <c>Program.Main</c> after the window closed and the host stopped,
 /// starts a hidden <c>cmd.exe</c> that outlives this process. It polls <c>tasklist</c> once a second (a <c>ping</c> to
 /// localhost is the delay: <c>timeout</c> refuses to run without console input) until it shows this process id gone, for
-/// at most a minute, then runs <c>rd /s /q</c> on the folder, and once more after two seconds if something (such as
-/// a virus scanner) still held a file. If the process is still running after a minute, or any process of the app's
+/// at most a minute, then deletes each listed entry (<c>rd /s /q</c> for a folder, <c>del /f /q</c> for a file) and
+/// removes the data folder with a plain <c>rd</c>, which only removes it when it is empty: anything the user put there
+/// stays. If a listed entry is still there, it tries once more after two seconds (a virus scanner may have held a file). If the process is still running after a minute, or any process of the app's
 /// executable runs when the folder would be deleted (the user started the app again, or a second instance shares the
 /// folder), or <c>tasklist</c> can't run, nothing is deleted. <c>cmd</c> runs with delayed expansion off, so a <c>!</c> in the path stays as it is. A plain
 /// <c>cmd</c> line was chosen over a script file (which would need a code page for non-ASCII paths) or PowerShell
@@ -32,12 +34,12 @@ namespace MediaFileClassifier.Desktop.Platform;
 /// from the folder being deleted. <c>rd /s</c> removes a junction or link inside the folder without following it.
 /// </para>
 /// <para>
-/// Safety: only <see cref="IAppPaths.DataDirectory"/> is ever deleted, and only when <see cref="CheckFolder"/> accepts
+/// Safety: only the listed entries in <see cref="IAppPaths.DataDirectory"/> are ever deleted, and only when <see cref="CheckFolder"/> accepts
 /// it (not empty, not a root, not the user profile, the local application data folder or another system folder, nor
 /// a folder that contains one of them or the app itself; the default <c>%LOCALAPPDATA%\MediaFileClassifier</c>
-/// unless the user chose another with <c>--data-dir</c>), when it isn't a link itself, and when no library is in it:
-/// neither a library the app knows nor any <c>library.db</c> found inside. A library inside refuses the whole removal
-/// rather than skipping that subfolder, so nothing is deleted around it. The checks run when the user asks, when the
+/// unless the user chose another with <c>--data-dir</c>), when it isn't a link itself, and when no library is in a
+/// listed folder: neither a library the app knows nor any <c>library.db</c> found there. A library there refuses the
+/// whole removal rather than skipping that subfolder, so nothing is deleted around it. The checks run when the user asks, when the
 /// removal is scheduled, and again right before the helper starts.
 /// </para>
 /// </remarks>
@@ -224,11 +226,22 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
         // Only a set flag deletes, and only while tasklist shows no process of the app's executable (started again, or
         // a second instance): checked before each attempt. After the last round without the flag, the helper just ends.
         var idle = $"if defined {Ok} if not defined {AppSeen}";
+
+        // Only the app's own entries go (a name that is a folder is never passed to del, which would empty it); the
+        // data folder itself only when nothing else is left in it. "Left" says whether a listed entry is still there.
+        const string Left = "MFC_ENTRY_LEFT";
+        var deletes = string.Join(" & ", AppDataEntries.All.Select(entry => entry.IsFolder
+            ? $"rd /s /q {Entry(entry.Name)}"
+            : $"(if not exist \"%{FolderVariable}%\\{entry.Name}\\\" del /f /q {Entry(entry.Name)})"))
+            + $" & rd {Folder} 2>nul";
+        var left = $"set \"{Left}=\" & " + string.Join(" & ", AppDataEntries.All.Select(entry => $"(if exist {Entry(entry.Name)} set \"{Left}=1\")"));
         return $"/d /q /v:off /e:on /s /c \"set \"{ExitedVariable}=\""
             + $" & (for /l %i in (1,1,{seconds}) do @if not defined {ExitedVariable} ({scan}"
             + $" & (if defined {Ok} if not defined {PidSeen} set \"{ExitedVariable}=1\") & if not defined {ExitedVariable} {Delay}))"
-            + $" & if defined {ExitedVariable} if defined {FolderVariable} ({scan} & {idle} (rd /s /q {Folder}"
-            + $" & if exist {Folder} ({Delay} & {Delay} & {scan} & {idle} rd /s /q {Folder})))\"";
+            + $" & if defined {ExitedVariable} if defined {FolderVariable} ({scan} & {idle} ({deletes} & {left}"
+            + $" & if defined {Left} ({Delay} & {Delay} & {scan} & {idle} ({deletes}))))\"";
+
+        static string Entry(string name) => $"\"%{FolderVariable}%\\{name}\"";
     }
 
     /// <summary>
@@ -307,31 +320,48 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
 
     private static string? FindLibraryInside(string folder, IReadOnlyCollection<string> libraryFolders)
     {
+        // Only the listed folders are deleted, so only a library in one of them matters; one elsewhere in the folder stays.
+        var listed = AppDataEntries.All.Where(entry => entry.IsFolder).Select(entry => Path.Combine(folder, entry.Name)).ToList();
         foreach (var library in libraryFolders)
         {
-            if (!string.IsNullOrWhiteSpace(library) && Path.IsPathFullyQualified(library) && IsSameOrInside(Normalize(library), folder))
+            if (!string.IsNullOrWhiteSpace(library) && Path.IsPathFullyQualified(library)
+                && listed.Any(entry => IsSameOrInside(Normalize(library), entry)))
             {
                 return library;
             }
         }
 
-        if (!Directory.Exists(folder))
+        foreach (var entry in listed)
         {
-            return null;
+            if (FindDatabaseIn(entry) is { } library)
+            {
+                return library;
+            }
         }
 
-        // Any library database in the folder, also one the app doesn't remember any more. A subfolder that can't be
-        // read throws (and refuses, below); links to folders aren't followed (rd /s doesn't either), but a file that is a
-        // reparse point, such as a cloud-only placeholder, still counts.
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0 };
-        var databases = new FileSystemEnumerable<string>(folder, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
-        {
-            ShouldIncludePredicate = (ref FileSystemEntry entry) =>
-                !entry.IsDirectory && entry.FileName.Equals(LibraryLayout.DatabaseFileName, StringComparison.OrdinalIgnoreCase),
-            ShouldRecursePredicate = (ref FileSystemEntry entry) => (entry.Attributes & FileAttributes.ReparsePoint) == 0,
-        };
+        return null;
+    }
+
+    private static string? FindDatabaseIn(string folder)
+    {
+        // Any library database, also one the app doesn't remember any more. A subfolder that can't be read throws (and
+        // refuses, below); links to folders aren't followed (rd /s doesn't either, and a listed folder that is a link
+        // only loses the link), but a file that is a reparse point, such as a cloud-only placeholder, still counts.
         try
         {
+            var info = new DirectoryInfo(folder);
+            if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return null;
+            }
+
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0 };
+            var databases = new FileSystemEnumerable<string>(folder, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
+            {
+                ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                    !entry.IsDirectory && entry.FileName.Equals(LibraryLayout.DatabaseFileName, StringComparison.OrdinalIgnoreCase),
+                ShouldRecursePredicate = (ref FileSystemEntry entry) => (entry.Attributes & FileAttributes.ReparsePoint) == 0,
+            };
             return databases.Select(Path.GetDirectoryName).FirstOrDefault();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -352,7 +382,7 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
     [LoggerMessage(Level = LogLevel.Warning, Message = "The app data folder {Folder} is not removed: the library {Library} is inside it")]
     private partial void LogLibraryInside(string folder, string library);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The app data folder {Folder} will be removed after the app exits")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "The app's own data in {Folder} will be removed after the app exits")]
     private partial void LogScheduled(string folder);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The app didn't close, so the app data folder {Folder} will not be removed")]

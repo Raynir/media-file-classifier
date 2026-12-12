@@ -37,7 +37,7 @@ To add a dependency:
 
 Video features need `ffmpeg` and `ffprobe`. Any recent build works (6.0 or newer). The app looks in two places:
 
-1. An `ffmpeg` folder next to `MediaFileClassifier.Desktop.exe`.
+1. An `ffmpeg` folder next to `MediaFileClassifier.Desktop.exe`, with the executables in it or in its `bin` subfolder (so an unpacked FFmpeg download can be renamed to `ffmpeg` as it is).
 2. Every folder on `PATH`.
 
 Install it with any of these:

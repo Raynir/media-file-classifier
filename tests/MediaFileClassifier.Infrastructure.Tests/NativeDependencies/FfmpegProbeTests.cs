@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
+using MediaFileClassifier.Infrastructure.Media.Metadata;
 using MediaFileClassifier.Infrastructure.NativeDependencies;
 using MediaFileClassifier.Testing.Files;
 
@@ -23,6 +24,17 @@ public sealed class FfmpegProbeTests : IDisposable
     }
 
     [Fact]
+    public void GetDefaultSearchDirectories_ListsFfmpegFolderThenItsBinFolderBeforePath()
+    {
+        var directories = FfmpegProbe.GetDefaultSearchDirectories();
+        var ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
+
+        Assert.Equal(ffmpeg, directories[0]);
+        Assert.Equal(Path.Combine(ffmpeg, "bin"), directories[1]);
+        Assert.Equal(directories.Take(2), FfprobeLocator.GetDefaultSearchDirectories().Take(2));
+    }
+
+    [Fact]
     public async Task ProbeAsync_NoFfmpeg_IsUnavailableWithInstallHint()
     {
         var status = await new FfmpegProbe([temp.Path]).ProbeAsync(TestContext.Current.CancellationToken);
@@ -40,6 +52,20 @@ public sealed class FfmpegProbeTests : IDisposable
 
         Assert.False(status.IsAvailable);
         Assert.Equal(CapabilityReasons.FfprobeNotFound, status.Problem?.Code);
+    }
+
+    [Fact]
+    public async Task ProbeAsync_ExecutablesInBinSubfolder_AreFound()
+    {
+        var bin = Path.Combine(temp.Path, "bin");
+        Directory.CreateDirectory(bin);
+        File.WriteAllText(Path.Combine(bin, "ffmpeg.exe"), "not an executable");
+        File.WriteAllText(Path.Combine(bin, "ffprobe.exe"), "not an executable");
+
+        var status = await new FfmpegProbe([temp.Path, bin]).ProbeAsync(TestContext.Current.CancellationToken);
+
+        // Found, then failed to run: it isn't a real executable. "Not found" would mean the folder was skipped.
+        Assert.Equal(CapabilityReasons.DependencyFailedToRun, status.Problem?.Code);
     }
 
     [Fact]

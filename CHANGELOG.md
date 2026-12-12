@@ -4,8 +4,15 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Fixed
+
+- FFmpeg in the `ffmpeg\bin` folder (MFC-1158): the app finds `ffmpeg` and `ffprobe` in a `bin` subfolder of the `ffmpeg` folder next to it, which is where FFmpeg downloads unpack, as well as in `ffmpeg` itself and on `PATH`. The clean-machine import check also says whether each missing import is present on the machine it runs on.
+
 ### Changed
 
+- Model catalogue updates without an app release (MFC-869, E19-S03): the catalogue moved to `catalog/model-catalog.json` and gained a `revision`. After startup the app fetches the copy on the `main` branch in the background and caches it; from the next start, a newer revision can move a model file to a new URL. It can only change the URL of a file whose size and SHA-256 the shipped catalogue already has, and only to https on the publishers' hosts (Hugging Face, ModelScope), so it can't make the app install anything else. Offline, the app keeps the catalogue it has. See `docs/model-delivery.md`.
+- Resumable model downloads (MFC-871, E19-S03): an interrupted model download keeps what arrived, after a network failure, a cancel or a restart, and the next download of the same tier hashes it and asks for the rest with an HTTP range request (or starts the file again if the server can't resume). A network failure is retried 3 times within a download. A file with the wrong size or hash is still rejected, and deleted so it starts again. Unfinished downloads untouched for 7 days are deleted.
+- Model license check (MFC-873, E19-S03): `docs/model-licenses.md` records a license verdict for every catalogue model. All allow commercial use (SigLIP 2 and PP-OCRv5 Apache-2.0, Florence-2 MIT), and a test fails if a catalogue model gets an unreviewed license.
 - Self-contained build (MFC-161, E19-S01): the release publish settings (self-contained, win-x64, Release, with ReadyToRun: start-up about 25% faster, zip 93 MB to 124 MB) now live in a checked-in publish profile, `src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`, which `New-Release.ps1` uses, so a release workflow can run the same `dotnet publish -p:PublishProfile=win-x64`.
 - Native dependencies in the published build (MFC-161, E19-S01): `tools/clean-machine/` has a check that the published build carries and loads every native library (ONNX Runtime and DirectML, SkiaSharp, HarfBuzz, ANGLE, SQLite, LibVLC), starts without .NET, FFmpeg or VLC on `PATH` and logs them as available, plus a Windows Sandbox file and a manual feature checklist for a clean VM. ONNX Runtime needs the Visual C++ Redistributable 2015-2022 (x64), which the build doesn't bundle; FFmpeg stays unbundled (D068). See `docs/native-dependencies.md`.
 - Release size tracking (MFC-161, E19-S01): `New-Release.ps1` now prints each release's zip and unpacked size with a breakdown by native library, writes it to `size-report.md`, adds it and the requirements (Visual C++ Redistributable, FFmpeg) to the release notes, and warns when the zip grew more than 10% over the last row of the new `docs/release-sizes.md`.

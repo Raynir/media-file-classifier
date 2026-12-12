@@ -2,7 +2,7 @@
 
 The third-party libraries, native binaries and AI models that Media File Classifier uses, and their licenses (E01-S08, MFC-1026).
 
-- **Coverage:** every package the Windows app (`MediaFileClassifier.Desktop`) ships, checked against `dotnet list package --include-transitive` for version 1.0.0, and every model in `src/MediaFileClassifier.Infrastructure.AI/Models/model-catalog.json`. The dependency matrix is in [docs/native-dependencies.md](docs/native-dependencies.md).
+- **Coverage:** every package the Windows app (`MediaFileClassifier.Desktop`) ships, checked against `dotnet list package --include-transitive` for version 1.0.0, and every model in `catalog/model-catalog.json`. The dependency matrix is in [docs/native-dependencies.md](docs/native-dependencies.md).
 - **Media File Classifier itself** is under the Apache License 2.0 (D504): see `LICENSE`.
 - **When to add an entry:** when its package is referenced. An AI model gets its entry when it enters the model catalogue (E06-S12, D030), after its own license is checked, since licenses differ between models.
 - **Full license texts:** the release zip carries `LICENSE`, this file and a `licenses/` folder with the LGPL-2.1 text (LibVLC) and the DirectML license. The source is in `tools/publish-release/licenses` (its README says where each text came from). The other licenses are named in the tables and are the ones published with each package.
@@ -79,7 +79,7 @@ Referenced only by benchmarks or prototypes, or not referenced at all. Check eac
 
 ## AI models
 
-**The app ships no model.** It downloads a model when the user asks (Tools, Settings, AI & Models), or imports it from a folder. Models are stored under `%LOCALAPPDATA%\MediaFileClassifier\models`. The files come from the pinned URLs in `model-catalog.json` and are checked against their SHA-256. The license shown in the app comes from the same catalogue.
+**The app ships no model.** It downloads a model when the user asks (Tools, Settings, AI & Models), or imports it from a folder. Models are stored under `%LOCALAPPDATA%\MediaFileClassifier\models`. The files come from the pinned URLs in `model-catalog.json` and are checked against their SHA-256. The license shown in the app comes from the same catalogue. The license verdict for each model is in [docs/model-licenses.md](docs/model-licenses.md).
 
 | Model | Version or checkpoint | License | Source | Used for |
 |---|---|---|---|---|

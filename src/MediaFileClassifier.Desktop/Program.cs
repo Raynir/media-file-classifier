@@ -137,6 +137,9 @@ internal static partial class Program
             // run, which only times the analyzers (MFC-1042).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Monitoring.QuickSyncStarter>().Start();
 
+            // The published model catalogue is fetched in the background and applies from the next start (E19-S03-T01).
+            host.Services.GetRequiredService<MediaFileClassifier.Infrastructure.AI.Models.ModelCatalogUpdater>().Start();
+
             UiCommandLine.Apply(args, host.Services);
 
             host.Start();

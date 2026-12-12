@@ -51,6 +51,7 @@ public static class AiModule
 
         services.TryAddSingleton<IAiEndpointService, OpenAiCompatible.AiEndpointService>();
         services.TryAddSingleton<IModelCatalog, ModelCatalog>();
+        services.TryAddSingleton<ModelCatalogUpdater>();
         services.TryAddSingleton<Benchmarks.BenchmarkResultStore>();
         services.TryAddSingleton<IBenchmarkResults>(provider => provider.GetRequiredService<Benchmarks.BenchmarkResultStore>());
         services.TryAddSingleton<IThroughputHints>(provider => provider.GetRequiredService<Benchmarks.BenchmarkResultStore>());

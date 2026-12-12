@@ -27,6 +27,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Velopack;
 
 namespace MediaFileClassifier.Desktop;
 
@@ -41,6 +42,10 @@ internal static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // First, before anything else runs (D830): the installer starts the app with --veloapp-* hook arguments during
+        // install, update and uninstall, and Run() handles those and exits. A normal start returns at once.
+        VelopackApp.Build().Run();
+
         var appPaths = DataDirectoryArgument(args) is { } dataDirectory ? new AppPaths(dataDirectory) : new AppPaths();
         int? smokeExitCode = null;
         StartSmoke(args, ref appPaths, ref smokeExitCode);

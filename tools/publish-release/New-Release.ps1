@@ -7,13 +7,15 @@
       1. reads the version from <Version> in Directory.Build.props (the tag is v<version>);
       2. takes the release notes from the "## <version> — <date>" section of CHANGELOG.md;
       3. publishes the desktop app with the win-x64 publish profile (src/MediaFileClassifier.Desktop/Properties/PublishProfiles,
-         self-contained) and zips it, with a SHA-256 file. The zip also holds
-         LICENSE, THIRD_PARTY_NOTICES.md and licenses/ (the LGPL-2.1 text for LibVLC and the DirectML licence,
-         from tools/publish-release/licenses);
+         self-contained), adds LICENSE, THIRD_PARTY_NOTICES.md and licenses/ (the LGPL-2.1 text for LibVLC and the
+         DirectML licence, from tools/publish-release/licenses), and packs it with Velopack (New-Installer.ps1, MFC-863,
+         D830): the installer MediaFileClassifier-<version>-win-x64-Setup.exe, the portable zip
+         MediaFileClassifier-<version>-win-x64.zip, a SHA-256 file for both, and the update packages and feed
+         (*.nupkg, releases.win.json, assets.win.json, RELEASES) that the app's updater reads later (E19-S05);
       4. records the size (MFC-861): zip and unpacked size and a breakdown by native library, in
          artifacts/release/<version>/size-report.md and as a "Download size" section at the end of the release notes;
          it warns when the zip grew more than 10% over the last row of docs/release-sizes.md;
-      5. runs "gh release create" with the notes and both files.
+      5. runs "gh release create" with the notes and those files.
     GitHub Actions is not used: this works from any machine that has the .NET SDK and an authenticated gh.
 
     A real release needs a clean working tree, HEAD on the tag v<version>, and that tag pushed to origin.
@@ -33,7 +35,7 @@
     Builds and zips, then prints the gh command instead of running it.
 
 .PARAMETER SkipBuild
-    Reuses the zip from an earlier run in artifacts/release/<version>. Not for a real release.
+    Reuses the packages from an earlier run in artifacts/release/<version>. Not for a real release.
 
 .EXAMPLE
     pwsh tools/publish-release/New-Release.ps1 -DryRun
@@ -60,8 +62,9 @@ function Invoke-Native([string] $Command, [string[]] $Arguments) {
     }
 }
 
-function Get-SizeReport([string] $PublishDir, [string] $Zip, [string] $Version) {
+function Get-SizeReport([string] $PublishDir, [string] $Zip, [string] $Setup, [string] $Version) {
     $zipMb = (Get-Item $Zip).Length / 1MB
+    $setupMb = (Get-Item $Setup).Length / 1MB
     $lines = @('| Part | Size (MB) |', '|---|---:|')
     $total = 0
     if (-not (Test-Path $PublishDir)) {
@@ -90,7 +93,7 @@ function Get-SizeReport([string] $PublishDir, [string] $Zip, [string] $Version) 
             $lines += '| {0} | {1:N1} |' -f $name, (($match | Measure-Object Length -Sum).Sum / 1MB)
         }
     }
-    $head = @("Media File Classifier $Version, win-x64 self-contained, ReadyToRun.", '', ('Zip: **{0:N1} MB**. Unpacked: **{1:N1} MB**.' -f $zipMb, ($total / 1MB)), '')
+    $head = @("Media File Classifier $Version, win-x64 self-contained, ReadyToRun.", '', ('Installer: **{0:N1} MB**. Portable zip: **{1:N1} MB**. Unpacked: **{2:N1} MB**.' -f $setupMb, $zipMb, ($total / 1MB)), '')
     return @{ Text = ($head + $lines) -join [Environment]::NewLine; ZipMb = $zipMb; UnpackedMb = $total / 1MB }
 }
 
@@ -129,29 +132,42 @@ if (-not $notes) { throw "The '## $Section' section of CHANGELOG.md is empty." }
 
 $output = Join-Path 'artifacts' 'release' $Version
 $publishDir = Join-Path $output 'publish'
+$installerDir = Join-Path $output 'installer'
 $zipName = "MediaFileClassifier-$Version-win-x64.zip"
 $zip = Join-Path $output $zipName
-$hashFile = "$zip.sha256"
+$setupName = "MediaFileClassifier-$Version-win-x64-Setup.exe"
+$setup = Join-Path $output $setupName
+$hashFile = Join-Path $output "MediaFileClassifier-$Version-win-x64.sha256"
 $notesFile = Join-Path $output 'notes.md'
 $licenseSource = Join-Path 'tools' 'publish-release' 'licenses'
 
-# 3. Build and zip.
+# 3. Build and pack.
 New-Item -ItemType Directory -Force $output | Out-Null
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
 if (-not $SkipBuild) {
-    Remove-Item $publishDir, $zip, $hashFile -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $publishDir, $installerDir, $zip, $setup, $hashFile -Recurse -Force -ErrorAction SilentlyContinue
     Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-p:PublishProfile=win-x64', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
     foreach ($required in @('LICENSE', 'THIRD_PARTY_NOTICES.md', $licenseSource)) {
         if (-not (Test-Path $required)) { throw "$required is missing: the release zip must carry the licence texts." }
     }
     Copy-Item LICENSE, THIRD_PARTY_NOTICES.md -Destination $publishDir
     Copy-Item $licenseSource -Destination (Join-Path $publishDir 'licenses') -Recurse -Exclude 'README.md'
-    Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $zip -CompressionLevel Optimal
+    # The delta is made against the latest release on GitHub, which "vpk download github" fetches first.
+    & (Join-Path $PSScriptRoot 'New-Installer.ps1') -PublishDir $publishDir -Version $Version -OutputDir $installerDir -ReleaseNotes $notesFile -DownloadPrevious
+    Copy-Item (Join-Path $installerDir 'MediaFileClassifier.App-win-Portable.zip') $zip
+    Copy-Item (Join-Path $installerDir 'MediaFileClassifier.App-win-Setup.exe') $setup
 }
-if (-not (Test-Path $zip)) { throw "$zip doesn't exist. Run without -SkipBuild." }
-$size = Get-SizeReport $publishDir $zip $Version
+foreach ($file in $zip, $setup) {
+    if (-not (Test-Path $file)) { throw "$file doesn't exist. Run without -SkipBuild." }
+}
+# This version's update packages and the feed, as "vpk upload github" would upload them. Not the previous release's
+# full package, which only served as the delta's base.
+$feed = @(Get-ChildItem $installerDir -File | Where-Object {
+        $_.Name -in 'releases.win.json', 'assets.win.json', 'RELEASES' -or $_.Name -like "*-$Version-full.nupkg" -or $_.Name -like "*-$Version-delta.nupkg"
+    } | ForEach-Object FullName)
+$size = Get-SizeReport $publishDir $zip $setup $Version
 Set-Content -Path (Join-Path $output 'size-report.md') -Value $size.Text -Encoding utf8
-Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Model analysis needs the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe), and video analysis needs FFmpeg installed separately (docs/native-dependencies.md).' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
+Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Run the Setup.exe: it installs for your Windows account only, without administrator rights, and starts the app. If the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) that model analysis needs is missing, Setup installs it first, which asks for administrator approval once. The portable zip runs from any folder and needs that runtime installed by hand. The build is not signed yet, so Windows SmartScreen may warn: choose More info, then Run anyway. Video analysis needs FFmpeg installed separately (docs/native-dependencies.md).' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
 $notes = Get-Content $notesFile -Raw
 Write-Host $size.Text
 $current = [version]($Version -replace '-.*$', '')
@@ -167,12 +183,15 @@ if ($history) {
     }
 }
 Write-Host ('Add to docs/release-sizes.md: | {0} | {1:N1} | {2:N1} | <what changed> |' -f $Version, $size.ZipMb, $size.UnpackedMb)
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -Path $hashFile -Value "$hash  $zipName" -Encoding ascii
-'{0}: {1:N1} MB, sha256 {2}' -f $zipName, ((Get-Item $zip).Length / 1MB), $hash | Write-Host
+$hashLines = foreach ($file in $setup, $zip) {
+    $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    '{0}: {1:N1} MB, sha256 {2}' -f (Split-Path $file -Leaf), ((Get-Item $file).Length / 1MB), $hash | Write-Host
+    "$hash  $(Split-Path $file -Leaf)"
+}
+Set-Content -Path $hashFile -Value $hashLines -Encoding ascii
 
 # 4. The release.
-$ghArguments = @('release', 'create', $tag, $zip, $hashFile, '--title', "Media File Classifier $Version", '--notes-file', $notesFile)
+$ghArguments = @('release', 'create', $tag, $setup, $zip, $hashFile) + $feed + @('--title', "Media File Classifier $Version", '--notes-file', $notesFile)
 if ($Version -match '-') { $ghArguments += '--prerelease' }
 if ($Draft) { $ghArguments += @('--draft', '--target', $commit) } else { $ghArguments += '--verify-tag' }
 
@@ -180,9 +199,9 @@ if ($DryRun) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
     try {
-        Write-Host "`nZip contents (top-level files other than libraries, and licenses/):"
+        Write-Host "`nPortable zip contents (top-level files other than libraries, and licenses/):"
         $archive.Entries |
-            Where-Object { ($_.FullName -notmatch '/' -and $_.FullName -notmatch '\.(dll|pdb|json)$') -or $_.FullName -like 'licenses/*' } |
+            Where-Object { ($_.FullName -notmatch '/.+/' -and $_.FullName -notmatch '\.(dll|pdb|json)$') -or $_.FullName -like 'current/licenses/*' } |
             ForEach-Object { Write-Host ('  {0,12:N0}  {1}' -f $_.Length, $_.FullName) }
         Write-Host ('  ({0} entries in all)' -f $archive.Entries.Count)
     } finally { $archive.Dispose() }

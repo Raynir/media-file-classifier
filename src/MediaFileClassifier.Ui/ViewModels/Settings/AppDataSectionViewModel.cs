@@ -99,6 +99,18 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     /// </summary>
     internal Task Measuring { get; private set; }
 
+    /// <summary>
+    /// Measures the folder again and clears an earlier refusal, when the section is shown again.
+    /// </summary>
+    public void Refresh()
+    {
+        Status = string.Empty;
+        if (Measuring.IsCompleted)
+        {
+            Measuring = MeasureAsync();
+        }
+    }
+
     [RelayCommand]
     private Task OpenFolderAsync() => folderLauncher.OpenFolderAsync(Folder);
 
@@ -127,9 +139,11 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
             return;
         }
 
-        if (!Refused(await Task.Run(() => remover.ScheduleRemovalOnExit(libraries)).ConfigureAwait(true)))
+        // When the exit is cancelled after all (staged changes kept, a window that won't close), nothing is removed later.
+        if (!Refused(await Task.Run(() => remover.ScheduleRemovalOnExit(libraries)).ConfigureAwait(true))
+            && !await exit.ExitAsync().ConfigureAwait(true))
         {
-            exit.Exit();
+            remover.CancelScheduledRemoval();
         }
     }
 

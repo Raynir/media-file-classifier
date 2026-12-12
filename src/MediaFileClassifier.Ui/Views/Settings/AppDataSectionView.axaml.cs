@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using MediaFileClassifier.Ui.ViewModels.Settings;
 
 namespace MediaFileClassifier.Ui.Views.Settings;
 
@@ -13,5 +15,14 @@ public partial class AppDataSectionView : UserControl
     public AppDataSectionView()
     {
         InitializeComponent();
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        // Shown again (Settings reopened, or General selected again): the size may have changed since.
+        (DataContext as AppDataSectionViewModel)?.Refresh();
     }
 }

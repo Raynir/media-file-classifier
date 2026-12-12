@@ -83,15 +83,18 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         var arguments = WindowsAppDataRemover.BuildHelperArguments(4321, "MediaFileClassifier.Desktop.exe");
 
         const string Tools = "\"%SystemRoot%\\System32\\";
-        const string Running = Tools + "tasklist.exe\" /fi \"PID eq 4321\" /nh | " + Tools + "find.exe\" \" 4321 \" >nul";
-        const string AppRunning = Tools + "tasklist.exe\" /fi \"IMAGENAME eq MediaFileClassifier.Desktop.exe\" /fo csv /nh | "
-            + Tools + "find.exe\" /i \"MediaFileClassifier.Desktop.exe\" >nul";
+        const string Scan = "set \"MFC_TASKLIST_OK=\" & set \"MFC_PID_SEEN=\" & set \"MFC_APP_SEEN=\""
+            + " & (for /f \"tokens=1,2 delims=,\" %a in ('" + Tools + "tasklist.exe\" /fo csv /nh') do @("
+            + "(if /i %a==\"tasklist.exe\" set \"MFC_TASKLIST_OK=1\") & (if %b==\"4321\" set \"MFC_PID_SEEN=1\")"
+            + " & (if /i %a==\"MediaFileClassifier.Desktop.exe\" set \"MFC_APP_SEEN=1\")))";
+        const string Idle = "if defined MFC_TASKLIST_OK if not defined MFC_APP_SEEN";
         const string Delay = Tools + "ping.exe\" -n 2 127.0.0.1 >nul";
         Assert.Equal(
             "/d /q /v:off /e:on /s /c \"set \"MFC_APP_EXITED=\""
-            + " & (for /l %i in (1,1,60) do @if not defined MFC_APP_EXITED ((" + Running + " && " + Delay + ") || set \"MFC_APP_EXITED=1\"))"
-            + " & if defined MFC_APP_EXITED if defined MFC_REMOVE_APP_DATA (" + AppRunning + " || (rd /s /q \"%MFC_REMOVE_APP_DATA%\""
-            + " & if exist \"%MFC_REMOVE_APP_DATA%\" (" + Delay + " & " + Delay + " & (" + AppRunning + " || rd /s /q \"%MFC_REMOVE_APP_DATA%\"))))\"",
+            + " & (for /l %i in (1,1,60) do @if not defined MFC_APP_EXITED (" + Scan
+            + " & (if defined MFC_TASKLIST_OK if not defined MFC_PID_SEEN set \"MFC_APP_EXITED=1\") & if not defined MFC_APP_EXITED " + Delay + "))"
+            + " & if defined MFC_APP_EXITED if defined MFC_REMOVE_APP_DATA (" + Scan + " & " + Idle + " (rd /s /q \"%MFC_REMOVE_APP_DATA%\""
+            + " & if exist \"%MFC_REMOVE_APP_DATA%\" (" + Delay + " & " + Delay + " & " + Scan + " & " + Idle + " rd /s /q \"%MFC_REMOVE_APP_DATA%\")))\"",
             arguments);
     }
 
@@ -132,6 +135,19 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         Assert.Equal(data, helper.Environment[WindowsAppDataRemover.FolderVariable]);
         Assert.DoesNotContain(data, helper.Arguments, StringComparison.OrdinalIgnoreCase);
         Assert.True(Directory.Exists(data));
+    }
+
+    [Fact]
+    public void StartScheduledRemoval_AfterTheRemovalWasCancelled_StartsNothing()
+    {
+        var remover = Create(DataFolder("data"));
+        remover.ScheduleRemovalOnExit([]);
+
+        remover.CancelScheduledRemoval();
+        remover.StartScheduledRemoval();
+
+        Assert.False(remover.IsScheduled);
+        Assert.Empty(started);
     }
 
     [Fact]
@@ -272,6 +288,25 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
     }
 
     [Fact]
+    public async Task Helper_WhenTasklistCannotRun_DeletesNothing()
+    {
+        // The process has exited, but tasklist can't be found, so nothing shows that it has: fail safe.
+        var data = DataFolder("data");
+        int exitedId;
+        using (var exited = StartBlocker())
+        {
+            exitedId = exited.Id;
+            exited.Kill();
+            await exited.WaitForExitAsync(Token);
+        }
+
+        using var helper = StartHelper(exitedId, data, maxWaitSeconds: 2, imageName: "mfc-not-running.exe", systemRoot: temp.Combine("no-windows"));
+        await helper.WaitForExitAsync(Token);
+
+        Assert.True(File.Exists(Path.Combine(data, "settings.json")));
+    }
+
+    [Fact]
     public void Check_WithALibraryDatabaseInsideALinkedFolder_IsAllowed_AsRdDoesNotFollowLinks()
     {
         // The library behind a junction is outside the folder: rd /s removes the junction, not what it points to.
@@ -302,7 +337,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
 
     // Starts the real helper as StartScheduledRemoval does, for another process than this one, and in another working
     // folder, so the helper's tools are found by their full paths, not next to it.
-    private static Process StartHelper(int processId, string folder, int maxWaitSeconds, string imageName)
+    private static Process StartHelper(int processId, string folder, int maxWaitSeconds, string imageName, string? systemRoot = null)
     {
         var startInfo = new ProcessStartInfo(
             Path.Combine(Environment.SystemDirectory, "cmd.exe"), WindowsAppDataRemover.BuildHelperArguments(processId, imageName, maxWaitSeconds))
@@ -312,6 +347,11 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
             WorkingDirectory = Path.GetTempPath(),
         };
         startInfo.Environment[WindowsAppDataRemover.FolderVariable] = folder;
+        if (systemRoot is not null)
+        {
+            startInfo.Environment["SystemRoot"] = systemRoot;
+        }
+
         return Process.Start(startInfo)!;
     }
 

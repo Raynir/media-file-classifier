@@ -16,7 +16,8 @@ public interface IAppExit
     /// <summary>
     /// Closes the app through its normal exit path: the jobs are stopped cleanly, without the quit confirmation.
     /// </summary>
-    void Exit();
+    /// <returns><see langword="false"/> if the exit was cancelled after all and the app keeps running.</returns>
+    Task<bool> ExitAsync();
 }
 
 /// <summary>
@@ -30,9 +31,5 @@ public sealed class AppExit(QuitGuard quitGuard, UnsavedChangesGuard? unsaved = 
     public Task<bool> ConfirmLeaveAsync() => unsaved?.ConfirmLeaveAsync() ?? Task.FromResult(true);
 
     /// <inheritdoc />
-    public void Exit()
-    {
-        quitGuard.QuitWithoutAsking();
-        ShellCommands.ExitApp();
-    }
+    public Task<bool> ExitAsync() => quitGuard.QuitWithoutAskingAsync(ShellCommands.TryExitApp);
 }

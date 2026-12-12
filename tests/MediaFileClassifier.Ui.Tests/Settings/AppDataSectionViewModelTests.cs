@@ -104,6 +104,36 @@ public sealed class AppDataSectionViewModelTests
         Assert.Contains(RecentLibrary, libraries);
         Assert.Contains(session.Current!.Layout.RootDirectory, libraries);
         Assert.True(exit.Exited);
+        Assert.False(remover.Cancelled);
+    }
+
+    [Fact]
+    public async Task Confirm_WhenTheExitIsCancelledAfterAll_UnschedulesTheRemoval()
+    {
+        exit.Closes = false;
+        var section = Create();
+
+        await section.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Single(remover.Scheduled);
+        Assert.True(exit.Exited);
+        Assert.True(remover.Cancelled);
+    }
+
+    [Fact]
+    public async Task Refresh_MeasuresAgain_AndClearsAnEarlierRefusal()
+    {
+        remover.Result = new AppDataRemovalCheck(AppDataRemovalStatus.UnsafeFolder);
+        var section = Create();
+        await section.Measuring;
+        await section.RemoveCommand.ExecuteAsync(null);
+        usage.Size = 2 * DataSize;
+
+        section.Refresh();
+        await section.Measuring;
+
+        Assert.Equal(Format.FileSize(2 * DataSize), section.Size);
+        Assert.Equal(string.Empty, section.Status);
     }
 
     [Fact]
@@ -160,7 +190,9 @@ public sealed class AppDataSectionViewModelTests
     {
         public Task<long>? Gate { get; set; }
 
-        public Task<long> MeasureAsync(CancellationToken cancellationToken = default) => Gate ?? Task.FromResult(size);
+        public long Size { get; set; } = size;
+
+        public Task<long> MeasureAsync(CancellationToken cancellationToken = default) => Gate ?? Task.FromResult(Size);
     }
 
     private sealed class RecentLibrariesSender : FakeSender
@@ -193,7 +225,13 @@ public sealed class AppDataSectionViewModelTests
 
         public Task<bool> ConfirmLeaveAsync() => Task.FromResult(Leave);
 
-        public void Exit() => Exited = true;
+        public bool Closes { get; set; } = true;
+
+        public Task<bool> ExitAsync()
+        {
+            Exited = true;
+            return Task.FromResult(Closes);
+        }
     }
 
     private sealed class RecordingRemover : IAppDataRemover
@@ -201,6 +239,10 @@ public sealed class AppDataSectionViewModelTests
         public AppDataRemovalCheck Result { get; set; } = AppDataRemovalCheck.Allowed;
 
         public List<IReadOnlyCollection<string>> Scheduled { get; } = [];
+
+        public bool Cancelled { get; private set; }
+
+        public void CancelScheduledRemoval() => Cancelled = true;
 
         public AppDataRemovalCheck Check(IReadOnlyCollection<string> libraryFolders) => Result;
 

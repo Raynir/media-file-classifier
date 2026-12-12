@@ -56,6 +56,37 @@ public sealed class QuitGuardTests
     }
 
     [Fact]
+    public async Task QuitWithoutAskingAsync_WhenTheShutdownIsCancelled_AsksAgainNextTime()
+    {
+        jobs.Pending = 12;
+        var guard = Guard();
+
+        var quitting = await guard.QuitWithoutAskingAsync(() => false);
+        var asked = false;
+        await guard.ConfirmAndStopAsync(_ =>
+        {
+            asked = true;
+            return Task.FromResult(false);
+        });
+
+        Assert.False(quitting);
+        Assert.True(asked);
+    }
+
+    [Fact]
+    public async Task QuitWithoutAskingAsync_WhenTheAppCloses_ReportsIt_AndDoesNotAsk()
+    {
+        jobs.Pending = 12;
+        var guard = Guard();
+
+        var quitting = await guard.QuitWithoutAskingAsync(() => true);
+        var quit = await guard.ConfirmAndStopAsync(_ => throw new InvalidOperationException("Shouldn't ask."));
+
+        Assert.True(quitting);
+        Assert.True(quit);
+    }
+
+    [Fact]
     public async Task ConfirmAndStopAsync_Cancelled_KeepsRunning()
     {
         jobs.Pending = 1;

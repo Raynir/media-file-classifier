@@ -23,6 +23,11 @@ public interface IAppDataRemover
     /// <param name="libraryFolders">The library folders the app knows, such as the recent and the open library.</param>
     /// <returns>The check; removal is scheduled only when it is <see cref="AppDataRemovalStatus.Allowed"/>.</returns>
     AppDataRemovalCheck ScheduleRemovalOnExit(IReadOnlyCollection<string> libraryFolders);
+
+    /// <summary>
+    /// Drops a scheduled removal, when the app didn't close after all.
+    /// </summary>
+    void CancelScheduledRemoval();
 }
 
 /// <summary>

@@ -17,11 +17,11 @@ namespace MediaFileClassifier.Desktop.Platform;
 /// hold the model files. So <see cref="ScheduleRemovalOnExit"/> only remembers the request, and
 /// <see cref="StartScheduledRemoval"/>, called by <c>Program.Main</c> after the window closed and the host stopped,
 /// starts a hidden <c>cmd.exe</c> that outlives this process. It polls <c>tasklist</c> once a second (a <c>ping</c> to
-/// localhost is the delay: <c>timeout</c> refuses to run without console input) until this process id is gone, for
+/// localhost is the delay: <c>timeout</c> refuses to run without console input) until it shows this process id gone, for
 /// at most a minute, then runs <c>rd /s /q</c> on the folder, and once more after two seconds if something (such as
 /// a virus scanner) still held a file. If the process is still running after a minute, or any process of the app's
 /// executable runs when the folder would be deleted (the user started the app again, or a second instance shares the
-/// folder), nothing is deleted. <c>cmd</c> runs with delayed expansion off, so a <c>!</c> in the path stays as it is. A plain
+/// folder), or <c>tasklist</c> can't run, nothing is deleted. <c>cmd</c> runs with delayed expansion off, so a <c>!</c> in the path stays as it is. A plain
 /// <c>cmd</c> line was chosen over a script file (which would need a code page for non-ASCII paths) or PowerShell
 /// (slow to start, and may be restricted by policy).
 /// </para>
@@ -131,6 +131,16 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
         return check;
     }
 
+    /// <inheritdoc />
+    public void CancelScheduledRemoval()
+    {
+        if (scheduled)
+        {
+            scheduled = false;
+            LogCancelled(dataDirectory);
+        }
+    }
+
     /// <summary>
     /// Starts the helper that deletes the data folder once this process has exited, if removal was scheduled and the
     /// folder still passes the checks. Call it last, after the window closed and the host stopped.
@@ -199,18 +209,26 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
         var pid = processId.ToString(CultureInfo.InvariantCulture);
         var seconds = maxWaitSeconds.ToString(CultureInfo.InvariantCulture);
 
-        // "Still running": the process id is in tasklist's table. One second's wait per round while it is; once it isn't,
-        // the exited flag is set and the remaining rounds do nothing (cmd can't leave a for loop, but "if defined" reads
-        // the variable as it is now). Only a set flag deletes: after the last round without it, the helper just ends.
-        var running = $"{Tools}tasklist.exe\" /fi \"PID eq {pid}\" /nh | {Tools}find.exe\" \" {pid} \" >nul";
+        // One tasklist run lists every process as CSV ("name","pid",...): the flags say whether tasklist ran (its own
+        // line is there), whether the process id is still there and whether a process of the app's executable runs.
+        // Nothing counts as gone unless tasklist ran, so a tasklist that can't run or fails never deletes anything.
+        const string Ok = "MFC_TASKLIST_OK";
+        const string PidSeen = "MFC_PID_SEEN";
+        const string AppSeen = "MFC_APP_SEEN";
+        var scan = $"set \"{Ok}=\" & set \"{PidSeen}=\" & set \"{AppSeen}=\""
+            + $" & (for /f \"tokens=1,2 delims=,\" %a in ('{Tools}tasklist.exe\" /fo csv /nh') do @("
+            + $"(if /i %a==\"tasklist.exe\" set \"{Ok}=1\") & (if %b==\"{pid}\" set \"{PidSeen}=1\") & (if /i %a==\"{imageName}\" set \"{AppSeen}=1\")))";
 
-        // "The app runs" (again, or another instance): a process of the executable is in tasklist's list. The CSV form
-        // keeps the full name; the table cuts it at 25 characters. Checked before each attempt to delete.
-        var appRunning = $"{Tools}tasklist.exe\" /fi \"IMAGENAME eq {imageName}\" /fo csv /nh | {Tools}find.exe\" /i \"{imageName}\" >nul";
+        // One round a second while the process runs; once tasklist shows it gone, the exited flag is set and the
+        // remaining rounds do nothing (cmd can't leave a for loop, but "if defined" reads the variable as it is now).
+        // Only a set flag deletes, and only while tasklist shows no process of the app's executable (started again, or
+        // a second instance): checked before each attempt. After the last round without the flag, the helper just ends.
+        var idle = $"if defined {Ok} if not defined {AppSeen}";
         return $"/d /q /v:off /e:on /s /c \"set \"{ExitedVariable}=\""
-            + $" & (for /l %i in (1,1,{seconds}) do @if not defined {ExitedVariable} (({running} && {Delay}) || set \"{ExitedVariable}=1\"))"
-            + $" & if defined {ExitedVariable} if defined {FolderVariable} ({appRunning} || (rd /s /q {Folder}"
-            + $" & if exist {Folder} ({Delay} & {Delay} & ({appRunning} || rd /s /q {Folder}))))\"";
+            + $" & (for /l %i in (1,1,{seconds}) do @if not defined {ExitedVariable} ({scan}"
+            + $" & (if defined {Ok} if not defined {PidSeen} set \"{ExitedVariable}=1\") & if not defined {ExitedVariable} {Delay}))"
+            + $" & if defined {ExitedVariable} if defined {FolderVariable} ({scan} & {idle} (rd /s /q {Folder}"
+            + $" & if exist {Folder} ({Delay} & {Delay} & {scan} & {idle} rd /s /q {Folder})))\"";
     }
 
     /// <summary>
@@ -336,6 +354,9 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The app data folder {Folder} will be removed after the app exits")]
     private partial void LogScheduled(string folder);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The app didn't close, so the app data folder {Folder} will not be removed")]
+    private partial void LogCancelled(string folder);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Started the helper that removes {Folder} once process {ProcessId} has exited")]
     private partial void LogHelperStarted(string folder, int processId);

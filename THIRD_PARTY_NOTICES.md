@@ -79,7 +79,7 @@ Referenced only by benchmarks or prototypes, or not referenced at all. Check eac
 
 ## AI models
 
-**The app ships no model.** It downloads a model when the user asks (Tools, Settings, AI & Models), or imports it from a folder. Models are stored under `%LOCALAPPDATA%\MediaFileClassifier\models`. The files come from the pinned URLs in `model-catalog.json` and are checked against their SHA-256. The license shown in the app comes from the same catalogue.
+**The app ships no model.** It downloads a model when the user asks (Tools, Settings, AI & Models), or imports it from a folder. Models are stored under `%LOCALAPPDATA%\MediaFileClassifier\models`. The files come from the pinned URLs in `model-catalog.json` and are checked against their SHA-256. The license shown in the app comes from the same catalogue. The license verdict for each model is in [docs/model-licenses.md](docs/model-licenses.md).
 
 | Model | Version or checkpoint | License | Source | Used for |
 |---|---|---|---|---|

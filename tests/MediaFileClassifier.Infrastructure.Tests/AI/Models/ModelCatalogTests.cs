@@ -61,6 +61,15 @@ public sealed class ModelCatalogTests
     }
 
     [Fact]
+    public void Embedded_EveryModel_HasAReviewedCommercialLicense()
+    {
+        // The licenses with a verdict in docs/model-licenses.md that allows commercial use (E19-S03-T03, D030).
+        string[] reviewed = ["Apache-2.0", "MIT"];
+
+        Assert.All(new ModelCatalog().Entries, entry => Assert.Contains(entry.License, reviewed));
+    }
+
+    [Fact]
     public void Embedded_Loads_WithTheOcrModel()
     {
         var ocr = new ModelCatalog().GetDefault(ModelPurpose.Ocr);

@@ -1090,12 +1090,15 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     }
 
     /// <summary>
-    /// Finds a shown control by its <c>x:Name</c> or its type name.
+    /// Finds a shown control by its <c>x:Name</c> or its type name in the newest owned window.
     /// </summary>
     private Control? FindVisibleInDialog(string name) => Dialog()?.GetVisualDescendants()
         .OfType<Control>()
         .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name) && control.IsEffectivelyVisible);
 
+    /// <summary>
+    /// Finds a shown control by its <c>x:Name</c> or its type name.
+    /// </summary>
     private Control? FindVisible(string name) => window.GetVisualDescendants()
         .OfType<Control>()
         .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name)

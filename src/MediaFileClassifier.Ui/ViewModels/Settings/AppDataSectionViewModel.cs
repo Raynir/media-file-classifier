@@ -112,7 +112,8 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
 
         Status = string.Empty;
         var libraries = await KnownLibrariesAsync().ConfigureAwait(true);
-        if (Refused(remover.Check(libraries)))
+        // The checks walk the whole folder, so they run off the UI thread.
+        if (Refused(await Task.Run(() => remover.Check(libraries)).ConfigureAwait(true)))
         {
             return;
         }
@@ -126,7 +127,7 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
             return;
         }
 
-        if (!Refused(remover.ScheduleRemovalOnExit(libraries)))
+        if (!Refused(await Task.Run(() => remover.ScheduleRemovalOnExit(libraries)).ConfigureAwait(true)))
         {
             exit.Exit();
         }

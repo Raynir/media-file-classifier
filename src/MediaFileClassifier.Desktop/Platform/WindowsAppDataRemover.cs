@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Enumeration;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Paths;
@@ -18,7 +19,9 @@ namespace MediaFileClassifier.Desktop.Platform;
 /// starts a hidden <c>cmd.exe</c> that outlives this process. It polls <c>tasklist</c> once a second (a <c>ping</c> to
 /// localhost is the delay: <c>timeout</c> refuses to run without console input) until this process id is gone, for
 /// at most a minute, then runs <c>rd /s /q</c> on the folder, and once more after two seconds if something (such as
-/// a virus scanner) still held a file. If the process is still running after a minute, nothing is deleted. A plain
+/// a virus scanner) still held a file. If the process is still running after a minute, or any process of the app's
+/// executable runs when the folder would be deleted (the user started the app again, or a second instance shares the
+/// folder), nothing is deleted. <c>cmd</c> runs with delayed expansion off, so a <c>!</c> in the path stays as it is. A plain
 /// <c>cmd</c> line was chosen over a script file (which would need a code page for non-ASCII paths) or PowerShell
 /// (slow to start, and may be restricted by policy).
 /// </para>
@@ -54,6 +57,11 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
     /// How many seconds the helper waits for this process to exit before it gives up without deleting anything.
     /// </summary>
     internal const int MaxWaitSeconds = 60;
+
+    /// <summary>
+    /// The app's executable file name, checked by the helper when this process's own name can't be used.
+    /// </summary>
+    internal const string DefaultImageName = "MediaFileClassifier.Desktop.exe";
 
     private readonly string dataDirectory;
     private readonly bool isOverride;
@@ -141,7 +149,7 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
         }
 
         var processId = Environment.ProcessId;
-        var startInfo = new ProcessStartInfo(Path.Combine(folders.System, "cmd.exe"), BuildHelperArguments(processId))
+        var startInfo = new ProcessStartInfo(Path.Combine(folders.System, "cmd.exe"), BuildHelperArguments(processId, CurrentImageName))
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -160,16 +168,29 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
     }
 
     /// <summary>
+    /// Gets the file name of this process's executable, which the helper checks before deleting; the app's name when
+    /// it can't be read or holds a character that <c>cmd</c> would treat specially.
+    /// </summary>
+    internal static string CurrentImageName =>
+        Path.GetFileName(Environment.ProcessPath) is { } name && ImageNamePattern().IsMatch(name) ? name : DefaultImageName;
+
+    /// <summary>
     /// Builds the helper's <c>cmd.exe</c> arguments: wait for the process to exit, then delete the folder named by
-    /// <see cref="FolderVariable"/>.
+    /// <see cref="FolderVariable"/>, unless a process of the executable <paramref name="imageName"/> runs then.
     /// </summary>
     /// <param name="processId">This process's id.</param>
+    /// <param name="imageName">This process's executable file name, such as <c>MediaFileClassifier.Desktop.exe</c>.</param>
     /// <param name="maxWaitSeconds">How long to wait for the process to exit before giving up without deleting.</param>
     /// <returns>The arguments.</returns>
-    internal static string BuildHelperArguments(int processId, int maxWaitSeconds = MaxWaitSeconds)
+    internal static string BuildHelperArguments(int processId, string imageName, int maxWaitSeconds = MaxWaitSeconds)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(processId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxWaitSeconds);
+        ArgumentException.ThrowIfNullOrWhiteSpace(imageName);
+        if (!ImageNamePattern().IsMatch(imageName))
+        {
+            throw new ArgumentException("The executable name may hold only letters, digits, '.', '_' and '-'.", nameof(imageName));
+        }
 
         // The tools are named by full path, so another find.exe or ping.exe on the PATH (Git's, say) is never run.
         const string Tools = "\"%SystemRoot%\\System32\\";
@@ -182,9 +203,14 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
         // the exited flag is set and the remaining rounds do nothing (cmd can't leave a for loop, but "if defined" reads
         // the variable as it is now). Only a set flag deletes: after the last round without it, the helper just ends.
         var running = $"{Tools}tasklist.exe\" /fi \"PID eq {pid}\" /nh | {Tools}find.exe\" \" {pid} \" >nul";
-        return $"/d /q /s /c \"set \"{ExitedVariable}=\""
+
+        // "The app runs" (again, or another instance): a process of the executable is in tasklist's list. The CSV form
+        // keeps the full name; the table cuts it at 25 characters. Checked before each attempt to delete.
+        var appRunning = $"{Tools}tasklist.exe\" /fi \"IMAGENAME eq {imageName}\" /fo csv /nh | {Tools}find.exe\" /i \"{imageName}\" >nul";
+        return $"/d /q /v:off /e:on /s /c \"set \"{ExitedVariable}=\""
             + $" & (for /l %i in (1,1,{seconds}) do @if not defined {ExitedVariable} (({running} && {Delay}) || set \"{ExitedVariable}=1\"))"
-            + $" & if defined {ExitedVariable} if defined {FolderVariable} (rd /s /q {Folder} & if exist {Folder} ({Delay} & {Delay} & rd /s /q {Folder}))\"";
+            + $" & if defined {ExitedVariable} if defined {FolderVariable} ({appRunning} || (rd /s /q {Folder}"
+            + $" & if exist {Folder} ({Delay} & {Delay} & ({appRunning} || rd /s /q {Folder}))))\"";
     }
 
     /// <summary>
@@ -228,6 +254,9 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
 
         return folder;
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9._-]+$")]
+    private static partial System.Text.RegularExpressions.Regex ImageNamePattern();
 
     private static bool IsSameOrInside(string path, string folder) =>
         string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
@@ -273,11 +302,19 @@ internal sealed partial class WindowsAppDataRemover : IAppDataRemover
             return null;
         }
 
-        // Any library database in the folder, also one the app doesn't remember any more.
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        // Any library database in the folder, also one the app doesn't remember any more. A subfolder that can't be
+        // read throws (and refuses, below); links to folders aren't followed (rd /s doesn't either), but a file that is a
+        // reparse point, such as a cloud-only placeholder, still counts.
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0 };
+        var databases = new FileSystemEnumerable<string>(folder, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                !entry.IsDirectory && entry.FileName.Equals(LibraryLayout.DatabaseFileName, StringComparison.OrdinalIgnoreCase),
+            ShouldRecursePredicate = (ref FileSystemEntry entry) => (entry.Attributes & FileAttributes.ReparsePoint) == 0,
+        };
         try
         {
-            return Directory.EnumerateFiles(folder, LibraryLayout.DatabaseFileName, options).Select(Path.GetDirectoryName).FirstOrDefault();
+            return databases.Select(Path.GetDirectoryName).FirstOrDefault();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

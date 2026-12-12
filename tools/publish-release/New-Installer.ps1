@@ -71,8 +71,10 @@ if (-not (Get-Command vpk -ErrorAction SilentlyContinue)) {
 $root = Resolve-Path (Join-Path $PSScriptRoot '..' '..')
 $sdkVersion = ([xml](Get-Content (Join-Path $root 'Directory.Packages.props') -Raw)).Project.ItemGroup.PackageVersion |
     Where-Object { $_.Include -eq 'Velopack' } | ForEach-Object { $_.Version } | Select-Object -First 1
-$vpkVersion = [regex]::Match((vpk -H 2>&1 | Out-String), 'Velopack CLI (\S+?),').Groups[1].Value
-if ($sdkVersion -and $vpkVersion -and $vpkVersion -ne $sdkVersion) {
+$vpkVersion = [regex]::Match((vpk -H 2>&1 | Out-String), 'Velopack CLI ([^\s,+]+)').Groups[1].Value
+if (-not $sdkVersion) { throw 'Directory.Packages.props has no Velopack PackageVersion.' }
+if (-not $vpkVersion) { throw "Couldn't read the vpk version from 'vpk -H'; it must be $sdkVersion." }
+if ($vpkVersion -ne $sdkVersion) {
     throw "vpk is $vpkVersion but the app references Velopack $sdkVersion. Run: dotnet tool update -g vpk --version $sdkVersion"
 }
 

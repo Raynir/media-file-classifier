@@ -152,8 +152,10 @@ if (-not $SkipBuild) {
     }
     Copy-Item LICENSE, THIRD_PARTY_NOTICES.md -Destination $publishDir
     Copy-Item $licenseSource -Destination (Join-Path $publishDir 'licenses') -Recurse -Exclude 'README.md'
-    # The delta is made against the latest release on GitHub, which "vpk download github" fetches first.
-    & (Join-Path $PSScriptRoot 'New-Installer.ps1') -PublishDir $publishDir -Version $Version -OutputDir $installerDir -ReleaseNotes $notesFile -DownloadPrevious
+    # The delta is made against the latest release on GitHub, which "vpk download github" fetches first. A trial
+    # version such as 0.0.0-trial isn't newer than that release, which vpk pack refuses, so it gets no delta.
+    $downloadPrevious = -not $Version.Contains('-')
+    & (Join-Path $PSScriptRoot 'New-Installer.ps1') -PublishDir $publishDir -Version $Version -OutputDir $installerDir -ReleaseNotes $notesFile -DownloadPrevious:$downloadPrevious
     Copy-Item (Join-Path $installerDir 'MediaFileClassifier.App-win-Portable.zip') $zip
     Copy-Item (Join-Path $installerDir 'MediaFileClassifier.App-win-Setup.exe') $setup
 }

@@ -78,18 +78,20 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
     }
 
     [Fact]
-    public void BuildHelperArguments_WaitsForTheProcess_ThenDeletesTheFolderFromTheVariable()
+    public void BuildHelperArguments_WaitsForTheProcess_ThenDeletesTheFolderFromTheVariable_UnlessTheAppRuns()
     {
-        var arguments = WindowsAppDataRemover.BuildHelperArguments(4321);
+        var arguments = WindowsAppDataRemover.BuildHelperArguments(4321, "MediaFileClassifier.Desktop.exe");
 
         const string Tools = "\"%SystemRoot%\\System32\\";
         const string Running = Tools + "tasklist.exe\" /fi \"PID eq 4321\" /nh | " + Tools + "find.exe\" \" 4321 \" >nul";
+        const string AppRunning = Tools + "tasklist.exe\" /fi \"IMAGENAME eq MediaFileClassifier.Desktop.exe\" /fo csv /nh | "
+            + Tools + "find.exe\" /i \"MediaFileClassifier.Desktop.exe\" >nul";
         const string Delay = Tools + "ping.exe\" -n 2 127.0.0.1 >nul";
         Assert.Equal(
-            "/d /q /s /c \"set \"MFC_APP_EXITED=\""
+            "/d /q /v:off /e:on /s /c \"set \"MFC_APP_EXITED=\""
             + " & (for /l %i in (1,1,60) do @if not defined MFC_APP_EXITED ((" + Running + " && " + Delay + ") || set \"MFC_APP_EXITED=1\"))"
-            + " & if defined MFC_APP_EXITED if defined MFC_REMOVE_APP_DATA (rd /s /q \"%MFC_REMOVE_APP_DATA%\""
-            + " & if exist \"%MFC_REMOVE_APP_DATA%\" (" + Delay + " & " + Delay + " & rd /s /q \"%MFC_REMOVE_APP_DATA%\"))\"",
+            + " & if defined MFC_APP_EXITED if defined MFC_REMOVE_APP_DATA (" + AppRunning + " || (rd /s /q \"%MFC_REMOVE_APP_DATA%\""
+            + " & if exist \"%MFC_REMOVE_APP_DATA%\" (" + Delay + " & " + Delay + " & (" + AppRunning + " || rd /s /q \"%MFC_REMOVE_APP_DATA%\"))))\"",
             arguments);
     }
 
@@ -98,7 +100,17 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
     [InlineData(-5)]
     public void BuildHelperArguments_RefusesAnInvalidProcessId(int processId)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => WindowsAppDataRemover.BuildHelperArguments(processId));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WindowsAppDataRemover.BuildHelperArguments(processId, "app.exe"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("my app.exe")]
+    [InlineData("a&b.exe")]
+    [InlineData("a\"b.exe")]
+    public void BuildHelperArguments_RefusesAnExecutableNameCmdWouldParse(string imageName)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => WindowsAppDataRemover.BuildHelperArguments(4321, imageName));
     }
 
     [Fact]
@@ -113,7 +125,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         Assert.Equal(AppDataRemovalStatus.Allowed, check.Status);
         var helper = Assert.Single(started);
         Assert.Equal(@"C:\Windows\System32\cmd.exe", helper.FileName);
-        Assert.Equal(WindowsAppDataRemover.BuildHelperArguments(Environment.ProcessId), helper.Arguments);
+        Assert.Equal(WindowsAppDataRemover.BuildHelperArguments(Environment.ProcessId, WindowsAppDataRemover.CurrentImageName), helper.Arguments);
         Assert.Equal(@"C:\Windows\System32", helper.WorkingDirectory);
         Assert.False(helper.UseShellExecute);
         Assert.True(helper.CreateNoWindow);
@@ -193,13 +205,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
     {
         var target = DataFolder("target");
         var link = temp.Combine("link");
-
-        // A junction needs no privilege, unlike a symbolic link; .NET can't create one, so mklink does.
-        using (var mklink = Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false })!)
-        {
-            mklink.WaitForExit();
-            Assert.Equal(0, mklink.ExitCode);
-        }
+        CreateJunction(link, target);
 
         var check = Create(link).Check([]);
 
@@ -214,7 +220,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         File.WriteAllText(Path.Combine(data, "logs", "mfc-1.log"), "log");
         var sibling = DataFolder("sibling");
         using var blocker = StartBlocker();
-        using var helper = StartHelper(blocker.Id, data, maxWaitSeconds: 30);
+        using var helper = StartHelper(blocker.Id, data, maxWaitSeconds: 30, imageName: "mfc-not-running.exe");
 
         blocker.Kill();
         await TestWait.UntilAsync(() => !Directory.Exists(data), () => $"the helper to delete {data}");
@@ -231,7 +237,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         using var blocker = StartBlocker();
         try
         {
-            using var helper = StartHelper(blocker.Id, data, maxWaitSeconds: 1);
+            using var helper = StartHelper(blocker.Id, data, maxWaitSeconds: 1, imageName: "mfc-not-running.exe");
 
             await helper.WaitForExitAsync(Token);
 
@@ -243,6 +249,51 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Helper_WhenTheAppRunsAgainAfterTheProcessExited_DeletesNothing()
+    {
+        // The watched process exits, but another process of the same executable (the app started again) still runs.
+        var data = DataFolder("data");
+        using var exiting = StartBlocker();
+        using var restarted = StartBlocker();
+        try
+        {
+            using var helper = StartHelper(exiting.Id, data, maxWaitSeconds: 30, imageName: "PING.EXE");
+
+            exiting.Kill();
+            await helper.WaitForExitAsync(Token);
+
+            Assert.True(File.Exists(Path.Combine(data, "settings.json")));
+        }
+        finally
+        {
+            restarted.Kill();
+        }
+    }
+
+    [Fact]
+    public void Check_WithALibraryDatabaseInsideALinkedFolder_IsAllowed_AsRdDoesNotFollowLinks()
+    {
+        // The library behind a junction is outside the folder: rd /s removes the junction, not what it points to.
+        var data = DataFolder("data");
+        var outside = temp.Combine("outside");
+        Directory.CreateDirectory(Path.Combine(outside, "Trips.mfc"));
+        File.WriteAllText(Path.Combine(outside, "Trips.mfc", "library.db"), string.Empty);
+        CreateJunction(Path.Combine(data, "link"), outside);
+
+        var check = Create(data).Check([]);
+
+        Assert.Equal(AppDataRemovalStatus.Allowed, check.Status);
+    }
+
+    private static void CreateJunction(string link, string target)
+    {
+        // A junction needs no privilege, unlike a symbolic link; .NET can't create one, so mklink does.
+        using var mklink = Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false })!;
+        mklink.WaitForExit();
+        Assert.Equal(0, mklink.ExitCode);
+    }
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     // A process that runs until it is killed, standing in for the app.
@@ -251,10 +302,10 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
 
     // Starts the real helper as StartScheduledRemoval does, for another process than this one, and in another working
     // folder, so the helper's tools are found by their full paths, not next to it.
-    private static Process StartHelper(int processId, string folder, int maxWaitSeconds)
+    private static Process StartHelper(int processId, string folder, int maxWaitSeconds, string imageName)
     {
         var startInfo = new ProcessStartInfo(
-            Path.Combine(Environment.SystemDirectory, "cmd.exe"), WindowsAppDataRemover.BuildHelperArguments(processId, maxWaitSeconds))
+            Path.Combine(Environment.SystemDirectory, "cmd.exe"), WindowsAppDataRemover.BuildHelperArguments(processId, imageName, maxWaitSeconds))
         {
             UseShellExecute = false,
             CreateNoWindow = true,

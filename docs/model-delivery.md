@@ -28,6 +28,6 @@ The same file on the `main` branch is the **published catalogue**:
 `ModelDownloader` downloads a tier's files into `<model store>\.downloads\<model>\<version>\<tier>\`, then has the model store move them in.
 
 - **Resume:** files stay there when a download is interrupted, whatever the cause: a network failure, a cancel, or the app closing. The next download of the same tier hashes the bytes it already has and asks the server for the rest with an HTTP `Range` request. A server that ignores the range (answers `200`) or rejects it (`416`) gets the file again from the start.
-- **Retries:** a network failure (no answer, an error status, a dropped connection or a stall) is retried 3 times within one download, after 2, 4 and 8 seconds,, each time from where the file got to.
+- **Retries:** a network failure (no answer, an error status, a dropped connection or a stall) is retried 3 times within one download, after 2, 4 and 8 seconds, each time from where the file got to.
 - **Verification:** every file is checked against the catalogue's size and SHA-256 once it is complete. A file with the wrong size or hash is deleted, so the next try starts it again, and the download fails with a hash mismatch. It isn't retried.
 - **Cleanup:** a successful download deletes its folder. A folder in `.downloads` that hasn't been written for 7 days is deleted by the next download.

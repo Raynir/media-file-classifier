@@ -7,7 +7,8 @@ public interface IModelDownloader
 {
     /// <summary>
     /// Downloads one tier of a catalogue model, checks every file's size and SHA-256 hash (D212), and installs it.
-    /// Nothing is left behind if it fails or is cancelled.
+    /// An interrupted download keeps the bytes it received, and the next download of the tier resumes them; a file with
+    /// the wrong size or hash is deleted (E19-S03-T02).
     /// </summary>
     /// <param name="entry">The catalogue entry.</param>
     /// <param name="tierId">The tier to download, usually <see cref="ModelCatalogEntry.DefaultTier"/>.</param>
@@ -68,7 +69,7 @@ public enum ModelDownloadFailure
 }
 
 /// <summary>
-/// A model download failed. Nothing it downloaded is left behind.
+/// A model download failed. Nothing is installed; files that arrived intact are kept for the next try to resume.
 /// </summary>
 public sealed class ModelDownloadException : Exception
 {

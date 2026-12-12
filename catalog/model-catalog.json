@@ -1,4 +1,5 @@
 {
+  "revision": 1,
   "models": [
     {
       "modelId": "siglip2-base-patch16-256",

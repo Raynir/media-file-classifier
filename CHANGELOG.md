@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Fixed
+
+- FFmpeg in the `ffmpeg\bin` folder (MFC-1158): the app finds `ffmpeg` and `ffprobe` in a `bin` subfolder of the `ffmpeg` folder next to it, which is where FFmpeg downloads unpack, as well as in `ffmpeg` itself and on `PATH`. The clean-machine import check also says whether each missing import is present on the machine it runs on.
+
 ### Changed
 
 - Self-contained build (MFC-161, E19-S01): the release publish settings (self-contained, win-x64, Release, with ReadyToRun: start-up about 25% faster, zip 93 MB to 124 MB) now live in a checked-in publish profile, `src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`, which `New-Release.ps1` uses, so a release workflow can run the same `dotnet publish -p:PublishProfile=win-x64`.

@@ -1,6 +1,6 @@
 # Model delivery
 
-How the app gets its AI models (E19-S03): the catalogue and catalogue updates without an app release. Model licenses are in [model-licenses.md](model-licenses.md).
+How the app gets its AI models (E19-S03): the catalogue, catalogue updates without an app release, and resumable downloads. Model licenses are in [model-licenses.md](model-licenses.md).
 
 ## The catalogue
 
@@ -22,3 +22,12 @@ The same file on the `main` branch is the **published catalogue**:
 1. Start a `hotfix/<version>` branch from `main` (D064), change the URL in `catalog/model-catalog.json` and raise `revision`.
 2. Check that the new URL serves the same bytes: run `MFC_NETWORK_TESTS=1 dotnet test --filter-class "*ModelCatalogTests"`.
 3. Merge it into `main` (and back into `develop`). Running apps pick it up on their next start after their next fetch. GitHub's raw file cache can delay this by a few minutes.
+
+## Resumable downloads (E19-S03-T02)
+
+`ModelDownloader` downloads a tier's files into `<model store>\.downloads\<model>\<version>\<tier>\`, then has the model store move them in.
+
+- **Resume:** files stay there when a download is interrupted, whatever the cause: a network failure, a cancel, or the app closing. The next download of the same tier hashes the bytes it already has and asks the server for the rest with an HTTP `Range` request. A server that ignores the range (answers `200`) or rejects it (`416`) gets the file again from the start.
+- **Retries:** a network failure (no answer, an error status, a dropped connection or a stall) is retried 3 times within one download, after 2, 4 and 8 seconds,, each time from where the file got to.
+- **Verification:** every file is checked against the catalogue's size and SHA-256 once it is complete. A file with the wrong size or hash is deleted, so the next try starts it again, and the download fails with a hash mismatch. It isn't retried.
+- **Cleanup:** a successful download deletes its folder. A folder in `.downloads` that hasn't been written for 7 days is deleted by the next download.

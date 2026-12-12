@@ -9,8 +9,9 @@ using MediaFileClassifier.Testing.Timing;
 namespace MediaFileClassifier.Infrastructure.Tests.AI.Models;
 
 /// <summary>
-/// Tests for <see cref="ModelDownloader"/>: a good download is installed, and a damaged, truncated, failed or
-/// cancelled one is rejected and leaves nothing behind, neither in the store nor in its <c>.downloads</c> folder.
+/// Tests for <see cref="ModelDownloader"/>: a good download is installed; a damaged, truncated, failed or cancelled one
+/// installs nothing; an interrupted one keeps its bytes and resumes with a range request (E19-S03-T02), and a corrupted
+/// one is rejected and deleted.
 /// </summary>
 public sealed class ModelDownloaderTests : IDisposable
 {
@@ -42,6 +43,12 @@ public sealed class ModelDownloaderTests : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private string DownloadsDirectory => Path.Combine(store.RootDirectory, ModelDownloader.DownloadsFolderName);
+
+    private string TierFolder => Path.Combine(DownloadsDirectory, "siglip2", "1", "standard");
+
+    private string VisionPartial => Path.Combine(TierFolder, "vision.onnx");
+
+    private string TextPartial => Path.Combine(TierFolder, "text.onnx");
 
     public void Dispose()
     {
@@ -81,21 +88,50 @@ public sealed class ModelDownloaderTests : IDisposable
 
         Assert.Equal(ModelDownloadFailure.HashMismatch, error.Failure);
         Assert.Contains("SHA-256", error.Message, StringComparison.Ordinal);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
+        Assert.False(System.IO.File.Exists(TextPartial), "The damaged file was kept.");
+        Assert.Equal(vision.Length, new FileInfo(VisionPartial).Length);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Download_TruncatedFile_IsRejected(bool sendsLength)
+    [Fact]
+    public async Task Download_ServerAnnouncesTheWrongLength_IsRejected()
     {
-        handler.Serve(entry.Default.Files[0].Url, vision[..(vision.Length / 2)], sendsLength);
+        handler.Serve(entry.Default.Files[0].Url, vision[..(vision.Length / 2)]);
         using var downloader = CreateDownloader();
 
         var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
 
         Assert.Equal(ModelDownloadFailure.HashMismatch, error.Failure);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
+        Assert.False(System.IO.File.Exists(VisionPartial));
+    }
+
+    [Fact]
+    public async Task Download_BodyEndsEarly_ResumesTheRest()
+    {
+        var url = entry.Default.Files[0].Url;
+        handler.Serve(url, vision);
+        var serve = handler.Responses[url];
+        var first = true;
+        handler.Answer(url, request =>
+        {
+            if (!first)
+            {
+                return serve(request);
+            }
+
+            // A response without a length whose body ends halfway, e.g. a proxy that dropped the connection.
+            first = false;
+            var body = new StreamContent(new MemoryStream(vision[..(vision.Length / 2)]));
+            body.Headers.ContentLength = null;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = body };
+        });
+        using var downloader = CreateDownloader();
+
+        await downloader.DownloadAsync(entry, "standard", null, Token);
+
+        Assert.Equal([null, vision.Length / 2, null], handler.RangeStarts);
+        await AssertInstalledAsync();
     }
 
     [Fact]
@@ -107,11 +143,12 @@ public sealed class ModelDownloaderTests : IDisposable
         var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
 
         Assert.Equal(ModelDownloadFailure.HashMismatch, error.Failure);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
+        Assert.False(System.IO.File.Exists(TextPartial));
     }
 
     [Fact]
-    public async Task Download_Cancelled_LeavesNothingBehind()
+    public async Task Download_Cancelled_KeepsWhatArrived()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         handler.Serve(entry.Default.Files[1].Url, text, onRead: cancellation.Cancel);
@@ -119,7 +156,9 @@ public sealed class ModelDownloaderTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => downloader.DownloadAsync(entry, "standard", null, cancellation.Token));
 
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
+        Assert.Equal(vision.Length, new FileInfo(VisionPartial).Length);
+        Assert.InRange(new FileInfo(TextPartial).Length, 1, text.Length - 1);
     }
 
     [Fact]
@@ -132,11 +171,12 @@ public sealed class ModelDownloaderTests : IDisposable
 
         Assert.Equal(ModelDownloadFailure.Network, error.Failure);
         Assert.Contains("404", error.Message, StringComparison.Ordinal);
-        await AssertNothingLeftAsync();
+        Assert.Equal(1 + 4, handler.Requests);
+        await AssertNotInstalledAsync();
     }
 
     [Fact]
-    public async Task Download_ConnectionDrops_IsANetworkFailure()
+    public async Task Download_ConnectionKeepsDropping_FailsAfterThreeRetries_EachResuming()
     {
         handler.Serve(entry.Default.Files[0].Url, vision, onRead: () => throw new HttpIOException(HttpRequestError.ResponseEnded, "The connection was closed."));
         using var downloader = CreateDownloader();
@@ -144,7 +184,9 @@ public sealed class ModelDownloaderTests : IDisposable
         var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
 
         Assert.Equal(ModelDownloadFailure.Network, error.Failure);
-        await AssertNothingLeftAsync();
+        Assert.Equal([null, 64 * 1024, 2 * 64 * 1024, 3 * 64 * 1024], handler.RangeStarts);
+        Assert.Equal(4 * 64 * 1024, new FileInfo(VisionPartial).Length);
+        await AssertNotInstalledAsync();
     }
 
     [Fact]
@@ -156,7 +198,7 @@ public sealed class ModelDownloaderTests : IDisposable
         var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
 
         Assert.Equal(ModelDownloadFailure.Network, error.Failure);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
     }
 
     [Fact]
@@ -169,7 +211,7 @@ public sealed class ModelDownloaderTests : IDisposable
 
         Assert.Equal(ModelDownloadFailure.Network, error.Failure);
         Assert.Contains("nothing arrived", error.Message, StringComparison.Ordinal);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
     }
 
     [Fact]
@@ -182,7 +224,8 @@ public sealed class ModelDownloaderTests : IDisposable
 
         Assert.Equal(ModelDownloadFailure.DiskFull, error.Failure);
         Assert.Equal(0, handler.Requests);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
+        AssertNoDownloadsLeft();
     }
 
     [Fact]
@@ -194,7 +237,7 @@ public sealed class ModelDownloaderTests : IDisposable
         var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
 
         Assert.Equal(ModelDownloadFailure.DiskFull, error.Failure);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
     }
 
     [Fact]
@@ -220,15 +263,24 @@ public sealed class ModelDownloaderTests : IDisposable
         Directory.CreateDirectory(recent);
         var oldFile = Path.Combine(abandoned, "vision.onnx");
         await System.IO.File.WriteAllBytesAsync(oldFile, [1, 2, 3], Token);
-        System.IO.File.SetLastWriteTimeUtc(oldFile, DateTime.UtcNow.AddHours(-1));
-        Directory.SetLastWriteTimeUtc(abandoned, DateTime.UtcNow.AddHours(-1));
+        System.IO.File.SetLastWriteTimeUtc(oldFile, DateTime.UtcNow.AddDays(-8));
         await System.IO.File.WriteAllBytesAsync(Path.Combine(recent, "vision.onnx"), [1, 2, 3], Token);
+        System.IO.File.SetLastWriteTimeUtc(Path.Combine(recent, "vision.onnx"), DateTime.UtcNow.AddDays(-6));
+        var abandonedTier = Path.Combine(DownloadsDirectory, "other", "2", "standard");
+        Directory.CreateDirectory(abandonedTier);
+        System.IO.File.SetLastWriteTimeUtc(System.IO.File.Create(Path.Combine(abandonedTier, "a.onnx")).Name, DateTime.UtcNow);
+        System.IO.File.SetLastWriteTimeUtc(Path.Combine(abandonedTier, "a.onnx"), DateTime.UtcNow.AddDays(-8));
+        var empty = Path.Combine(DownloadsDirectory, "empty", "1", "standard");
+        Directory.CreateDirectory(empty);
         using var downloader = CreateDownloader();
 
         await downloader.DownloadAsync(entry, "standard", null, Token);
 
         Assert.False(Directory.Exists(abandoned));
         Assert.True(Directory.Exists(recent));
+        Assert.False(Directory.Exists(Path.Combine(DownloadsDirectory, "empty")));
+        Assert.False(Directory.Exists(Path.Combine(DownloadsDirectory, "empty", "1")));
+        Assert.False(Directory.Exists(Path.Combine(DownloadsDirectory, "siglip2")), "The finished download's folders were kept.");
     }
 
     [Fact]
@@ -240,20 +292,151 @@ public sealed class ModelDownloaderTests : IDisposable
         var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
 
         Assert.Equal(ModelDownloadFailure.Install, error.Failure);
-        await AssertNothingLeftAsync();
+        await AssertNotInstalledAsync();
+        Assert.Equal(text.Length, new FileInfo(TextPartial).Length);
+    }
+
+    [Fact]
+    public async Task Download_ConnectionDropsOnce_ResumesWithARangeRequest()
+    {
+        var drops = 1;
+        handler.Serve(entry.Default.Files[0].Url, vision, onRead: () =>
+        {
+            if (drops-- > 0)
+            {
+                throw new HttpIOException(HttpRequestError.ResponseEnded, "The connection was closed.");
+            }
+        });
+        var reports = new List<ModelDownloadProgress>();
+        using var downloader = CreateDownloader();
+
+        await downloader.DownloadAsync(entry, "standard", new SyncProgress(reports.Add), Token);
+
+        Assert.Equal([null, 64 * 1024, null], handler.RangeStarts);
+        await AssertInstalledAsync();
+        Assert.Contains(reports, report => report.Phase == ModelDownloadPhase.Downloading && report.BytesDone == 64 * 1024);
+    }
+
+    [Fact]
+    public async Task Download_InterruptedByARestart_ResumesInTheNextDownloader()
+    {
+        using (var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token))
+        {
+            handler.Serve(entry.Default.Files[1].Url, text, onRead: cancellation.Cancel);
+            using var first = CreateDownloader();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.DownloadAsync(entry, "standard", null, cancellation.Token));
+        }
+
+        var kept = new FileInfo(TextPartial).Length;
+        handler.RangeStarts.Clear();
+        handler.Serve(entry.Default.Files[1].Url, text);
+        using var second = CreateDownloader();
+
+        await second.DownloadAsync(entry, "standard", null, Token);
+
+        Assert.Equal([kept], handler.RangeStarts);
+        await AssertInstalledAsync();
+    }
+
+    [Theory]
+    [InlineData(RangeSupport.Ignored, new long[] { 64 * 1024 })]
+    [InlineData(RangeSupport.NotSatisfiable, new long[] { 64 * 1024, -1 })]
+    [InlineData(RangeSupport.WrongRange, new long[] { 64 * 1024, -1 })]
+    public async Task Download_ServerCantResume_DownloadsTheFileAgain(RangeSupport ranges, long[] expectedStarts)
+    {
+        await WritePartialAsync(TextPartial, text[..(64 * 1024)]);
+        handler.Serve(entry.Default.Files[1].Url, text, ranges: ranges);
+        using var downloader = CreateDownloader();
+
+        await downloader.DownloadAsync(entry, "standard", null, Token);
+
+        Assert.Equal(expectedStarts.Select(start => start < 0 ? (long?)null : start), handler.RangeStarts.Skip(1));
+        await AssertInstalledAsync();
+    }
+
+    [Fact]
+    public async Task Download_CorruptedPartialFile_IsRejectedAndDeleted_ThenDownloadsAgain()
+    {
+        var damaged = text[..(64 * 1024)];
+        damaged[100] ^= 0xFF;
+        await WritePartialAsync(TextPartial, damaged);
+        using var downloader = CreateDownloader();
+
+        var error = await Assert.ThrowsAsync<ModelDownloadException>(() => downloader.DownloadAsync(entry, "standard", null, Token));
+
+        Assert.Equal(ModelDownloadFailure.HashMismatch, error.Failure);
+        Assert.Equal(64 * 1024, handler.RangeStarts.Last());
+        Assert.False(System.IO.File.Exists(TextPartial));
+        await AssertNotInstalledAsync();
+
+        await downloader.DownloadAsync(entry, "standard", null, Token);
+
+        Assert.Null(handler.RangeStarts.Last());
+        await AssertInstalledAsync();
+    }
+
+    [Fact]
+    public async Task Download_CompleteFileFromAnEarlierTry_IsNotDownloadedAgain()
+    {
+        await WritePartialAsync(VisionPartial, vision);
+        using var downloader = CreateDownloader();
+
+        await downloader.DownloadAsync(entry, "standard", null, Token);
+
+        Assert.Equal(1, handler.Requests);
+        await AssertInstalledAsync();
+    }
+
+    [Fact]
+    public async Task Download_PartialFileLongerThanTheCatalogue_IsDownloadedAgain()
+    {
+        await WritePartialAsync(VisionPartial, [.. vision, 1]);
+        using var downloader = CreateDownloader();
+
+        await downloader.DownloadAsync(entry, "standard", null, Token);
+
+        Assert.Equal([null, null], handler.RangeStarts);
+        await AssertInstalledAsync();
+    }
+
+    [Fact]
+    public async Task Download_FreeSpaceCheck_CountsTheBytesAlreadyDownloaded()
+    {
+        await WritePartialAsync(TextPartial, text);
+        freeSpace = vision.Length + (100L * 1024 * 1024) + 1;
+        using var downloader = CreateDownloader();
+
+        await downloader.DownloadAsync(entry, "standard", null, Token);
+
+        await AssertInstalledAsync();
+    }
+
+    private static async Task WritePartialAsync(string path, byte[] content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await System.IO.File.WriteAllBytesAsync(path, content, Token);
     }
 
     private static ModelCatalogFile File(string role, byte[] content) =>
         new(role, $"{role}.onnx", new Uri($"https://example.com/{role}.onnx"), content.Length, Convert.ToHexStringLower(SHA256.HashData(content)));
 
     private ModelDownloader CreateDownloader(TimeSpan? stallTimeout = null) =>
-        new(store, handler, stallTimeout ?? TimeSpan.FromSeconds(30), _ => freeSpace);
+        new(store, handler, stallTimeout ?? TimeSpan.FromSeconds(30), _ => freeSpace, retryDelay: TimeSpan.Zero);
 
-    private async Task AssertNothingLeftAsync()
+    private async Task AssertInstalledAsync()
+    {
+        var model = await store.FindAsync("siglip2", "1", "standard", Token);
+        Assert.NotNull(model);
+        Assert.Equal(SHA256.HashData(vision), SHA256.HashData(System.IO.File.ReadAllBytes(model.GetFilePaths()["vision"])));
+        Assert.Equal(SHA256.HashData(text), SHA256.HashData(System.IO.File.ReadAllBytes(model.GetFilePaths()["text"])));
+        Assert.Empty(await store.VerifyAsync("siglip2", "1", "standard", Token));
+        AssertNoDownloadsLeft();
+    }
+
+    private async Task AssertNotInstalledAsync()
     {
         Assert.Null(await store.FindAsync("siglip2", "1", "standard", Token));
         Assert.Empty(await store.GetInstalledAsync(Token));
-        AssertNoDownloadsLeft();
     }
 
     private void AssertNoDownloadsLeft() =>
@@ -302,36 +485,79 @@ public sealed class ModelDownloaderTests : IDisposable
     }
 
     /// <summary>
-    /// Serves fixed responses by URL.
+    /// Serves fixed responses by URL, answering range requests like a server with range support unless told otherwise,
+    /// and records where each request asked to start.
     /// </summary>
     private sealed class FakeHandler : HttpMessageHandler
     {
-        private readonly Dictionary<Uri, Func<HttpResponseMessage>> responses = [];
+        private readonly Dictionary<Uri, Func<HttpRequestMessage, HttpResponseMessage>> responses = [];
         private int requests;
 
         public int Requests => requests;
 
-        public void Serve(Uri url, byte[] content, bool sendsLength = true, Action? onRead = null, bool stall = false) =>
-            responses[url] = () =>
+        public List<long?> RangeStarts { get; } = [];
+
+        public IReadOnlyDictionary<Uri, Func<HttpRequestMessage, HttpResponseMessage>> Responses => responses;
+
+        public void Serve(Uri url, byte[] content, bool sendsLength = true, Action? onRead = null, bool stall = false, RangeSupport ranges = RangeSupport.Supported) =>
+            responses[url] = request =>
             {
-                var body = new StreamContent(new ServedStream(content, onRead, stall));
-                if (sendsLength)
+                var from = request.Headers.Range?.Ranges.Single().From;
+                if (from is { } start && ranges == RangeSupport.NotSatisfiable)
                 {
-                    body.Headers.ContentLength = content.Length;
+                    return new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable);
                 }
 
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = body };
+                var partial = from is not null && ranges is RangeSupport.Supported or RangeSupport.WrongRange;
+                var offset = partial ? (int)from!.Value + (ranges == RangeSupport.WrongRange ? 1 : 0) : 0;
+                var body = new StreamContent(new ServedStream(content[Math.Min(offset, content.Length)..], onRead, stall));
+                if (sendsLength)
+                {
+                    body.Headers.ContentLength = content.Length - Math.Min(offset, content.Length);
+                }
+
+                if (partial)
+                {
+                    body.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(offset, content.Length - 1, content.Length);
+                }
+
+                return new HttpResponseMessage(partial ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = body };
             };
 
-        public void Fail(Uri url, HttpStatusCode status) => responses[url] = () => new HttpResponseMessage(status);
+        public void Answer(Uri url, Func<HttpRequestMessage, HttpResponseMessage> answer) => responses[url] = answer;
 
-        public void Throw(Uri url, Exception exception) => responses[url] = () => throw exception;
+        public void Fail(Uri url, HttpStatusCode status) => responses[url] = _ => new HttpResponseMessage(status);
+
+        public void Throw(Uri url, Exception exception) => responses[url] = _ => throw exception;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref requests);
-            return Task.FromResult(responses[request.RequestUri!]());
+            lock (RangeStarts)
+            {
+                RangeStarts.Add(request.Headers.Range?.Ranges.Single().From);
+            }
+
+            return Task.FromResult(responses[request.RequestUri!](request));
         }
+    }
+
+    /// <summary>
+    /// How the fake server answers a range request.
+    /// </summary>
+    public enum RangeSupport
+    {
+        /// <summary>206 with the rest of the file.</summary>
+        Supported,
+
+        /// <summary>200 with the whole file, like a server without range support.</summary>
+        Ignored,
+
+        /// <summary>416 Range Not Satisfiable.</summary>
+        NotSatisfiable,
+
+        /// <summary>206 starting one byte later than asked.</summary>
+        WrongRange,
     }
 
     /// <summary>

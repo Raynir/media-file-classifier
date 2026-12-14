@@ -14,8 +14,14 @@
       </StackPanel>
       <StackPanel Spacing="{DynamicResource Space.S}">
         <TextBlock Classes="Title" Text="{l:Loc CreateLibrary_Title}" />
+        <!-- While the library is created (MFC-1161). -->
+        <StackPanel IsVisible="{Binding IsCreating}" Spacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Subtitle" Text="{l:Loc CreateLibrary_Creating}" />
+          <ProgressBar IsIndeterminate="True" />
+        </StackPanel>
         <TextBlock Classes="Label" Text="{l:Loc CreateLibrary_Name}" />
         <TextBox x:Name="NameBox"
+                 IsEnabled="{Binding IsEditable}"
                  Text="{Binding Name}"
                  PlaceholderText="{l:Loc CreateLibrary_NamePlaceholder}"
                  AutomationProperties.Name="{l:Loc CreateLibrary_Name}" />
@@ -25,7 +31,7 @@
                   Margin="{DynamicResource Padding.Compact}"
                   Content="{l:Loc CreateLibrary_Browse}"
                   Command="{Binding BrowseCommand}" />
-          <TextBox Text="{Binding Location}" AutomationProperties.Name="{l:Loc CreateLibrary_Location}" />
+          <TextBox Text="{Binding Location}" IsEnabled="{Binding IsEditable}" AutomationProperties.Name="{l:Loc CreateLibrary_Location}" />
         </DockPanel>
         <TextBlock Classes="Secondary" Text="{l:Loc CreateLibrary_LocationHint}" TextWrapping="Wrap" />
         <TextBlock Foreground="{DynamicResource Brush.Status.Error.Foreground}"

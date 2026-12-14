@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using MediaFileClassifier.Ui.ViewModels.Libraries;
 
 namespace MediaFileClassifier.Ui.Views.Libraries;
 
@@ -13,5 +14,17 @@ public partial class CreateLibraryWindow : Window
     public CreateLibraryWindow()
     {
         InitializeComponent();
+    }
+
+    /// <inheritdoc />
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        // The library is half made while it's being created, so the window stays until that's over (MFC-1161).
+        if (DataContext is CreateLibraryViewModel { IsCreating: true })
+        {
+            e.Cancel = true;
+        }
+
+        base.OnClosing(e);
     }
 }

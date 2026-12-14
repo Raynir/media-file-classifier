@@ -39,6 +39,7 @@ public sealed partial class LibraryMaintenanceSectionViewModel : LibrarySectionV
         this.localizer = localizer ?? Localizer.Current;
         RefreshIndex = registry[MaintenanceCommands.RefreshIndex];
         RegenerateThumbnails = registry[MaintenanceCommands.RegenerateThumbnails];
+        RedoVideos = registry[MaintenanceCommands.RedoVideos];
         CheckIntegrity = registry[MaintenanceCommands.CheckIntegrity];
     }
 
@@ -51,6 +52,11 @@ public sealed partial class LibraryMaintenanceSectionViewModel : LibrarySectionV
     /// Gets "Regenerate thumbnails…".
     /// </summary>
     public AppCommand RegenerateThumbnails { get; }
+
+    /// <summary>
+    /// Gets "Redo videos after FFmpeg install".
+    /// </summary>
+    public AppCommand RedoVideos { get; }
 
     /// <summary>
     /// Gets "Check library integrity".

@@ -133,6 +133,24 @@ public interface IMediaItemRepository
     Task<TechnicalMetadata?> GetTechnicalMetadataAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Finds the imported video items (Pending, Indexed or Error) whose stored technical metadata carries any of the
+    /// given warning codes, e.g. the FFmpeg-unavailable ones (MFC-1157).
+    /// </summary>
+    /// <param name="warningCodes">The <see cref="Domain.Metadata.ExtractionWarning"/> codes.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The item IDs.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> GetVideoIdsWithWarningsAsync(IReadOnlyCollection<string> warningCodes, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replaces only an item's technical metadata, leaving the item row (status, review, favourite) alone (MFC-1157).
+    /// Does nothing when the item is gone.
+    /// </summary>
+    /// <param name="metadata">The new metadata.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when it is written.</returns>
+    Task ReplaceTechnicalMetadataAsync(TechnicalMetadata metadata, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets a page of items in ID order, which follows creation time to the millisecond (UUIDv7).
     /// </summary>
     /// <param name="offset">Number of items to skip.</param>

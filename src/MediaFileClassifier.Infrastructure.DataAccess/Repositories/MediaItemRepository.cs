@@ -202,6 +202,57 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     public Task<TechnicalMetadata?> GetTechnicalMetadataAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>
         connections.ReadAsync((db, token) => db.TechnicalMetadata.SingleOrDefaultAsync(metadata => metadata.ItemId == itemId, token), cancellationToken);
 
+    public Task<IReadOnlyList<Id<MediaItem>>> GetVideoIdsWithWarningsAsync(IReadOnlyCollection<string> warningCodes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(warningCodes);
+
+        return connections.ReadAsync<IReadOnlyList<Id<MediaItem>>>(
+            async (db, token) =>
+            {
+                // The warnings are a stored list, so they're filtered here; only videos are read.
+                var rows = await (
+                    from item in db.MediaItems.AsNoTracking()
+                    where item.MediaType == MediaType.Video
+                        && (item.Status == MediaItemStatus.Pending || item.Status == MediaItemStatus.Indexed || item.Status == MediaItemStatus.Error)
+                    join metadata in db.TechnicalMetadata.AsNoTracking() on item.Id equals metadata.ItemId
+                    orderby item.Id
+                    select new { item.Id, metadata.Warnings }).ToListAsync(token).ConfigureAwait(false);
+                return [.. rows.Where(row => row.Warnings?.Any(warning => warningCodes.Contains(warning.Code)) ?? false).Select(row => row.Id)];
+            },
+            cancellationToken);
+    }
+
+    public async Task ReplaceTechnicalMetadataAsync(TechnicalMetadata metadata, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+
+        var written = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                if (!await db.MediaItems.AnyAsync(item => item.Id == metadata.ItemId, token).ConfigureAwait(false))
+                {
+                    return false;
+                }
+
+                if (await db.TechnicalMetadata.AnyAsync(existing => existing.ItemId == metadata.ItemId, token).ConfigureAwait(false))
+                {
+                    db.TechnicalMetadata.Update(metadata);
+                }
+                else
+                {
+                    db.TechnicalMetadata.Add(metadata);
+                }
+
+                await db.SaveChangesAsync(token).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (written)
+        {
+            RaiseChanged();
+        }
+    }
+
     public Task<IReadOnlyList<MediaItem>> GetPageAsync(int offset, int limit, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);

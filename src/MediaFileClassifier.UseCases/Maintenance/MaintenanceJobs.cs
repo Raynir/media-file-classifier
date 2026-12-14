@@ -24,6 +24,16 @@ public static class MaintenanceJobs
     public const string ForcePayload = "all";
 
     /// <summary>
+    /// The job type of redoing the videos that were imported while FFmpeg was missing (MFC-1157).
+    /// </summary>
+    public const string VideoRedoJob = "video.redo";
+
+    /// <summary>
+    /// The stage that redoes one such video's thumbnail and technical metadata, then queues its analysis.
+    /// </summary>
+    public const string VideoRedoStage = "video.redo.item";
+
+    /// <summary>
     /// Tells whether an item has thumbnails to keep: it's imported and its file is still in the library's folders.
     /// Discovered items get theirs from the import, and missing or excluded ones show none.
     /// </summary>

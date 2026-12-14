@@ -5429,4 +5429,44 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="SearchPopup_Row_Value" xml:space="preserve">
     <value>{0}, {1} items</value>
   </data>
+  <data name="AppData_Heading" xml:space="preserve">
+    <value>App data</value>
+  </data>
+  <data name="AppData_Description" xml:space="preserve">
+    <value>Settings, logs, caches and downloaded models are stored in {0} ({1}).</value>
+    <comment>{0} is the app data folder, {1} its size, e.g. 1.2 GB.</comment>
+  </data>
+  <data name="AppData_SizeUnknown" xml:space="preserve">
+    <value>…</value>
+    <comment>Shown for the folder's size while it's being measured.</comment>
+  </data>
+  <data name="AppData_LibrariesNote" xml:space="preserve">
+    <value>Libraries are stored where you created them and are never removed.</value>
+  </data>
+  <data name="AppData_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="AppData_Remove" xml:space="preserve">
+    <value>Remove app data…</value>
+  </data>
+  <data name="AppData_ConfirmTitle" xml:space="preserve">
+    <value>Remove app data?</value>
+  </data>
+  <data name="AppData_ConfirmMessage" xml:space="preserve">
+    <value>This deletes your settings, logs, caches and downloaded models ({0}), then closes Media File Classifier. Your libraries, your media files and other files in the folder are not touched. You can open them again later with Open library. This can't be undone.</value>
+    <comment>{0} is the size of the app data folder, e.g. 1.2 GB.</comment>
+  </data>
+  <data name="AppData_ConfirmRemove" xml:space="preserve">
+    <value>Remove and close</value>
+  </data>
+  <data name="AppData_ConfirmCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AppData_LibraryInside" xml:space="preserve">
+    <value>App data can't be removed because the library {0} is inside this folder. Move the library to another folder first.</value>
+    <comment>{0} is the library's folder.</comment>
+  </data>
+  <data name="AppData_UnsafeFolder" xml:space="preserve">
+    <value>App data can't be removed here because this isn't the app's own data folder.</value>
+  </data>
 </root>

@@ -1,0 +1,27 @@
+# Settings > General > App data (MFC-865, D832): the folder and its size, Open folder, Remove app data…, and the
+# confirmation, which is cancelled (never confirm here: it would close the app and delete this run's data folder).
+# No library is opened, so none is inside the run's data folder and the confirmation can open.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/remove-app-data.smoke --out artifacts/ui-smoke-865
+
+window 1400x900
+command view.theme-light
+
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-select General
+dialog-scroll RemoveAppDataButton
+wait 500ms
+dialog-shot 01-app-data-section
+
+# The confirmation opens over the windows, with the focus on Cancel; Cancel closes it and changes nothing.
+dialog-click RemoveAppDataButton
+wait-for dialog-visible RemoveAppDataConfirmationView
+dialog-focus CancelButton
+dialog-shot 02-remove-confirmation
+dialog-click CancelButton
+wait-for dialog-visible AppDataDescription
+dialog-scroll RemoveAppDataButton
+wait 300ms
+dialog-shot 03-after-cancel

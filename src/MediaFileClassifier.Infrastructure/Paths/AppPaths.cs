@@ -29,9 +29,11 @@ public sealed class AppPaths : IAppPaths
     public AppPaths(string dataDirectory)
     {
         DataDirectory = dataDirectory;
-        CacheDirectory = Path.Combine(dataDirectory, "cache");
-        LogsDirectory = Path.Combine(dataDirectory, "logs");
-        SettingsFile = Path.Combine(dataDirectory, "settings.json");
+        CacheDirectory = Path.Combine(dataDirectory, AppDataEntries.CacheFolderName);
+        LogsDirectory = Path.Combine(dataDirectory, AppDataEntries.LogsFolderName);
+        SettingsFile = Path.Combine(dataDirectory, AppDataEntries.SettingsFileName);
+        ModelsDirectory = Path.Combine(dataDirectory, AppDataEntries.ModelsFolderName);
+        BenchmarkFile = Path.Combine(dataDirectory, AppDataEntries.BenchmarkFileName);
     }
 
     /// <inheritdoc />
@@ -45,4 +47,10 @@ public sealed class AppPaths : IAppPaths
 
     /// <inheritdoc />
     public string SettingsFile { get; }
+
+    /// <inheritdoc />
+    public string ModelsDirectory { get; }
+
+    /// <inheritdoc />
+    public string BenchmarkFile { get; }
 }

@@ -52,7 +52,7 @@ internal static class Program
         }
         else
         {
-            result = InstallFolderRules.Validate(folder, protectedFolders, ListEntries);
+            result = Check(folder, protectedFolders);
             if (!result.IsValid)
             {
                 Show(result.Error!);
@@ -75,6 +75,25 @@ internal static class Program
             Show("Setup couldn't be started: " + ex.Message);
             return 4;
         }
+    }
+
+    /// <summary>The rules, plus what only the disk can tell: the path isn't a file and the user can create folders there.</summary>
+    internal static InstallFolderRules.Result Check(string text, IReadOnlyList<string> protectedFolders)
+    {
+        var result = InstallFolderRules.Validate(text, protectedFolders, ListEntries);
+        if (!result.IsValid)
+        {
+            return result;
+        }
+
+        if (File.Exists(result.Folder))
+        {
+            return new InstallFolderRules.Result(null, "That path is a file, not a folder.");
+        }
+
+        return CanWrite(result.Folder!)
+            ? result
+            : new InstallFolderRules.Result(null, "You can't create folders there without administrator rights. Choose a folder in your own user folder or on another drive.");
     }
 
     internal static IReadOnlyList<string>? ListEntries(string folder)
@@ -188,16 +207,10 @@ internal static class Program
 
         private void Accept(string text)
         {
-            var result = InstallFolderRules.Validate(text, protectedFolders, ListEntries);
+            var result = Check(text, protectedFolders);
             if (!result.IsValid)
             {
                 MessageBox.Show(this, result.Error, Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (!CanWrite(result.Folder!))
-            {
-                MessageBox.Show(this, "You can't create folders there without administrator rights. Choose a folder in your own user folder or on another drive.", Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

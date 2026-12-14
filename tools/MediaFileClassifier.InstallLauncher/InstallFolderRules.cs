@@ -118,7 +118,8 @@ public static class InstallFolderRules
 
     private static bool LooksLikeEarlierInstall(IReadOnlyList<string> entries) =>
         entries.Any(entry => string.Equals(entry, "Update.exe", StringComparison.OrdinalIgnoreCase))
-        && entries.Any(entry => string.Equals(entry, "current", StringComparison.OrdinalIgnoreCase));
+        && entries.Any(entry => string.Equals(entry, "current", StringComparison.OrdinalIgnoreCase))
+        && entries.Any(entry => string.Equals(entry, "Media File Classifier.exe", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsSameOrUnder(string path, string folder) =>
         string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)

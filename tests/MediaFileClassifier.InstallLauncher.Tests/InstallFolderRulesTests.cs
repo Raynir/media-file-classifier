@@ -43,7 +43,7 @@ public sealed class InstallFolderRulesTests
     [Fact]
     public void An_earlier_install_of_the_app_is_accepted()
     {
-        var result = Validate(@"D:\Apps\MediaFileClassifier", "Update.exe", "current", "packages");
+        var result = Validate(@"D:\Apps\MediaFileClassifier", "Update.exe", "current", "packages", "Media File Classifier.exe");
 
         Assert.True(result.IsValid);
     }
@@ -54,6 +54,12 @@ public sealed class InstallFolderRulesTests
     public void Half_an_install_does_not_count_as_an_earlier_install(string only)
     {
         Assert.False(Validate(@"D:\Apps\Other", only, "photos").IsValid);
+    }
+
+    [Fact]
+    public void An_install_of_another_velopack_app_is_refused()
+    {
+        Assert.False(Validate(@"D:\Apps\Other", "Update.exe", "current", "Other App.exe").IsValid);
     }
 
     [Fact]

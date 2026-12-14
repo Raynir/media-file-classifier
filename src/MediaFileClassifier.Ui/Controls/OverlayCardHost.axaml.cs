@@ -76,7 +76,16 @@ public partial class OverlayCardHost : ContentControl
         if (IsVisible)
         {
             focusBeforeOpening = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-            Dispatcher.UIThread.Post(() => card?.Focus(), DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    // Closed again before the focus moved: it must not take the focus back.
+                    if (IsVisible)
+                    {
+                        card?.Focus();
+                    }
+                },
+                DispatcherPriority.Input);
         }
         else
         {
@@ -91,18 +100,20 @@ public partial class OverlayCardHost : ContentControl
         base.OnKeyDown(e);
         if (!e.Handled && e.Key == Key.Escape)
         {
-            Close();
-            e.Handled = true;
+            e.Handled = Close();
         }
     }
 
     private void OnScrimPressed(object? sender, PointerPressedEventArgs e) => Close();
 
-    private void Close()
+    private bool Close()
     {
         if (CloseCommand is { } command && command.CanExecute(null))
         {
             command.Execute(null);
+            return true;
         }
+
+        return false;
     }
 }

@@ -2,8 +2,10 @@ using Avalonia.Controls;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Browser;
+using MediaFileClassifier.Ui.Views.Settings;
 
 namespace MediaFileClassifier.Ui.Tests.Shell;
 
@@ -16,6 +18,15 @@ public sealed class DialogFocusTests
     public Task RemoveItems_FocusesTheSafeDefaultButton_Cancel() => RunAsync(
         () => new RemoveItemsConfirmationView { DataContext = new RemoveItemsConfirmationViewModel(2, TestLocalizer.EnUs()) },
         focused => Assert.Equal("CancelButton", focused.Name));
+
+    [Fact]
+    public Task RemoveAppData_FocusesTheSafeDefaultButton_Cancel() => RunAsync(
+        () => new RemoveAppDataConfirmationView { DataContext = new RemoveAppDataConfirmationViewModel("1.5 GB", TestLocalizer.EnUs()) },
+        focused =>
+        {
+            Assert.Equal("CancelButton", focused.Name);
+            Assert.True(Assert.IsType<Button>(focused).IsCancel);
+        });
 
     [Fact]
     public Task QuitConfirmation_FocusesTheDefaultButton() => RunAsync(

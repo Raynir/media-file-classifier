@@ -23,6 +23,9 @@ public sealed partial class QuitGuard(
     IJobSystem jobs, ISettingsStore settings, ProcessingSettings processing, Localizer localizer, ILogger<QuitGuard> logger, UnsavedChangesGuard? unsaved = null)
 {
     private bool readyToClose;
+    private bool askBeforeQuitting = true;
+    private TaskCompletionSource<bool>? exitOutcome;
+    private bool exitDeferred;
 
     /// <summary>
     /// Guards a window's closing.
@@ -39,19 +42,60 @@ public sealed partial class QuitGuard(
                 // Staged changes come first. The window closes again once they are saved or dropped, and then the
                 // jobs are dealt with below.
                 e.Cancel = true;
+                exitDeferred = true;
                 _ = CloseWhenSavedAsync(window, unsaved);
                 return;
             }
 
             if (readyToClose || jobs.Current is null)
             {
+                exitOutcome?.TrySetResult(true);
                 return;
             }
 
             // Closing can't wait, so it's cancelled and the window is closed again once the jobs have stopped.
             e.Cancel = true;
+            exitDeferred = true;
             _ = CloseWhenReadyAsync(window);
         };
+    }
+
+    /// <summary>
+    /// Makes the next quit stop the jobs without asking, for a quit the user has already confirmed, such as
+    /// "Remove app data" (MFC-865).
+    /// </summary>
+    public void QuitWithoutAsking() => askBeforeQuitting = false;
+
+    /// <summary>
+    /// Quits without asking about pending jobs, for a quit the user has already confirmed, and reports whether the app
+    /// is really closing. When the quit is cancelled instead (staged changes answered with Stay, or a window that
+    /// refuses to close), the quit confirmation asks again from then on.
+    /// </summary>
+    /// <param name="tryShutdown">Starts the shutdown; returns <see langword="false"/> when it was cancelled or put off.</param>
+    /// <returns><see langword="true"/> when the app is closing.</returns>
+    public async Task<bool> QuitWithoutAskingAsync(Func<bool> tryShutdown)
+    {
+        ArgumentNullException.ThrowIfNull(tryShutdown);
+
+        QuitWithoutAsking();
+        var outcome = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        exitOutcome = outcome;
+        exitDeferred = false;
+        try
+        {
+            // A main window whose closing was put off (staged changes, stopping jobs) settles the outcome later.
+            var quitting = tryShutdown() || ((exitDeferred || outcome.Task.IsCompleted) && await outcome.Task.ConfigureAwait(true));
+            if (!quitting)
+            {
+                askBeforeQuitting = true;
+            }
+
+            return quitting;
+        }
+        finally
+        {
+            exitOutcome = null;
+        }
     }
 
     /// <summary>
@@ -64,7 +108,7 @@ public sealed partial class QuitGuard(
         ArgumentNullException.ThrowIfNull(ask);
 
         var pending = await jobs.CountPendingAsync().ConfigureAwait(true);
-        if (pending > 0 && settings.Get(processing.ConfirmQuitWhileProcessing))
+        if (askBeforeQuitting && pending > 0 && settings.Get(processing.ConfirmQuitWhileProcessing))
         {
             var confirmation = new QuitConfirmationViewModel(pending, localizer);
             if (!await ask(confirmation).ConfigureAwait(true))
@@ -97,11 +141,15 @@ public sealed partial class QuitGuard(
         return dialog.ShowDialog<bool>(owner);
     }
 
-    private static async Task CloseWhenSavedAsync(Window window, UnsavedChangesGuard unsaved)
+    private async Task CloseWhenSavedAsync(Window window, UnsavedChangesGuard unsaved)
     {
         if (await unsaved.ConfirmLeaveAsync().ConfigureAwait(true))
         {
             window.Close();
+        }
+        else
+        {
+            exitOutcome?.TrySetResult(false);
         }
     }
 
@@ -123,6 +171,10 @@ public sealed partial class QuitGuard(
         {
             readyToClose = true;
             window.Close();
+        }
+        else
+        {
+            exitOutcome?.TrySetResult(false);
         }
     }
 

@@ -24,4 +24,14 @@ public interface IAppPaths
     /// Full path of the app settings file.
     /// </summary>
     string SettingsFile { get; }
+
+    /// <summary>
+    /// Gets the folder with the downloaded AI models.
+    /// </summary>
+    string ModelsDirectory => Path.Combine(DataDirectory, AppDataEntries.ModelsFolderName);
+
+    /// <summary>
+    /// Gets the full path of the latest benchmark report.
+    /// </summary>
+    string BenchmarkFile => Path.Combine(DataDirectory, AppDataEntries.BenchmarkFileName);
 }

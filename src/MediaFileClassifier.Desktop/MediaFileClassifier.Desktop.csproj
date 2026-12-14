@@ -40,6 +40,8 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
     <PackageReference Include="Serilog.Sinks.File" />
+    <!-- The installer's hooks and, later, updates (D830). -->
+    <PackageReference Include="Velopack" />
     <InternalsVisibleTo Include="MediaFileClassifier.Desktop.Tests" />
   </ItemGroup>
 

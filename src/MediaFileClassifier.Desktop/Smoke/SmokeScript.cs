@@ -143,9 +143,9 @@ internal static class SmokeScript
                 {
                     ["idle"] => null,
                     ["items", var count] when int.TryParse(count, CultureInfo.InvariantCulture, out _) => null,
-                    ["visible" or "hidden", _] => null,
+                    ["visible" or "hidden" or "dialog-visible", _] => null,
                     ["dialog" or "no-dialog" or "popup" or "no-popup"] => null,
-                    _ => "expected 'idle', 'items <count>', 'visible <control>', 'hidden <control>', 'dialog' or 'no-dialog', then an optional timeout",
+                    _ => "expected 'idle', 'items <count>', 'visible <control>', 'hidden <control>', 'dialog-visible <control>', 'dialog' or 'no-dialog', then an optional timeout",
                 };
                 break;
             case "choose-keyframe":

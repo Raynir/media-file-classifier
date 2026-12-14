@@ -20,7 +20,7 @@ public partial class CreateLibraryWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         // The library is half made while it's being created, so the window stays until that's over (MFC-1161).
-        if (DataContext is CreateLibraryViewModel { IsCreating: true })
+        if (DataContext is CreateLibraryViewModel { IsCreating: true } && e.CloseReason == WindowCloseReason.WindowClosing)
         {
             e.Cancel = true;
         }

@@ -33,7 +33,14 @@ public sealed partial class WelcomeViewModel : ViewModelBase
         this.sender = sender;
         this.localizer = localizer;
         IsOpening = opener.IsOpening;
-        opener.IsOpeningChanged += (_, _) => IsOpening = opener.IsOpening;
+        opener.IsOpeningChanged += (_, _) =>
+        {
+            IsOpening = opener.IsOpening;
+            if (IsOpening)
+            {
+                Message = null;
+            }
+        };
     }
 
     /// <summary>

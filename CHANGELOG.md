@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Fixed
 
 - FFmpeg in the `ffmpeg\bin` folder (MFC-1158): the app finds `ffmpeg` and `ffprobe` in a `bin` subfolder of the `ffmpeg` folder next to it, which is where FFmpeg downloads unpack, as well as in `ffmpeg` itself and on `PATH`. The clean-machine import check also says whether each missing import is present on the machine it runs on.
+- Duplicate groups no longer lag behind analysis (MFC-1155): when analysis wrote embeddings while the duplicate check was idle, the check failed with "A library write can't wait for another write of the same library" and logged a warning, so new duplicates waited for the next item change. It now runs as its own write after the analysis write.
 
 ### Changed
 

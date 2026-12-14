@@ -1,0 +1,24 @@
+<ContentControl xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                x:Class="MediaFileClassifier.Ui.Controls.OverlayCardHost"
+                KeyboardNavigation.TabNavigation="Cycle">
+  <ContentControl.Template>
+    <ControlTemplate>
+      <Panel>
+        <Border x:Name="PART_Scrim" Background="{DynamicResource Brush.Scrim}" />
+        <Border x:Name="PART_Card"
+                Classes="Panel"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="{DynamicResource Size.Dialog.Width}"
+                CornerRadius="{DynamicResource Radius.Control}"
+                BorderThickness="1"
+                Focusable="True"
+                AutomationProperties.Name="{TemplateBinding Title}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </Panel>
+    </ControlTemplate>
+  </ContentControl.Template>
+</ContentControl>

@@ -142,7 +142,7 @@ public sealed class ShellCommands : ICommandContributor
             IsCheckedRule = () => localizer.IsPseudoLocalized,
         });
 
-        registry.Add(new AppCommand(OpenLogFolder, CommandGroups.Help, 100, "Command_OpenLogFolder", () => folderLauncher.OpenFolderAsync(paths.LogsDirectory))
+        registry.Add(new AppCommand(OpenLogFolder, CommandGroups.Help, HelpOrder.OpenLogFolder, "Command_OpenLogFolder", () => folderLauncher.OpenFolderAsync(paths.LogsDirectory))
         {
             IconKey = "Icon.FolderOpen",
             RequiredCapability = KnownCapabilities.RevealInFileExplorer.Id,

@@ -38,3 +38,31 @@ public static class CommandGroups
     /// <returns>The resource key.</returns>
     public static string HeaderKey(string group) => "Menu_" + char.ToUpperInvariant(group[0]) + group[1..];
 }
+
+/// <summary>
+/// The order of the commands in the Help menu (E19, MFC-1160), fixed in one place so the stories that add commands
+/// don't renumber each other. Gaps are left on purpose.
+/// </summary>
+public static class HelpOrder
+{
+    /// <summary>Keyboard shortcuts.</summary>
+    public const int KeyboardShortcuts = 10;
+
+    /// <summary>Update available (auto-update).</summary>
+    public const int UpdateAvailable = 50;
+
+    /// <summary>Check for updates (auto-update).</summary>
+    public const int CheckForUpdates = 60;
+
+    /// <summary>Setup wizard (first-run wizard).</summary>
+    public const int SetupWizard = 70;
+
+    /// <summary>Open log folder.</summary>
+    public const int OpenLogFolder = 100;
+
+    /// <summary>Copy diagnostics (diagnostics).</summary>
+    public const int CopyDiagnostics = 110;
+
+    /// <summary>About.</summary>
+    public const int About = 200;
+}

@@ -157,9 +157,15 @@ public sealed partial class ThumbnailCache(TimeProvider timeProvider, ILogger<Th
     {
         foreach (var size in Enum.GetValues<ThumbnailSize>())
         {
+            var path = library.GetThumbnailPath(itemId, size);
             try
             {
-                File.Delete(library.GetThumbnailPath(itemId, size));
+                File.Delete(path);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // No shard folder, so no thumbnail: a new item has none yet (MFC-1156). Not a failure.
+                LogNothingToDelete(logger, path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -200,4 +206,7 @@ public sealed partial class ThumbnailCache(TimeProvider timeProvider, ILogger<Th
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't delete a thumbnail of item {ItemId}")]
     private static partial void LogDeleteFailed(ILogger logger, Guid itemId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No thumbnail to delete at {Path}")]
+    private static partial void LogNothingToDelete(ILogger logger, string path);
 }

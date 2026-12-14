@@ -20,6 +20,12 @@ public interface INativeDependencyProbe
     IReadOnlyList<CapabilityDefinition> Capabilities { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the probe is slow enough to run in the background, so startup doesn't wait for
+    /// it (MFC-1163). Its capabilities stay "not checked yet" until it finishes.
+    /// </summary>
+    bool RunsInBackground => false;
+
+    /// <summary>
     /// Checks the dependency. Report problems in the status rather than by throwing.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>

@@ -20,7 +20,7 @@ The native binaries the app needs: which features use each one, how it is obtain
 
 ## How the checks work
 
-- At startup, `Program.cs` calls `ICapabilityService.RefreshAsync()`.
+- At startup, `Program.cs` calls `ICapabilityService.RefreshAsync()`. A slow probe sets `RunsInBackground` (LibVLC does: loading its plugins took 5-7 s on a first launch, MFC-1163); startup doesn't wait for it, and its flags stay "not checked yet" until it finishes.
 - That runs `NativeDependencyCapabilityContributor`, which runs every registered `INativeDependencyProbe`, logs what each one found (version and location), and sets the flags of the features that need it.
 - A missing or broken dependency disables only those features. A probe that throws is logged and treated as unavailable, and nothing crashes.
 - Flags carry a reason **code**, not text, e.g. `CapabilityReasons.FfmpegNotFound`. The UI turns it into text from `Strings.resx` (E13-S08). Without FFmpeg, a command that needs video analysis is disabled with the tooltip "Video analysis unavailable: FFmpeg not found. …". Technical details, such as error messages, go only to the log.

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Searches;
@@ -43,7 +42,7 @@ public sealed partial class SortBarViewModel : ViewModelBase
             new(SortMode.ImportDate, localizer.Get("Sort_ImportDate")),
             new(SortMode.Manual, localizer.Get("Sort_Manual")),
         ];
-        source.Changed += (_, _) => Dispatcher.UIThread.Post(Sync);
+        source.Changed += (_, _) => UiDispatch.Post(Sync);
         Sync();
     }
 

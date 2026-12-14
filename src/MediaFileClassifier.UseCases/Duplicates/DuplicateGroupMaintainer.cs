@@ -209,8 +209,7 @@ public sealed partial class DuplicateGroupMaintainer(
             }
         }
 
-        // Raised on the writer's thread: only flag the request; the run starts on the thread pool, without the writer's
-        // context (see Request).
+        // Raised on the writer's thread: only flag the request; the run starts on the thread pool.
         private void OnItemsChanged(object? sender, EventArgs e) => Request();
 
         private void OnEmbeddingsChanged(object? sender, EmbeddingsChangedEventArgs e) => Request();
@@ -224,25 +223,11 @@ public sealed partial class DuplicateGroupMaintainer(
                 {
                     var token = stopping.Token;
 
-                    // The change events are raised on the library's writer (the embeddings' right after the commit).
-                    // The run must not inherit that context, or its own writes would look nested in that write and
-                    // the writer would reject them (D072, MFC-1155).
-                    Running = RunWithoutContext(() => RunAsync(token));
+                    // The change events are raised on the library's writer (the embeddings' right after the commit),
+                    // which raises them without its context, so the run's writes don't look nested in that write
+                    // (D072, MFC-1155, MFC-1164).
+                    Running = Task.Run(() => RunAsync(token));
                 }
-            }
-        }
-
-        private static Task RunWithoutContext(Func<Task> run)
-        {
-            // SuppressFlow throws when the flow is already suppressed; then Task.Run carries no context anyway.
-            if (ExecutionContext.IsFlowSuppressed())
-            {
-                return Task.Run(run);
-            }
-
-            using (ExecutionContext.SuppressFlow())
-            {
-                return Task.Run(run);
             }
         }
 

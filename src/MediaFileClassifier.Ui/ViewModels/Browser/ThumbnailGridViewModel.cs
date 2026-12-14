@@ -198,7 +198,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
             saveTimer.Stop();
             _ = SaveTileSizeAsync();
         };
-        source.Changed += (_, _) => Dispatcher.UIThread.Post(OnSourceChanged);
+        source.Changed += (_, _) => UiDispatch.Post(OnSourceChanged);
         this.settings = settings;
         if (settings is not null)
         {

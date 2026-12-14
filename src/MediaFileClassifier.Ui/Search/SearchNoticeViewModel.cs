@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Ui.Localization;
@@ -38,7 +37,7 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
             UpdateQueryHint();
         }
 
-        source.SummaryChanged += (_, _) => Dispatcher.UIThread.Post(Update);
+        source.SummaryChanged += (_, _) => UiDispatch.Post(Update);
         Update();
     }
 

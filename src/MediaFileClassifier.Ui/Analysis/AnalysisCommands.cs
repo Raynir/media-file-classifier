@@ -97,7 +97,7 @@ public sealed partial class AnalysisCommands(
 
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(() =>
+            session.CurrentChanged += (_, _) => UiDispatch.Post(() =>
             {
                 pending.Refresh();
                 results.Refresh();

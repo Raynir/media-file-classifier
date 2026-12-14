@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.StatusBar;
@@ -31,7 +30,7 @@ public sealed class MonitoringPauseSegment(MonitoringPause pause, Localizer loca
             IconKey = "Icon.Pause",
             Command = new RelayCommand(pause.Resume),
         });
-        pause.Changed += (_, _) => Dispatcher.UIThread.Post(Show);
+        pause.Changed += (_, _) => UiDispatch.Post(Show);
         localizer.Changed += (_, _) => Show();
         Show();
     }

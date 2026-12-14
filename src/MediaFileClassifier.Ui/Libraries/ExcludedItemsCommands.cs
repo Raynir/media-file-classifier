@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
@@ -42,7 +41,7 @@ public sealed partial class ExcludedItemsCommands(
         });
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(command.Refresh);
+            session.CurrentChanged += (_, _) => UiDispatch.Post(command.Refresh);
         }
     }
 

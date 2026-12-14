@@ -43,7 +43,7 @@ public sealed class RescanCommands(ISender sender, RescanRunner runner, Localize
         });
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            session.CurrentChanged += (_, _) => UiDispatch.Post(() =>
             {
                 rescan.Refresh();
                 removeMissing.Refresh();

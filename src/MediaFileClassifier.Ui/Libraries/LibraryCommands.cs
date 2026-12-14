@@ -79,7 +79,7 @@ public sealed class LibraryCommands(
         });
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            session.CurrentChanged += (_, _) => UiDispatch.Post(() =>
             {
                 addFolder.Refresh();
                 importFiles.Refresh();

@@ -236,6 +236,37 @@ public sealed class WriteConcurrencyTests
         await writer.ExecuteAsync((db, token) => Task.CompletedTask, Token);
     }
 
+    [Fact]
+    public async Task Writer_WorkStartedFromAfterCommit_CanWrite()
+    {
+        // As a change event's listener that starts background work (MFC-1155, MFC-1164).
+        await using var bed = await LibraryTestBed.CreateAsync();
+        await using var writer = await LibraryWriter.StartAsync(new LibraryConnectionFactory(bed.Library.Layout.DatabasePath), Token);
+        Task<bool>? started = null;
+
+        await writer.ExecuteAsync(
+            (db, token) => Task.FromResult(true),
+            _ => started = Task.Run(() => writer.ExecuteAsync((db, token) => Task.FromResult(true), Token), Token),
+            Token);
+
+        Assert.True(await started!.WaitAsync(TimeSpan.FromSeconds(30), Token));
+    }
+
+    [Fact]
+    public async Task Writer_AfterCommitWritesItself_IsStillRejected()
+    {
+        await using var bed = await LibraryTestBed.CreateAsync();
+        await using var writer = await LibraryWriter.StartAsync(new LibraryConnectionFactory(bed.Library.Layout.DatabasePath), Token);
+        Task<bool>? nested = null;
+
+        await writer.ExecuteAsync(
+            (db, token) => Task.FromResult(true),
+            _ => nested = writer.ExecuteAsync((db, token) => Task.FromResult(true), Token),
+            Token);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => nested!.WaitAsync(TimeSpan.FromSeconds(30), Token));
+    }
+
     private static TimeSpan Percentile(List<TimeSpan> values, double percentile)
     {
         var sorted = values.Order().ToList();

@@ -49,6 +49,22 @@ public sealed class AboutTests
         Assert.False(overlay.IsVisible);
     });
 
+    [Fact]
+    public Task HelpMenu_FollowsTheFixedOrder() => RunAsync((_, viewModel, _) =>
+    {
+        var help = viewModel.Menu.Groups.Single(group => group.Group == CommandGroups.Help).Items;
+
+        Assert.Equal(
+            [HelpOrder.KeyboardShortcuts, HelpOrder.OpenLogFolder, HelpOrder.About],
+            help.OfType<AppCommand>().Select(item => item.Order).ToArray());
+        Assert.True(HelpOrder.KeyboardShortcuts < HelpOrder.UpdateAvailable
+            && HelpOrder.UpdateAvailable < HelpOrder.CheckForUpdates
+            && HelpOrder.CheckForUpdates < HelpOrder.SetupWizard
+            && HelpOrder.SetupWizard < HelpOrder.OpenLogFolder
+            && HelpOrder.OpenLogFolder < HelpOrder.CopyDiagnostics
+            && HelpOrder.CopyDiagnostics < HelpOrder.About);
+    });
+
     private static Task RunAsync(Action<Window, MainWindowViewModel, IServiceProvider> test) => TestApp.RunAsync(() =>
     {
         using var services = new ServiceCollection()

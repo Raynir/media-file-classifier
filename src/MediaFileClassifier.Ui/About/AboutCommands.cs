@@ -25,7 +25,7 @@ public sealed class AboutCommands : ICommandContributor
     public void Register(CommandRegistry registry)
     {
         // Always available: it needs no library, and has no shortcut of its own.
-        registry.Add(new AppCommand(ShowAbout, CommandGroups.Help, 200, "Command_About", () => about.IsOpen = !about.IsOpen)
+        registry.Add(new AppCommand(ShowAbout, CommandGroups.Help, HelpOrder.About, "Command_About", () => about.IsOpen = !about.IsOpen)
         {
             IconKey = "Icon.Help",
             InContextMenu = false,

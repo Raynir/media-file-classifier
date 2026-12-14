@@ -225,11 +225,11 @@ public sealed partial class ReportRedactor
         return value.Any(char.IsLetter);
     }
 
-    private static bool HasInnerBackslash(string value)
+    private static bool HasInnerSeparator(string value)
     {
         for (var i = 1; i < value.Length - 1; i++)
         {
-            if (value[i] == '\\' && !char.IsWhiteSpace(value[i - 1]) && !char.IsWhiteSpace(value[i + 1]))
+            if (IsSeparator(value[i]) && !char.IsWhiteSpace(value[i - 1]) && !char.IsWhiteSpace(value[i + 1]))
             {
                 return true;
             }
@@ -238,8 +238,11 @@ public sealed partial class ReportRedactor
         return false;
     }
 
-    [GeneratedRegex(@"(?<keyword>\b(?:library|collection|tag|saved search) )""(?<value>[^""\r\n]+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<keyword>\b(?:library|collection|tag|saved search) )""(?<value>(?:[^""\\\r\n]|\\.)+)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KeywordValue();
+
+    [GeneratedRegex(@"^(?:image|video|audio|application|text)/[a-z0-9.+-]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex MimeType();
 
     [GeneratedRegex(@"<(?:file|folder|path|name|library|user|computer|app data|search text)(?: \d+)?>|%USERPROFILE%", RegexOptions.CultureInvariant)]
     private static partial Regex Placeholder();
@@ -321,7 +324,20 @@ public sealed partial class ReportRedactor
             return FileToken(value);
         }
 
-        return HasInnerBackslash(value) && !value.Contains(' ', StringComparison.Ordinal) ? Numbered(otherPaths, value, "path") : null;
+        return IsRelativePath(value) ? Numbered(otherPaths, value, "path") : null;
+    }
+
+    // A path inside a library or folder, such as an item's "Italy/2024/IMG 1.jpg" or "Photos\Italy": it has a separator
+    // between two parts, and either ends in a file or has no spaces. A URL or a MIME type such as "image/jpeg" is kept.
+    private static bool IsRelativePath(string value)
+    {
+        if (!HasInnerSeparator(value) || value.Contains("://", StringComparison.Ordinal) || MimeType().IsMatch(value))
+        {
+            return false;
+        }
+
+        var last = value[(value.LastIndexOfAny(['\\', '/']) + 1)..];
+        return !value.Any(char.IsWhiteSpace) || (ExtensionOf(last) is { } extension && FileExtensions.Contains(extension));
     }
 
     private int UnquotedPathEnd(string line, int start, int root)
@@ -479,6 +495,12 @@ public sealed partial class ReportRedactor
 
         // The time, level and source of a log entry are the app's own: a tag named "Shell" mustn't mask them.
         var start = 0;
+        if (line.StartsWith("   at ", StringComparison.Ordinal))
+        {
+            // A stack frame names the app's own types; the paths in it are already redacted.
+            return line;
+        }
+
         if (line.Length > 30 && line[30] == ' ' && line.IndexOf("] ", 30, StringComparison.Ordinal) is var level and > 0
             && line.IndexOf(": ", level, StringComparison.Ordinal) is var source and > 0)
         {

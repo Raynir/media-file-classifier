@@ -1,4 +1,4 @@
-using MediaFileClassifier.UseCases.Diagnostics;
+﻿using MediaFileClassifier.UseCases.Diagnostics;
 
 namespace MediaFileClassifier.UseCases.Tests.Diagnostics;
 
@@ -47,6 +47,9 @@ public sealed class ReportRedactorTests
     [InlineData(@"Couldn't read ""holiday.HEIC""", @"Couldn't read ""<file 1>.HEIC""")]
     [InlineData(@"   at MediaFileClassifier.Ui.App.Run() in /_/src/MediaFileClassifier.Ui/App.axaml.cs:line 42", @"   at MediaFileClassifier.Ui.App.Run() in /_/src/MediaFileClassifier.Ui/App.axaml.cs:line 42")]
     [InlineData(@"Scanning ""/storage/emulated/0/DCIM/Camera/IMG_1.jpg""", @"Scanning ""/<folder 1>/<folder 2>/<folder 3>/<folder 4>/<folder 5>/<file 1>.jpg""")]
+    [InlineData(@"Running analyzer ""describer"" on ""Italy/2024/IMG 1.jpg""", @"Running analyzer ""describer"" on ""<path 1>""")]
+    [InlineData(@"Import stage ""Hash"" failed for ""Kids/a.png""", @"Import stage ""Hash"" failed for ""<path 1>""")]
+    [InlineData(@"Detected ""image/jpeg"" and ""video/mp4""", @"Detected ""image/jpeg"" and ""video/mp4""")]
     public void Redact_RemovesPaths_AndKeepsProgramPaths(string line, string expected)
         => Assert.Equal(Prefix + expected, new ReportRedactor(Context).Redact(Prefix + line));
 
@@ -54,6 +57,7 @@ public sealed class ReportRedactorTests
     [InlineData(@"Created collection ""Holidays Italy""", @"Created collection ""<name 1>""")]
     [InlineData(@"Created library ""Secret Stuff"" in ""D:\Archive""", @"Created library ""<name 1>"" in ""D:\<folder 1>""")]
     [InlineData(@"Renamed tag ""Birthday of Bob"" failed", @"Renamed tag ""<name 1>"" failed")]
+    [InlineData(@"Created collection ""My \""best\"" trip"" now", @"Created collection ""<name 1>"" now")]
     [InlineData(@"SQLite Error 19: 'UNIQUE constraint failed' for grandma", @"SQLite Error 19: 'UNIQUE constraint failed' for <name 1>")]
     [InlineData(@"fts5: syntax error near ""red car at the beach""", @"fts5: syntax error near ""<search text>""")]
     [InlineData(@"Search for Red Car at the Beach took 40 ms", @"Search for <search text> took 40 ms")]
@@ -93,6 +97,16 @@ public sealed class ReportRedactorTests
         Assert.Equal(
             "2026-12-11 14:07:55.123 +01:00 [INF] MediaFileClassifier.Desktop.Program: <name 1> started",
             new ReportRedactor(Context).Redact(line));
+    }
+
+    [Fact]
+    public void Redact_KeepsTheTypeNamesOfAStackFrame()
+    {
+        var redactor = new ReportRedactor(Context with { Names = ["Search", "App"] });
+
+        Assert.Equal(
+            "   at MediaFileClassifier.UseCases.Search.SearchMediaQueryHandler.Handle() in D:\\<folder 1>\\<file 1>.cs:line 42",
+            redactor.Redact("   at MediaFileClassifier.UseCases.Search.SearchMediaQueryHandler.Handle() in D:\\Build\\Handler.cs:line 42"));
     }
 
     [Fact]

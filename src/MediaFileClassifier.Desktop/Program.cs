@@ -164,6 +164,10 @@ internal static partial class Program
             UiCommandLine.Apply(args, host.Services);
 
             host.Start();
+
+            // This thread becomes the UI thread. Above normal, Windows gives it a processor before the analysis threads,
+            // so the window stays responsive while models run on the CPU (MFC-1163).
+            Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
             var exitCode = BuildAvaloniaApp(host.Services)
                 .StartWithClassicDesktopLifetime(args, lifetime =>
                 {

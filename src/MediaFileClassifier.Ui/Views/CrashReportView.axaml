@@ -36,7 +36,7 @@
           <PathIcon DockPanel.Dock="Left"
                     Data="{StaticResource Icon.Warning}"
                     Foreground="{DynamicResource Brush.Status.Missing.Foreground}"
-                    Margin="0,0,8,0"
+                    Margin="{DynamicResource Margin.CardIcon}"
                     VerticalAlignment="Center"
                     AutomationProperties.AccessibilityView="Raw" />
           <TextBlock Classes="Title" Text="{l:Loc Crash_Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -51,7 +51,7 @@
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
               <Button x:Name="ViewButton" Classes="accent" Content="{l:Loc Crash_View}" Command="{Binding ViewCommand}" IsDefault="True" />
               <Button x:Name="CopyButton" Command="{Binding CopyCommand}" AutomationProperties.Name="{Binding CopyName}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
                   <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsCopied}" />
                   <TextBlock Text="{Binding CopyLabel}" FontSize="{Binding $parent[Button].FontSize}" />
                 </StackPanel>
@@ -71,7 +71,7 @@
                              IsVisible="{Binding CanOpenSavedFolder}" />
           </StackPanel>
           <HyperlinkButton x:Name="GitHubLink" Command="{Binding ReportOnGitHubCommand}" AutomationProperties.Name="{l:Loc Crash_ReportOnGitHub}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="{l:Loc Crash_ReportOnGitHub}" />
               <PathIcon Classes="Small" Data="{StaticResource Icon.OpenExternal}" AutomationProperties.AccessibilityView="Raw" />
             </StackPanel>
@@ -88,7 +88,7 @@
                   Command="{Binding BackCommand}"
                   ToolTip.Tip="{l:Loc Crash_Back}"
                   AutomationProperties.Name="{l:Loc Crash_Back}"
-                  Margin="0,0,8,0">
+                  Margin="{DynamicResource Margin.CardIcon}">
             <PathIcon Data="{StaticResource Icon.ChevronDown}" RenderTransform="rotate(90deg)" />
           </Button>
           <Button x:Name="ViewerCloseButton"
@@ -102,12 +102,12 @@
           <TextBlock Classes="Title" Text="{l:Loc Crash_ViewerTitle}" VerticalAlignment="Center" />
         </DockPanel>
         <DockPanel Margin="{DynamicResource Padding.Panel}">
-          <TextBlock DockPanel.Dock="Top" Classes="Secondary" Text="{l:Loc Crash_ViewerNote}" TextWrapping="Wrap" Margin="0,0,0,8" />
-          <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+          <TextBlock DockPanel.Dock="Top" Classes="Secondary" Text="{l:Loc Crash_ViewerNote}" TextWrapping="Wrap" Margin="{DynamicResource Margin.CardNote}" />
+          <DockPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Margin.CardButtons}">
             <Button x:Name="ViewerCloseTextButton" DockPanel.Dock="Right" Content="{l:Loc Crash_Close}" Command="{Binding DismissCommand}" />
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
               <Button x:Name="ViewerCopyButton" Command="{Binding CopyCommand}" AutomationProperties.Name="{Binding CopyName}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
                   <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsCopied}" />
                   <TextBlock Text="{Binding CopyLabel}" FontSize="{Binding $parent[Button].FontSize}" />
                 </StackPanel>
@@ -123,7 +123,7 @@
                    AcceptsReturn="True"
                    TextWrapping="NoWrap"
                    FontFamily="{DynamicResource Font.Family.Mono}"
-                   FontSize="12"
+                   FontSize="{DynamicResource FontSize.Body}"
                    Height="320"
                    Background="{DynamicResource Brush.Surface.Input}"
                    ScrollViewer.HorizontalScrollBarVisibility="Auto"

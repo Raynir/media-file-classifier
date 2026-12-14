@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- MFC-1159: the folder-picker launcher shipped next to Setup.exe. .NET Framework 4.8 is part of Windows 11, so it
+       needs no runtime and is about 30 KB. The logic file is also compiled into the test project (net10). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>MediaFileClassifier-ChooseInstallFolder</AssemblyName>
+    <RootNamespace>MediaFileClassifier.InstallLauncher</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

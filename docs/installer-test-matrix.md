@@ -78,6 +78,8 @@ the app closes, and after a few seconds `settings.json`, `logs`, `cache` and `mo
 (the folder itself goes only when nothing else is in it). State: the library folder is still there. Uninstall from Installed apps, reinstall: the app starts fresh (no recent
 libraries, default settings); File > Open library opens the library with its items.
 
+**G. Custom install folder (MFC-1159).** Not run yet. Download `MediaFileClassifier-<version>-win-x64-Setup-ChooseFolder.zip` as a standard user, mark it as downloaded, unzip it and run `MediaFileClassifier-ChooseInstallFolder.exe`. Expected: a small dialog with `%LOCALAPPDATA%\MediaFileClassifier.App` in the box. (1) Type `C:\Windows\App`, `C:\Program Files\App`, `C:\` and a folder that holds your own files: each is refused with a message. (2) Browse to `D:\Apps` (or another folder of your own): the box shows `D:\Apps\MediaFileClassifier`; Install starts Setup without a UAC prompt, the app starts and the install is in that folder. (3) Install an older version this way, then run the newer `Setup.exe` or the in-app update: the app updates in that folder and keeps its settings. (4) Uninstall from Installed apps: the folder is gone, the Start menu shortcut and entry are gone, app data and libraries stay. (5) Run the launcher again with the folder left over from step 4, and with the previous install still in place (an earlier install of this app is accepted and repaired).
+
 Optional: `Setup.exe --installto C:\Users\<user>\Apps\MediaFileClassifier` installs into that folder (always a folder
 of its own: uninstall deletes it), and the portable zip runs from any folder after unzipping.
 

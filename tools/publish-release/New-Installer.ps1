@@ -111,7 +111,7 @@ if ($DownloadPrevious) {
     & vpk @download
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "No earlier $Channel release to make a delta from. Only the full package is built."
-    } else {
+    } elseif (Test-Path $previousDir) {
         $current = [System.Management.Automation.SemanticVersion] $Version
         $notOlder = @(Get-ChildItem $previousDir -File -Filter "$packId-*-full.nupkg" | Where-Object {
                 [System.Management.Automation.SemanticVersion] ($_.Name.Substring($packId.Length + 1) -replace "(-$Channel)?-full\.nupkg$", '') -ge $current

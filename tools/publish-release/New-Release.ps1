@@ -131,7 +131,8 @@ $commit = (git rev-parse HEAD).Trim()
 # A test tag (v0.0.1-ci-test.1, any major version 0) proves the workflow without making a release: it stays a draft (MFC-166).
 $testRelease = $Version.StartsWith('0.', [StringComparison]::Ordinal)
 $prerelease = $Version.Contains('-')
-$channel = if ($prerelease) { 'beta' } else { 'win' }
+# Test releases get a channel of their own, so a test draft can never be the base of a real release's delta.
+$channel = if ($testRelease) { 'test' } elseif ($prerelease) { 'beta' } else { 'win' }
 $keepDraft = $Draft -or $testRelease
 if (-not $testRelease -and ($Version -replace '-.*$', '') -ne $declared) {
     throw "The version $Version doesn't match <Version>$declared</Version> in Directory.Build.props. Bump it on the release branch first (docs/development-workflow.md)."
@@ -156,7 +157,11 @@ if (-not $DryRun) {
 }
 
 # 2. Notes from the CHANGELOG.
-if (-not $Section) { $Section = if ($testRelease) { 'Unreleased' } else { $Version } }
+if (-not $Section) {
+    # A prerelease (1.6.0-beta.1) takes its own section if there is one, else Unreleased: its entries move to the
+    # version only on the release branch.
+    $Section = if ($testRelease) { 'Unreleased' } elseif ($prerelease -and -not (Select-String -Path CHANGELOG.md -SimpleMatch "## $Version" -Quiet)) { 'Unreleased' } else { $Version }
+}
 $changelog = Get-Content CHANGELOG.md -Raw
 $escaped = [regex]::Escape($Section)
 $match = [regex]::Match($changelog, "(?ms)^## $escaped(?: — [^\r\n]*)?\r?\n(?<body>.*?)(?=^## |\z)")
@@ -180,7 +185,14 @@ New-Item -ItemType Directory -Force $output | Out-Null
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
 if (-not $SkipBuild) {
     Remove-Item $publishDir, $installerDir, $zip, $setup, $hashFile -Recurse -Force -ErrorAction SilentlyContinue
-    Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-p:PublishProfile=win-x64', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
+    # The build runs third-party MSBuild targets from NuGet packages: it doesn't get the release token.
+    $token = $env:GH_TOKEN
+    Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+    try {
+        Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-p:PublishProfile=win-x64', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
+    } finally {
+        if ($token) { $env:GH_TOKEN = $token }
+    }
     # Help > About and the first log line read the informational version (D508): it must be the tag's version plus
     # this commit, which the SDK appends (MFC-890).
     $productVersion = (Get-Item (Join-Path $publishDir 'MediaFileClassifier.Desktop.exe')).VersionInfo.ProductVersion
@@ -250,6 +262,7 @@ if (-not $prerelease) {
     $newer = @(gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName | ConvertFrom-Json | Where-Object {
             $_.tagName -match '^v\d+\.\d+\.\d+$' -and [System.Management.Automation.SemanticVersion] $_.tagName.Substring(1) -gt [System.Management.Automation.SemanticVersion] $Version
         })
+    if ($LASTEXITCODE -ne 0) { throw "gh release list failed with exit code $LASTEXITCODE." }
     $publishArguments += $(if ($newer) { '--latest=false' } else { '--latest' })
 }
 

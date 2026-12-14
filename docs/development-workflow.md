@@ -40,9 +40,9 @@ The branching and commit rules (D064).
      - `MediaFileClassifier-<version>-win-x64-Setup.exe` (about 134 MB): the per-user installer. No administrator rights; it installs into `%LOCALAPPDATA%\MediaFileClassifier.App` (D831), adds a Start menu shortcut and starts the app. When the Visual C++ runtime is missing (D828) it installs that first, with one UAC prompt. `Setup.exe --installto <folder>\MediaFileClassifier` installs elsewhere (always its own subfolder: uninstall deletes the install folder);
      - `MediaFileClassifier-<version>-win-x64.zip` (about 127 MB): the portable zip, which runs from any folder (the app is under `current\`);
      - a `.sha256` file for both;
-     - the update feed the app reads (E19-S05): `*-<version>-full.nupkg`, `*-<version>-delta.nupkg`, `releases.<channel>.json`, `assets.<channel>.json` and `RELEASES`.
+     - the update feed the app reads (E19-S05): `*-<version>-full.nupkg`, `*-<version>-delta.nupkg`, `releases.win.json`, `assets.win.json` and `RELEASES` (for the `beta` channel `*-<version>-beta-full.nupkg`, `releases.beta.json`, `RELEASES-beta` and so on).
 
-   A version with a suffix (`v1.6.0-beta.1`) becomes a GitHub prerelease in the Velopack channel `beta`; a plain version goes to the stable channel `win` and becomes "Latest", unless a newer stable release exists (a hotfix of an older line). The job summary shows the size (installer, zip, unpacked and a breakdown by native library, also in the release notes) and the row for `docs/release-sizes.md`. If the job fails after the draft was created, delete the draft on GitHub (`gh release delete v<version> --yes`) and re-run the workflow.
+   A version with a suffix (`v1.6.0-beta.1`) becomes a GitHub prerelease in the Velopack channel `beta`, with the notes of a `## 1.6.0-beta.1` section if there is one, else of `## Unreleased` (`<Version>` must still be `1.6.0`); a plain version goes to the stable channel `win` and becomes "Latest", unless a newer stable release exists (a hotfix of an older line). The job summary shows the size (installer, zip, unpacked and a breakdown by native library, also in the release notes) and the row for `docs/release-sizes.md`. If the job fails after the draft was created, delete the draft on GitHub (`gh release delete v<version> --yes`) and re-run the workflow.
 6. Add the release's row to `docs/release-sizes.md` (from the job summary; the log warns when the zip grew more than 10%).
 7. Merge `main` back into `develop`.
 
@@ -50,7 +50,7 @@ An FFmpeg copied into the install folder is lost on every update, because Velopa
 
 ### Trying the workflow
 
-Push a test tag with major version 0 (for example `v0.0.1-ci-test.1`; Velopack refuses versions below 0.0.1) from any branch that has the workflow. Everything runs as for a real release, with the `## Unreleased` notes and without the `Directory.Build.props` check, but the release stays a draft. Check its assets, then delete both: `gh release delete v0.0.1-ci-test.1 --cleanup-tag --yes`.
+Push a test tag with major version 0 (for example `v0.0.1-ci-test.1`; Velopack refuses versions below 0.0.1) from any branch that has the workflow. Everything runs as for a real release, with the `## Unreleased` notes and without the `Directory.Build.props` check, but in the Velopack channel `test`, and the release stays a draft. Check its assets, then delete both: `gh release delete v0.0.1-ci-test.1 --cleanup-tag --yes`.
 
 ### Local packages (clean-VM tests)
 

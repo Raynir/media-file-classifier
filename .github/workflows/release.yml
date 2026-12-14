@@ -3,9 +3,9 @@
 # workflow; the release job then runs tools/publish-release/New-Release.ps1 with the tag, which publishes, packs with
 # Velopack, writes the SHA-256 file and creates the GitHub Release as a draft, publishing it once every upload worked.
 #   v1.6.0          a release in the stable Velopack channel "win";
-#   v1.6.0-beta.1   a GitHub prerelease in the channel "beta";
-#   v0.x.y[-<text>] a test (major version 0, e.g. v0.0.1-ci-test.1): everything runs, but the release stays a draft
-#                   (delete it and the tag afterwards).
+#   v1.6.0-beta.1   a GitHub prerelease in the channel "beta", with the notes of its own section or of Unreleased;
+#   v0.x.y[-<text>] a test (major version 0, e.g. v0.0.1-ci-test.1): everything runs in the channel "test",
+#                   but the release stays a draft (delete it and the tag afterwards).
 # The script refuses a tag whose version doesn't match Directory.Build.props, a missing CHANGELOG section, and a tag
 # that already has a release (it never overwrites one).
 name: Release
@@ -39,7 +39,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The token isn't kept in .git/config: only gh and vpk download get it, through GH_TOKEN (not dotnet publish).
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v5
         with:

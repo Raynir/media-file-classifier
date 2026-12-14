@@ -67,7 +67,8 @@ public sealed partial class DiagnosticsCommands(
             return;
         }
 
-        // The answer to a click: shown even while informational notifications are off (DNEW: always show).
+        // The answer to a click, shown even while informational notifications are off: nothing else shows that it
+        // worked (E19-S08-T03).
         notifications.Notify(new Notification(localizer.Get("Diagnostics_Copied"), NotificationSeverity.Info, AlwaysShow: true));
     }
 

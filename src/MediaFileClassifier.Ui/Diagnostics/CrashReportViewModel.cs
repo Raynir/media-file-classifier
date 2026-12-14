@@ -149,7 +149,17 @@ public sealed partial class CrashReportViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(HasLog))]
     private async Task CopyAsync()
     {
-        await clipboard.SetTextAsync(ReportText);
+        try
+        {
+            await clipboard.SetTextAsync(ReportText);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Another app holding the clipboard: the card says so instead of showing nothing.
+            SetCaption(localizer.Get("Crash_CopyFailed"), isError: true, folder: null);
+            return;
+        }
+
         IsCopied = true;
         SetCaption(localizer.Get("Crash_CopiedNote"), isError: false, folder: null);
         copiedTimer.Stop();
@@ -183,7 +193,13 @@ public sealed partial class CrashReportViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private Task ReportOnGitHubAsync() => links.OpenAsync(NewIssueAddress);
+    private async Task ReportOnGitHubAsync()
+    {
+        if (!await links.OpenAsync(NewIssueAddress))
+        {
+            SetCaption(localizer.Format("Crash_LinkFailed", NewIssueAddress), isError: true, folder: null);
+        }
+    }
 
     private void SetCaption(string text, bool isError, string? folder)
     {

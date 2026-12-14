@@ -9,8 +9,18 @@ internal sealed class FakeTextClipboard : ITextClipboard
 {
     public string? Text { get; private set; }
 
+    /// <summary>
+    /// Gets or sets the failure to throw instead, as when another app holds the clipboard.
+    /// </summary>
+    public Exception? Failure { get; set; }
+
     public Task SetTextAsync(string text)
     {
+        if (Failure is not null)
+        {
+            return Task.FromException(Failure);
+        }
+
         Text = text;
         return Task.CompletedTask;
     }

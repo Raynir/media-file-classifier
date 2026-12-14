@@ -130,6 +130,33 @@ public sealed class CrashReportViewModelTests
         Assert.Empty(address.Query);
     });
 
+    [Fact]
+    public Task Copy_WhenTheClipboardIsBusy_SaysSo_AndDoesNotSayCopied() => TestApp.RunAsync(async () =>
+    {
+        var bed = new Bed();
+        bed.Clipboard.Failure = new System.Runtime.InteropServices.ExternalException("clipboard busy");
+        bed.Card.Show(Report("report"));
+
+        await bed.Card.CopyCommand.ExecuteAsync(null);
+
+        Assert.False(bed.Card.IsCopied);
+        Assert.True(bed.Card.IsCaptionError);
+        Assert.Equal(Localizer.Current.Get("Crash_CopyFailed"), bed.Card.Caption);
+    });
+
+    [Fact]
+    public Task ReportOnGitHub_WhenNoBrowserOpens_ShowsTheAddress() => TestApp.RunAsync(async () =>
+    {
+        var bed = new Bed();
+        bed.Links.Succeeds = false;
+        bed.Card.Show(Report("report"));
+
+        await bed.Card.ReportOnGitHubCommand.ExecuteAsync(null);
+
+        Assert.True(bed.Card.IsCaptionError);
+        Assert.Contains(CrashReportViewModel.NewIssueAddress.ToString(), bed.Card.Caption, StringComparison.Ordinal);
+    });
+
     private static CrashReport Report(string text, bool hasLog = true, string? file = null)
         => new(LastRun, "1.6.0 (a1b2c3d)", new DiagnosticsReport(text, hasLog), file);
 
@@ -172,10 +199,12 @@ public sealed class CrashReportViewModelTests
     {
         public List<Uri> Opened { get; } = [];
 
+        public bool Succeeds { get; set; } = true;
+
         public Task<bool> OpenAsync(Uri address)
         {
             Opened.Add(address);
-            return Task.FromResult(true);
+            return Task.FromResult(Succeeds);
         }
     }
 }

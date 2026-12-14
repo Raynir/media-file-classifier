@@ -5514,6 +5514,12 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Crash_SaveFailed" xml:space="preserve">
     <value>Couldn't save the file. {0}</value>
   </data>
+  <data name="Crash_CopyFailed" xml:space="preserve">
+    <value>Couldn't copy the report: another app may be using the clipboard. Try again, or save it.</value>
+  </data>
+  <data name="Crash_LinkFailed" xml:space="preserve">
+    <value>Couldn't open a browser. The address is {0}</value>
+  </data>
   <data name="Crash_SaveTitle" xml:space="preserve">
     <value>Save crash report</value>
   </data>

@@ -70,6 +70,22 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
     public partial bool IsValid { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether the library is being created: the dialog shows progress, its inputs and Cancel are
+    /// off, and it can't be closed until the library is there or the attempt failed (MFC-1161).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditable))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CloseCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BrowseCommand))]
+    public partial bool IsCreating { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the name and location can be edited.
+    /// </summary>
+    public bool IsEditable => !IsCreating;
+
+    /// <summary>
     /// Gets a value indicating whether the library has been created, so the dialog shows the folders step.
     /// </summary>
     [ObservableProperty]
@@ -117,7 +133,7 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
 
     partial void OnLocationChanged(string value) => _ = ValidateAsync();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsEditable))]
     private async Task BrowseAsync()
     {
         if (await platform.PickFolderAsync(localizer.Get("CreateLibrary_PickLocation")) is { } folder)
@@ -129,7 +145,17 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task CreateAsync()
     {
-        var result = await sender.Send(new CreateLibraryCommand(Name, Location));
+        IsCreating = true;
+        CreateLibraryResult result;
+        try
+        {
+            result = await sender.Send(new CreateLibraryCommand(Name, Location));
+        }
+        finally
+        {
+            IsCreating = false;
+        }
+
         if (result.Succeeded)
         {
             IsFoldersStep = true;
@@ -144,7 +170,7 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
         }
     }
 
-    private bool CanCreate() => IsValid && !CreateCommand.IsRunning;
+    private bool CanCreate() => IsValid && !IsCreating;
 
     [RelayCommand]
     private async Task AddFolderAsync()
@@ -167,6 +193,12 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
+    [RelayCommand(CanExecute = nameof(IsEditable))]
+    private void Close()
+    {
+        if (!IsCreating)
+        {
+            CloseRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
 }

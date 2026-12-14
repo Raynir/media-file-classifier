@@ -4,6 +4,7 @@ using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Toolbar;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
+using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 
 namespace MediaFileClassifier.Ui.Libraries;
@@ -25,6 +26,7 @@ public sealed class LibraryShell
     private readonly BrowserPages? pages;
     private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ThumbnailGridViewModel? shownGrid;
+    private ViewModelBase? browserBeforeOpening;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LibraryShell"/> class and shows the state of the session.
@@ -59,7 +61,8 @@ public sealed class LibraryShell
                 Dispatcher.UIThread.Post(Update);
             }
         };
-        opener.Failed += (_, message) => welcome.Message = message;
+        opener.IsOpeningChanged += (_, _) => ShowOpening();
+        opener.Failed += (_, message) => OpenFailed(message);
         Update();
     }
 
@@ -85,6 +88,27 @@ public sealed class LibraryShell
         }
     });
 
+    // While a library opens over an open one, the area shows the opening message, and the old view returns if the open fails (MFC-1162).
+    private void ShowOpening()
+    {
+        if (opener.IsOpening && session.Current is not null && regions.Browser != welcome)
+        {
+            browserBeforeOpening = regions.Browser;
+            regions.Browser = welcome;
+        }
+    }
+
+    private void OpenFailed(string message)
+    {
+        welcome.Message = message;
+        if (browserBeforeOpening is not null && regions.Browser == welcome && session.Current is not null)
+        {
+            regions.Browser = browserBeforeOpening;
+        }
+
+        browserBeforeOpening = null;
+    }
+
     private void Update()
     {
         // A library change shows the media browser again, so a page of the old library never stays.
@@ -99,6 +123,7 @@ public sealed class LibraryShell
         }
         else
         {
+            browserBeforeOpening = null;
             welcome.Message = null;
             regions.Navigation = navigation;
             regions.Toolbar = toolbar;

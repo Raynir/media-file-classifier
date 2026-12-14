@@ -3413,6 +3413,9 @@
   <data name="Stage_duplicates.reconcile" xml:space="preserve">
     <value>Finding duplicates</value>
   </data>
+  <data name="Stage_video.redo.item" xml:space="preserve">
+    <value>Redoing videos after FFmpeg install</value>
+  </data>
   <data name="Stage_thumbnails.regenerate" xml:space="preserve">
     <value>Regenerating thumbnails</value>
   </data>

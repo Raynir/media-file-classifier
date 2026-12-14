@@ -22,8 +22,8 @@ namespace MediaFileClassifier.UseCases.Maintenance.RedoVideos;
 /// <param name="files">Reads the file.</param>
 /// <param name="formats">Detects the file's format.</param>
 /// <param name="thumbnails">Makes and stores the thumbnails.</param>
-/// <param name="analysis">Queues the analysis of an item that waits for it, if automatic analysis is on.</param>
-public sealed class RedoVideoStage(IMediaFileSource files, IMediaFormatRegistry formats, IThumbnailCache thumbnails, AutoAnalyzeBatcher analysis) : IStageHandler
+/// <param name="services">Finds the automatic-analysis batcher when it is needed: it depends on the library session, which depends on the job system that creates this stage.</param>
+public sealed class RedoVideoStage(IMediaFileSource files, IMediaFormatRegistry formats, IThumbnailCache thumbnails, IServiceProvider services) : IStageHandler
 {
     /// <summary>
     /// The warning codes that mark a video as imported without FFmpeg.
@@ -98,7 +98,7 @@ public sealed class RedoVideoStage(IMediaFileSource files, IMediaFormatRegistry 
         // which case "Analyze pending items" picks it up.
         if (item.Status == MediaItemStatus.Pending)
         {
-            analysis.Add(item.Id);
+            ((AutoAnalyzeBatcher)services.GetService(typeof(AutoAnalyzeBatcher))!).Add(item.Id);
         }
     }
 }

@@ -27,6 +27,16 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     public event EventHandler<string>? Failed;
 
     /// <summary>
+    /// Raised when <see cref="IsOpening"/> changes.
+    /// </summary>
+    public event EventHandler? IsOpeningChanged;
+
+    /// <summary>
+    /// Gets a value indicating whether a library is being opened. Another open waits for it to end (MFC-1162).
+    /// </summary>
+    public bool IsOpening { get; private set; }
+
+    /// <summary>
     /// Gets or sets how the user is asked to restore a backup after a failed migration. Tests replace it.
     /// </summary>
     public Func<string, Task<bool>> ConfirmRestore { get; set; } = ShowRestoreDialogAsync;
@@ -37,7 +47,7 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     /// <returns>A task that completes when the library is open, or the attempt failed.</returns>
     public async Task PickAndOpenAsync()
     {
-        if (await platform.PickFolderAsync(localizer.Get("OpenLibrary_Pick")) is { } folder)
+        if (!IsOpening && await platform.PickFolderAsync(localizer.Get("OpenLibrary_Pick")) is { } folder)
         {
             await OpenAsync(folder.Id);
         }
@@ -50,13 +60,21 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     /// <returns>A task that completes when the library is open, or the attempt failed.</returns>
     public async Task OpenAsync(string libraryDirectory)
     {
-        if (!await CanLeaveAsync())
+        if (IsOpening || !await CanLeaveAsync() || IsOpening)
         {
             return;
         }
 
-        using var progress = new MigrationProgress();
-        await HandleAsync(await sender.Send(new OpenLibraryCommand(libraryDirectory, progress)));
+        SetOpening(true);
+        try
+        {
+            using var progress = new MigrationProgress();
+            await HandleAsync(await sender.Send(new OpenLibraryCommand(libraryDirectory, progress)));
+        }
+        finally
+        {
+            SetOpening(false);
+        }
     }
 
     /// <summary>
@@ -65,11 +83,30 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     /// <returns>A task that completes when the library is open, or the attempt failed.</returns>
     public async Task OpenLastAsync()
     {
-        using var progress = new MigrationProgress();
-        if (await sender.Send(new OpenLastLibraryCommand(progress)) is { } result)
+        if (IsOpening)
         {
-            await HandleAsync(result);
+            return;
         }
+
+        SetOpening(true);
+        try
+        {
+            using var progress = new MigrationProgress();
+            if (await sender.Send(new OpenLastLibraryCommand(progress)) is { } result)
+            {
+                await HandleAsync(result);
+            }
+        }
+        finally
+        {
+            SetOpening(false);
+        }
+    }
+
+    private void SetOpening(bool value)
+    {
+        IsOpening = value;
+        IsOpeningChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Switching library drops what the editor holds, so staged changes are asked about first (E07-S12-T01).

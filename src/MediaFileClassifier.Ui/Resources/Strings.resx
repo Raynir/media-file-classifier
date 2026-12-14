@@ -765,6 +765,12 @@
   <data name="Welcome_OpenLibrary" xml:space="preserve">
     <value>Open library…</value>
   </data>
+  <data name="Welcome_Opening" xml:space="preserve">
+    <value>Opening library…</value>
+  </data>
+  <data name="CreateLibrary_Creating" xml:space="preserve">
+    <value>Creating library…</value>
+  </data>
   <data name="Welcome_Recent" xml:space="preserve">
     <value>Recent libraries</value>
   </data>

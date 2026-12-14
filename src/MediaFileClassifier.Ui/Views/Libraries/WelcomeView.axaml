@@ -22,11 +22,18 @@
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
       </Border>
 
-      <StackPanel x:Name="Actions" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="{DynamicResource Space.S}">
+      <!-- While a library opens (MFC-1162). -->
+      <StackPanel IsVisible="{Binding IsOpening}" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Center" MinWidth="280">
+        <TextBlock Classes="Subtitle" Text="{l:Loc Welcome_Opening}" HorizontalAlignment="Center" />
+        <ProgressBar IsIndeterminate="True" />
+      </StackPanel>
+
+      <StackPanel x:Name="Actions" IsVisible="{Binding IsIdle}" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="{DynamicResource Space.S}">
         <Button Classes="accent" Content="{l:Loc Welcome_CreateLibrary}" Command="{Binding CreateLibraryCommand}" />
         <Button Content="{l:Loc Welcome_OpenLibrary}" Command="{Binding OpenLibraryCommand}" />
       </StackPanel>
 
+      <StackPanel IsVisible="{Binding IsIdle}" Spacing="{DynamicResource Space.S}">
       <TextBlock Classes="Subtitle"
                  Text="{l:Loc Welcome_Recent}"
                  Margin="{DynamicResource Padding.Compact}"
@@ -66,6 +73,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

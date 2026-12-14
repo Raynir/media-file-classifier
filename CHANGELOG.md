@@ -6,6 +6,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- Opening a library shows it is busy (MFC-1162): after you pick a library or choose a recent one, the welcome screen (or the area over an open library) shows "Opening library…" with a progress bar instead of staying idle, and a second open is ignored until the first ends. If opening fails, the old view and the error message are shown as before.
+- Creating a library shows progress (MFC-1161): after you confirm, the dialog shows "Creating library…" with a progress bar, the name and location boxes, Browse and Cancel are off, and the window can't be closed until the library is created or the attempt failed. A failure re-enables them and shows the error.
 - FFmpeg in the `ffmpeg\bin` folder (MFC-1158): the app finds `ffmpeg` and `ffprobe` in a `bin` subfolder of the `ffmpeg` folder next to it, which is where FFmpeg downloads unpack, as well as in `ffmpeg` itself and on `PATH`. The clean-machine import check also says whether each missing import is present on the machine it runs on.
 - Duplicate groups no longer lag behind analysis (MFC-1155): when analysis wrote embeddings while the duplicate check was idle, the check failed with "A library write can't wait for another write of the same library" and logged a warning, so new duplicates waited for the next item change. It now runs as its own write after the analysis write.
 - Importing new files no longer logs a warning with a stack trace for every thumbnail it had nothing to delete (`Couldn't delete a thumbnail of item ...`, `DirectoryNotFoundException`) (MFC-1156). A thumbnail that isn't there is now noted at debug level; a thumbnail that exists but can't be deleted still logs a warning.

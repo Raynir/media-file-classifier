@@ -12,12 +12,49 @@ namespace MediaFileClassifier.Ui.ViewModels.Libraries;
 /// The welcome screen (E02-S01-T02, E02-S02-T02), shown in the browser area while no library is open: create,
 /// open, the recent libraries, and why the last library didn't reopen.
 /// </summary>
-/// <param name="dialogs">Opens the library dialogs.</param>
-/// <param name="opener">Opens libraries.</param>
-/// <param name="sender">Sends the recent-list requests.</param>
-/// <param name="localizer">UI strings.</param>
-public sealed partial class WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer) : ViewModelBase
+public sealed partial class WelcomeViewModel : ViewModelBase
 {
+    private readonly LibraryDialogs dialogs;
+    private readonly LibraryOpener opener;
+    private readonly ISender sender;
+    private readonly Localizer localizer;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WelcomeViewModel"/> class.
+    /// </summary>
+    /// <param name="dialogs">Opens the library dialogs.</param>
+    /// <param name="opener">Opens libraries.</param>
+    /// <param name="sender">Sends the recent-list requests.</param>
+    /// <param name="localizer">UI strings.</param>
+    public WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer)
+    {
+        this.dialogs = dialogs;
+        this.opener = opener;
+        this.sender = sender;
+        this.localizer = localizer;
+        IsOpening = opener.IsOpening;
+        opener.IsOpeningChanged += (_, _) =>
+        {
+            IsOpening = opener.IsOpening;
+            if (IsOpening)
+            {
+                Message = null;
+            }
+        };
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a library is being opened, so the screen shows that instead of its actions (MFC-1162).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial bool IsOpening { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the actions and the recent list show.
+    /// </summary>
+    public bool IsIdle => !IsOpening;
+
     /// <summary>
     /// Gets the recent libraries, most recent first.
     /// </summary>

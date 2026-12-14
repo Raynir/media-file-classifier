@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.RemoveAppDataConfirmationView"
+             x:DataType="vm:RemoveAppDataConfirmationViewModel"
+             MaxWidth="460">
+  <UserControl.Styles>
+    <!-- The danger button of the duplicate resolve dialogs (D593): the destructive answer uses the error colours. -->
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Remove app data (MFC-865, D832): Cancel is the default button and Esc cancels, so Enter never deletes by accident. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="RemoveButton" Classes="danger" Content="{l:Loc AppData_ConfirmRemove}" Command="{Binding RemoveCommand}" />
+      <Button x:Name="CancelButton" Content="{l:Loc AppData_ConfirmCancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -44,6 +44,7 @@ public static class InfrastructureModule
         services.TryAddSingleton<Abstractions.Platform.IFolderLocationProbe, Files.PathFolderLocationProbe>();
         services.TryAddSingleton<ILibraryLocations, LibraryLocations>();
         services.TryAddSingleton<ILibraryDiskUsage, LibraryDiskUsageMeter>();
+        services.TryAddSingleton<IAppDataUsage, AppDataUsageMeter>();
         services.TryAddSingleton<IHardwareDetector, PortableHardwareDetector>();
         services.TryAddSingleton<IHardwareInfo, HardwareInfo>();
         services.TryAddSingleton(provider => new ProcessingSettings(provider.GetRequiredService<IHardwareInfo>().DefaultParallelism));

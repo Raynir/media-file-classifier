@@ -31,17 +31,23 @@ The branching and commit rules (D064).
    git push origin v1.0.0
    ```
 
-5. Create the GitHub Release from that tag. GitHub Actions can't be relied on yet (billing), so this runs on your machine, from the repository root, with the .NET SDK, PowerShell 7 and an authenticated `gh`:
+5. Create the GitHub Release from that tag. GitHub Actions can't be relied on yet (billing), so this runs on your machine, from the repository root, with the .NET SDK, PowerShell 7, an authenticated `gh` and the Velopack CLI at the same version as the `Velopack` package in `Directory.Packages.props` (`dotnet tool install -g vpk --version 1.2.161`; the script stops on a mismatch):
 
    ```powershell
    pwsh tools/publish-release/New-Release.ps1
    ```
 
-   The script reads the version from `Directory.Build.props`, takes the notes from the `## <version>` section of `CHANGELOG.md`, publishes with the `win-x64` publish profile (`src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`: self-contained, ReadyToRun, no trimming; a release workflow can run the same `dotnet publish -p:PublishProfile=win-x64`; about 305 MB unpacked), zips it to `artifacts/release/<version>/MediaFileClassifier-<version>-win-x64.zip` (about 124 MB) with a `.sha256` file, records the size (zip, unpacked and a breakdown by native library, in `size-report.md` and in the release notes), and runs `gh release create v<version>` with the notes and both files. It refuses to run unless the tree is clean and HEAD is the pushed tag. A version with a suffix (`1.1.0-rc.1`) becomes a pre-release.
-6. Add the release's row to `docs/release-sizes.md` (the script prints it and warns when the zip grew more than 10%). `pwsh tools/clean-machine/Test-PublishedBuild.ps1 artifacts/release/<version>/publish` checks the build's native libraries; `tools/clean-machine/README.md` has the manual pass for a clean VM.
+   The script reads the version from `Directory.Build.props`, takes the notes from the `## <version>` section of `CHANGELOG.md`, publishes with the `win-x64` publish profile (`src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`: self-contained, ReadyToRun, no trimming; about 305 MB unpacked), and packs it with Velopack (`tools/publish-release/New-Installer.ps1`, D830, about 30 s). It first fetches the latest release's package from GitHub (`vpk download github`) so a delta update can be made; releases before 1.6.0 have none. Into `artifacts/release/<version>/` it writes:
+   - `MediaFileClassifier-<version>-win-x64-Setup.exe` (about 134 MB): the per-user installer. No administrator rights; it installs into `%LOCALAPPDATA%\MediaFileClassifier.App` (D831), adds a Start menu shortcut and starts the app. When the Visual C++ runtime is missing (D828) it installs that first, with one UAC prompt. `Setup.exe --installto <folder>\MediaFileClassifier` installs elsewhere (always its own subfolder: uninstall deletes the install folder);
+   - `MediaFileClassifier-<version>-win-x64.zip` (about 127 MB): the portable zip, which runs from any folder (the app is under `current\`);
+   - a `.sha256` file for both;
+   - `installer/`: Velopack's releases folder. Its `*-<version>-full.nupkg`, `*-<version>-delta.nupkg`, `releases.win.json`, `assets.win.json` and `RELEASES` are the update feed the app reads later (E19-S05).
+
+   It records the size (installer, zip, unpacked and a breakdown by native library, in `size-report.md` and in the release notes), and runs `gh release create v<version>` with the notes and all those files. It refuses to run unless the tree is clean and HEAD is the pushed tag. A version with a suffix (`1.1.0-rc.1`) becomes a pre-release. A release workflow (MFC-166) can run the same two steps: `dotnet publish -p:PublishProfile=win-x64`, then `New-Installer.ps1`.
+6. Add the release's row to `docs/release-sizes.md` (the script prints it and warns when the zip grew more than 10%). `pwsh tools/clean-machine/Test-PublishedBuild.ps1 artifacts/release/<version>/publish` checks the build's native libraries; `tools/clean-machine/README.md` has the manual pass for a clean VM, installer included.
 7. Merge `main` back into `develop`.
 
-To try the flow before the tag exists, run it with `-DryRun` (builds and zips, prints the `gh` command) or `-Draft` (creates a draft release that only people with write access see; delete it with `gh release delete <tag> --yes`). Both also take `-Section Unreleased` for the notes, and `-Version 0.0.0-trial`. `-SkipBuild` reuses an earlier zip.
+To try the flow before the tag exists, run it with `-DryRun` (builds and packs, prints the `gh` command) or `-Draft` (creates a draft release that only people with write access see; delete it with `gh release delete <tag> --yes`). Both also take `-Section Unreleased` for the notes, and `-Version 0.0.0-trial`. `-SkipBuild` reuses the packages of an earlier run.
 
 ## Commits
 

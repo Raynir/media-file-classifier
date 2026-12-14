@@ -78,7 +78,7 @@ public sealed class LibraryDiskUsageMeter(TimeProvider clock) : ILibraryDiskUsag
         }
     }
 
-    private static long FolderSize(string path)
+    internal static long FolderSize(string path)
     {
         if (!Directory.Exists(path))
         {

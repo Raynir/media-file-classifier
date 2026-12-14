@@ -134,11 +134,68 @@ public sealed class UiTimerTests
         Assert.Single(tickThreads);
     });
 
+    [Fact]
+    public void Tick_AfterTheDispatcherWasTornDown_IsDroppedWithoutAnException_AndStopsTheTimer()
+    {
+        // As at the end of a headless test (MFC-1154): the clock fires off the UI thread and Post throws.
+        var clock = new ManualClock();
+        var uiThread = new FakeUiThread { PostFailure = new NullReferenceException() };
+        using var timer = new UiTimer(clock, Interval, uiThread);
+        var ticks = 0;
+        timer.Tick += (_, _) => ticks++;
+        timer.Start();
+
+        clock.Advance(Interval);
+        clock.Advance(Interval * 3);
+
+        Assert.Equal(0, ticks);
+        Assert.Equal(1, uiThread.Posts);
+        Assert.False(timer.IsEnabled);
+        Assert.Equal(0, clock.ActiveTimerCount);
+    }
+
+    [Fact]
+    public void Tick_WhenTheDispatcherCantBeReached_IsDroppedWithoutAnException()
+    {
+        var clock = new ManualClock();
+        var uiThread = new FakeUiThread { AccessFailure = new InvalidOperationException("no dispatcher") };
+        using var timer = new UiTimer(clock, Interval, uiThread);
+        var ticks = 0;
+        timer.Tick += (_, _) => ticks++;
+        timer.Start();
+
+        clock.Advance(Interval);
+
+        Assert.Equal(0, ticks);
+        Assert.False(timer.IsEnabled);
+        Assert.Equal(0, clock.ActiveTimerCount);
+    }
+
     // Waits by spinning: a blocking wait on the UI thread would let the dispatcher run the posted tick.
     private static void AdvanceOnAnotherThread(ManualClock clock)
     {
         var advancing = Task.Run(() => clock.Advance(Interval), TestContext.Current.CancellationToken);
         SpinWait.SpinUntil(() => advancing.IsCompleted);
         advancing.GetAwaiter().GetResult();
+    }
+
+    private sealed class FakeUiThread : IUiTimerThread
+    {
+        public Exception? AccessFailure { get; init; }
+
+        public Exception? PostFailure { get; init; }
+
+        public int Posts { get; private set; }
+
+        public bool CheckAccess() => AccessFailure is null ? false : throw AccessFailure;
+
+        public void Post(Action action)
+        {
+            Posts++;
+            if (PostFailure is not null)
+            {
+                throw PostFailure;
+            }
+        }
     }
 }

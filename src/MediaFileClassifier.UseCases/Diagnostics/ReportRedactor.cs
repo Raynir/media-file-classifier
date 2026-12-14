@@ -40,10 +40,15 @@ public sealed partial class ReportRedactor
         LibraryLayout.ThumbnailsFolderName, LibraryLayout.BackupsFolderName, LibraryLayout.CoversFolderName, LibraryLayout.SearchImagesFolderName,
     };
 
-    // A quoted bare file name with one of these extensions is a program or model file, not the user's.
-    private static readonly HashSet<string> ProgramExtensions = new(StringComparer.OrdinalIgnoreCase)
+    // A quoted value without a folder is a file name only with one of these extensions: a dotted setting key, version or
+    // host name ("appearance.theme", "10.0.26300", "www.example.dev") is no file. Paths are redacted whatever they end in.
+    private static readonly HashSet<string> FileExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".onnx", ".onnx_data", ".json", ".dll", ".exe", ".bin", ".log", ".gguf", ".safetensors", ".model", ".pdb", ".cs",
+        ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif", ".jxl", ".ico", ".svg",
+        ".psd", ".dng", ".raw", ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".srf", ".sr2", ".orf", ".rw2", ".raf", ".pef", ".srw", ".x3f", ".3fr",
+        ".mp4", ".m4v", ".mov", ".qt", ".avi", ".wmv", ".asf", ".mkv", ".webm", ".flv", ".mpg", ".mpeg", ".m2ts", ".mts", ".ts", ".3gp", ".3g2",
+        ".vob", ".ogv", ".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac", ".wma", ".xmp", ".aae", ".thm", ".lrv", ".txt", ".pdf",
+        ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".7z", ".rar", ".csv", ".htm", ".html", ".tmp", ".bak", ".db", ".lnk",
     };
 
     private readonly List<(string Prefix, PrefixKind Kind, int Index)> prefixes = [];
@@ -203,7 +208,7 @@ public sealed partial class ReportRedactor
     private static bool IsBareFileName(string value)
     {
         if (value.Length == 0 || value.Length > 260 || char.IsWhiteSpace(value[0]) || ExtensionOf(value) is not { } extension
-            || ProgramExtensions.Contains(extension))
+            || !FileExtensions.Contains(extension))
         {
             return false;
         }

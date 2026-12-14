@@ -57,9 +57,9 @@ Since E19-S08 the log writes every string value in double quotes (`{Message}` in
 | the app's data folder | `<app data>` and the rest of the path as is (only app-made names) |
 | program folders (install folder, .NET, Windows, Program Files) | kept |
 | any other rooted path, quoted or not | `<folder N>` and `<file N>.ext`, the same name keeping its number |
-| a quoted bare file name (not a program or model file) | `<file N>.ext` |
+| a quoted file name without a folder, with a media, sidecar, document or archive extension (a setting key such as `appearance.theme` or a version is kept) | `<file N>.ext` |
 | a quoted value with a backslash but no root | `<path N>` |
-| library, collection, tag, saved-search and folder names (open library and recent libraries) | `<name N>`, whole words, case ignored |
+| library, collection, tag and saved-search names (open library and recent libraries); folders are paths, redacted above | `<name N>`, whole words, case ignored |
 | recent and saved search text | `<search text>` |
 | a quoted value after "library", "collection", "tag" or "saved search" | `<name N>` |
 | the Windows user name and computer name | `<user>`, `<computer>` |

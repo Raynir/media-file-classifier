@@ -41,6 +41,10 @@ public sealed class ReportRedactorTests
     [InlineData(@"Couldn't decode ""IMG_0042.jpg"" for the preview", @"Couldn't decode ""<file 1>.jpg"" for the preview")]
     [InlineData(@"Download of ""model.onnx"" failed, try 1 of 3 again in 2 s", @"Download of ""model.onnx"" failed, try 1 of 3 again in 2 s")]
     [InlineData(@"Using ""1.6.0"" of ""http://localhost:1234/v1""", @"Using ""1.6.0"" of ""http://localhost:1234/v1""")]
+    [InlineData(@"starting on ""Microsoft Windows 10.0.26300"" (""X64""), "".NET 10.0.16""", @"starting on ""Microsoft Windows 10.0.26300"" (""X64""), "".NET 10.0.16""")]
+    [InlineData(@"Setting ""appearance.theme"" changed", @"Setting ""appearance.theme"" changed")]
+    [InlineData(@"Native dependency ""FFmpeg"": version ""7.1.1-full_build-www.gyan.dev""", @"Native dependency ""FFmpeg"": version ""7.1.1-full_build-www.gyan.dev""")]
+    [InlineData(@"Couldn't read ""holiday.HEIC""", @"Couldn't read ""<file 1>.HEIC""")]
     [InlineData(@"   at MediaFileClassifier.Ui.App.Run() in /_/src/MediaFileClassifier.Ui/App.axaml.cs:line 42", @"   at MediaFileClassifier.Ui.App.Run() in /_/src/MediaFileClassifier.Ui/App.axaml.cs:line 42")]
     [InlineData(@"Scanning ""/storage/emulated/0/DCIM/Camera/IMG_1.jpg""", @"Scanning ""/<folder 1>/<folder 2>/<folder 3>/<folder 4>/<folder 5>/<file 1>.jpg""")]
     public void Redact_RemovesPaths_AndKeepsProgramPaths(string line, string expected)

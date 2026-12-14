@@ -73,9 +73,6 @@ public sealed partial class RedactionContextSource(ISettingsService settings, IL
         {
             names.AddRange((await library.Collections.GetAllAsync(cancellationToken).ConfigureAwait(false)).Select(collection => collection.Name));
             names.AddRange((await library.Metadata.GetUserTagsAsync(cancellationToken).ConfigureAwait(false)).Select(tag => tag.Tag.Value));
-            names.AddRange((await library.Folders.GetAllAsync(cancellationToken).ConfigureAwait(false))
-                .Select(folder => Path.GetFileName(Path.TrimEndingDirectorySeparator(folder.DisplayPath)))
-                .Where(name => name.Length > 0));
             foreach (var saved in await library.SavedSearches.GetAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 names.Add(saved.Name);

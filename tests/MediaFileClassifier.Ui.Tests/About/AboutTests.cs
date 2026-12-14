@@ -55,7 +55,7 @@ public sealed class AboutTests
         var help = viewModel.Menu.Groups.Single(group => group.Group == CommandGroups.Help).Items;
 
         Assert.Equal(
-            [HelpOrder.KeyboardShortcuts, HelpOrder.OpenLogFolder, HelpOrder.About],
+            [HelpOrder.KeyboardShortcuts, HelpOrder.OpenLogFolder, HelpOrder.CopyDiagnostics, HelpOrder.About],
             help.OfType<AppCommand>().Select(item => item.Order).ToArray());
         Assert.True(HelpOrder.KeyboardShortcuts < HelpOrder.UpdateAvailable
             && HelpOrder.UpdateAvailable < HelpOrder.CheckForUpdates

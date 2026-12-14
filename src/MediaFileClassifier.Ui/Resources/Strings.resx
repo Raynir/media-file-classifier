@@ -5550,6 +5550,15 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Report_Legend" xml:space="preserve">
     <value>File paths and the names of files, folders and libraries are replaced by numbered placeholders such as &lt;file 1&gt;.</value>
   </data>
+  <data name="Command_CopyDiagnostics" xml:space="preserve">
+    <value>Copy diagnostics</value>
+  </data>
+  <data name="Diagnostics_Copied" xml:space="preserve">
+    <value>Diagnostics copied. Names and paths have been removed.</value>
+  </data>
+  <data name="Diagnostics_Failed" xml:space="preserve">
+    <value>Couldn't collect diagnostics. The log files are in Help › Open log folder.</value>
+  </data>
   <data name="Setting_OfferCrashReport" xml:space="preserve">
     <value>Offer a crash report after a crash</value>
   </data>

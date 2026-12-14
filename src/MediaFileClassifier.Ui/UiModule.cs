@@ -345,6 +345,7 @@ public static class UiModule
         services.TryAddSingleton<ITextFileSaver, AvaloniaTextFileSaver>();
         services.AddSingleton<Diagnostics.CrashReportViewModel>();
         services.AddSingleton<Diagnostics.CrashReportPresenter>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Diagnostics.DiagnosticsCommands>());
 
         // Status bar (E13-S04). Features add segments through IStatusBarContributor.
         services.AddSingleton<StatusBarViewModel>();

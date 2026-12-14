@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
@@ -39,7 +38,7 @@ public sealed class ReviewCommands(Func<NavigationPanelViewModel> panel, Pending
                 ? localizer.Get("Command_NoLibraryOpen")
                 : pending.Value == 0 ? localizer.Get("Command_ReviewPending_Nothing") : null,
         });
-        pending.Changed += (_, _) => Dispatcher.UIThread.Post(command.Refresh);
-        session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(command.Refresh);
+        pending.Changed += (_, _) => UiDispatch.Post(command.Refresh);
+        session.CurrentChanged += (_, _) => UiDispatch.Post(command.Refresh);
     }
 }

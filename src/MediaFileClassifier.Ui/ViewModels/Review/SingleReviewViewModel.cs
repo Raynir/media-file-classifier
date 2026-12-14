@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Avalonia;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Media;
@@ -108,7 +107,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         if (commands is not null)
         {
             // The shortcuts apply only while Single review is open and the action fits, so they follow its state.
-            PropertyChanged += (_, _) => Dispatcher.UIThread.Post(commands.Refresh);
+            PropertyChanged += (_, _) => UiDispatch.Post(commands.Refresh);
         }
     }
 

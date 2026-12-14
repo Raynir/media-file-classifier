@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -87,10 +86,10 @@ public sealed partial class FilterBarViewModel : ViewModelBase
 
         foreach (var filter in registry.All)
         {
-            filter.AvailabilityChanged += (_, _) => Dispatcher.UIThread.Post(Rebuild);
+            filter.AvailabilityChanged += (_, _) => UiDispatch.Post(Rebuild);
         }
 
-        source.Changed += (_, _) => Dispatcher.UIThread.Post(Sync);
+        source.Changed += (_, _) => UiDispatch.Post(Sync);
         if (sync is not null)
         {
             sync.Changed += (_, _) => UpdateChips(source.Filters);
@@ -98,12 +97,12 @@ public sealed partial class FilterBarViewModel : ViewModelBase
 
         if (browse is not null)
         {
-            browse.Changed += (_, _) => Dispatcher.UIThread.Post(OnScopeChanged);
+            browse.Changed += (_, _) => UiDispatch.Post(OnScopeChanged);
         }
 
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(ReloadEntityOptions);
+            session.CurrentChanged += (_, _) => UiDispatch.Post(ReloadEntityOptions);
         }
 
         Rebuild();

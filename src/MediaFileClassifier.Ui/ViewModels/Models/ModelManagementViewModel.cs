@@ -181,7 +181,7 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
         }
     }
 
-    private void OnModelsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+    private void OnModelsChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = RefreshAsync());
 
     private void OnLocalizerChanged(object? sender, EventArgs e)
     {

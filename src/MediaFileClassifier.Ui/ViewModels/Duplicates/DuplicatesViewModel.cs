@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Duplicates;
@@ -523,7 +522,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
     }
 
     // Reconciling raises Changed once per batch on a pool thread; the list reloads on the UI thread.
-    private void OnGroupsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+    private void OnGroupsChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = RefreshAsync());
 }
 
 /// <summary>

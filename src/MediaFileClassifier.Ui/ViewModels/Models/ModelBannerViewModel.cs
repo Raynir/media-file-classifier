@@ -284,7 +284,7 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
         ProgressText = localizer.Format("ModelBanner_Progress", Format.FileSize(progress.BytesDone), Format.FileSize(progress.TotalBytes));
     }
 
-    private void OnModelsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+    private void OnModelsChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = RefreshAsync());
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Getting the search model failed")]
     private partial void LogFailed(Exception exception);

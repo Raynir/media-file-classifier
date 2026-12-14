@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
@@ -73,7 +72,7 @@ public sealed class MaintenanceCommands(
         ];
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(() =>
+            session.CurrentChanged += (_, _) => UiDispatch.Post(() =>
             {
                 foreach (var command in commands)
                 {

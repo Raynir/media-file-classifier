@@ -273,12 +273,9 @@ public sealed partial class EmbeddingModelMigration : IDisposable
             var active = library.Library.Settings.ActiveSearchModelId;
             if (timer is null && e.Changes.Any(change => change.Embeddings.Embeddings.Count > 0 && change.Embeddings.ModelId != active))
             {
-                // The handler runs inside the write; the check must not inherit its context, or its own writes would
-                // look nested in it (D072).
-                using (ExecutionContext.SuppressFlow())
-                {
-                    timer = clock.CreateTimer(_ => Start(), null, delay, Timeout.InfiniteTimeSpan);
-                }
+                // The handler runs inside the write, but the writer raises it without its context, so the check's own
+                // writes don't look nested in it (D072, MFC-1164).
+                timer = clock.CreateTimer(_ => Start(), null, delay, Timeout.InfiniteTimeSpan);
             }
         }
     }

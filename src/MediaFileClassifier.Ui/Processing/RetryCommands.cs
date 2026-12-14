@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -53,7 +52,7 @@ public sealed partial class RetryCommands(
         });
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(library.Refresh);
+            session.CurrentChanged += (_, _) => UiDispatch.Post(library.Refresh);
         }
     }
 

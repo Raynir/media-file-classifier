@@ -39,7 +39,7 @@ public sealed class NavigationCommands(IServiceProvider services, Localizer loca
         });
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            session.CurrentChanged += (_, _) => UiDispatch.Post(() =>
             {
                 command.Refresh();
                 suggestions.Refresh();

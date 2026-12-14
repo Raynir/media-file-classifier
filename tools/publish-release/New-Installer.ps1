@@ -16,6 +16,8 @@
       - releases.win.json, assets.win.json, RELEASES: the update feed that the app reads later (E19-S05).
     A delta needs the previous release's full package in -OutputDir: -DownloadPrevious fetches it from GitHub
     Releases first ("vpk download github"). Releases before 1.6.0 have no Velopack packages, so there is none to fetch.
+    When the latest release of the channel is not older than -Version (a hotfix of an older line, such as 1.5.1 after
+    1.6.0), vpk pack would refuse it, so the download is dropped and only the full package is built (MFC-166).
 
 .PARAMETER PublishDir
     The publish folder.
@@ -33,7 +35,15 @@
     Downloads the latest release of -Channel from -RepoUrl into -OutputDir first, so a delta can be made.
 
 .PARAMETER Channel
-    The Velopack channel. "win" (Velopack's default on Windows) is the stable channel.
+    The Velopack channel. "win" (Velopack's default on Windows) is the stable channel; "beta" is for prereleases
+    (MFC-166).
+
+.PARAMETER Prerelease
+    With -DownloadPrevious: fetch the latest prerelease ("vpk download github --pre") instead of the latest stable one.
+
+.PARAMETER RepoUrl
+    The GitHub repository the previous release comes from. Defaults to the repository the workflow runs in, else
+    Raynir/media-file-classifier. GH_TOKEN, when set, is passed to vpk so the download isn't rate-limited.
 
 .EXAMPLE
     pwsh tools/publish-release/New-Installer.ps1 -PublishDir artifacts/release/1.6.0/publish -Version 1.6.0 -OutputDir artifacts/release/1.6.0/installer
@@ -46,10 +56,14 @@ param(
     [string] $ReleaseNotes,
     [switch] $DownloadPrevious,
     [string] $Channel = 'win',
-    [string] $RepoUrl = 'https://github.com/Raynir/media-file-classifier'
+    [switch] $Prerelease,
+    [string] $RepoUrl
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $RepoUrl) {
+    $RepoUrl = if ($env:GITHUB_REPOSITORY) { "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" } else { 'https://github.com/Raynir/media-file-classifier' }
+}
 
 # The pack id must not be "MediaFileClassifier": Velopack deletes %LOCALAPPDATA%\<packId> on uninstall, and
 # %LOCALAPPDATA%\MediaFileClassifier holds the app data (D831, D832).
@@ -86,9 +100,29 @@ foreach ($required in 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'licenses') {
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 
 if ($DownloadPrevious) {
-    # Fails when the repository has no Velopack release yet (every release before 1.6.0): then there is no delta.
-    & vpk download github --repoUrl $RepoUrl --channel $Channel --outputDir $OutputDir
-    if ($LASTEXITCODE -ne 0) { Write-Warning "No earlier $Channel release to make a delta from. Only the full package is built." }
+    # Into a folder of its own first, so a release that can't be the delta's base never reaches -OutputDir.
+    $previousDir = Join-Path $OutputDir '.previous'
+    Remove-Item $previousDir -Recurse -Force -ErrorAction SilentlyContinue
+    $download = @('download', 'github', '--repoUrl', $RepoUrl, '--channel', $Channel, '--outputDir', $previousDir)
+    if ($Prerelease) { $download += '--pre' }
+    if ($env:GH_TOKEN) { $download += @('--token', $env:GH_TOKEN) }
+    # Not Invoke-Native: its error message would print the token. Fails when the repository has no Velopack release
+    # of the channel yet (every release before 1.6.0): then there is no delta.
+    & vpk @download
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "No earlier $Channel release to make a delta from. Only the full package is built."
+    } elseif (Test-Path $previousDir) {
+        $current = [System.Management.Automation.SemanticVersion] $Version
+        $notOlder = @(Get-ChildItem $previousDir -File -Filter "$packId-*-full.nupkg" | Where-Object {
+                [System.Management.Automation.SemanticVersion] ($_.Name.Substring($packId.Length + 1) -replace "(-$Channel)?-full\.nupkg$", '') -ge $current
+            })
+        if ($notOlder) {
+            Write-Warning "The latest $Channel release ($($notOlder[0].Name)) is not older than $Version (a hotfix of an older line?). No delta: only the full package is built."
+        } else {
+            Get-ChildItem $previousDir -File | Move-Item -Destination $OutputDir -Force
+        }
+    }
+    Remove-Item $previousDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 $arguments = @(

@@ -1,5 +1,5 @@
-# Builds and tests the solution (E01-S11). The repository is private on GitHub Free, so the
-# triggers are narrow to save Actions minutes: long-lived branches, pull requests, and a manual run.
+# Builds and tests the solution (E01-S11). The triggers are narrow to keep runs short: long-lived branches, pull
+# requests, and a manual run. release.yml calls it for a version tag (MFC-166), so a release runs the same tests.
 name: CI
 
 on:
@@ -10,6 +10,7 @@ on:
     branches: [develop, main]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

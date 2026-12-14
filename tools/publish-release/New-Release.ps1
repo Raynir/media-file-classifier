@@ -1,11 +1,17 @@
 <#
 .SYNOPSIS
-    Builds the Windows release and publishes it as a GitHub Release (MFC-1023).
+    Builds the Windows release and publishes it as a GitHub Release (MFC-1023, MFC-166).
 
 .DESCRIPTION
-    Run from the repository root on the release's tag (docs/development-workflow.md, "Releases"). It:
-      1. reads the version from <Version> in Directory.Build.props (the tag is v<version>);
-      2. takes the release notes from the "## <version> — <date>" section of CHANGELOG.md;
+    The release workflow (.github/workflows/release.yml) runs this with -Tag when a version tag is pushed: that is the
+    canonical way to release (docs/development-workflow.md, "Releases"). Locally, -DryRun builds the same packages
+    without publishing (the clean-VM tests use them). It:
+      1. takes the version from the tag (v1.6.0 is 1.6.0; without -Tag, v<Version of Directory.Build.props>). Outside
+         test tags, the version without its prerelease suffix must equal <Version> in Directory.Build.props, so a
+         forgotten bump can't ship. A suffix (1.6.0-beta.1) makes a GitHub prerelease in the Velopack channel "beta";
+         otherwise the channel is "win". A test tag v0.<x>.<y>[-<text>] (major version 0, e.g. v0.0.1-ci-test.1) always stays a draft and takes
+         the Unreleased notes. Velopack refuses versions below 0.0.1;
+      2. takes the release notes from the "## <version> — <date>" section of CHANGELOG.md, and fails without one;
       3. publishes the desktop app with the win-x64 publish profile (src/MediaFileClassifier.Desktop/Properties/PublishProfiles,
          self-contained), adds LICENSE, THIRD_PARTY_NOTICES.md and licenses/ (the LGPL-2.1 text for LibVLC and the
          DirectML licence, from tools/publish-release/licenses), and packs it with Velopack (New-Installer.ps1, MFC-863,
@@ -15,35 +21,41 @@
       4. records the size (MFC-861): zip and unpacked size and a breakdown by native library, in
          artifacts/release/<version>/size-report.md and as a "Download size" section at the end of the release notes;
          it warns when the zip grew more than 10% over the last row of docs/release-sizes.md;
-      5. runs "gh release create" with the notes and those files.
-    GitHub Actions is not used: this works from any machine that has the .NET SDK and an authenticated gh.
+      5. creates the GitHub Release as a draft with the notes and those files, and publishes the draft only once every
+         upload worked. It never overwrites a release: it stops if one (draft or not) already has the tag.
+    It needs the .NET SDK, PowerShell 7, the vpk tool and an authenticated gh (GH_TOKEN in the workflow).
 
-    A real release needs a clean working tree, HEAD on the tag v<version>, and that tag pushed to origin.
+    A real release needs a clean working tree, HEAD on the tag, and that tag pushed to origin.
     -Draft and -DryRun skip those checks, so the whole flow can be tried before the tag exists.
 
+.PARAMETER Tag
+    The pushed tag to release, e.g. v1.6.0. The workflow passes the tag that triggered it.
+
 .PARAMETER Version
-    Overrides the version from Directory.Build.props. Only with -Draft or -DryRun.
+    Overrides the version. Only with -Draft or -DryRun, and not with -Tag.
 
 .PARAMETER Section
-    The CHANGELOG section to take the notes from. Defaults to the version. "Unreleased" works for a trial run.
+    The CHANGELOG section to take the notes from. Defaults to the version ("Unreleased" for a 0.x test version).
 
 .PARAMETER Draft
-    Creates a draft release (visible only to people with write access), which can be published or deleted on GitHub.
-    The tag is not created until the draft is published, so --target is the current commit, which must be pushed to origin.
+    Leaves the release a draft (visible only to people with write access), which can be published or deleted on GitHub.
+    Without -Tag the tag is not created until the draft is published, so --target is the current commit, which must be
+    pushed to origin.
 
 .PARAMETER DryRun
-    Builds and zips, then prints the gh command instead of running it.
+    Builds and packs, then prints the gh commands instead of running them.
 
 .PARAMETER SkipBuild
     Reuses the packages from an earlier run in artifacts/release/<version>. Not for a real release.
 
 .EXAMPLE
     pwsh tools/publish-release/New-Release.ps1 -DryRun
-    pwsh tools/publish-release/New-Release.ps1 -Draft -Section Unreleased -Version 0.0.0-trial
-    pwsh tools/publish-release/New-Release.ps1
+    pwsh tools/publish-release/New-Release.ps1 -Draft -Version 0.0.1-trial
+    pwsh tools/publish-release/New-Release.ps1 -Tag v1.6.0
 #>
 [CmdletBinding()]
 param(
+    [string] $Tag,
     [string] $Version,
     [string] $Section,
     [switch] $Draft,
@@ -101,15 +113,30 @@ $trial = $Draft -or $DryRun
 
 # 1. Version and tag.
 $declared = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-if ($Version -and -not $trial) {
-    throw 'Use -Version only with -Draft or -DryRun: a real release takes the version from Directory.Build.props.'
+$fromTag = [bool] $Tag   # PowerShell names ignore case: $tag below is the same variable.
+if ($fromTag) {
+    if ($Version) { throw 'Give -Tag or -Version, not both.' }
+    if ($Tag -notmatch '^v(?<version>.+)$') { throw "Tag '$Tag' doesn't start with v (v1.6.0, v1.6.0-beta.1)." }
+    $Version = $Matches['version']
+} elseif ($Version) {
+    if (-not $trial) { throw 'Use -Version only with -Draft or -DryRun: a real release takes the version from its tag.' }
+} else {
+    $Version = $declared
 }
-if (-not $Version) { $Version = $declared }
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
-    throw "'$Version' is not a SemVer version (1.0.0, 1.1.0-rc.1)."
+    throw "'$Version' is not a SemVer version without build metadata (1.0.0, 1.1.0-rc.1)."
 }
 $tag = "v$Version"
 $commit = (git rev-parse HEAD).Trim()
+# A test tag (v0.0.1-ci-test.1, any major version 0) proves the workflow without making a release: it stays a draft (MFC-166).
+$testRelease = $Version.StartsWith('0.', [StringComparison]::Ordinal)
+$prerelease = $Version.Contains('-')
+# Test releases get a channel of their own, so a test draft can never be the base of a real release's delta.
+$channel = if ($testRelease) { 'test' } elseif ($prerelease) { 'beta' } else { 'win' }
+$keepDraft = $Draft -or $testRelease
+if (-not $testRelease -and ($Version -replace '-.*$', '') -ne $declared) {
+    throw "The version $Version doesn't match <Version>$declared</Version> in Directory.Build.props. Bump it on the release branch first (docs/development-workflow.md)."
+}
 
 if (-not $trial) {
     if (git status --porcelain) { throw 'The working tree is not clean.' }
@@ -120,9 +147,21 @@ if (-not $trial) {
     if (-not $remote) { throw "Tag $tag isn't on origin. Push it first." }
     if (-not ($remote | Where-Object { $_ -like "$commit*" })) { throw "Tag $tag on origin points at a different commit than HEAD." }
 }
+if (-not $DryRun) {
+    # Never overwrite or add to a release: a draft doesn't hold its tag, so gh would happily create a second one.
+    $existing = gh release list --limit 1000 --json tagName,isDraft | ConvertFrom-Json | Where-Object tagName -EQ $tag
+    if ($LASTEXITCODE -ne 0) { throw "gh release list failed with exit code $LASTEXITCODE." }
+    if ($existing) {
+        throw "A release$(if ($existing[0].isDraft) { ' (draft)' }) for $tag already exists. To build it again, delete it on GitHub first."
+    }
+}
 
 # 2. Notes from the CHANGELOG.
-if (-not $Section) { $Section = $Version }
+if (-not $Section) {
+    # A prerelease (1.6.0-beta.1) takes its own section if there is one, else Unreleased: its entries move to the
+    # version only on the release branch.
+    $Section = if ($testRelease) { 'Unreleased' } elseif ($prerelease -and -not (Select-String -Path CHANGELOG.md -SimpleMatch "## $Version" -Quiet)) { 'Unreleased' } else { $Version }
+}
 $changelog = Get-Content CHANGELOG.md -Raw
 $escaped = [regex]::Escape($Section)
 $match = [regex]::Match($changelog, "(?ms)^## $escaped(?: — [^\r\n]*)?\r?\n(?<body>.*?)(?=^## |\z)")
@@ -146,18 +185,32 @@ New-Item -ItemType Directory -Force $output | Out-Null
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
 if (-not $SkipBuild) {
     Remove-Item $publishDir, $installerDir, $zip, $setup, $hashFile -Recurse -Force -ErrorAction SilentlyContinue
-    Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-p:PublishProfile=win-x64', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
+    # The build runs third-party MSBuild targets from NuGet packages: it doesn't get the release token.
+    $token = $env:GH_TOKEN
+    Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+    try {
+        Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-p:PublishProfile=win-x64', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
+    } finally {
+        if ($token) { $env:GH_TOKEN = $token }
+    }
+    # Help > About and the first log line read the informational version (D508): it must be the tag's version plus
+    # this commit, which the SDK appends (MFC-890).
+    $productVersion = (Get-Item (Join-Path $publishDir 'MediaFileClassifier.Desktop.exe')).VersionInfo.ProductVersion
+    if ($productVersion -ne "$Version+$commit") {
+        throw "The published app's version is '$productVersion', not '$Version+$commit'."
+    }
     foreach ($required in @('LICENSE', 'THIRD_PARTY_NOTICES.md', $licenseSource)) {
         if (-not (Test-Path $required)) { throw "$required is missing: the release zip must carry the licence texts." }
     }
     Copy-Item LICENSE, THIRD_PARTY_NOTICES.md -Destination $publishDir
     Copy-Item $licenseSource -Destination (Join-Path $publishDir 'licenses') -Recurse -Exclude 'README.md'
-    # The delta is made against the latest release on GitHub, which "vpk download github" fetches first. A trial
-    # version such as 0.0.0-trial isn't newer than that release, which vpk pack refuses, so it gets no delta.
-    $downloadPrevious = -not $Version.Contains('-')
-    & (Join-Path $PSScriptRoot 'New-Installer.ps1') -PublishDir $publishDir -Version $Version -OutputDir $installerDir -ReleaseNotes $notesFile -DownloadPrevious:$downloadPrevious
-    Copy-Item (Join-Path $installerDir 'MediaFileClassifier.App-win-Portable.zip') $zip
-    Copy-Item (Join-Path $installerDir 'MediaFileClassifier.App-win-Setup.exe') $setup
+    # The delta is made against the latest release of the channel on GitHub, which "vpk download github" fetches
+    # first (New-Installer.ps1 drops it when it isn't older, as for a hotfix of an older line). A test version such as
+    # 0.0.1-trial is older than every release, so it gets no delta.
+    $downloadPrevious = -not $testRelease
+    & (Join-Path $PSScriptRoot 'New-Installer.ps1') -PublishDir $publishDir -Version $Version -OutputDir $installerDir -ReleaseNotes $notesFile -Channel $channel -Prerelease:$prerelease -DownloadPrevious:$downloadPrevious
+    Copy-Item (Join-Path $installerDir "MediaFileClassifier.App-$channel-Portable.zip") $zip
+    Copy-Item (Join-Path $installerDir "MediaFileClassifier.App-$channel-Setup.exe") $setup
 }
 foreach ($file in $zip, $setup) {
     if (-not (Test-Path $file)) { throw "$file doesn't exist. Run without -SkipBuild." }
@@ -165,11 +218,13 @@ foreach ($file in $zip, $setup) {
 # This version's update packages and the feed, as "vpk upload github" would upload them. Not the previous release's
 # full package, which only served as the delta's base.
 $feed = @(Get-ChildItem $installerDir -File | Where-Object {
-        $_.Name -in 'releases.win.json', 'assets.win.json', 'RELEASES' -or $_.Name -like "*-$Version-full.nupkg" -or $_.Name -like "*-$Version-delta.nupkg"
+        # Velopack names a non-default channel's packages MediaFileClassifier.App-<version>-<channel>-full.nupkg.
+        $_.Name -in "releases.$channel.json", "assets.$channel.json" -or $_.Name -like 'RELEASES*' -or
+        $_.Name -match "^MediaFileClassifier\.App-$([regex]::Escape($Version))(-$channel)?-(full|delta)\.nupkg$"
     } | ForEach-Object FullName)
 $size = Get-SizeReport $publishDir $zip $setup $Version
 Set-Content -Path (Join-Path $output 'size-report.md') -Value $size.Text -Encoding utf8
-Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Run the Setup.exe: it installs for your Windows account only, without administrator rights, and starts the app. If the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) that model analysis needs is missing, Setup installs it first, which asks for administrator approval once. The portable zip runs from any folder and needs that runtime installed by hand. The build is not signed yet, so Windows SmartScreen may warn: choose More info, then Run anyway. Video analysis needs FFmpeg installed separately (docs/native-dependencies.md).' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
+Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Run the Setup.exe: it installs for your Windows account only, without administrator rights, and starts the app. If the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) that model analysis needs is missing, Setup installs it first, which asks for administrator approval once. The portable zip runs from any folder and needs that runtime installed by hand. The build is not signed yet, so Windows SmartScreen may warn: choose More info, then Run anyway. Video analysis needs FFmpeg installed separately (docs/native-dependencies.md): put it on PATH or in a folder of its own, not in the install folder, which an update replaces.' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
 $notes = Get-Content $notesFile -Raw
 Write-Host $size.Text
 $current = [version]($Version -replace '-.*$', '')
@@ -184,7 +239,11 @@ if ($history) {
         Write-Warning ('The zip grew {0:P0} over {1} ({2:N1} MB to {3:N1} MB). Check the breakdown above, then add the row to docs/release-sizes.md.' -f ($size.ZipMb / $previous - 1), $last[1], $previous, $size.ZipMb)
     }
 }
-Write-Host ('Add to docs/release-sizes.md: | {0} | {1:N1} | {2:N1} | <what changed> |' -f $Version, $size.ZipMb, $size.UnpackedMb)
+$sizeRow = '| {0} | {1:N1} | {2:N1} | <what changed> |' -f $Version, $size.ZipMb, $size.UnpackedMb
+Write-Host "Add to docs/release-sizes.md: $sizeRow"
+if ($env:GITHUB_STEP_SUMMARY) {
+    Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value (@("## Media File Classifier $Version", '', $size.Text, '', 'Row for docs/release-sizes.md:', '', '```', $sizeRow, '```', '') -join [Environment]::NewLine)
+}
 $hashLines = foreach ($file in $setup, $zip) {
     $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
     '{0}: {1:N1} MB, sha256 {2}' -f (Split-Path $file -Leaf), ((Get-Item $file).Length / 1MB), $hash | Write-Host
@@ -192,10 +251,20 @@ $hashLines = foreach ($file in $setup, $zip) {
 }
 Set-Content -Path $hashFile -Value $hashLines -Encoding ascii
 
-# 4. The release.
-$ghArguments = @('release', 'create', $tag, $setup, $zip, $hashFile) + $feed + @('--title', "Media File Classifier $Version", '--notes-file', $notesFile)
-if ($Version -match '-') { $ghArguments += '--prerelease' }
-if ($Draft) { $ghArguments += @('--draft', '--target', $commit) } else { $ghArguments += '--verify-tag' }
+# 4. The release: a draft with every file first, published only once all uploads worked.
+$ghArguments = @('release', 'create', $tag, $setup, $zip, $hashFile) + $feed + @('--title', "Media File Classifier $Version", '--notes-file', $notesFile, '--draft')
+if ($prerelease) { $ghArguments += '--prerelease' }
+# A local -Draft trial runs before the tag exists: GitHub creates it when the draft is published.
+if ($trial -and -not $fromTag) { $ghArguments += @('--target', $commit) } else { $ghArguments += '--verify-tag' }
+$publishArguments = @('release', 'edit', $tag, '--draft=false')
+if (-not $prerelease) {
+    # A hotfix of an older line (1.5.1 after 1.6.0) must not become "Latest", which the stable update feed follows.
+    $newer = @(gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName | ConvertFrom-Json | Where-Object {
+            $_.tagName -match '^v\d+\.\d+\.\d+$' -and [System.Management.Automation.SemanticVersion] $_.tagName.Substring(1) -gt [System.Management.Automation.SemanticVersion] $Version
+        })
+    if ($LASTEXITCODE -ne 0) { throw "gh release list failed with exit code $LASTEXITCODE." }
+    $publishArguments += $(if ($newer) { '--latest=false' } else { '--latest' })
+}
 
 if ($DryRun) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -210,8 +279,17 @@ if ($DryRun) {
     Write-Host "`nDry run. Notes ($notesFile):`n"
     Write-Host $notes
     Write-Host "`nWould run: gh $($ghArguments -join ' ')"
+    if (-not $keepDraft) { Write-Host "Then: gh $($publishArguments -join ' ')" }
     return
 }
 
 Invoke-Native gh $ghArguments
-Write-Host "`nCreated release $tag$(if ($Draft) { ' (draft)' })."
+if ($keepDraft) {
+    Write-Host "`nCreated the draft release $tag. Publish or delete it on GitHub."
+} else {
+    Invoke-Native gh $publishArguments
+    Write-Host "`nPublished release $tag."
+}
+if ($env:GITHUB_STEP_SUMMARY) {
+    Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Release $tag$(if ($keepDraft) { ' (draft)' }) created with $($feed.Count + 3) files; Velopack channel ``$channel``."
+}

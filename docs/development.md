@@ -37,7 +37,7 @@ dotnet test
 
 The tests run on Microsoft.Testing.Platform. `global.json` opts `dotnet test` into it.
 
-To check that unhandled exceptions are logged rather than closing the app, run a Debug build with `--simulate-crash`:
+To check that unhandled exceptions are logged, run a Debug build with `--simulate-crash`. It throws once on the UI thread (logged, the app keeps running) and then on a background thread, which ends the process like a real crash; the next start shows the "didn't close properly" card with the crash report (E19-S08):
 
 ```powershell
 dotnet run --project src/MediaFileClassifier.Desktop -- --simulate-crash

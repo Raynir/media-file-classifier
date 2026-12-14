@@ -22,6 +22,9 @@ public static class AppDataEntries
     /// <summary>The latest benchmark report.</summary>
     public const string BenchmarkFileName = "benchmark.json";
 
+    /// <summary>The folder with the markers of the running app windows, for unclean-exit detection (D851).</summary>
+    public const string RunMarkersFolderName = "running";
+
     /// <summary>
     /// Gets every entry the app creates in the data folder, by name, with whether it is a folder; also the temporary
     /// and backup copies written next to the files.
@@ -36,6 +39,7 @@ public static class AppDataEntries
         new(LogsFolderName, IsFolder: true),
         new(CacheFolderName, IsFolder: true),
         new(ModelsFolderName, IsFolder: true),
+        new(RunMarkersFolderName, IsFolder: true),
     ];
 }
 

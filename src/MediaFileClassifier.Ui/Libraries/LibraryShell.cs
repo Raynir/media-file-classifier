@@ -23,6 +23,7 @@ public sealed class LibraryShell
     private readonly NavigationPanelViewModel? navigation;
     private readonly ToolbarViewModel? toolbar;
     private readonly BrowserPages? pages;
+    private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ThumbnailGridViewModel? shownGrid;
 
     /// <summary>
@@ -63,9 +64,26 @@ public sealed class LibraryShell
     }
 
     /// <summary>
+    /// Gets a task that completes once the startup's attempt to reopen the last library ended, whatever its outcome,
+    /// so what waits for a settled window (the crash report, E19-S08) can follow it.
+    /// </summary>
+    public Task Started => started.Task;
+
+    /// <summary>
     /// Reopens the last library, if the setting allows, once the main window is up.
     /// </summary>
-    public void Start() => Dispatcher.UIThread.Post(() => _ = opener.OpenLastAsync());
+    public void Start() => Dispatcher.UIThread.Post(async () =>
+    {
+        try
+        {
+            await opener.OpenLastAsync();
+            started.TrySetResult();
+        }
+        catch (Exception ex)
+        {
+            started.TrySetException(ex);
+        }
+    });
 
     private void Update()
     {

@@ -295,6 +295,11 @@
                            DataContext="{Binding Shortcuts}"
                            IsVisible="{Binding State.IsOpen}" />
 
+  <!-- The "didn't close properly" card (E19-S08), over everything but About. -->
+  <v:CrashReportView x:Name="CrashReport"
+                     DataContext="{Binding CrashReport}"
+                     IsVisible="{Binding IsOpen, FallbackValue=False}" />
+
   <!-- About (MFC-1023), over everything. -->
   <v:AboutView x:Name="About"
                DataContext="{Binding About}"

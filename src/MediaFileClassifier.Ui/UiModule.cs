@@ -91,6 +91,7 @@ public static class UiModule
             .Register<SettingsViewModel, SettingsView>()
             .Register<QuitConfirmationViewModel, QuitConfirmationView>()
             .Register<About.AboutViewModel, AboutView>()
+            .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<SavedSearchNameViewModel, SavedSearchNameView>()
@@ -338,6 +339,12 @@ public static class UiModule
         services.AddSingleton(About.AppVersion.Current);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, About.AboutCommands>());
         services.AddSingleton<About.AboutViewModel>();
+
+        // Crash reports and Copy diagnostics (E19-S08).
+        services.TryAddSingleton<ILinkLauncher, AvaloniaLinkLauncher>();
+        services.TryAddSingleton<ITextFileSaver, AvaloniaTextFileSaver>();
+        services.AddSingleton<Diagnostics.CrashReportViewModel>();
+        services.AddSingleton<Diagnostics.CrashReportPresenter>();
 
         // Status bar (E13-S04). Features add segments through IStatusBarContributor.
         services.AddSingleton<StatusBarViewModel>();

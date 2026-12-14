@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Crash reports (MFC-902, E19-S08, D851, D852, D855): after a run that didn't close properly (a crash, a killed process or a power cut), the next start shows a card "The app didn't close properly last time" once the window and the last library are open, with View report, Copy, Save… and Dismiss and a "Report on GitHub" link. The report is saved in `logs\crash-reports` and kept 30 days. Settings › General › "Offer a crash report after a crash" turns it off. Nothing is sent anywhere. Detection uses a marker file per running window, removed on every clean exit (`IRunMarker.MarkCleanExit`, which the update restart must call too; docs/diagnostics.md).
+
 ### Fixed
 
 - FFmpeg in the `ffmpeg\bin` folder (MFC-1158): the app finds `ffmpeg` and `ffprobe` in a `bin` subfolder of the `ffmpeg` folder next to it, which is where FFmpeg downloads unpack, as well as in `ffmpeg` itself and on `PATH`. The clean-machine import check also says whether each missing import is present on the machine it runs on.

@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
+using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Discovery;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Hashing;
@@ -8,6 +9,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.NativeDependencies;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Capabilities;
+using MediaFileClassifier.Infrastructure.Diagnostics;
 using MediaFileClassifier.Infrastructure.Discovery;
 using MediaFileClassifier.Infrastructure.Hardware;
 using MediaFileClassifier.Infrastructure.Hashing;
@@ -35,6 +37,11 @@ public static class InfrastructureModule
     {
         services.TryAddSingleton<IAppPaths, AppPaths>();
         services.TryAddSingleton<ISettingsService, JsonSettingsService>();
+
+        // Crash reports and diagnostics (E19-S08). The desktop head registers its run marker first, as it begins at startup.
+        services.TryAddSingleton<IRunMarker, FileRunMarker>();
+        services.TryAddSingleton<ILogReader, LogFileReader>();
+        services.TryAddSingleton<ICrashReportStore, CrashReportStore>();
         services.TryAddSingleton<ILibrarySettingValues, NoLibrarySettingValues>();
         services.TryAddSingleton<ISettingsStore, SettingsStore>();
         services.TryAddSingleton<IHardwareOverrides>(provider => new SettingsHardwareOverrides(provider));

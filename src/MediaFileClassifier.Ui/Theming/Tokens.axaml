@@ -171,6 +171,8 @@
 
   <!-- Typography. Figma uses Roboto; the app bundles Inter (Avalonia.Fonts.Inter) until the font is decided. -->
   <FontFamily x:Key="Font.Family">fonts:Inter#Inter, $Default</FontFamily>
+  <!-- Monospace text such as the crash report (E19-S08). -->
+  <FontFamily x:Key="Font.Family.Mono">Cascadia Mono, Consolas, Courier New, $Default</FontFamily>
   <x:Double x:Key="FontSize.Title">18</x:Double>
   <x:Double x:Key="FontSize.Subtitle">14</x:Double>
   <x:Double x:Key="FontSize.Body">12</x:Double>

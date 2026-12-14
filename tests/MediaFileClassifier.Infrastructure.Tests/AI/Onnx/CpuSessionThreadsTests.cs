@@ -5,8 +5,8 @@ using MediaFileClassifier.Testing.Hardware;
 namespace MediaFileClassifier.Infrastructure.Tests.AI.Onnx;
 
 /// <summary>
-/// Tests for the intra-op threads of CPU sessions (MFC-1163): the sessions of the files analysed in parallel share the
-/// logical processors but one, so the UI thread keeps a processor.
+/// Tests for the intra-op threads of CPU sessions (MFC-1163): the AI tasks that run at once share the logical
+/// processors but one, so the UI thread keeps a processor.
 /// </summary>
 public sealed class CpuSessionThreadsTests
 {
@@ -23,11 +23,21 @@ public sealed class CpuSessionThreadsTests
     [Fact]
     public void CpuOptions_UseTheSharedThreadCount()
     {
+        var factory = new OnnxSessionFactory(hardware: new FakeHardwareInfo(defaultParallelism: 4, cpuCores: 8), aiConcurrency: () => 2);
+
+        using var options = factory.CreateOptions(ExecutionProvider.Cpu, threads: 0);
+
+        Assert.Equal(3, options.IntraOpNumThreads);
+    }
+
+    [Fact]
+    public void CpuOptions_WithoutTheAiPoolLimit_UseAllProcessorsButOne()
+    {
         var factory = new OnnxSessionFactory(hardware: new FakeHardwareInfo(defaultParallelism: 4, cpuCores: 8));
 
         using var options = factory.CreateOptions(ExecutionProvider.Cpu, threads: 0);
 
-        Assert.Equal(1, options.IntraOpNumThreads);
+        Assert.Equal(7, options.IntraOpNumThreads);
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Errors;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.AI.Embeddings;
 using MediaFileClassifier.Infrastructure.AI.Models;
 using MediaFileClassifier.Infrastructure.AI.Onnx;
@@ -25,7 +26,12 @@ public static class AiModule
     public static IServiceCollection AddAi(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<OnnxSessionFactory>();
+        services.TryAddSingleton(provider => new OnnxSessionFactory(
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<OnnxSessionFactory>>(),
+            provider.GetService<IHardwareInfo>(),
+            () => provider.GetService<ProcessingSettings>() is { } processing && provider.GetService<ISettingsStore>() is { } settings
+                ? settings.Get(processing.AiConcurrency)
+                : ProcessingSettings.DefaultAiConcurrency));
         services.TryAddSingleton<IExecutionProviderStatus, ExecutionProviderStatus>();
         services.TryAddSingleton<IAiProviderRegistry, AiProviderRegistry>();
         services.TryAddSingleton<IModelStore, ModelStore>();

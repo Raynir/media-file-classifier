@@ -34,6 +34,7 @@ public sealed class OnnxSessionFactory
 
     private readonly ILogger logger;
     private readonly IHardwareInfo? hardware;
+    private readonly Func<int>? aiConcurrency;
     private readonly ConcurrentDictionary<(string Path, ExecutionProvider Provider), string> failedRuns = new();
     private readonly ConcurrentDictionary<(string Path, ExecutionProvider Provider, string Kind), bool> logged = new();
 
@@ -45,8 +46,13 @@ public sealed class OnnxSessionFactory
     /// Detected hardware, which gives the default execution provider and the GPU adapter. Without it, the default is
     /// the CPU and GPU providers use adapter 0.
     /// </param>
-    public OnnxSessionFactory(ILogger<OnnxSessionFactory>? logger = null, IHardwareInfo? hardware = null)
+    /// <param name="aiConcurrency">
+    /// Reads how many AI tasks run at once (the AI pool's limit), which share the processors of CPU sessions; or
+    /// <see langword="null"/> for one.
+    /// </param>
+    public OnnxSessionFactory(ILogger<OnnxSessionFactory>? logger = null, IHardwareInfo? hardware = null, Func<int>? aiConcurrency = null)
     {
+        this.aiConcurrency = aiConcurrency;
         this.logger = logger ?? NullLogger<OnnxSessionFactory>.Instance;
         this.hardware = hardware;
     }
@@ -207,12 +213,12 @@ public sealed class OnnxSessionFactory
     private string DescribeGpu() => hardware?.PreferredGpu is { } gpu ? $"{gpu.AdapterIndex}, {gpu.Name}" : "0";
 
     /// <summary>
-    /// Chooses the intra-op threads of a CPU session (MFC-1163): the logical processors but one, shared by the files
-    /// analysed in parallel, and at least one. ONNX Runtime's default, a thread per core in every session, with
-    /// several sessions busy at once, left the UI thread without a processor and froze the window.
+    /// Chooses the intra-op threads of a CPU session (MFC-1163): the logical processors but one, shared by the AI tasks
+    /// that run at once, and at least one. ONNX Runtime's default, a spinning thread per core, next to the CPU pool's
+    /// work, left the UI thread without a processor and froze the window.
     /// </summary>
     /// <param name="logicalProcessors">The machine's logical processors.</param>
-    /// <param name="parallelism">How many files are analysed at once.</param>
+    /// <param name="parallelism">How many AI tasks run at once.</param>
     /// <returns>The thread count.</returns>
     public static int CpuThreadsPerSession(int logicalProcessors, int parallelism)
         => Math.Max(1, (logicalProcessors - 1) / Math.Max(1, parallelism));
@@ -230,7 +236,7 @@ public sealed class OnnxSessionFactory
         {
             if (threads <= 0 && hardware is not null)
             {
-                threads = CpuThreadsPerSession(hardware.Profile.LogicalProcessorCount, hardware.DefaultParallelism);
+                threads = CpuThreadsPerSession(hardware.Profile.LogicalProcessorCount, aiConcurrency?.Invoke() ?? 1);
             }
 
             // Idle threads sleep instead of spinning, so waiting sessions leave the processors to the UI (MFC-1163).

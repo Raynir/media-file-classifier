@@ -42,15 +42,28 @@ public sealed partial class NativeDependencyCapabilityContributor(
             return;
         }
 
+        // Registered now, so they read "not checked yet" meanwhile: a capability without a flag counts as available.
+        foreach (var capability in needsBackground)
+        {
+            capabilities.Get(capability);
+        }
+
         BackgroundProbes = Task.Run(
             async () =>
             {
-                foreach (var probe in background)
+                try
                 {
-                    statuses[probe] = await ProbeSafelyAsync(probe, cancellationToken);
-                }
+                    foreach (var probe in background)
+                    {
+                        statuses[probe] = await ProbeSafelyAsync(probe, cancellationToken);
+                    }
 
-                Apply(capabilities, statuses, needsBackground.Contains);
+                    Apply(capabilities, statuses, needsBackground.Contains);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    LogBackgroundFailed(ex);
+                }
             },
             CancellationToken.None);
     }
@@ -126,6 +139,9 @@ public sealed partial class NativeDependencyCapabilityContributor(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Native dependency {Dependency}: unavailable, {Problem}, at {Location}. {Detail}")]
     private partial void LogUnavailable(string dependency, CapabilityReason? problem, string? location, string? detail);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Setting the flags of the background native dependency probes failed")]
+    private partial void LogBackgroundFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Native dependency {Dependency}: the probe failed")]
     private partial void LogProbeFailed(Exception exception, string dependency);

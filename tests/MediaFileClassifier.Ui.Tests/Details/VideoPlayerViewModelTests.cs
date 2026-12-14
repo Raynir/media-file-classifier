@@ -211,6 +211,21 @@ public sealed class VideoPlayerViewModelTests
     });
 
     [Fact]
+    public Task Show_BeforeLibVlcIsChecked_SaysWhyOnceItFailsToLoad() => TestApp.RunAsync(() =>
+    {
+        gate.SetUnavailable(KnownCapabilities.VideoPlayback.Id, "Not checked yet.");
+        using var video = Create();
+        video.Show(Item(MediaType.Video, "a.mp4"));
+        Settle();
+
+        gate.SetUnavailable(KnownCapabilities.VideoPlayback.Id, "Video playback unavailable: LibVLC failed to load.");
+
+        Assert.Equal(PlaybackState.Failed, video.State);
+        Assert.Equal("Video playback unavailable: LibVLC failed to load.", video.FailureText);
+        Assert.Empty(factory.Players);
+    });
+
+    [Fact]
     public Task CapabilityChange_AfterTheSelectionMovedOn_OpensNothing() => TestApp.RunAsync(() =>
     {
         gate.SetUnavailable(KnownCapabilities.VideoPlayback.Id, "Not checked yet.");

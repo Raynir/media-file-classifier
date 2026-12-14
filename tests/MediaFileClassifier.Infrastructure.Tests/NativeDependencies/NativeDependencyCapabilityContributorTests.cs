@@ -3,6 +3,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.NativeDependencies;
 using MediaFileClassifier.Infrastructure.Capabilities;
 using MediaFileClassifier.Infrastructure.NativeDependencies;
 using Microsoft.Extensions.Logging.Abstractions;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.NativeDependencies;
 
@@ -90,13 +91,13 @@ public sealed class NativeDependencyCapabilityContributorTests
         await capabilities.RefreshAsync(TestContext.Current.CancellationToken);
 
         Assert.True(capabilities.Get(KnownCapabilities.VideoAnalysis).IsAvailable);
-        var playback = capabilities.Get(KnownCapabilities.VideoPlayback);
+        var playback = Assert.Single(capabilities.Flags, flag => flag.Id == KnownCapabilities.VideoPlayback.Id);
         Assert.False(playback.IsAvailable);
         Assert.Equal(CapabilityReasons.NotCheckedYet(), playback.Reason);
         Assert.False(contributor.BackgroundProbes.IsCompleted);
 
         gate.SetResult(NativeDependencyStatus.Available("3.0", null));
-        await contributor.BackgroundProbes.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await contributor.BackgroundProbes.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken);
 
         Assert.True(capabilities.Get(KnownCapabilities.VideoPlayback).IsAvailable);
     }
@@ -114,7 +115,7 @@ public sealed class NativeDependencyCapabilityContributorTests
         Assert.Equal(CapabilityReasons.NotCheckedYet(), capabilities.Get(Transcription).Reason);
 
         gate.SetResult(NativeDependencyStatus.Unavailable(CapabilityReasons.FailedToLoad("Whisper")));
-        await contributor.BackgroundProbes.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await contributor.BackgroundProbes.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken);
 
         Assert.Equal(CapabilityReasons.FailedToLoad("Whisper"), capabilities.Get(Transcription).Reason);
     }
@@ -127,7 +128,7 @@ public sealed class NativeDependencyCapabilityContributorTests
         var capabilities = new CapabilityService([contributor], NullLogger<CapabilityService>.Instance);
 
         await capabilities.RefreshAsync(TestContext.Current.CancellationToken);
-        await contributor.BackgroundProbes.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await contributor.BackgroundProbes.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken);
 
         Assert.Equal(CapabilityReasons.FailedToLoad("LibVLC"), capabilities.Get(KnownCapabilities.VideoPlayback).Reason);
     }

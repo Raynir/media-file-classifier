@@ -28,6 +28,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Infrastructure.NativeDependencies;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
@@ -165,6 +166,12 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 strip.ChooseCommand.Execute(strip.Keyframes[number - 1]);
                 return $"{strip.Keyframes[number - 1].TimeText}";
             case "capability":
+                // The LibVLC probe runs in the background (MFC-1163); it must not overwrite the flag set here.
+                foreach (var contributor in services.GetServices<ICapabilityContributor>().OfType<NativeDependencyCapabilityContributor>())
+                {
+                    await contributor.BackgroundProbes;
+                }
+
                 var playback = services.GetRequiredService<ICapabilityService>();
                 if (step.Argument.EndsWith("on", StringComparison.Ordinal))
                 {

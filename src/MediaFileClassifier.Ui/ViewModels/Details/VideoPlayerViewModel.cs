@@ -550,10 +550,16 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't play {FileName} in the preview: {Error}")]
     private static partial void LogPlaybackFailed(ILogger logger, string? fileName, string? error);
 
-    // Raised on the UI thread.
+    // Raised on the UI thread. A video waiting for LibVLC opens once it's found, or says why it can't play.
     private void OnCapabilitiesChanged(object? sender, EventArgs e)
     {
-        if (waitingForPlayback && !disposed && capabilities?.Check(KnownCapabilities.VideoPlayback.Id).IsAvailable == true)
+        if (!waitingForPlayback || disposed || capabilities is null)
+        {
+            return;
+        }
+
+        var state = capabilities.Check(KnownCapabilities.VideoPlayback.Id);
+        if (state.IsAvailable || state.Reason != FailureText)
         {
             Show(Item);
         }

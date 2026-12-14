@@ -45,7 +45,7 @@ public sealed class BenchmarkResultStore : IBenchmarkResults, IThroughputHints
     public BenchmarkResultStore(IAppPaths appPaths, OnnxSessionFactory sessionFactory, Siglip2Options options, ILogger<BenchmarkResultStore> logger)
     {
         ArgumentNullException.ThrowIfNull(appPaths);
-        path = Path.Combine(appPaths.DataDirectory, "benchmark.json");
+        path = appPaths.BenchmarkFile;
         this.sessionFactory = sessionFactory;
         this.options = options;
         this.logger = logger;

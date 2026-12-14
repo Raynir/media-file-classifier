@@ -52,6 +52,8 @@
     <PackageVersion Include="LibVLCSharp" Version="3.10.2" />
     <PackageVersion Include="LibVLCSharp.Avalonia" Version="3.10.2" />
     <PackageVersion Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <!-- Installer and updates (D830): keep in step with the vpk tool that packs the release (tools/publish-release). -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
     <!-- Analyzers -->
     <PackageVersion Include="StyleCop.Analyzers" Version="1.2.0-beta.556" />
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" />

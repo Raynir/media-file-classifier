@@ -124,6 +124,8 @@ public static class UiModule
             .Register<SearchBarViewModel, SearchBarView>()
             .Register<SearchPopupViewModel, SearchPopupHostView>()
             .Register<SearchSettingsSectionViewModel, SearchSettingsSectionView>()
+            .Register<AppDataSectionViewModel, AppDataSectionView>()
+            .Register<RemoveAppDataConfirmationViewModel, RemoveAppDataConfirmationView>()
             .Register<ModelManagementViewModel, ModelManagementView>()
             .Register<HardwareSettingsViewModel, HardwareSettingsView>()
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
@@ -158,6 +160,13 @@ public static class UiModule
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsWindowPresenter>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SettingsCommands>());
+
+        // App data (MFC-865, D832): the last section of General, after every generated setting.
+        services.TryAddSingleton<IAppExit, AppExit>();
+        services.TryAddSingleton<IRemoveAppDataDialog, RemoveAppDataDialog>();
+        services.AddSingleton<AppDataSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.General, "AppData_Heading", provider.GetRequiredService<AppDataSectionViewModel>) { Order = 10000 });
 
         // Libraries (E02).
         services.AddTransient<CreateLibraryViewModel>();

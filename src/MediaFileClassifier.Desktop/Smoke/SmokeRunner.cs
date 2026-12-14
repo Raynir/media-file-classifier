@@ -1016,6 +1016,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             case ["visible", var name]:
                 await PollAsync(() => Task.FromResult(FindVisible(name) is not null), step.Timeout, $"a visible control '{name}'");
                 break;
+            case ["dialog-visible", var name]:
+                // In the newest owned window, e.g. a confirmation opened from the settings window (MFC-865).
+                await PollAsync(() => Task.FromResult(FindVisibleInDialog(name) is not null), step.Timeout, $"a visible control '{name}' in the dialog");
+                break;
             case ["hidden", var name]:
                 await PollAsync(() => Task.FromResult(FindVisible(name) is null), step.Timeout, $"no visible control '{name}'");
                 break;
@@ -1084,6 +1088,13 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         return null;
     }
+
+    /// <summary>
+    /// Finds a shown control by its <c>x:Name</c> or its type name in the newest owned window.
+    /// </summary>
+    private Control? FindVisibleInDialog(string name) => Dialog()?.GetVisualDescendants()
+        .OfType<Control>()
+        .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name) && control.IsEffectivelyVisible);
 
     /// <summary>
     /// Finds a shown control by its <c>x:Name</c> or its type name.

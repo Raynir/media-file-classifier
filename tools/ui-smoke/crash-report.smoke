@@ -1,0 +1,41 @@
+# The crash card, the report viewer, Help > Copy diagnostics and the settings row (E19-S08), in both themes.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/crash-report.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+
+# The card the next start shows after a run that didn't close properly.
+seed-crash
+wait-for visible CrashReport
+wait 300ms
+shot 01-crash-card-light
+
+# View report shows exactly the text that Copy and Save use.
+focus ViewButton
+key Enter
+wait-for visible ReportBox
+wait 300ms
+shot 02-report-viewer-light
+
+command view.theme-dark
+wait 300ms
+shot 03-report-viewer-dark
+focus ViewerCloseTextButton
+key Enter
+wait-for hidden CrashReport
+
+# Help > Copy diagnostics and its toast.
+command help.copy-diagnostics
+wait 500ms
+shot 04-copy-diagnostics-dark
+
+# Settings > General: "Offer a crash report after a crash".
+command view.theme-light
+start tools.settings
+wait-for dialog
+dialog-size 1000x1000
+dialog-select General
+wait 800ms
+dialog-shot 05-settings-general

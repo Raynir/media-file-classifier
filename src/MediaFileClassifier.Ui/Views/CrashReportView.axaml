@@ -53,7 +53,7 @@
               <Button x:Name="CopyButton" Command="{Binding CopyCommand}" AutomationProperties.Name="{Binding CopyName}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsCopied}" />
-                  <TextBlock Text="{Binding CopyLabel}" />
+                  <TextBlock Text="{Binding CopyLabel}" FontSize="{Binding $parent[Button].FontSize}" />
                 </StackPanel>
               </Button>
               <Button x:Name="SaveButton" Content="{l:Loc Crash_Save}" Command="{Binding SaveCommand}" />
@@ -109,7 +109,7 @@
               <Button x:Name="ViewerCopyButton" Command="{Binding CopyCommand}" AutomationProperties.Name="{Binding CopyName}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsCopied}" />
-                  <TextBlock Text="{Binding CopyLabel}" />
+                  <TextBlock Text="{Binding CopyLabel}" FontSize="{Binding $parent[Button].FontSize}" />
                 </StackPanel>
               </Button>
               <Button x:Name="ViewerSaveButton" Content="{l:Loc Crash_Save}" Command="{Binding SaveCommand}" />

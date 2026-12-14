@@ -18,6 +18,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
+using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
@@ -29,6 +30,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Diagnostics;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -36,6 +38,7 @@ using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.UseCases.Libraries;
@@ -136,6 +139,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return null;
             case "select":
                 return await SelectAsync(step.Argument);
+            case "seed-crash":
+                return await SeedCrashAsync();
             case "seed-activity":
                 return await SeedActivityAsync();
             case "seed-duplicates":
@@ -568,6 +573,20 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         _ = services.GetRequiredService<Ui.ViewModels.Libraries.DropImportViewModel>().DropAsync(paths);
         return dropped;
+    }
+
+    // A crash can't be scripted (the process ends), so this shows the crash card as the next start does (E19-S08):
+    // the report is built from this run's own log, redacted, saved to logs\crash-reports and offered on the card.
+    private async Task<string> SeedCrashAsync()
+    {
+        var startedAt = services.GetRequiredService<IRunMarker>().StartedAt ?? DateTimeOffset.Now.AddMinutes(-1);
+        var now = DateTimeOffset.Now;
+        var text = DiagnosticsTexts.From(services.GetRequiredService<Ui.Localization.Localizer>());
+        var report = await services.GetRequiredService<DiagnosticsReportBuilder>()
+            .BuildAsync(Ui.About.AppVersion.Current.Text, text, startedAt, now, now, CancellationToken.None);
+        var file = services.GetRequiredService<ICrashReportStore>().Save(startedAt, report.Text);
+        services.GetRequiredService<CrashReportViewModel>().Show(new CrashReport(startedAt, Ui.About.AppVersion.Current.Text, report, file));
+        return file;
     }
 
     // The activity log fills as the app works. This adds a spread of events over a few days, including a warning and

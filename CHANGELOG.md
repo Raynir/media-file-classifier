@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Fixed
 
 - FFmpeg in the `ffmpeg\bin` folder (MFC-1158): the app finds `ffmpeg` and `ffprobe` in a `bin` subfolder of the `ffmpeg` folder next to it, which is where FFmpeg downloads unpack, as well as in `ffmpeg` itself and on `PATH`. The clean-machine import check also says whether each missing import is present on the machine it runs on.
+- Importing new files no longer logs a warning with a stack trace for every thumbnail it had nothing to delete (`Couldn't delete a thumbnail of item ...`, `DirectoryNotFoundException`) (MFC-1156). A thumbnail that isn't there is now noted at debug level; a thumbnail that exists but can't be deleted still logs a warning.
 
 ### Changed
 

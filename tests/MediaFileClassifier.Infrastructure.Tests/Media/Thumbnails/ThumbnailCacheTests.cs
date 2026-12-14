@@ -7,7 +7,9 @@ using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using static MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails.ThumbnailTestSupport;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
@@ -104,6 +106,39 @@ public sealed class ThumbnailCacheTests : IDisposable
     public void Invalidate_NoThumbnail_DoesNothing()
     {
         Cache.Invalidate(Library, Id<MediaItem>.New());
+    }
+
+    [Fact]
+    public void Invalidate_NoThumbnailFolder_LogsNoWarning()
+    {
+        // A new item's shard folder doesn't exist yet, so File.Delete throws DirectoryNotFoundException (MFC-1156).
+        var logger = new RecordingLogger();
+        using var cache = new ThumbnailCache(new ManualClock(), logger);
+
+        cache.Invalidate(Library, Id<MediaItem>.New());
+
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level >= LogLevel.Warning);
+        Assert.Equal(2, logger.Entries.Count(entry => entry.Level == LogLevel.Debug && entry.Exception is null));
+    }
+
+    [Fact]
+    public void Invalidate_ThumbnailInUse_StillWarns()
+    {
+        var logger = new RecordingLogger();
+        using var cache = new ThumbnailCache(new ManualClock(), logger);
+        var itemId = Id<MediaItem>.New();
+        var path = Library.GetThumbnailPath(itemId, ThumbnailSize.Small);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, [1]);
+
+        // Open without FileShare.Delete, as a reader that holds the file: Windows refuses to delete it.
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            cache.Invalidate(Library, itemId);
+        }
+
+        var warning = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.IsAssignableFrom<IOException>(warning.Exception);
     }
 
     [Fact]
@@ -225,5 +260,23 @@ public sealed class ThumbnailCacheTests : IDisposable
         }
 
         return paths;
+    }
+
+    private sealed class RecordingLogger : ILogger<ThumbnailCache>
+    {
+        public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (Entries)
+            {
+                Entries.Add((logLevel, exception));
+            }
+        }
     }
 }

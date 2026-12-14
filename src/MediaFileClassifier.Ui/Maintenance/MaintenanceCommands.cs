@@ -3,6 +3,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
 using MediaFileClassifier.UseCases.Maintenance.CompactDatabase;
+using MediaFileClassifier.UseCases.Maintenance.RedoVideos;
 using MediaFileClassifier.UseCases.Maintenance.RegenerateThumbnails;
 using MediaFileClassifier.UseCases.Maintenance.RestoreBackup;
 using MediaFileClassifier.UseCases.Search.RebuildSearchIndex;
@@ -33,6 +34,9 @@ public sealed class MaintenanceCommands(
     /// <summary>Command ID: make missing or outdated thumbnails again, or all of them.</summary>
     public const string RegenerateThumbnails = "library.regenerate-thumbnails";
 
+    /// <summary>Command ID: redo the videos imported while FFmpeg was missing (MFC-1157).</summary>
+    public const string RedoVideos = "library.redo-videos";
+
     /// <summary>Command ID: run the database integrity check and show the report.</summary>
     public const string CheckIntegrity = "library.check-integrity";
 
@@ -53,6 +57,12 @@ public sealed class MaintenanceCommands(
                 WhyDisabled = NoLibrary,
             }),
             registry.Add(new AppCommand(RegenerateThumbnails, CommandGroups.Library, 210, "Command_RegenerateThumbnails", RegenerateThumbnailsAsync)
+            {
+                IconKey = "Icon.Image",
+                IsVisible = MaintenanceDialogs.IsSupported,
+                WhyDisabled = NoLibrary,
+            }),
+            registry.Add(new AppCommand(RedoVideos, CommandGroups.Library, 215, "Command_RedoVideos", RedoVideosAsync)
             {
                 IconKey = "Icon.Image",
                 IsVisible = MaintenanceDialogs.IsSupported,
@@ -118,6 +128,31 @@ public sealed class MaintenanceCommands(
             RegenerateThumbnailsOutcome.Busy => localizer.Get("Maintenance_ThumbnailsBusy"),
             RegenerateThumbnailsOutcome.ImportRunning => localizer.Get("Maintenance_ThumbnailsImportRunning"),
             RegenerateThumbnailsOutcome.Unavailable => localizer.Get("Command_NoLibraryOpen"),
+            _ => null,
+        };
+        if (message is not null)
+        {
+            await dialogs.ShowAsync(message, localizer.Get("Folders_Close"));
+        }
+
+        return result.Outcome;
+    }
+
+    /// <summary>
+    /// Redoes the thumbnails, metadata and analysis of the videos imported while FFmpeg was missing, and says what
+    /// happened (MFC-1157).
+    /// </summary>
+    /// <returns>What happened.</returns>
+    public async Task<RedoVideosOutcome> RedoVideosAsync()
+    {
+        var result = await sender.Send(new RedoVideosCommand());
+        var message = result.Outcome switch
+        {
+            RedoVideosOutcome.Started => localizer.Get("Maintenance_RedoVideosStarted"),
+            RedoVideosOutcome.NothingToDo => localizer.Get("Maintenance_RedoVideosNothing"),
+            RedoVideosOutcome.Busy => localizer.Get("Maintenance_RedoVideosBusy"),
+            RedoVideosOutcome.FfmpegUnavailable => localizer.Get("Maintenance_RedoVideosNoFfmpeg"),
+            RedoVideosOutcome.Unavailable => localizer.Get("Command_NoLibraryOpen"),
             _ => null,
         };
         if (message is not null)

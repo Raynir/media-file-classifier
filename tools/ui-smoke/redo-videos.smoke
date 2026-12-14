@@ -1,0 +1,12 @@
+# Redo videos after FFmpeg install (MFC-1157): the manual command says what it did. Steps are described in docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/redo-videos.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+
+start library.redo-videos
+wait-for dialog
+dialog-shot 01-redo-videos-result
+dialog-click Close
+wait-for no-dialog

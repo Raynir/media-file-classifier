@@ -3275,6 +3275,9 @@
   <data name="Command_RegenerateThumbnails" xml:space="preserve">
     <value>Regenerate _thumbnails…</value>
   </data>
+  <data name="Command_RedoVideos" xml:space="preserve">
+    <value>_Redo videos after FFmpeg install</value>
+  </data>
   <data name="Command_CheckIntegrity" xml:space="preserve">
     <value>Check library _integrity</value>
   </data>
@@ -3383,6 +3386,18 @@
   <data name="Maintenance_IndexRefreshed" xml:space="preserve">
     <value>The search index was refreshed.</value>
   </data>
+  <data name="Maintenance_RedoVideosStarted" xml:space="preserve">
+    <value>Videos imported without FFmpeg are being redone. You can follow them in the processing queue.</value>
+  </data>
+  <data name="Maintenance_RedoVideosNothing" xml:space="preserve">
+    <value>No video needs redoing.</value>
+  </data>
+  <data name="Maintenance_RedoVideosBusy" xml:space="preserve">
+    <value>Videos are already being redone. You can follow them in the processing queue.</value>
+  </data>
+  <data name="Maintenance_RedoVideosNoFfmpeg" xml:space="preserve">
+    <value>FFmpeg wasn't found. Install it next to the app (ffmpeg\bin) or add it to PATH, restart the app, and try again.</value>
+  </data>
   <data name="Maintenance_ThumbnailsComplete" xml:space="preserve">
     <value>Every item already has its thumbnails.</value>
   </data>
@@ -3397,6 +3412,9 @@
   </data>
   <data name="Stage_duplicates.reconcile" xml:space="preserve">
     <value>Finding duplicates</value>
+  </data>
+  <data name="Stage_video.redo.item" xml:space="preserve">
+    <value>Redoing videos after FFmpeg install</value>
   </data>
   <data name="Stage_thumbnails.regenerate" xml:space="preserve">
     <value>Regenerating thumbnails</value>
@@ -3709,6 +3727,9 @@
   </data>
   <data name="LibrarySection_RefreshIndexHint" xml:space="preserve">
     <value>Rebuilds the keyword and vector indexes from the stored data.</value>
+  </data>
+  <data name="LibrarySection_RedoVideosHint" xml:space="preserve">
+    <value>For videos imported while FFmpeg was missing: makes their thumbnails, reads their details and queues their analysis.</value>
   </data>
   <data name="LibrarySection_RegenerateThumbnailsHint" xml:space="preserve">
     <value>Makes the thumbnails again, either only the missing ones or all.</value>

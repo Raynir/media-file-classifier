@@ -24,6 +24,7 @@ public sealed class LibraryShell
     private readonly NavigationPanelViewModel? navigation;
     private readonly ToolbarViewModel? toolbar;
     private readonly BrowserPages? pages;
+    private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ThumbnailGridViewModel? shownGrid;
     private ViewModelBase? browserBeforeOpening;
 
@@ -66,9 +67,26 @@ public sealed class LibraryShell
     }
 
     /// <summary>
+    /// Gets a task that completes once the startup's attempt to reopen the last library ended, whatever its outcome,
+    /// so what waits for a settled window (the crash report, E19-S08) can follow it.
+    /// </summary>
+    public Task Started => started.Task;
+
+    /// <summary>
     /// Reopens the last library, if the setting allows, once the main window is up.
     /// </summary>
-    public void Start() => Dispatcher.UIThread.Post(() => _ = opener.OpenLastAsync());
+    public void Start() => Dispatcher.UIThread.Post(async () =>
+    {
+        try
+        {
+            await opener.OpenLastAsync();
+            started.TrySetResult();
+        }
+        catch (Exception ex)
+        {
+            started.TrySetException(ex);
+        }
+    });
 
     // While a library opens over an open one, the area shows the opening message, and the old view returns if the open fails (MFC-1162).
     private void ShowOpening()

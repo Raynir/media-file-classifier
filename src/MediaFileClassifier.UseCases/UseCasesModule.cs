@@ -37,6 +37,11 @@ public static class UseCasesModule
         services.TryAddSingleton<Search.Filters.FilterStatePersistence>();
         services.TryAddSingleton<Search.SearchResults.SortStatePersistence>();
         services.AddSetting(Search.Filters.FilterSettings.RestoreOnStart);
+
+        // Crash reports and diagnostics (E19-S08).
+        services.TryAddSingleton<Diagnostics.RedactionContextSource>();
+        services.TryAddSingleton<Diagnostics.DiagnosticsReportBuilder>();
+        services.AddSetting(Diagnostics.DiagnosticsSettings.OfferCrashReport);
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderAvailabilityMonitor>();
         services.TryAddSingleton<Monitoring.MonitoringPause>();

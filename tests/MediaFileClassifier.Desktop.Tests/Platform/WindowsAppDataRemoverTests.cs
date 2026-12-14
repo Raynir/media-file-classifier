@@ -97,6 +97,7 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
             + " & (if not exist " + Data + "\\benchmark.json\\\" del /f /q " + Data + "\\benchmark.json\")"
             + " & (if not exist " + Data + "\\benchmark.json.tmp\\\" del /f /q " + Data + "\\benchmark.json.tmp\")"
             + " & rd /s /q " + Data + "\\logs\" & rd /s /q " + Data + "\\cache\" & rd /s /q " + Data + "\\models\""
+            + " & rd /s /q " + Data + "\\running\""
             + " & rd " + Data + "\" 2>nul";
         const string Left = "set \"MFC_ENTRY_LEFT=\""
             + " & (if exist " + Data + "\\settings.json\" set \"MFC_ENTRY_LEFT=1\")"
@@ -106,7 +107,8 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
             + " & (if exist " + Data + "\\benchmark.json.tmp\" set \"MFC_ENTRY_LEFT=1\")"
             + " & (if exist " + Data + "\\logs\" set \"MFC_ENTRY_LEFT=1\")"
             + " & (if exist " + Data + "\\cache\" set \"MFC_ENTRY_LEFT=1\")"
-            + " & (if exist " + Data + "\\models\" set \"MFC_ENTRY_LEFT=1\")";
+            + " & (if exist " + Data + "\\models\" set \"MFC_ENTRY_LEFT=1\")"
+            + " & (if exist " + Data + "\\running\" set \"MFC_ENTRY_LEFT=1\")";
         Assert.Equal(
             "/d /q /v:off /e:on /s /c \"set \"MFC_APP_EXITED=\""
             + " & (for /l %i in (1,1,60) do @if not defined MFC_APP_EXITED (" + Scan

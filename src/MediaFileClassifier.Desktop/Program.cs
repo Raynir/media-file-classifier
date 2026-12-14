@@ -8,16 +8,19 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
+using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.DataAccess;
+using MediaFileClassifier.Infrastructure.Diagnostics;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Media;
 using MediaFileClassifier.Infrastructure.Paths;
 using MediaFileClassifier.Infrastructure.Playback;
 using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Ui;
+using MediaFileClassifier.Ui.About;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Embeddings;
@@ -36,8 +39,10 @@ namespace MediaFileClassifier.Desktop;
 /// </summary>
 internal static partial class Program
 {
+    // String values are written in double quotes ({Message}, not {Message:lj}), so a report can tell where a path or a
+    // name ends when it removes them (E19-S08-T02). The time format is the one LogFileReader reads.
     private const string LogOutputTemplate =
-        "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
+        "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message}{NewLine}{Exception}";
 
     [STAThread]
     public static int Main(string[] args)
@@ -70,12 +75,18 @@ internal static partial class Program
         AddSmokeLogSink(logConfiguration);
         Log.Logger = logConfiguration.CreateLogger();
 
+        // The unclean-exit marker (E19-S08-T01, D851): written now, removed on every clean exit below. A marker left by
+        // an earlier run that is no longer running means that run crashed or was killed; the UI offers its report.
+        var runMarker = new FileRunMarker(appPaths, TimeProvider.System);
+        runMarker.Begin(AppVersion.Current.Text);
+
         try
         {
             var builder = Host.CreateApplicationBuilder(args);
             builder.Services
                 .AddSerilog()
                 .AddSingleton<IAppPaths>(appPaths)
+                .AddSingleton<IRunMarker>(runMarker)
                 .AddSingleton(provider => new WindowsAppDataRemover(
                     appPaths, dataDirectoryChosen, provider.GetRequiredService<ILogger<WindowsAppDataRemover>>()))
                 .AddSingleton<IAppDataRemover>(provider => provider.GetRequiredService<WindowsAppDataRemover>())
@@ -97,6 +108,11 @@ internal static partial class Program
             StartupInfo.Log(logger);
             StartupInfo.LogHardware(logger, host.Services.GetRequiredService<IHardwareInfo>());
             GlobalExceptionHandlers.Install(logger);
+            if (runMarker.Problem is { } markerProblem)
+            {
+                logger.LogWarning("The unclean-exit marker couldn't be written or read: {Problem}", markerProblem);
+            }
+
             Logger.Sink = new AvaloniaLogSink(loggerFactory);
             StageNames.Logger = loggerFactory.CreateLogger(typeof(StageNames).FullName!);
             host.Services.GetRequiredService<ICapabilityService>().RefreshAsync().GetAwaiter().GetResult();
@@ -130,7 +146,9 @@ internal static partial class Program
 
             if (args.Contains("--benchmark"))
             {
-                return RunBenchmark(host.Services, logger);
+                var benchmarkExitCode = RunBenchmark(host.Services, logger);
+                runMarker.MarkCleanExit();
+                return benchmarkExitCode;
             }
 
             // Changes made while the app was closed are picked up once the watchers run (E04-S03). Not for a benchmark
@@ -152,6 +170,9 @@ internal static partial class Program
                     AttachSmoke(lifetime, host.Services);
                 });
             host.StopAsync().GetAwaiter().GetResult();
+
+            // A clean exit: the next start offers no crash report. The update restart (E19-S05) calls this too.
+            runMarker.MarkCleanExit();
 
             // "Remove app data" (MFC-865): the folder is deleted by a helper once this process has exited.
             host.Services.GetRequiredService<WindowsAppDataRemover>().StartScheduledRemoval();
@@ -242,17 +263,24 @@ internal static partial class Program
     static partial void FinishSmoke();
 
     /// <summary>
-    /// With <c>--simulate-crash</c> in a Debug build, throws on the UI thread once the window is up,
-    /// to check that unhandled exceptions are logged and don't close the app (E01-S01-T05).
+    /// With <c>--simulate-crash</c> in a Debug build, throws on the UI thread once the window is up, to check that
+    /// unhandled exceptions are logged and don't close the app (E01-S01-T05), and then on a background thread, which
+    /// ends the process as a real crash does, so the next start offers a crash report (E19-S08-T01).
     /// </summary>
     private static void SimulateCrashIfRequested(IClassicDesktopStyleApplicationLifetime lifetime, string[] args)
     {
 #if DEBUG
         if (args.Contains("--simulate-crash"))
         {
-            lifetime.Startup += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
-                () => throw new InvalidOperationException("Simulated crash (--simulate-crash)."),
-                Avalonia.Threading.DispatcherPriority.Background);
+            lifetime.Startup += (_, _) =>
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => throw new InvalidOperationException("Simulated crash (--simulate-crash)."),
+                    Avalonia.Threading.DispatcherPriority.Background);
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => new Thread(() => throw new InvalidOperationException("Simulated fatal crash (--simulate-crash).")).Start(),
+                    Avalonia.Threading.DispatcherPriority.ApplicationIdle);
+            };
         }
 #endif
     }

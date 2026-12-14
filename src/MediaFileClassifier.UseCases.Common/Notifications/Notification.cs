@@ -34,11 +34,14 @@ public sealed record NotificationAction(string Label, string CommandId);
 /// <param name="Action">What the user can do about it, or <see langword="null"/>.</param>
 /// <param name="Key">Identifies what the notification is about, e.g. <c>provider.lm-studio</c>. A new notification
 /// replaces an earlier one with the same key, so a repeated condition shows once. <see langword="null"/> for none.</param>
+/// <param name="AlwaysShow">Shows an informational notification even while the user turned those off, for the
+/// direct answer to a click that has no other visible result, such as Help › Copy diagnostics (E19-S08-T03).</param>
 public sealed record Notification(
     string Message,
     NotificationSeverity Severity = NotificationSeverity.Info,
     NotificationAction? Action = null,
-    string? Key = null)
+    string? Key = null,
+    bool AlwaysShow = false)
 {
     /// <summary>
     /// Gets a value indicating whether the notification can be turned off in the settings. Errors and warnings never can.

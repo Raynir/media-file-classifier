@@ -5475,4 +5475,106 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="AppData_UnsafeFolder" xml:space="preserve">
     <value>App data can't be removed here because this isn't the app's own data folder.</value>
   </data>
+  <data name="Crash_Title" xml:space="preserve">
+    <value>The app didn't close properly last time</value>
+  </data>
+  <data name="Crash_Body" xml:space="preserve">
+    <value>A report was prepared. It has the end of the log, the app version, your Windows version and a summary of your hardware. Names of files, folders and libraries and file paths have been removed. Nothing is sent anywhere unless you send it.</value>
+  </data>
+  <data name="Crash_LastRun" xml:space="preserve">
+    <value>Last run: {0} · version {1}</value>
+  </data>
+  <data name="Crash_View" xml:space="preserve">
+    <value>View report</value>
+  </data>
+  <data name="Crash_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Crash_CopyName" xml:space="preserve">
+    <value>Copy report</value>
+  </data>
+  <data name="Crash_CopiedName" xml:space="preserve">
+    <value>Report copied</value>
+  </data>
+  <data name="Crash_Save" xml:space="preserve">
+    <value>Save…</value>
+  </data>
+  <data name="Crash_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Crash_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Crash_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Crash_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Crash_CopiedNote" xml:space="preserve">
+    <value>Report copied. Paste it into your bug report.</value>
+  </data>
+  <data name="Crash_Saved" xml:space="preserve">
+    <value>Saved to {0}.</value>
+  </data>
+  <data name="Crash_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the file. {0}</value>
+  </data>
+  <data name="Crash_CopyFailed" xml:space="preserve">
+    <value>Couldn't copy the report: another app may be using the clipboard. Try again, or save it.</value>
+  </data>
+  <data name="Crash_LinkFailed" xml:space="preserve">
+    <value>Couldn't open a browser. The address is {0}</value>
+  </data>
+  <data name="Crash_SaveTitle" xml:space="preserve">
+    <value>Save crash report</value>
+  </data>
+  <data name="Crash_SaveFileType" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="Crash_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Crash_ReportOnGitHub" xml:space="preserve">
+    <value>Report on GitHub</value>
+  </data>
+  <data name="Crash_ViewerTitle" xml:space="preserve">
+    <value>Crash report</value>
+  </data>
+  <data name="Crash_ViewerNote" xml:space="preserve">
+    <value>Names and paths have been removed. Please check it before you share it.</value>
+  </data>
+  <data name="Crash_ViewerName" xml:space="preserve">
+    <value>Crash report text, read only</value>
+  </data>
+  <data name="Crash_NoLog" xml:space="preserve">
+    <value>No log was found for the last run.</value>
+  </data>
+  <data name="Report_Header_LastRun" xml:space="preserve">
+    <value>Last run started {0}, ended without a clean exit</value>
+  </data>
+  <data name="Report_Header_Collected" xml:space="preserve">
+    <value>Diagnostics collected {0}</value>
+  </data>
+  <data name="Report_LogHeader" xml:space="preserve">
+    <value>── log (last {0} lines) ──</value>
+  </data>
+  <data name="Report_Legend" xml:space="preserve">
+    <value>File paths and the names of files, folders and libraries are replaced by numbered placeholders such as &lt;file 1&gt;.</value>
+  </data>
+  <data name="Command_CopyDiagnostics" xml:space="preserve">
+    <value>Copy diagnostics</value>
+  </data>
+  <data name="Diagnostics_Copied" xml:space="preserve">
+    <value>Diagnostics copied. Names and paths have been removed.</value>
+  </data>
+  <data name="Diagnostics_Failed" xml:space="preserve">
+    <value>Couldn't collect diagnostics. The log files are in Help › Open log folder.</value>
+  </data>
+  <data name="Setting_OfferCrashReport" xml:space="preserve">
+    <value>Offer a crash report after a crash</value>
+  </data>
+  <data name="Setting_OfferCrashReport_Help" xml:space="preserve">
+    <value>If the app didn't close properly, offers a report you can copy or save. Nothing is sent anywhere.</value>
+  </data>
 </root>

@@ -4,6 +4,12 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Crash reports (MFC-902, E19-S08, D851, D852, D855): after a run that didn't close properly (a crash, a killed process or a power cut), the next start shows a card "The app didn't close properly last time" once the window and the last library are open, with View report, Copy, Save… and Dismiss and a "Report on GitHub" link. The report is saved in `logs\crash-reports` and kept 30 days. Settings › General › "Offer a crash report after a crash" turns it off. Nothing is sent anywhere. Detection uses a marker file per running window, removed on every clean exit (`IRunMarker.MarkCleanExit`, which the update restart must call too; docs/diagnostics.md).
+- Path and name redaction in reports (MFC-904, E19-S08, D853): a report holds only the version and commit, Windows version, runtime, a hardware summary, the last-run time and the last 200 log lines, with the user folder shown as `%USERPROFILE%`, library folders as `<library>`, files and folders as numbered `<file 1>.jpg` / `<folder 2>`, and library, collection, tag and saved-search names and search text masked. The log now writes string values in double quotes, so redaction knows where a path ends.
+- Help › Copy diagnostics (MFC-906, E19-S08, D854): copies the same redacted report with the current log's last 200 lines in one click and says "Diagnostics copied. Names and paths have been removed."
+
 ### Fixed
 
 - Opening a library shows it is busy (MFC-1162): after you pick a library or choose a recent one, the welcome screen (or the area over an open library) shows "Opening library…" with a progress bar instead of staying idle, and a second open is ignored until the first ends. If opening fails, the old view and the error message are shown as before.

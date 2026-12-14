@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Added
 
 - Crash reports (MFC-902, E19-S08, D851, D852, D855): after a run that didn't close properly (a crash, a killed process or a power cut), the next start shows a card "The app didn't close properly last time" once the window and the last library are open, with View report, Copy, Save… and Dismiss and a "Report on GitHub" link. The report is saved in `logs\crash-reports` and kept 30 days. Settings › General › "Offer a crash report after a crash" turns it off. Nothing is sent anywhere. Detection uses a marker file per running window, removed on every clean exit (`IRunMarker.MarkCleanExit`, which the update restart must call too; docs/diagnostics.md).
+- Path and name redaction in reports (MFC-904, E19-S08, D853): a report holds only the version and commit, Windows version, runtime, a hardware summary, the last-run time and the last 200 log lines, with the user folder shown as `%USERPROFILE%`, library folders as `<library>`, files and folders as numbered `<file 1>.jpg` / `<folder 2>`, and library, collection, tag and saved-search names and search text masked. The log now writes string values in double quotes, so redaction knows where a path ends.
 
 ### Fixed
 

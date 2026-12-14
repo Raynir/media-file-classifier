@@ -39,8 +39,10 @@ namespace MediaFileClassifier.Desktop;
 /// </summary>
 internal static partial class Program
 {
+    // String values are written in double quotes ({Message}, not {Message:lj}), so a report can tell where a path or a
+    // name ends when it removes them (E19-S08-T02). The time format is the one LogFileReader reads.
     private const string LogOutputTemplate =
-        "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
+        "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message}{NewLine}{Exception}";
 
     [STAThread]
     public static int Main(string[] args)

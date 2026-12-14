@@ -29,8 +29,18 @@ public sealed class CrashReportStore(IAppPaths paths) : ICrashReportStore
         var name = Prefix + startedAt.ToLocalTime().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + Extension;
         var file = Path.Combine(Directory, name);
         var temporary = file + ".tmp";
-        File.WriteAllText(temporary, text);
-        File.Move(temporary, file, overwrite: true);
+        try
+        {
+            File.WriteAllText(temporary, text);
+            File.Move(temporary, file, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A half-written copy would never be pruned: the retention only deletes .txt files.
+            TryDelete(temporary);
+            throw;
+        }
+
         return file;
     }
 
@@ -54,14 +64,10 @@ public sealed class CrashReportStore(IAppPaths paths) : ICrashReportStore
                     continue;
                 }
 
-                try
+                // Open in an editor: it goes at a later start.
+                if (TryDelete(file))
                 {
-                    File.Delete(file);
                     deleted++;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Open in an editor: it goes at a later start.
                 }
             }
         }
@@ -71,5 +77,18 @@ public sealed class CrashReportStore(IAppPaths paths) : ICrashReportStore
         }
 
         return deleted;
+    }
+
+    private static bool TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

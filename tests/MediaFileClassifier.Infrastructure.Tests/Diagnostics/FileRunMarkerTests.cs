@@ -77,12 +77,16 @@ public sealed class FileRunMarkerTests
         Assert.Equal([Start, Start.AddHours(1)], current.UncleanExits.Select(exit => exit.StartedAt));
     }
 
-    [Fact]
-    public void Begin_WithAMarkerCutShort_CountsItAsAnUncleanExit()
+    [Theory]
+    [InlineData("{\"startedAt\":")]
+    [InlineData("[]")]
+    [InlineData("{\"startedAt\":5}")]
+    [InlineData("{\"startedAt\":\"2026-12-14T09:00:00+00:00\",\"processId\":\"x\"}")]
+    public void Begin_WithAMarkerCutShortOrDamaged_CountsItAsAnUncleanExit(string content)
     {
         using var folder = new TemporaryFolder();
         var directory = Directory.CreateDirectory(Path.Combine(folder.Path, AppDataEntries.RunMarkersFolderName)).FullName;
-        File.WriteAllText(Path.Combine(directory, "100-abc.json"), "{\"startedAt\":");
+        File.WriteAllText(Path.Combine(directory, "100-abc.json"), content);
 
         var marker = Marker(new AppPaths(folder.Path), Start, processId: 200, running: []);
         marker.Begin("1.6.0");

@@ -46,8 +46,7 @@ public sealed class LogFileReader(IAppPaths paths) : ILogReader
                 break;
             }
 
-            var lines = ReadEntries(files[i], from, before);
-            collected.InsertRange(0, lines.Count > maxLines - collected.Count ? lines.Skip(lines.Count - (maxLines - collected.Count)) : lines);
+            collected.InsertRange(0, ReadEntries(files[i], from, before, maxLines - collected.Count));
         }
 
         return collected;
@@ -77,9 +76,10 @@ public sealed class LogFileReader(IAppPaths paths) : ILogReader
             : null;
     }
 
-    private static List<string> ReadEntries(string file, DateTimeOffset? from, DateTimeOffset? before)
+    // The last lines of the file in the window: only that many are kept while reading, so a large log isn't held whole.
+    private static Queue<string> ReadEntries(string file, DateTimeOffset? from, DateTimeOffset? before, int maxLines)
     {
-        var lines = new List<string>();
+        var lines = new Queue<string>(Math.Min(maxLines, 1024));
         try
         {
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -94,7 +94,12 @@ public sealed class LogFileReader(IAppPaths paths) : ILogReader
 
                 if (inWindow)
                 {
-                    lines.Add(line);
+                    if (lines.Count == maxLines)
+                    {
+                        lines.Dequeue();
+                    }
+
+                    lines.Enqueue(line);
                 }
             }
         }

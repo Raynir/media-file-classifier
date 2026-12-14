@@ -214,9 +214,10 @@ public sealed class FileRunMarker : IRunMarker
                     return new Marker(startedAt, version ?? "unknown", id, processStart);
                 }
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException)
             {
-                // A marker cut short by a power cut: still an unclean exit, timed by the file.
+                // A marker cut short by a power cut, or damaged into JSON of another shape (reading a value of the wrong
+                // kind throws InvalidOperationException): still an unclean exit, timed by the file.
             }
 
             return new Marker(new DateTimeOffset(File.GetLastWriteTimeUtc(file)), "unknown", null, null);

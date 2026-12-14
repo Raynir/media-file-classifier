@@ -1,4 +1,4 @@
-using MediaFileClassifier.Infrastructure.Diagnostics;
+﻿using MediaFileClassifier.Infrastructure.Diagnostics;
 using MediaFileClassifier.Infrastructure.Paths;
 using MediaFileClassifier.Testing.Files;
 
@@ -24,6 +24,23 @@ public sealed class CrashReportStoreTests
         Assert.Equal("crash-" + startedAt.ToLocalTime().ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".txt", Path.GetFileName(file));
         Assert.Equal("report", File.ReadAllText(file));
         Assert.Single(Directory.GetFiles(store.Directory));
+    }
+
+    [Fact]
+    public void Save_WhenTheReportCannotBeWritten_Throws_AndLeavesNoTemporaryFile()
+    {
+        using var folder = new TemporaryFolder();
+        var store = new CrashReportStore(new AppPaths(folder.Path));
+        var startedAt = new DateTimeOffset(2026, 12, 11, 14, 2, 11, TimeSpan.Zero);
+
+        // A folder in the way of the report's name makes the final move fail.
+        var name = "crash-" + startedAt.ToLocalTime().ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".txt";
+        Directory.CreateDirectory(Path.Combine(store.Directory, name));
+
+        var error = Record.Exception(() => store.Save(startedAt, "report"));
+
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+        Assert.Empty(Directory.GetFiles(store.Directory));
     }
 
     [Fact]

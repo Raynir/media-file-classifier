@@ -303,6 +303,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `dialog-shot <name>` | Saves `<name>.png` of the open dialog. |
 | `dialog-select <folder>` | Selects the folder with that name in the open folders dialog's list, as a click does (MFC-124). In the settings window it selects a sidebar category by its ID, e.g. `dialog-select Library` (MFC-133). |
 | `drag-over on|off` | Shows or hides the drop overlay as dragging over the window does (MFC-125). |
+| `force-busy create\|open on\|off` | Shows or clears the busy state of the open create-library dialog (`create`) or of opening a library (`open`, on the welcome screen), which are over in milliseconds on a fast machine (MFC-1161, MFC-1162). |
 | `drop <items>` | Copies those sample files, and a folder with two files for `folder:<name>`, to `<data folder>\dropped` and runs the drop path with them, as dropping from File Explorer does; not awaited, since a folder opens the folders dialog (MFC-125). |
 | `import-files <files>` | Copies those files from `tests/SampleMedia` to `<data folder>\picked` and imports them as picked files, without waiting for the result message (MFC-124). |
 | `capability video-playback on\|off` | Turns the VideoPlayback capability on or off, to see the default-app fallback (D026). |

@@ -1,0 +1,37 @@
+# The busy states while a library is created or opened (MFC-1161, MFC-1162).
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/library-busy.smoke --out artifacts/ui-smoke
+
+window 1200x800
+command view.theme-light
+
+# Opening, on the welcome screen.
+shot 01-welcome
+force-busy open on
+wait 300ms
+shot 02-opening-light
+force-busy open off
+
+# Creating.
+start library.new
+wait-for dialog
+dialog-type Holiday
+force-busy create on
+wait 300ms
+dialog-shot 03-creating-light
+force-busy create off
+dialog-key Escape
+wait-for no-dialog
+
+command view.theme-dark
+force-busy open on
+wait 300ms
+shot 04-opening-dark
+force-busy open off
+start library.new
+wait-for dialog
+dialog-type Holiday
+force-busy create on
+wait 300ms
+dialog-shot 05-creating-dark
+force-busy create off
+dialog-key Escape

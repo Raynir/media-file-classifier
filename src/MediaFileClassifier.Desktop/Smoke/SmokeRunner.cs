@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using ActivityEvent = MediaFileClassifier.Domain.Activity.ActivityEvent;
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -262,6 +263,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 // What dragging over the window does to the drop overlay (E03-S06); a real OS drag can't be scripted.
                 services.GetRequiredService<Ui.ViewModels.Libraries.DropImportViewModel>().IsDragActive = step.Argument != "off";
                 return null;
+            case "force-busy":
+                return ForceBusy(step.Argument);
             case "drop":
                 return Drop(step.Argument);
             case "dialog-shot":
@@ -1041,6 +1044,28 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// <summary>
     /// Gets the newest window the main window owns, e.g. a modal dialog, or <see langword="null"/>.
     /// </summary>
+    // Shows the busy state of the create dialog ("create on|off") or of opening a library ("open on|off"), which are over in
+    // milliseconds on a fast machine (MFC-1161, MFC-1162). The state is set through the members the flows themselves use.
+    private string? ForceBusy(string argument)
+    {
+        var parts = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var on = parts.Length > 1 && parts[1] == "on";
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        switch (parts.FirstOrDefault())
+        {
+            case "create":
+                var viewModel = Dialog()?.DataContext as Ui.ViewModels.Libraries.CreateLibraryViewModel ?? throw new SmokeStepException("the create-library dialog isn't open");
+                typeof(Ui.ViewModels.Libraries.CreateLibraryViewModel).GetProperty("IsCreating", Any)!.GetSetMethod(true)!.Invoke(viewModel, [on]);
+                return null;
+            case "open":
+                var opener = services.GetRequiredService<LibraryOpener>();
+                typeof(LibraryOpener).GetMethod("SetOpening", Any)!.Invoke(opener, [on]);
+                return null;
+            default:
+                throw new SmokeStepException("force-busy takes create|open and on|off");
+        }
+    }
+
     private Window? Dialog() => window.OwnedWindows.LastOrDefault();
 
     /// <summary>

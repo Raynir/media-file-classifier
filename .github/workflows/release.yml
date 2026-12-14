@@ -1,0 +1,75 @@
+# Builds and publishes a release when a version tag is pushed (MFC-166, E19-S06). This is the canonical way to release;
+# docs/development-workflow.md, "Releases", has the steps. The build and tests are ci.yml's, called as a reusable
+# workflow; the release job then runs tools/publish-release/New-Release.ps1 with the tag, which publishes, packs with
+# Velopack, writes the SHA-256 file and creates the GitHub Release as a draft, publishing it once every upload worked.
+#   v1.6.0          a release in the stable Velopack channel "win";
+#   v1.6.0-beta.1   a GitHub prerelease in the channel "beta";
+#   v0.x.y[-<text>] a test (major version 0, e.g. v0.0.1-ci-test.1): everything runs, but the release stays a draft
+#                   (delete it and the tag afterwards).
+# The script refuses a tag whose version doesn't match Directory.Build.props, a missing CHANGELOG section, and a tag
+# that already has a release (it never overwrites one).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  test:
+    name: Build and test
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Publish the release
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # vpk must be the version of the Velopack package the app references (New-Installer.ps1 checks it).
+      - name: Install vpk
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Packages.props -Raw)).Project.ItemGroup.PackageVersion |
+              Where-Object Include -EQ 'Velopack' | ForEach-Object Version | Select-Object -First 1
+          dotnet tool install --global vpk --version $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:USERPROFILE '.dotnet' 'tools')
+
+      - name: Build, pack and create the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: tools/publish-release/New-Release.ps1 -Tag $env:TAG
+
+      # The notes and size report, to see what was (or would have been) published.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: release-notes
+          path: |
+            artifacts/release/*/notes.md
+            artifacts/release/*/size-report.md
+            artifacts/release/*/*.sha256
+          if-no-files-found: ignore
+          retention-days: 30

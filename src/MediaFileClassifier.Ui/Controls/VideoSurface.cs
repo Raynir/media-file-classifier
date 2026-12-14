@@ -104,7 +104,7 @@ public sealed class VideoSurface : Control
     }
 
     // On the decoder's thread.
-    private void OnFrameReady(object? sender, EventArgs e) => Dispatcher.UIThread.Post(Present, DispatcherPriority.Render);
+    private void OnFrameReady(object? sender, EventArgs e) => UiDispatch.Post(Present, DispatcherPriority.Render);
 
     private void Present()
     {

@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -161,7 +160,7 @@ public sealed partial class AnalysisCommands(
     {
         if (e.Setting.Key == KnownSettings.AnalyzeAutomatically.Key && settings!.Get(KnownSettings.AnalyzeAutomatically))
         {
-            Dispatcher.UIThread.Post(() => _ = OfferPendingAsync());
+            UiDispatch.Post(() => _ = OfferPendingAsync());
         }
     }
 

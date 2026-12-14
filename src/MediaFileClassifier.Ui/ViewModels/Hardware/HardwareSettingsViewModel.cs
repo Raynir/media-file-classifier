@@ -404,7 +404,7 @@ public sealed partial class HardwareSettingsViewModel : ViewModelBase, IDisposab
 
     private void OnLocalizerChanged(object? sender, EventArgs e) => Show();
 
-    private void OnModelsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+    private void OnModelsChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = RefreshAsync());
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the hardware status failed")]
     private partial void LogRefreshFailed(Exception exception);

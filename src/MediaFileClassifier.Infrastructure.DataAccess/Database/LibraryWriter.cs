@@ -205,7 +205,8 @@ internal sealed class LibraryWriter : IAsyncDisposable
 
     // The callback itself still runs inside the write, so a write it queues is rejected as before. But work it starts
     // (Task.Run, a timer, an async handler's continuations) doesn't inherit the writer's marker: it isn't nested in this
-    // write, and its own writes queue as ordinary writes (MFC-1164, as found in MFC-1155).
+    // write, and its own writes queue as ordinary writes (MFC-1164, as found in MFC-1155). A listener must not call
+    // ExecutionContext.SuppressFlow itself: the flow is already suppressed, and a second call throws.
     private static void InvokeWithoutFlow<T>(Action<T> afterCommit, T result)
     {
         if (ExecutionContext.IsFlowSuppressed())

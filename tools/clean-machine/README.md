@@ -7,7 +7,7 @@ Checks that the published build runs where nothing of the developer setup exists
 | Script | What it does |
 |---|---|
 | `Get-NativeImports.ps1 <publish dir>` | Reads the import table of every native library and lists the DLLs it needs that the build doesn't carry. |
-| `Get-InstallState.ps1 [-Library <folder>]` | Read-only: prints the installer's traces for the current account (install folder and version, shortcuts, uninstall entries, app data size, VC++ runtime, whether the account is an administrator) and whether a library folder is still there. Runs on Windows PowerShell 5.1. |
+| `Get-InstallState.ps1 [-Library <folder>] [-User <name>]` | Read-only: prints the installer's traces for the account signed in at the console (or `-User`; it warns when the shell runs as another account) (install folder and version, shortcuts, uninstall entries, app data size, VC++ runtime, whether the account is an administrator) and whether a library folder is still there. Runs on Windows PowerShell 5.1. |
 | `Test-PublishedBuild.ps1 <publish dir>` | Checks the expected files, runs the import check, starts the app with .NET and `PATH` stripped and an empty `--data-dir`, waits for the main window, checks the log (SkiaSharp and LibVLC available) and calls `LoadLibrary` on every native library. Exit code 1 on any failure. |
 
 ## On a real clean machine (a fresh Windows 11 VM)

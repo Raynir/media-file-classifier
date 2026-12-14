@@ -176,6 +176,9 @@ $zipName = "MediaFileClassifier-$Version-win-x64.zip"
 $zip = Join-Path $output $zipName
 $setupName = "MediaFileClassifier-$Version-win-x64-Setup.exe"
 $setup = Join-Path $output $setupName
+$chooseZipName = "MediaFileClassifier-$Version-win-x64-Setup-ChooseFolder.zip"
+$chooseZip = Join-Path $output $chooseZipName
+$launcherDir = Join-Path $output 'launcher'
 $hashFile = Join-Path $output "MediaFileClassifier-$Version-win-x64.sha256"
 $notesFile = Join-Path $output 'notes.md'
 $licenseSource = Join-Path 'tools' 'publish-release' 'licenses'
@@ -184,12 +187,14 @@ $licenseSource = Join-Path 'tools' 'publish-release' 'licenses'
 New-Item -ItemType Directory -Force $output | Out-Null
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
 if (-not $SkipBuild) {
-    Remove-Item $publishDir, $installerDir, $zip, $setup, $hashFile -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $publishDir, $installerDir, $launcherDir, $zip, $setup, $chooseZip, $hashFile -Recurse -Force -ErrorAction SilentlyContinue
     # The build runs third-party MSBuild targets from NuGet packages: it doesn't get the release token.
     $token = $env:GH_TOKEN
     Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
     try {
         Invoke-Native dotnet @('publish', 'src/MediaFileClassifier.Desktop', '-p:PublishProfile=win-x64', "-p:Version=$Version", '-o', $publishDir, '-v', 'q')
+        # The folder-picker launcher (MFC-1159, DNEW-1): a 20 KB .NET Framework 4.8 exe, shipped with Setup.exe in one zip.
+        Invoke-Native dotnet @('publish', 'tools/MediaFileClassifier.InstallLauncher', '-c', 'Release', "-p:Version=$Version", '-o', $launcherDir, '-v', 'q')
     } finally {
         if ($token) { $env:GH_TOKEN = $token }
     }
@@ -211,8 +216,21 @@ if (-not $SkipBuild) {
     & (Join-Path $PSScriptRoot 'New-Installer.ps1') -PublishDir $publishDir -Version $Version -OutputDir $installerDir -ReleaseNotes $notesFile -Channel $channel -Prerelease:$prerelease -DownloadPrevious:$downloadPrevious
     Copy-Item (Join-Path $installerDir "MediaFileClassifier.App-$channel-Portable.zip") $zip
     Copy-Item (Join-Path $installerDir "MediaFileClassifier.App-$channel-Setup.exe") $setup
+    # Launcher and Setup.exe side by side: the launcher runs the one *-Setup.exe in its own folder.
+    $chooseStage = Join-Path $launcherDir 'zip'
+    New-Item -ItemType Directory -Force $chooseStage | Out-Null
+    Copy-Item (Join-Path $launcherDir 'MediaFileClassifier-ChooseInstallFolder.exe') $chooseStage
+    Copy-Item $setup $chooseStage
+    Set-Content -Path (Join-Path $chooseStage 'README.txt') -Encoding utf8 -Value @(
+        'Media File Classifier: install into a folder of your choice',
+        '',
+        'Unzip everything into one folder and run MediaFileClassifier-ChooseInstallFolder.exe. It asks for the folder, then runs',
+        'the Setup.exe beside it. No administrator rights are needed; use a folder in your user folder or on another drive.',
+        'Choose an empty or new folder: uninstalling deletes the whole install folder. Browse adds a MediaFileClassifier',
+        'folder of its own. To install into the default folder instead, run the Setup.exe alone.')
+    Compress-Archive -Path (Join-Path $chooseStage '*') -DestinationPath $chooseZip -CompressionLevel Optimal
 }
-foreach ($file in $zip, $setup) {
+foreach ($file in $zip, $setup, $chooseZip) {
     if (-not (Test-Path $file)) { throw "$file doesn't exist. Run without -SkipBuild." }
 }
 # This version's update packages and the feed, as "vpk upload github" would upload them. Not the previous release's
@@ -224,7 +242,7 @@ $feed = @(Get-ChildItem $installerDir -File | Where-Object {
     } | ForEach-Object FullName)
 $size = Get-SizeReport $publishDir $zip $setup $Version
 Set-Content -Path (Join-Path $output 'size-report.md') -Value $size.Text -Encoding utf8
-Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Run the Setup.exe: it installs for your Windows account only, without administrator rights, and starts the app. If the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) that model analysis needs is missing, Setup installs it first, which asks for administrator approval once. The portable zip runs from any folder and needs that runtime installed by hand. The build is not signed yet, so Windows SmartScreen may warn: choose More info, then Run anyway. Video analysis needs FFmpeg installed separately (docs/native-dependencies.md): put it on PATH or in a folder of its own, not in the install folder, which an update replaces.' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
+Add-Content -Path $notesFile -Value ([Environment]::NewLine + [Environment]::NewLine + '### Requirements' + [Environment]::NewLine + [Environment]::NewLine + 'Windows 11 x64. No .NET install is needed. Run the Setup.exe: it installs for your Windows account only, without administrator rights, and starts the app. If the [Visual C++ Redistributable 2015-2022 (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) that model analysis needs is missing, Setup installs it first, which asks for administrator approval once. To choose the install folder, download the Setup-ChooseFolder zip instead, unzip it and run the launcher in it (it holds the same Setup.exe). The portable zip runs from any folder and needs that runtime installed by hand. The build is not signed yet, so Windows SmartScreen may warn: choose More info, then Run anyway. Video analysis needs FFmpeg installed separately (docs/native-dependencies.md): put it on PATH or in a folder of its own, not in the install folder, which an update replaces.' + [Environment]::NewLine + [Environment]::NewLine + '### Download size' + [Environment]::NewLine + [Environment]::NewLine + $size.Text) -Encoding utf8
 $notes = Get-Content $notesFile -Raw
 Write-Host $size.Text
 $current = [version]($Version -replace '-.*$', '')
@@ -244,7 +262,7 @@ Write-Host "Add to docs/release-sizes.md: $sizeRow"
 if ($env:GITHUB_STEP_SUMMARY) {
     Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value (@("## Media File Classifier $Version", '', $size.Text, '', 'Row for docs/release-sizes.md:', '', '```', $sizeRow, '```', '') -join [Environment]::NewLine)
 }
-$hashLines = foreach ($file in $setup, $zip) {
+$hashLines = foreach ($file in $setup, $zip, $chooseZip) {
     $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
     '{0}: {1:N1} MB, sha256 {2}' -f (Split-Path $file -Leaf), ((Get-Item $file).Length / 1MB), $hash | Write-Host
     "$hash  $(Split-Path $file -Leaf)"
@@ -252,7 +270,7 @@ $hashLines = foreach ($file in $setup, $zip) {
 Set-Content -Path $hashFile -Value $hashLines -Encoding ascii
 
 # 4. The release: a draft with every file first, published only once all uploads worked.
-$ghArguments = @('release', 'create', $tag, $setup, $zip, $hashFile) + $feed + @('--title', "Media File Classifier $Version", '--notes-file', $notesFile, '--draft')
+$ghArguments = @('release', 'create', $tag, $setup, $zip, $chooseZip, $hashFile) + $feed + @('--title', "Media File Classifier $Version", '--notes-file', $notesFile, '--draft')
 if ($prerelease) { $ghArguments += '--prerelease' }
 # A local -Draft trial runs before the tag exists: GitHub creates it when the draft is published.
 if ($trial -and -not $fromTag) { $ghArguments += @('--target', $commit) } else { $ghArguments += '--verify-tag' }
@@ -291,5 +309,5 @@ if ($keepDraft) {
     Write-Host "`nPublished release $tag."
 }
 if ($env:GITHUB_STEP_SUMMARY) {
-    Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Release $tag$(if ($keepDraft) { ' (draft)' }) created with $($feed.Count + 3) files; Velopack channel ``$channel``."
+    Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Value "Release $tag$(if ($keepDraft) { ' (draft)' }) created with $($feed.Count + 4) files; Velopack channel ``$channel``."
 }

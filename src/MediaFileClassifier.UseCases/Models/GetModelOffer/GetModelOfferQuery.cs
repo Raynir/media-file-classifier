@@ -10,7 +10,8 @@ namespace MediaFileClassifier.UseCases.Models.GetModelOffer;
 public sealed record GetModelOfferQuery(ModelPurpose Purpose) : IRequest<ModelOffer?>;
 
 /// <summary>
-/// A catalogue model's default tier, as the download consent shows it (D032).
+/// The tier of a catalogue model the first-use download gets (the one that suits the hardware, E19-S03-T04), as the
+/// download consent shows it (D032).
 /// </summary>
 /// <param name="DisplayName">Model name.</param>
 /// <param name="Size">Download size in bytes.</param>

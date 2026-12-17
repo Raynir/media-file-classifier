@@ -81,6 +81,9 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 
+        // Model tier from the hardware (E19-S03-T04).
+        services.TryAddSingleton<Models.ModelTierAdvisor>();
+
         services.TryAddSingleton<FullHashJobs>();
         services.TryAddSingleton<FolderScanGate>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, DiscoverStage>());

@@ -22,7 +22,7 @@ The branching and commit rules (D064).
 ### Steps
 
 1. Branch `release/<version>` from `develop` (a hotfix from `main`).
-2. On the branch: set `<Version>` in `Directory.Build.props`, and move the changelog entries to the version: rename `## Unreleased` in `CHANGELOG.md` to `## <version> — <yyyy-mm-dd>` and add a new empty `## Unreleased` above it. The release notes are that section, word for word, plus a Requirements and a Download size section the script adds; the release fails if the section is missing or empty. Run the final tests, and check Help › About shows the version.
+2. On the branch: set `<Version>` in `Directory.Build.props`, and move the changelog entries to the version: rename `## Unreleased` in `CHANGELOG.md` to `## <version> — <yyyy-mm-dd>` and add a new empty `## Unreleased` above it. Then write the user-facing notes: add a `## <version> — <yyyy-mm-dd>` section to `RELEASE-NOTES.md` under its empty `## Unreleased` (short, for regular users, grouped under New, Improved and Fixed, one or two plain sentences per item, no Jira keys, epic or story ids, decision numbers, class names or developer-only changes). The release notes are that section, word for word, plus a Requirements and a Download size section the script adds, with no link to the changelog; the release fails if the section is missing or empty (a test tag with an empty Unreleased gets "Test build."). Run the final tests, and check Help › About shows the version.
 3. Open a PR into `main` and merge it.
 4. Tag the merge commit with an annotated tag, and push it:
 
@@ -34,7 +34,7 @@ The branching and commit rules (D064).
 
 5. The push starts the **Release** workflow (Actions tab, about 20 minutes). It runs `ci.yml`'s build and tests, then on `windows-latest` installs `vpk` at the version of the `Velopack` package in `Directory.Packages.props` and runs `New-Release.ps1 -Tag v1.6.0`, which:
    - checks the tag (SemVer, matches `Directory.Build.props`, HEAD is the tag, no release with that tag exists yet, draft or not: it never overwrites one);
-   - takes the notes from the `## 1.6.0` section of `CHANGELOG.md`;
+   - takes the notes from the `## 1.6.0` section of `RELEASE-NOTES.md` (`CHANGELOG.md` is not used); they also go into the Velopack package, so the app's update prompt shows them;
    - publishes with the `win-x64` publish profile (`src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`: self-contained, ReadyToRun, no trimming; about 305 MB unpacked) and `-p:Version=<tag version>`, and packs it with Velopack (`tools/publish-release/New-Installer.ps1`, D830). It first fetches the channel's latest release from GitHub (`vpk download github`) so a delta update can be made. Releases before 1.6.0 have no Velopack packages, and a hotfix of an older line (1.5.1 after 1.6.0) gets no delta, only the full package;
    - creates the GitHub Release `v<version>` as a draft with these files, and publishes it once all are uploaded:
      - `MediaFileClassifier-<version>-win-x64-Setup.exe` (about 134 MB): the per-user installer. No administrator rights; it installs into `%LOCALAPPDATA%\MediaFileClassifier.App` (D831), adds a Start menu shortcut and starts the app. When the Visual C++ runtime is missing (D828) it installs that first, with one UAC prompt. `Setup.exe --installto <folder>\MediaFileClassifier` installs elsewhere (always its own subfolder: uninstall deletes the install folder);

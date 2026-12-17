@@ -5922,9 +5922,6 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Wizard_Hardware_Failed" xml:space="preserve">
     <value>We couldn't read your hardware. We'll use the processor, which works everywhere.</value>
   </data>
-  <data name="Wizard_Hardware_RecommendedTier" xml:space="preserve">
-    <value>Recommended: {0} tier, {1} download.</value>
-  </data>
   <data name="Wizard_Hardware_Later" xml:space="preserve">
     <value>You can change this later in Settings › AI &amp; Models.</value>
   </data>
@@ -5957,6 +5954,138 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Wizard_Done_NoLibrary" xml:space="preserve">
     <value>Create or open a library</value>
+  </data>
+  <data name="Wizard_Tier_Recommended" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="Wizard_Tier_Compact_Gpu" xml:space="preserve">
+    <value>Fastest on your graphics card. {0} download.</value>
+  </data>
+  <data name="Wizard_Tier_Standard_Cpu" xml:space="preserve">
+    <value>Works on any computer and uses the processor. {0} download.</value>
+  </data>
+  <data name="Wizard_Tier_NeedsGpu" xml:space="preserve">
+    <value>Needs a graphics card</value>
+  </data>
+  <data name="Wizard_Tier_Name" xml:space="preserve">
+    <value>{0} tier, {1}</value>
+  </data>
+  <data name="Wizard_Tier_NameRecommended" xml:space="preserve">
+    <value>{0} tier, recommended, {1}</value>
+  </data>
+  <data name="Wizard_Models_Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Wizard_Models_Source" xml:space="preserve">
+    <value>Source: {0}. Files are checked after downloading.</value>
+  </data>
+  <data name="Wizard_Models_Download" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="Wizard_Models_Import" xml:space="preserve">
+    <value>I already have the files…</value>
+  </data>
+  <data name="Wizard_Models_Installed" xml:space="preserve">
+    <value>Models are installed</value>
+  </data>
+  <data name="Wizard_Models_Strip" xml:space="preserve">
+    <value>Downloading models {0} %</value>
+  </data>
+  <data name="Wizard_Models_StripName" xml:space="preserve">
+    <value>Downloading models, {0} percent</value>
+  </data>
+  <data name="Wizard_Models_Ready" xml:space="preserve">
+    <value>Models ready</value>
+  </data>
+  <data name="Wizard_Models_Failed" xml:space="preserve">
+    <value>Couldn't download the models.</value>
+  </data>
+  <data name="Wizard_Models_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Wizard_Models_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Wizard_Model_Embedding" xml:space="preserve">
+    <value>Search model ({0})</value>
+  </data>
+  <data name="Wizard_Model_Ocr" xml:space="preserve">
+    <value>Text in pictures ({0})</value>
+  </data>
+  <data name="Wizard_Model_Describer" xml:space="preserve">
+    <value>Descriptions ({0})</value>
+  </data>
+  <data name="Wizard_Model_DescriberHint" xml:space="preserve">
+    <value>Not needed if you use a local AI server.</value>
+  </data>
+  <data name="Wizard_Model_Required" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="Wizard_Model_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Wizard_Model_Percent" xml:space="preserve">
+    <value>{0} %</value>
+  </data>
+  <data name="Wizard_Model_Failed" xml:space="preserve">
+    <value>Not downloaded</value>
+  </data>
+  <data name="Wizard_Server_Title" xml:space="preserve">
+    <value>{0} found on this computer</value>
+  </data>
+  <data name="Wizard_Server_Connected" xml:space="preserve">
+    <value>{0} · {1} · connected</value>
+  </data>
+  <data name="Wizard_Server_Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Wizard_Server_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Wizard_Server_Use" xml:space="preserve">
+    <value>Use it to describe my media</value>
+  </data>
+  <data name="Wizard_Server_None" xml:space="preserve">
+    <value>No local AI server found. You can add one later in Settings.</value>
+  </data>
+  <data name="Wizard_Library_Folders" xml:space="preserve">
+    <value>Folders to add</value>
+  </data>
+  <data name="Wizard_Library_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="Wizard_Library_RemoveFolder" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Wizard_Library_Create" xml:space="preserve">
+    <value>Create library</value>
+  </data>
+  <data name="Wizard_Library_CreateStart" xml:space="preserve">
+    <value>Create library and start</value>
+  </data>
+  <data name="Wizard_Done_Hardware" xml:space="preserve">
+    <value>Hardware: {0} tier</value>
+  </data>
+  <data name="Wizard_Done_Models" xml:space="preserve">
+    <value>Models: downloading in the background ({0} %). Analysis starts when they are ready.</value>
+  </data>
+  <data name="Wizard_Done_ModelsReady" xml:space="preserve">
+    <value>Models: ready</value>
+  </data>
+  <data name="Wizard_Done_ModelsSkipped" xml:space="preserve">
+    <value>Models: skipped. You can download them from the banner or Settings.</value>
+  </data>
+  <data name="Wizard_Done_ModelsFailed" xml:space="preserve">
+    <value>Models: couldn't download. The banner offers to try again.</value>
+  </data>
+  <data name="Wizard_Done_Server" xml:space="preserve">
+    <value>Local server: {0} will describe your pictures</value>
+  </data>
+  <data name="Wizard_Done_Library" xml:space="preserve">
+    <value>Library "{0}": importing your folders…</value>
+  </data>
+  <data name="Wizard_Done_LibraryEmpty" xml:space="preserve">
+    <value>Library "{0}" created. Add folders to it to start.</value>
   </data>
   <data name="Command_SetupWizard" xml:space="preserve">
     <value>_Setup wizard…</value>

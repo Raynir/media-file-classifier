@@ -56,6 +56,11 @@ internal sealed class TestServices : IAsyncDisposable
         if (fullStack)
         {
             collection
+
+                // The setup wizard probes LM Studio (1234) and Ollama (11434) when it opens. The real endpoint service
+                // keeps its logic but gets an HTTP client that refuses every connection, so no UI test touches the
+                // loopback ports. A test that wants a server replaces IAiEndpointService or IHttpClientFactory.
+                .AddSingleton(new HttpClient(new RefusingHandler()))
                 .AddJobs()
                 .AddMedia()
                 .AddAi()
@@ -114,6 +119,12 @@ internal sealed class TestServices : IAsyncDisposable
         {
             folder.Dispose();
         }
+    }
+
+    private sealed class RefusingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("Connections are refused in UI tests.");
     }
 
     private sealed class CpuOnlyProviderStatus : MediaFileClassifier.Infrastructure.Abstractions.Hardware.IExecutionProviderStatus

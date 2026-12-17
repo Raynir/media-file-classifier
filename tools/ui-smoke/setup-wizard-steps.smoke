@@ -1,0 +1,51 @@
+# The setup wizard's steps (E19-S07-T02, MFC-898): a fresh app-data folder goes through Welcome, Hardware (tier cards),
+# Models (rows only: nothing is downloaded, Skip), Library (name and location, then Create library) and Done, and
+# Go to my library opens the new library. The library is made under C:\Users\Public so that the run never writes
+# to the user's profile. This script assumes no LM Studio or Ollama answers on 1234 / 11434 (else a Server step joins).
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/setup-wizard-steps.smoke --out artifacts/ui-smoke/wizard-steps
+
+window 1400x900
+command view.theme-light
+
+wait-for visible SetupWizardView
+wait 400ms
+shot 01-welcome
+
+# Hardware detects (several seconds in a Debug build) and shows the tier cards, the recommended one chosen.
+focus Next
+key Enter
+wait-for visible Tiers 60s
+wait 500ms
+shot 02-hardware-tiers
+
+# Models: a row per model with size and license; the search model is required, nothing is downloaded here.
+focus Next
+key Enter
+wait-for visible DownloadModels
+wait 500ms
+shot 03-models
+
+# Library: Skip leaves the models (Next stays off until Download is pressed), then the name, a location outside the
+# profile, and Create library.
+focus Skip
+key Enter
+wait-for visible NameBox
+focus NameBox
+type Wizard smoke library
+focus LocationBox
+key Ctrl+A
+type C:\Users\Public\Documents\mfc-wizard-smoke
+wait 800ms
+shot 04-library
+focus Next
+key Enter
+wait-for visible Finish 60s
+shot 05-done
+
+# Go to my library ends the wizard and opens the library.
+focus Finish
+key Enter
+wait-for hidden SetupWizardView
+wait 500ms
+shot 06-library-open

@@ -19,9 +19,9 @@ and the automatic tier choice (MFC-875). The steps' own controls come with T02 (
 |---|---|---|---|
 | Welcome and privacy | yes | no | Three privacy lines and the "Check for updates automatically" switch. |
 | Hardware | yes | yes | What was detected and the tier that suits it (`RecommendModelTierQuery`). |
-| Models | yes | yes | Intro only (T02). |
-| Local server | only when one is found | same | Never included until T02 detects a server. |
-| Library | yes | no | Intro only (T02). |
+| Models | yes | yes | Choose and download models. |
+| Local server | only when one is found | same | Use a detected LM Studio or Ollama. |
+| Library | yes | no | Create the first library and add folders. |
 | Done | yes | yes | What was done or skipped. |
 
 Every step has **Skip**, every step but the first has **Back**, and every page but Done has **Skip setup**. A step's
@@ -47,13 +47,34 @@ one, else the CPU. The default tier is used if it suits the provider, else the f
 Download and its consent use the same choice as the wizard, so a first download is Compact on a suitable GPU and Standard
 on the CPU. See "Automatic tier selection" in `docs/model-delivery.md`.
 
-## What T02 (MFC-898) adds
+## The steps' own controls (MFC-898, D845–D848)
 
-Tier cards and saving the choice (Hardware), model downloads with progress (Models), detecting a local AI server and
-including that step, creating or opening the first library (Library), and the Done page's summary of real results.
+Each step has a view-model type and a `DataTemplate` in `SetupWizardView.axaml`; the host (`SetupWizardHost`) builds them
+and falls back to text-only steps when a service they need isn't registered (unit tests). The `WizardStepViewModel`
+hooks are `CanGoNext` (Next's CanExecute), `NextLabel`, and `Result` / `SkippedResult` (the Done page's lines).
+
+| Step | Controls | Next saves | Skip |
+|---|---|---|---|
+| Hardware | What was found and a card per tier (`ListBox`, arrow keys switch); the recommended one is preselected, or the tier already set in Settings. Disabled cards say why ("Needs a graphics card"). | Settings › Hardware › Model tier: **Automatic** when the recommended card is kept (so the tier follows the hardware later), else the chosen tier. | Leaves the setting. |
+| Models | Search model (required), Text in pictures (ticked), Descriptions (Florence-2 base, unticked, "Not needed if you use a local AI server"); size, license, total. | Nothing beyond the download: the button is the consent. | Downloads nothing. |
+| Local server | LM Studio (1234) and Ollama (127.0.0.1:11434/v1), found with the existing connection tests; a server already saved as an endpoint on the same port isn't offered again. Only included when one is found. | One saved endpoint (once), preferring server describers. | Saves nothing. |
+| Library | The create-library name and location fields (shared with the Create library dialog, `LibraryLocationFieldsViewModel`) and the folders to add. | Creates the library, then adds the folders (once; Back and Next again don't create twice). | Creates nothing. |
+| Done | What was done or skipped, and "Go to my library". | | |
+
+**Detection.** `HardwareStepViewModel.Detect()` and `ServerStepViewModel.Detect()` start when the wizard opens, so the
+result is usually there when the step shows. A failed hardware detection is tried again when the step is entered again.
+
+**Downloads.** The search model downloads through the model banner (`ModelBannerViewModel.StartDownloadAsync`, no second
+consent), so progress, failure and Retry carry on after the wizard closes; the optional models download beside it. The
+footer shows a percent strip, "Models ready" for 3 seconds, or a failure with Retry, Cancel and Import. Next is enabled
+at once: the user needn't wait. When everything is installed the step says so.
+
+**Finishing.** Go to my library opens the new library and puts the cursor in the search box. The Done page's library line
+has no file count, because importing has only just started.
 
 ## Testing it
 
-- `SetupWizardViewModelTests`, `SetupWizardFlowTests`, `WelcomeStepViewModelTests` (Ui.Tests), `ModelTierAdvisorTests` (UseCases.Tests).
+- `SetupWizardViewModelTests`, `SetupWizardFlowTests`, `SetupWizardStepsTests`, `SetupWizardStepsFlowTests`, `WelcomeStepViewModelTests` (Ui.Tests), `ModelTierAdvisorTests` (UseCases.Tests).
+- Real app (steps, with a library created under C:\Users\Public): `--smoke tools/ui-smoke/setup-wizard-steps.smoke`.
 - Real app: `dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/setup-wizard.smoke --out artifacts/ui-smoke/wizard`.
   Hardware detection takes several seconds in a Debug build, so the script waits 20 s on that step.

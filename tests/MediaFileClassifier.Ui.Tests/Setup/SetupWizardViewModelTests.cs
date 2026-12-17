@@ -1,10 +1,7 @@
-using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Testing.Settings;
-using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Setup;
 using MediaFileClassifier.Ui.ViewModels.Setup;
-using MediaFileClassifier.UseCases.Models.RecommendModelTier;
 
 namespace MediaFileClassifier.Ui.Tests.Setup;
 
@@ -152,39 +149,6 @@ public sealed class SetupWizardViewModelTests
         Assert.Equal(["Hardware: set up", "Models: set up", "Library: set up"], wizard.Current!.Lines);
     }
 
-    [Theory]
-    [InlineData(ExecutionProvider.Cpu, null, "No graphics card found. We'll use the processor (8 cores) · 16.0 GB memory.", "Standard")]
-    [InlineData(ExecutionProvider.DirectMl, "RTX 4060", "We found: RTX 4060 · 8.0 GB graphics memory · 16.0 GB memory", "Compact")]
-    public async Task HardwareStep_SaysWhatItFound_AndTheRecommendedTier(ExecutionProvider provider, string? gpu, string found, string tier)
-    {
-        var recommendation = new TierRecommendation(
-            provider,
-            gpu is null ? null : new GpuInfo(gpu, "NVIDIA", 8L << 30),
-            new HardwareProfile("X64", 8, 16L << 30, []),
-            tier.ToLowerInvariant(),
-            null,
-            [
-                new TierOption("standard", "Standard", 1600L << 20, tier == "Standard", true, false),
-                new TierOption("compact", "Compact", 900L << 20, tier == "Compact", provider != ExecutionProvider.Cpu, false),
-            ]);
-        var step = new HardwareStepViewModel(localizer, new RecommendingSender(recommendation));
-
-        await step.EnterAsync();
-
-        Assert.Equal(found, step.Lines[0]);
-        Assert.StartsWith($"Recommended: {tier} tier", step.Lines[1], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task HardwareStep_DetectionFails_UsesTheProcessor()
-    {
-        var step = new HardwareStepViewModel(localizer, new RecommendingSender(null));
-
-        await step.EnterAsync();
-
-        Assert.Equal("We couldn't read your hardware. We'll use the processor, which works everywhere.", Assert.Single(step.Lines));
-    }
-
     private SetupWizardViewModel Create(SetupWizardMode mode, WizardStepViewModel? hardware = null, WizardStepViewModel? server = null) =>
         new(mode, Steps(hardware, server), store, localizer);
 
@@ -219,10 +183,5 @@ public sealed class SetupWizardViewModelTests
             Applied++;
             return Task.FromResult(Accepts);
         }
-    }
-
-    private sealed class RecommendingSender(TierRecommendation? recommendation) : FakeSender
-    {
-        protected override object? Handle(object request) => request is RecommendModelTierQuery ? recommendation : base.Handle(request);
     }
 }

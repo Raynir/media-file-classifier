@@ -1,11 +1,16 @@
+using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.Ui.ViewModels.Models;
 using MediaFileClassifier.Ui.ViewModels.Setup;
 using MediaFileClassifier.UseCases.Updates;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.Setup;
@@ -24,6 +29,8 @@ public sealed class SetupWizardHost
     private readonly ILibrarySession? session;
     private readonly ILogger<HardwareStepViewModel>? logger;
     private readonly UpdateService? updates;
+    private readonly IServiceProvider? services;
+    private IReadOnlyList<WizardStepViewModel> steps = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SetupWizardHost"/> class.
@@ -35,9 +42,14 @@ public sealed class SetupWizardHost
     /// <param name="session">Holds the open library, or <see langword="null"/> for none.</param>
     /// <param name="logger">Logger for the steps.</param>
     /// <param name="updates">The update service, which tells whether this build can update itself (D874).</param>
-    public SetupWizardHost(ShellRegions regions, ISettingsStore store, ISender sender, Localizer localizer, ILibrarySession? session = null, ILogger<HardwareStepViewModel>? logger = null, UpdateService? updates = null)
+    /// <param name="services">
+    /// Gives the steps the model banner, folder pickers, library locations and search bar (E19-S07-T02), or
+    /// <see langword="null"/> for a wizard without the models and library steps' controls (tests).
+    /// </param>
+    public SetupWizardHost(ShellRegions regions, ISettingsStore store, ISender sender, Localizer localizer, ILibrarySession? session = null, ILogger<HardwareStepViewModel>? logger = null, UpdateService? updates = null, IServiceProvider? services = null)
     {
         this.updates = updates;
+        this.services = services;
         this.regions = regions;
         this.store = store;
         this.sender = sender;
@@ -93,10 +105,19 @@ public sealed class SetupWizardHost
 
         WizardStepId? resumeAt = mode == SetupWizardMode.FirstRun && Enum.TryParse<WizardStepId>(store.Get(SetupWizardSettings.Step), out var step) ? step : null;
         Replaced = regions.Browser;
-        Current = new SetupWizardViewModel(mode, CreateSteps(), store, localizer, () => session?.Current is not null);
+        steps = CreateSteps();
+        Current = new SetupWizardViewModel(mode, steps, store, localizer, () => session?.Current is not null);
         Current.Finished += OnFinished;
         regions.Browser = Current;
         _ = Current.StartAsync(resumeAt);
+
+        // Detection starts at once and never blocks a step: the hardware is usually known before its step shows, and
+        // the local server step joins the list when a server answers (D845, D847).
+        foreach (var wizardStep in steps)
+        {
+            (wizardStep as HardwareStepViewModel)?.Detect();
+            (wizardStep as ServerStepViewModel)?.Detect();
+        }
     }
 
     /// <summary>
@@ -108,17 +129,26 @@ public sealed class SetupWizardHost
         store.SetValue(SetupWizardSettings.Step, string.Empty);
     }
 
-    private IEnumerable<WizardStepViewModel> CreateSteps() =>
-    [
-        new WelcomeStepViewModel(localizer, store, updates?.CanUpdate ?? false),
-        new HardwareStepViewModel(localizer, sender, logger),
-        new WizardStepShellViewModel(WizardStepId.Models, localizer, "Wizard_Models_Title", "Wizard_Models_Intro"),
-
-        // Shown only once a local server is found (D847), which E19-S07-T02 (MFC-898) detects.
-        new WizardStepShellViewModel(WizardStepId.Server, localizer, "Wizard_Step_Server", "Wizard_Server_Intro") { IsIncluded = false },
-        new WizardStepShellViewModel(WizardStepId.Library, localizer, "Wizard_Library_Title", "Wizard_Library_Intro"),
-        new DoneStepViewModel(localizer),
-    ];
+    private List<WizardStepViewModel> CreateSteps()
+    {
+        var banner = services?.GetService<ModelBannerViewModel>();
+        var platform = services?.GetService<IPlatformServices>();
+        var locations = services?.GetService<ILibraryLocations>();
+        var server = new ServerStepViewModel(localizer, sender, logger);
+        return
+        [
+            new WelcomeStepViewModel(localizer, store, updates?.CanUpdate ?? false),
+            new HardwareStepViewModel(localizer, sender, logger),
+            banner is null
+                ? new WizardStepShellViewModel(WizardStepId.Models, localizer, "Wizard_Models_Title", "Wizard_Models_Intro")
+                : new ModelsStepViewModel(localizer, sender, banner, services?.GetService<TimeProvider>(), logger),
+            server,
+            platform is null || locations is null
+                ? new WizardStepShellViewModel(WizardStepId.Library, localizer, "Wizard_Library_Title", "Wizard_Library_Intro")
+                : new LibraryStepViewModel(localizer, sender, platform, locations, logger),
+            new DoneStepViewModel(localizer, server),
+        ];
+    }
 
     private void OnFinished(object? sender, EventArgs e)
     {
@@ -127,8 +157,21 @@ public sealed class SetupWizardHost
             wizard.Finished -= OnFinished;
         }
 
+        var mode = Current?.Mode;
         Current = null;
+        foreach (var step in steps.OfType<IDisposable>())
+        {
+            step.Dispose();
+        }
+
+        steps = [];
         Closed?.Invoke(this, EventArgs.Empty);
         Replaced = null;
+
+        // "Go to my library" opens the media with the search box focused (D848).
+        if (mode == SetupWizardMode.FirstRun && session?.Current is not null && services?.GetService<SearchBarViewModel>() is { } search)
+        {
+            Dispatcher.UIThread.Post(search.RequestFocus, DispatcherPriority.Background);
+        }
     }
 }

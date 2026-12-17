@@ -3,11 +3,12 @@ using MediaFileClassifier.Ui.Localization;
 namespace MediaFileClassifier.Ui.ViewModels.Setup;
 
 /// <summary>
-/// The last step (D848): one line per earlier step, saying whether it was set up or skipped. E19-S07-T02 (MFC-898)
-/// adds each step's own result, e.g. the download progress.
+/// The last step (D848): one line per earlier step with its result, e.g. the download progress, or that it was
+/// skipped.
 /// </summary>
 /// <param name="localizer">UI strings.</param>
-public sealed class DoneStepViewModel(Localizer localizer) : WizardStepViewModel(WizardStepId.Done, localizer)
+/// <param name="server">The local server step, to say when no server was found, or <see langword="null"/>.</param>
+public sealed class DoneStepViewModel(Localizer localizer, WizardStepViewModel? server = null) : WizardStepViewModel(WizardStepId.Done, localizer)
 {
     /// <inheritdoc />
     public override string Title => Localizer.Get("Wizard_Done_Title");
@@ -22,7 +23,13 @@ public sealed class DoneStepViewModel(Localizer localizer) : WizardStepViewModel
         Lines.Clear();
         foreach (var step in steps.Where(step => step.Id is not (WizardStepId.Welcome or WizardStepId.Done)))
         {
-            Lines.Add(Localizer.Format(step.IsSkipped ? "Wizard_Done_StepSkipped" : "Wizard_Done_StepDone", step.Name));
+            Lines.Add(step.IsSkipped ? step.SkippedResult ?? Localizer.Format("Wizard_Done_StepSkipped", step.Name) : step.Result ?? Localizer.Format("Wizard_Done_StepDone", step.Name));
+        }
+
+        // The local server step exists only when a server was found (D847); without it, the page says so.
+        if (server is { IsIncluded: false })
+        {
+            Lines.Add(Localizer.Get("Wizard_Server_None"));
         }
     }
 }

@@ -4,10 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Ui.Localization;
-using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
-using MediaFileClassifier.UseCases.Libraries.ValidateLibraryLocation;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.ViewModels.Libraries;
@@ -21,7 +19,6 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
     private readonly ISender sender;
     private readonly IPlatformServices platform;
     private readonly Localizer localizer;
-    private bool nameEdited;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateLibraryViewModel"/> class.
@@ -35,7 +32,8 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
         this.sender = sender;
         this.platform = platform;
         this.localizer = localizer;
-        Location = locations.DefaultParentDirectory;
+        Fields = new LibraryLocationFieldsViewModel(sender, platform, locations, localizer);
+        Fields.ValidityChanged += (_, _) => CreateCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -44,30 +42,9 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
     public event EventHandler? CloseRequested;
 
     /// <summary>
-    /// Gets or sets the library name.
+    /// Gets the name and location, shared with the setup wizard's library step.
     /// </summary>
-    [ObservableProperty]
-    public partial string Name { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gets or sets the folder the library goes in.
-    /// </summary>
-    [ObservableProperty]
-    public partial string Location { get; set; }
-
-    /// <summary>
-    /// Gets why the library can't be created yet, or <c>null</c>.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
-    public partial string? Error { get; private set; }
-
-    /// <summary>
-    /// Gets a value indicating whether the name and location are acceptable.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
-    public partial bool IsValid { get; private set; }
+    public LibraryLocationFieldsViewModel Fields { get; }
 
     /// <summary>
     /// Gets a value indicating whether the library is being created: the dialog shows progress, its inputs and Cancel are
@@ -77,7 +54,6 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsEditable))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     [NotifyCanExecuteChangedFor(nameof(CloseCommand))]
-    [NotifyCanExecuteChangedFor(nameof(BrowseCommand))]
     public partial bool IsCreating { get; private set; }
 
     /// <summary>
@@ -112,35 +88,9 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
     /// Checks the name and location again. The dialog calls it when it opens; edits call it too.
     /// </summary>
     /// <returns>A task that completes when the check is done.</returns>
-    public async Task ValidateAsync()
-    {
-        var error = await sender.Send(new ValidateLibraryLocationQuery(Name, Location));
-        IsValid = error is null;
+    public Task ValidateAsync() => Fields.ValidateAsync();
 
-        // Don't greet the user with "enter a name" before they've typed one.
-        Error = error is null || (error == LibraryLocationError.NameMissing && !nameEdited) ? null : LocationMessage(error.Value);
-    }
-
-    private string LocationMessage(LibraryLocationError error) => error == LibraryLocationError.NotEnoughSpace
-        ? localizer.Format("LibraryLocationError_NotEnoughSpace", Format.FileSize(LibraryLocationRules.MinimumFreeBytes))
-        : localizer.Get("LibraryLocationError_" + error);
-
-    partial void OnNameChanged(string value)
-    {
-        nameEdited = true;
-        _ = ValidateAsync();
-    }
-
-    partial void OnLocationChanged(string value) => _ = ValidateAsync();
-
-    [RelayCommand(CanExecute = nameof(IsEditable))]
-    private async Task BrowseAsync()
-    {
-        if (await platform.PickFolderAsync(localizer.Get("CreateLibrary_PickLocation")) is { } folder)
-        {
-            Location = folder.Id;
-        }
-    }
+    partial void OnIsCreatingChanged(bool value) => Fields.IsEditable = !value;
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task CreateAsync()
@@ -149,7 +99,7 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
         CreateLibraryResult result;
         try
         {
-            result = await sender.Send(new CreateLibraryCommand(Name, Location));
+            result = await sender.Send(new CreateLibraryCommand(Fields.Name, Fields.Location));
         }
         finally
         {
@@ -159,18 +109,18 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
         if (result.Succeeded)
         {
             IsFoldersStep = true;
-            Error = null;
+            Fields.Error = null;
         }
         else
         {
-            IsValid = false;
-            Error = result.LocationError is { } locationError
-                ? LocationMessage(locationError)
+            Fields.IsValid = false;
+            Fields.Error = result.LocationError is { } locationError
+                ? Fields.Message(locationError)
                 : localizer.Get("LibraryOpenError_" + result.OpenError);
         }
     }
 
-    private bool CanCreate() => IsValid && !IsCreating;
+    private bool CanCreate() => Fields.IsValid && !IsCreating;
 
     [RelayCommand]
     private async Task AddFolderAsync()

@@ -18,8 +18,10 @@ public sealed class CreateLibraryFlowTests : IAsyncDisposable
     private readonly TestServices app = TestServices.Build(fullStack: true);
 
     [Fact]
-    public Task FirstLaunch_ShowsTheWelcomeScreen() => TestApp.RunAsync(() =>
+    public Task FirstLaunch_SetupCompleted_ShowsTheWelcomeScreen() => TestApp.RunAsync(() =>
     {
+        // Without a completed setup the first launch shows the setup wizard instead (SetupWizardFlowTests).
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(Ui.Setup.SetupWizardSettings.Completed, true);
         app.Services.GetRequiredService<LibraryShell>();
 
         Assert.IsType<WelcomeViewModel>(app.Services.GetRequiredService<ShellRegions>().Browser);
@@ -74,6 +76,7 @@ public sealed class CreateLibraryFlowTests : IAsyncDisposable
     [Fact]
     public async Task OpeningALibrary_ShowsTheThumbnailGridAndToolbarInsteadOfTheWelcomeScreen()
     {
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(Ui.Setup.SetupWizardSettings.Completed, true);
         await TestApp.RunAsync(() => app.Services.GetRequiredService<LibraryShell>());
         var library = await app.Services.GetRequiredService<ILibraryStore>().CreateAsync(app.Root, "Family", TestContext.Current.CancellationToken);
 

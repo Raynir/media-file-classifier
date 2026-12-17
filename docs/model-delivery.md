@@ -31,3 +31,14 @@ The same file on the `main` branch is the **published catalogue**:
 - **Retries:** a network failure (no answer, an error status, a dropped connection or a stall) is retried 3 times within one download, after 2, 4 and 8 seconds, each time from where the file got to.
 - **Verification:** every file is checked against the catalogue's size and SHA-256 once it is complete. A file with the wrong size or hash is deleted. If it was resumed, the bytes kept from the earlier try may be what was damaged (e.g. after a power loss), so it is downloaded once more from the start. Otherwise, or if that fails too, the download fails with a hash mismatch, and the next try starts the file again.
 - **Cleanup:** a successful download deletes its folder. A folder in `.downloads` that hasn't been written for 7 days is deleted by the next download.
+
+## Automatic tier selection (E19-S03-T04)
+
+`ModelTierAdvisor` (UseCases) picks the tier to download from the hardware, so nobody has to know what a tier is:
+
+- **Provider:** the execution provider chosen in Settings › Hardware, else the detected one (DirectML on a graphics card with at least 2 GB of its own memory, else the CPU).
+- **Tier:** the catalogue's default tier if it suits that provider, else the first tier in catalogue order that does, else the default tier. A CPU-only computer gets SigLIP 2 `standard` (fp32, 1.5 GB); a computer with a suitable graphics card gets `compact` (fp16 text tower, 0.9 GB). Models with one tier always get it.
+- **First use:** the model banner's Download and its consent window (`GetModelOfferQuery`, `DownloadModelCommand` without a tier) get that tier, so the size shown is the size downloaded. A tier chosen in Settings › Hardware still wins for the embedding model. The model management page downloads the tier its row names, as before.
+- **Setup wizard:** `RecommendModelTierQuery` returns the provider, the graphics card, processors and memory, the recommended tier, the tier chosen in the settings, and every tier with its size, whether it can run here (a GPU tier can't run on the CPU, D289) and whether it is installed. The wizard's hardware step (D845) shows it.
+
+A GPU computer that only has `compact` has no CPU tier to fall back to if DirectML later fails (D289); the model management page can still download `standard`.

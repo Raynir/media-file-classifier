@@ -4,7 +4,7 @@ using MediatR;
 namespace MediaFileClassifier.UseCases.Models.DownloadModel;
 
 /// <summary>
-/// Downloads the default tier of the catalogue's model for a purpose into the model store (E06-S12). The user has
+/// Downloads a tier of the catalogue's model for a purpose into the model store (E06-S12). The user has
 /// already agreed to its size and license.
 /// </summary>
 /// <param name="Purpose">The purpose.</param>
@@ -13,7 +13,7 @@ public sealed record DownloadModelCommand(ModelPurpose Purpose, IProgress<ModelD
 {
     /// <summary>
     /// Gets the tier to download, e.g. <c>compact</c> from the model management page (E17-S08-T01), or
-    /// <see langword="null"/> for the catalogue's default tier.
+    /// <see langword="null"/> for the tier that suits the hardware (E19-S03-T04).
     /// </summary>
     public string? TierId { get; init; }
 }

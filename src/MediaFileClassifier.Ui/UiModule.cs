@@ -105,6 +105,8 @@ public static class UiModule
             .Register<MoveCollectionViewModel, MoveCollectionView>()
             .Register<UnsavedChangesViewModel, UnsavedChangesView>()
             .Register<WelcomeViewModel, WelcomeView>()
+            .Register<ViewModels.Setup.SetupWizardViewModel, Views.Setup.SetupWizardView>()
+            .Register<ViewModels.Setup.RunSetupAgainViewModel, Views.Setup.RunSetupAgainView>()
             .Register<CreateLibraryViewModel, CreateLibraryView>()
             .Register<ThumbnailGridViewModel, ThumbnailGridView>()
             .Register<IndexedFoldersViewModel, IndexedFoldersView>()
@@ -253,6 +255,13 @@ public static class UiModule
         services.AddSingleton<NavigationPanelViewModel>();
         services.AddSingleton<LibraryOpener>();
         services.AddSingleton<WelcomeViewModel>();
+
+        // First-run setup wizard (E19-S07): Help › Setup wizard… and Settings › AI & Models › Run setup again.
+        services.AddSingleton<Setup.SetupWizardHost>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Setup.SetupCommands>());
+        services.AddSingleton<ViewModels.Setup.RunSetupAgainViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.AiModels, "Setting_SetupWizard_Heading", provider.GetRequiredService<ViewModels.Setup.RunSetupAgainViewModel>) { Order = 1200 });
         services.AddSingleton<LibraryShell>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, LibraryCommands>());
         services.TryAddSingleton<FileImporter>();

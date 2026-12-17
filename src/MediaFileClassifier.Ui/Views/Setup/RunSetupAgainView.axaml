@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Setup"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Setup.RunSetupAgainView"
+             x:DataType="vm:RunSetupAgainViewModel">
+  <!-- Settings › AI & Models: rerun the setup wizard (D849). -->
+  <StackPanel Spacing="{DynamicResource Space.S}">
+    <TextBlock Classes="Secondary" Text="{l:Loc Setting_RunSetupAgain_Hint}" TextWrapping="Wrap" />
+    <Button x:Name="RunSetupAgain" Content="{l:Loc Setting_RunSetupAgain}" Command="{Binding RunSetupAgainCommand}" />
+  </StackPanel>
+</UserControl>

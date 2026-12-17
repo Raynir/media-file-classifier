@@ -15,6 +15,20 @@
       <TextBlock Classes="Title" Text="{l:Loc Welcome_Title}" HorizontalAlignment="Center" TextWrapping="Wrap" />
       <TextBlock Classes="Secondary" Text="{l:Loc Welcome_Hint}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
 
+      <!-- The first-run setup wizard was left midway (E19-S07, D844). -->
+      <Border x:Name="FinishSetup"
+              Classes="StatusBadge"
+              CornerRadius="{DynamicResource Radius.Control}"
+              IsVisible="{Binding ShowFinishSetup}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+            <Button Classes="accent" Content="{l:Loc Wizard_Resume_Continue}" Command="{Binding ContinueSetupCommand}" />
+            <Button Content="{l:Loc Wizard_Resume_Dismiss}" Command="{Binding DismissSetupCommand}" />
+          </StackPanel>
+          <TextBlock Text="{l:Loc Wizard_Resume_Banner}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+
       <!-- Why the last library didn't reopen, or why opening one failed. -->
       <Border Classes="StatusBadge Error"
               CornerRadius="{DynamicResource Radius.Control}"

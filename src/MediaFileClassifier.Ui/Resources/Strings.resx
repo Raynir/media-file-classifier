@@ -5835,4 +5835,139 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Update_Details" xml:space="preserve">
     <value>Details</value>
   </data>
+  <data name="Wizard_StepOf" xml:space="preserve">
+    <value>Step {0} of {1}, {2}</value>
+  </data>
+  <data name="Wizard_Steps" xml:space="preserve">
+    <value>Setup steps</value>
+  </data>
+  <data name="Wizard_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Wizard_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Wizard_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Wizard_SkipSetup" xml:space="preserve">
+    <value>Skip setup</value>
+  </data>
+  <data name="Wizard_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Wizard_Skipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="Wizard_Resume_Banner" xml:space="preserve">
+    <value>Finish setting up Media File Classifier</value>
+  </data>
+  <data name="Wizard_Resume_Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Wizard_Resume_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Wizard_Step_Welcome" xml:space="preserve">
+    <value>Welcome</value>
+  </data>
+  <data name="Wizard_Step_Hardware" xml:space="preserve">
+    <value>Hardware</value>
+  </data>
+  <data name="Wizard_Step_Models" xml:space="preserve">
+    <value>Models</value>
+  </data>
+  <data name="Wizard_Step_Server" xml:space="preserve">
+    <value>Local server</value>
+  </data>
+  <data name="Wizard_Step_Library" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="Wizard_Step_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Wizard_Welcome_Title" xml:space="preserve">
+    <value>Welcome to Media File Classifier</value>
+  </data>
+  <data name="Wizard_Welcome_Intro" xml:space="preserve">
+    <value>Find your photos and videos by describing them. Setting up takes a couple of minutes.</value>
+  </data>
+  <data name="Wizard_Privacy_Local" xml:space="preserve">
+    <value>Your photos and videos are analysed on this computer.</value>
+  </data>
+  <data name="Wizard_Privacy_NoTelemetry" xml:space="preserve">
+    <value>Nothing is uploaded, and there is no telemetry.</value>
+  </data>
+  <data name="Wizard_Privacy_Network" xml:space="preserve">
+    <value>The internet is used only to download AI models you approve, and to check for updates.</value>
+  </data>
+  <data name="Wizard_Hardware_Title" xml:space="preserve">
+    <value>Your computer</value>
+  </data>
+  <data name="Wizard_Hardware_Intro" xml:space="preserve">
+    <value>We look at your computer to pick the AI models that suit it.</value>
+  </data>
+  <data name="Wizard_Hardware_Detecting" xml:space="preserve">
+    <value>Looking at your computer…</value>
+  </data>
+  <data name="Wizard_Hardware_Found" xml:space="preserve">
+    <value>We found: {0}</value>
+  </data>
+  <data name="Wizard_Hardware_Gpu" xml:space="preserve">
+    <value>{0} · {1} graphics memory · {2} memory</value>
+  </data>
+  <data name="Wizard_Hardware_NoGpu" xml:space="preserve">
+    <value>No graphics card found. We'll use the processor ({0} cores) · {1} memory.</value>
+  </data>
+  <data name="Wizard_Hardware_Failed" xml:space="preserve">
+    <value>We couldn't read your hardware. We'll use the processor, which works everywhere.</value>
+  </data>
+  <data name="Wizard_Hardware_RecommendedTier" xml:space="preserve">
+    <value>Recommended: {0} tier, {1} download.</value>
+  </data>
+  <data name="Wizard_Hardware_Later" xml:space="preserve">
+    <value>You can change this later in Settings › AI &amp; Models.</value>
+  </data>
+  <data name="Wizard_Models_Title" xml:space="preserve">
+    <value>AI models</value>
+  </data>
+  <data name="Wizard_Models_Intro" xml:space="preserve">
+    <value>These models make search work. They are downloaded once and run on this computer.</value>
+  </data>
+  <data name="Wizard_Server_Intro" xml:space="preserve">
+    <value>Use it to describe your pictures in more detail. It runs on your computer; nothing is sent over the internet.</value>
+  </data>
+  <data name="Wizard_Library_Title" xml:space="preserve">
+    <value>Create your library</value>
+  </data>
+  <data name="Wizard_Library_Intro" xml:space="preserve">
+    <value>A library is where the app keeps what it learned about your media. Your files are not moved or changed.</value>
+  </data>
+  <data name="Wizard_Done_Title" xml:space="preserve">
+    <value>You're all set</value>
+  </data>
+  <data name="Wizard_Done_StepDone" xml:space="preserve">
+    <value>{0}: set up</value>
+  </data>
+  <data name="Wizard_Done_StepSkipped" xml:space="preserve">
+    <value>{0}: skipped</value>
+  </data>
+  <data name="Wizard_Done_Go" xml:space="preserve">
+    <value>Go to my library</value>
+  </data>
+  <data name="Wizard_Done_NoLibrary" xml:space="preserve">
+    <value>Create or open a library</value>
+  </data>
+  <data name="Command_SetupWizard" xml:space="preserve">
+    <value>_Setup wizard…</value>
+  </data>
+  <data name="Setting_RunSetupAgain" xml:space="preserve">
+    <value>Run setup again</value>
+  </data>
+  <data name="Setting_RunSetupAgain_Hint" xml:space="preserve">
+    <value>Go through the setup wizard again: hardware, AI models and local AI server.</value>
+  </data>
+  <data name="Setting_SetupWizard_Heading" xml:space="preserve">
+    <value>Setup wizard</value>
+  </data>
 </root>

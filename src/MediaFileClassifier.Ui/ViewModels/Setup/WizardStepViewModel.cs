@@ -64,6 +64,8 @@ public abstract partial class WizardStepViewModel : ViewModelBase
         Localizer = localizer;
         Name = localizer.Get("Wizard_Step_" + id);
         IsIncluded = true;
+        CanGoNext = true;
+        NextLabel = localizer.Get("Wizard_Next");
     }
 
     /// <summary>
@@ -104,6 +106,30 @@ public abstract partial class WizardStepViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial bool IsIncluded { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether Next is enabled: e.g. the models step until a download or import started.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool CanGoNext { get; protected set; }
+
+    /// <summary>
+    /// Gets or sets the Next button's text, e.g. "Create library and start" on the library step (D848).
+    /// </summary>
+    [ObservableProperty]
+    public partial string NextLabel { get; protected set; }
+
+    /// <summary>
+    /// Gets the step's line on the Done page once it was finished with Next, e.g. "Hardware: Compact tier", or
+    /// <see langword="null"/> for the plain "set up" line (D848).
+    /// </summary>
+    public virtual string? Result => null;
+
+    /// <summary>
+    /// Gets the step's line on the Done page once it was skipped, e.g. "Models: skipped. You can download them from the
+    /// banner or Settings.", or <see langword="null"/> for the plain "skipped" line.
+    /// </summary>
+    public virtual string? SkippedResult => null;
 
     /// <summary>
     /// Gets the caption under the step's name in the list: "Skipped" for a skipped step, so it isn't told by colour

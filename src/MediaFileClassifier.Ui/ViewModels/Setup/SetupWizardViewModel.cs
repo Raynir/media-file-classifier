@@ -59,6 +59,7 @@ public sealed partial class SetupWizardViewModel : ViewModelBase
             step.PropertyChanged += OnStepChanged;
         }
 
+        Downloads = all.OfType<ModelsStepViewModel>().FirstOrDefault();
         UpdateSteps();
     }
 
@@ -71,6 +72,11 @@ public sealed partial class SetupWizardViewModel : ViewModelBase
     /// Gets how the wizard was started.
     /// </summary>
     public SetupWizardMode Mode { get; }
+
+    /// <summary>
+    /// Gets the models step, whose downloads the footer's strip shows from any step (D846), or <see langword="null"/>.
+    /// </summary>
+    public ModelsStepViewModel? Downloads { get; }
 
     /// <summary>
     /// Gets the steps in the wizard, in order: the step list.
@@ -133,7 +139,7 @@ public sealed partial class SetupWizardViewModel : ViewModelBase
         return ShowAsync(Steps[index]);
     }
 
-    [RelayCommand(CanExecute = nameof(CanMove))]
+    [RelayCommand(CanExecute = nameof(CanGoNext))]
     private async Task NextAsync()
     {
         if (Current is not { } step)
@@ -193,6 +199,8 @@ public sealed partial class SetupWizardViewModel : ViewModelBase
     private bool IsIdle() => !IsBusy;
 
     private bool CanMove() => !IsBusy && Current is not null && !IsLastStep;
+
+    private bool CanGoNext() => CanMove() && Current is { CanGoNext: true };
 
     private bool CanGoBackNow() => !IsBusy && CanGoBack;
 
@@ -265,6 +273,10 @@ public sealed partial class SetupWizardViewModel : ViewModelBase
         {
             UpdateSteps();
             OnPropertyChanged(nameof(StepOf));
+        }
+        else if (e.PropertyName == nameof(WizardStepViewModel.CanGoNext) && sender == Current)
+        {
+            NextCommand.NotifyCanExecuteChanged();
         }
     }
 

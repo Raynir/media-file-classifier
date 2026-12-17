@@ -1,0 +1,38 @@
+# FFmpeg notice (MFC-1166): with FFmpeg missing, the wizard's Done page says "Videos need FFmpeg for previews and
+# analysis" with how to install it and Open FFmpeg folder, and Settings > App data says an ffmpeg folder in the data
+# folder is kept. Run with a PATH that has no FFmpeg (the notice is hidden when FFmpeg is found). The folder button
+# is not pressed here: it would open Explorer. Run from the repository root:
+#   $env:PATH = ($env:PATH -split ';' | Where-Object { -not (Test-Path (Join-Path $_ 'ffmpeg.exe')) }) -join ';'
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/wizard-ffmpeg.smoke --out artifacts/ui-smoke/ffmpeg
+
+window 1400x900
+command view.theme-light
+
+wait-for visible SetupWizardView
+focus Next
+key Enter
+wait-for visible Tiers 60s
+focus Next
+key Enter
+wait-for visible DownloadModels
+focus Skip
+key Enter
+wait-for visible NameBox
+focus Skip
+key Enter
+wait-for visible FfmpegNotice
+wait 500ms
+shot 01-done-ffmpeg-notice
+
+focus Finish
+key Enter
+wait-for hidden SetupWizardView
+wait 500ms
+
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-select General
+dialog-scroll RemoveAppDataButton
+wait 500ms
+dialog-shot 02-app-data-ffmpeg-note

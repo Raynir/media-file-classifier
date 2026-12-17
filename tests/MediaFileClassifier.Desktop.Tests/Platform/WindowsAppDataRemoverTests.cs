@@ -377,6 +377,17 @@ public sealed class WindowsAppDataRemoverTests : IDisposable
     }
 
     [Fact]
+    public void FfmpegFolder_IsTheUsersAndNotAnAppDataEntry()
+    {
+        // MFC-1166: the folder the user puts FFmpeg in survives Remove app data, so it must never be listed.
+        var data = temp.Combine("data");
+        IAppPaths paths = new AppPaths(data);
+
+        Assert.Equal(Path.Combine(data, "ffmpeg"), paths.FfmpegDirectory);
+        Assert.DoesNotContain(AppDataEntries.All, entry => entry.Name == AppDataEntries.FfmpegFolderName);
+    }
+
+    [Fact]
     public async Task Helper_DeletesOnlyTheAppsOwnEntries_AndKeepsWhatTheUserPutThere()
     {
         var data = DataFolder("data");

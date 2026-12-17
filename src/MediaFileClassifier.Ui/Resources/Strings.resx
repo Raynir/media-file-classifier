@@ -445,7 +445,7 @@
     <value>this platform has no file explorer.</value>
   </data>
   <data name="CapabilityReason_FfmpegNotFound" xml:space="preserve">
-    <value>FFmpeg not found. Install FFmpeg and add it to PATH, or put ffmpeg and ffprobe in the ffmpeg folder next to the app, then restart.</value>
+    <value>FFmpeg not found. Install it with "winget install --id Gyan.FFmpeg.Essentials", or put ffmpeg and ffprobe in the ffmpeg folder in the app data folder (Settings › General › App data › Open folder), then restart.</value>
   </data>
   <data name="CapabilityReason_FfprobeNotFound" xml:space="preserve">
     <value>FFprobe not found. Install a complete FFmpeg build that includes ffprobe, next to {0}.</value>
@@ -3396,7 +3396,7 @@
     <value>Videos are already being redone. You can follow them in the processing queue.</value>
   </data>
   <data name="Maintenance_RedoVideosNoFfmpeg" xml:space="preserve">
-    <value>FFmpeg wasn't found. Install it next to the app (ffmpeg\bin) or add it to PATH, restart the app, and try again.</value>
+    <value>FFmpeg wasn't found. Install it with "winget install --id Gyan.FFmpeg.Essentials", or put it in the ffmpeg folder in the app data folder, restart the app, and try again.</value>
   </data>
   <data name="Maintenance_ThumbnailsComplete" xml:space="preserve">
     <value>Every item already has its thumbnails.</value>
@@ -5473,6 +5473,10 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="AppData_OpenFolder" xml:space="preserve">
     <value>Open folder</value>
   </data>
+  <data name="AppData_FfmpegNote" xml:space="preserve">
+    <value>An ffmpeg folder you put here ({0}) is kept, so FFmpeg survives updates and removal.</value>
+    <comment>{0} is the full path of the ffmpeg folder in the app data folder.</comment>
+  </data>
   <data name="AppData_Remove" xml:space="preserve">
     <value>Remove app data…</value>
   </data>
@@ -6080,6 +6084,15 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Wizard_Done_Server" xml:space="preserve">
     <value>Local server: {0} will describe your pictures</value>
+  </data>
+  <data name="Wizard_Done_FfmpegTitle" xml:space="preserve">
+    <value>Videos need FFmpeg for previews and analysis</value>
+  </data>
+  <data name="Wizard_Done_FfmpegHowTo" xml:space="preserve">
+    <value>Install it with: winget install --id Gyan.FFmpeg.Essentials. Or unpack FFmpeg into the folder below, which updates don't touch. Then restart the app.</value>
+  </data>
+  <data name="Wizard_Done_FfmpegFolder" xml:space="preserve">
+    <value>Open FFmpeg folder</value>
   </data>
   <data name="Wizard_Done_Library" xml:space="preserve">
     <value>Library "{0}": importing your folders…</value>

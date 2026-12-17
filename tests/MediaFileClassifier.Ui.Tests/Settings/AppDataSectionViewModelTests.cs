@@ -59,6 +59,15 @@ public sealed class AppDataSectionViewModelTests
     }
 
     [Fact]
+    public void FfmpegNote_SaysTheFfmpegFolderInTheDataFolderIsKept()
+    {
+        var section = Create();
+
+        Assert.Contains(((IAppPaths)paths).FfmpegDirectory, section.FfmpegNote, StringComparison.Ordinal);
+        Assert.Contains("is kept", section.FfmpegNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task OpenFolder_OpensTheDataFolder()
     {
         var section = Create();

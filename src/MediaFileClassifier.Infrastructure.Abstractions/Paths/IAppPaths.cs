@@ -31,6 +31,12 @@ public interface IAppPaths
     string ModelsDirectory => Path.Combine(DataDirectory, AppDataEntries.ModelsFolderName);
 
     /// <summary>
+    /// Gets the folder where the user can put FFmpeg, which an app update doesn't replace (MFC-1166). The app never
+    /// creates its contents and "Remove app data" keeps them.
+    /// </summary>
+    string FfmpegDirectory => Path.Combine(DataDirectory, AppDataEntries.FfmpegFolderName);
+
+    /// <summary>
     /// Gets the full path of the latest benchmark report.
     /// </summary>
     string BenchmarkFile => Path.Combine(DataDirectory, AppDataEntries.BenchmarkFileName);

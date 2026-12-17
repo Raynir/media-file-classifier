@@ -35,10 +35,13 @@ To add a dependency:
 
 ## FFmpeg on a developer machine
 
-Video features need `ffmpeg` and `ffprobe`. Any recent build works (6.0 or newer). The app looks in two places:
+Video features need `ffmpeg` and `ffprobe`. Any recent build works (6.0 or newer). The app looks in three places, in this order (MFC-1166):
 
-1. An `ffmpeg` folder next to `MediaFileClassifier.Desktop.exe`, with the executables in it or in its `bin` subfolder (so an unpacked FFmpeg download can be renamed to `ffmpeg` as it is).
+1. An `ffmpeg` folder next to `MediaFileClassifier.Desktop.exe`, with the executables in it or in its `bin` subfolder (so an unpacked FFmpeg download can be renamed to `ffmpeg` as it is). Fine for the portable zip, but an installed build runs from `%LOCALAPPDATA%\MediaFileClassifier.App\current`, which every update replaces, so don't put FFmpeg there.
 2. Every folder on `PATH`.
+3. The `ffmpeg` folder in the app data folder, `%LOCALAPPDATA%\MediaFileClassifier\ffmpeg` (or its `bin` subfolder). Updates don't touch it, and Remove app data keeps it, because you put it there (`AppDataEntries` doesn't list it). The wizard's Done page and Settings › App data point to it, and the wizard's button opens it, creating it if needed.
+
+`FfprobeLocator`, the startup probe (`FfmpegProbe`) and the frame sampler share this order. FFmpeg is found at startup, so restart the app after you add it.
 
 Install it with any of these:
 

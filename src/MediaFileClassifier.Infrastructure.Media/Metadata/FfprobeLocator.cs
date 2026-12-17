@@ -2,16 +2,17 @@ namespace MediaFileClassifier.Infrastructure.Media.Metadata;
 
 /// <summary>
 /// Finds the folders of the <c>ffprobe</c> and <c>ffmpeg</c> executables, in the same places as the FFmpeg startup probe: an
-/// <c>ffmpeg</c> folder next to the app (or its <c>bin</c> subfolder), then <c>PATH</c> (D068).
+/// <c>ffmpeg</c> folder next to the app (or its <c>bin</c> subfolder), then <c>PATH</c>, then the app-data <c>ffmpeg</c> folder (D068, MFC-1166).
 /// </summary>
 /// <param name="searchDirectories">Folders to look in, in order.</param>
 public sealed class FfprobeLocator(IReadOnlyList<string> searchDirectories)
 {
     /// <summary>
-    /// Gets the default search order: the <c>ffmpeg</c> folder next to the app, its <c>bin</c> subfolder (where FFmpeg downloads unpack), then every folder on <c>PATH</c>.
+    /// Gets the default search order: the <c>ffmpeg</c> folder next to the app, its <c>bin</c> subfolder (where FFmpeg downloads unpack), then every folder on <c>PATH</c>, then the <c>ffmpeg</c> folder in the app data (and its <c>bin</c>), which updates don't replace (MFC-1166).
     /// </summary>
+    /// <param name="appDataFfmpegDirectory">The app-data <c>ffmpeg</c> folder, or <see langword="null"/> to leave it out.</param>
     /// <returns>The folders to search.</returns>
-    public static IReadOnlyList<string> GetDefaultSearchDirectories()
+    public static IReadOnlyList<string> GetDefaultSearchDirectories(string? appDataFfmpegDirectory = null)
     {
         var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
         return
@@ -20,6 +21,7 @@ public sealed class FfprobeLocator(IReadOnlyList<string> searchDirectories)
             Path.Combine(AppContext.BaseDirectory, "ffmpeg", "bin"),
             .. path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(directory => directory.Trim('"')),
+            .. appDataFfmpegDirectory is null ? Array.Empty<string>() : new[] { appDataFfmpegDirectory, Path.Combine(appDataFfmpegDirectory, "bin") },
         ];
     }
 

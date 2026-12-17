@@ -90,6 +90,7 @@ internal static partial class Program
                 .AddSingleton(provider => new WindowsAppDataRemover(
                     appPaths, dataDirectoryChosen, provider.GetRequiredService<ILogger<WindowsAppDataRemover>>()))
                 .AddSingleton<IAppDataRemover>(provider => provider.GetRequiredService<WindowsAppDataRemover>())
+                .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Updates.IAppUpdater>(provider => CreateUpdater(args, provider))
                 .AddDesktopPlatform()
                 .AddInfrastructure()
                 .AddAi()
@@ -178,8 +179,12 @@ internal static partial class Program
                 });
             host.StopAsync().GetAwaiter().GetResult();
 
-            // A clean exit: the next start offers no crash report. The update restart (E19-S05) calls this too.
+            // A clean exit: the next start offers no crash report. The update restart (E19-S05) is one too (D851).
             runMarker.MarkCleanExit();
+
+            // A downloaded update is applied by the installer once this process has exited, and Restart now starts the
+            // new version (E19-S05-T02, D839). Last of all: nothing of the app runs after it.
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Updates.UpdateService>().ApplyAfterExit();
 
             // "Remove app data" (MFC-865): the folder is deleted by a helper once this process has exited.
             host.Services.GetRequiredService<WindowsAppDataRemover>().StartScheduledRemoval();
@@ -259,6 +264,21 @@ internal static partial class Program
         => AppBuilder.Configure(() => new App(services))
             .UsePlatformDetect()
             .WithInterFont();
+
+    /// <summary>
+    /// The updater (E19-S05): Velopack and GitHub Releases, or with <c>--simulate-update</c> in a Debug build a fake
+    /// one that offers a release, so the update UI can be tried without an installed build.
+    /// </summary>
+    private static MediaFileClassifier.Infrastructure.Abstractions.Updates.IAppUpdater CreateUpdater(string[] args, IServiceProvider provider)
+    {
+#if DEBUG
+        if (args.Contains("--simulate-update"))
+        {
+            return new Updates.SimulatedAppUpdater(AppVersion.Current.Version);
+        }
+#endif
+        return new Updates.VelopackAppUpdater(AppVersion.Current.Version, provider.GetRequiredService<ILogger<Updates.VelopackAppUpdater>>());
+    }
 
     // The UI smoke tool (MFC-1006) implements these in Debug builds only, in Smoke/Program.Smoke.cs.
     static partial void StartSmoke(string[] args, ref AppPaths appPaths, ref int? exitCode);

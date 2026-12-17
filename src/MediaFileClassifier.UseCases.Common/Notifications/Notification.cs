@@ -36,15 +36,59 @@ public sealed record NotificationAction(string Label, string CommandId);
 /// replaces an earlier one with the same key, so a repeated condition shows once. <see langword="null"/> for none.</param>
 /// <param name="AlwaysShow">Shows an informational notification even while the user turned those off, for the
 /// direct answer to a click that has no other visible result, such as Help › Copy diagnostics (E19-S08-T03).</param>
+/// <param name="Sticky">Keeps an informational notification until the user closes it, like warnings, for news that must
+/// not vanish unseen, such as an available update (E19-S05, D837).</param>
 public sealed record Notification(
     string Message,
     NotificationSeverity Severity = NotificationSeverity.Info,
     NotificationAction? Action = null,
     string? Key = null,
-    bool AlwaysShow = false)
+    bool AlwaysShow = false,
+    bool Sticky = false)
 {
     /// <summary>
     /// Gets a value indicating whether the notification can be turned off in the settings. Errors and warnings never can.
     /// </summary>
     public bool IsInformational => Severity is NotificationSeverity.Info or NotificationSeverity.Success;
+
+    /// <summary>
+    /// Gets a text that replaces <see cref="Message"/> while the toast shows and can change, such as a countdown
+    /// (E19-S05-T02), or <see langword="null"/>.
+    /// </summary>
+    public NotificationText? LiveMessage { get; init; }
+
+    /// <summary>
+    /// Gets what to do when the user closes the toast without its action (× or Esc), or <see langword="null"/>.
+    /// </summary>
+    public Action? Closed { get; init; }
+}
+
+/// <summary>
+/// A notification text that changes while it shows.
+/// </summary>
+/// <param name="initial">The first text.</param>
+public sealed class NotificationText(string initial)
+{
+    private string value = initial;
+
+    /// <summary>
+    /// Raised on any thread when <see cref="Value"/> changed.
+    /// </summary>
+    public event EventHandler? Changed;
+
+    /// <summary>
+    /// Gets or sets the text.
+    /// </summary>
+    public string Value
+    {
+        get => value;
+        set
+        {
+            if (this.value != value)
+            {
+                this.value = value;
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
 }

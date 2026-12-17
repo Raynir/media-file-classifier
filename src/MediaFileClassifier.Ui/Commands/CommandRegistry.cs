@@ -80,7 +80,7 @@ public sealed class CommandRegistry
     /// <param name="group">One of <see cref="CommandGroups"/>.</param>
     /// <returns>The commands.</returns>
     public IReadOnlyList<AppCommand> InGroup(string group)
-        => [.. commands.Values.Where(command => command.Group == group && command.IsVisible).OrderBy(command => command.Order)];
+        => [.. commands.Values.Where(command => command.Group == group && command.IsOnThisPlatform).OrderBy(command => command.Order)];
 
     /// <summary>
     /// Re-evaluates every command, after a change that may affect any of them.

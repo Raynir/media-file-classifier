@@ -400,6 +400,17 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public void ApplyAfterExit_WhenTheInstallerCannotBeStarted_DoesNotThrowOnTheWayOut()
+    {
+        updater.Downloaded = Release("1.7.0");
+        updater.ApplyFailure = new InvalidOperationException("Update.exe is missing");
+
+        service.ApplyAfterExit();
+
+        Assert.Equal([false], updater.Applied);
+    }
+
+    [Fact]
     public void ApplyAfterExit_WhenTheBuildCannotUpdate_DoesNothing()
     {
         updater.Downloaded = Release("1.7.0");

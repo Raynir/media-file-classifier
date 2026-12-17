@@ -300,7 +300,16 @@ public sealed partial class UpdateService : IDisposable
             LogApplyNotRecorded(log, ex);
         }
 
-        updater.ApplyAfterExit(IsRestartRequested);
+        try
+        {
+            updater.ApplyAfterExit(IsRestartRequested);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // The app is closing anyway; the installer applies the package at the next start, and the next start tells
+            // the user if it didn't.
+            LogApplyNotStarted(log, ex);
+        }
     }
 
     /// <summary>
@@ -489,6 +498,9 @@ public sealed partial class UpdateService : IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The update to apply couldn't be recorded")]
     private static partial void LogApplyNotRecorded(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The installer couldn't be started to apply the update")]
+    private static partial void LogApplyNotStarted(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Update {Version} wasn't applied; still running {Current}")]
     private static partial void LogApplyFailed(ILogger logger, string version, string current);

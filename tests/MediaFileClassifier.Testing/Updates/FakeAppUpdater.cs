@@ -36,6 +36,11 @@ public sealed class FakeAppUpdater : IAppUpdater
     public Exception? DownloadFailure { get; set; }
 
     /// <summary>
+    /// Gets or sets an exception that <see cref="ApplyAfterExit"/> throws, as when the installer's helper can't start.
+    /// </summary>
+    public Exception? ApplyFailure { get; set; }
+
+    /// <summary>
     /// Gets or sets the release notes of the running version.
     /// </summary>
     public string? ReleaseNotes { get; set; }
@@ -121,6 +126,11 @@ public sealed class FakeAppUpdater : IAppUpdater
         lock (gate)
         {
             Applied.Add(restart);
+        }
+
+        if (ApplyFailure is { } failure)
+        {
+            throw failure;
         }
     }
 }

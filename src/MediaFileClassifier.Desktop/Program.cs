@@ -179,12 +179,10 @@ internal static partial class Program
                 });
             host.StopAsync().GetAwaiter().GetResult();
 
-            // A clean exit: the next start offers no crash report. The update restart (E19-S05) is one too (D851).
-            runMarker.MarkCleanExit();
-
-            // A downloaded update is applied by the installer once this process has exited, and Restart now starts the
-            // new version (E19-S05-T02, D839). Last of all: nothing of the app runs after it.
-            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Updates.UpdateService>().ApplyAfterExit();
+            // A clean exit: the next start offers no crash report. The update restart (E19-S05) is one too (D851). A
+            // downloaded update is then applied by the installer once this process has exited, and Restart now starts
+            // the new version (E19-S05-T02, D839). Last of all: nothing of the app runs after it.
+            Updates.UpdateExit.CompleteCleanExit(runMarker, host.Services.GetRequiredService<MediaFileClassifier.UseCases.Updates.UpdateService>());
 
             // "Remove app data" (MFC-865): the folder is deleted by a helper once this process has exited.
             host.Services.GetRequiredService<WindowsAppDataRemover>().StartScheduledRemoval();

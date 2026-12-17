@@ -75,5 +75,6 @@ has no file count, because importing has only just started.
 ## Testing it
 
 - `SetupWizardViewModelTests`, `SetupWizardFlowTests`, `SetupWizardStepsTests`, `SetupWizardStepsFlowTests`, `WelcomeStepViewModelTests` (Ui.Tests), `ModelTierAdvisorTests` (UseCases.Tests).
+- Real app (steps, with a library created under C:\Users\Public): `--smoke tools/ui-smoke/setup-wizard-steps.smoke`.
 - Real app: `dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/setup-wizard.smoke --out artifacts/ui-smoke/wizard`.
   Hardware detection takes several seconds in a Debug build, so the script waits 20 s on that step.

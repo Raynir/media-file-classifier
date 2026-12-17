@@ -18,7 +18,7 @@
               Margin="{DynamicResource Padding.Compact}"
               Content="{l:Loc CreateLibrary_Browse}"
               Command="{Binding BrowseCommand}" />
-      <TextBox Text="{Binding Location}" IsEnabled="{Binding IsEditable}" AutomationProperties.Name="{l:Loc CreateLibrary_Location}" />
+      <TextBox x:Name="LocationBox" Text="{Binding Location}" IsEnabled="{Binding IsEditable}" AutomationProperties.Name="{l:Loc CreateLibrary_Location}" />
     </DockPanel>
     <TextBlock Classes="Secondary" Text="{l:Loc CreateLibrary_LocationHint}" TextWrapping="Wrap" />
     <TextBlock Foreground="{DynamicResource Brush.Status.Error.Foreground}"

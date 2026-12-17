@@ -79,6 +79,7 @@
                   <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                   <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDetecting}" />
                   <ListBox x:Name="Tiers"
+                           Background="Transparent"
                            Classes="WizardCards"
                            ItemsSource="{Binding Tiers}"
                            SelectedItem="{Binding SelectedTier}"
@@ -88,6 +89,23 @@
                       <Style Selector="ListBoxItem" x:DataType="vm:TierCardViewModel">
                         <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                      </Style>
+                      <!-- A card: bordered and padded; the chosen one gets the selected fill and a 2 px focus edge, so it isn't colour alone. -->
+                      <Style Selector="ListBox.WizardCards ListBoxItem">
+                        <Setter Property="Margin" Value="0,0,12,12" />
+                        <Setter Property="Padding" Value="{DynamicResource Padding.Panel}" />
+                        <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Divider}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+                      </Style>
+                      <Style Selector="ListBox.WizardCards ListBoxItem:selected /template/ ContentPresenter">
+                        <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
+                        <Setter Property="BorderThickness" Value="2" />
+                      </Style>
+                      <Style Selector="ListBox.WizardCards ListBoxItem:disabled">
+                        <Setter Property="Opacity" Value="0.6" />
                       </Style>
                     </ListBox.Styles>
                     <ListBox.ItemsPanel>

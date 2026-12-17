@@ -45,6 +45,10 @@ The UI takes every colour, size and font setting from design tokens (E13-S06). T
 
 The icons are Material Symbols Outlined, weight 400, the set the Figma mockups use. They're licensed under Apache License 2.0, Copyright Google LLC. The path data comes from the `@material-symbols/svg-400` 0.40.2 package. Use an icon as `<PathIcon Data="{StaticResource Icon.FolderOpen}" />`. To add one, copy the `d` attribute of `<name>.svg` from that package into `Icons.axaml`, with the file name in a comment. Choosing the final icon set is a design sub-task (E13-S06-T03).
 
+## Overlay cards
+
+`OverlayCardHost` (`Ui/Controls`) is the one host for a card over a dimmed window: About, and the update and crash cards of E19. It draws `Brush.Scrim` over the window and a centered card of `Size.Dialog.Width`. Put the card's content inside it, bind `CloseCommand` (Esc and a click on the scrim run it) and `Title` (the card's accessible name), and show or hide the host with its own `IsVisible`. Showing it moves the focus to the card, Tab cycles inside it, and hiding it gives the focus back to the element that had it. The content brings its own header and buttons, as `AboutView` does.
+
 ## Themes
 
 The app follows the Windows light or dark setting. `ThemeService.Mode` overrides it, and so does the `--theme=light` or `--theme=dark` command-line switch. Saving the choice comes with the settings screen (E17).

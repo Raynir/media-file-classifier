@@ -25,7 +25,7 @@ public sealed class ShortcutCommands : ICommandContributor
     public void Register(CommandRegistry registry)
     {
         registry.Add(new AppCommand(
-            ShowReference, CommandGroups.Help, 10, "Command_KeyboardShortcuts", () => reference.IsOpen = !reference.IsOpen)
+            ShowReference, CommandGroups.Help, HelpOrder.KeyboardShortcuts, "Command_KeyboardShortcuts", () => reference.IsOpen = !reference.IsOpen)
         {
             IconKey = "Icon.Help",
         });

@@ -10,12 +10,15 @@ namespace MediaFileClassifier.Ui;
 /// the timer ticks again one <see cref="Interval"/> after a tick ends until it is stopped. A tick that was due or
 /// already posted when <see cref="Stop"/> or <see cref="Dispose"/> ran never reaches <see cref="Tick"/>, and neither
 /// does one from before a restart: every start arms a new clock timer that only knows its own generation. A handler
-/// that throws doesn't end the timer. Create it on the UI thread.
+/// that throws doesn't end the timer. A tick that arrives after the UI dispatcher was torn down (the end of a headless
+/// test) is dropped and stops the timer, so it never throws on a thread pool thread, where it would end the process
+/// (MFC-1154). Create it on the UI thread.
 /// </summary>
 public sealed class UiTimer : IDisposable
 {
     private readonly object gate = new();
     private readonly TimeProvider clock;
+    private readonly IUiTimerThread uiThread;
     private ITimer? timer;
     private int generation;
     private bool isEnabled;
@@ -27,9 +30,23 @@ public sealed class UiTimer : IDisposable
     /// <param name="clock">Times the interval.</param>
     /// <param name="interval">The time between starting (or the last tick) and a tick.</param>
     public UiTimer(TimeProvider clock, TimeSpan interval)
+        : this(clock, interval, AvaloniaUiThread.Instance)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UiTimer"/> class on the given UI thread: for tests that replace
+    /// the dispatcher.
+    /// </summary>
+    /// <param name="clock">Times the interval.</param>
+    /// <param name="interval">The time between starting (or the last tick) and a tick.</param>
+    /// <param name="uiThread">The UI thread the ticks are raised on.</param>
+    internal UiTimer(TimeProvider clock, TimeSpan interval, IUiTimerThread uiThread)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(uiThread);
         this.clock = clock;
+        this.uiThread = uiThread;
         Interval = interval;
     }
 
@@ -128,14 +145,56 @@ public sealed class UiTimer : IDisposable
             }
         }
 
-        if (Dispatcher.UIThread.CheckAccess())
+        // Outside the try, so a handler's exception still reaches the clock's caller, as it does on the UI thread.
+        if (TryPost(due))
         {
-            Raise(due);
+            return;
         }
-        else
+
+        Raise(due);
+    }
+
+    // Posts the tick when the clock fired off the UI thread; false when it fired on the UI thread, so the caller raises
+    // it at once. A dispatcher that was torn down drops the tick and stops this generation: Avalonia's Post throws then
+    // (a NullReferenceException after a headless test's teardown), and on a thread pool thread that would end the
+    // process. After a normal shutdown, Post only queues a job that never runs.
+    private bool TryPost(int due)
+    {
+        try
         {
-            Dispatcher.UIThread.Post(() => Raise(due), DispatcherPriority.Background);
+            if (uiThread.CheckAccess())
+            {
+                return false;
+            }
+
+            uiThread.Post(() => Raise(due));
+            return true;
         }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // The dispatcher is gone; the UI that would show the tick is too.
+        }
+
+        StopGeneration(due);
+        return true;
+    }
+
+    private void StopGeneration(int due)
+    {
+        ITimer? old;
+        lock (gate)
+        {
+            if (generation != due)
+            {
+                return;
+            }
+
+            isEnabled = false;
+            generation++;
+            (old, timer) = (timer, null);
+        }
+
+        old?.Dispose();
     }
 
     private void Raise(int due)
@@ -164,5 +223,14 @@ public sealed class UiTimer : IDisposable
                 }
             }
         }
+    }
+
+    private sealed class AvaloniaUiThread : IUiTimerThread
+    {
+        public static readonly AvaloniaUiThread Instance = new();
+
+        public bool CheckAccess() => Dispatcher.UIThread.CheckAccess();
+
+        public void Post(Action action) => Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
     }
 }

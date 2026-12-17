@@ -8,16 +8,19 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
+using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.DataAccess;
+using MediaFileClassifier.Infrastructure.Diagnostics;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Media;
 using MediaFileClassifier.Infrastructure.Paths;
 using MediaFileClassifier.Infrastructure.Playback;
 using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Ui;
+using MediaFileClassifier.Ui.About;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Embeddings;
@@ -27,6 +30,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Velopack;
 
 namespace MediaFileClassifier.Desktop;
 
@@ -35,15 +39,26 @@ namespace MediaFileClassifier.Desktop;
 /// </summary>
 internal static partial class Program
 {
+    // String values are written in double quotes ({Message}, not {Message:lj}), so a report can tell where a path or a
+    // name ends when it removes them (E19-S08-T02). The time format is the one LogFileReader reads.
     private const string LogOutputTemplate =
-        "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
+        "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message}{NewLine}{Exception}";
 
     [STAThread]
     public static int Main(string[] args)
     {
+        // First, before anything else runs (D830): the installer starts the app with --veloapp-* hook arguments during
+        // install, update and uninstall, and Run() handles those and exits. A normal start returns at once.
+        VelopackApp.Build().Run();
+
         var appPaths = DataDirectoryArgument(args) is { } dataDirectory ? new AppPaths(dataDirectory) : new AppPaths();
+        var defaultPaths = appPaths;
         int? smokeExitCode = null;
         StartSmoke(args, ref appPaths, ref smokeExitCode);
+
+        // Removing app data (MFC-865) accepts another folder than %LOCALAPPDATA%\MediaFileClassifier only when the user
+        // chose it with --data-dir, or the smoke tool gave the run its own.
+        var dataDirectoryChosen = DataDirectoryArgument(args) is not null || !ReferenceEquals(appPaths, defaultPaths);
         if (smokeExitCode is { } usageError)
         {
             return usageError;
@@ -60,12 +75,22 @@ internal static partial class Program
         AddSmokeLogSink(logConfiguration);
         Log.Logger = logConfiguration.CreateLogger();
 
+        // The unclean-exit marker (E19-S08-T01, D851): written now, removed on every clean exit below. A marker left by
+        // an earlier run that is no longer running means that run crashed or was killed; the UI offers its report.
+        var runMarker = new FileRunMarker(appPaths, TimeProvider.System);
+        runMarker.Begin(AppVersion.Current.Text);
+
         try
         {
             var builder = Host.CreateApplicationBuilder(args);
             builder.Services
                 .AddSerilog()
                 .AddSingleton<IAppPaths>(appPaths)
+                .AddSingleton<IRunMarker>(runMarker)
+                .AddSingleton(provider => new WindowsAppDataRemover(
+                    appPaths, dataDirectoryChosen, provider.GetRequiredService<ILogger<WindowsAppDataRemover>>()))
+                .AddSingleton<IAppDataRemover>(provider => provider.GetRequiredService<WindowsAppDataRemover>())
+                .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Updates.IAppUpdater>(provider => CreateUpdater(args, provider))
                 .AddDesktopPlatform()
                 .AddInfrastructure()
                 .AddAi()
@@ -84,6 +109,11 @@ internal static partial class Program
             StartupInfo.Log(logger);
             StartupInfo.LogHardware(logger, host.Services.GetRequiredService<IHardwareInfo>());
             GlobalExceptionHandlers.Install(logger);
+            if (runMarker.Problem is { } markerProblem)
+            {
+                logger.LogWarning("The unclean-exit marker couldn't be written or read: {Problem}", markerProblem);
+            }
+
             Logger.Sink = new AvaloniaLogSink(loggerFactory);
             StageNames.Logger = loggerFactory.CreateLogger(typeof(StageNames).FullName!);
             host.Services.GetRequiredService<ICapabilityService>().RefreshAsync().GetAwaiter().GetResult();
@@ -106,6 +136,9 @@ internal static partial class Program
             // Finished imports, rescans and analysis jobs are recorded in the activity log (E15-S04).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Activity.ActivityJobRecorder>().Start();
 
+            // Videos imported while FFmpeg was missing are redone once it is available (MFC-1157).
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>().Start();
+
             // Exact duplicate groups follow the items as they are imported, changed and removed (E12-S01-T02).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Duplicates.DuplicateGroupMaintainer>().Start();
 
@@ -117,16 +150,25 @@ internal static partial class Program
 
             if (args.Contains("--benchmark"))
             {
-                return RunBenchmark(host.Services, logger);
+                var benchmarkExitCode = RunBenchmark(host.Services, logger);
+                runMarker.MarkCleanExit();
+                return benchmarkExitCode;
             }
 
             // Changes made while the app was closed are picked up once the watchers run (E04-S03). Not for a benchmark
             // run, which only times the analyzers (MFC-1042).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Monitoring.QuickSyncStarter>().Start();
 
+            // The published model catalogue is fetched in the background and applies from the next start (E19-S03-T01).
+            host.Services.GetRequiredService<MediaFileClassifier.Infrastructure.AI.Models.ModelCatalogUpdater>().Start();
+
             UiCommandLine.Apply(args, host.Services);
 
             host.Start();
+
+            // This thread becomes the UI thread. Above normal, Windows gives it a processor before the analysis threads,
+            // so the window stays responsive while models run on the CPU (MFC-1163).
+            Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
             var exitCode = BuildAvaloniaApp(host.Services)
                 .StartWithClassicDesktopLifetime(args, lifetime =>
                 {
@@ -136,6 +178,14 @@ internal static partial class Program
                     AttachSmoke(lifetime, host.Services);
                 });
             host.StopAsync().GetAwaiter().GetResult();
+
+            // A clean exit: the next start offers no crash report. The update restart (E19-S05) is one too (D851). A
+            // downloaded update is then applied by the installer once this process has exited, and Restart now starts
+            // the new version (E19-S05-T02, D839). Last of all: nothing of the app runs after it.
+            Updates.UpdateExit.CompleteCleanExit(runMarker, host.Services.GetRequiredService<MediaFileClassifier.UseCases.Updates.UpdateService>());
+
+            // "Remove app data" (MFC-865): the folder is deleted by a helper once this process has exited.
+            host.Services.GetRequiredService<WindowsAppDataRemover>().StartScheduledRemoval();
             logger.LogInformation("Exited with code {ExitCode}", exitCode);
             return exitCode;
         }
@@ -213,6 +263,21 @@ internal static partial class Program
             .UsePlatformDetect()
             .WithInterFont();
 
+    /// <summary>
+    /// The updater (E19-S05): Velopack and GitHub Releases, or with <c>--simulate-update</c> in a Debug build a fake
+    /// one that offers a release, so the update UI can be tried without an installed build.
+    /// </summary>
+    private static MediaFileClassifier.Infrastructure.Abstractions.Updates.IAppUpdater CreateUpdater(string[] args, IServiceProvider provider)
+    {
+#if DEBUG
+        if (args.Contains("--simulate-update"))
+        {
+            return new Updates.SimulatedAppUpdater(AppVersion.Current.Version);
+        }
+#endif
+        return new Updates.VelopackAppUpdater(AppVersion.Current.Version, provider.GetRequiredService<ILogger<Updates.VelopackAppUpdater>>());
+    }
+
     // The UI smoke tool (MFC-1006) implements these in Debug builds only, in Smoke/Program.Smoke.cs.
     static partial void StartSmoke(string[] args, ref AppPaths appPaths, ref int? exitCode);
 
@@ -223,17 +288,24 @@ internal static partial class Program
     static partial void FinishSmoke();
 
     /// <summary>
-    /// With <c>--simulate-crash</c> in a Debug build, throws on the UI thread once the window is up,
-    /// to check that unhandled exceptions are logged and don't close the app (E01-S01-T05).
+    /// With <c>--simulate-crash</c> in a Debug build, throws on the UI thread once the window is up, to check that
+    /// unhandled exceptions are logged and don't close the app (E01-S01-T05), and then on a background thread, which
+    /// ends the process as a real crash does, so the next start offers a crash report (E19-S08-T01).
     /// </summary>
     private static void SimulateCrashIfRequested(IClassicDesktopStyleApplicationLifetime lifetime, string[] args)
     {
 #if DEBUG
         if (args.Contains("--simulate-crash"))
         {
-            lifetime.Startup += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
-                () => throw new InvalidOperationException("Simulated crash (--simulate-crash)."),
-                Avalonia.Threading.DispatcherPriority.Background);
+            lifetime.Startup += (_, _) =>
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => throw new InvalidOperationException("Simulated crash (--simulate-crash)."),
+                    Avalonia.Threading.DispatcherPriority.Background);
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => new Thread(() => throw new InvalidOperationException("Simulated fatal crash (--simulate-crash).")).Start(),
+                    Avalonia.Threading.DispatcherPriority.ApplicationIdle);
+            };
         }
 #endif
     }

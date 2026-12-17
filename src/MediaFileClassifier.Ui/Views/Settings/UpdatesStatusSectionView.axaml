@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:u="using:MediaFileClassifier.Ui.Updates"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.UpdatesStatusSectionView"
+             x:DataType="u:UpdatesStatusSectionViewModel">
+  <!-- Settings › Updates › Update status (E19-S05, design 4, D840): the notices under the switch and the channel,
+       Check now and the last check's time. -->
+  <StackPanel Spacing="{DynamicResource Space.S}">
+    <TextBlock x:Name="UpdatesChecksOff" Classes="Secondary" Text="{l:Loc Setting_UpdateCheck_Off}" TextWrapping="Wrap"
+               IsVisible="{Binding ShowsChecksOff}" />
+    <Border x:Name="UpdatesBetaWarning"
+            IsVisible="{Binding ShowsBetaWarning}"
+            Background="{DynamicResource Brush.Status.Missing.Background}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            Padding="{DynamicResource Padding.Compact}">
+      <DockPanel>
+        <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{StaticResource Icon.Warning}"
+                  Foreground="{DynamicResource Brush.Status.Missing.Foreground}" VerticalAlignment="Top" Margin="{DynamicResource Margin.CardIconTop}"
+                  AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock Text="{l:Loc Setting_UpdateChannel_BetaWarning}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Brush.Status.Missing.Foreground}" AutomationProperties.LiveSetting="Polite" />
+      </DockPanel>
+    </Border>
+    <TextBlock x:Name="UpdatesAhead" Classes="Secondary" Text="{Binding AheadText}" TextWrapping="Wrap" IsVisible="{Binding ShowsAhead}" />
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding CanCheck}">
+      <Button x:Name="UpdatesCheckNowButton" Content="{l:Loc Setting_UpdateCheckNow}" Command="{Binding CheckNowCommand}" />
+      <TextBlock x:Name="UpdatesLastChecked" Classes="Secondary" Text="{Binding LastCheckedText}" VerticalAlignment="Center" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

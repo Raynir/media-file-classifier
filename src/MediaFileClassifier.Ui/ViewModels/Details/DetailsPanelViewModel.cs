@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
@@ -704,7 +703,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     private void OnSelectionChanged(object? sender, EventArgs e) => Loading = LoadAsync();
 
     // A folder went Offline or came back (E14-S07-T04): the shown item's preview, strip and Status row follow it.
-    private void OnFolderStatusChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    private void OnFolderStatusChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
     {
         if (!disposed && Item is { } item)
         {

@@ -85,7 +85,8 @@ internal sealed class LibraryWriter : IAsyncDisposable
     /// <summary>
     /// Queues a write, waits for it, and runs <paramref name="afterCommit"/> on the writer right after the commit, before
     /// the next write starts. So callbacks run in commit order, which awaiting the returned task doesn't guarantee: the
-    /// callers' continuations run on the thread pool. The callback must be quick and must not write to the library.
+    /// callers' continuations run on the thread pool. The callback must be quick and must not write to the library
+    /// itself; work it starts in the background runs without the writer's context, so that work may write.
     /// </summary>
     /// <typeparam name="T">What the write returns.</typeparam>
     /// <param name="work">The write, as for <see cref="ExecuteAsync{T}(Func{LibraryDbContext, CancellationToken, Task{T}}, CancellationToken)"/>.</param>
@@ -176,7 +177,11 @@ internal sealed class LibraryWriter : IAsyncDisposable
             try
             {
                 var result = await RunAsync(work, transaction, cancellationToken).ConfigureAwait(false);
-                afterCommit?.Invoke(result);
+                if (afterCommit is not null)
+                {
+                    InvokeWithoutFlow(afterCommit, result);
+                }
+
                 completion.TrySetResult(result);
             }
             catch (OperationCanceledException exception) when (exception.CancellationToken == cancellationToken)
@@ -196,6 +201,24 @@ internal sealed class LibraryWriter : IAsyncDisposable
         }
 
         return completion.Task;
+    }
+
+    // The callback itself still runs inside the write, so a write it queues is rejected as before. But work it starts
+    // (Task.Run, a timer, an async handler's continuations) doesn't inherit the writer's marker: it isn't nested in this
+    // write, and its own writes queue as ordinary writes (MFC-1164, as found in MFC-1155). A listener must not call
+    // ExecutionContext.SuppressFlow itself: the flow is already suppressed, and a second call throws.
+    private static void InvokeWithoutFlow<T>(Action<T> afterCommit, T result)
+    {
+        if (ExecutionContext.IsFlowSuppressed())
+        {
+            afterCommit(result);
+            return;
+        }
+
+        using (ExecutionContext.SuppressFlow())
+        {
+            afterCommit(result);
+        }
     }
 
     private async Task<T> RunAsync<T>(Func<LibraryDbContext, CancellationToken, Task<T>> work, bool transaction, CancellationToken cancellationToken)

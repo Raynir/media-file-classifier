@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.AppDataSectionView"
+             x:DataType="vm:AppDataSectionViewModel">
+  <!-- App data (MFC-865, D832): where the settings, logs, caches and models are and how big they are, Open folder,
+       and Remove app data…, which asks first. Libraries are never removed. -->
+  <StackPanel Spacing="{DynamicResource Space.S}">
+    <TextBlock x:Name="AppDataDescription" Text="{Binding Description}" TextWrapping="Wrap" />
+    <TextBlock Classes="Secondary" Text="{l:Loc AppData_LibrariesNote}" TextWrapping="Wrap" />
+    <TextBlock x:Name="AppDataFfmpegNote" Classes="Secondary" Text="{Binding FfmpegNote}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="OpenAppDataFolderButton" Content="{l:Loc AppData_OpenFolder}" Command="{Binding OpenFolderCommand}" />
+      <Button x:Name="RemoveAppDataButton"
+              Content="{l:Loc AppData_Remove}"
+              Command="{Binding RemoveCommand}"
+              IsVisible="{Binding CanRemove}" />
+    </StackPanel>
+    <TextBlock x:Name="AppDataStatus"
+               Text="{Binding Status}"
+               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               AutomationProperties.LiveSetting="Polite"
+               TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

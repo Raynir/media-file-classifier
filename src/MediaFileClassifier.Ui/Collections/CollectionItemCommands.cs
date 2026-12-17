@@ -143,7 +143,7 @@ public sealed partial class CollectionItemCommands(
             };
         }
 
-        session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(add.Refresh);
+        session.CurrentChanged += (_, _) => UiDispatch.Post(add.Refresh);
     }
 
     private async Task PickAsync() => await membership.PickAsync(await membership.SelectedIdsAsync());

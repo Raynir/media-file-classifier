@@ -172,6 +172,30 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
         State = offer is null or { IsInstalled: true } ? ModelBannerState.Hidden : State == ModelBannerState.Failed ? State : ModelBannerState.Missing;
     }
 
+    /// <summary>
+    /// Downloads the search model without the consent window: the setup wizard's models step, which shows the same
+    /// model, size, license and source, is the consent (D032, D846). The banner shows the download as its own, so it
+    /// carries on after the wizard. Does nothing while a download or import runs, or once the model is installed.
+    /// </summary>
+    /// <returns>A task that completes when the download ended, whatever its outcome.</returns>
+    public async Task StartDownloadAsync()
+    {
+        if (State is ModelBannerState.Downloading or ModelBannerState.Installing)
+        {
+            return;
+        }
+
+        // The wizard may just have changed the tier, so the offer is read again.
+        await RefreshAsync();
+        if (offer is null or { IsInstalled: true } || State is ModelBannerState.Downloading or ModelBannerState.Installing)
+        {
+            return;
+        }
+
+        lastAction = RunDownloadAsync;
+        await RunDownloadAsync();
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -284,7 +308,7 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
         ProgressText = localizer.Format("ModelBanner_Progress", Format.FileSize(progress.BytesDone), Format.FileSize(progress.TotalBytes));
     }
 
-    private void OnModelsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+    private void OnModelsChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = RefreshAsync());
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Getting the search model failed")]
     private partial void LogFailed(Exception exception);

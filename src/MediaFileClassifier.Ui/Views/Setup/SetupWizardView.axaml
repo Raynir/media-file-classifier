@@ -1,0 +1,378 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Setup"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:libviews="using:MediaFileClassifier.Ui.Views.Libraries"
+             xmlns:files="using:MediaFileClassifier.Infrastructure.Abstractions.Files"
+             x:Class="MediaFileClassifier.Ui.Views.Setup.SetupWizardView"
+             x:DataType="vm:SetupWizardViewModel">
+  <!--
+    The setup wizard (E19-S07-T01, design mfc-notes/designs/E19-S07-first-run-wizard.md): a centred card with the step
+    list on the left and the step on the right, and the footer "Skip setup" … Back, Skip, Next. Esc does nothing: a
+    wizard is never left by accident. Under 720 pixels the step list gives way to "Step 3 of 6, Models".
+  -->
+  <ScrollViewer>
+    <Border x:Name="Card"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            MaxWidth="940"
+            Margin="{DynamicResource Padding.Panel}"
+            Background="{DynamicResource Brush.Surface.Content}"
+            BorderBrush="{DynamicResource Brush.Border.Divider}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Radius.Control}"
+            ClipToBounds="True">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="*,Auto">
+        <!-- The step list: read-only progress, not a tab stop. -->
+        <Border x:Name="StepList"
+                Grid.RowSpan="2"
+                Width="180"
+                Background="{DynamicResource Brush.Surface.Panel}"
+                Padding="{DynamicResource Padding.Panel}">
+          <ItemsControl ItemsSource="{Binding Steps}"
+                        Focusable="False"
+                        AutomationProperties.Name="{l:Loc Wizard_Steps}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{DynamicResource Space.S}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WizardStepViewModel">
+                <DockPanel>
+                  <Panel DockPanel.Dock="Left" Width="20" Margin="{DynamicResource Padding.Compact}" VerticalAlignment="Top">
+                    <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsDone}" />
+                    <TextBlock Text="–" HorizontalAlignment="Center" IsVisible="{Binding IsSkipped}" />
+                    <Ellipse Width="10" Height="10" Fill="{DynamicResource Brush.Text.Primary}" IsVisible="{Binding IsCurrent}" />
+                    <Ellipse Width="10" Height="10" Stroke="{DynamicResource Brush.Text.Tertiary}" StrokeThickness="1" IsVisible="{Binding IsPending}" />
+                  </Panel>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" Classes.Subtitle="{Binding IsCurrent}" />
+                    <TextBlock Classes="Tertiary Caption" Text="{Binding Caption}" IsVisible="{Binding IsSkipped}" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <!-- The step: a region named "Step 2 of 6, Hardware". -->
+        <StackPanel x:Name="Step"
+                    Grid.Column="1"
+                    MinWidth="360"
+                    MaxWidth="760"
+                    Margin="{DynamicResource Padding.Panel}"
+                    Spacing="{DynamicResource Space.M}"
+                    AutomationProperties.Name="{Binding StepOf}">
+          <TextBlock x:Name="StepOf" Classes="Secondary Caption" Text="{Binding StepOf}" IsVisible="False" />
+          <TextBlock Classes="Title" Text="{Binding Current.Title, FallbackValue=''}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary"
+                     Text="{Binding Current.Intro, FallbackValue=''}"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding Current.Intro, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+          <!-- The step's own controls (E19-S07-T02, D845-D848). -->
+          <ContentControl x:Name="StepContent" Content="{Binding Current, FallbackValue={x:Null}}">
+            <ContentControl.DataTemplates>
+              <!-- Hardware (D845): what was found, and the tier cards as one radio group (arrow keys switch). -->
+              <DataTemplate DataType="vm:HardwareStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                  <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDetecting}" />
+                  <ListBox x:Name="Tiers"
+                           Background="Transparent"
+                           Classes="WizardCards"
+                           ItemsSource="{Binding Tiers}"
+                           SelectedItem="{Binding SelectedTier}"
+                           IsVisible="{Binding !IsDetecting}"
+                           AutomationProperties.Name="{l:Loc Wizard_Hardware_Title}">
+                    <ListBox.Styles>
+                      <Style Selector="ListBoxItem" x:DataType="vm:TierCardViewModel">
+                        <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                      </Style>
+                      <!-- A card: bordered and padded; the chosen one gets the selected fill and a 2 px focus edge, so it isn't colour alone. -->
+                      <Style Selector="ListBox.WizardCards ListBoxItem">
+                        <Setter Property="Margin" Value="0,0,12,12" />
+                        <Setter Property="Padding" Value="{DynamicResource Padding.Panel}" />
+                        <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Divider}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+                      </Style>
+                      <Style Selector="ListBox.WizardCards ListBoxItem:selected /template/ ContentPresenter">
+                        <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
+                        <Setter Property="BorderThickness" Value="2" />
+                      </Style>
+                      <Style Selector="ListBox.WizardCards ListBoxItem:disabled">
+                        <Setter Property="Opacity" Value="0.6" />
+                      </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TierCardViewModel">
+                        <StackPanel Width="260" Spacing="{DynamicResource Space.S}">
+                          <DockPanel>
+                            <Border DockPanel.Dock="Right"
+                                    IsVisible="{Binding IsRecommended}"
+                                    Background="{DynamicResource Brush.Status.Pending.Background}"
+                                    CornerRadius="{DynamicResource Radius.Control}"
+                                    Padding="{DynamicResource Padding.Compact}">
+                              <TextBlock Classes="Caption" Foreground="{DynamicResource Brush.Status.Pending.Foreground}" Text="{l:Loc Wizard_Tier_Recommended}" />
+                            </Border>
+                            <TextBlock Classes="Subtitle" Text="{Binding Name}" />
+                          </DockPanel>
+                          <TextBlock Classes="Secondary" Text="{Binding Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <TextBlock Classes="Secondary" Text="{l:Loc Wizard_Hardware_Later}" TextWrapping="Wrap" IsVisible="{Binding !IsDetecting}" />
+                </StackPanel>
+              </DataTemplate>
+
+              <!-- Models (D846): a row per model with its tick, size and license; Download is the consent. -->
+              <DataTemplate DataType="vm:ModelsStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <Border BorderBrush="{DynamicResource Brush.Border.Divider}"
+                          BorderThickness="1"
+                          CornerRadius="{DynamicResource Radius.Control}"
+                          Padding="{DynamicResource Padding.Panel}">
+                    <StackPanel Spacing="{DynamicResource Space.S}">
+                      <ItemsControl ItemsSource="{Binding Models}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="{DynamicResource Space.S}" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ModelChoiceViewModel">
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
+                              <StackPanel>
+                                <CheckBox IsChecked="{Binding IsSelected}"
+                                          IsEnabled="{Binding CanChange}"
+                                          Content="{Binding Name}"
+                                          AutomationProperties.Name="{Binding Name}" />
+                                <TextBlock Classes="Tertiary Caption" Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap" />
+                              </StackPanel>
+                              <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding Status}" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="2" Text="{Binding SizeText}" VerticalAlignment="Center" />
+                              <HyperlinkButton Grid.Column="3" Content="{Binding License}" NavigateUri="{Binding LicenseUrl}" VerticalAlignment="Center" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Separator />
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="Subtitle" Text="{Binding Total}" />
+                        <TextBlock Classes="Subtitle" Text="{l:Loc Wizard_Models_Total}" />
+                      </DockPanel>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Classes="Secondary" Text="{Binding Source}" TextWrapping="Wrap" />
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding CanDownload}">
+                    <Button x:Name="DownloadModels" Classes="accent" Content="{Binding DownloadLabel}" Command="{Binding DownloadCommand}" />
+                    <Button x:Name="ImportModels" Content="{l:Loc Wizard_Models_Import}" Command="{Binding ImportCommand}" />
+                  </StackPanel>
+                  <TextBlock Text="{l:Loc Wizard_Models_Installed}" IsVisible="{Binding AllInstalled}" />
+                  <!-- A failed download: the step says so, with Retry and Import (D846). -->
+                  <Border IsVisible="{Binding IsFailed}"
+                          Background="{DynamicResource Brush.Status.Error.Background}"
+                          CornerRadius="{DynamicResource Radius.Control}"
+                          Padding="{DynamicResource Padding.Panel}">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                        <Button Content="{l:Loc Wizard_Models_Retry}" Command="{Binding RetryCommand}" />
+                        <Button Content="{l:Loc Wizard_Models_Import}" Command="{Binding ImportCommand}" />
+                      </StackPanel>
+                      <TextBlock Foreground="{DynamicResource Brush.Status.Error.Foreground}" Text="{l:Loc Wizard_Models_Failed}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+
+              <!-- Local server (D847): the server found, its model, and whether to use it. -->
+              <DataTemplate DataType="vm:ServerStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <ListBox ItemsSource="{Binding Servers}"
+                           SelectedItem="{Binding SelectedServer}"
+                           IsVisible="{Binding HasChoice}"
+                           AutomationProperties.Name="{l:Loc Wizard_Server_Server}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FoundServerViewModel">
+                        <TextBlock Text="{Binding Description}" />
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                    <TextBlock Classes="Label" Text="{l:Loc Wizard_Server_Server}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding SelectedServer.Description, FallbackValue=''}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Classes="Label" Text="{l:Loc Wizard_Server_Model}" VerticalAlignment="Center" />
+                    <ComboBox Grid.Row="1"
+                              Grid.Column="1"
+                              MinWidth="280"
+                              ItemsSource="{Binding SelectedServer.Models, FallbackValue={x:Null}}"
+                              SelectedItem="{Binding SelectedServer.SelectedModel, FallbackValue={x:Null}}"
+                              AutomationProperties.Name="{l:Loc Wizard_Server_Model}" />
+                  </Grid>
+                  <CheckBox x:Name="UseServer" IsChecked="{Binding UseServer}" Content="{l:Loc Wizard_Server_Use}" />
+                </StackPanel>
+              </DataTemplate>
+
+              <!-- Library (D848): the create-library fields, and the folders to add. -->
+              <DataTemplate DataType="vm:LibraryStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <libviews:LibraryLocationFieldsView DataContext="{Binding Fields}" />
+                  <TextBlock Classes="Label" Text="{l:Loc Wizard_Library_Folders}" />
+                  <ItemsControl ItemsSource="{Binding Folders}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="files:FolderHandle">
+                        <DockPanel Margin="{DynamicResource Padding.Compact}">
+                          <Button DockPanel.Dock="Right"
+                                  Background="Transparent"
+                                  Command="{Binding $parent[ItemsControl].((vm:LibraryStepViewModel)DataContext).RemoveFolderCommand, FallbackValue={x:Null}}"
+                                  CommandParameter="{Binding}"
+                                  AutomationProperties.Name="{Binding Id}">
+                            <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+                          </Button>
+                          <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{StaticResource Icon.FolderOpen}" Margin="{DynamicResource Padding.Compact}" />
+                          <TextBlock Text="{Binding Id}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button x:Name="AddFolder" Content="{l:Loc Wizard_Library_AddFolder}" Command="{Binding AddFolderCommand}" />
+                  <TextBlock Text="{Binding FolderMessage}" TextWrapping="Wrap" IsVisible="{Binding FolderMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <StackPanel IsVisible="{Binding IsCreating}" Spacing="{DynamicResource Space.S}">
+                    <TextBlock Classes="Subtitle" Text="{l:Loc CreateLibrary_Creating}" />
+                    <ProgressBar IsIndeterminate="True" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+
+              <!-- Done: the text lines, then the FFmpeg notice when FFmpeg wasn't found (MFC-1166). -->
+              <DataTemplate DataType="vm:DoneStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="{DynamicResource Space.S}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel x:Name="FfmpegNotice" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding IsFfmpegMissing}">
+                    <TextBlock Classes="Subtitle" Text="{Binding FfmpegTitle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding FfmpegHowTo}" TextWrapping="Wrap" />
+                    <TextBlock Classes="Tertiary Caption" Text="{Binding FfmpegFolder}" TextWrapping="Wrap" />
+                    <Button x:Name="OpenFfmpegFolder"
+                            HorizontalAlignment="Left"
+                            Content="{Binding OpenFfmpegFolderLabel}"
+                            Command="{Binding OpenFfmpegFolderCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+
+              <!-- Welcome: the update switch (D874) under its text lines. -->
+              <DataTemplate DataType="vm:WelcomeStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="{DynamicResource Space.S}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Spacing="{DynamicResource Space.XS}">
+                    <CheckBox x:Name="CheckForUpdates"
+                              Content="{Binding UpdateLabel}"
+                              IsChecked="{Binding CheckForUpdates}"
+                              IsEnabled="{Binding CanUpdate}" />
+                    <TextBlock Classes="Tertiary Caption"
+                               Text="{Binding NotInstalledText}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding IsNotInstalled}" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+
+              <!-- Welcome, Done, and any step without controls of its own: its text lines. -->
+              <DataTemplate DataType="vm:WizardStepViewModel">
+                <ItemsControl ItemsSource="{Binding Lines}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="{DynamicResource Space.S}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+        </StackPanel>
+
+        <!-- Footer, in tab order: Skip setup, Back, Skip, Next (or the Done page's one button). -->
+        <DockPanel Grid.Row="1" Grid.Column="1" Margin="{DynamicResource Padding.Panel}">
+          <Button x:Name="SkipSetup"
+                  DockPanel.Dock="Left"
+                  Background="Transparent"
+                  Content="{l:Loc Wizard_SkipSetup}"
+                  Command="{Binding SkipSetupCommand}"
+                  IsVisible="{Binding IsNotLastStep}" />
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+            <Button x:Name="Back" Content="{l:Loc Wizard_Back}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
+            <Button x:Name="Skip" Content="{l:Loc Wizard_Skip}" Command="{Binding SkipCommand}" IsVisible="{Binding IsNotLastStep}" />
+            <Button x:Name="Next"
+                    Classes="accent"
+                    IsDefault="{Binding IsNotLastStep}"
+                    Content="{Binding Current.NextLabel, FallbackValue=''}"
+                    Command="{Binding NextCommand}"
+                    IsVisible="{Binding IsNotLastStep}" />
+            <Button x:Name="Finish"
+                    Classes="accent"
+                    IsDefault="{Binding IsLastStep}"
+                    Content="{Binding FinishLabel}"
+                    Command="{Binding FinishWizardCommand}"
+                    IsVisible="{Binding IsLastStep}" />
+          </StackPanel>
+          <!-- The background download strip (D846): only while models download, then "Models ready" for a moment. -->
+          <StackPanel x:Name="DownloadStrip"
+                      Orientation="Horizontal"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Spacing="{DynamicResource Space.S}"
+                      IsVisible="{Binding Downloads.ShowsStrip, FallbackValue=False}">
+            <ProgressBar Width="120"
+                         VerticalAlignment="Center"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="{Binding Downloads.Percent, FallbackValue=0}"
+                         IsVisible="{Binding Downloads.IsDownloading, FallbackValue=False}"
+                         AutomationProperties.Name="{Binding Downloads.StripName, FallbackValue=''}" />
+            <TextBlock Text="{Binding Downloads.StripText, FallbackValue=''}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            <Button Content="{l:Loc Wizard_Models_Cancel}"
+                    Command="{Binding Downloads.CancelCommand, FallbackValue={x:Null}}"
+                    IsVisible="{Binding Downloads.IsDownloading, FallbackValue=False}" />
+          </StackPanel>
+        </DockPanel>
+      </Grid>
+    </Border>
+  </ScrollViewer>
+</UserControl>

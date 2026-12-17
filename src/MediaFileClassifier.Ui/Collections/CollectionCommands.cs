@@ -49,7 +49,7 @@ public sealed class CollectionCommands(CollectionManager manager, Localizer loca
             InContextMenu = false,
             AppliesTo = () => Selected() is not null,
         });
-        session.CurrentChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(command.Refresh);
+        session.CurrentChanged += (_, _) => UiDispatch.Post(command.Refresh);
     }
 
     private async Task RenameSelectedAsync()

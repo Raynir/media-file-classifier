@@ -156,7 +156,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         if (analyzeNow is not null)
         {
             AnalyzeState = analyzeNow.State;
-            analyzeNow.StateChanged += (_, _) => Dispatcher.UIThread.Post(() => AnalyzeState = analyzeNow.State);
+            analyzeNow.StateChanged += (_, _) => UiDispatch.Post(() => AnalyzeState = analyzeNow.State);
         }
     }
 

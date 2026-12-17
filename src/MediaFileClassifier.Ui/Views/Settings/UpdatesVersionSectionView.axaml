@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:u="using:MediaFileClassifier.Ui.Updates"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.UpdatesVersionSectionView"
+             x:DataType="u:UpdatesVersionSectionViewModel">
+  <!-- Settings › Updates › Version (E19-S05, design 4). -->
+  <StackPanel Spacing="{DynamicResource Space.XS}">
+    <SelectableTextBlock x:Name="UpdatesVersion" Text="{Binding VersionText}" />
+    <TextBlock x:Name="UpdatesNotInstalled" Classes="Secondary" Text="{l:Loc Updates_NotInstalled}" TextWrapping="Wrap"
+               IsVisible="{Binding IsNotInstalled}" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:d="using:MediaFileClassifier.Ui.Diagnostics"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.CrashReportView"
+             x:Name="Root"
+             x:DataType="d:CrashReportViewModel">
+  <!--
+    The "didn't close properly" card (E19-S08-T01, D852) on the shared overlay card: a summary with View report
+    (default), Copy, Save…, Dismiss and Report on GitHub, and the read-only report viewer in its place. Esc, × and a
+    click on the dimmed area dismiss it.
+  -->
+  <UserControl.Styles>
+    <!-- A save that failed (2.3). -->
+    <Style Selector="TextBlock.Caption.Error">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
+  </UserControl.Styles>
+  <c:OverlayCardHost x:Name="Host"
+                     IsVisible="{Binding #Root.IsVisible}"
+                     CloseCommand="{Binding DismissCommand}"
+                     Title="{l:Loc Crash_Title}">
+    <Panel>
+      <!-- The card (2.1). -->
+      <DockPanel x:Name="Summary" IsVisible="{Binding IsSummary}">
+        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Header}">
+          <Button x:Name="CloseButton"
+                  DockPanel.Dock="Right"
+                  Classes="Icon"
+                  Command="{Binding DismissCommand}"
+                  ToolTip.Tip="{l:Loc Crash_Dismiss}"
+                  AutomationProperties.Name="{l:Loc Crash_Dismiss}">
+            <PathIcon Data="{StaticResource Icon.Close}" />
+          </Button>
+          <PathIcon DockPanel.Dock="Left"
+                    Data="{StaticResource Icon.Warning}"
+                    Foreground="{DynamicResource Brush.Status.Missing.Foreground}"
+                    Margin="{DynamicResource Margin.CardIcon}"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock Classes="Title" Text="{l:Loc Crash_Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+        <StackPanel Spacing="{DynamicResource Space.M}" Margin="{DynamicResource Padding.Panel}">
+          <TextBlock Text="{l:Loc Crash_Body}" TextWrapping="Wrap" />
+          <TextBlock x:Name="LastRun" Classes="Secondary" Text="{Binding LastRunText}" TextWrapping="Wrap" />
+          <TextBlock x:Name="NoLog" Classes="Secondary" Text="{l:Loc Crash_NoLog}" TextWrapping="Wrap"
+                     IsVisible="{Binding !HasLog}" />
+          <DockPanel>
+            <Button x:Name="DismissButton" DockPanel.Dock="Right" Content="{l:Loc Crash_Dismiss}" Command="{Binding DismissCommand}" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+              <Button x:Name="ViewButton" Classes="accent" Content="{l:Loc Crash_View}" Command="{Binding ViewCommand}" IsDefault="True" />
+              <Button x:Name="CopyButton" Command="{Binding CopyCommand}" AutomationProperties.Name="{Binding CopyName}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+                  <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsCopied}" />
+                  <TextBlock Text="{Binding CopyLabel}" FontSize="{Binding $parent[Button].FontSize}" />
+                </StackPanel>
+              </Button>
+              <Button x:Name="SaveButton" Content="{l:Loc Crash_Save}" Command="{Binding SaveCommand}" />
+            </StackPanel>
+          </DockPanel>
+          <StackPanel x:Name="CaptionRow" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasCaption}">
+            <TextBlock x:Name="Caption"
+                       Classes="Tertiary Caption"
+                       Classes.Error="{Binding IsCaptionError}"
+                       Text="{Binding Caption}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" />
+            <HyperlinkButton x:Name="OpenFolderLink" Content="{l:Loc Crash_OpenFolder}" Command="{Binding OpenSavedFolderCommand}"
+                             IsVisible="{Binding CanOpenSavedFolder}" />
+          </StackPanel>
+          <HyperlinkButton x:Name="GitHubLink" Command="{Binding ReportOnGitHubCommand}" AutomationProperties.Name="{l:Loc Crash_ReportOnGitHub}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Text="{l:Loc Crash_ReportOnGitHub}" />
+              <PathIcon Classes="Small" Data="{StaticResource Icon.OpenExternal}" AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+          </HyperlinkButton>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- The report viewer (3): exactly the text Copy and Save… use. -->
+      <DockPanel x:Name="Viewer" IsVisible="{Binding IsViewing}">
+        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Header}">
+          <Button x:Name="BackButton"
+                  DockPanel.Dock="Left"
+                  Classes="Icon"
+                  Command="{Binding BackCommand}"
+                  ToolTip.Tip="{l:Loc Crash_Back}"
+                  AutomationProperties.Name="{l:Loc Crash_Back}"
+                  Margin="{DynamicResource Margin.CardIcon}">
+            <PathIcon Data="{StaticResource Icon.ChevronDown}" RenderTransform="rotate(90deg)" />
+          </Button>
+          <Button x:Name="ViewerCloseButton"
+                  DockPanel.Dock="Right"
+                  Classes="Icon"
+                  Command="{Binding DismissCommand}"
+                  ToolTip.Tip="{l:Loc Crash_Close}"
+                  AutomationProperties.Name="{l:Loc Crash_Close}">
+            <PathIcon Data="{StaticResource Icon.Close}" />
+          </Button>
+          <TextBlock Classes="Title" Text="{l:Loc Crash_ViewerTitle}" VerticalAlignment="Center" />
+        </DockPanel>
+        <DockPanel Margin="{DynamicResource Padding.Panel}">
+          <TextBlock DockPanel.Dock="Top" Classes="Secondary" Text="{l:Loc Crash_ViewerNote}" TextWrapping="Wrap" Margin="{DynamicResource Margin.CardNote}" />
+          <DockPanel DockPanel.Dock="Bottom" Margin="{DynamicResource Margin.CardButtons}">
+            <Button x:Name="ViewerCloseTextButton" DockPanel.Dock="Right" Content="{l:Loc Crash_Close}" Command="{Binding DismissCommand}" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+              <Button x:Name="ViewerCopyButton" Command="{Binding CopyCommand}" AutomationProperties.Name="{Binding CopyName}">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+                  <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsCopied}" />
+                  <TextBlock Text="{Binding CopyLabel}" FontSize="{Binding $parent[Button].FontSize}" />
+                </StackPanel>
+              </Button>
+              <Button x:Name="ViewerSaveButton" Content="{l:Loc Crash_Save}" Command="{Binding SaveCommand}" />
+              <TextBlock Classes="Tertiary Caption" Text="{Binding Caption}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="260"
+                         IsVisible="{Binding HasCaption}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+          </DockPanel>
+          <TextBox x:Name="ReportBox"
+                   Text="{Binding ReportText, Mode=OneWay}"
+                   IsReadOnly="True"
+                   AcceptsReturn="True"
+                   TextWrapping="NoWrap"
+                   FontFamily="{DynamicResource Font.Family.Mono}"
+                   FontSize="{DynamicResource FontSize.Body}"
+                   Height="320"
+                   Background="{DynamicResource Brush.Surface.Input}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   AutomationProperties.Name="{l:Loc Crash_ViewerName}" />
+        </DockPanel>
+      </DockPanel>
+    </Panel>
+  </c:OverlayCardHost>
+</UserControl>

@@ -24,8 +24,11 @@ public static class SettingCategories
     /// <summary>Processing: background work and its limits.</summary>
     public const string Processing = "Processing";
 
+    /// <summary>Updates: automatic update checks and the release channel (E19-S05).</summary>
+    public const string Updates = "Updates";
+
     /// <summary>
     /// Gets every category in sidebar order. Shortcuts and Privacy come later (E16, E17-S06).
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [General, Appearance, Library, Search, AiModels, Processing];
+    public static IReadOnlyList<string> All { get; } = [General, Appearance, Library, Search, AiModels, Processing, Updates];
 }

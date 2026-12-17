@@ -222,6 +222,10 @@ public sealed partial class DuplicateGroupMaintainer(
                 if (Running is null && !stopping.IsCancellationRequested)
                 {
                     var token = stopping.Token;
+
+                    // The change events are raised on the library's writer (the embeddings' right after the commit),
+                    // which raises them without its context, so the run's writes don't look nested in that write
+                    // (D072, MFC-1155, MFC-1164).
                     Running = Task.Run(() => RunAsync(token));
                 }
             }

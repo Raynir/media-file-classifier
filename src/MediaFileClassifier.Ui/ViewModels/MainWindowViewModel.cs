@@ -22,6 +22,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <param name="modelBanner">The "no model" banner.</param>
     /// <param name="toasts">The toasts in the corner of the window.</param>
     /// <param name="drops">Drag-and-drop import (E03-S06), or <c>null</c> where dropping isn't supported.</param>
+    /// <param name="crashReport">The "didn't close properly" card (E19-S08), or <c>null</c> for none.</param>
+    /// <param name="update">The update card (E19-S05), or <c>null</c> for none.</param>
     /// <param name="shortcuts">The shortcut reference. Taking it also builds the keymap, which gives the
     /// commands their shortcuts.</param>
     /// <param name="about">The About overlay (MFC-1023).</param>
@@ -35,8 +37,12 @@ public sealed class MainWindowViewModel : ViewModelBase
         About.AboutViewModel about,
         Models.ModelBannerViewModel modelBanner,
         Notifications.ToastHostViewModel toasts,
-        Libraries.DropImportViewModel? drops = null)
+        Libraries.DropImportViewModel? drops = null,
+        Diagnostics.CrashReportViewModel? crashReport = null,
+        Updates.UpdateViewModel? update = null)
     {
+        Update = update;
+        CrashReport = crashReport;
         Drops = drops;
         About = about;
         Toasts = toasts;
@@ -113,6 +119,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// Gets the About overlay (MFC-1023).
     /// </summary>
     public About.AboutViewModel About { get; }
+
+    /// <summary>
+    /// Gets the "didn't close properly" card (E19-S08), or <c>null</c> for none.
+    /// </summary>
+    public Diagnostics.CrashReportViewModel? CrashReport { get; }
+
+    /// <summary>
+    /// Gets the update card (E19-S05), or <see langword="null"/> where there's none.
+    /// </summary>
+    public Updates.UpdateViewModel? Update { get; }
 
     /// <summary>
     /// Gets the entries of the navigation panel's context menu.

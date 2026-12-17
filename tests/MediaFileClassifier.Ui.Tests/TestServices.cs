@@ -56,10 +56,19 @@ internal sealed class TestServices : IAsyncDisposable
         if (fullStack)
         {
             collection
+
+                // The setup wizard probes LM Studio (1234) and Ollama (11434) when it opens. The real endpoint service
+                // keeps its logic but gets an HTTP client that refuses every connection, so no UI test touches the
+                // loopback ports. A test that wants a server replaces IAiEndpointService or IHttpClientFactory.
+                .AddSingleton(new HttpClient(new RefusingHandler()))
                 .AddJobs()
                 .AddMedia()
                 .AddAi()
-                .AddSingleton<IJobProgress>(new FakeJobProgress());
+                .AddSingleton<IJobProgress>(new FakeJobProgress())
+
+                // The model offer and the setup wizard ask for the execution provider (E19-S03-T04); the real one loads
+                // the native ONNX runtime, which crashed the test host on exit.
+                .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Hardware.IExecutionProviderStatus>(new CpuOnlyProviderStatus());
         }
 
         configure?.Invoke(collection);
@@ -110,5 +119,21 @@ internal sealed class TestServices : IAsyncDisposable
         {
             folder.Dispose();
         }
+    }
+
+    private sealed class RefusingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("Connections are refused in UI tests.");
+    }
+
+    private sealed class CpuOnlyProviderStatus : MediaFileClassifier.Infrastructure.Abstractions.Hardware.IExecutionProviderStatus
+    {
+        public MediaFileClassifier.Infrastructure.Abstractions.Hardware.ExecutionProvider Detected => MediaFileClassifier.Infrastructure.Abstractions.Hardware.ExecutionProvider.Cpu;
+
+        public MediaFileClassifier.Infrastructure.Abstractions.Hardware.GpuInfo? Gpu => null;
+
+        public IReadOnlyList<MediaFileClassifier.Infrastructure.Abstractions.Hardware.ExecutionProviderAvailability> GetProviders() =>
+            [new(MediaFileClassifier.Infrastructure.Abstractions.Hardware.ExecutionProvider.Cpu, null)];
     }
 }

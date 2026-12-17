@@ -1,0 +1,54 @@
+# The first-run setup wizard (E19-S07-T01): it opens on the first launch of a fresh app-data folder, steps move with
+# Next, Back and Skip, Skip setup and Done end it, and Help > Setup wizard... shows it again over an open library.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/setup-wizard.smoke --out artifacts/ui-smoke/wizard
+
+window 1400x900
+command view.theme-light
+
+# First launch: no library, setup not completed, so the wizard is the first screen.
+wait-for visible SetupWizardView
+wait 400ms
+shot 01-welcome
+
+# Next applies the step; Hardware detects and recommends a tier.
+focus Next
+key Enter
+wait-for visible Back
+wait 20s
+shot 02-hardware
+
+# Back returns, Skip moves on without applying.
+focus Back
+key Enter
+wait 300ms
+focus Skip
+key Enter
+wait 300ms
+focus Skip
+key Enter
+wait 300ms
+focus Skip
+key Enter
+wait 300ms
+focus Skip
+key Enter
+wait-for visible Finish
+shot 03-done
+
+# Finish ends setup (no library is open, so it leads to the welcome screen's choices).
+focus Finish
+key Enter
+wait-for hidden SetupWizardView
+
+# A library, then Help > Setup wizard... swaps the wizard in for the page; Skip setup brings the page back.
+library sample
+command help.setupWizard
+wait-for visible SetupWizardView
+wait 400ms
+shot 04-rerun
+focus SkipSetup
+key Enter
+wait-for hidden SetupWizardView
+wait 300ms
+shot 05-back-to-library

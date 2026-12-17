@@ -100,6 +100,10 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public Task UpdateAsync(MediaItem item, TechnicalMetadata metadata, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+    public Task<IReadOnlyList<Id<MediaItem>>> GetVideoIdsWithWarningsAsync(IReadOnlyCollection<string> warningCodes, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    public Task ReplaceTechnicalMetadataAsync(TechnicalMetadata metadata, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task AddAsync(MediaItem item, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task AddRangeAsync(IReadOnlyCollection<MediaItem> items, CancellationToken cancellationToken = default) => throw new NotSupportedException();

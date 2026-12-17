@@ -58,6 +58,7 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private TimeSpan? pendingJump;
     private int pendingRefresh;
     private int keyframeLoads;
+    private bool waitingForPlayback;
     private bool disposed;
 
     /// <summary>
@@ -90,6 +91,11 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         {
             layout.PropertyChanged += OnLayoutChanged;
             layout.Details.PropertyChanged += OnLayoutChanged;
+        }
+
+        if (capabilities is not null)
+        {
+            capabilities.Changed += OnCapabilitiesChanged;
         }
     }
 
@@ -214,6 +220,7 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        waitingForPlayback = false;
         var path = CanPlay(item) ? item!.Location.FullPath : null;
         if (path is not null && path == openPath && Item?.FileModifiedAt == item!.FileModifiedAt)
         {
@@ -245,6 +252,9 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         {
             FailureText = capabilities?.Check(KnownCapabilities.VideoPlayback.Id).Reason ?? localizer.Get("Video_Failed");
             State = PlaybackState.Failed;
+
+            // LibVLC is checked in the background at startup (MFC-1163): the video opens once it's found.
+            waitingForPlayback = factory is not null;
             return;
         }
 
@@ -334,6 +344,11 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
         disposed = true;
         CancelOpening();
+        if (capabilities is not null)
+        {
+            capabilities.Changed -= OnCapabilitiesChanged;
+        }
+
         if (layout is not null)
         {
             layout.PropertyChanged -= OnLayoutChanged;
@@ -534,4 +549,19 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't play {FileName} in the preview: {Error}")]
     private static partial void LogPlaybackFailed(ILogger logger, string? fileName, string? error);
+
+    // Raised on the UI thread. A video waiting for LibVLC opens once it's found, or says why it can't play.
+    private void OnCapabilitiesChanged(object? sender, EventArgs e)
+    {
+        if (!waitingForPlayback || disposed || capabilities is null)
+        {
+            return;
+        }
+
+        var state = capabilities.Check(KnownCapabilities.VideoPlayback.Id);
+        if (state.IsAvailable || state.Reason != FailureText)
+        {
+            Show(Item);
+        }
+    }
 }

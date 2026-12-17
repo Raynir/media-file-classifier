@@ -9,6 +9,7 @@ using MediaFileClassifier.Infrastructure.Media.Formats;
 using MediaFileClassifier.Infrastructure.Media.Frames;
 using MediaFileClassifier.Infrastructure.Media.Metadata;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
+using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -30,7 +31,7 @@ public static class MediaModule
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ImageMetadataExtractor>();
-        services.TryAddSingleton(_ => new FfprobeLocator(FfprobeLocator.GetDefaultSearchDirectories()));
+        services.TryAddSingleton(provider => new FfprobeLocator(FfprobeLocator.GetDefaultSearchDirectories(provider.GetService<IAppPaths>()?.FfmpegDirectory)));
         services.TryAddSingleton<VideoMetadataExtractor>();
         services.TryAddSingleton<ImageThumbnailer>();
         services.TryAddSingleton<AnimatedImageThumbnailer>();

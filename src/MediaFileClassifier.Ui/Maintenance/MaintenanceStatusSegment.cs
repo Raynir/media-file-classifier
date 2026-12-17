@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.StatusBar;
@@ -57,7 +56,7 @@ public sealed class MaintenanceStatusSegment(
             IsVisible = false,
             Command = new AsyncRelayCommand(StopAsync),
         });
-        runner.Changed += (_, _) => (post ?? (action => Dispatcher.UIThread.Post(action)))(Show);
+        runner.Changed += (_, _) => (post ?? (action => UiDispatch.Post(action)))(Show);
         localizer.Changed += (_, _) => Show();
         Show();
     }

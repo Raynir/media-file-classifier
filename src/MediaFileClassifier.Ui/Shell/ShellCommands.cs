@@ -142,24 +142,34 @@ public sealed class ShellCommands : ICommandContributor
             IsCheckedRule = () => localizer.IsPseudoLocalized,
         });
 
-        registry.Add(new AppCommand(OpenLogFolder, CommandGroups.Help, 100, "Command_OpenLogFolder", () => folderLauncher.OpenFolderAsync(paths.LogsDirectory))
+        registry.Add(new AppCommand(OpenLogFolder, CommandGroups.Help, HelpOrder.OpenLogFolder, "Command_OpenLogFolder", () => folderLauncher.OpenFolderAsync(paths.LogsDirectory))
         {
             IconKey = "Icon.FolderOpen",
             RequiredCapability = KnownCapabilities.RevealInFileExplorer.Id,
         });
     }
 
-    private static void ExitApp()
+    internal static void ExitApp() => TryExitApp();
+
+    /// <summary>
+    /// Starts closing the app.
+    /// </summary>
+    /// <returns><see langword="false"/> when a window cancelled or put off its closing, or there is no app to close.</returns>
+    internal static bool TryExitApp()
     {
         // TryShutdown closes the windows the normal way, so the quit confirmation (D027) can still ask.
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.TryShutdown();
+            return desktop.TryShutdown();
         }
-        else if (Application.Current?.ApplicationLifetime is IControlledApplicationLifetime lifetime)
+
+        if (Application.Current?.ApplicationLifetime is IControlledApplicationLifetime lifetime)
         {
             lifetime.Shutdown();
+            return true;
         }
+
+        return false;
     }
 
     // Each side panel gets: show or hide, collapse or expand, and a choice of Expanded, Collapsed and Hidden,

@@ -61,7 +61,7 @@ public sealed partial class ModelStore : IModelStore, IDisposable
     /// <param name="logger">Logger.</param>
     /// <param name="catalog">The model catalogue, to tell the tier of a folder from before tiers.</param>
     public ModelStore(IAppPaths paths, TimeProvider timeProvider, ILogger<ModelStore>? logger = null, IModelCatalog? catalog = null)
-        : this(Path.Combine(paths?.DataDirectory ?? throw new ArgumentNullException(nameof(paths)), "models"), timeProvider, logger, catalog)
+        : this(paths?.ModelsDirectory ?? throw new ArgumentNullException(nameof(paths)), timeProvider, logger, catalog)
     {
     }
 

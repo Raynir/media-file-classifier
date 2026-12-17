@@ -16,31 +16,53 @@ The branching and commit rules (D064).
 
 - **MVP milestones:** at the end of each milestone, cut `release/M0` … `release/M5` from `develop`, test it, update `CHANGELOG.md`, merge it into `main` and back into `develop`, and tag `main` as `m0` … `m5`. Those tags stay as they are.
 - **From 1.0.0:** `release/1.0.0`, `release/1.1.0` and so on, tagged `v1.0.0`, `v1.1.0` (SemVer, D058). A hotfix (`hotfix/1.0.1`) branches from `main`, merges into `main` and `develop`, and is tagged `v1.0.1`.
-- **The version is manual.** `<Version>` in `Directory.Build.props` is the only place it is written. The SDK appends the commit SHA, so the app shows `1.0.0 (3bace9e)` in Help › About and in the first log line.
+- **The version comes from the tag, checked against `Directory.Build.props`.** `<Version>` in `Directory.Build.props` is bumped by hand on the release branch, so local and test builds show it. The release workflow builds with the tag's version, and refuses a tag whose version without its suffix (`1.6.0` for `v1.6.0-beta.1`) differs from `<Version>`. The SDK appends the commit SHA, so the app shows `1.6.0 (3bace9e)` in Help › About and in the first log line; the release checks the published app's version is exactly `<tag version>+<commit>`.
+- **The installed app updates itself from these releases:** how it finds, downloads and applies them, and what a release must contain for that, is in [Auto-update](auto-update.md).
+- **Releases are built by GitHub Actions** (`.github/workflows/release.yml`, MFC-166) when a `v*` tag is pushed. That is the canonical path. `tools/publish-release/New-Release.ps1`, which the workflow runs, also works locally to build test packages (`-DryRun`, below), and only as a fallback for a real release.
 
 ### Steps
 
 1. Branch `release/<version>` from `develop` (a hotfix from `main`).
-2. On the branch: set `<Version>` in `Directory.Build.props`, and rename `## Unreleased` in `CHANGELOG.md` to `## <version> — <yyyy-mm-dd>` (add a new empty `## Unreleased` above it). Run the final tests, and check Help › About shows the version.
+2. On the branch: set `<Version>` in `Directory.Build.props`, and move the changelog entries to the version: rename `## Unreleased` in `CHANGELOG.md` to `## <version> — <yyyy-mm-dd>` and add a new empty `## Unreleased` above it. Then write the user-facing notes: add a `## <version> — <yyyy-mm-dd>` section to `RELEASE-NOTES.md` under its empty `## Unreleased` (short, for regular users, grouped under New, Improved and Fixed, one or two plain sentences per item, no Jira keys, epic or story ids, decision numbers, class names or developer-only changes). The release notes are that section, word for word, plus a Requirements and a Download size section the script adds, with no link to the changelog; the release fails if the section is missing or empty (a test tag with an empty Unreleased gets "Test build."). Run the final tests, and check Help › About shows the version.
 3. Open a PR into `main` and merge it.
 4. Tag the merge commit with an annotated tag, and push it:
 
    ```powershell
    git checkout main; git pull
-   git tag -a v1.0.0 -m "Media File Classifier 1.0.0"
-   git push origin v1.0.0
+   git tag -a v1.6.0 -m "Media File Classifier 1.6.0"
+   git push origin v1.6.0
    ```
 
-5. Create the GitHub Release from that tag. GitHub Actions can't be relied on yet (billing), so this runs on your machine, from the repository root, with the .NET SDK, PowerShell 7 and an authenticated `gh`:
+5. The push starts the **Release** workflow (Actions tab, about 20 minutes). It runs `ci.yml`'s build and tests, then on `windows-latest` installs `vpk` at the version of the `Velopack` package in `Directory.Packages.props` and runs `New-Release.ps1 -Tag v1.6.0`, which:
+   - checks the tag (SemVer, matches `Directory.Build.props`, HEAD is the tag, no release with that tag exists yet, draft or not: it never overwrites one);
+   - takes the notes from the `## 1.6.0` section of `RELEASE-NOTES.md` (`CHANGELOG.md` is not used); they also go into the Velopack package, so the app's update prompt shows them;
+   - publishes with the `win-x64` publish profile (`src/MediaFileClassifier.Desktop/Properties/PublishProfiles/win-x64.pubxml`: self-contained, ReadyToRun, no trimming; about 305 MB unpacked) and `-p:Version=<tag version>`, and packs it with Velopack (`tools/publish-release/New-Installer.ps1`, D830). It first fetches the channel's latest release from GitHub (`vpk download github`) so a delta update can be made. Releases before 1.6.0 have no Velopack packages, and a hotfix of an older line (1.5.1 after 1.6.0) gets no delta, only the full package;
+   - creates the GitHub Release `v<version>` as a draft with these files, and publishes it once all are uploaded:
+     - `MediaFileClassifier-<version>-win-x64-Setup.exe` (about 134 MB): the per-user installer. No administrator rights; it installs into `%LOCALAPPDATA%\MediaFileClassifier.App` (D831), adds a Start menu shortcut and starts the app. When the Visual C++ runtime is missing (D828) it installs that first, with one UAC prompt. `Setup.exe --installto <folder>\MediaFileClassifier` installs elsewhere (always its own subfolder: uninstall deletes the install folder);
+     - `MediaFileClassifier-<version>-win-x64-Setup-ChooseFolder.zip` (about 135 MB, MFC-1159): `Setup.exe` with `MediaFileClassifier-ChooseInstallFolder.exe` (built from `tools/MediaFileClassifier.InstallLauncher`, .NET Framework 4.8, about 20 KB) and a README. The launcher shows a folder box with Browse, refuses protected folders (Windows, Program Files, ProgramData, drive roots, network paths), folders it can't write to without admin rights and folders that already hold other files (uninstall deletes the whole install folder), and runs the `Setup.exe` beside it with `--installto <folder>`; Browse always adds a `MediaFileClassifier` subfolder. `--folder <path>` skips the dialog and other arguments (`--silent`) go on to Setup. Velopack 1.2.161 and the 1.3.39 prerelease have no folder page of their own. Update and uninstall run from the chosen folder (`Update.exe` sits in its root) and Settings > Apps lists the install once;
+     - `MediaFileClassifier-<version>-win-x64.zip` (about 127 MB): the portable zip, which runs from any folder (the app is under `current\`);
+     - a `.sha256` file for both;
+     - the update feed the app reads (E19-S05): `*-<version>-full.nupkg`, `*-<version>-delta.nupkg`, `releases.win.json`, `assets.win.json` and `RELEASES` (for the `beta` channel `*-<version>-beta-full.nupkg`, `releases.beta.json`, `RELEASES-beta` and so on).
 
-   ```powershell
-   pwsh tools/publish-release/New-Release.ps1
-   ```
+   A version with a suffix (`v1.6.0-beta.1`) becomes a GitHub prerelease in the Velopack channel `beta`, with the notes of a `## 1.6.0-beta.1` section if there is one, else of `## Unreleased` (`<Version>` must still be `1.6.0`); a plain version goes to the stable channel `win` and becomes "Latest", unless a newer stable release exists (a hotfix of an older line). The job summary shows the size (installer, zip, unpacked and a breakdown by native library, also in the release notes) and the row for `docs/release-sizes.md`. If the job fails after the draft was created, delete the draft on GitHub (`gh release delete v<version> --yes`) and re-run the workflow.
+6. Add the release's row to `docs/release-sizes.md` (from the job summary; the log warns when the zip grew more than 10%).
+7. Merge `main` back into `develop`.
 
-   The script reads the version from `Directory.Build.props`, takes the notes from the `## <version>` section of `CHANGELOG.md`, publishes `win-x64` self-contained (about 340 MB unpacked), zips it to `artifacts/release/<version>/MediaFileClassifier-<version>-win-x64.zip` (about 120 MB) with a `.sha256` file, and runs `gh release create v<version>` with the notes and both files. It refuses to run unless the tree is clean and HEAD is the pushed tag. A version with a suffix (`1.1.0-rc.1`) becomes a pre-release.
-6. Merge `main` back into `develop`.
+An FFmpeg copied into the install folder is lost on every update, because Velopack replaces that folder: the app also looks in the `ffmpeg` folder of the app data folder (`%LOCALAPPDATA%\MediaFileClassifier\ffmpeg`), which updates leave alone (D881, D882).
 
-To try the flow before the tag exists, run it with `-DryRun` (builds and zips, prints the `gh` command) or `-Draft` (creates a draft release that only people with write access see; delete it with `gh release delete <tag> --yes`). Both also take `-Section Unreleased` for the notes, and `-Version 0.0.0-trial`. `-SkipBuild` reuses an earlier zip.
+### Trying the workflow
+
+Push a test tag with major version 0 (for example `v0.0.1-ci-test.1`; Velopack refuses versions below 0.0.1) from any branch that has the workflow. Everything runs as for a real release, with the `## Unreleased` notes and without the `Directory.Build.props` check, but in the Velopack channel `test`, and the release stays a draft. Check its assets, then delete both: `gh release delete v0.0.1-ci-test.1 --cleanup-tag --yes`.
+
+### Local packages (clean-VM tests)
+
+`New-Release.ps1` runs on your machine with the .NET SDK, PowerShell 7, an authenticated `gh` and the Velopack CLI at the version of the `Velopack` package (`dotnet tool install -g vpk --version 1.2.161`; the script stops on a mismatch). From the repository root:
+
+```powershell
+pwsh tools/publish-release/New-Release.ps1 -DryRun -Version 0.0.1-vm.1
+```
+
+builds and packs into `artifacts/release/<version>/` (Setup.exe, zip, `.sha256`, `installer/` with the feed, `publish/`, `notes.md`, `size-report.md`) and prints the `gh` commands instead of running them. Without `-Version` it uses `<Version>` of `Directory.Build.props`; `-Section Unreleased` takes those notes; `-SkipBuild` reuses the packages of an earlier run. `-Draft` creates a draft release from the current (pushed) commit instead. `pwsh tools/clean-machine/Test-PublishedBuild.ps1 artifacts/release/<version>/publish` checks the build's native libraries; `tools/clean-machine/README.md` has the manual pass for a clean VM, installer included. A real release from your machine (`New-Release.ps1 -Tag v<version>` on the checked-out, pushed tag) is only a fallback for when Actions is down.
 
 ## Commits
 

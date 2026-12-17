@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
@@ -120,7 +119,7 @@ public sealed partial class ItemCommands : ICommandContributor
         selection.Changed += (_, _) => Loading = LoadFocusedAsync();
         if (folderStatus is not null)
         {
-            folderStatus.Changed += (_, _) => Dispatcher.UIThread.Post(() => Loading = LoadFocusedAsync());
+            folderStatus.Changed += (_, _) => UiDispatch.Post(() => Loading = LoadFocusedAsync());
         }
     }
 

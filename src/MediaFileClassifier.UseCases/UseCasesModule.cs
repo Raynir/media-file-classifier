@@ -37,6 +37,18 @@ public static class UseCasesModule
         services.TryAddSingleton<Search.Filters.FilterStatePersistence>();
         services.TryAddSingleton<Search.SearchResults.SortStatePersistence>();
         services.AddSetting(Search.Filters.FilterSettings.RestoreOnStart);
+
+        // Crash reports and diagnostics (E19-S08).
+        services.TryAddSingleton<Diagnostics.RedactionContextSource>();
+        services.TryAddSingleton<Diagnostics.DiagnosticsReportBuilder>();
+        services.AddSetting(Diagnostics.DiagnosticsSettings.OfferCrashReport);
+
+        // Auto-update (E19-S05): the checks and downloads; the desktop head provides the IAppUpdater.
+        services.TryAddSingleton<Updates.UpdateService>();
+        services.TryAddSingleton<Infrastructure.Abstractions.Updates.IAppUpdater, Updates.UnavailableAppUpdater>();
+        services.TryAddSingleton<Models.DownloadModel.ModelDownloadActivity>();
+        services.AddSetting(Updates.UpdateSettings.CheckAutomatically);
+        services.AddSetting(Updates.UpdateSettings.Channel);
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderAvailabilityMonitor>();
         services.TryAddSingleton<Monitoring.MonitoringPause>();
@@ -76,6 +88,9 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 
+        // Model tier from the hardware (E19-S03-T04).
+        services.TryAddSingleton<Models.ModelTierAdvisor>();
+
         services.TryAddSingleton<FullHashJobs>();
         services.TryAddSingleton<FolderScanGate>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, DiscoverStage>());
@@ -93,6 +108,8 @@ public static class UseCasesModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, RefreshMediaStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Monitoring.ChangeProcessing.ApplyChangesStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RegenerateThumbnails.RegenerateThumbnailStage>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoVideos.RedoVideoStage>());
+        services.TryAddSingleton<Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Analysis.Pipeline.AnalysisStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExceptionClassifier, ImportExceptionClassifier>());

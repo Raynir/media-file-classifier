@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using ActivityEvent = MediaFileClassifier.Domain.Activity.ActivityEvent;
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -18,6 +19,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
+using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
@@ -26,9 +28,11 @@ using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Infrastructure.NativeDependencies;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Diagnostics;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -36,6 +40,7 @@ using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.UseCases.Libraries;
@@ -136,6 +141,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return null;
             case "select":
                 return await SelectAsync(step.Argument);
+            case "seed-crash":
+                return await SeedCrashAsync();
             case "seed-activity":
                 return await SeedActivityAsync();
             case "seed-duplicates":
@@ -159,6 +166,12 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 strip.ChooseCommand.Execute(strip.Keyframes[number - 1]);
                 return $"{strip.Keyframes[number - 1].TimeText}";
             case "capability":
+                // The LibVLC probe runs in the background (MFC-1163); it must not overwrite the flag set here.
+                foreach (var contributor in services.GetServices<ICapabilityContributor>().OfType<NativeDependencyCapabilityContributor>())
+                {
+                    await contributor.BackgroundProbes;
+                }
+
                 var playback = services.GetRequiredService<ICapabilityService>();
                 if (step.Argument.EndsWith("on", StringComparison.Ordinal))
                 {
@@ -262,6 +275,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 // What dragging over the window does to the drop overlay (E03-S06); a real OS drag can't be scripted.
                 services.GetRequiredService<Ui.ViewModels.Libraries.DropImportViewModel>().IsDragActive = step.Argument != "off";
                 return null;
+            case "force-busy":
+                return ForceBusy(step.Argument);
             case "drop":
                 return Drop(step.Argument);
             case "dialog-shot":
@@ -568,6 +583,20 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         _ = services.GetRequiredService<Ui.ViewModels.Libraries.DropImportViewModel>().DropAsync(paths);
         return dropped;
+    }
+
+    // A crash can't be scripted (the process ends), so this shows the crash card as the next start does (E19-S08):
+    // the report is built from this run's own log, redacted, saved to logs\crash-reports and offered on the card.
+    private async Task<string> SeedCrashAsync()
+    {
+        var startedAt = services.GetRequiredService<IRunMarker>().StartedAt ?? DateTimeOffset.Now.AddMinutes(-1);
+        var now = DateTimeOffset.Now;
+        var text = DiagnosticsTexts.From(services.GetRequiredService<Ui.Localization.Localizer>());
+        var report = await services.GetRequiredService<DiagnosticsReportBuilder>()
+            .BuildAsync(Ui.About.AppVersion.Current.Text, text, startedAt, now, now, CancellationToken.None);
+        var file = services.GetRequiredService<ICrashReportStore>().Save(startedAt, report.Text);
+        services.GetRequiredService<CrashReportViewModel>().Show(new CrashReport(startedAt, Ui.About.AppVersion.Current.Text, report, file));
+        return file;
     }
 
     // The activity log fills as the app works. This adds a spread of events over a few days, including a warning and
@@ -1016,6 +1045,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             case ["visible", var name]:
                 await PollAsync(() => Task.FromResult(FindVisible(name) is not null), step.Timeout, $"a visible control '{name}'");
                 break;
+            case ["dialog-visible", var name]:
+                // In the newest owned window, e.g. a confirmation opened from the settings window (MFC-865).
+                await PollAsync(() => Task.FromResult(FindVisibleInDialog(name) is not null), step.Timeout, $"a visible control '{name}' in the dialog");
+                break;
             case ["hidden", var name]:
                 await PollAsync(() => Task.FromResult(FindVisible(name) is null), step.Timeout, $"no visible control '{name}'");
                 break;
@@ -1037,6 +1070,28 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// <summary>
     /// Gets the newest window the main window owns, e.g. a modal dialog, or <see langword="null"/>.
     /// </summary>
+    // Shows the busy state of the create dialog ("create on|off") or of opening a library ("open on|off"), which are over in
+    // milliseconds on a fast machine (MFC-1161, MFC-1162). The state is set through the members the flows themselves use.
+    private string? ForceBusy(string argument)
+    {
+        var parts = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var on = parts.Length > 1 && parts[1] == "on";
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        switch (parts.FirstOrDefault())
+        {
+            case "create":
+                var viewModel = Dialog()?.DataContext as Ui.ViewModels.Libraries.CreateLibraryViewModel ?? throw new SmokeStepException("the create-library dialog isn't open");
+                typeof(Ui.ViewModels.Libraries.CreateLibraryViewModel).GetProperty("IsCreating", Any)!.GetSetMethod(true)!.Invoke(viewModel, [on]);
+                return null;
+            case "open":
+                var opener = services.GetRequiredService<LibraryOpener>();
+                typeof(LibraryOpener).GetMethod("SetOpening", Any)!.Invoke(opener, [on]);
+                return null;
+            default:
+                throw new SmokeStepException("force-busy takes create|open and on|off");
+        }
+    }
+
     private Window? Dialog() => window.OwnedWindows.LastOrDefault();
 
     /// <summary>
@@ -1084,6 +1139,13 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         return null;
     }
+
+    /// <summary>
+    /// Finds a shown control by its <c>x:Name</c> or its type name in the newest owned window.
+    /// </summary>
+    private Control? FindVisibleInDialog(string name) => Dialog()?.GetVisualDescendants()
+        .OfType<Control>()
+        .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name) && control.IsEffectivelyVisible);
 
     /// <summary>
     /// Finds a shown control by its <c>x:Name</c> or its type name.

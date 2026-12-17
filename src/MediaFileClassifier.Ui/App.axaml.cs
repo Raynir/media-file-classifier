@@ -41,7 +41,14 @@ public partial class App : Application
         {
             DataTemplates.Add(services.GetRequiredService<ViewLocator>());
             services.GetRequiredService<ThemeService>().Apply();
-            services.GetRequiredService<LibraryShell>().Start();
+            var shell = services.GetRequiredService<LibraryShell>();
+            shell.Start();
+
+            // The crash report (E19-S08) is offered once the last library opened, never before.
+            _ = services.GetRequiredService<Diagnostics.CrashReportPresenter>().ShowAfterAsync(shell.Started);
+
+            // Update checks (E19-S05) start once the window is up and the last library opened, never before (D837).
+            _ = services.GetRequiredService<Updates.UpdatePresenter>().StartAfterAsync(shell.Started);
             DialogFocus.Register();
         }
     }

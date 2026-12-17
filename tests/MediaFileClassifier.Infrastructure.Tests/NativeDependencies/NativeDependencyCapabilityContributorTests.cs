@@ -3,6 +3,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.NativeDependencies;
 using MediaFileClassifier.Infrastructure.Capabilities;
 using MediaFileClassifier.Infrastructure.NativeDependencies;
 using Microsoft.Extensions.Logging.Abstractions;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.NativeDependencies;
 
@@ -78,17 +79,77 @@ public sealed class NativeDependencyCapabilityContributorTests
         return capabilities;
     }
 
+    [Fact]
+    public async Task BackgroundProbe_DoesNotHoldUpTheRefresh_AndSetsItsFlagWhenDone()
+    {
+        var gate = new TaskCompletionSource<NativeDependencyStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var contributor = Contributor(
+            new FakeProbe("FFmpeg", [KnownCapabilities.VideoAnalysis], NativeDependencyStatus.Available("7.1", null)),
+            new FakeProbe("LibVLC", [KnownCapabilities.VideoPlayback], pending: gate.Task));
+        var capabilities = new CapabilityService([contributor], NullLogger<CapabilityService>.Instance);
+
+        await capabilities.RefreshAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(capabilities.Get(KnownCapabilities.VideoAnalysis).IsAvailable);
+        var playback = Assert.Single(capabilities.Flags, flag => flag.Id == KnownCapabilities.VideoPlayback.Id);
+        Assert.False(playback.IsAvailable);
+        Assert.Equal(CapabilityReasons.NotCheckedYet(), playback.Reason);
+        Assert.False(contributor.BackgroundProbes.IsCompleted);
+
+        gate.SetResult(NativeDependencyStatus.Available("3.0", null));
+        await contributor.BackgroundProbes.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken);
+
+        Assert.True(capabilities.Get(KnownCapabilities.VideoPlayback).IsAvailable);
+    }
+
+    [Fact]
+    public async Task CapabilityWithABackgroundDependency_WaitsForItAndNeedsAllOfThem()
+    {
+        var gate = new TaskCompletionSource<NativeDependencyStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var contributor = Contributor(
+            new FakeProbe("FFmpeg", [Transcription], NativeDependencyStatus.Available("7.1", null)),
+            new FakeProbe("Whisper", [Transcription], pending: gate.Task));
+        var capabilities = new CapabilityService([contributor], NullLogger<CapabilityService>.Instance);
+
+        await capabilities.RefreshAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(CapabilityReasons.NotCheckedYet(), capabilities.Get(Transcription).Reason);
+
+        gate.SetResult(NativeDependencyStatus.Unavailable(CapabilityReasons.FailedToLoad("Whisper")));
+        await contributor.BackgroundProbes.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken);
+
+        Assert.Equal(CapabilityReasons.FailedToLoad("Whisper"), capabilities.Get(Transcription).Reason);
+    }
+
+    [Fact]
+    public async Task BackgroundProbeThatThrows_DisablesItsCapability()
+    {
+        var contributor = Contributor(
+            new FakeProbe("LibVLC", [KnownCapabilities.VideoPlayback], pending: Task.FromException<NativeDependencyStatus>(new DllNotFoundException("libvlc.dll"))));
+        var capabilities = new CapabilityService([contributor], NullLogger<CapabilityService>.Instance);
+
+        await capabilities.RefreshAsync(TestContext.Current.CancellationToken);
+        await contributor.BackgroundProbes.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken);
+
+        Assert.Equal(CapabilityReasons.FailedToLoad("LibVLC"), capabilities.Get(KnownCapabilities.VideoPlayback).Reason);
+    }
+
+    private static NativeDependencyCapabilityContributor Contributor(params INativeDependencyProbe[] probes)
+        => new(probes, NullLogger<NativeDependencyCapabilityContributor>.Instance);
+
     private sealed class FakeProbe(
         string name,
         IReadOnlyList<CapabilityDefinition> capabilities,
         NativeDependencyStatus? status = null,
-        Exception? exception = null) : INativeDependencyProbe
+        Exception? exception = null,
+        Task<NativeDependencyStatus>? pending = null) : INativeDependencyProbe
     {
         public string DependencyName => name;
 
         public IReadOnlyList<CapabilityDefinition> Capabilities => capabilities;
 
+        public bool RunsInBackground => pending is not null;
+
         public Task<NativeDependencyStatus> ProbeAsync(CancellationToken cancellationToken)
-            => exception is null ? Task.FromResult(status!) : Task.FromException<NativeDependencyStatus>(exception);
+            => pending ?? (exception is null ? Task.FromResult(status!) : Task.FromException<NativeDependencyStatus>(exception));
     }
 }

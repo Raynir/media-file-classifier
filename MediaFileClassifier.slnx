@@ -28,12 +28,14 @@
     <Project Path="tests/MediaFileClassifier.Desktop.Tests/MediaFileClassifier.Desktop.Tests.csproj" />
     <Project Path="tests/MediaFileClassifier.Domain.Tests/MediaFileClassifier.Domain.Tests.csproj" />
     <Project Path="tests/MediaFileClassifier.Evaluation.Tests/MediaFileClassifier.Evaluation.Tests.csproj" />
+    <Project Path="tests/MediaFileClassifier.InstallLauncher.Tests/MediaFileClassifier.InstallLauncher.Tests.csproj" />
     <Project Path="tests/MediaFileClassifier.Infrastructure.Tests/MediaFileClassifier.Infrastructure.Tests.csproj" />
     <Project Path="tests/MediaFileClassifier.Testing/MediaFileClassifier.Testing.csproj" />
     <Project Path="tests/MediaFileClassifier.Ui.Tests/MediaFileClassifier.Ui.Tests.csproj" />
     <Project Path="tests/MediaFileClassifier.UseCases.Tests/MediaFileClassifier.UseCases.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/MediaFileClassifier.InstallLauncher/MediaFileClassifier.InstallLauncher.csproj" />
     <Project Path="tools/MediaFileClassifier.Evaluation/MediaFileClassifier.Evaluation.csproj" />
   </Folder>
 </Solution>

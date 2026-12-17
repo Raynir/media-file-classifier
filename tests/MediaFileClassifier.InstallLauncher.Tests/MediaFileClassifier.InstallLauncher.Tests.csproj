@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The launcher is .NET Framework 4.8, which this project can't reference: it compiles the logic file instead (MFC-1159). -->
+    <Compile Include="../../tools/MediaFileClassifier.InstallLauncher/InstallFolderRules.cs" Link="InstallFolderRules.cs" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

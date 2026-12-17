@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -417,7 +416,7 @@ public sealed partial class ReviewPageViewModel : ViewModelBase
 
     // The repository raises Changed after every write, many times a second during an import. The first one starts a
     // timer, and the refresh at its tick covers the rest.
-    private void OnItemsChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(RequestRefresh);
+    private void OnItemsChanged(object? sender, EventArgs e) => UiDispatch.Post(RequestRefresh);
 
     private void RequestRefresh()
     {

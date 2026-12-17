@@ -18,8 +18,10 @@ public sealed class CreateLibraryFlowTests : IAsyncDisposable
     private readonly TestServices app = TestServices.Build(fullStack: true);
 
     [Fact]
-    public Task FirstLaunch_ShowsTheWelcomeScreen() => TestApp.RunAsync(() =>
+    public Task FirstLaunch_SetupCompleted_ShowsTheWelcomeScreen() => TestApp.RunAsync(() =>
     {
+        // Without a completed setup the first launch shows the setup wizard instead (SetupWizardFlowTests).
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(Ui.Setup.SetupWizardSettings.Completed, true);
         app.Services.GetRequiredService<LibraryShell>();
 
         Assert.IsType<WelcomeViewModel>(app.Services.GetRequiredService<ShellRegions>().Browser);
@@ -33,16 +35,16 @@ public sealed class CreateLibraryFlowTests : IAsyncDisposable
         var closed = false;
         viewModel.CloseRequested += (_, _) => closed = true;
         await viewModel.ValidateAsync();
-        Assert.Null(viewModel.Error);
+        Assert.Null(viewModel.Fields.Error);
         Assert.False(viewModel.CreateCommand.CanExecute(null));
 
         app.Platform.Folders.Enqueue(new FolderHandle(Path.Combine(app.Root, "libraries"), "libraries"));
-        await viewModel.BrowseCommand.ExecuteAsync(null);
-        viewModel.Name = "Family";
+        await viewModel.Fields.BrowseCommand.ExecuteAsync(null);
+        viewModel.Fields.Name = "Family";
         await viewModel.ValidateAsync();
         await viewModel.CreateCommand.ExecuteAsync(null);
 
-        Assert.True(viewModel.IsFoldersStep, viewModel.Error);
+        Assert.True(viewModel.IsFoldersStep, viewModel.Fields.Error);
         var session = app.Services.GetRequiredService<ILibrarySession>();
         Assert.Equal(Path.Combine(app.Root, "libraries", "Family.mfc"), session.Current?.Layout.RootDirectory);
         Assert.Equal("Family", Assert.Single(app.Services.GetRequiredService<ISettingsService>().Current.RecentLibraries!).Name);
@@ -63,17 +65,18 @@ public sealed class CreateLibraryFlowTests : IAsyncDisposable
         var viewModel = app.Services.GetRequiredService<CreateLibraryViewModel>();
         Directory.CreateDirectory(Path.Combine(app.Root, "Family.mfc", "thumbnails"));
 
-        viewModel.Location = Path.Combine(app.Root, "Family.mfc");
-        viewModel.Name = "Trips";
+        viewModel.Fields.Location = Path.Combine(app.Root, "Family.mfc");
+        viewModel.Fields.Name = "Trips";
         await viewModel.ValidateAsync();
 
-        Assert.Equal("This folder is inside another library. Choose a folder outside it.", viewModel.Error);
+        Assert.Equal("This folder is inside another library. Choose a folder outside it.", viewModel.Fields.Error);
         Assert.False(viewModel.CreateCommand.CanExecute(null));
     }
 
     [Fact]
     public async Task OpeningALibrary_ShowsTheThumbnailGridAndToolbarInsteadOfTheWelcomeScreen()
     {
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(Ui.Setup.SetupWizardSettings.Completed, true);
         await TestApp.RunAsync(() => app.Services.GetRequiredService<LibraryShell>());
         var library = await app.Services.GetRequiredService<ILibraryStore>().CreateAsync(app.Root, "Family", TestContext.Current.CancellationToken);
 

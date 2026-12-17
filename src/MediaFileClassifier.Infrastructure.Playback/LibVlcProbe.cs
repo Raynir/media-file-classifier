@@ -6,7 +6,8 @@ namespace MediaFileClassifier.Infrastructure.Playback;
 
 /// <summary>
 /// Loads LibVLC at startup and reports its version (D070). It sets the <see cref="KnownCapabilities.VideoPlayback"/>
-/// flag; without LibVLC, video opens in the OS default app (D026).
+/// flag; without LibVLC, video opens in the OS default app (D026). It runs in the background: LibVLC loads all its
+/// plugins, which took 5-7 s on a first launch while antivirus scanned the new files (MFC-1163).
 /// </summary>
 /// <param name="runtime">The LibVLC instance.</param>
 public sealed class LibVlcProbe(LibVlcRuntime runtime) : INativeDependencyProbe
@@ -16,6 +17,9 @@ public sealed class LibVlcProbe(LibVlcRuntime runtime) : INativeDependencyProbe
 
     /// <inheritdoc />
     public IReadOnlyList<CapabilityDefinition> Capabilities { get; } = [KnownCapabilities.VideoPlayback];
+
+    /// <inheritdoc />
+    public bool RunsInBackground => true;
 
     /// <inheritdoc />
     public Task<NativeDependencyStatus> ProbeAsync(CancellationToken cancellationToken)

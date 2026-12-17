@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Libraries"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Libraries"
              x:Class="MediaFileClassifier.Ui.Views.Libraries.CreateLibraryView"
              x:DataType="vm:CreateLibraryViewModel">
   <!-- Provisional two-step dialog (D095): name and location, then folders. E02-S01-T00 designs the real one. -->
@@ -14,24 +15,12 @@
       </StackPanel>
       <StackPanel Spacing="{DynamicResource Space.S}">
         <TextBlock Classes="Title" Text="{l:Loc CreateLibrary_Title}" />
-        <TextBlock Classes="Label" Text="{l:Loc CreateLibrary_Name}" />
-        <TextBox x:Name="NameBox"
-                 Text="{Binding Name}"
-                 PlaceholderText="{l:Loc CreateLibrary_NamePlaceholder}"
-                 AutomationProperties.Name="{l:Loc CreateLibrary_Name}" />
-        <TextBlock Classes="Label" Text="{l:Loc CreateLibrary_Location}" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right"
-                  Margin="{DynamicResource Padding.Compact}"
-                  Content="{l:Loc CreateLibrary_Browse}"
-                  Command="{Binding BrowseCommand}" />
-          <TextBox Text="{Binding Location}" AutomationProperties.Name="{l:Loc CreateLibrary_Location}" />
-        </DockPanel>
-        <TextBlock Classes="Secondary" Text="{l:Loc CreateLibrary_LocationHint}" TextWrapping="Wrap" />
-        <TextBlock Foreground="{DynamicResource Brush.Status.Error.Foreground}"
-                   Text="{Binding Error}"
-                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   TextWrapping="Wrap" />
+        <!-- While the library is created (MFC-1161). -->
+        <StackPanel IsVisible="{Binding IsCreating}" Spacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Subtitle" Text="{l:Loc CreateLibrary_Creating}" />
+          <ProgressBar IsIndeterminate="True" />
+        </StackPanel>
+        <views:LibraryLocationFieldsView x:Name="FieldsView" DataContext="{Binding Fields}" />
       </StackPanel>
     </DockPanel>
 

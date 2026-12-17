@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
@@ -38,7 +37,7 @@ public sealed class OfflineFoldersStatusSegment(ISender sender, ILibrarySession 
         ArgumentNullException.ThrowIfNull(statusBar);
 
         segment = statusBar.Add(new StatusBarSegment(SegmentId, StatusBarSide.Right, 1) { IconKey = "Icon.Status.Offline", IsVisible = false });
-        session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        session.CurrentChanged += (_, _) => UiDispatch.Post(() => _ = RefreshAsync());
         feed.Updated += (_, summary) =>
         {
             if (summary.ActiveJobCount != activeJobs)
@@ -50,7 +49,7 @@ public sealed class OfflineFoldersStatusSegment(ISender sender, ILibrarySession 
         localizer.Changed += (_, _) => Show();
         if (folderStatus is not null)
         {
-            folderStatus.Changed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+            folderStatus.Changed += (_, _) => UiDispatch.Post(() => _ = RefreshAsync());
         }
 
         _ = RefreshAsync();

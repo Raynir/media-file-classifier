@@ -91,6 +91,10 @@ public static class UiModule
             .Register<SettingsViewModel, SettingsView>()
             .Register<QuitConfirmationViewModel, QuitConfirmationView>()
             .Register<About.AboutViewModel, AboutView>()
+            .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
+            .Register<Updates.UpdateViewModel, UpdateView>()
+            .Register<Updates.UpdatesVersionSectionViewModel, Views.Settings.UpdatesVersionSectionView>()
+            .Register<Updates.UpdatesStatusSectionViewModel, Views.Settings.UpdatesStatusSectionView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<SavedSearchNameViewModel, SavedSearchNameView>()
@@ -101,6 +105,8 @@ public static class UiModule
             .Register<MoveCollectionViewModel, MoveCollectionView>()
             .Register<UnsavedChangesViewModel, UnsavedChangesView>()
             .Register<WelcomeViewModel, WelcomeView>()
+            .Register<ViewModels.Setup.SetupWizardViewModel, Views.Setup.SetupWizardView>()
+            .Register<ViewModels.Setup.RunSetupAgainViewModel, Views.Setup.RunSetupAgainView>()
             .Register<CreateLibraryViewModel, CreateLibraryView>()
             .Register<ThumbnailGridViewModel, ThumbnailGridView>()
             .Register<IndexedFoldersViewModel, IndexedFoldersView>()
@@ -124,6 +130,8 @@ public static class UiModule
             .Register<SearchBarViewModel, SearchBarView>()
             .Register<SearchPopupViewModel, SearchPopupHostView>()
             .Register<SearchSettingsSectionViewModel, SearchSettingsSectionView>()
+            .Register<AppDataSectionViewModel, AppDataSectionView>()
+            .Register<RemoveAppDataConfirmationViewModel, RemoveAppDataConfirmationView>()
             .Register<ModelManagementViewModel, ModelManagementView>()
             .Register<HardwareSettingsViewModel, HardwareSettingsView>()
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
@@ -158,6 +166,13 @@ public static class UiModule
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsWindowPresenter>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SettingsCommands>());
+
+        // App data (MFC-865, D832): the last section of General, after every generated setting.
+        services.TryAddSingleton<IAppExit, AppExit>();
+        services.TryAddSingleton<IRemoveAppDataDialog, RemoveAppDataDialog>();
+        services.AddSingleton<AppDataSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.General, "AppData_Heading", provider.GetRequiredService<AppDataSectionViewModel>) { Order = 10000 });
 
         // Libraries (E02).
         services.AddTransient<CreateLibraryViewModel>();
@@ -240,6 +255,13 @@ public static class UiModule
         services.AddSingleton<NavigationPanelViewModel>();
         services.AddSingleton<LibraryOpener>();
         services.AddSingleton<WelcomeViewModel>();
+
+        // First-run setup wizard (E19-S07): Help › Setup wizard… and Settings › AI & Models › Run setup again.
+        services.AddSingleton<Setup.SetupWizardHost>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Setup.SetupCommands>());
+        services.AddSingleton<ViewModels.Setup.RunSetupAgainViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.AiModels, "Setting_SetupWizard_Heading", provider.GetRequiredService<ViewModels.Setup.RunSetupAgainViewModel>) { Order = 1200 });
         services.AddSingleton<LibraryShell>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, LibraryCommands>());
         services.TryAddSingleton<FileImporter>();
@@ -329,6 +351,26 @@ public static class UiModule
         services.AddSingleton(About.AppVersion.Current);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, About.AboutCommands>());
         services.AddSingleton<About.AboutViewModel>();
+
+        // Crash reports and Copy diagnostics (E19-S08).
+        services.TryAddSingleton<ILinkLauncher, AvaloniaLinkLauncher>();
+        services.TryAddSingleton<ITextFileSaver, AvaloniaTextFileSaver>();
+        services.AddSingleton<Diagnostics.CrashReportViewModel>();
+        services.AddSingleton<Diagnostics.CrashReportPresenter>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Diagnostics.DiagnosticsCommands>());
+
+        // Auto-update (E19-S05): the card, Help items, status segment, toasts and Settings › Updates.
+        services.AddSingleton(provider => ActivatorUtilities.CreateInstance<Updates.UpdateRestart>(provider, (Func<IAppExit>)(() => provider.GetRequiredService<IAppExit>())));
+        services.AddSingleton<Updates.UpdateViewModel>();
+        services.AddSingleton<Updates.UpdatePresenter>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Updates.UpdateCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Updates.UpdateStatusSegment>());
+        services.AddSingleton<Updates.UpdatesVersionSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Updates, "Updates_VersionHeading", provider.GetRequiredService<Updates.UpdatesVersionSectionViewModel>) { Order = 50 });
+        services.AddSingleton<Updates.UpdatesStatusSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Updates, "Updates_StatusHeading", provider.GetRequiredService<Updates.UpdatesStatusSectionViewModel>) { Order = 300 });
 
         // Status bar (E13-S04). Features add segments through IStatusBarContributor.
         services.AddSingleton<StatusBarViewModel>();

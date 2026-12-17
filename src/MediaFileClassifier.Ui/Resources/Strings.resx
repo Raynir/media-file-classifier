@@ -445,7 +445,7 @@
     <value>this platform has no file explorer.</value>
   </data>
   <data name="CapabilityReason_FfmpegNotFound" xml:space="preserve">
-    <value>FFmpeg not found. Install FFmpeg and add it to PATH, or put ffmpeg and ffprobe in the ffmpeg folder next to the app, then restart.</value>
+    <value>FFmpeg not found. Install it with "winget install --id Gyan.FFmpeg.Essentials", or put ffmpeg and ffprobe in the ffmpeg folder in the app data folder (Settings › General › App data › Open folder), then restart.</value>
   </data>
   <data name="CapabilityReason_FfprobeNotFound" xml:space="preserve">
     <value>FFprobe not found. Install a complete FFmpeg build that includes ffprobe, next to {0}.</value>
@@ -764,6 +764,12 @@
   </data>
   <data name="Welcome_OpenLibrary" xml:space="preserve">
     <value>Open library…</value>
+  </data>
+  <data name="Welcome_Opening" xml:space="preserve">
+    <value>Opening library…</value>
+  </data>
+  <data name="CreateLibrary_Creating" xml:space="preserve">
+    <value>Creating library…</value>
   </data>
   <data name="Welcome_Recent" xml:space="preserve">
     <value>Recent libraries</value>
@@ -3269,6 +3275,9 @@
   <data name="Command_RegenerateThumbnails" xml:space="preserve">
     <value>Regenerate _thumbnails…</value>
   </data>
+  <data name="Command_RedoVideos" xml:space="preserve">
+    <value>_Redo videos after FFmpeg install</value>
+  </data>
   <data name="Command_CheckIntegrity" xml:space="preserve">
     <value>Check library _integrity</value>
   </data>
@@ -3377,6 +3386,18 @@
   <data name="Maintenance_IndexRefreshed" xml:space="preserve">
     <value>The search index was refreshed.</value>
   </data>
+  <data name="Maintenance_RedoVideosStarted" xml:space="preserve">
+    <value>Videos imported without FFmpeg are being redone. You can follow them in the processing queue.</value>
+  </data>
+  <data name="Maintenance_RedoVideosNothing" xml:space="preserve">
+    <value>No video needs redoing.</value>
+  </data>
+  <data name="Maintenance_RedoVideosBusy" xml:space="preserve">
+    <value>Videos are already being redone. You can follow them in the processing queue.</value>
+  </data>
+  <data name="Maintenance_RedoVideosNoFfmpeg" xml:space="preserve">
+    <value>FFmpeg wasn't found. Install it with "winget install --id Gyan.FFmpeg.Essentials", or put it in the ffmpeg folder in the app data folder, restart the app, and try again.</value>
+  </data>
   <data name="Maintenance_ThumbnailsComplete" xml:space="preserve">
     <value>Every item already has its thumbnails.</value>
   </data>
@@ -3391,6 +3412,9 @@
   </data>
   <data name="Stage_duplicates.reconcile" xml:space="preserve">
     <value>Finding duplicates</value>
+  </data>
+  <data name="Stage_video.redo.item" xml:space="preserve">
+    <value>Redoing videos after FFmpeg install</value>
   </data>
   <data name="Stage_thumbnails.regenerate" xml:space="preserve">
     <value>Regenerating thumbnails</value>
@@ -3703,6 +3727,9 @@
   </data>
   <data name="LibrarySection_RefreshIndexHint" xml:space="preserve">
     <value>Rebuilds the keyword and vector indexes from the stored data.</value>
+  </data>
+  <data name="LibrarySection_RedoVideosHint" xml:space="preserve">
+    <value>For videos imported while FFmpeg was missing: makes their thumbnails, reads their details and queues their analysis.</value>
   </data>
   <data name="LibrarySection_RegenerateThumbnailsHint" xml:space="preserve">
     <value>Makes the thumbnails again, either only the missing ones or all.</value>
@@ -5428,5 +5455,661 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="SearchPopup_Row_Value" xml:space="preserve">
     <value>{0}, {1} items</value>
+  </data>
+  <data name="AppData_Heading" xml:space="preserve">
+    <value>App data</value>
+  </data>
+  <data name="AppData_Description" xml:space="preserve">
+    <value>Settings, logs, caches and downloaded models are stored in {0} ({1}).</value>
+    <comment>{0} is the app data folder, {1} its size, e.g. 1.2 GB.</comment>
+  </data>
+  <data name="AppData_SizeUnknown" xml:space="preserve">
+    <value>…</value>
+    <comment>Shown for the folder's size while it's being measured.</comment>
+  </data>
+  <data name="AppData_LibrariesNote" xml:space="preserve">
+    <value>Libraries are stored where you created them and are never removed.</value>
+  </data>
+  <data name="AppData_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="AppData_FfmpegNote" xml:space="preserve">
+    <value>An ffmpeg folder you put here ({0}) is kept, so FFmpeg survives updates and removal.</value>
+    <comment>{0} is the full path of the ffmpeg folder in the app data folder.</comment>
+  </data>
+  <data name="AppData_Remove" xml:space="preserve">
+    <value>Remove app data…</value>
+  </data>
+  <data name="AppData_ConfirmTitle" xml:space="preserve">
+    <value>Remove app data?</value>
+  </data>
+  <data name="AppData_ConfirmMessage" xml:space="preserve">
+    <value>This deletes your settings, logs, caches and downloaded models ({0}), then closes Media File Classifier. Your libraries, your media files and other files in the folder are not touched. You can open them again later with Open library. This can't be undone.</value>
+    <comment>{0} is the size of the app data folder, e.g. 1.2 GB.</comment>
+  </data>
+  <data name="AppData_ConfirmRemove" xml:space="preserve">
+    <value>Remove and close</value>
+  </data>
+  <data name="AppData_ConfirmCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AppData_LibraryInside" xml:space="preserve">
+    <value>App data can't be removed because the library {0} is inside this folder. Move the library to another folder first.</value>
+    <comment>{0} is the library's folder.</comment>
+  </data>
+  <data name="AppData_UnsafeFolder" xml:space="preserve">
+    <value>App data can't be removed here because this isn't the app's own data folder.</value>
+  </data>
+  <data name="Crash_Title" xml:space="preserve">
+    <value>The app didn't close properly last time</value>
+  </data>
+  <data name="Crash_Body" xml:space="preserve">
+    <value>A report was prepared. It has the end of the log, the app version, your Windows version and a summary of your hardware. Names of files, folders and libraries and file paths have been removed. Nothing is sent anywhere unless you send it.</value>
+  </data>
+  <data name="Crash_LastRun" xml:space="preserve">
+    <value>Last run: {0} · version {1}</value>
+  </data>
+  <data name="Crash_View" xml:space="preserve">
+    <value>View report</value>
+  </data>
+  <data name="Crash_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Crash_CopyName" xml:space="preserve">
+    <value>Copy report</value>
+  </data>
+  <data name="Crash_CopiedName" xml:space="preserve">
+    <value>Report copied</value>
+  </data>
+  <data name="Crash_Save" xml:space="preserve">
+    <value>Save…</value>
+  </data>
+  <data name="Crash_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Crash_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Crash_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Crash_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Crash_CopiedNote" xml:space="preserve">
+    <value>Report copied. Paste it into your bug report.</value>
+  </data>
+  <data name="Crash_Saved" xml:space="preserve">
+    <value>Saved to {0}.</value>
+  </data>
+  <data name="Crash_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the file. {0}</value>
+  </data>
+  <data name="Crash_CopyFailed" xml:space="preserve">
+    <value>Couldn't copy the report: another app may be using the clipboard. Try again, or save it.</value>
+  </data>
+  <data name="Crash_LinkFailed" xml:space="preserve">
+    <value>Couldn't open a browser. The address is {0}</value>
+  </data>
+  <data name="Crash_SaveTitle" xml:space="preserve">
+    <value>Save crash report</value>
+  </data>
+  <data name="Crash_SaveFileType" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="Crash_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Crash_ReportOnGitHub" xml:space="preserve">
+    <value>Report on GitHub</value>
+  </data>
+  <data name="Crash_ViewerTitle" xml:space="preserve">
+    <value>Crash report</value>
+  </data>
+  <data name="Crash_ViewerNote" xml:space="preserve">
+    <value>Names and paths have been removed. Please check it before you share it.</value>
+  </data>
+  <data name="Crash_ViewerName" xml:space="preserve">
+    <value>Crash report text, read only</value>
+  </data>
+  <data name="Crash_NoLog" xml:space="preserve">
+    <value>No log was found for the last run.</value>
+  </data>
+  <data name="Report_Header_LastRun" xml:space="preserve">
+    <value>Last run started {0}, ended without a clean exit</value>
+  </data>
+  <data name="Report_Header_Collected" xml:space="preserve">
+    <value>Diagnostics collected {0}</value>
+  </data>
+  <data name="Report_LogHeader" xml:space="preserve">
+    <value>── log (last {0} lines) ──</value>
+  </data>
+  <data name="Report_Legend" xml:space="preserve">
+    <value>File paths and the names of files, folders and libraries are replaced by numbered placeholders such as &lt;file 1&gt;.</value>
+  </data>
+  <data name="Command_CopyDiagnostics" xml:space="preserve">
+    <value>Copy diagnostics</value>
+  </data>
+  <data name="Diagnostics_Copied" xml:space="preserve">
+    <value>Diagnostics copied. Names and paths have been removed.</value>
+  </data>
+  <data name="Diagnostics_Failed" xml:space="preserve">
+    <value>Couldn't collect diagnostics. The log files are in Help › Open log folder.</value>
+  </data>
+  <data name="Setting_OfferCrashReport" xml:space="preserve">
+    <value>Offer a crash report after a crash</value>
+  </data>
+  <data name="Setting_OfferCrashReport_Help" xml:space="preserve">
+    <value>If the app didn't close properly, offers a report you can copy or save. Nothing is sent anywhere.</value>
+  </data>
+  <data name="Command_UpdateAvailable" xml:space="preserve">
+    <value>Update {0} available…</value>
+  </data>
+  <data name="Command_UpdateRestart" xml:space="preserve">
+    <value>Restart to update…</value>
+  </data>
+  <data name="Command_UpdateDownloading" xml:space="preserve">
+    <value>Downloading update {0} %…</value>
+  </data>
+  <data name="Command_CheckForUpdates" xml:space="preserve">
+    <value>Check for _updates…</value>
+  </data>
+  <data name="Command_ViewUpdate" xml:space="preserve">
+    <value>View update</value>
+  </data>
+  <data name="Update_Toast_Available" xml:space="preserve">
+    <value>Update {0} is available</value>
+  </data>
+  <data name="Update_Toast_View" xml:space="preserve">
+    <value>View update</value>
+  </data>
+  <data name="Update_Segment_Available" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="Update_Segment_Downloading" xml:space="preserve">
+    <value>Downloading update {0} %</value>
+  </data>
+  <data name="Update_Segment_Restart" xml:space="preserve">
+    <value>Restart to update</value>
+  </data>
+  <data name="Update_Segment_WaitingJobs" xml:space="preserve">
+    <value>Waiting for jobs…</value>
+  </data>
+  <data name="Update_Segment_Name" xml:space="preserve">
+    <value>{0}, {1}. Opens the update window.</value>
+  </data>
+  <data name="Update_Title_Available" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="Update_Title_Downloading" xml:space="preserve">
+    <value>Downloading update</value>
+  </data>
+  <data name="Update_Title_Ready" xml:space="preserve">
+    <value>Ready to restart</value>
+  </data>
+  <data name="Update_Title_Check" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Update_Title_WhatsNew" xml:space="preserve">
+    <value>What's new in {0}</value>
+  </data>
+  <data name="Update_Meta" xml:space="preserve">
+    <value>Version {0} · released {1} · {2}</value>
+  </data>
+  <data name="Update_MetaNoDate" xml:space="preserve">
+    <value>Version {0} · {1}</value>
+  </data>
+  <data name="Update_Current" xml:space="preserve">
+    <value>You have {0} · {1} channel</value>
+  </data>
+  <data name="Update_Beta_Line" xml:space="preserve">
+    <value>This is a Beta release.</value>
+  </data>
+  <data name="Update_NotesHeader" xml:space="preserve">
+    <value>What's new</value>
+  </data>
+  <data name="Update_NotesName" xml:space="preserve">
+    <value>Release notes</value>
+  </data>
+  <data name="Update_NotesMissing" xml:space="preserve">
+    <value>Release notes are not available.</value>
+  </data>
+  <data name="Update_OpenReleasePage" xml:space="preserve">
+    <value>Open release page</value>
+  </data>
+  <data name="Update_LibraryNote" xml:space="preserve">
+    <value>Your library stays as it is until you restart. A backup is made before it is updated for the new version.</value>
+  </data>
+  <data name="Update_Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Update_Skip" xml:space="preserve">
+    <value>Skip this version</value>
+  </data>
+  <data name="Update_Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="Update_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Update_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Update_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Update_StopSkipping" xml:space="preserve">
+    <value>Stop skipping this version</value>
+  </data>
+  <data name="Update_Skipped" xml:space="preserve">
+    <value>You skipped this version.</value>
+  </data>
+  <data name="Update_DownloadingTitle" xml:space="preserve">
+    <value>Downloading update {0}</value>
+  </data>
+  <data name="Update_DownloadingHint" xml:space="preserve">
+    <value>You can close this window; the download continues.</value>
+  </data>
+  <data name="Update_Progress" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Update_ProgressName" xml:space="preserve">
+    <value>Downloading update, {0} percent</value>
+  </data>
+  <data name="Update_ReadyBody" xml:space="preserve">
+    <value>Update {0} is downloaded and checked. Restart to finish updating. Without a restart it is applied the next time you close and open the app.</value>
+  </data>
+  <data name="Update_RestartNow" xml:space="preserve">
+    <value>Restart now</value>
+  </data>
+  <data name="Update_WhatsNew" xml:space="preserve">
+    <value>What's new</value>
+  </data>
+  <data name="Update_Jobs_Title" xml:space="preserve">
+    <value>Jobs are still running</value>
+  </data>
+  <data name="Update_Jobs_Body" xml:space="preserve">
+    <value>{0} jobs are running. Choose how to update:</value>
+  </data>
+  <data name="Update_Jobs_BodyOne" xml:space="preserve">
+    <value>1 job is running. Choose how to update:</value>
+  </data>
+  <data name="Update_Jobs_Wait" xml:space="preserve">
+    <value>Restart when jobs finish</value>
+  </data>
+  <data name="Update_Jobs_PauseNow" xml:space="preserve">
+    <value>Pause jobs and restart now</value>
+  </data>
+  <data name="Update_Jobs_Note" xml:space="preserve">
+    <value>Paused jobs continue where they stopped after the restart.</value>
+  </data>
+  <data name="Update_Countdown" xml:space="preserve">
+    <value>Restarting to update in {0} s</value>
+  </data>
+  <data name="Update_UpToDate" xml:space="preserve">
+    <value>You're up to date.</value>
+  </data>
+  <data name="Update_Version_Checked" xml:space="preserve">
+    <value>Media File Classifier {0} ({1}) · checked {2}</value>
+  </data>
+  <data name="Update_CheckedJustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="Update_Checking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="Update_Error_Check" xml:space="preserve">
+    <value>Couldn't check for updates. Check your internet connection and try again.</value>
+  </data>
+  <data name="Update_Error_Download" xml:space="preserve">
+    <value>The download didn't finish.</value>
+  </data>
+  <data name="Update_Error_Network" xml:space="preserve">
+    <value>There is no connection, or the server didn't answer.</value>
+  </data>
+  <data name="Update_Error_DiskFull" xml:space="preserve">
+    <value>The disk is full.</value>
+  </data>
+  <data name="Update_Error_Verify" xml:space="preserve">
+    <value>The downloaded update didn't pass the safety check, so it wasn't used. It was deleted.</value>
+  </data>
+  <data name="Update_DownloadAgain" xml:space="preserve">
+    <value>Download again</value>
+  </data>
+  <data name="Update_Error_Apply" xml:space="preserve">
+    <value>The update couldn't be applied. You are still on {0}.</value>
+  </data>
+  <data name="Update_Done_Toast" xml:space="preserve">
+    <value>Updated to {0}</value>
+  </data>
+  <data name="Update_Channel_Stable" xml:space="preserve">
+    <value>Stable</value>
+  </data>
+  <data name="Update_Channel_Beta" xml:space="preserve">
+    <value>Beta</value>
+  </data>
+  <data name="SettingsCategory_Updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Setting_UpdateCheck" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
+  <data name="Setting_UpdateCheck_Help" xml:space="preserve">
+    <value>Checks when the app starts and once a day. Updates are never installed without your say-so.</value>
+  </data>
+  <data name="Setting_UpdateCheck_Off" xml:space="preserve">
+    <value>Automatic checks are off.</value>
+  </data>
+  <data name="Setting_UpdateChannel" xml:space="preserve">
+    <value>Channel</value>
+  </data>
+  <data name="Setting_UpdateChannel_Stable" xml:space="preserve">
+    <value>Stable</value>
+  </data>
+  <data name="Setting_UpdateChannel_Beta" xml:space="preserve">
+    <value>Beta</value>
+  </data>
+  <data name="Setting_UpdateChannel_Help" xml:space="preserve">
+    <value>Stable: tested releases. Beta: early releases with new features, may have bugs.</value>
+  </data>
+  <data name="Setting_UpdateChannel_BetaWarning" xml:space="preserve">
+    <value>Beta releases can change how your library is stored. Going back to Stable later does not downgrade the app; it waits until Stable catches up.</value>
+  </data>
+  <data name="Setting_UpdateChannel_Ahead" xml:space="preserve">
+    <value>You stay on {0} until Stable passes it.</value>
+  </data>
+  <data name="Setting_UpdateCheckNow" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="Setting_UpdateLastChecked" xml:space="preserve">
+    <value>Last checked: {0}</value>
+  </data>
+  <data name="Setting_UpdateNeverChecked" xml:space="preserve">
+    <value>Not checked yet</value>
+  </data>
+  <data name="Updates_VersionHeading" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Updates_StatusHeading" xml:space="preserve">
+    <value>Update status</value>
+  </data>
+  <data name="Updates_NotInstalled" xml:space="preserve">
+    <value>Updates work only in the installed app.</value>
+  </data>
+  <data name="Update_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Wizard_StepOf" xml:space="preserve">
+    <value>Step {0} of {1}, {2}</value>
+  </data>
+  <data name="Wizard_Steps" xml:space="preserve">
+    <value>Setup steps</value>
+  </data>
+  <data name="Wizard_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Wizard_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Wizard_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Wizard_SkipSetup" xml:space="preserve">
+    <value>Skip setup</value>
+  </data>
+  <data name="Wizard_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Wizard_Skipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="Wizard_Resume_Banner" xml:space="preserve">
+    <value>Finish setting up Media File Classifier</value>
+  </data>
+  <data name="Wizard_Resume_Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Wizard_Resume_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Wizard_Step_Welcome" xml:space="preserve">
+    <value>Welcome</value>
+  </data>
+  <data name="Wizard_Step_Hardware" xml:space="preserve">
+    <value>Hardware</value>
+  </data>
+  <data name="Wizard_Step_Models" xml:space="preserve">
+    <value>Models</value>
+  </data>
+  <data name="Wizard_Step_Server" xml:space="preserve">
+    <value>Local server</value>
+  </data>
+  <data name="Wizard_Step_Library" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="Wizard_Step_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Wizard_Welcome_Title" xml:space="preserve">
+    <value>Welcome to Media File Classifier</value>
+  </data>
+  <data name="Wizard_Welcome_Intro" xml:space="preserve">
+    <value>Find your photos and videos by describing them. Setting up takes a couple of minutes.</value>
+  </data>
+  <data name="Wizard_Privacy_Local" xml:space="preserve">
+    <value>Your photos and videos are analysed on this computer.</value>
+  </data>
+  <data name="Wizard_Privacy_NoTelemetry" xml:space="preserve">
+    <value>Nothing is uploaded, and there is no telemetry.</value>
+  </data>
+  <data name="Wizard_Privacy_Network" xml:space="preserve">
+    <value>The internet is used only to download AI models you approve, and to check for updates.</value>
+  </data>
+  <data name="Wizard_Hardware_Title" xml:space="preserve">
+    <value>Your computer</value>
+  </data>
+  <data name="Wizard_Hardware_Intro" xml:space="preserve">
+    <value>We look at your computer to pick the AI models that suit it.</value>
+  </data>
+  <data name="Wizard_Hardware_Detecting" xml:space="preserve">
+    <value>Looking at your computer…</value>
+  </data>
+  <data name="Wizard_Hardware_Found" xml:space="preserve">
+    <value>We found: {0}</value>
+  </data>
+  <data name="Wizard_Hardware_Gpu" xml:space="preserve">
+    <value>{0} · {1} graphics memory · {2} memory</value>
+  </data>
+  <data name="Wizard_Hardware_NoGpu" xml:space="preserve">
+    <value>No graphics card found. We'll use the processor ({0} cores) · {1} memory.</value>
+  </data>
+  <data name="Wizard_Hardware_Failed" xml:space="preserve">
+    <value>We couldn't read your hardware. We'll use the processor, which works everywhere.</value>
+  </data>
+  <data name="Wizard_Hardware_Later" xml:space="preserve">
+    <value>You can change this later in Settings › AI &amp; Models.</value>
+  </data>
+  <data name="Wizard_Models_Title" xml:space="preserve">
+    <value>AI models</value>
+  </data>
+  <data name="Wizard_Models_Intro" xml:space="preserve">
+    <value>These models make search work. They are downloaded once and run on this computer.</value>
+  </data>
+  <data name="Wizard_Server_Intro" xml:space="preserve">
+    <value>Use it to describe your pictures in more detail. It runs on your computer; nothing is sent over the internet.</value>
+  </data>
+  <data name="Wizard_Library_Title" xml:space="preserve">
+    <value>Create your library</value>
+  </data>
+  <data name="Wizard_Library_Intro" xml:space="preserve">
+    <value>A library is where the app keeps what it learned about your media. Your files are not moved or changed.</value>
+  </data>
+  <data name="Wizard_Done_Title" xml:space="preserve">
+    <value>You're all set</value>
+  </data>
+  <data name="Wizard_Done_StepDone" xml:space="preserve">
+    <value>{0}: set up</value>
+  </data>
+  <data name="Wizard_Done_StepSkipped" xml:space="preserve">
+    <value>{0}: skipped</value>
+  </data>
+  <data name="Wizard_Done_Go" xml:space="preserve">
+    <value>Go to my library</value>
+  </data>
+  <data name="Wizard_Done_NoLibrary" xml:space="preserve">
+    <value>Create or open a library</value>
+  </data>
+  <data name="Wizard_Tier_Recommended" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="Wizard_Tier_Compact_Gpu" xml:space="preserve">
+    <value>Fastest on your graphics card. {0} download.</value>
+  </data>
+  <data name="Wizard_Tier_Standard_Cpu" xml:space="preserve">
+    <value>Works on any computer and uses the processor. {0} download.</value>
+  </data>
+  <data name="Wizard_Tier_NeedsGpu" xml:space="preserve">
+    <value>Needs a graphics card</value>
+  </data>
+  <data name="Wizard_Tier_Name" xml:space="preserve">
+    <value>{0} tier, {1}</value>
+  </data>
+  <data name="Wizard_Tier_NameRecommended" xml:space="preserve">
+    <value>{0} tier, recommended, {1}</value>
+  </data>
+  <data name="Wizard_Models_Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="Wizard_Models_Source" xml:space="preserve">
+    <value>Source: {0}. Files are checked after downloading.</value>
+  </data>
+  <data name="Wizard_Models_Download" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="Wizard_Models_Import" xml:space="preserve">
+    <value>I already have the files…</value>
+  </data>
+  <data name="Wizard_Models_Installed" xml:space="preserve">
+    <value>Models are installed</value>
+  </data>
+  <data name="Wizard_Models_Strip" xml:space="preserve">
+    <value>Downloading models {0} %</value>
+  </data>
+  <data name="Wizard_Models_StripName" xml:space="preserve">
+    <value>Downloading models, {0} percent</value>
+  </data>
+  <data name="Wizard_Models_Ready" xml:space="preserve">
+    <value>Models ready</value>
+  </data>
+  <data name="Wizard_Models_Failed" xml:space="preserve">
+    <value>Couldn't download the models.</value>
+  </data>
+  <data name="Wizard_Models_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Wizard_Models_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Wizard_Model_Embedding" xml:space="preserve">
+    <value>Search model ({0})</value>
+  </data>
+  <data name="Wizard_Model_Ocr" xml:space="preserve">
+    <value>Text in pictures ({0})</value>
+  </data>
+  <data name="Wizard_Model_Describer" xml:space="preserve">
+    <value>Descriptions ({0})</value>
+  </data>
+  <data name="Wizard_Model_DescriberHint" xml:space="preserve">
+    <value>Not needed if you use a local AI server.</value>
+  </data>
+  <data name="Wizard_Model_Required" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="Wizard_Model_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Wizard_Model_Percent" xml:space="preserve">
+    <value>{0} %</value>
+  </data>
+  <data name="Wizard_Model_Failed" xml:space="preserve">
+    <value>Not downloaded</value>
+  </data>
+  <data name="Wizard_Server_Title" xml:space="preserve">
+    <value>{0} found on this computer</value>
+  </data>
+  <data name="Wizard_Server_Connected" xml:space="preserve">
+    <value>{0} · {1} · connected</value>
+  </data>
+  <data name="Wizard_Server_Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Wizard_Server_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Wizard_Server_Use" xml:space="preserve">
+    <value>Use it to describe my media</value>
+  </data>
+  <data name="Wizard_Server_None" xml:space="preserve">
+    <value>No local AI server found. You can add one later in Settings.</value>
+  </data>
+  <data name="Wizard_Library_Folders" xml:space="preserve">
+    <value>Folders to add</value>
+  </data>
+  <data name="Wizard_Library_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="Wizard_Library_RemoveFolder" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Wizard_Library_Create" xml:space="preserve">
+    <value>Create library</value>
+  </data>
+  <data name="Wizard_Library_CreateStart" xml:space="preserve">
+    <value>Create library and start</value>
+  </data>
+  <data name="Wizard_Done_Hardware" xml:space="preserve">
+    <value>Hardware: {0} tier</value>
+  </data>
+  <data name="Wizard_Done_Models" xml:space="preserve">
+    <value>Models: downloading in the background ({0} %). Analysis starts when they are ready.</value>
+  </data>
+  <data name="Wizard_Done_ModelsReady" xml:space="preserve">
+    <value>Models: ready</value>
+  </data>
+  <data name="Wizard_Done_ModelsSkipped" xml:space="preserve">
+    <value>Models: skipped. You can download them from the banner or Settings.</value>
+  </data>
+  <data name="Wizard_Done_ModelsFailed" xml:space="preserve">
+    <value>Models: couldn't download. The banner offers to try again.</value>
+  </data>
+  <data name="Wizard_Done_Server" xml:space="preserve">
+    <value>Local server: {0} will describe your pictures</value>
+  </data>
+  <data name="Wizard_Done_FfmpegTitle" xml:space="preserve">
+    <value>Videos need FFmpeg for previews and analysis</value>
+  </data>
+  <data name="Wizard_Done_FfmpegHowTo" xml:space="preserve">
+    <value>Install it with: winget install --id Gyan.FFmpeg.Essentials. Or unpack FFmpeg into the folder below, which updates don't touch. Then restart the app.</value>
+  </data>
+  <data name="Wizard_Done_FfmpegFolder" xml:space="preserve">
+    <value>Open FFmpeg folder</value>
+  </data>
+  <data name="Wizard_Done_Library" xml:space="preserve">
+    <value>Library "{0}": importing your folders…</value>
+  </data>
+  <data name="Wizard_Done_LibraryEmpty" xml:space="preserve">
+    <value>Library "{0}" created. Add folders to it to start.</value>
+  </data>
+  <data name="Command_SetupWizard" xml:space="preserve">
+    <value>_Setup wizard…</value>
+  </data>
+  <data name="Setting_RunSetupAgain" xml:space="preserve">
+    <value>Run setup again</value>
+  </data>
+  <data name="Setting_RunSetupAgain_Hint" xml:space="preserve">
+    <value>Go through the setup wizard again: hardware, AI models and local AI server.</value>
+  </data>
+  <data name="Setting_SetupWizard_Heading" xml:space="preserve">
+    <value>Setup wizard</value>
   </data>
 </root>

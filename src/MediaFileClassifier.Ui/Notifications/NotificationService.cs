@@ -34,7 +34,7 @@ public sealed class NotificationService(ISettingsStore settings, Action<Action>?
     {
         ArgumentNullException.ThrowIfNull(notification);
 
-        if (notification.IsInformational && !settings.Get(KnownSettings.InformationalNotifications))
+        if (notification.IsInformational && !notification.AlwaysShow && !settings.Get(KnownSettings.InformationalNotifications))
         {
             return;
         }

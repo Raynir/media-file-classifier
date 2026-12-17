@@ -38,7 +38,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:WizardStepViewModel">
                 <DockPanel>
-                  <Panel DockPanel.Dock="Left" Width="20" Margin="0,0,8,0" VerticalAlignment="Top">
+                  <Panel DockPanel.Dock="Left" Width="20" Margin="{DynamicResource Padding.Compact}" VerticalAlignment="Top">
                     <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsDone}" />
                     <TextBlock Text="–" HorizontalAlignment="Center" IsVisible="{Binding IsSkipped}" />
                     <Ellipse Width="10" Height="10" Fill="{DynamicResource Brush.Text.Primary}" IsVisible="{Binding IsCurrent}" />

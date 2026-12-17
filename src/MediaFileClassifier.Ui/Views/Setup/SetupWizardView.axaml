@@ -68,7 +68,6 @@
                      Text="{Binding Current.Intro, FallbackValue=''}"
                      TextWrapping="Wrap"
                      IsVisible="{Binding Current.Intro, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-          <!-- TODO MFC-898: each step's own controls; the welcome step's "Check for updates automatically" binds S05's setting (D850). -->
           <ItemsControl ItemsSource="{Binding Current.Lines, FallbackValue={x:Null}}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
@@ -81,6 +80,23 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <!-- The steps' own controls (E19-S07-T02 adds the others). -->
+          <ContentControl Content="{Binding Current}">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="vm:WelcomeStepViewModel" x:DataType="vm:WelcomeStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.XS}">
+                  <CheckBox x:Name="CheckForUpdates"
+                            Content="{Binding UpdateLabel}"
+                            IsChecked="{Binding CheckForUpdates}"
+                            IsEnabled="{Binding CanUpdate}" />
+                  <TextBlock Classes="Tertiary Caption"
+                             Text="{Binding NotInstalledText}"
+                             TextWrapping="Wrap"
+                             IsVisible="{Binding IsNotInstalled}" />
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
         </StackPanel>
 
         <!-- Footer, in tab order: Skip setup, Back, Skip, Next (or the Done page's one button). -->

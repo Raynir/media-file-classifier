@@ -4,6 +4,7 @@ using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Setup;
+using MediaFileClassifier.UseCases.Updates;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -22,6 +23,7 @@ public sealed class SetupWizardHost
     private readonly Localizer localizer;
     private readonly ILibrarySession? session;
     private readonly ILogger<HardwareStepViewModel>? logger;
+    private readonly UpdateService? updates;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SetupWizardHost"/> class.
@@ -32,8 +34,10 @@ public sealed class SetupWizardHost
     /// <param name="localizer">UI strings.</param>
     /// <param name="session">Holds the open library, or <see langword="null"/> for none.</param>
     /// <param name="logger">Logger for the steps.</param>
-    public SetupWizardHost(ShellRegions regions, ISettingsStore store, ISender sender, Localizer localizer, ILibrarySession? session = null, ILogger<HardwareStepViewModel>? logger = null)
+    /// <param name="updates">The update service, which tells whether this build can update itself (D874).</param>
+    public SetupWizardHost(ShellRegions regions, ISettingsStore store, ISender sender, Localizer localizer, ILibrarySession? session = null, ILogger<HardwareStepViewModel>? logger = null, UpdateService? updates = null)
     {
+        this.updates = updates;
         this.regions = regions;
         this.store = store;
         this.sender = sender;
@@ -106,7 +110,7 @@ public sealed class SetupWizardHost
 
     private IEnumerable<WizardStepViewModel> CreateSteps() =>
     [
-        new WizardStepShellViewModel(WizardStepId.Welcome, localizer, "Wizard_Welcome_Title", "Wizard_Welcome_Intro", "Wizard_Privacy_Local", "Wizard_Privacy_NoTelemetry", "Wizard_Privacy_Network"),
+        new WelcomeStepViewModel(localizer, store, updates?.CanUpdate ?? false),
         new HardwareStepViewModel(localizer, sender, logger),
         new WizardStepShellViewModel(WizardStepId.Models, localizer, "Wizard_Models_Title", "Wizard_Models_Intro"),
 

@@ -351,7 +351,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Diagnostics.DiagnosticsCommands>());
 
         // Auto-update (E19-S05): the card, Help items, status segment, toasts and Settings › Updates.
-        services.AddSingleton<Updates.UpdateRestart>();
+        services.AddSingleton(provider => ActivatorUtilities.CreateInstance<Updates.UpdateRestart>(provider, (Func<IAppExit>)(() => provider.GetRequiredService<IAppExit>())));
         services.AddSingleton<Updates.UpdateViewModel>();
         services.AddSingleton<Updates.UpdatePresenter>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Updates.UpdateCommands>());

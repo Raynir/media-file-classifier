@@ -459,6 +459,13 @@ public sealed partial class UpdateService : IDisposable
             DownloadFailure = UpdateDownloadFailure.Network;
             next = UpdateState.Available;
         }
+        catch (Exception ex)
+        {
+            // Any other failure (a corrupt package) must end the download, not leave it "Downloading".
+            LogDownloadFailed(log, update.Version, UpdateDownloadFailure.Network, ex);
+            DownloadFailure = UpdateDownloadFailure.Network;
+            next = UpdateState.Available;
+        }
 
         lock (gate)
         {
@@ -486,6 +493,18 @@ public sealed partial class UpdateService : IDisposable
         // A new channel takes effect at once (D840); turning checks back on checks if one is due.
         if (e.Setting == UpdateSettings.Channel)
         {
+            lock (gate)
+            {
+                // A release found on the old channel isn't offered on the new one, also while checks are off.
+                if (State == UpdateState.Available)
+                {
+                    Update = null;
+                    State = UpdateState.None;
+                    DownloadFailure = null;
+                }
+            }
+
+            RaiseChanged();
             _ = CheckInBackgroundAsync(force: true);
         }
         else if (e.Setting == UpdateSettings.CheckAutomatically)

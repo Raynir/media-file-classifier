@@ -191,6 +191,7 @@ internal sealed partial class VelopackAppUpdater : IAppUpdater
 
     private static bool IsFeedFailure(Exception ex)
         => ex is HttpRequestException or IOException or TimeoutException or JsonException or InvalidOperationException or FormatException
+                or ArgumentException or UnauthorizedAccessException
             || (ex is OperationCanceledException && ex.InnerException is TimeoutException);
 
     private static AvailableUpdate ToUpdate(VelopackAsset asset, DateTimeOffset? releasedAt)

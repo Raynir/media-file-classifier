@@ -32,8 +32,8 @@ public sealed partial class UpdateRestart : IDisposable
     private const string CountdownKey = "update.countdown";
 
     private readonly UpdateService service;
-    private readonly IJobSystem jobs;
-    private readonly IAppExit exit;
+    private readonly IJobSystem? jobs;
+    private readonly Func<IAppExit> exit;
     private readonly INotificationService notifications;
     private readonly Localizer localizer;
     private readonly TimeProvider clock;
@@ -51,23 +51,23 @@ public sealed partial class UpdateRestart : IDisposable
     /// Initializes a new instance of the <see cref="UpdateRestart"/> class.
     /// </summary>
     /// <param name="service">The update service.</param>
-    /// <param name="jobs">The job system.</param>
-    /// <param name="exit">Quits the app.</param>
+    /// <param name="exit">Gives the object that quits the app, resolved when needed: it depends on the job system and the main window.</param>
     /// <param name="notifications">Shows the countdown toast.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="clock">The clock, for the waits.</param>
     /// <param name="post">Runs an action on the UI thread; tests run it at once.</param>
+    /// <param name="jobs">The job system; without one (a head or test container that has none) no job is pending.</param>
     /// <param name="downloads">Counts the model downloads.</param>
     /// <param name="maintenance">Library maintenance.</param>
     /// <param name="logger">The log.</param>
     public UpdateRestart(
         UpdateService service,
-        IJobSystem jobs,
-        IAppExit exit,
+        Func<IAppExit> exit,
         INotificationService notifications,
         Localizer localizer,
         TimeProvider clock,
         Action<Action>? post = null,
+        IJobSystem? jobs = null,
         ModelDownloadActivity? downloads = null,
         MaintenanceRunner? maintenance = null,
         ILogger<UpdateRestart>? logger = null)
@@ -95,7 +95,7 @@ public sealed partial class UpdateRestart : IDisposable
     /// <returns>How many jobs are running.</returns>
     public async Task<int> CountRunningAsync()
     {
-        var pending = await jobs.CountPendingAsync().ConfigureAwait(true);
+        var pending = jobs is null ? 0 : await jobs.CountPendingAsync().ConfigureAwait(true);
         return pending + (downloads?.Running ?? 0) + (maintenance?.Current is null ? 0 : 1);
     }
 
@@ -131,7 +131,7 @@ public sealed partial class UpdateRestart : IDisposable
         bool quitting;
         try
         {
-            quitting = await exit.ExitAsync().ConfigureAwait(true);
+            quitting = await exit().ExitAsync().ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException)
         {
@@ -250,7 +250,31 @@ public sealed partial class UpdateRestart : IDisposable
 
         tick?.Dispose();
         tick = null;
-        _ = RestartAsync();
+        _ = FinishCountdownAsync();
+    }
+
+    private async Task FinishCountdownAsync()
+    {
+        // Work that started during the countdown isn't interrupted unasked: wait for it too (D839).
+        int running;
+        try
+        {
+            running = await CountRunningAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or ObjectDisposedException)
+        {
+            LogCountFailed(log, ex);
+            running = 0;
+        }
+
+        if (running > 0)
+        {
+            StopWaiting();
+            WaitForJobs();
+            return;
+        }
+
+        await RestartAsync().ConfigureAwait(true);
     }
 
     private string CountdownMessage(TimeSpan left) => localizer.Format("Update_Countdown", (int)Math.Ceiling(left.TotalSeconds));

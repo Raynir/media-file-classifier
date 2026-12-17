@@ -276,7 +276,7 @@ public sealed partial class UpdateViewModel : ViewModelBase, IDisposable
         {
             // Cancelled: the card closed already.
         }
-        catch (UpdateCheckException ex)
+        catch (Exception ex) when (ex is UpdateCheckException or IOException or UnauthorizedAccessException)
         {
             ErrorDetail = ex.Message;
             Page = UpdatePage.CheckFailed;

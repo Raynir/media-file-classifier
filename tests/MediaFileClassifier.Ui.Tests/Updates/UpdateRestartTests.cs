@@ -25,7 +25,7 @@ public sealed class UpdateRestartTests : IDisposable
 
         // The update is downloaded already: Start() finds it Ready and checks nothing.
         service.Start();
-        restart = new UpdateRestart(service, jobs, exit, notifications, TestLocalizer.EnUs(), clock, action => action(), downloads);
+        restart = new UpdateRestart(service, () => exit, notifications, TestLocalizer.EnUs(), clock, action => action(), jobs, downloads);
     }
 
     public void Dispose()
@@ -111,7 +111,7 @@ public sealed class UpdateRestartTests : IDisposable
     {
         updater.Downloaded = null;
         using var other = new UpdateService(new FakeAppUpdater(), new InMemorySettingsStore(), clock);
-        using var idle = new UpdateRestart(other, jobs, exit, notifications, TestLocalizer.EnUs(), clock, action => action());
+        using var idle = new UpdateRestart(other, () => exit, notifications, TestLocalizer.EnUs(), clock, action => action(), jobs);
 
         await idle.RestartAsync();
 
@@ -157,6 +157,26 @@ public sealed class UpdateRestartTests : IDisposable
 
         Assert.Equal(1, exit.Exits);
         Assert.True(service.IsRestartRequested);
+    }
+
+    [Fact]
+    public void WaitForJobs_WhenJobsStartDuringTheCountdown_WaitsForThemInsteadOfRestarting()
+    {
+        restart.WaitForJobs();
+        clock.Advance(0);
+        Assert.True(restart.IsCountingDown);
+
+        jobs.Pending = 2;
+        clock.Advance(UpdateRestart.Countdown);
+
+        Assert.Equal(0, exit.Exits);
+        Assert.False(restart.IsCountingDown);
+        Assert.True(service.IsWaitingForJobs);
+
+        jobs.Pending = 0;
+        clock.Advance(UpdateRestart.JobPoll);
+
+        Assert.True(restart.IsCountingDown);
     }
 
     [Fact]

@@ -294,6 +294,32 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StartDownload_WithAnUnexpectedError_DoesNotStayDownloading()
+    {
+        await service.CheckNowAsync(TestContext.Current.CancellationToken);
+        updater.DownloadFailure = new InvalidDataException("corrupt package");
+
+        service.StartDownload();
+        await WaitForStateAsync(UpdateState.Available);
+
+        Assert.Equal(UpdateDownloadFailure.Network, service.DownloadFailure);
+    }
+
+    [Fact]
+    public async Task Channel_Changed_DropsAReleaseFoundOnTheOldChannelEvenWithChecksOff()
+    {
+        await service.CheckNowAsync(TestContext.Current.CancellationToken);
+        service.Start();
+        settings.SetValue(UpdateSettings.CheckAutomatically, false);
+        updater.Next = null;
+
+        settings.SetValue(UpdateSettings.Channel, UpdateChannel.Beta);
+
+        Assert.Equal(UpdateState.None, service.State);
+        Assert.Null(service.Update);
+    }
+
+    [Fact]
     public async Task StartDownload_WithAnIoError_ReportsNetworkFailure()
     {
         await service.CheckNowAsync(TestContext.Current.CancellationToken);

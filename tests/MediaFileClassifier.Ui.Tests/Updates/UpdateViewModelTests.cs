@@ -21,7 +21,7 @@ public sealed class UpdateViewModelTests : IDisposable
     public UpdateViewModelTests()
     {
         service = new UpdateService(updater, settings, clock);
-        restart = new UpdateRestart(service, jobs, exit, new RecordingNotifications(), TestLocalizer.EnUs(), clock, action => action());
+        restart = new UpdateRestart(service, () => exit, new RecordingNotifications(), TestLocalizer.EnUs(), clock, action => action(), jobs);
         card = new UpdateViewModel(service, restart, settings, TestLocalizer.EnUs(), post: action => action());
     }
 
@@ -71,6 +71,16 @@ public sealed class UpdateViewModelTests : IDisposable
 
         Assert.Equal(UpdatePage.Available, card.Page);
         Assert.Equal(2, updater.Checks.Count);
+    }
+
+    [Fact]
+    public async Task Check_WhenTheSettingsFileCannotBeWritten_ShowsTheFailureInsteadOfCrashing()
+    {
+        settings.WriteFailure = new IOException("locked");
+
+        await card.CheckAsync();
+
+        Assert.Equal(UpdatePage.CheckFailed, card.Page);
     }
 
     [Fact]

@@ -26,7 +26,7 @@ public sealed class UpdateSegmentsAndSectionsTests : IDisposable
     {
         var localizer = TestLocalizer.EnUs();
         service = new UpdateService(updater, settings, clock);
-        restart = new UpdateRestart(service, new CountingJobs(), new RecordingExit(), new RecordingNotifications(), localizer, clock, action => action());
+        restart = new UpdateRestart(service, () => new RecordingExit(), new RecordingNotifications(), localizer, clock, action => action(), new CountingJobs());
         card = new UpdateViewModel(service, restart, settings, localizer, post: action => action());
         var statusBar = new StatusBarViewModel([new UpdateStatusSegment(service, card, localizer, action => action())]);
         segment = Assert.Single(statusBar.Right, s => s.Id == UpdateStatusSegment.SegmentId);

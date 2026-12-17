@@ -80,13 +80,13 @@
         <!-- The notes: the update's (3.1, What's new in 3.3) or the running version's (5). -->
         <StackPanel x:Name="UpdateNotesPanel" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding ShowsNotes}">
           <TextBlock Classes="Tertiary Caption" Text="{l:Loc Update_NotesHeader}" />
-          <Border Background="{DynamicResource Brush.Surface.Input}" CornerRadius="4" Padding="{DynamicResource Padding.Compact}">
+          <Border Background="{DynamicResource Brush.Surface.Input}" CornerRadius="{DynamicResource Radius.Control}" Padding="{DynamicResource Padding.Compact}">
             <ScrollViewer x:Name="UpdateNotesBox"
                           MaxHeight="280"
                           Focusable="True"
                           IsVisible="{Binding HasNotes}"
                           AutomationProperties.Name="{l:Loc Update_NotesName}">
-              <c:MarkdownView x:Name="UpdateNotes" Markdown="{Binding Notes}" Margin="0,0,12,0" />
+              <c:MarkdownView x:Name="UpdateNotes" Markdown="{Binding Notes}" Margin="{DynamicResource Margin.NotesScrollbar}" />
             </ScrollViewer>
           </Border>
           <StackPanel x:Name="UpdateNotesMissing" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !HasNotes}">

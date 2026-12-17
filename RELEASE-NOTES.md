@@ -4,6 +4,29 @@ What's new in each version of Media File Classifier, in plain words. These are t
 
 ## Unreleased
 
+## 1.6.0 — 2026-12-17
+
+### New
+
+- **Installer.** Download the Setup.exe to install the app for your Windows account, without administrator rights. It adds a Start menu shortcut and starts the app; if the Visual C++ runtime is missing, Setup installs it first. To pick the install folder yourself, download the Setup-ChooseFolder zip instead. If you used the 1.5.0 zip, install this version once with Setup: your settings and libraries carry over.
+- **Automatic updates.** The installed app checks for a new version when it starts and once a day, tells you when one is ready, and restarts into it when you choose, without cutting off imports or analysis. Settings › Updates turns the checks off or switches to Beta releases.
+- **Setup wizard.** The first start walks you through your hardware, the AI models to download, a local AI server if one is running, and your first library, so you can search without visiting Settings. Help › Setup wizard… runs it again.
+- **Crash reports.** After the app didn't close properly, the next start offers a report you can view, copy, save or post on GitHub. It holds only the version, system details and recent log lines, with your folder and file names removed, and nothing is sent anywhere. Help › Copy diagnostics copies the same report at any time.
+- **Remove app data.** Settings › General › App data shows where settings, logs, caches and models are stored, and removes them on request. Your libraries and your own files are kept.
+
+### Improved
+
+- The AI model tier now follows your computer: the first download picks the one that suits your graphics card and memory.
+- The app starts faster, and the window stays responsive while analysis runs.
+- Model downloads resume after an interruption or restart, and the list of models can be updated without a new app version.
+- Creating or opening a library shows progress.
+- FFmpeg, which video previews and analysis need, can live in the `ffmpeg` folder of the app's data folder, where updates leave it alone. The setup wizard tells you when it's missing and opens that folder. Videos imported before FFmpeg was found are processed again once it is.
+
+### Fixed
+
+- Duplicate groups no longer fall behind while analysis runs.
+- Importing new files no longer fills the log with needless warnings.
+
 ## 1.5.0 — 2026-12-11
 
 ### New

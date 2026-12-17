@@ -63,23 +63,32 @@
                     Spacing="{DynamicResource Space.M}"
                     AutomationProperties.Name="{Binding StepOf}">
           <TextBlock x:Name="StepOf" Classes="Secondary Caption" Text="{Binding StepOf}" IsVisible="False" />
-          <TextBlock Classes="Title" Text="{Binding Current.Title, FallbackValue=''}" TextWrapping="Wrap" />
-          <TextBlock Classes="Secondary"
-                     Text="{Binding Current.Intro, FallbackValue=''}"
-                     TextWrapping="Wrap"
-                     IsVisible="{Binding Current.Intro, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
-          <ItemsControl ItemsSource="{Binding Current.Lines, FallbackValue={x:Null}}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="{DynamicResource Space.S}" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+          <!-- A ContentControl rather than Current.Title bindings: Current is null until the wizard starts. -->
+          <ContentControl Content="{Binding Current}">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="vm:WizardStepViewModel" x:DataType="vm:WizardStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <TextBlock Classes="Title" Text="{Binding Title}" TextWrapping="Wrap" />
+                  <TextBlock Classes="Secondary"
+                             Text="{Binding Intro}"
+                             TextWrapping="Wrap"
+                             IsVisible="{Binding Intro, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="{DynamicResource Space.S}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+            </ContentControl.DataTemplates>
+          </ContentControl>
           <!-- The steps' own controls (E19-S07-T02 adds the others). -->
           <ContentControl Content="{Binding Current}">
             <ContentControl.DataTemplates>
@@ -94,6 +103,11 @@
                              TextWrapping="Wrap"
                              IsVisible="{Binding IsNotInstalled}" />
                 </StackPanel>
+              </DataTemplate>
+
+              <!-- The other steps have no controls yet: without this the view locator reports a missing view. -->
+              <DataTemplate DataType="vm:WizardStepViewModel" x:DataType="vm:WizardStepViewModel">
+                <Panel />
               </DataTemplate>
             </ContentControl.DataTemplates>
           </ContentControl>

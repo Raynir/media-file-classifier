@@ -281,7 +281,8 @@ if ($prerelease) { $ghArguments += '--prerelease' }
 if ($trial -and -not $fromTag) { $ghArguments += @('--target', $commit) } else { $ghArguments += '--verify-tag' }
 $publishArguments = @('release', 'edit', $tag, '--draft=false')
 if (-not $prerelease) {
-    # A hotfix of an older line (1.5.1 after 1.6.0) must not become "Latest", which the stable update feed follows.
+    # A hotfix of an older line (1.5.1 after 1.6.0) must not become "Latest" (the front page and the download link point at
+    # it). The updater doesn't depend on it: it reads the feeds of the newest releases and takes the highest version.
     $newer = @(gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName | ConvertFrom-Json | Where-Object {
             $_.tagName -match '^v\d+\.\d+\.\d+$' -and [System.Management.Automation.SemanticVersion] $_.tagName.Substring(1) -gt [System.Management.Automation.SemanticVersion] $Version
         })

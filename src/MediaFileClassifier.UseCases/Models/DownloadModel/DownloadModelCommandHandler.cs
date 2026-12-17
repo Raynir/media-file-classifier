@@ -8,15 +8,19 @@ namespace MediaFileClassifier.UseCases.Models.DownloadModel;
 /// </summary>
 /// <param name="catalog">The model catalogue.</param>
 /// <param name="downloader">The model downloader.</param>
-public sealed class DownloadModelCommandHandler(IModelCatalog catalog, IModelDownloader downloader) : IRequestHandler<DownloadModelCommand, InstalledModel>
+/// <param name="activity">Counts the downloads under way, for the update restart (E19-S05-T02).</param>
+public sealed class DownloadModelCommandHandler(IModelCatalog catalog, IModelDownloader downloader, ModelDownloadActivity? activity = null) : IRequestHandler<DownloadModelCommand, InstalledModel>
 {
     /// <inheritdoc />
-    public Task<InstalledModel> Handle(DownloadModelCommand request, CancellationToken cancellationToken)
+    public async Task<InstalledModel> Handle(DownloadModelCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var entry = catalog.GetDefault(request.Purpose)
             ?? throw new InvalidOperationException($"The model catalogue has no {request.Purpose} model.");
         var tier = request.TierId is null ? entry.Default : entry.GetTier(request.TierId);
-        return downloader.DownloadAsync(entry, tier.TierId, request.Progress, cancellationToken);
+        using (activity?.Begin())
+        {
+            return await downloader.DownloadAsync(entry, tier.TierId, request.Progress, cancellationToken).ConfigureAwait(false);
+        }
     }
 }

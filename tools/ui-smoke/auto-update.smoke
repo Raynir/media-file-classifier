@@ -1,0 +1,37 @@
+# Auto-update (E19-S05). Run with a simulated release, from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --simulate-update --smoke tools/ui-smoke/auto-update.smoke --out artifacts/ui-smoke/update
+# The startup check finds the simulated release 99.0.0: the toast, the status segment and the Help item show.
+
+window 1400x900
+command view.theme-dark
+wait 4s
+wait 500ms
+shot 01-announced
+
+# The card with the notes (3.1).
+command help.update
+wait-for visible UpdateDownloadButton
+shot 02-available
+
+# Download (3.2), then Ready (3.3).
+focus UpdateDownloadButton
+key Enter
+wait-for visible UpdateDownloadProgress
+shot 03-downloading
+wait-for visible UpdateRestartNowButton 15s
+shot 04-ready
+focus UpdateWhatsNewButton
+key Enter
+wait 300ms
+shot 05-ready-notes
+key Escape
+wait 500ms
+
+# What's new after an update (5.1), light theme.
+command view.theme-light
+command update.whats-new
+wait-for visible UpdateWhatsNewCloseButton
+shot 06-whats-new
+key Escape
+wait 500ms
+shot 07-closed

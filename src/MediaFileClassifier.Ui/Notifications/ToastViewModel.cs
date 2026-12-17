@@ -20,8 +20,11 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     private readonly Action<ToastViewModel> dismiss;
     private readonly Func<ToastViewModel, Task> runAction;
     private readonly ITimer? timer;
+    private readonly Action<Action> post;
     private bool pointerOver;
     private bool focused;
+    private bool actionRan;
+    private bool closed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ToastViewModel"/> class and starts its timer.
@@ -41,6 +44,12 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
         Notification = notification;
         this.dismiss = dismiss;
         this.runAction = runAction;
+        this.post = post;
+        if (notification.LiveMessage is { } live)
+        {
+            live.Changed += OnLiveMessageChanged;
+        }
+
         if (!IsSticky)
         {
             timer = clock.CreateTimer(_ => post(Dismiss), null, AutoDismissAfter, Timeout.InfiniteTimeSpan);
@@ -55,7 +64,7 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Gets the text.
     /// </summary>
-    public string Message => Notification.Message;
+    public string Message => Notification.LiveMessage?.Value ?? Notification.Message;
 
     /// <summary>
     /// Gets the severity.
@@ -66,7 +75,7 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     /// Gets the icon geometry from <c>Theming/Icons.axaml</c>, or <see langword="null"/> where there's no application.
     /// </summary>
     public Geometry? Icon =>
-        Application.Current?.TryGetResource(IsSticky ? "Icon.Status.Error" : "Icon.Info", null, out var resource) == true
+        Application.Current?.TryGetResource(Notification.IsInformational ? "Icon.Info" : "Icon.Status.Error", null, out var resource) == true
             ? resource as Geometry
             : null;
 
@@ -83,7 +92,7 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Gets a value indicating whether the toast stays until it's dismissed.
     /// </summary>
-    public bool IsSticky => !Notification.IsInformational;
+    public bool IsSticky => !Notification.IsInformational || Notification.Sticky;
 
     /// <summary>
     /// Gets a value indicating whether the toast is a warning.
@@ -119,7 +128,17 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     /// Removes the toast.
     /// </summary>
     [RelayCommand]
-    public void Dismiss() => dismiss(this);
+    public void Dismiss()
+    {
+        // Closed by the user (× or Esc), not by its action or its timer: tell the sender once.
+        if (!actionRan && !closed && IsSticky)
+        {
+            closed = true;
+            Notification.Closed?.Invoke();
+        }
+
+        dismiss(this);
+    }
 
     /// <summary>
     /// Runs the action, then removes the toast.
@@ -128,6 +147,7 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task RunActionAsync()
     {
+        actionRan = true;
         try
         {
             await runAction(this);
@@ -139,7 +159,16 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => timer?.Dispose();
+    public void Dispose()
+    {
+        timer?.Dispose();
+        if (Notification.LiveMessage is { } live)
+        {
+            live.Changed -= OnLiveMessageChanged;
+        }
+    }
+
+    private void OnLiveMessageChanged(object? sender, EventArgs e) => post(() => OnPropertyChanged(nameof(Message)));
 
     // Paused while either holds it; the full time starts again once both let go.
     private void UpdateTimer() => timer?.Change(pointerOver || focused ? Timeout.InfiniteTimeSpan : AutoDismissAfter, Timeout.InfiniteTimeSpan);

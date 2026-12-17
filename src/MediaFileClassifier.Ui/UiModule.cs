@@ -92,6 +92,9 @@ public static class UiModule
             .Register<QuitConfirmationViewModel, QuitConfirmationView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
+            .Register<Updates.UpdateViewModel, UpdateView>()
+            .Register<Updates.UpdatesVersionSectionViewModel, Views.Settings.UpdatesVersionSectionView>()
+            .Register<Updates.UpdatesStatusSectionViewModel, Views.Settings.UpdatesStatusSectionView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<SavedSearchNameViewModel, SavedSearchNameView>()
@@ -346,6 +349,19 @@ public static class UiModule
         services.AddSingleton<Diagnostics.CrashReportViewModel>();
         services.AddSingleton<Diagnostics.CrashReportPresenter>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Diagnostics.DiagnosticsCommands>());
+
+        // Auto-update (E19-S05): the card, Help items, status segment, toasts and Settings › Updates.
+        services.AddSingleton(provider => ActivatorUtilities.CreateInstance<Updates.UpdateRestart>(provider, (Func<IAppExit>)(() => provider.GetRequiredService<IAppExit>())));
+        services.AddSingleton<Updates.UpdateViewModel>();
+        services.AddSingleton<Updates.UpdatePresenter>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Updates.UpdateCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Updates.UpdateStatusSegment>());
+        services.AddSingleton<Updates.UpdatesVersionSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Updates, "Updates_VersionHeading", provider.GetRequiredService<Updates.UpdatesVersionSectionViewModel>) { Order = 50 });
+        services.AddSingleton<Updates.UpdatesStatusSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Updates, "Updates_StatusHeading", provider.GetRequiredService<Updates.UpdatesStatusSectionViewModel>) { Order = 300 });
 
         // Status bar (E13-S04). Features add segments through IStatusBarContributor.
         services.AddSingleton<StatusBarViewModel>();

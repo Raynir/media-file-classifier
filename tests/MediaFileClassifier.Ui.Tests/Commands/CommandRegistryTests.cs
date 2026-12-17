@@ -73,6 +73,34 @@ public sealed class CommandRegistryTests
     }
 
     [Fact]
+    public void ShownWhen_HidesTheCommandUntilTheRuleHoldsAndItIsRefreshed()
+    {
+        var registry = CreateRegistry();
+        var shown = false;
+        var command = registry.Add(new AppCommand("help.test", CommandGroups.Help, 1, "App_Title", () => { }) { ShownWhen = () => shown });
+
+        Assert.False(command.IsVisible);
+
+        shown = true;
+        Assert.True(command.IsVisible);
+
+        // Hidden by the rule, not by the platform: menus still list it and show or hide it by IsVisible.
+        Assert.True(command.IsOnThisPlatform);
+        Assert.Contains(command, registry.InGroup(CommandGroups.Help));
+    }
+
+    [Fact]
+    public void IsVisibleFalse_RemovesTheCommandFromItsGroupForThisPlatform()
+    {
+        var registry = CreateRegistry();
+        var command = registry.Add(new AppCommand("help.test", CommandGroups.Help, 1, "App_Title", () => { }) { IsVisible = false, ShownWhen = () => true });
+
+        Assert.False(command.IsVisible);
+        Assert.False(command.IsOnThisPlatform);
+        Assert.DoesNotContain(command, registry.InGroup(CommandGroups.Help));
+    }
+
+    [Fact]
     public void WhyDisabled_FollowsTheContextOnRefresh()
     {
         var registry = CreateRegistry();

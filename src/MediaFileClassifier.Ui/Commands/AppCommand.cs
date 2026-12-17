@@ -164,7 +164,23 @@ public sealed class AppCommand : ObservableObject, ICommand, IMenuEntry
     /// Gets a value indicating whether the command is shown. Use it for commands a platform head doesn't
     /// support at all; use <see cref="RequiredCapability"/> for ones that can become available.
     /// </summary>
-    public bool IsVisible { get; init; } = true;
+    public bool IsVisible
+    {
+        get => IsOnThisPlatform && (ShownWhen?.Invoke() ?? true);
+        init => IsOnThisPlatform = value;
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the platform head offers the command at all (what <see cref="IsVisible"/> was
+    /// set to). Menus list such a command and show or hide it by <see cref="IsVisible"/>.
+    /// </summary>
+    public bool IsOnThisPlatform { get; private init; } = true;
+
+    /// <summary>
+    /// Gets a rule that tells whether the command shows right now, such as "Update 1.6.1 available…" only while an
+    /// update is pending (E19-S05), or <see langword="null"/> to always show it. Menus ask again on <see cref="Refresh"/>.
+    /// </summary>
+    public Func<bool>? ShownWhen { get; init; }
 
     /// <summary>
     /// Gets the label, with an underscore before the access key.

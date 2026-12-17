@@ -237,11 +237,21 @@ public static class MarkdownDocument
             return null;
         }
 
-        var end = text.IndexOf(')', close + 2);
-        if (end < 0)
+        // The address may hold balanced parentheses, e.g. a wiki link or javascript:alert(1).
+        var depth = 1;
+        var end = close + 2;
+        while (end < text.Length && depth > 0)
+        {
+            depth += text[end] == '(' ? 1 : text[end] == ')' ? -1 : 0;
+            end++;
+        }
+
+        if (depth > 0)
         {
             return null;
         }
+
+        end--;
 
         var address = text[(close + 2)..end].Trim();
         Uri? uri = Uri.TryCreate(address, UriKind.Absolute, out var parsed) && (parsed.Scheme == Uri.UriSchemeHttps || parsed.Scheme == Uri.UriSchemeHttp)

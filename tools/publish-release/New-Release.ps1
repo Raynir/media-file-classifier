@@ -11,7 +11,9 @@
          forgotten bump can't ship. A suffix (1.6.0-beta.1) makes a GitHub prerelease in the Velopack channel "beta";
          otherwise the channel is "win". A test tag v0.<x>.<y>[-<text>] (major version 0, e.g. v0.0.1-ci-test.1) always stays a draft and takes
          the Unreleased notes. Velopack refuses versions below 0.0.1;
-      2. takes the release notes from the "## <version> — <date>" section of CHANGELOG.md, and fails without one;
+      2. takes the release notes from the "## <version> — <date>" section of RELEASE-NOTES.md (the short, user-facing
+         notes; CHANGELOG.md is the developer log and is not used), and fails without one. A test version with an empty
+         Unreleased section gets the line "Test build.";
       3. publishes the desktop app with the win-x64 publish profile (src/MediaFileClassifier.Desktop/Properties/PublishProfiles,
          self-contained), adds LICENSE, THIRD_PARTY_NOTICES.md and licenses/ (the LGPL-2.1 text for LibVLC and the
          DirectML licence, from tools/publish-release/licenses), and packs it with Velopack (New-Installer.ps1, MFC-863,
@@ -35,7 +37,7 @@
     Overrides the version. Only with -Draft or -DryRun, and not with -Tag.
 
 .PARAMETER Section
-    The CHANGELOG section to take the notes from. Defaults to the version ("Unreleased" for a 0.x test version).
+    The RELEASE-NOTES.md section to take the notes from. Defaults to the version ("Unreleased" for a 0.x test version).
 
 .PARAMETER Draft
     Leaves the release a draft (visible only to people with write access), which can be published or deleted on GitHub.
@@ -156,18 +158,21 @@ if (-not $DryRun) {
     }
 }
 
-# 2. Notes from the CHANGELOG.
+# 2. Notes from RELEASE-NOTES.md (user-facing; MFC-1165). They go to the GitHub Release and the Velopack package.
 if (-not $Section) {
     # A prerelease (1.6.0-beta.1) takes its own section if there is one, else Unreleased: its entries move to the
     # version only on the release branch.
-    $Section = if ($testRelease) { 'Unreleased' } elseif ($prerelease -and -not (Select-String -Path CHANGELOG.md -SimpleMatch "## $Version" -Quiet)) { 'Unreleased' } else { $Version }
+    $Section = if ($testRelease) { 'Unreleased' } elseif ($prerelease -and -not (Select-String -Path RELEASE-NOTES.md -SimpleMatch "## $Version" -Quiet)) { 'Unreleased' } else { $Version }
 }
-$changelog = Get-Content CHANGELOG.md -Raw
+$releaseNotes = Get-Content RELEASE-NOTES.md -Raw
 $escaped = [regex]::Escape($Section)
-$match = [regex]::Match($changelog, "(?ms)^## $escaped(?: — [^\r\n]*)?\r?\n(?<body>.*?)(?=^## |\z)")
-if (-not $match.Success) { throw "CHANGELOG.md has no '## $Section' section." }
-$notes = $match.Groups['body'].Value.Trim()
-if (-not $notes) { throw "The '## $Section' section of CHANGELOG.md is empty." }
+$match = [regex]::Match($releaseNotes, "(?ms)^## $escaped(?: — [^\r\n]*)?\r?\n(?<body>.*?)(?=^## |\z)")
+$notes = if ($match.Success) { $match.Groups['body'].Value.Trim() } else { '' }
+if (-not $notes -and $testRelease -and $Section -eq 'Unreleased') {
+    $notes = 'Test build.'   # Unreleased stays empty in development, so a test tag has nothing to show.
+}
+if (-not $match.Success -and -not $notes) { throw "RELEASE-NOTES.md has no '## $Section' section. Write it on the release branch (docs/development-workflow.md)." }
+if (-not $notes) { throw "The '## $Section' section of RELEASE-NOTES.md is empty. Write the release notes on the release branch (docs/development-workflow.md)." }
 
 $output = Join-Path 'artifacts' 'release' $Version
 $publishDir = Join-Path $output 'publish'

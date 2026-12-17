@@ -1,0 +1,100 @@
+# Release notes
+
+What's new in each version of Media File Classifier, in plain words. These are the notes shown on the Releases page and in the app's update prompt. `CHANGELOG.md` holds the developer details.
+
+## Unreleased
+
+## 1.5.0 — 2026-12-11
+
+### New
+
+- **Search operators.** Type `"exact phrase"`, `-word`, `tag:`, `type:`, `format:`, `folder:`, `collection:`, `favorite:`, `after:`, `before:`, `ocr:`, `filename:` or `text:` in the search box. Operators also show up in the filter panel and the filter chips, and the two stay in step.
+- **Recent searches, suggestions and saved searches.** The search box now lists your recent searches, suggests tags and collections as you type, and lets you save a search under a name with the star.
+- **Find similar to several items.** Select several items and choose Find similar to list the ones that look like all of them.
+
+### Fixed
+
+- Empty tooltips in the navigation panel no longer open a blank bubble, and long tooltips wrap instead of running off the screen.
+- Choosing a date preset such as "Last 7 days" while the search text had an `after:` or `before:` operator no longer drops the preset.
+
+## 1.4.1 — 2026-12-09
+
+Internal improvements only. There are no changes you will notice in the app.
+
+## 1.4.0 — 2026-12-08
+
+### New
+
+- **Collections.** Group items in collections from the new Collections section of the navigation panel: create, rename and delete them, drag items onto them, and open one to see its items, reorder them and choose a cover.
+- **Nested collections.** A collection can hold other collections, shown as a tree. A parent can include its sub-collections' items, and deleting a parent asks what should happen to the ones inside it.
+
+### Fixed
+
+- The navigation panel scrolls when you drag items near its top or bottom edge, so collections below the fold can be reached.
+- Dragging items over a collection in the collapsed navigation panel shows where they will go.
+
+## 1.3.0 — 2026-12-05
+
+### New
+
+- **Review queue.** A Pending review entry in the navigation panel counts the analyzed items waiting for your check. Review them one at a time with a large preview, or on a grid page of tiles.
+- **Review actions.** Accept what the AI found, edit it, reject it, re-analyze the item, or undo your last review step.
+- **Confidence.** The queue can show the items the AI was least sure about first.
+- **Compare AI runs.** Details › Overview can compare an item's previous and new AI result side by side, field by field.
+
+## 1.2.0 — 2026-12-01
+
+### New
+
+- **Duplicates.** The app finds exact copies of a file and visually similar pictures (re-saved, resized or converted) and lists them under Duplicates in the navigation panel.
+- **Resolve duplicates.** Pick the copy to keep, choose a value for each conflicting field, and the others go to the Recycle Bin. Their tags and other details are merged into the one you keep.
+- **Library information** now shows how many duplicate groups are open and how much space the extra copies take.
+
+## 1.1.0 — 2026-11-27
+
+### New
+
+- **Folders stay up to date.** The app watches your folders and picks up new, changed, renamed, moved and deleted files while it runs, and catches up on anything that changed while it was closed.
+- **Network and cloud folders.** Each folder has a monitoring mode (Auto, Watch, Poll or Manual) in the folders dialog. Network folders are checked on a schedule instead of watched.
+- **Drives that move.** Unplugging a drive no longer blocks ejecting it. A folder whose drive came back under another letter is found again, and Use this drive lets a folder take over a cloned or restored disk.
+- **Activity log.** View › Activity log lists what the app did to your library, grouped by day, with filters.
+- **Pause and resume.** Pause background work as a whole, by kind (disk, processor, AI analysis) or per job, from the processing queue or the button in the status bar.
+- Settings › Library has a switch to turn folder monitoring off and a setting for notifications.
+
+### Fixed
+
+- Many fixes to folder watching, rescans and drive handling: renamed folders and files that moved between drives keep their details, your favorites and review marks are no longer lost during a rescan, and folders are no longer listed twice when a drive reconnects.
+- The activity log stays fast on long lists, and its "Today" heading becomes "Yesterday" after midnight.
+- Looking for a moved drive no longer shows Windows' "No disk in drive" message for an empty card reader.
+
+## 1.0.1 — 2026-11-22
+
+### Fixed
+
+- The app could close with a Windows error while reading text on the GPU when several items were analyzed at once. It no longer does.
+- The processing queue names each job's stage in words, such as "Analyzing", instead of an internal code.
+
+## 1.0.0 — 2026-11-22
+
+The first release. Media File Classifier is a Windows app that finds any photo or video on your computer when you describe it. It reads your files with AI models that run on your own computer, so nothing leaves it.
+
+### Find things
+
+- **Search by meaning and by words at once.** Type "dog on a beach at sunset" in English or Russian. Results update as you type, and a Russian word is found in any of its forms. Searching stays fast in a library of 100,000 items.
+- **Search by picture.** Pick, drop or paste an image to find similar ones, or choose Find similar on any item.
+- **Filter and sort.** Quick chips for images and videos, and a Filters flyout with date, resolution, file format and more. Sort by relevance, name, date taken, size or date imported.
+- **Browse your folders.** A folder tree with live counts, a thumbnail grid that stays smooth at 100,000 items, a list view, and Recently imported.
+
+### Understand your media
+
+- **AI descriptions, tags and text.** Each picture gets a title, a description and tags in English and Russian, and the text in it is read (Latin and Cyrillic). Videos and animated GIF or WebP files are analyzed from several key frames, so a clip is searchable too.
+- **Run on your hardware.** Models run locally on the processor, or on a DirectX 12 graphics card when there is one. Download the models once from Settings › AI & Models, or import them from a folder on a computer without internet. A local model server such as LM Studio or Ollama can write the descriptions instead.
+- **Background analysis.** New files are analyzed automatically. A processing queue shows progress, time left and failures, and you can search while it works.
+
+### Make it yours
+
+- **Edit and organize.** Edit titles, descriptions and tags for one item or many at once. Every value shows whether it came from the AI or from you, and new AI suggestions are marked. Mark favorites with a heart or Ctrl+D.
+- **Play your media.** Videos and animated images play in the details panel, with a strip of key frames to jump to. Open an item in its default app or reveal it in File Explorer.
+- **Add files your way.** Add whole folders, pick files, or drop them onto the window. JPEG, PNG, GIF, WebP and MP4 are supported.
+- **Your files stay where they are.** A library is a separate folder with the index and thumbnails. Items on an unplugged drive show as offline instead of disappearing.
+- **Everyday comfort.** Light and dark themes, full keyboard shortcuts that work on English and Russian layouts, a command palette, and a layout that adapts to the window width.

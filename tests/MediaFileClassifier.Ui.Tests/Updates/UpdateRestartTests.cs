@@ -1,12 +1,8 @@
-using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
-using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Updates;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.Updates;
-using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Updates;
-using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Models.DownloadModel;
 using MediaFileClassifier.UseCases.Updates;
 
@@ -217,45 +213,5 @@ public sealed class UpdateRestartTests : IDisposable
 
         Assert.False(service.IsWaitingForJobs);
         Assert.Empty(notifications.Sent);
-    }
-
-    private sealed class CountingJobs : IJobSystem
-    {
-        public int Pending { get; set; }
-
-        public Exception? Failure { get; set; }
-
-        public IJobScheduler? Current => null;
-
-        public Task<IJobScheduler> StartAsync(IOpenLibrary library, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task StopAsync() => Task.CompletedTask;
-
-        public Task<int> CountPendingAsync(CancellationToken cancellationToken = default)
-            => Failure is { } failure ? Task.FromException<int>(failure) : Task.FromResult(Pending);
-    }
-
-    private sealed class RecordingExit : IAppExit
-    {
-        public int Exits { get; private set; }
-
-        public bool Quits { get; set; } = true;
-
-        public Exception? Failure { get; set; }
-
-        public Task<bool> ConfirmLeaveAsync() => Task.FromResult(true);
-
-        public Task<bool> ExitAsync()
-        {
-            Exits++;
-            return Failure is { } failure ? Task.FromException<bool>(failure) : Task.FromResult(Quits);
-        }
-    }
-
-    private sealed class RecordingNotifications : INotificationService
-    {
-        public List<Notification> Sent { get; } = [];
-
-        public void Notify(Notification notification) => Sent.Add(notification);
     }
 }

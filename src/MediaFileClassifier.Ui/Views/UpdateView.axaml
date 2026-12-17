@@ -1,0 +1,174 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:u="using:MediaFileClassifier.Ui.Updates"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.UpdateView"
+             x:Name="Root"
+             x:DataType="u:UpdateViewModel">
+  <!--
+    The update card (E19-S05, design 3 and 5) on the shared overlay card: available (notes, Download, Skip this
+    version, Later), checking, up to date, check failed, downloading, download failed, ready to restart, the jobs choice
+    and What's new after an update. Esc, × and a click on the dimmed area close it; a download goes on (D838).
+  -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.Caption.Beta">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Missing.Foreground}" />
+    </Style>
+    <Style Selector="TextBlock.Error">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
+  </UserControl.Styles>
+  <c:OverlayCardHost x:Name="Host"
+                     IsVisible="{Binding #Root.IsVisible}"
+                     CloseCommand="{Binding CloseCommand}"
+                     Title="{Binding Title}">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Header}">
+        <Button x:Name="UpdateCloseButton"
+                DockPanel.Dock="Right"
+                Classes="Icon"
+                Command="{Binding CloseCommand}"
+                ToolTip.Tip="{l:Loc Update_Close}"
+                AutomationProperties.Name="{l:Loc Update_Close}">
+          <PathIcon Data="{StaticResource Icon.Close}" />
+        </Button>
+        <PathIcon DockPanel.Dock="Left"
+                  Data="{StaticResource Icon.Download}"
+                  Margin="{DynamicResource Margin.CardIcon}"
+                  VerticalAlignment="Center"
+                  AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="UpdateTitleText" Classes="Title" Text="{Binding Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </DockPanel>
+
+      <StackPanel Spacing="{DynamicResource Space.M}" Margin="{DynamicResource Padding.Panel}">
+        <!-- 3.6: checking. -->
+        <StackPanel x:Name="UpdateCheckingPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsChecking}">
+          <TextBlock Text="{l:Loc Update_Checking}" AutomationProperties.LiveSetting="Polite" />
+          <ProgressBar IsIndeterminate="True" AutomationProperties.Name="{l:Loc Update_Checking}" />
+          <Button x:Name="UpdateCheckCancelButton" HorizontalAlignment="Right" Content="{l:Loc Update_Cancel}" Command="{Binding CloseCommand}" />
+        </StackPanel>
+
+        <!-- 3.6: up to date. -->
+        <StackPanel x:Name="UpdateUpToDatePanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsUpToDate}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+            <PathIcon Data="{StaticResource Icon.Check}" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock x:Name="UpdateUpToDateText" Text="{l:Loc Update_UpToDate}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <TextBlock Classes="Secondary" Text="{Binding StatusText}" TextWrapping="Wrap" />
+          <Button x:Name="UpdateUpToDateCloseButton" HorizontalAlignment="Right" Classes="accent" IsDefault="True"
+                  Content="{l:Loc Update_Close}" Command="{Binding CloseCommand}" />
+        </StackPanel>
+
+        <!-- 3.7: the manual check failed. -->
+        <StackPanel x:Name="UpdateCheckFailedPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsCheckFailed}">
+          <TextBlock x:Name="UpdateCheckFailedText" Classes="Error" Text="{l:Loc Update_Error_Check}" TextWrapping="Wrap"
+                     ToolTip.Tip="{Binding ErrorDetail}" AutomationProperties.LiveSetting="Polite" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+            <Button x:Name="UpdateCheckRetryButton" Classes="accent" IsDefault="True" Content="{l:Loc Update_Retry}" Command="{Binding RetryCommand}" />
+            <Button Content="{l:Loc Update_Close}" Command="{Binding CloseCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- 3.1: version, date, size, channel and the Beta line. -->
+        <StackPanel x:Name="UpdateDetailsPanel" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding ShowsDetails}">
+          <TextBlock x:Name="UpdateMetaText" Text="{Binding MetaText}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary" Text="{Binding CurrentText}" TextWrapping="Wrap" />
+          <TextBlock x:Name="UpdateBetaLine" Classes="Caption Beta" Text="{l:Loc Update_Beta_Line}" IsVisible="{Binding IsBeta}" />
+        </StackPanel>
+
+        <!-- The notes: the update's (3.1, What's new in 3.3) or the running version's (5). -->
+        <StackPanel x:Name="UpdateNotesPanel" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding ShowsNotes}">
+          <TextBlock Classes="Tertiary Caption" Text="{l:Loc Update_NotesHeader}" />
+          <Border Background="{DynamicResource Brush.Surface.Input}" CornerRadius="{DynamicResource Radius.Control}" Padding="{DynamicResource Padding.Compact}">
+            <ScrollViewer x:Name="UpdateNotesBox"
+                          MaxHeight="280"
+                          Focusable="True"
+                          IsVisible="{Binding HasNotes}"
+                          AutomationProperties.Name="{l:Loc Update_NotesName}">
+              <c:MarkdownView x:Name="UpdateNotes" Markdown="{Binding Notes}" Margin="{DynamicResource Margin.NotesScrollbar}" />
+            </ScrollViewer>
+          </Border>
+          <StackPanel x:Name="UpdateNotesMissing" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !HasNotes}">
+            <TextBlock Classes="Secondary" Text="{l:Loc Update_NotesMissing}" VerticalAlignment="Center" />
+            <HyperlinkButton Content="{l:Loc Update_OpenReleasePage}" Command="{Binding OpenReleasePageCommand}" IsVisible="{Binding !IsWhatsNew}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- 3.1: the buttons. -->
+        <StackPanel x:Name="UpdateAvailablePanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsAvailable}">
+          <TextBlock Classes="Secondary" Text="{l:Loc Update_LibraryNote}" TextWrapping="Wrap" />
+          <DockPanel>
+            <Button x:Name="UpdateLaterButton" DockPanel.Dock="Right" Content="{l:Loc Update_Later}" Command="{Binding CloseCommand}" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+              <Button x:Name="UpdateDownloadButton" Classes="accent" IsDefault="True" Content="{l:Loc Update_Download}" Command="{Binding DownloadCommand}" />
+              <Button x:Name="UpdateSkipButton" Content="{l:Loc Update_Skip}" Command="{Binding SkipCommand}" IsVisible="{Binding !IsSkipped}" />
+            </StackPanel>
+          </DockPanel>
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsSkipped}">
+            <TextBlock Classes="Tertiary Caption" Text="{l:Loc Update_Skipped}" VerticalAlignment="Center" />
+            <HyperlinkButton x:Name="UpdateStopSkippingLink" Content="{l:Loc Update_StopSkipping}" Command="{Binding StopSkippingCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- 3.2: downloading. -->
+        <StackPanel x:Name="UpdateDownloadingPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsDownloading}">
+          <TextBlock Text="{Binding DownloadingTitle}" TextWrapping="Wrap" />
+          <ProgressBar x:Name="UpdateDownloadProgress" Minimum="0" Maximum="100" Value="{Binding Percent}"
+                       AutomationProperties.Name="{Binding ProgressName}" />
+          <TextBlock Classes="Secondary" Text="{Binding ProgressText}" />
+          <TextBlock Classes="Secondary" Text="{l:Loc Update_DownloadingHint}" TextWrapping="Wrap" />
+          <Button x:Name="UpdateDownloadCancelButton" HorizontalAlignment="Right" Content="{l:Loc Update_Cancel}" Command="{Binding CancelCommand}" />
+        </StackPanel>
+
+        <!-- 3.7: the download failed or didn't pass the check. -->
+        <StackPanel x:Name="UpdateDownloadFailedPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsDownloadFailed}">
+          <TextBlock x:Name="UpdateDownloadErrorText" Classes="Error" Text="{Binding DownloadErrorText}" TextWrapping="Wrap"
+                     AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="Secondary" Text="{Binding DownloadErrorReason}" TextWrapping="Wrap"
+                     IsVisible="{Binding DownloadErrorReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+            <Button x:Name="UpdateDownloadRetryButton" Classes="accent" IsDefault="True" Command="{Binding RetryCommand}">
+              <Panel>
+                <TextBlock Text="{l:Loc Update_Retry}" IsVisible="{Binding !IsVerifyFailure}" />
+                <TextBlock Text="{l:Loc Update_DownloadAgain}" IsVisible="{Binding IsVerifyFailure}" />
+              </Panel>
+            </Button>
+            <Button Content="{l:Loc Update_Close}" Command="{Binding CloseCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- 3.3: ready to restart. -->
+        <StackPanel x:Name="UpdateReadyPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsReady}">
+          <DockPanel>
+            <PathIcon DockPanel.Dock="Left" Data="{StaticResource Icon.Check}" VerticalAlignment="Top"
+                      Margin="{DynamicResource Margin.CardIcon}" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock x:Name="UpdateReadyText" Text="{Binding ReadyText}" TextWrapping="Wrap" />
+          </DockPanel>
+          <DockPanel>
+            <Button x:Name="UpdateReadyLaterButton" DockPanel.Dock="Right" Content="{l:Loc Update_Later}" Command="{Binding CloseCommand}" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+              <Button x:Name="UpdateRestartNowButton" Classes="accent" IsDefault="True" Content="{l:Loc Update_RestartNow}" Command="{Binding RestartNowCommand}" />
+              <Button x:Name="UpdateWhatsNewButton" Content="{l:Loc Update_WhatsNew}" Command="{Binding ToggleNotesCommand}" />
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+
+        <!-- 3.4: Restart now while jobs run. -->
+        <StackPanel x:Name="UpdateJobsPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsJobs}">
+          <TextBlock x:Name="UpdateJobsText" Text="{Binding StatusText}" TextWrapping="Wrap" />
+          <Button x:Name="UpdateWaitForJobsButton" Classes="accent" IsDefault="True" HorizontalAlignment="Stretch"
+                  Content="{l:Loc Update_Jobs_Wait}" Command="{Binding WaitForJobsCommand}" />
+          <Button x:Name="UpdatePauseAndRestartButton" HorizontalAlignment="Stretch"
+                  Content="{l:Loc Update_Jobs_PauseNow}" Command="{Binding PauseAndRestartCommand}" />
+          <Button x:Name="UpdateJobsCancelButton" HorizontalAlignment="Stretch" Content="{l:Loc Update_Cancel}" Command="{Binding CancelCommand}" />
+          <TextBlock Classes="Secondary" Text="{l:Loc Update_Jobs_Note}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- 5.1: What's new after an update. -->
+        <Button x:Name="UpdateWhatsNewCloseButton" HorizontalAlignment="Right" Classes="accent" IsDefault="True"
+                Content="{l:Loc Update_Close}" Command="{Binding CloseCommand}" IsVisible="{Binding IsWhatsNew}" />
+      </StackPanel>
+    </DockPanel>
+  </c:OverlayCardHost>
+</UserControl>

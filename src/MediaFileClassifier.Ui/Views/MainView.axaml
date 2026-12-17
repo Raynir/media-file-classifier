@@ -300,6 +300,11 @@
                      DataContext="{Binding CrashReport}"
                      IsVisible="{Binding IsOpen, FallbackValue=False}" />
 
+  <!-- The update card (E19-S05), over everything but About. -->
+  <v:UpdateView x:Name="Update"
+                DataContext="{Binding Update}"
+                IsVisible="{Binding IsOpen, FallbackValue=False}" />
+
   <!-- About (MFC-1023), over everything. -->
   <v:AboutView x:Name="About"
                DataContext="{Binding About}"

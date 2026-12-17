@@ -129,6 +129,8 @@
   <Thickness x:Key="Margin.ReviewGridAbove">0,8,0,0</Thickness>
   <!-- The crash report card (E19-S08): the gap after its title icon, under the viewer note, above its buttons. -->
   <Thickness x:Key="Margin.CardIcon">0,0,8,0</Thickness>
+  <Thickness x:Key="Margin.CardIconTop">0,2,8,0</Thickness>
+  <Thickness x:Key="Margin.NotesScrollbar">0,0,12,0</Thickness>
   <Thickness x:Key="Margin.CardNote">0,0,0,8</Thickness>
   <Thickness x:Key="Margin.CardButtons">0,12,0,0</Thickness>
   <Thickness x:Key="Padding.Panel">20,16</Thickness>

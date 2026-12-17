@@ -42,6 +42,13 @@ public static class UseCasesModule
         services.TryAddSingleton<Diagnostics.RedactionContextSource>();
         services.TryAddSingleton<Diagnostics.DiagnosticsReportBuilder>();
         services.AddSetting(Diagnostics.DiagnosticsSettings.OfferCrashReport);
+
+        // Auto-update (E19-S05): the checks and downloads; the desktop head provides the IAppUpdater.
+        services.TryAddSingleton<Updates.UpdateService>();
+        services.TryAddSingleton<Infrastructure.Abstractions.Updates.IAppUpdater, Updates.UnavailableAppUpdater>();
+        services.TryAddSingleton<Models.DownloadModel.ModelDownloadActivity>();
+        services.AddSetting(Updates.UpdateSettings.CheckAutomatically);
+        services.AddSetting(Updates.UpdateSettings.Channel);
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderAvailabilityMonitor>();
         services.TryAddSingleton<Monitoring.MonitoringPause>();

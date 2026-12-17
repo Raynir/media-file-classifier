@@ -203,4 +203,76 @@ public sealed class ToastHostTests
 
         Assert.Empty(host.Toasts);
     }
+
+    [Fact]
+    public void StickyInfo_StaysUntilClosedAndTellsTheSenderOnce()
+    {
+        var closed = 0;
+        service.Notify(new Notification("Update available", Sticky: true) { Closed = () => closed++ });
+
+        clock.Advance(TimeSpan.FromMinutes(10));
+        var toast = Assert.Single(host.Toasts);
+        Assert.True(toast.IsSticky);
+
+        toast.Dismiss();
+        toast.Dismiss();
+
+        Assert.Empty(host.Toasts);
+        Assert.Equal(1, closed);
+    }
+
+    [Fact]
+    public async Task StickyToast_ClosedByItsAction_DoesNotCallClosed()
+    {
+        var closed = 0;
+        commands.Add(new AppCommand("help.test", CommandGroups.Help, 1, "App_Title", () => { }));
+        service.Notify(new Notification("Update available", Action: new NotificationAction("View", "help.test"), Sticky: true) { Closed = () => closed++ });
+
+        await host.Toasts[0].RunActionAsync();
+
+        Assert.Empty(host.Toasts);
+        Assert.Equal(0, closed);
+    }
+
+    [Fact]
+    public void InformationalToast_DismissedByItsTimer_DoesNotCallClosed()
+    {
+        var closed = 0;
+        service.Notify(new Notification("Done", AlwaysShow: true) { Closed = () => closed++ });
+
+        clock.Advance(ToastViewModel.AutoDismissAfter);
+
+        Assert.Empty(host.Toasts);
+        Assert.Equal(0, closed);
+    }
+
+    [Fact]
+    public void LiveMessage_ReplacesTheTextAndRaisesPropertyChanged()
+    {
+        var text = new NotificationText("Restarting in 60 s");
+        service.Notify(new Notification("Restarting in 60 s", Sticky: true) { LiveMessage = text });
+        var toast = Assert.Single(host.Toasts);
+        var changed = new List<string?>();
+        toast.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        text.Value = "Restarting in 59 s";
+
+        Assert.Equal("Restarting in 59 s", toast.Message);
+        Assert.Contains(nameof(ToastViewModel.Message), changed);
+    }
+
+    [Fact]
+    public void LiveMessage_AfterTheToastIsDisposed_NoLongerRaisesPropertyChanged()
+    {
+        var text = new NotificationText("a");
+        service.Notify(new Notification("a", Sticky: true) { LiveMessage = text });
+        var toast = Assert.Single(host.Toasts);
+        var changes = 0;
+        toast.PropertyChanged += (_, _) => changes++;
+
+        toast.Dispose();
+        text.Value = "b";
+
+        Assert.Equal(0, changes);
+    }
 }

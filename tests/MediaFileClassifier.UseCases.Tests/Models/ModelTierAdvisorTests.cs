@@ -129,7 +129,7 @@ public sealed class ModelTierAdvisorTests
         var downloader = new FakeDownloader();
         var advisor = new ModelTierAdvisor(new FakeProviders(detected), new FakeOverrides(null, configured));
 
-        await new DownloadModelCommandHandler(new SingleEntryModelCatalog(Embedding), downloader, advisor).Handle(new DownloadModelCommand(ModelPurpose.Embedding, null), Token);
+        await new DownloadModelCommandHandler(new SingleEntryModelCatalog(Embedding), downloader, advisor: advisor).Handle(new DownloadModelCommand(ModelPurpose.Embedding, null), Token);
 
         Assert.Equal(expected, downloader.TierId);
     }

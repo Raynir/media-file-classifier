@@ -48,7 +48,7 @@ The branching and commit rules (D064).
 6. Add the release's row to `docs/release-sizes.md` (from the job summary; the log warns when the zip grew more than 10%).
 7. Merge `main` back into `develop`.
 
-An FFmpeg copied into the install folder is lost on every update, because Velopack replaces that folder: the release notes tell users to keep FFmpeg on `PATH` or in a folder of its own.
+An FFmpeg copied into the install folder is lost on every update, because Velopack replaces that folder: the app also looks in the `ffmpeg` folder of the app data folder (`%LOCALAPPDATA%\MediaFileClassifier\ffmpeg`), which updates leave alone (D881, D882).
 
 ### Trying the workflow
 

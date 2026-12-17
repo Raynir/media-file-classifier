@@ -78,14 +78,23 @@ Internal improvements only. There are no changes you will notice in the app.
 
 The first release. Media File Classifier is a Windows app that finds any photo or video on your computer when you describe it. It reads your files with AI models that run on your own computer, so nothing leaves it.
 
-### What you can do
+### Find things
 
-- **Search by description.** Type something like "dog on a beach at sunset", in English or Russian, and filter and sort the results in a grid or a list.
-- **Get descriptions, tags and text.** Each image gets a title, a description and tags, and the text in pictures is read. You can edit all of it, mark favorites and review items.
-- **Search videos and animations too.** The app samples key frames, so a clip is searchable like a picture (video analysis needs FFmpeg installed separately).
-- **Leave your files where they are.** A library is a separate folder with the index and thumbnails. Folders on an unplugged drive show as offline.
-- **Add files your way.** Add folders, pick files, or drop them onto the window. JPEG, PNG, GIF, WebP and MP4 are supported.
-- **Work in a library of your own.** Create, open and delete libraries, see their statistics, and keep them tidy with Refresh search index, Compact database and an integrity check.
-- **Choose your models.** Download the models once from Settings › AI & Models, or import them from a folder on a computer without internet. A local model server such as LM Studio or Ollama can write the descriptions instead.
-- **Keep working while it analyzes.** Analysis runs in the background with a processing queue and progress in the status bar, and you can search as it goes.
-- **Use it your way.** Light and dark themes, keyboard shortcuts, a command palette, and a layout that adapts to the window width.
+- **Search by meaning and by words at once.** Type "dog on a beach at sunset" in English or Russian. Results update as you type, and a Russian word is found in any of its forms. Searching stays fast in a library of 100,000 items.
+- **Search by picture.** Pick, drop or paste an image to find similar ones, or choose Find similar on any item.
+- **Filter and sort.** Quick chips for images and videos, and a Filters flyout with date, resolution, file format and more. Sort by relevance, name, date taken, size or date imported.
+- **Browse your folders.** A folder tree with live counts, a thumbnail grid that stays smooth at 100,000 items, a list view, and Recently imported.
+
+### Understand your media
+
+- **AI descriptions, tags and text.** Each picture gets a title, a description and tags in English and Russian, and the text in it is read (Latin and Cyrillic). Videos and animated GIF or WebP files are analyzed from several key frames, so a clip is searchable too.
+- **Run on your hardware.** Models run locally on the processor, or on a DirectX 12 graphics card when there is one. Download the models once from Settings › AI & Models, or import them from a folder on a computer without internet. A local model server such as LM Studio or Ollama can write the descriptions instead.
+- **Background analysis.** New files are analyzed automatically. A processing queue shows progress, time left and failures, and you can search while it works.
+
+### Make it yours
+
+- **Edit and organize.** Edit titles, descriptions and tags for one item or many at once. Every value shows whether it came from the AI or from you, and new AI suggestions are marked. Mark favorites with a heart or Ctrl+D.
+- **Play your media.** Videos and animated images play in the details panel, with a strip of key frames to jump to. Open an item in its default app or reveal it in File Explorer.
+- **Add files your way.** Add whole folders, pick files, or drop them onto the window. JPEG, PNG, GIF, WebP and MP4 are supported.
+- **Your files stay where they are.** A library is a separate folder with the index and thumbnails. Items on an unplugged drive show as offline instead of disappearing.
+- **Everyday comfort.** Light and dark themes, full keyboard shortcuts that work on English and Russian layouts, a command palette, and a layout that adapts to the window width.

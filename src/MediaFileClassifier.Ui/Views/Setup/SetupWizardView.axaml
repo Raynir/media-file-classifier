@@ -1,0 +1,114 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Setup"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Setup.SetupWizardView"
+             x:DataType="vm:SetupWizardViewModel">
+  <!--
+    The setup wizard (E19-S07-T01, design mfc-notes/designs/E19-S07-first-run-wizard.md): a centred card with the step
+    list on the left and the step on the right, and the footer "Skip setup" … Back, Skip, Next. Esc does nothing: a
+    wizard is never left by accident. Under 720 pixels the step list gives way to "Step 3 of 6, Models".
+  -->
+  <ScrollViewer>
+    <Border x:Name="Card"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            MaxWidth="940"
+            Margin="{DynamicResource Padding.Panel}"
+            Background="{DynamicResource Brush.Surface.Content}"
+            BorderBrush="{DynamicResource Brush.Border.Divider}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Radius.Control}"
+            ClipToBounds="True">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="*,Auto">
+        <!-- The step list: read-only progress, not a tab stop. -->
+        <Border x:Name="StepList"
+                Grid.RowSpan="2"
+                Width="180"
+                Background="{DynamicResource Brush.Surface.Panel}"
+                Padding="{DynamicResource Padding.Panel}">
+          <ItemsControl ItemsSource="{Binding Steps}"
+                        Focusable="False"
+                        AutomationProperties.Name="{l:Loc Wizard_Steps}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{DynamicResource Space.S}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WizardStepViewModel">
+                <DockPanel>
+                  <Panel DockPanel.Dock="Left" Width="20" Margin="0,0,8,0" VerticalAlignment="Top">
+                    <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsDone}" />
+                    <TextBlock Text="–" HorizontalAlignment="Center" IsVisible="{Binding IsSkipped}" />
+                    <Ellipse Width="10" Height="10" Fill="{DynamicResource Brush.Text.Primary}" IsVisible="{Binding IsCurrent}" />
+                    <Ellipse Width="10" Height="10" Stroke="{DynamicResource Brush.Text.Tertiary}" StrokeThickness="1" IsVisible="{Binding IsPending}" />
+                  </Panel>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" Classes.Subtitle="{Binding IsCurrent}" />
+                    <TextBlock Classes="Tertiary Caption" Text="{Binding Caption}" IsVisible="{Binding IsSkipped}" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <!-- The step: a region named "Step 2 of 6, Hardware". -->
+        <StackPanel x:Name="Step"
+                    Grid.Column="1"
+                    MinWidth="360"
+                    MaxWidth="760"
+                    Margin="{DynamicResource Padding.Panel}"
+                    Spacing="{DynamicResource Space.M}"
+                    AutomationProperties.Name="{Binding StepOf}">
+          <TextBlock x:Name="StepOf" Classes="Secondary Caption" Text="{Binding StepOf}" IsVisible="False" />
+          <TextBlock Classes="Title" Text="{Binding Current.Title, FallbackValue=''}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary"
+                     Text="{Binding Current.Intro, FallbackValue=''}"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding Current.Intro, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
+          <!-- TODO MFC-898: each step's own controls; the welcome step's "Check for updates automatically" binds S05's setting (D850). -->
+          <ItemsControl ItemsSource="{Binding Current.Lines, FallbackValue={x:Null}}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{DynamicResource Space.S}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Footer, in tab order: Skip setup, Back, Skip, Next (or the Done page's one button). -->
+        <DockPanel Grid.Row="1" Grid.Column="1" Margin="{DynamicResource Padding.Panel}">
+          <Button x:Name="SkipSetup"
+                  DockPanel.Dock="Left"
+                  Background="Transparent"
+                  Content="{l:Loc Wizard_SkipSetup}"
+                  Command="{Binding SkipSetupCommand}"
+                  IsVisible="{Binding IsNotLastStep}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+            <Button x:Name="Back" Content="{l:Loc Wizard_Back}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
+            <Button x:Name="Skip" Content="{l:Loc Wizard_Skip}" Command="{Binding SkipCommand}" IsVisible="{Binding IsNotLastStep}" />
+            <Button x:Name="Next"
+                    Classes="accent"
+                    IsDefault="{Binding IsNotLastStep}"
+                    Content="{l:Loc Wizard_Next}"
+                    Command="{Binding NextCommand}"
+                    IsVisible="{Binding IsNotLastStep}" />
+            <Button x:Name="Finish"
+                    Classes="accent"
+                    IsDefault="{Binding IsLastStep}"
+                    Content="{Binding FinishLabel}"
+                    Command="{Binding FinishWizardCommand}"
+                    IsVisible="{Binding IsLastStep}" />
+          </StackPanel>
+        </DockPanel>
+      </Grid>
+    </Border>
+  </ScrollViewer>
+</UserControl>

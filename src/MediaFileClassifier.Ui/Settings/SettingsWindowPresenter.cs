@@ -38,4 +38,9 @@ public sealed class SettingsWindowPresenter(SettingsViewModel viewModel)
         window.Closed += (_, _) => window = null;
         window.Show(owner);
     }
+
+    /// <summary>
+    /// Closes the settings window if it's open, e.g. before the setup wizard reruns in the main window (E19-S07).
+    /// </summary>
+    public void Close() => window?.Close();
 }

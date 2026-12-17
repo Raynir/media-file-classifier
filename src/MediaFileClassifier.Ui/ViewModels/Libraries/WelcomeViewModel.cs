@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Setup;
+using MediaFileClassifier.Ui.ViewModels.Setup;
 using MediaFileClassifier.UseCases.Libraries.RecentLibraryList;
 using MediatR;
 
@@ -18,6 +20,7 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     private readonly LibraryOpener opener;
     private readonly ISender sender;
     private readonly Localizer localizer;
+    private readonly SetupWizardHost? setup;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WelcomeViewModel"/> class.
@@ -26,8 +29,10 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     /// <param name="opener">Opens libraries.</param>
     /// <param name="sender">Sends the recent-list requests.</param>
     /// <param name="localizer">UI strings.</param>
-    public WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer)
+    /// <param name="setup">Shows the setup wizard, for the "Finish setting up" banner (E19-S07), or <see langword="null"/>.</param>
+    public WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer, SetupWizardHost? setup = null)
     {
+        this.setup = setup;
         this.dialogs = dialogs;
         this.opener = opener;
         this.sender = sender;
@@ -67,6 +72,13 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     public partial string? Message { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether the "Finish setting up" banner shows: the first-run wizard was left midway
+    /// (D844).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowFinishSetup { get; private set; }
+
+    /// <summary>
     /// Reloads the recent list, rechecking which libraries are reachable.
     /// </summary>
     /// <returns>A task that completes when the list is loaded.</returns>
@@ -78,6 +90,22 @@ public sealed partial class WelcomeViewModel : ViewModelBase
         {
             Recent.Add(new RecentLibraryViewModel(item, localizer, OpenRecentAsync, RemoveRecentAsync, LibraryDialogs.IsSupported ? DeleteRecentAsync : null));
         }
+
+        ShowFinishSetup = setup is { HasUnfinishedRun: true, Current: null };
+    }
+
+    [RelayCommand]
+    private void ContinueSetup()
+    {
+        ShowFinishSetup = false;
+        setup?.Open(SetupWizardMode.FirstRun);
+    }
+
+    [RelayCommand]
+    private void DismissSetup()
+    {
+        ShowFinishSetup = false;
+        setup?.Dismiss();
     }
 
     [RelayCommand]

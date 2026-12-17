@@ -15,6 +15,7 @@ using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Media;
 using MediaFileClassifier.Infrastructure.Media.Formats;
 using MediaFileClassifier.Infrastructure.Paths;
+using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Tests.Commands;
@@ -56,6 +57,10 @@ internal sealed class TestServices : IAsyncDisposable
         if (fullStack)
         {
             collection
+
+                // The setup wizard probes LM Studio (1234) and Ollama (11434) when it opens; the fake answers "not
+                // running", so no UI test touches the real loopback ports. AddAi keeps it (TryAdd); a test may replace it.
+                .AddSingleton<IAiEndpointService>(new FakeAiEndpointService { Result = new(EndpointTestStatus.Unreachable, []) })
                 .AddJobs()
                 .AddMedia()
                 .AddAi()

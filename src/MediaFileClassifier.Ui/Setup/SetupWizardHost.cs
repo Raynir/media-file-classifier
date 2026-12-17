@@ -8,6 +8,7 @@ using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Models;
 using MediaFileClassifier.Ui.ViewModels.Setup;
+using MediaFileClassifier.UseCases.Updates;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,7 @@ public sealed class SetupWizardHost
     private readonly Localizer localizer;
     private readonly ILibrarySession? session;
     private readonly ILogger<HardwareStepViewModel>? logger;
+    private readonly UpdateService? updates;
     private readonly IServiceProvider? services;
     private IReadOnlyList<WizardStepViewModel> steps = [];
 
@@ -39,12 +41,14 @@ public sealed class SetupWizardHost
     /// <param name="localizer">UI strings.</param>
     /// <param name="session">Holds the open library, or <see langword="null"/> for none.</param>
     /// <param name="logger">Logger for the steps.</param>
+    /// <param name="updates">The update service, which tells whether this build can update itself (D874).</param>
     /// <param name="services">
     /// Gives the steps the model banner, folder pickers, library locations and search bar (E19-S07-T02), or
     /// <see langword="null"/> for a wizard without the models and library steps' controls (tests).
     /// </param>
-    public SetupWizardHost(ShellRegions regions, ISettingsStore store, ISender sender, Localizer localizer, ILibrarySession? session = null, ILogger<HardwareStepViewModel>? logger = null, IServiceProvider? services = null)
+    public SetupWizardHost(ShellRegions regions, ISettingsStore store, ISender sender, Localizer localizer, ILibrarySession? session = null, ILogger<HardwareStepViewModel>? logger = null, UpdateService? updates = null, IServiceProvider? services = null)
     {
+        this.updates = updates;
         this.services = services;
         this.regions = regions;
         this.store = store;
@@ -133,7 +137,7 @@ public sealed class SetupWizardHost
         var server = new ServerStepViewModel(localizer, sender, logger);
         return
         [
-            new WizardStepShellViewModel(WizardStepId.Welcome, localizer, "Wizard_Welcome_Title", "Wizard_Welcome_Intro", "Wizard_Privacy_Local", "Wizard_Privacy_NoTelemetry", "Wizard_Privacy_Network"),
+            new WelcomeStepViewModel(localizer, store, updates?.CanUpdate ?? false),
             new HardwareStepViewModel(localizer, sender, logger),
             banner is null
                 ? new WizardStepShellViewModel(WizardStepId.Models, localizer, "Wizard_Models_Title", "Wizard_Models_Intro")

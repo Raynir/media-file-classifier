@@ -106,6 +106,12 @@ public sealed partial class HardwareStepViewModel : WizardStepViewModel
 
         shown = true;
         Show();
+        if (Recommendation is null)
+        {
+            // Detection failed: entering the step again tries again.
+            detection = null;
+            shown = false;
+        }
     }
 
     /// <inheritdoc />

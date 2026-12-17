@@ -79,6 +79,22 @@ public sealed class SetupWizardStepsTests
         Assert.Empty(sender.Settings);
     }
 
+    [Fact]
+    public async Task Hardware_DetectionFailed_IsTriedAgainWhenTheStepIsEnteredAgain()
+    {
+        var step = new HardwareStepViewModel(localizer, sender);
+        step.Detect();
+        await step.EnterAsync();
+        Assert.Empty(step.Tiers);
+        Assert.Null(step.Recommendation);
+
+        sender.Recommendation = Recommendation(ExecutionProvider.DirectMl, "RTX 4060", "compact");
+        await step.EnterAsync();
+
+        Assert.Equal(2, step.Tiers.Count);
+        Assert.Equal("compact", step.SelectedTier?.TierId);
+    }
+
     [Theory]
     [InlineData("compact", ModelTierChoice.Automatic)]
     [InlineData("standard", ModelTierChoice.Standard)]

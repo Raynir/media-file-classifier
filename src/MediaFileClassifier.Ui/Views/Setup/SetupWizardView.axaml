@@ -236,6 +236,34 @@
                 </StackPanel>
               </DataTemplate>
 
+              <!-- Welcome: the update switch (D874) under its text lines. -->
+              <DataTemplate DataType="vm:WelcomeStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="{DynamicResource Space.S}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Spacing="{DynamicResource Space.XS}">
+                    <CheckBox x:Name="CheckForUpdates"
+                              Content="{Binding UpdateLabel}"
+                              IsChecked="{Binding CheckForUpdates}"
+                              IsEnabled="{Binding CanUpdate}" />
+                    <TextBlock Classes="Tertiary Caption"
+                               Text="{Binding NotInstalledText}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding IsNotInstalled}" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+
               <!-- Welcome, Done, and any step without controls of its own: its text lines. -->
               <DataTemplate DataType="vm:WizardStepViewModel">
                 <ItemsControl ItemsSource="{Binding Lines}">

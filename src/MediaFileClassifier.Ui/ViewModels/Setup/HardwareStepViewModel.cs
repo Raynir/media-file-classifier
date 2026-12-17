@@ -49,16 +49,16 @@ public sealed class HardwareStepViewModel : WizardStepViewModel
             return;
         }
 
-        detected = true;
         Lines.Clear();
         Lines.Add(Localizer.Get("Wizard_Hardware_Detecting"));
         try
         {
             Recommendation = await sender.Send(new RecommendModelTierQuery());
+            detected = true;
         }
         catch (Exception ex)
         {
-            // Detection never blocks the wizard: the processor works everywhere.
+            // Detection never blocks the wizard: the processor works everywhere. Entering the step again tries again.
             logger.LogWarning(ex, "Hardware detection for the setup wizard failed");
             Recommendation = null;
         }

@@ -1,8 +1,11 @@
 using Avalonia.Threading;
+using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
@@ -146,7 +149,7 @@ public sealed class SetupWizardHost
             platform is null || locations is null
                 ? new WizardStepShellViewModel(WizardStepId.Library, localizer, "Wizard_Library_Title", "Wizard_Library_Intro")
                 : new LibraryStepViewModel(localizer, sender, platform, locations, logger),
-            new DoneStepViewModel(localizer, server),
+            new DoneStepViewModel(localizer, server, services?.GetService<ICapabilityService>(), services?.GetService<IAppPaths>(), services?.GetService<IFolderLauncher>()),
         ];
     }
 

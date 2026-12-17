@@ -26,6 +26,12 @@ public static class AppDataEntries
     public const string RunMarkersFolderName = "running";
 
     /// <summary>
+    /// The folder where the user puts FFmpeg so that updates don't touch it (MFC-1166). It is the user's, not the app's:
+    /// it isn't in <see cref="All"/>, so "Remove app data" keeps it.
+    /// </summary>
+    public const string FfmpegFolderName = "ffmpeg";
+
+    /// <summary>
     /// Gets every entry the app creates in the data folder, by name, with whether it is a folder; also the temporary
     /// and backup copies written next to the files.
     /// </summary>

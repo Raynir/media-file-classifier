@@ -62,6 +62,7 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
         this.localizer = localizer;
         this.remover = remover;
         Folder = paths.DataDirectory;
+        FfmpegNote = localizer.Format("AppData_FfmpegNote", paths.FfmpegDirectory);
         Size = localizer.Get("AppData_SizeUnknown");
         Measuring = MeasureAsync();
     }
@@ -70,6 +71,11 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     /// Gets the data folder.
     /// </summary>
     public string Folder { get; }
+
+    /// <summary>
+    /// Gets the note that an <c>ffmpeg</c> folder in the data folder is the user's and is kept (MFC-1166).
+    /// </summary>
+    public string FfmpegNote { get; }
 
     /// <summary>
     /// Gets the data folder's size, formatted, or a placeholder until it's measured.

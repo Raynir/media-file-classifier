@@ -35,6 +35,33 @@ public sealed class FfmpegProbeTests : IDisposable
     }
 
     [Fact]
+    public void GetDefaultSearchDirectories_WithTheAppDataFolder_ListsItAndItsBinLastAfterPath()
+    {
+        var appData = Path.Combine(temp.Path, "ffmpeg");
+
+        var probe = FfmpegProbe.GetDefaultSearchDirectories(appData);
+        var locator = FfprobeLocator.GetDefaultSearchDirectories(appData);
+
+        Assert.Equal([appData, Path.Combine(appData, "bin")], probe.TakeLast(2));
+        Assert.Equal(probe, locator);
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "ffmpeg"), probe[0]);
+        Assert.Equal(FfmpegProbe.GetDefaultSearchDirectories().Count + 2, probe.Count);
+    }
+
+    [Fact]
+    public void FindFolder_ExecutablesInTheAppDataBinFolder_AreFoundByTheLocatorToo()
+    {
+        var bin = Path.Combine(temp.Path, "ffmpeg", "bin");
+        Directory.CreateDirectory(bin);
+        File.WriteAllText(Path.Combine(bin, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg"), "x");
+        File.WriteAllText(Path.Combine(bin, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe"), "x");
+        var locator = new FfprobeLocator([Path.Combine(temp.Path, "empty"), Path.Combine(temp.Path, "ffmpeg"), bin]);
+
+        Assert.Equal(bin, locator.FindFolder());
+        Assert.Equal(bin, locator.FindFfmpegFolder());
+    }
+
+    [Fact]
     public async Task ProbeAsync_NoFfmpeg_IsUnavailableWithInstallHint()
     {
         var status = await new FfmpegProbe([temp.Path]).ProbeAsync(TestContext.Current.CancellationToken);

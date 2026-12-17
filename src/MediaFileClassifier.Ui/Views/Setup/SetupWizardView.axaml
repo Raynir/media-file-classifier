@@ -254,6 +254,33 @@
                 </StackPanel>
               </DataTemplate>
 
+              <!-- Done: the text lines, then the FFmpeg notice when FFmpeg wasn't found (MFC-1166). -->
+              <DataTemplate DataType="vm:DoneStepViewModel">
+                <StackPanel Spacing="{DynamicResource Space.M}">
+                  <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="{DynamicResource Space.S}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel x:Name="FfmpegNotice" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding IsFfmpegMissing}">
+                    <TextBlock Classes="Subtitle" Text="{Binding FfmpegTitle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding FfmpegHowTo}" TextWrapping="Wrap" />
+                    <TextBlock Classes="Tertiary Caption" Text="{Binding FfmpegFolder}" TextWrapping="Wrap" />
+                    <Button x:Name="OpenFfmpegFolder"
+                            HorizontalAlignment="Left"
+                            Content="{Binding OpenFfmpegFolderLabel}"
+                            Command="{Binding OpenFfmpegFolderCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+
               <!-- Welcome: the update switch (D874) under its text lines. -->
               <DataTemplate DataType="vm:WelcomeStepViewModel">
                 <StackPanel Spacing="{DynamicResource Space.M}">

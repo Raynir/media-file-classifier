@@ -53,7 +53,7 @@ Reading a video's duration, size and codecs, and sampling its key frames for ana
 winget install --id Gyan.FFmpeg.Essentials
 ```
 
-The app looks in a folder named `ffmpeg` next to `MediaFileClassifier.Desktop.exe` and in every folder on `PATH`. Restart the app after you install it.
+The app looks in a folder named `ffmpeg` next to `MediaFileClassifier.Desktop.exe`, in every folder on `PATH`, and in the `ffmpeg` folder of the app data folder (`%LOCALAPPDATA%\MediaFileClassifier\ffmpeg`). Use that last one if you unpack FFmpeg yourself: an installed app is replaced by every update, but that folder is not, and Remove app data keeps it. The setup wizard's last page has a button that opens it. Restart the app after you install FFmpeg.
 
 ## Where things are kept
 

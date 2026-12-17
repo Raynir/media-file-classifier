@@ -24,7 +24,7 @@ When the feature is on (Windows Pro/Enterprise), `MediaFileClassifier.wsb` maps 
 ## What a clean Windows 11 needs that the build does not carry
 
 - **Visual C++ Redistributable 2015-2022 (x64).** `onnxruntime.dll` imports `vcruntime140`, `vcruntime140_1`, `msvcp140` and `msvcp140_1`. Without them, model analysis fails with a missing native library. Decision (user, 2026-12-11): not bundled; `Setup.exe` installs it when it's missing (one UAC prompt, the only step that needs administrator rights; MFC-863), and the release notes list it for the portable zip. Microsoft download: <https://aka.ms/vs/17/release/vc_redist.x64.exe>.
-- **FFmpeg** is not bundled (D068): videos get file-level metadata and no keyframe analysis until the user installs it (an `ffmpeg` folder next to the app, or `PATH`).
+- **FFmpeg** is not bundled (D068): videos get file-level metadata and no keyframe analysis until the user installs it (`PATH`, or an `ffmpeg` folder next to the app or in the app data folder).
 
 ## Manual feature pass (on the VM, in this order)
 

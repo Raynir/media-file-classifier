@@ -59,7 +59,7 @@ hooks are `CanGoNext` (Next's CanExecute), `NextLabel`, and `Result` / `SkippedR
 | Models | Search model (required), Text in pictures (ticked), Descriptions (Florence-2 base, unticked, "Not needed if you use a local AI server"); size, license, total. | Nothing beyond the download: the button is the consent. | Downloads nothing. |
 | Local server | LM Studio (1234) and Ollama (127.0.0.1:11434/v1), found with the existing connection tests; a server already saved as an endpoint on the same port isn't offered again. Only included when one is found. | One saved endpoint (once), preferring server describers. | Saves nothing. |
 | Library | The create-library name and location fields (shared with the Create library dialog, `LibraryLocationFieldsViewModel`) and the folders to add. | Creates the library, then adds the folders (once; Back and Next again don't create twice). | Creates nothing. |
-| Done | What was done or skipped, and "Go to my library". | | |
+| Done | What was done or skipped, a notice with a button that opens the app-data `ffmpeg` folder when FFmpeg wasn't found (MFC-1166), and "Go to my library". | | |
 
 **Detection.** `HardwareStepViewModel.Detect()` and `ServerStepViewModel.Detect()` start when the wizard opens, so the
 result is usually there when the step shows. A failed hardware detection is tried again when the step is entered again.

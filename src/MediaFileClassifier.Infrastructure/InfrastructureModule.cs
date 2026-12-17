@@ -65,7 +65,7 @@ public static class InfrastructureModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICapabilityContributor, PlatformCapabilityContributor>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICapabilityContributor, NativeDependencyCapabilityContributor>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INativeDependencyProbe, FfmpegProbe>(
-            _ => new FfmpegProbe(FfmpegProbe.GetDefaultSearchDirectories())));
+            provider => new FfmpegProbe(FfmpegProbe.GetDefaultSearchDirectories(provider.GetService<IAppPaths>()?.FfmpegDirectory))));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IFolderDiscovery, FolderDiscovery>();
         services.TryAddSingleton<IFileHasher, XxHashFileHasher>();

@@ -9,6 +9,7 @@
   <StackPanel Spacing="{DynamicResource Space.S}">
     <TextBlock x:Name="AppDataDescription" Text="{Binding Description}" TextWrapping="Wrap" />
     <TextBlock Classes="Secondary" Text="{l:Loc AppData_LibrariesNote}" TextWrapping="Wrap" />
+    <TextBlock x:Name="AppDataFfmpegNote" Classes="Secondary" Text="{Binding FfmpegNote}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
       <Button x:Name="OpenAppDataFolderButton" Content="{l:Loc AppData_OpenFolder}" Command="{Binding OpenFolderCommand}" />
       <Button x:Name="RemoveAppDataButton"

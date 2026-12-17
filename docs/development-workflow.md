@@ -17,6 +17,7 @@ The branching and commit rules (D064).
 - **MVP milestones:** at the end of each milestone, cut `release/M0` … `release/M5` from `develop`, test it, update `CHANGELOG.md`, merge it into `main` and back into `develop`, and tag `main` as `m0` … `m5`. Those tags stay as they are.
 - **From 1.0.0:** `release/1.0.0`, `release/1.1.0` and so on, tagged `v1.0.0`, `v1.1.0` (SemVer, D058). A hotfix (`hotfix/1.0.1`) branches from `main`, merges into `main` and `develop`, and is tagged `v1.0.1`.
 - **The version comes from the tag, checked against `Directory.Build.props`.** `<Version>` in `Directory.Build.props` is bumped by hand on the release branch, so local and test builds show it. The release workflow builds with the tag's version, and refuses a tag whose version without its suffix (`1.6.0` for `v1.6.0-beta.1`) differs from `<Version>`. The SDK appends the commit SHA, so the app shows `1.6.0 (3bace9e)` in Help › About and in the first log line; the release checks the published app's version is exactly `<tag version>+<commit>`.
+- **The installed app updates itself from these releases:** how it finds, downloads and applies them, and what a release must contain for that, is in [Auto-update](auto-update.md).
 - **Releases are built by GitHub Actions** (`.github/workflows/release.yml`, MFC-166) when a `v*` tag is pushed. That is the canonical path. `tools/publish-release/New-Release.ps1`, which the workflow runs, also works locally to build test packages (`-DryRun`, below), and only as a fallback for a real release.
 
 ### Steps

@@ -15,7 +15,6 @@ using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Media;
 using MediaFileClassifier.Infrastructure.Media.Formats;
 using MediaFileClassifier.Infrastructure.Paths;
-using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Tests.Commands;
@@ -58,9 +57,10 @@ internal sealed class TestServices : IAsyncDisposable
         {
             collection
 
-                // The setup wizard probes LM Studio (1234) and Ollama (11434) when it opens; the fake answers "not
-                // running", so no UI test touches the real loopback ports. AddAi keeps it (TryAdd); a test may replace it.
-                .AddSingleton<IAiEndpointService>(new FakeAiEndpointService { Result = new(EndpointTestStatus.Unreachable, []) })
+                // The setup wizard probes LM Studio (1234) and Ollama (11434) when it opens. The real endpoint service
+                // keeps its logic but gets an HTTP client that refuses every connection, so no UI test touches the
+                // loopback ports. A test that wants a server replaces IAiEndpointService or IHttpClientFactory.
+                .AddSingleton(new HttpClient(new RefusingHandler()))
                 .AddJobs()
                 .AddMedia()
                 .AddAi()
@@ -119,6 +119,12 @@ internal sealed class TestServices : IAsyncDisposable
         {
             folder.Dispose();
         }
+    }
+
+    private sealed class RefusingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("Connections are refused in UI tests.");
     }
 
     private sealed class CpuOnlyProviderStatus : MediaFileClassifier.Infrastructure.Abstractions.Hardware.IExecutionProviderStatus

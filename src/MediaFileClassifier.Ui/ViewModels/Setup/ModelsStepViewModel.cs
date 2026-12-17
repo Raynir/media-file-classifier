@@ -359,8 +359,8 @@ public sealed partial class ModelsStepViewModel : WizardStepViewModel, IDisposab
         await banner.ImportCommand.ExecuteAsync(null);
         if (banner.State == ModelBannerState.Hidden && Models.FirstOrDefault(model => model.Purpose == ModelPurpose.Embedding) is { } search)
         {
+            // Import covers the search model only: a ticked model still to fetch keeps its Download button.
             search.State = ModelChoiceState.Installed;
-            IsStarted = true;
         }
 
         Update();
@@ -464,7 +464,7 @@ public sealed partial class ModelsStepViewModel : WizardStepViewModel, IDisposab
 
     private void Update()
     {
-        AllInstalled = Models.Count > 0 && Models.Where(model => model.IsSelected).All(model => model.IsInstalled) && Models.First(model => model.IsRequired).IsInstalled;
+        AllInstalled = Models.Count > 0 && Models.Where(model => model.IsSelected).All(model => model.IsInstalled) && Models.Where(model => model.IsRequired).All(model => model.IsInstalled);
         if (AllInstalled && !IsStarted)
         {
             // Nothing to download (a rerun): Next goes on at once.

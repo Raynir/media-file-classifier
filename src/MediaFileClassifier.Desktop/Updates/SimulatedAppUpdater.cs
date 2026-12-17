@@ -10,17 +10,18 @@ namespace MediaFileClassifier.Desktop.Updates;
 /// <param name="currentVersion">The running version.</param>
 internal sealed class SimulatedAppUpdater(string currentVersion) : IAppUpdater
 {
-    private const string Notes = """
-        ## Added
-
-        - Search suggestions remember **recent** searches.
-        - A [release page](https://github.com/Raynir/media-file-classifier/releases) link.
-
-        ## Fixed
-
-        - Thumbnails of `.heic` files.
-          The fix covers rotated photos too.
-        """;
+    // Not a raw string: its "## " lines would read as preprocessor directives in a Release build, which skips this file.
+    private static readonly string Notes = string.Join(
+        '\n',
+        "## Added",
+        string.Empty,
+        "- Search suggestions remember **recent** searches.",
+        "- A [release page](https://github.com/Raynir/media-file-classifier/releases) link.",
+        string.Empty,
+        "## Fixed",
+        string.Empty,
+        "- Thumbnails of `.heic` files.",
+        "  The fix covers rotated photos too.");
 
     private AvailableUpdate? downloaded;
 

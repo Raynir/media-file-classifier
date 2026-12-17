@@ -20,6 +20,6 @@ public partial class CreateLibraryView : UserControl
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        NameBox.Focus();
+        FieldsView.FocusName();
     }
 }

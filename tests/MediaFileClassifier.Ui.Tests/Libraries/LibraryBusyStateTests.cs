@@ -27,7 +27,7 @@ public sealed class LibraryBusyStateTests : IAsyncDisposable
     {
         var gate = new GatedSender(app.Services.GetRequiredService<ISender>());
         var viewModel = NewCreateViewModel(gate);
-        viewModel.Name = "Family";
+        viewModel.Fields.Name = "Family";
         await viewModel.ValidateAsync();
         var closed = false;
         viewModel.CloseRequested += (_, _) => closed = true;
@@ -39,7 +39,7 @@ public sealed class LibraryBusyStateTests : IAsyncDisposable
         Assert.False(viewModel.IsEditable);
         Assert.False(viewModel.CreateCommand.CanExecute(null));
         Assert.False(viewModel.CloseCommand.CanExecute(null));
-        Assert.False(viewModel.BrowseCommand.CanExecute(null));
+        Assert.False(viewModel.Fields.BrowseCommand.CanExecute(null));
         viewModel.CloseCommand.Execute(null);
         Assert.False(closed);
 
@@ -47,7 +47,7 @@ public sealed class LibraryBusyStateTests : IAsyncDisposable
         await create;
 
         Assert.False(viewModel.IsCreating);
-        Assert.True(viewModel.IsFoldersStep, viewModel.Error);
+        Assert.True(viewModel.IsFoldersStep, viewModel.Fields.Error);
         Assert.True(viewModel.CloseCommand.CanExecute(null));
     }
 
@@ -56,7 +56,7 @@ public sealed class LibraryBusyStateTests : IAsyncDisposable
     {
         var gate = new GatedSender(app.Services.GetRequiredService<ISender>());
         var viewModel = NewCreateViewModel(gate);
-        viewModel.Name = "Family";
+        viewModel.Fields.Name = "Family";
         await viewModel.ValidateAsync();
         Directory.CreateDirectory(Path.Combine(app.Root, "Family.mfc", "thumbnails"));
 
@@ -68,9 +68,9 @@ public sealed class LibraryBusyStateTests : IAsyncDisposable
 
         Assert.False(viewModel.IsCreating);
         Assert.False(viewModel.IsFoldersStep);
-        Assert.NotNull(viewModel.Error);
+        Assert.NotNull(viewModel.Fields.Error);
         Assert.True(viewModel.CloseCommand.CanExecute(null));
-        Assert.True(viewModel.BrowseCommand.CanExecute(null));
+        Assert.True(viewModel.Fields.BrowseCommand.CanExecute(null));
     }
 
     [Fact]

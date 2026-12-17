@@ -76,29 +76,16 @@ Internal improvements only. There are no changes you will notice in the app.
 
 ## 1.0.0 — 2026-11-22
 
-The first release. Media File Classifier indexes the pictures, videos and other media on your computer with AI that runs locally, and lets you find them by describing what is in them.
+The first release. Media File Classifier is a Windows app that finds any photo or video on your computer when you describe it. It reads your files with AI models that run on your own computer, so nothing leaves it.
 
-### New
+### What you can do
 
-- **Command line.** `--data-dir <folder>` keeps the app's data in a folder of your choice, which is handy for trying the app out.
-- **Help › About** shows the version of the app.
-- **Open models folder** in the AI & Models settings shows where the models are stored.
-- **Compact database** in the Library menu gives back the space left over after deleting folders.
-
-### Improved
-
-- The README now explains what the app does, the system requirements and how to get started with the models.
-- Many menu commands that do not apply are now disabled, with a tooltip that says why.
-- **Import from file** asks for the folder with the model files and picks the right ones by name.
-- When many folders go offline at once, for example when a hub is unplugged, the results refresh once instead of repeatedly.
-- The download is about 110 MB smaller.
-
-### Fixed
-
-- The selected "All" chip is readable in the light theme.
-- The empty band between the toolbar and the filter chips is gone.
-- A field's header in a narrow details panel wraps instead of cutting off "Confirm AI".
-- Dialogs open with the keyboard focus on a control, and Enter or Space on a focused button presses it instead of running a shortcut.
-- The Favorite column's header shows a star in the list view.
-- A background job that could not store its results now still finishes and leaves the queue.
-- When the view scrolls while work is starting, the items on screen are processed next.
+- **Search by description.** Type something like "dog on a beach at sunset", in English or Russian, and filter and sort the results in a grid or a list.
+- **Get descriptions, tags and text.** Each image gets a title, a description and tags, and the text in pictures is read. You can edit all of it, mark favorites and review items.
+- **Search videos and animations too.** The app samples key frames, so a clip is searchable like a picture (video analysis needs FFmpeg installed separately).
+- **Leave your files where they are.** A library is a separate folder with the index and thumbnails. Folders on an unplugged drive show as offline.
+- **Add files your way.** Add folders, pick files, or drop them onto the window. JPEG, PNG, GIF, WebP and MP4 are supported.
+- **Work in a library of your own.** Create, open and delete libraries, see their statistics, and keep them tidy with Refresh search index, Compact database and an integrity check.
+- **Choose your models.** Download the models once from Settings › AI & Models, or import them from a folder on a computer without internet. A local model server such as LM Studio or Ollama can write the descriptions instead.
+- **Keep working while it analyzes.** Analysis runs in the background with a processing queue and progress in the status bar, and you can search as it goes.
+- **Use it your way.** Light and dark themes, keyboard shortcuts, a command palette, and a layout that adapts to the window width.

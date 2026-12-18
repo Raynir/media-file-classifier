@@ -6112,4 +6112,10 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Setting_SetupWizard_Heading" xml:space="preserve">
     <value>Setup wizard</value>
   </data>
+  <data name="Ffmpeg_DownloadLink" xml:space="preserve">
+    <value>Download FFmpeg</value>
+  </data>
+  <data name="Ffmpeg_DownloadLink_Automation" xml:space="preserve">
+    <value>Download FFmpeg, opens in your browser</value>
+  </data>
 </root>

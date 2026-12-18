@@ -22,6 +22,9 @@ wait-for visible SimilarChip
 wait-for items 2
 wait 1s
 
+# The video tile carries the Visual match badge (E09-S06-T01); the image is the Source and has none.
+shot 00-badges-grid
+
 # In-app playback: the video opens paused just before its last keyframe, marked on the timeline, with the match bar
 # and the best keyframe tagged in the strip.
 select video-short.mp4
@@ -29,6 +32,8 @@ wait-for visible MatchBar
 wait-for visible KeyframeStrip
 wait 2000ms
 shot 01-match-bar-player
+
+# The Overview tab starts with the Why it matched card (E09-S06-T02): a visual match says so, with its moment.
 
 # Back to start seeks to 0:00, paused; the button then reads Go to match.
 focus MatchToggleButton

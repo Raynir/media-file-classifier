@@ -161,7 +161,7 @@
                 Padding="{DynamicResource Padding.Compact}"
                 AutomationProperties.Name="{l:Loc Match_Bar_Name}">
           <WrapPanel VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}">
               <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Visual}" Foreground="{DynamicResource Brush.State.Focus}" />
               <TextBlock x:Name="MatchBarText"
                          Text="{Binding Text}"
@@ -347,9 +347,9 @@
               <ItemsControl ItemsSource="{Binding WhyCard.Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MatchRowViewModel">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,4" AutomationProperties.Name="{Binding AccessibleName}">
-                      <StackPanel Spacing="2">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto" Margin="{DynamicResource Padding.Compact}" AutomationProperties.Name="{Binding AccessibleName}">
+                      <StackPanel Spacing="{DynamicResource Space.XS}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
                           <Path Data="{Binding Icon}" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource Brush.Text.Tertiary}" />
                           <TextBlock Text="{Binding Label}" Classes="Secondary" FontSize="{DynamicResource FontSize.Caption}" />
                         </StackPanel>
@@ -367,7 +367,7 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:MatchChip">
-                              <Border Margin="0,0,4,0"
+                              <Border Margin="{DynamicResource Padding.Compact}"
                                       BorderThickness="1"
                                       BorderBrush="{DynamicResource Brush.Border.Divider}"
                                       CornerRadius="{DynamicResource Radius.Control}"

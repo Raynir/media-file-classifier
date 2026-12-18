@@ -374,6 +374,16 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             case "allow-error":
                 log.AllowErrors(step.Argument);
                 return null;
+            case "gallery":
+                // The shared 1.7.0 UI pieces in a window of their own (MFC-1171): no screen uses them yet.
+                var gallery = UiGallery.Create(step.Argument == "dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light);
+                gallery.Show();
+                await Task.Delay(400);
+                Directory.CreateDirectory(options.OutputDirectory);
+                var galleryPath = Path.Combine(options.OutputDirectory, "gallery-" + step.Argument + ".png");
+                var galleryMethod = WindowCapture.Save(gallery, galleryPath);
+                gallery.Close();
+                return $"{galleryPath} ({galleryMethod})";
             case "shot":
                 Directory.CreateDirectory(options.OutputDirectory);
                 var path = Path.Combine(options.OutputDirectory, step.Argument + ".png");

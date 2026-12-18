@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- 1.7.0 UI groundwork (MFC-1171, no screen uses it yet): icons `Icon.Visual`, `Speech`, `SpeechOff`, `Title`, `Description`, `TextScan` and `File`; the `Brush.Highlight.Match` token (dark `#5C4A00`, light `#FFE58F`); `HighlightedText` and `SelectableHighlightedText` (whole-word, case-insensitive highlighting of matched terms, Cyrillic included, `TermHighlighter` in Domain); `FfmpegDownloadLink` (opens https://ffmpeg.org/download.html#build-windows in the browser); `EmptyStateView` (icon, title, body, buttons); and a `gallery dark|light` smoke step (Debug) that shows them.
+
 ### Fixed
 
 - CI no longer cancels a release on a slow runner, and a stuck test host leaves evidence (MFC-1168, CI only): the Windows job may take 20 minutes instead of 12; on CI the hang dump fires after 3 minutes without test activity, and xunit waits 300 s for a test host that is still alive after its tests, so the hang dump captures its stacks (`TestResults/*_hang.dmp` in the `test-results` artifact) instead of xunit forcing it out after 10 s.

@@ -135,7 +135,9 @@ public delegate void StoredVectorVisitor(in StoredVector vector, ReadOnlySpan<by
 /// <param name="DocumentId">The item's search document ID.</param>
 /// <param name="ItemId">The item.</param>
 /// <param name="Dimension">Number of values.</param>
-public readonly record struct StoredVector(Id<ModelRegistration> ModelId, int DocumentId, Id<MediaItem> ItemId, int Dimension);
+/// <param name="KeyframeTime">The timestamp of the keyframe the vector was computed from, or <c>null</c> for the
+/// whole-item vector (E09-S06-T03).</param>
+public readonly record struct StoredVector(Id<ModelRegistration> ModelId, int DocumentId, Id<MediaItem> ItemId, int Dimension, TimeSpan? KeyframeTime = null);
 
 /// <summary>
 /// An item's new embeddings of one model.
@@ -176,4 +178,13 @@ public sealed class EmbeddingsChangedEventArgs(IReadOnlyList<CommittedEmbeddings
 /// </summary>
 /// <param name="DocumentId">The item's search document ID.</param>
 /// <param name="Embeddings">The item's new embeddings of the model; empty when they were removed.</param>
-public sealed record CommittedEmbeddings(int DocumentId, ItemEmbeddings Embeddings);
+public sealed record CommittedEmbeddings(int DocumentId, ItemEmbeddings Embeddings)
+{
+    /// <summary>
+    /// Gets the timestamps of the keyframes the embeddings were computed from, so search can point to the best
+    /// matching moment (E09-S06-T03); keyframes missing here count as none.
+    /// </summary>
+    public IReadOnlyDictionary<Id<Keyframe>, TimeSpan> KeyframeTimes { get; init; } = EmptyTimes;
+
+    private static IReadOnlyDictionary<Id<Keyframe>, TimeSpan> EmptyTimes { get; } = new Dictionary<Id<Keyframe>, TimeSpan>();
+}

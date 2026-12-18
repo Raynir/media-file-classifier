@@ -219,6 +219,35 @@ public sealed class VectorIndexTests
     }
 
     [Fact]
+    public void BestKeyframe_SurvivesReplacementsAndCompaction()
+    {
+        var data = SyntheticItems.Create(2000, 1, Dimension, seed: 31);
+        using var index = Build(data);
+        var random = new Random(8);
+        var videoId = Id<MediaItem>.New();
+        var target = SyntheticItems.RandomUnit(random, Dimension);
+        var frames = new[] { SyntheticItems.RandomUnit(random, Dimension), target, SyntheticItems.RandomUnit(random, Dimension) };
+        var keyframes = frames.Select(_ => Id<Keyframe>.New()).ToArray();
+        var embeddings = frames
+            .Select((vector, i) => new Embedding(Id<Embedding>.New(), videoId, ModelA, EmbeddingKind.Image, keyframes[i], Dimension, vector, DateTimeOffset.UnixEpoch))
+            .Prepend(new Embedding(Id<Embedding>.New(), videoId, ModelA, EmbeddingKind.Image, null, Dimension, SyntheticItems.RandomUnit(random, Dimension), DateTimeOffset.UnixEpoch))
+            .ToList();
+        var times = new Dictionary<Id<Keyframe>, TimeSpan> { [keyframes[0]] = TimeSpan.Zero, [keyframes[1]] = TimeSpan.FromMinutes(42), [keyframes[2]] = TimeSpan.FromHours(1) };
+        index.Apply([new CommittedEmbeddings(5000, new ItemEmbeddings(videoId, ModelA, embeddings)) { KeyframeTimes = times }]);
+
+        // Enough replacements of the other items to compact the arrays, which moves the video's vectors.
+        foreach (var item in data)
+        {
+            index.Apply([Committed(item with { Vectors = [SyntheticItems.RandomUnit(random, Dimension)] })]);
+        }
+
+        var hits = index.Search(SearchVector.FromVector(ModelA, target), 3000, null);
+
+        Assert.Equal(TimeSpan.FromMinutes(42), hits.Single(hit => hit.ItemId == videoId).KeyframeTime);
+        Assert.All(hits.Where(hit => hit.ItemId != videoId), hit => Assert.Null(hit.KeyframeTime));
+    }
+
+    [Fact]
     public void MeanSimilarity_IsTheMeanOfTheFirstVectors()
     {
         var data = SyntheticItems.Create(300, 3, Dimension, seed: 5);

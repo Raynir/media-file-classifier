@@ -129,6 +129,7 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
             .Select(entry => new SearchHit(entry.ItemId, entry.Score, entry.KeywordRank, entry.Similarity, fields?.GetValueOrDefault(entry.DocumentId) ?? SearchFields.None)
             {
                 IsLessRelevant = entry.IsLessRelevant,
+                KeyframeTime = entry.KeyframeTime,
             })
             .ToList();
         return new SearchResults(hits, total, terms, skipped)
@@ -238,17 +239,17 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
             items[match.DocumentId] = match.ItemId;
         }
 
-        var similarities = new Dictionary<int, float>();
+        var byDocument = new Dictionary<int, VectorHit>();
         foreach (var hit in vectorHits)
         {
             items[hit.DocumentId] = hit.ItemId;
-            similarities[hit.DocumentId] = hit.Similarity;
+            byDocument[hit.DocumentId] = hit;
         }
 
         List<Entry> ranked;
         if (terms.Count == 0)
         {
-            ranked = [.. vectorHits.Select(hit => new Entry(hit.DocumentId, hit.ItemId, hit.Similarity, null, hit.Similarity))];
+            ranked = [.. vectorHits.Select(hit => new Entry(hit.DocumentId, hit.ItemId, hit.Similarity, null, hit.Similarity, KeyframeTime: hit.KeyframeTime))];
         }
         else
         {
@@ -261,7 +262,8 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
                 items[hit.DocumentId],
                 hit.Score,
                 hit.KeywordRank,
-                similarities.TryGetValue(hit.DocumentId, out var similarity) ? similarity : null))];
+                byDocument.TryGetValue(hit.DocumentId, out var vectorHit) ? vectorHit.Similarity : null,
+                KeyframeTime: byDocument.TryGetValue(hit.DocumentId, out var timed) ? timed.KeyframeTime : null))];
         }
 
         // Dropping weak vector hits after fusion keeps the others' order: they're the bottom of the vector list, so no
@@ -291,16 +293,16 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
         }
 
         // Another order: the ranked results are the set, and SQL sorts them.
-        var byDocument = ranked.ToDictionary(entry => entry.DocumentId);
+        var entries = ranked.ToDictionary(entry => entry.DocumentId);
         var sorted = await store.ListAsync(
             query.Filter,
             query.Sort,
             query.ReverseSort,
             query.Offset,
             query.Limit,
-            byDocument.Keys,
+            entries.Keys,
             cancellationToken).ConfigureAwait(false);
-        return ([.. sorted.Documents.Select(document => byDocument[document.DocumentId])], ranked.Count, lessRelevant, outdated);
+        return ([.. sorted.Documents.Select(document => entries[document.DocumentId])], ranked.Count, lessRelevant, outdated);
     }
 
     private void OnCurrentChanged(object? sender, EventArgs e) => Attach(session.Current);
@@ -330,7 +332,7 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
     /// <summary>
     /// A result before it's paged and given its matched fields.
     /// </summary>
-    private sealed record Entry(int DocumentId, Id<MediaItem> ItemId, double Score, int? KeywordRank, float? Similarity, bool IsLessRelevant = false);
+    private sealed record Entry(int DocumentId, Id<MediaItem> ItemId, double Score, int? KeywordRank, float? Similarity, bool IsLessRelevant = false, TimeSpan? KeyframeTime = null);
 
     private VectorIndex? ReadyIndexOf(IOpenLibrary library) =>
         current is { } search && ReferenceEquals(search.Library, library) ? search.ReadyIndex : null;

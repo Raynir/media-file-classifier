@@ -271,6 +271,26 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Search_SemanticHitWithAKeyframe_GetsTheKeyframeMoment_KeywordHitDoesNot()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        sender.Hits =
+        [
+            new SearchHit(items[0].Id, 0.9, null, 0.4f, SearchFields.None) { KeyframeTime = TimeSpan.FromSeconds(84) },
+            new SearchHit(items[1].Id, 0.5, 1, null, SearchFields.Title) { KeyframeTime = TimeSpan.FromSeconds(3) },
+        ];
+        source.SetText("beach");
+
+        await source.GetPageAsync(0, 10, Token);
+
+        var semantic = source.GetMatch(items[0].Id)!;
+        Assert.Equal(new MatchMoment(TimeSpan.FromSeconds(84), MomentKind.Keyframe), semantic.KeyframeMoment);
+        Assert.Equal(semantic.KeyframeMoment, semantic.BestMoment);
+        Assert.Null(source.GetMatch(items[1].Id)!.BestMoment);
+    }
+
+    [Fact]
     public async Task Search_PagesTheHitsInRelevanceOrder_AndSaysWhyEachMatched()
     {
         await OpenLibraryAsync(4);

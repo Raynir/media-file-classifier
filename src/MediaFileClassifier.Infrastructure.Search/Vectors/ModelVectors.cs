@@ -24,6 +24,7 @@ internal sealed class ModelVectors(int dimension)
     private readonly Dictionary<Id<MediaItem>, int> ordinalsByItem = [];
     private Half[] halves = [];
     private int[] vectorOrdinals = [];
+    private int[] keyframeMs = [];
     private int vectorCount;
     private int[] documentIds = [];
     private Id<MediaItem>[] itemIds = [];
@@ -57,10 +58,12 @@ internal sealed class ModelVectors(int dimension)
     /// <param name="documentId">The item's document ID.</param>
     /// <param name="itemId">The item.</param>
     /// <param name="vectors">One or more vectors, back to back, as half-precision little-endian bytes.</param>
-    public void Upsert(int documentId, Id<MediaItem> itemId, ReadOnlySpan<byte> vectors)
+    /// <param name="keyframeTimes">Each vector's keyframe timestamp in milliseconds, or -1 for a vector that isn't a
+    /// keyframe's, such as the whole-item vector; empty when none is a keyframe's.</param>
+    public void Upsert(int documentId, Id<MediaItem> itemId, ReadOnlySpan<byte> vectors, ReadOnlySpan<int> keyframeTimes = default)
     {
         var values = vectors.Length / sizeof(short);
-        var start = Append(documentId, itemId, values);
+        var start = Append(documentId, itemId, values, keyframeTimes);
         var target = halves.AsSpan(start, values);
         for (var i = 0; i < values; i++)
         {
@@ -77,9 +80,11 @@ internal sealed class ModelVectors(int dimension)
     /// <param name="documentId">The item's document ID.</param>
     /// <param name="itemId">The item.</param>
     /// <param name="vectors">One or more vectors, back to back.</param>
-    public void Upsert(int documentId, Id<MediaItem> itemId, ReadOnlySpan<float> vectors)
+    /// <param name="keyframeTimes">Each vector's keyframe timestamp in milliseconds, or -1 for a vector that isn't a
+    /// keyframe's; empty when none is a keyframe's.</param>
+    public void Upsert(int documentId, Id<MediaItem> itemId, ReadOnlySpan<float> vectors, ReadOnlySpan<int> keyframeTimes = default)
     {
-        var start = Append(documentId, itemId, vectors.Length);
+        var start = Append(documentId, itemId, vectors.Length, keyframeTimes);
         TensorPrimitives.ConvertToHalf(vectors, halves.AsSpan(start, vectors.Length));
         AddFirstVector(itemCount - 1, 1);
         CompactIfSparse();
@@ -207,11 +212,16 @@ internal sealed class ModelVectors(int dimension)
         return result.ToList(ordinal => (documentIds[ordinal], itemIds[ordinal]));
     }
 
-    private int Append(int documentId, Id<MediaItem> itemId, int values)
+    private int Append(int documentId, Id<MediaItem> itemId, int values, ReadOnlySpan<int> keyframeTimes)
     {
         if (values == 0 || values % Dimension != 0)
         {
             throw new ArgumentException($"Expected one or more {Dimension}-value vectors, got {values} values.", nameof(values));
+        }
+
+        if (!keyframeTimes.IsEmpty && keyframeTimes.Length != values / Dimension)
+        {
+            throw new ArgumentException($"Expected {values / Dimension} keyframe times, got {keyframeTimes.Length}.", nameof(keyframeTimes));
         }
 
         if (ordinalsByDocument.TryGetValue(documentId, out var old))
@@ -244,6 +254,15 @@ internal sealed class ModelVectors(int dimension)
         ordinalsByDocument[documentId] = ordinal;
         ordinalsByItem[itemId] = ordinal;
         vectorOrdinals.AsSpan(vectorCount, count).Fill(ordinal);
+        if (keyframeTimes.IsEmpty)
+        {
+            keyframeMs.AsSpan(vectorCount, count).Fill(-1);
+        }
+        else
+        {
+            keyframeTimes.CopyTo(keyframeMs.AsSpan(vectorCount, count));
+        }
+
         var start = vectorCount * Dimension;
         vectorCount += count;
         return start;
@@ -258,6 +277,7 @@ internal sealed class ModelVectors(int dimension)
 
         var capacity = Math.Max(vectors, Math.Max(1024, vectorOrdinals.Length * 2));
         Array.Resize(ref vectorOrdinals, capacity);
+        Array.Resize(ref keyframeMs, capacity);
         Array.Resize(ref halves, capacity * Dimension);
     }
 
@@ -273,6 +293,7 @@ internal sealed class ModelVectors(int dimension)
         var liveVectors = vectorCount - removedVectors;
         var newHalves = new Half[Math.Max(1024, liveVectors) * Dimension];
         var newVectorOrdinals = new int[Math.Max(1024, liveVectors)];
+        var newKeyframeMs = new int[newVectorOrdinals.Length];
         var liveItems = ordinalsByDocument.Count;
         var newDocumentIds = new int[Math.Max(1024, liveItems)];
         var newItemIds = new Id<MediaItem>[newDocumentIds.Length];
@@ -290,6 +311,7 @@ internal sealed class ModelVectors(int dimension)
             var count = vectorCounts[ordinal];
             halves.AsSpan(firstVectors[ordinal] * Dimension, count * Dimension).CopyTo(newHalves.AsSpan(nextVector * Dimension));
             newVectorOrdinals.AsSpan(nextVector, count).Fill(nextItem);
+            keyframeMs.AsSpan(firstVectors[ordinal], count).CopyTo(newKeyframeMs.AsSpan(nextVector));
             newDocumentIds[nextItem] = documentIds[ordinal];
             newItemIds[nextItem] = itemIds[ordinal];
             newFirstVectors[nextItem] = nextVector;
@@ -302,6 +324,7 @@ internal sealed class ModelVectors(int dimension)
 
         halves = newHalves;
         vectorOrdinals = newVectorOrdinals;
+        keyframeMs = newKeyframeMs;
         documentIds = newDocumentIds;
         itemIds = newItemIds;
         firstVectors = newFirstVectors;
@@ -369,14 +392,24 @@ internal sealed class ModelVectors(int dimension)
             var document = documentIds[ordinal];
             if (!removed[ordinal] && (excludeDocumentIds is null || !excludeDocumentIds.Contains(document)) && (mask is null || (document < mask.Length && mask[document])))
             {
+                // The best keyframe is tracked apart from the best vector: the whole-item vector, a mean of the
+                // keyframes, can score best but points to no moment (E09-S06-T03).
                 var best = float.NegativeInfinity;
+                var bestKeyframe = float.NegativeInfinity;
+                var moment = -1;
                 for (var i = v; i < runEnd; i++)
                 {
                     TensorPrimitives.ConvertToSingle(halves.AsSpan(i * Dimension, Dimension), scratch);
-                    best = Math.Max(best, TensorPrimitives.Dot(scratch, query));
+                    var score = TensorPrimitives.Dot(scratch, query);
+                    best = Math.Max(best, score);
+                    if (keyframeMs[i] >= 0 && score > bestKeyframe)
+                    {
+                        bestKeyframe = score;
+                        moment = keyframeMs[i];
+                    }
                 }
 
-                topK.Offer(ordinal, document, best);
+                topK.Offer(ordinal, document, best, moment);
             }
 
             v = runEnd;
@@ -392,4 +425,6 @@ internal sealed class ModelVectors(int dimension)
 /// <param name="DocumentId">The item's document ID.</param>
 /// <param name="ItemId">The item.</param>
 /// <param name="Similarity">Cosine similarity of the item's best vector to the query.</param>
-internal readonly record struct VectorHit(int DocumentId, Id<MediaItem> ItemId, float Similarity);
+/// <param name="KeyframeTime">The timestamp of the item's keyframe most similar to the query, or <c>null</c> when the
+/// item has no keyframe vectors.</param>
+internal readonly record struct VectorHit(int DocumentId, Id<MediaItem> ItemId, float Similarity, TimeSpan? KeyframeTime = null);

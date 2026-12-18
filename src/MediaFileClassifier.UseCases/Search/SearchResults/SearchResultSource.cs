@@ -479,7 +479,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
                     if (summaries.TryGetValue(hit.ItemId, out var summary))
                     {
                         page.Add(summary);
-                        search.Matches[hit.ItemId] = new ResultMatch(hit.MatchedFields, hit.Similarity is not null, hit.IsLessRelevant);
+                        search.Matches[hit.ItemId] = new ResultMatch(hit.MatchedFields, hit.Similarity is not null, hit.IsLessRelevant)
+                        {
+                            // Only a semantic hit has a keyframe moment (D886).
+                            KeyframeMoment = hit.Similarity is not null && hit.KeyframeTime is { } time ? new MatchMoment(time, MomentKind.Keyframe) : null,
+                        };
                     }
                 }
 

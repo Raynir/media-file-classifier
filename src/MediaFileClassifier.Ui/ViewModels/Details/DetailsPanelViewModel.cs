@@ -49,6 +49,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     private readonly IResultAnnotations? annotations;
     private readonly IMediaResultSource? resultSource;
     private Id<MediaItem>? matchOpenedFor;
+    private bool cardRefreshPending;
     private readonly ISender sender;
     private readonly ShellRegions regions;
     private readonly ShellLayout layout;
@@ -156,10 +157,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             strip.OpenPlayer = OpenInPlayer;
         }
 
+        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch };
         MatchBar = new MatchBarViewModel(localizer) { SeekTo = SeekToMatch, OpenInPlayerCommand = strip?.OpenInPlayerCommand };
 
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
         Editor.PropertyChanged += OnEditorChanged;
+        WatchCardTexts();
         BulkEditor = new BulkEditorViewModel(sender, localizer, logger, undoStore);
         BulkEditor.PropertyChanged += OnBulkEditorChanged;
         selection.Changed += OnSelectionChanged;
@@ -213,6 +216,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// search.
     /// </summary>
     public MatchBarViewModel MatchBar { get; }
+
+    /// <summary>
+    /// Gets the "Why it matched" card at the top of the Overview tab (E09-S06-T02).
+    /// </summary>
+    public WhyItMatchedCardViewModel WhyCard { get; }
 
     /// <summary>
     /// Gets the metadata editor of the shown item (E07-S02).
@@ -552,6 +560,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
     private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MetadataEditorViewModel.ItemId) or nameof(MetadataEditorViewModel.HasTags) or nameof(MetadataEditorViewModel.HasTranscript))
+        {
+            RefreshCard();
+        }
+
         if (e.PropertyName == nameof(MetadataEditorViewModel.HasPreviousRun))
         {
             OnPropertyChanged(nameof(CanCompareRuns));
@@ -712,6 +725,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     // strip tag follow the new match, without seeking.
     private void OnResultsChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
     {
+        RefreshCard();
         if (disposed || Item is not { } item || previewFor?.Id != item.Id)
         {
             return;
@@ -728,6 +742,41 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
         UpdateMatchBarAction();
     });
+
+    // The card reads the editor's texts, which load after the item does, and follows the search and the user's edits.
+    private void WatchCardTexts()
+    {
+        foreach (var field in Editor.Descriptive.Concat(Editor.Analysis).Append(Editor.Transcript))
+        {
+            field.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(EditableFieldViewModel.Text))
+                {
+                    RefreshCard();
+                }
+            };
+        }
+    }
+
+    private void RefreshCard()
+    {
+        if (cardRefreshPending)
+        {
+            return;
+        }
+
+        cardRefreshPending = true;
+        UiDispatch.Post(() =>
+        {
+            cardRefreshPending = false;
+            if (disposed)
+            {
+                return;
+            }
+
+            WhyCard.Show(!IsBulk && Item is { } item ? annotations?.GetMatch(item.Id) : null, Item?.FileName ?? string.Empty, Editor);
+        });
+    }
 
     private string? WhyMomentsUnavailable(ItemLocation location) => location.Availability switch
     {
@@ -1205,6 +1254,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
         var sameItem = item is not null && Item?.Id == item.Id;
         Item = item;
+        RefreshCard();
 
         // The same item shown again, e.g. after a change elsewhere, keeps what the user has staged in the editor.
         if (!IsBulk && !(sameItem && Editor.IsDirty))

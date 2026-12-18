@@ -313,6 +313,25 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Search_GivesEachKeywordHitTheTermsTheSearchUsed_ForHighlighting()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        sender.Terms = ["beach", "sunset"];
+        sender.Hits =
+        [
+            new SearchHit(items[0].Id, 0.9, null, null, SearchFields.Description),
+            new SearchHit(items[1].Id, 0.5, 1, 0.3f, SearchFields.None),
+        ];
+        source.SetText("beach sunset");
+
+        await source.GetPageAsync(0, 10, Token);
+
+        Assert.Equal(["beach", "sunset"], source.GetMatch(items[0].Id)!.MatchedTerms);
+        Assert.Empty(source.GetMatch(items[1].Id)!.MatchedTerms);
+    }
+
+    [Fact]
     public async Task Search_CountAndSummary_FeedTheNotice_AndSkipHitsOfDeletedItems()
     {
         await OpenLibraryAsync(2);
@@ -849,6 +868,8 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     {
         public IReadOnlyList<SearchHit> Hits { get; set; } = [];
 
+        public IReadOnlyList<string> Terms { get; set; } = [];
+
         public int LessRelevantCount { get; set; }
 
         public SemanticSearchStatus Semantic { get; set; } = SemanticSearchStatus.Used;
@@ -890,7 +911,7 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
             var page = Hits.Skip(query.Offset).Take(query.Limit).ToList();
             var mode = Semantic == SemanticSearchStatus.Used ? SearchMode.Hybrid : SearchMode.Keyword;
-            return (TResponse)(object)new MediaSearchResults(page, Hits.Count, [], mode, Semantic, LessRelevantCount);
+            return (TResponse)(object)new MediaSearchResults(page, Hits.Count, Terms, mode, Semantic, LessRelevantCount);
         }
     }
 }

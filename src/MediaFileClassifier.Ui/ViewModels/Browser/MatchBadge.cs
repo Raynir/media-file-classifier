@@ -30,7 +30,7 @@ public sealed record MatchBadge(Geometry? Icon, string? Text, string ToolTip)
     /// </summary>
     public const int MaxInRow = 4;
 
-    private static readonly Dictionary<string, Geometry> Icons = [];
+    private static readonly Dictionary<string, Geometry?> Icons = [];
 
     // Moment carriers (Visual, Transcript) first because they can jump; "Other" has no badge (it's in the tooltip only).
     private static readonly (SearchFields Field, string Icon, string Name)[] Fields =
@@ -82,7 +82,7 @@ public sealed record MatchBadge(Geometry? Icon, string? Text, string ToolTip)
         var badges = new List<MatchBadge>(shown + 1);
         for (var i = 0; i < shown; i++)
         {
-            badges.Add(new MatchBadge(Lookup(all[i].Icon), null, all[i].Name));
+            badges.Add(new MatchBadge(IconFor(all[i].Icon)!, null, all[i].Name));
         }
 
         if (shown < all.Count)
@@ -94,17 +94,17 @@ public sealed record MatchBadge(Geometry? Icon, string? Text, string ToolTip)
         return badges;
     }
 
-    private static Geometry Lookup(string key)
+    internal static Geometry? IconFor(string key)
     {
-        if (!Icons.TryGetValue(key, out var icon))
+        if (!Icons.TryGetValue(key, out var icon) || icon is null)
         {
-            icon = Application.Current?.TryGetResource(key, null, out var resource) == true && resource is Geometry geometry ? geometry : null!;
+            icon = Application.Current?.TryGetResource(key, null, out var resource) == true && resource is Geometry geometry ? geometry : null;
             if (icon is not null)
             {
                 Icons[key] = icon;
             }
         }
 
-        return icon!;
+        return icon;
     }
 }

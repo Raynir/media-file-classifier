@@ -214,6 +214,16 @@
     <value>Keyframe at {0}, best match</value>
     <comment>{0}: the time in the video, e.g. 1:24.</comment>
   </data>
+  <data name="Match_Card_Title" xml:space="preserve">
+    <value>Why it matched</value>
+  </data>
+  <data name="Match_Card_Visual" xml:space="preserve">
+    <value>The picture looks like your search.</value>
+  </data>
+  <data name="Match_JumpTo" xml:space="preserve">
+    <value>Jump to {0}</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
   <data name="Match_Badge_More" xml:space="preserve">
     <value>+{0}</value>
     <comment>{0}: how many more places the search matched in than the tile has badges for.</comment>

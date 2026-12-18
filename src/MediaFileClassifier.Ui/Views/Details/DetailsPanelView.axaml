@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Details"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
              xmlns:d="using:MediaFileClassifier.Ui.Details"
              xmlns:v="using:MediaFileClassifier.Ui.Views.Details"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
@@ -334,6 +335,60 @@
       <TabItem Header="{l:Loc Details_Tab_Overview}">
         <Panel>
           <DockPanel IsVisible="{Binding IsSingleEdit}">
+            <!-- Why it matched (E09-S06-T02, D885): only while a search is active and matched this item. -->
+            <Expander DockPanel.Dock="Top"
+                      Margin="{DynamicResource Padding.Compact}"
+                      IsVisible="{Binding WhyCard.IsVisible}"
+                      IsExpanded="{Binding WhyCard.IsExpanded, Mode=TwoWay}"
+                      Header="{Binding WhyCard.Title}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      AutomationProperties.Name="{Binding WhyCard.Title}">
+              <ItemsControl ItemsSource="{Binding WhyCard.Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MatchRowViewModel">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4" AutomationProperties.Name="{Binding AccessibleName}">
+                      <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Path Data="{Binding Icon}" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource Brush.Text.Tertiary}" />
+                          <TextBlock Text="{Binding Label}" Classes="Secondary" FontSize="{DynamicResource FontSize.Caption}" />
+                        </StackPanel>
+                        <c:HighlightedText Source="{Binding Excerpt}"
+                                           Terms="{Binding Terms}"
+                                           MaxLines="3"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding Excerpt, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding HasChips}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MatchChip">
+                              <Border Margin="0,0,4,0"
+                                      BorderThickness="1"
+                                      BorderBrush="{DynamicResource Brush.Border.Divider}"
+                                      CornerRadius="{DynamicResource Radius.Control}"
+                                      Padding="{DynamicResource Padding.Badge}">
+                                <c:HighlightedText Source="{Binding Text}" Terms="{Binding Terms}" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <Button Grid.Column="1"
+                              Content="{Binding MomentText}"
+                              Command="{Binding JumpCommand}"
+                              IsVisible="{Binding JumpCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              VerticalAlignment="Top"
+                              AutomationProperties.Name="{Binding JumpName}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
             <!-- Compare AI runs (E08-S06): only when an analyzer kept a previous run. -->
             <HyperlinkButton x:Name="CompareRunsLink"
                              DockPanel.Dock="Top"

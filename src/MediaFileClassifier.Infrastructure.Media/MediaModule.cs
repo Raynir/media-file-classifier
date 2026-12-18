@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Audio;
 using MediaFileClassifier.Infrastructure.Abstractions.Errors;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
@@ -5,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Previews;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Media.Audio;
 using MediaFileClassifier.Infrastructure.Media.Formats;
 using MediaFileClassifier.Infrastructure.Media.Frames;
 using MediaFileClassifier.Infrastructure.Media.Metadata;
@@ -23,7 +25,7 @@ public static class MediaModule
     /// <summary>
     /// Adds the format registry, a handler for each MVP format (D010) and the metadata extractors, the thumbnail generators and the thumbnail cache. A new format is
     /// another <see cref="IMediaFormatHandler"/> registration here. Video metadata, thumbnails and frame sampling need the capability service of
-    /// <c>AddInfrastructure</c>, and frame sampling its perceptual hasher.
+    /// <c>AddInfrastructure</c>, and frame sampling its perceptual hasher. Audio extraction (E06-S09) uses the same FFmpeg.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <returns>The same service collection, for chaining.</returns>
@@ -43,6 +45,7 @@ public static class MediaModule
         services.TryAddSingleton<Abstractions.Search.ISearchImageStore, SearchImageStore>();
         services.TryAddSingleton<IPreviewDecoder, SkiaPreviewDecoder>();
         services.TryAddSingleton<IFrameSampler, FrameSampler>();
+        services.TryAddSingleton<IAudioExtractor, FfmpegAudioExtractor>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, JpegFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, PngFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, WebPFormatHandler>());

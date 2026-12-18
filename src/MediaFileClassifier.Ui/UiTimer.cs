@@ -12,7 +12,7 @@ namespace MediaFileClassifier.Ui;
 /// does one from before a restart: every start arms a new clock timer that only knows its own generation. A handler
 /// that throws doesn't end the timer. A tick that arrives after the UI dispatcher was torn down (the end of a headless
 /// test) is dropped and stops the timer, so it never throws on a thread pool thread, where it would end the process
-/// (MFC-1154). Create it on the UI thread.
+/// (MFC-1154). Create it on the UI thread: it keeps that thread's dispatcher (MFC-1142).
 /// </summary>
 public sealed class UiTimer : IDisposable
 {
@@ -30,7 +30,7 @@ public sealed class UiTimer : IDisposable
     /// <param name="clock">Times the interval.</param>
     /// <param name="interval">The time between starting (or the last tick) and a tick.</param>
     public UiTimer(TimeProvider clock, TimeSpan interval)
-        : this(clock, interval, AvaloniaUiThread.Instance)
+        : this(clock, interval, new AvaloniaUiThread(Dispatcher.UIThread))
     {
     }
 
@@ -225,12 +225,14 @@ public sealed class UiTimer : IDisposable
         }
     }
 
-    private sealed class AvaloniaUiThread : IUiTimerThread
+    // The dispatcher the timer was made on, not Dispatcher.UIThread read when the clock fires: on a thread pool thread
+    // that read makes a new dispatcher owned by that thread whenever the static was reset, as a headless test session
+    // does before each test, and the next test's setup then fails with "a different thread owns it" (MFC-1142). The app
+    // has one dispatcher for its whole life, so there it is the same object.
+    private sealed class AvaloniaUiThread(Dispatcher dispatcher) : IUiTimerThread
     {
-        public static readonly AvaloniaUiThread Instance = new();
+        public bool CheckAccess() => dispatcher.CheckAccess();
 
-        public bool CheckAccess() => Dispatcher.UIThread.CheckAccess();
-
-        public void Post(Action action) => Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
+        public void Post(Action action) => dispatcher.Post(action, DispatcherPriority.Background);
     }
 }

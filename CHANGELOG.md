@@ -7,6 +7,12 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Added
 
 - Video transcripts, groundwork (MFC-366, MFC-369, E06-S09, D007): the audio of a video is read with FFmpeg as 16 kHz mono through a pipe, in 10-minute windows that overlap by 5 seconds, with no temporary files; a video without audio gives "no audio", not a failure, and a missing FFmpeg is reported so a later run can retry. Whisper (Whisper.net 1.9.1, CPU runtime) transcribes each window in process, detects the spoken language (English and Russian, D029) and times its segments. Not yet used by the analysis or the UI. See docs/video-transcripts.md.
+- 1.7.0 UI groundwork (MFC-1171, no screen uses it yet): icons `Icon.Visual`, `Speech`, `SpeechOff`, `Title`, `Description`, `TextScan` and `File`; the `Brush.Highlight.Match` token (dark `#5C4A00`, light `#FFE58F`); `HighlightedText` and `SelectableHighlightedText` (whole-word, case-insensitive highlighting of matched terms, Cyrillic included, `TermHighlighter` in Domain); `FfmpegDownloadLink` (opens https://ffmpeg.org/download.html#build-windows in the browser); `EmptyStateView` (icon, title, body, buttons); and a `gallery dark|light` smoke step (Debug) that shows them.
+
+### Fixed
+
+- CI no longer cancels a release on a slow runner, and a stuck test host leaves evidence (MFC-1168, CI only): the Windows job may take 20 minutes instead of 12; on CI the hang dump fires after 3 minutes without test activity, and xunit waits 300 s for a test host that is still alive after its tests, so the hang dump captures its stacks (`TestResults/*_hang.dmp` in the `test-results` artifact) instead of xunit forcing it out after 10 s.
+- Flaky update tests (MFC-1167, tests only): the status-segment test and the update card's "ready" setup wait for the segment text and the card's own `Changed` handler, not for `UpdateService.State`, which is set before `Changed` is raised.
 
 ## 1.6.0 — 2026-12-17
 

@@ -1,0 +1,10 @@
+<HyperlinkButton xmlns="https://github.com/avaloniaui"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:l="using:MediaFileClassifier.Ui.Localization"
+                 x:Class="MediaFileClassifier.Ui.Controls.FfmpegDownloadLink"
+                 AutomationProperties.Name="{l:Loc Ffmpeg_DownloadLink_Automation}">
+  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+    <TextBlock Text="{l:Loc Ffmpeg_DownloadLink}" VerticalAlignment="Center" />
+    <PathIcon Classes="Small" Data="{StaticResource Icon.OpenExternal}" AutomationProperties.AccessibilityView="Raw" />
+  </StackPanel>
+</HyperlinkButton>

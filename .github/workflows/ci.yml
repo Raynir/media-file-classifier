@@ -28,7 +28,9 @@ jobs:
   build-test:
     name: Build and test (Windows)
     runs-on: windows-latest
-    timeout-minutes: 12
+    # MFC-1168: 6-10 min on a normal runner; a slow one took 1.5x as long and hit the old 12-min limit. A hang fails
+    # earlier through the 3-min hang dump (tests/Directory.Build.targets).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 

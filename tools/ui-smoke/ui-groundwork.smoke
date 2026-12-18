@@ -1,0 +1,7 @@
+# The shared 1.7.0 UI pieces (MFC-1171): icons, highlighted text, FFmpeg link and state pages, dark and light.
+# No screen uses them yet, so the script shows them in a gallery window. Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/ui-groundwork.smoke --out artifacts/ui-smoke
+
+window 1000x700
+gallery dark
+gallery light

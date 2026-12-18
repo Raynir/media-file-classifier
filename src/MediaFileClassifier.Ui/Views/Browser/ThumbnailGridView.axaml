@@ -70,6 +70,27 @@
     <Style Selector="Border.TileMarker Path">
       <Setter Property="Fill" Value="{DynamicResource Brush.Overlay.Foreground}" />
     </Style>
+    <!-- Match badges (E09-S06-T01, D884): a translucent chip with an icon, readable on any thumbnail in both themes. -->
+    <Style Selector="views|MatchBadgeStrip > Border.MatchBadge">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Height" Value="20" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Overlay.Background}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Overlay.Foreground}" />
+    </Style>
+    <Style Selector="views|MatchBadgeStrip > Border.MatchBadge Path">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+      <Setter Property="Stretch" Value="Uniform" />
+      <Setter Property="Fill" Value="{DynamicResource Brush.Overlay.Foreground}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="views|MatchBadgeStrip > Border.MatchBadge TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <!-- The favorite heart (E11-S01): always shown for favorites, and on hover for the others, where a click marks it. -->
     <Style Selector="Border.TileFavorite">
       <Setter Property="HorizontalAlignment" Value="Right" />
@@ -178,7 +199,7 @@
               Classes.Unavailable="{Binding IsUnavailable}"
               ToolTip.Tip="{Binding MatchReason}"
               Width="{Binding Width}"
-              AutomationProperties.Name="{Binding FileName}">
+              AutomationProperties.Name="{Binding AccessibleName}">
         <Panel>
           <DockPanel>
             <StackPanel Classes="TileInfo"
@@ -217,6 +238,13 @@
               <Border Classes="TileMarker" IsVisible="{Binding DurationText, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Text="{Binding DurationText}" FontSize="{DynamicResource FontSize.Caption}" />
               </Border>
+              <!-- Where the search matched (E09-S06-T01, D884); bottom-left, since the duration is bottom-right. -->
+              <views:MatchBadgeStrip Badges="{Binding MatchBadges}"
+                                     Orientation="Horizontal"
+                                     Spacing="{DynamicResource Space.XS}"
+                                     HorizontalAlignment="Left"
+                                     VerticalAlignment="Bottom"
+                                     Margin="{DynamicResource Padding.Compact}" />
               <Border Classes="TileMarker"
                       IsVisible="{Binding IsAnimated}"
                       ToolTip.Tip="{l:Loc Tile_Animated}"
@@ -247,7 +275,7 @@
               Classes.LessRelevant="{Binding IsLessRelevant}"
               Classes.Unavailable="{Binding IsUnavailable}"
               ToolTip.Tip="{Binding MatchReason}"
-              AutomationProperties.Name="{Binding FileName}">
+              AutomationProperties.Name="{Binding AccessibleName}">
         <Panel>
           <views:ListCellsPanel>
             <Panel views:ListCellsPanel.Column="Thumbnail"
@@ -278,6 +306,10 @@
                          TextTrimming="CharacterEllipsis"
                          Margin="{DynamicResource Padding.Badge}"
                          VerticalAlignment="Center" />
+              <views:MatchBadgeStrip Badges="{Binding ListMatchBadges}"
+                                     Orientation="Horizontal"
+                                     Spacing="{DynamicResource Space.XS}"
+                                     VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock views:ListCellsPanel.Column="Type" Classes="Secondary" Text="{Binding TypeText}" />
             <TextBlock views:ListCellsPanel.Column="DateTaken" Classes="Secondary" Text="{Binding DateTakenText}" />

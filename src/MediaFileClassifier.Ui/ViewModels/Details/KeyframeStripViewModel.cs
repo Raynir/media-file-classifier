@@ -397,7 +397,15 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         BestMoment = bestMoment;
         foreach (var keyframe in Keyframes)
         {
-            keyframe.IsBestMatch = bestMoment == keyframe.Timestamp;
+            var isBest = bestMoment == keyframe.Timestamp;
+            if (keyframe.IsBestMatch && !isBest && keyframe.IsSelected && Moment == keyframe.Timestamp)
+            {
+                // It was selected only as the best match: the search is gone, so the choice goes with it.
+                keyframe.IsSelected = false;
+                Moment = null;
+            }
+
+            keyframe.IsBestMatch = isBest;
         }
     }
 

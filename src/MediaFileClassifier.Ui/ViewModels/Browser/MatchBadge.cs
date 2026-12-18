@@ -82,7 +82,7 @@ public sealed record MatchBadge(Geometry? Icon, string? Text, string ToolTip)
         var badges = new List<MatchBadge>(shown + 1);
         for (var i = 0; i < shown; i++)
         {
-            badges.Add(new MatchBadge(IconFor(all[i].Icon)!, null, all[i].Name));
+            badges.Add(new MatchBadge(IconFor(all[i].Icon), null, all[i].Name));
         }
 
         if (shown < all.Count)

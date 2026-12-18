@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Threading;
 using MediaFileClassifier.Testing.Timing;
 
@@ -132,6 +133,35 @@ public sealed class UiTimerTests
         timer.Stop();
         Dispatcher.UIThread.RunJobs();
         Assert.Single(tickThreads);
+    });
+
+    [Fact]
+    public Task Tick_OnAnotherThread_AfterTheUiDispatcherWasReset_GoesToTheTimersDispatcher_AndMakesNoNewOne() => TestApp.RunAsync(() =>
+    {
+        // The headless session clears Dispatcher.UIThread before each test. A tick of an earlier test's timer that read
+        // the static then made a dispatcher owned by the clock's thread, and the next test's setup threw (MFC-1142).
+        var uiThreadField = typeof(Dispatcher).GetField("s_uiThread", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.NotNull(uiThreadField);
+        var clock = new ManualClock();
+        using var timer = new UiTimer(clock, Interval);
+        var ticks = 0;
+        timer.Tick += (_, _) => ticks++;
+        timer.Start();
+        var own = Dispatcher.UIThread;
+
+        uiThreadField.SetValue(null, null);
+        try
+        {
+            AdvanceOnAnotherThread(clock);
+            Assert.Null(uiThreadField.GetValue(null));
+        }
+        finally
+        {
+            uiThreadField.SetValue(null, own);
+        }
+
+        own.RunJobs();
+        Assert.Equal(1, ticks);
     });
 
     [Fact]

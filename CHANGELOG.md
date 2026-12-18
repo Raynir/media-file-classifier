@@ -12,6 +12,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 - CI no longer cancels a release on a slow runner, and a stuck test host leaves evidence (MFC-1168, CI only): the Windows job may take 20 minutes instead of 12; on CI the hang dump fires after 3 minutes without test activity, and xunit waits 300 s for a test host that is still alive after its tests, so the hang dump captures its stacks (`TestResults/*_hang.dmp` in the `test-results` artifact) instead of xunit forcing it out after 10 s.
 - Flaky update tests (MFC-1167, tests only): the status-segment test and the update card's "ready" setup wait for the segment text and the card's own `Changed` handler, not for `UpdateService.State`, which is set before `Changed` is raised.
+- Flaky Ui tests failing with "a different thread owns it" (MFC-1142, MFC-1173): a `UiTimer` now keeps the dispatcher it got when it was created instead of reading `Dispatcher.UIThread` when its clock fires. On a thread pool thread that read made a new dispatcher owned by that thread whenever a headless test session had just reset it, so a real-clock timer left running by one test broke the next test's setup. The app has one dispatcher, so it behaves as before. Such a failure now also lists the work queued on the UI dispatcher and the thread that owns it.
 
 ## 1.6.0 — 2026-12-17
 

@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- CI no longer cancels a release on a slow runner, and a stuck test host leaves evidence (MFC-1168, CI only): the Windows job may take 20 minutes instead of 12; on CI the hang dump fires after 3 minutes without test activity, and xunit waits 300 s for a test host that is still alive after its tests, so the hang dump captures its stacks (`TestResults/*_hang.dmp` in the `test-results` artifact) instead of xunit forcing it out after 10 s.
 - Flaky update tests (MFC-1167, tests only): the status-segment test and the update card's "ready" setup wait for the segment text and the card's own `Changed` handler, not for `UpdateService.State`, which is set before `Changed` is raised.
 
 ## 1.6.0 — 2026-12-17

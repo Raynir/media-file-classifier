@@ -4,7 +4,10 @@
   <!-- MFC-1083: a test host sometimes doesn't exit after its tests (0 CPU). Every `dotnet test` run dumps the stacks of a
        host that is still alive after the timeout and stops it, so the run ends by itself. Override with
        -p:MfcHangDumpTimeout=30m, or -p:TestingPlatformCommandLineArguments= to switch it off. -->
+  <!-- MFC-1168: the timeout counts time without test activity (the slowest default-run test is under 30 s), so CI uses 3m:
+       a stall then fails the job with a dump and the names of the running tests, well before its time limit. -->
   <PropertyGroup>
+    <MfcHangDumpTimeout Condition="'$(MfcHangDumpTimeout)' == '' and '$(CI)' == 'true'">3m</MfcHangDumpTimeout>
     <MfcHangDumpTimeout Condition="'$(MfcHangDumpTimeout)' == ''">10m</MfcHangDumpTimeout>
     <TestingPlatformCommandLineArguments Condition="'$(TestingPlatformCommandLineArguments)' == ''">--hangdump --hangdump-timeout $(MfcHangDumpTimeout)</TestingPlatformCommandLineArguments>
   </PropertyGroup>
@@ -16,4 +19,11 @@
     <MfcLargeTestsFilterApplied>true</MfcLargeTestsFilterApplied>
     <TestingPlatformCommandLineArguments Condition="$(TestingPlatformCommandLineArguments.StartsWith('--hangdump'))">$(TestingPlatformCommandLineArguments) --filter-not-trait "Size=Large"</TestingPlatformCommandLineArguments>
   </PropertyGroup>
+
+  <!-- MFC-1168: xunit forces a test host that is still alive 10 s after its tests to exit ("Foreground threads were left
+       running", exit code 7), which leaves no trace of what kept it alive. On CI (xunit.runner.json) it waits 300 s, so the hang
+       dump above takes its stacks first (TestResults/*_hang.dmp, in the test-results artifact). -->
+  <ItemGroup Condition="'$(CI)' == 'true' and '$(OutputType)' == 'Exe'">
+    <None Include="$(MSBuildThisFileDirectory)ci.xunit.runner.json" Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
 </Project>

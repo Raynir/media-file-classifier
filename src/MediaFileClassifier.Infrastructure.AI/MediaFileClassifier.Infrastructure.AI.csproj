@@ -10,6 +10,8 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.ML.Tokenizers" />
     <PackageReference Include="SkiaSharp" />
+    <!-- The managed API only: the heads bring the native Whisper.net runtime. -->
+    <PackageReference Include="Whisper.net" />
   </ItemGroup>
 
   <ItemGroup>

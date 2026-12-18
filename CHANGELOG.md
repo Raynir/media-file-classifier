@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Video transcripts, groundwork (MFC-366, MFC-369, E06-S09, D007): the audio of a video is read with FFmpeg as 16 kHz mono through a pipe, in 10-minute windows that overlap by 5 seconds, with no temporary files; a video without audio gives "no audio", not a failure, and a missing FFmpeg is reported so a later run can retry. Whisper (Whisper.net 1.9.1, CPU runtime) transcribes each window in process, detects the spoken language (English and Russian, D029) and times its segments. Not yet used by the analysis or the UI. See docs/video-transcripts.md.
+
 ## 1.6.0 — 2026-12-17
 
 ### Added

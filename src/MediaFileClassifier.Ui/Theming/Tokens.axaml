@@ -37,6 +37,8 @@
       <SolidColorBrush x:Key="Brush.State.Hover" Color="#0FFFFFFF" />
       <SolidColorBrush x:Key="Brush.State.Pressed" Color="#08FFFFFF" />
       <SolidColorBrush x:Key="Brush.State.Selected" Color="#1AFFFFFF" />
+      <!-- Matched search words in a text (E09-S06, HighlightedText); SemiBold is the non-colour cue. -->
+      <SolidColorBrush x:Key="Brush.Highlight.Match" Color="#5C4A00" />
       <SolidColorBrush x:Key="Brush.State.Focus" Color="#FFFFFF" />
       <!-- Item status (placeholders) -->
       <SolidColorBrush x:Key="Brush.Status.Pending.Foreground" Color="#BDBDBD" />
@@ -86,6 +88,8 @@
       <SolidColorBrush x:Key="Brush.State.Hover" Color="#0A000000" />
       <SolidColorBrush x:Key="Brush.State.Pressed" Color="#05000000" />
       <SolidColorBrush x:Key="Brush.State.Selected" Color="#14000000" />
+      <!-- Matched search words in a text (E09-S06, HighlightedText); SemiBold is the non-colour cue. -->
+      <SolidColorBrush x:Key="Brush.Highlight.Match" Color="#FFE58F" />
       <SolidColorBrush x:Key="Brush.State.Focus" Color="#1A1A1A" />
       <SolidColorBrush x:Key="Brush.Status.Pending.Foreground" Color="#616161" />
       <SolidColorBrush x:Key="Brush.Status.Pending.Background" Color="#1F616161" />

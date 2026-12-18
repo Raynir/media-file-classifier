@@ -1,4 +1,5 @@
 using System.Numerics.Tensors;
+using System.Runtime.InteropServices;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
@@ -85,12 +86,14 @@ internal sealed class VectorIndex : IDisposable
                 var dimension = list[0].Dimension;
                 var model = GetOrAddModel(modelId, dimension);
                 var values = new float[list.Count * dimension];
+                var keyframeTimes = new int[list.Count];
                 for (var i = 0; i < list.Count; i++)
                 {
                     list[i].Vector.Span.CopyTo(values.AsSpan(i * dimension, dimension));
+                    keyframeTimes[i] = list[i].KeyframeId is { } keyframe && change.KeyframeTimes.TryGetValue(keyframe, out var time) ? ToMilliseconds(time) : -1;
                 }
 
-                model.Upsert(change.DocumentId, itemId, values);
+                model.Upsert(change.DocumentId, itemId, values, keyframeTimes);
             }
         }
         finally
@@ -346,12 +349,16 @@ internal sealed class VectorIndex : IDisposable
         return model;
     }
 
+    // Keyframe times are kept as milliseconds, which reach 24 days; a longer time can't be a keyframe's.
+    private static int ToMilliseconds(TimeSpan time) => (int)Math.Clamp((long)time.TotalMilliseconds, -1, int.MaxValue);
+
     /// <summary>
     /// Collects each item's adjacent vectors from the load, and adds them together.
     /// </summary>
     /// <param name="index">The index being loaded.</param>
     private sealed class Loader(VectorIndex index)
     {
+        private readonly List<int> keyframeTimes = [];
         private byte[] buffer = new byte[4096];
         private int length;
         private StoredVector current;
@@ -377,6 +384,7 @@ internal sealed class VectorIndex : IDisposable
 
             halfVector.CopyTo(buffer.AsSpan(length));
             length += halfVector.Length;
+            keyframeTimes.Add(vector.KeyframeTime is { } time ? ToMilliseconds(time) : -1);
         }
 
         public void Flush()
@@ -390,7 +398,7 @@ internal sealed class VectorIndex : IDisposable
             // (a wrong dimension, a truncated vector) is left out rather than failing the whole load.
             try
             {
-                index.GetOrAddModel(current.ModelId, current.Dimension).Upsert(current.DocumentId, current.ItemId, buffer.AsSpan(0, length));
+                index.GetOrAddModel(current.ModelId, current.Dimension).Upsert(current.DocumentId, current.ItemId, buffer.AsSpan(0, length), CollectionsMarshal.AsSpan(keyframeTimes));
             }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
             {
@@ -398,6 +406,7 @@ internal sealed class VectorIndex : IDisposable
             }
 
             length = 0;
+            keyframeTimes.Clear();
             hasCurrent = false;
         }
     }

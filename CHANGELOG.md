@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Added
 
 - 1.7.0 UI groundwork (MFC-1171, no screen uses it yet): icons `Icon.Visual`, `Speech`, `SpeechOff`, `Title`, `Description`, `TextScan` and `File`; the `Brush.Highlight.Match` token (dark `#5C4A00`, light `#FFE58F`); `HighlightedText` and `SelectableHighlightedText` (whole-word, case-insensitive highlighting of matched terms, Cyrillic included, `TermHighlighter` in Domain); `FfmpegDownloadLink` (opens https://ffmpeg.org/download.html#build-windows in the browser); `EmptyStateView` (icon, title, body, buttons); and a `gallery dark|light` smoke step (Debug) that shows them.
+- Match explanation for search results (E09-S06, MFC-507, MFC-501, MFC-504): a semantic hit knows its best keyframe, found during the vector scan; selecting a video result opens it paused just before that moment, with a "Matched at 1:24" bar (Back to start / Go to match, or Open in player when the app can't play it), a diamond on the timeline and a "Best match" frame in the strip. Result tiles and list rows show icon badges for where the search matched (at most three, then "+N"), the tooltip adds "Moment: 1:24", and the Overview tab starts with a "Why it matched" card whose excerpts highlight the matched terms. Transcript badges and rows will appear once video transcripts exist.
 
 ### Fixed
 

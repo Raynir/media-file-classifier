@@ -61,4 +61,10 @@ public sealed record SearchHit(
     /// <see cref="SearchQuery.RelevanceCut"/>.
     /// </summary>
     public bool IsLessRelevant { get; init; }
+
+    /// <summary>
+    /// Gets the timestamp of the item's keyframe most similar to the query vector (E09-S06-T03), or <c>null</c> when
+    /// the vector search didn't find the item or it has no keyframe vectors.
+    /// </summary>
+    public TimeSpan? KeyframeTime { get; init; }
 }

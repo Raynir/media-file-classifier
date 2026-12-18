@@ -56,6 +56,12 @@ public static class MatchReasonText
             parts.Add(localizer.Get("Search_LessRelevantTile"));
         }
 
-        return parts.Count == 0 ? null : string.Join(" · ", parts);
+        if (parts.Count == 0)
+        {
+            return null;
+        }
+
+        var text = string.Join(" · ", parts);
+        return match.BestMoment is { } moment ? $"{text}\n{localizer.Format("Match_Tooltip_Moment", Format.Timestamp(moment.Time))}" : text;
     }
 }

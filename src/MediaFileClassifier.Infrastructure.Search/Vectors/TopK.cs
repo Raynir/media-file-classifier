@@ -10,7 +10,7 @@ namespace MediaFileClassifier.Infrastructure.Search.Vectors;
 /// <param name="k">Number of entries to keep.</param>
 internal sealed class TopK(int k)
 {
-    private readonly PriorityQueue<int, (float Score, int Document)> heap = new(k + 1, WorstFirst.Instance);
+    private readonly PriorityQueue<(int Ordinal, int Moment), (float Score, int Document)> heap = new(k + 1, WorstFirst.Instance);
 
     /// <summary>
     /// Offers an entry.
@@ -18,15 +18,16 @@ internal sealed class TopK(int k)
     /// <param name="ordinal">The entry.</param>
     /// <param name="document">Its document ID, the tie-breaker.</param>
     /// <param name="score">Its score.</param>
-    public void Offer(int ordinal, int document, float score)
+    /// <param name="moment">Its best keyframe's timestamp in milliseconds, or -1 for none.</param>
+    public void Offer(int ordinal, int document, float score, int moment = -1)
     {
         if (heap.Count < k)
         {
-            heap.Enqueue(ordinal, (score, document));
+            heap.Enqueue((ordinal, moment), (score, document));
         }
         else if (heap.TryPeek(out _, out var worst) && WorstFirst.Instance.Compare((score, document), worst) > 0)
         {
-            heap.DequeueEnqueue(ordinal, (score, document));
+            heap.DequeueEnqueue((ordinal, moment), (score, document));
         }
     }
 
@@ -36,9 +37,9 @@ internal sealed class TopK(int k)
     /// <param name="other">The other.</param>
     public void MergeInto(TopK other)
     {
-        foreach (var (ordinal, (score, document)) in heap.UnorderedItems)
+        foreach (var ((ordinal, moment), (score, document)) in heap.UnorderedItems)
         {
-            other.Offer(ordinal, document, score);
+            other.Offer(ordinal, document, score, moment);
         }
     }
 
@@ -50,10 +51,10 @@ internal sealed class TopK(int k)
     public List<VectorHit> ToList(Func<int, (int Document, Id<MediaItem> Item)> identify)
     {
         var hits = new List<VectorHit>(heap.Count);
-        foreach (var (ordinal, (score, _)) in heap.UnorderedItems)
+        foreach (var ((ordinal, moment), (score, _)) in heap.UnorderedItems)
         {
             var (document, item) = identify(ordinal);
-            hits.Add(new VectorHit(document, item, score));
+            hits.Add(new VectorHit(document, item, score, moment < 0 ? null : TimeSpan.FromMilliseconds(moment)));
         }
 
         hits.Sort(static (a, b) => b.Similarity != a.Similarity ? b.Similarity.CompareTo(a.Similarity) : a.DocumentId.CompareTo(b.DocumentId));

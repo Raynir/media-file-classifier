@@ -515,6 +515,32 @@ public sealed class DetailsPanelTests : IDisposable
         Assert.Equal(MatchBarAction.None, bed.Panel.MatchBar.Action);
         Assert.False(bed.Strip!.HasMatchBar);
         Assert.True(bed.Strip.Keyframes[0].IsBestMatch);
+        Assert.False(bed.Strip.Keyframes[0].IsSelected);
+    });
+
+    [Fact]
+    public Task SearchResult_WhenTheResultsChangeUnderTheSelection_TheBarAndMarksFollow_WithoutSeeking() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true, withVideo: true) { Type = MediaType.Video };
+        var id = bed.Source.Ids[0];
+        bed.Source.Matches[id] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Strip!.HasKeyframes);
+        var requests = bed.Players.Player.Requests.Count;
+        Assert.True(bed.Panel.MatchBar.IsVisible);
+
+        // The search was cleared: the same video stays selected, but nothing matched it any more.
+        bed.Source.Matches.Clear();
+        bed.Source.RaiseChanged();
+        Pump.Until(() => !bed.Panel.MatchBar.IsVisible);
+
+        Assert.Null(bed.Video!.MatchMoment);
+        Assert.False(bed.Strip!.Keyframes[0].IsBestMatch);
+        Assert.Equal(requests, bed.Players.Player.Requests.Count);
     });
 
     [Fact]

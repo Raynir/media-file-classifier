@@ -47,6 +47,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
     private readonly SelectionModel selection;
     private readonly IResultAnnotations? annotations;
+    private readonly IMediaResultSource? resultSource;
+    private Id<MediaItem>? matchOpenedFor;
     private readonly ISender sender;
     private readonly ShellRegions regions;
     private readonly ShellLayout layout;
@@ -123,6 +125,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     {
         Collections = collections;
         annotations = results as IResultAnnotations;
+        resultSource = results;
+        if (annotations is not null && results is not null)
+        {
+            results.Changed += OnResultsChanged;
+        }
+
         this.runComparison = runComparison;
         this.clock = clock ?? TimeProvider.System;
         this.ejects = ejects;
@@ -506,6 +514,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
         disposed = true;
         selection.Changed -= OnSelectionChanged;
+        if (resultSource is not null)
+        {
+            resultSource.Changed -= OnResultsChanged;
+        }
+
         if (folderStatus is not null)
         {
             folderStatus.Changed -= OnFolderStatusChanged;
@@ -694,6 +707,27 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     // The moment the search matched in a video or animated image (E09-S06), while the results come from a search.
     private ResultMatch? MatchOf(ItemDetails item) =>
         item.MediaType is MediaType.Video or MediaType.AnimatedImage ? annotations?.GetMatch(item.Id) : null;
+
+    // The results changed while the selection stayed (a new query, a cleared search): the bar, the timeline mark and the
+    // strip tag follow the new match, without seeking.
+    private void OnResultsChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
+    {
+        if (disposed || Item is not { } item || previewFor?.Id != item.Id)
+        {
+            return;
+        }
+
+        var match = MatchOf(item);
+        MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
+        Video?.ShowMatch(Video is { IsActive: true, FailureText: null } ? match?.BestMoment?.Time : null);
+        Strip?.ShowBest(match?.KeyframeMoment?.Time);
+        if (match?.BestMoment is null)
+        {
+            matchOpenedFor = null;
+        }
+
+        UpdateMatchBarAction();
+    });
 
     private string? WhyMomentsUnavailable(ItemLocation location) => location.Availability switch
     {
@@ -924,8 +958,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             video.ShowMatch(playable ? match?.BestMoment?.Time : null);
             if (playable && match?.BestMoment is { } moment)
             {
-                // A newly selected result opens paused just before its moment (D886); focus stays in the grid.
-                video.JumpTo(MatchBarViewModel.OpeningTime(moment.Time));
+                // A newly selected result opens paused just before its moment (D886); focus stays in the grid. The same
+                // result shown again (an eject cancelled, the file available again) keeps where the user is.
+                if (matchOpenedFor != item.Id)
+                {
+                    matchOpenedFor = item.Id;
+                    video.JumpTo(MatchBarViewModel.OpeningTime(moment.Time));
+                }
+            }
+            else
+            {
+                matchOpenedFor = null;
             }
         }
 
@@ -1157,6 +1200,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             Video?.Show(null);
             Strip?.Show(null);
             MatchBar.Show(null, isAnimation: false);
+            matchOpenedFor = null;
         }
 
         var sameItem = item is not null && Item?.Id == item.Id;

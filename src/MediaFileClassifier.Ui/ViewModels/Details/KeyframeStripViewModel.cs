@@ -299,7 +299,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             {
                 Keyframes = keyframes;
                 IsLoaded = true;
-                if (keyframes.Find(keyframe => keyframe.IsBestMatch) is { } best)
+                if (shown?.MediaType == MediaType.Video && keyframes.Find(keyframe => keyframe.IsBestMatch) is { } best)
                 {
                     // Pre-selected, as if chosen, but without seeking: the panel already opened the video there.
                     best.IsSelected = true;
@@ -379,6 +379,25 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         foreach (var keyframe in old)
         {
             keyframe.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Follows a new best match for the item already shown (the results changed, the selection didn't): the tag moves,
+    /// and nothing is selected, sought or copied.
+    /// </summary>
+    /// <param name="bestMoment">The time of the keyframe that matched best, or <see langword="null"/> for none.</param>
+    public void ShowBest(TimeSpan? bestMoment)
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        BestMoment = bestMoment;
+        foreach (var keyframe in Keyframes)
+        {
+            keyframe.IsBestMatch = bestMoment == keyframe.Timestamp;
         }
     }
 

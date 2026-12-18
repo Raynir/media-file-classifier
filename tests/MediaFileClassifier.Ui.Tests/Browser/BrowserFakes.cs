@@ -39,6 +39,8 @@ internal sealed class FakeResultSource : IMediaResultSource, IResultAnnotations
 
     public event EventHandler? Changed;
 
+    public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
     public int PageRequests { get; private set; }
 
     public int IdRequests { get; private set; }

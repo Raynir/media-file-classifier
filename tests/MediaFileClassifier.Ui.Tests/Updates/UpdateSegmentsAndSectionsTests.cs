@@ -57,9 +57,11 @@ public sealed class UpdateSegmentsAndSectionsTests : IDisposable
         await TestWait.UntilAsync(() => segment.Text!.Contains("40", StringComparison.Ordinal), () => $"text '{segment.Text}'");
 
         updater.ReleaseDownload();
-        await TestWait.UntilAsync(() => service.State == UpdateState.Ready, () => $"state {service.State}");
 
-        Assert.Equal("Restart to update", segment.Text);
+        // The service sets Ready before it raises Changed, and the segment follows on the download's thread, so wait for
+        // the segment itself, not for the state (MFC-1167).
+        await TestWait.UntilAsync(() => segment.Text == "Restart to update", () => $"text '{segment.Text}', state {service.State}");
+        Assert.Equal(UpdateState.Ready, service.State);
         Assert.Equal("Icon.Restart", segment.IconKey);
     }
 

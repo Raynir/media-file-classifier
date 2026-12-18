@@ -51,6 +51,29 @@ public sealed class WhisperTranscriptionProviderTests
     }
 
     [Fact]
+    public async Task TranscribeAsync_MusicOnlyVideo_GivesNoSpeechAndNoText()
+    {
+        // Whisper alone writes "(upbeat music)" for this clip, and made-up words for longer music (E06-S09-T03).
+        var transcript = await TranscribeVideoAsync(SampleMedia.MusicVideo, TranscriptionOptions.Default);
+
+        Assert.Empty(transcript.Segments);
+        Assert.Equal(string.Empty, transcript.Text);
+    }
+
+    [Fact]
+    public async Task TranscribeAsync_DetectorFindsNoSpeech_SkipsWhisper()
+    {
+        RequireFfmpeg();
+        using var provider = WhisperTestModel.CreateProvider(WhisperTestModel.RequireFile(), new NoSpeech());
+        var samples = await ReadSamplesAsync(SampleMedia.EnglishSpeechVideo);
+
+        var output = await provider.TranscribeAsync(new AudioWindow(0, TimeSpan.Zero, samples, IsLast: true), new TranscriptionOptions("en"), Token);
+
+        Assert.Empty(output.Value.Segments);
+        Assert.Equal("en", output.Value.Language);
+    }
+
+    [Fact]
     public async Task TranscribeAsync_WindowLaterInTheMedia_OffsetsTheSegments()
     {
         var path = WhisperTestModel.RequireFile();
@@ -136,5 +159,10 @@ public sealed class WhisperTranscriptionProviderTests
             },
             Token);
         return samples;
+    }
+
+    private sealed class NoSpeech : ISpeechDetector
+    {
+        public Task<IReadOnlyList<SpeechSpan>> DetectAsync(AudioWindow window, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SpeechSpan>>([]);
     }
 }

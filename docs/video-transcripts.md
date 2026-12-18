@@ -2,7 +2,7 @@
 
 Transcripts let search find a video by what is said in it, in English or Russian (D029), and point to the moment. Audio is extracted with FFmpeg and transcribed in process with Whisper through Whisper.net (D007).
 
-Status: audio extraction (T01) and the transcriber (T02) exist; speech detection (T03), segment storage and full-text search (T04, schema 31), the model catalogue entry and size choice (T05) and the Contains speech filter (T06) follow.
+Status: audio extraction (T01), the transcriber (T02) and speech detection (T03) exist; segment storage and full-text search (T04, schema 31), the model catalogue entry and size choice (T05) and the Contains speech filter (T06) follow.
 
 ## Pieces
 
@@ -12,7 +12,10 @@ Status: audio extraction (T01) and the transcriber (T02) exist; speech detection
 | `FfmpegAudioExtractor` | `Infrastructure.Media/Audio` | Runs the local FFmpeg (`-map 0:a:0? -ac 1 -ar 16000 -f s16le pipe:1`) and reads its standard output into one reused window buffer. |
 | `ITranscriptionProvider`, `TranscriptionOptions`, `Transcript`, `TranscriptSegment` | `Infrastructure.Abstractions/AI` | The contract: one window in, a transcript with the detected language and timed segments out. |
 | `TranscriptBuilder` | same | Joins the transcripts of overlapping windows. |
-| `WhisperTranscriptionProvider`, `WhisperModelFile` | `Infrastructure.AI/Transcription` | Whisper.net on its CPU runtime. Not registered yet: T05 gives it the installed model through the model store. |
+| `ISpeechDetector`, `SpeechSpan` | `Infrastructure.Abstractions/Audio` | The contract: where people speak in a window, timed from the start of the media. |
+| `TranscriptSpeechFilter` | `Infrastructure.Abstractions/AI` | Keeps the transcript segments that overlap detected speech, without sound tags. |
+| `SileroSpeechDetector` | `Infrastructure.AI/Transcription` | The Silero VAD model through Whisper.net's VAD; the model ships with the app. |
+| `WhisperTranscriptionProvider`, `WhisperModelFile` | `Infrastructure.AI/Transcription` | Whisper.net on its CPU runtime, after speech detection. Not registered yet: T05 gives it the installed model through the model store. |
 
 ## Audio extraction
 
@@ -29,9 +32,29 @@ Status: audio extraction (T01) and the transcriber (T02) exist; speech detection
 - **Timing:** segment times are from the start of the media. Whisper times segments, not words, and the first segment starts at the window's start even over leading silence.
 - **Speed (CPU, `ggml-small.bin`, i7-14700HX):** about 7 to 10 s per call on a 6-second clip; Whisper pads every call to a 30-second chunk, so long audio goes at about 3 to 4 times real time. Model size and GPU runtimes are T05's choice.
 
+## Speech detection (T03)
+
+Whisper writes something for any audio: on music, noise, silence or a tone it makes up text, and on noise it can loop for minutes. Its own no-speech threshold (`WithNoSpeechThreshold`) changed nothing on the clips below. So every window goes through voice activity detection first:
+
+- **Model:** Silero VAD 5.1.2 as `ggml-silero-v5.1.2.bin` (885 KB, MIT, [ggml-org/whisper-vad](https://huggingface.co/ggml-org/whisper-vad)), run by Whisper.net's `WhisperVadFactory` on the same native runtime as Whisper. It **ships with the app** in the `speech` folder next to the binaries (committed as `src/MediaFileClassifier.Infrastructure.AI/Transcription/ggml-silero-v5.1.2.bin`), unlike the downloaded models, and is checked against its SHA-256 (`29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf`) when loaded.
+- **Gate:** a window with no detected speech gives an empty transcript, and Whisper doesn't run on it. A video in which no window has speech is "no speech".
+- **Filter:** in a window with speech, Whisper transcribes the whole window, and only its segments that overlap the detected speech (widened by 1 s on each side, as Whisper times segments loosely) are kept. Sound tags, such as "(upbeat music)", "[BLANK_AUDIO]", "*applause*" or "♪", are taken out of the text, and a segment left with no letter or digit is dropped.
+
+Measured on the CPU (i7-14700HX, `ggml-small.bin`, 8 threads):
+
+| Clip | Silero VAD | Whisper alone |
+|---|---|---|
+| `video-music.mp4` (12 s of synthesized music) | no speech, 0.2 s | "(upbeat music)", 16 s |
+| the same music looped to 36 s | no speech, 1.2 s | four segments of made-up Sinhala and Khmer text, 226 s |
+| pink noise, 15 s | no speech, 0.05 s | "Municipality of Kilokl Omaha…", 97 s |
+| silence, 30 s | no speech | "[BLANK_AUDIO]" |
+| 440 Hz tone, 2 s (`video-short.mp4`) | no speech | "(Bell)" |
+| `video-speech-en.mp4` / `video-speech-ru.mp4` | 3.9 s / 3.8 s of speech from 1.09 s | the right text |
+| the same speech over the music at −6 dB | 4.2 s / 3.9 s of speech | the right text |
+
 ## Development
 
-- **Sample media:** `tests/SampleMedia/video-speech-en.mp4` and `video-speech-ru.mp4` (synthetic Windows voices, made by `tools/sample-media/New-SpeechSamples.ps1`).
+- **Sample media:** `tests/SampleMedia/video-speech-en.mp4` and `video-speech-ru.mp4` (synthetic Windows voices, made by `tools/sample-media/New-SpeechSamples.ps1`), and `video-music.mp4` (synthesized music with no voice, made by `tools/sample-media/New-MusicSample.ps1`).
 - **Test model:** put a multilingual ggml model in `models/whisper` at the repository root (git-ignored), or point `MFC_WHISPER_DIR` at its folder. `ggml-small.bin` is preferred:
 
   ```powershell
@@ -39,4 +62,4 @@ Status: audio extraction (T01) and the transcriber (T02) exist; speech detection
   Invoke-WebRequest https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin -OutFile models/whisper/ggml-small.bin
   ```
 
-  The file is 487,601,967 bytes, SHA-256 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`. Without it (as on CI) the Whisper tests skip; the audio tests skip without FFmpeg.
+  The file is 487,601,967 bytes, SHA-256 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`. Without it (as on CI) the Whisper tests skip; the audio tests skip without FFmpeg. The speech detector's model is in the repository, so its tests on generated audio run everywhere.

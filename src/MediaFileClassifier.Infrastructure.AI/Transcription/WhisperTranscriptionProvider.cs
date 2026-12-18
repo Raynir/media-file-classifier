@@ -10,9 +10,17 @@ namespace MediaFileClassifier.Infrastructure.AI.Transcription;
 /// app supports (D029), but Whisper's multilingual models detect any.
 /// </summary>
 /// <remarks>
+/// Speech detection comes first (E06-S09-T03): a window without speech gives an empty transcript without running
+/// Whisper, which would make up text for music or noise and take minutes doing it. In a window with speech, only the
+/// segments that overlap the detected speech are kept, without sound tags such as "(upbeat music)"
+/// (<see cref="TranscriptSpeechFilter"/>).
+/// </remarks>
+/// <remarks>
+/// <para>
 /// The model is loaded on first use and kept; each call makes its own Whisper state, so calls may run in parallel (up
 /// to the AI concurrency), each with <c>threads</c> CPU threads (D870: the logical processors but one, shared by the AI
 /// tasks). Which model file is used comes from <c>modelSource</c>; the model catalogue and size choice are E06-S09-T05.
+/// </para>
 /// </remarks>
 public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisposable
 {
@@ -24,6 +32,7 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
     private static readonly ModelIdentity NotInstalledIdentity = new(ProviderId, "whisper");
 
     private readonly Func<WhisperModelFile?> modelSource;
+    private readonly ISpeechDetector speechDetector;
     private readonly Func<int> threads;
     private readonly TimeProvider time;
     private readonly Lock gate = new();
@@ -35,14 +44,17 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
     /// Initializes a new instance of the <see cref="WhisperTranscriptionProvider"/> class.
     /// </summary>
     /// <param name="modelSource">Finds the installed model, or returns <see langword="null"/> when none is.</param>
+    /// <param name="speechDetector">Finds the speech in a window before Whisper runs.</param>
     /// <param name="threads">The CPU threads of one call.</param>
     /// <param name="time">Clock for the call's duration.</param>
-    public WhisperTranscriptionProvider(Func<WhisperModelFile?> modelSource, Func<int> threads, TimeProvider time)
+    public WhisperTranscriptionProvider(Func<WhisperModelFile?> modelSource, ISpeechDetector speechDetector, Func<int> threads, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(modelSource);
+        ArgumentNullException.ThrowIfNull(speechDetector);
         ArgumentNullException.ThrowIfNull(threads);
         ArgumentNullException.ThrowIfNull(time);
         this.modelSource = modelSource;
+        this.speechDetector = speechDetector;
         this.threads = threads;
         this.time = time;
     }
@@ -99,6 +111,12 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
         string? language = null;
         try
         {
+            var speech = await speechDetector.DetectAsync(audio, cancellationToken).ConfigureAwait(false);
+            if (speech.Count == 0)
+            {
+                return new AiOutput<Transcript>(new Transcript(string.Empty, options.Language, []), Id, model.File.Model, null, time.GetElapsedTime(started));
+            }
+
             var processor = model.Factory.CreateBuilder()
                 .WithThreads(Math.Max(1, threads()))
                 .WithLanguage(options.Language ?? "auto")
@@ -115,6 +133,8 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
                     }
                 }
             }
+
+            segments = [.. TranscriptSpeechFilter.Keep(segments, speech)];
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or AiProviderException))
         {

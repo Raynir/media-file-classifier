@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Audio;
 using MediaFileClassifier.Infrastructure.AI.Onnx;
 using MediaFileClassifier.Infrastructure.AI.Transcription;
 using MediaFileClassifier.Testing.Timing;
@@ -21,10 +22,20 @@ internal static class WhisperTestModel
         return FilePath.Value!;
     }
 
-    public static WhisperTranscriptionProvider CreateProvider(string? path) => new(
+    /// <summary>
+    /// Gets the bundled speech detector, shared by the tests (it holds no state between calls).
+    /// </summary>
+    public static SileroSpeechDetector SpeechDetector { get; } = new(SileroSpeechDetector.DefaultModelPath, Threads);
+
+    public static WhisperTranscriptionProvider CreateProvider(string? path) => CreateProvider(path, SpeechDetector);
+
+    public static WhisperTranscriptionProvider CreateProvider(string? path, ISpeechDetector speechDetector) => new(
         () => path is null ? null : new WhisperModelFile(path, new ModelIdentity(WhisperTranscriptionProvider.ProviderId, Path.GetFileNameWithoutExtension(path))),
-        () => OnnxSessionFactory.CpuThreadsPerSession(Environment.ProcessorCount, 1),
+        speechDetector,
+        Threads,
         new ManualClock());
+
+    private static int Threads() => OnnxSessionFactory.CpuThreadsPerSession(Environment.ProcessorCount, 1);
 
     private static string? FindFile()
     {

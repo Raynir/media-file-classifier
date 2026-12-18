@@ -113,6 +113,11 @@ public static class SampleMedia
     public static string RussianSpeechVideo => Combine("video-speech-ru.mp4");
 
     /// <summary>
+    /// Gets a 12 s video with synthesized instrumental music (chords, bass, melody, drums) and no voice.
+    /// </summary>
+    public static string MusicVideo => Combine("video-music.mp4");
+
+    /// <summary>
     /// Gets a PNG with the visible text "Invoice 2026-10-29" and "Счёт на оплату", for OCR.
     /// </summary>
     public static string ImageWithText => Combine("ocr-text.png");

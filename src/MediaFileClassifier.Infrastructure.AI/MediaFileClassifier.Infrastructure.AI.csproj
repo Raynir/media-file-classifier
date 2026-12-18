@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The Silero speech detection model (E06-S09-T03, 885 KB, MIT) ships with the app; Whisper.net reads it from a file. -->
+    <None Include="Transcription/ggml-silero-v5.1.2.bin" Link="speech/ggml-silero-v5.1.2.bin" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="MediaFileClassifier.Infrastructure.Tests" />
   </ItemGroup>
 

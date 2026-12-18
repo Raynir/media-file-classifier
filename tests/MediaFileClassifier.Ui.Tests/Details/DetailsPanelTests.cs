@@ -10,7 +10,9 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
@@ -27,6 +29,7 @@ using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.Views.Details;
+using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemKeyframes;
 using MediaFileClassifier.UseCases.Browsing.Selection;
@@ -37,6 +40,8 @@ using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetBulkMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetItemMetadata;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
+using TimelineMarker = MediaFileClassifier.Ui.Controls.TimelineMarker;
+using TimelineMarkerKind = MediaFileClassifier.Ui.Controls.TimelineMarkerKind;
 using MediatR;
 using SkiaSharp;
 
@@ -422,6 +427,94 @@ public sealed class DetailsPanelTests : IDisposable
 
         strip.Choose(strip.Keyframes[0]);
         Assert.Equal("Selected moment: 02:37", strip.MomentText);
+    });
+
+    [Fact]
+    public Task SearchResult_VideoOpensPausedJustBeforeTheBestKeyframe_WithTheMatchBar() => TestApp.RunAsync(() =>
+    {
+        // E09-S06-T03: something that appears only at the end of the video opens it there.
+        var bed = new Bed(this, 2, withStrip: true, withVideo: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Strip!.HasKeyframes);
+
+        var player = bed.Players.Player;
+        Assert.EndsWith(" 00:02:36 paused", player.Requests[0], StringComparison.Ordinal);
+        var bar = bed.Panel.MatchBar;
+        Assert.True(bar.IsVisible);
+        Assert.Equal("Matched at 02:37 · Visual match", bar.Text);
+        Assert.Equal("Opened at the matched moment, 02:37.", bar.AccessibleName);
+        Assert.Equal(MatchBarAction.Seek, bar.Action);
+        Assert.False(bar.ToggleCommand.CanExecute(null));
+        Pump.Until(() => bed.Video!.Markers.Any(marker => marker.Kind == TimelineMarkerKind.Match));
+        Assert.Equal(new TimelineMarker(TimeSpan.FromSeconds(157), TimelineMarkerKind.Match, "Match at 02:37"), bed.Video!.Markers[^1]);
+        var best = Assert.Single(bed.Strip!.Keyframes);
+        Assert.True(best.IsBestMatch);
+        Assert.True(best.IsSelected);
+        Assert.Equal("Keyframe at 02:37, best match", best.Name);
+        Assert.Null(bed.Strip.MomentText);
+
+        // Back to start and Go to match seek paused, once the video is open.
+        player.SetState(PlaybackState.Paused, TimeSpan.FromMinutes(5));
+        Pump.Until(() => bar.CanSeek);
+        Assert.Equal("Back to start, 00:00", bar.ToggleName);
+        bar.ToggleCommand.Execute(null);
+        Assert.Equal(["Pause", "Seek 00:00:00"], player.Requests[^2..]);
+        Assert.Equal("Go to match", bar.ToggleText);
+        Assert.Equal("Go to match, 02:37", bar.ToggleName);
+        bar.ToggleCommand.Execute(null);
+        Assert.Equal(["Pause", "Seek 00:02:36"], player.Requests[^2..]);
+        Assert.Equal("Back to start", bar.ToggleText);
+
+        // A browsed item has no bar or match marker.
+        bed.Select(1, SelectionGesture.Replace);
+        Assert.False(bar.IsVisible);
+        Assert.Null(bed.Video.MatchMoment);
+    });
+
+    [Fact]
+    public Task SearchResult_WithoutInAppPlayback_PreselectsTheMoment_AndOffersOpenInPlayer_WithoutCopying() => TestApp.RunAsync(() =>
+    {
+        // D887: the time shows, and is copied only when the user opens the player.
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+
+        var strip = bed.Strip!;
+        Assert.Equal(MatchBarAction.OpenInPlayer, bed.Panel.MatchBar.Action);
+        Assert.True(bed.Panel.MatchBar.ShowsOpenInPlayer);
+        Assert.True(strip.HasMatchBar);
+        Assert.False(strip.ShowsOpenInPlayer);
+        Assert.True(strip.CanOpenPlayer);
+        Assert.Equal("Selected moment: 02:37", strip.MomentText);
+        Assert.False(strip.IsMomentCopied);
+    });
+
+    [Fact]
+    public Task SearchResult_AnimatedImage_TagsTheBestFrame_WithoutAButton() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.AnimatedImage };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+
+        Assert.Equal("Best frame at 02:37", bed.Panel.MatchBar.Text);
+        Assert.Equal(MatchBarAction.None, bed.Panel.MatchBar.Action);
+        Assert.False(bed.Strip!.HasMatchBar);
+        Assert.True(bed.Strip.Keyframes[0].IsBestMatch);
     });
 
     [Fact]
@@ -911,7 +1004,7 @@ public sealed class DetailsPanelTests : IDisposable
             Strip = withStrip ? new KeyframeStripViewModel(this, null, null, Localizer.Current) : null;
             Video = withVideo ? new VideoPlayerViewModel(Players, null, null, Layout, Localizer.Current) : null;
             Panel = new DetailsPanelViewModel(
-                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison);
+                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source);
             Selection.ConfirmChange = Guard.ConfirmLeaveAsync;
         }
 

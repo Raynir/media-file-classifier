@@ -67,7 +67,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     /// Gets a value indicating whether the strip is shown: for a video or an animated image.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(CanOpenPlayer), nameof(UnavailableNote))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(CanOpenPlayer), nameof(ShowsOpenInPlayer), nameof(UnavailableNote))]
     public partial bool IsVisible { get; private set; }
 
     /// <summary>
@@ -100,14 +100,14 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     /// "Open in player" is offered (D026). Set by the panel.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanOpenPlayer), nameof(UnavailableNote))]
+    [NotifyPropertyChangedFor(nameof(CanOpenPlayer), nameof(ShowsOpenInPlayer), nameof(UnavailableNote))]
     public partial bool IsFallback { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the file can be opened: it's there. Set by the panel.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanOpenPlayer), nameof(UnavailableNote))]
+    [NotifyPropertyChangedFor(nameof(CanOpenPlayer), nameof(ShowsOpenInPlayer), nameof(UnavailableNote))]
     public partial bool IsFileAvailable { get; set; }
 
     /// <summary>
@@ -122,6 +122,24 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     /// Gets a value indicating whether "Open in player" shows.
     /// </summary>
     public bool CanOpenPlayer => IsVisible && IsFallback && IsFileAvailable;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the match bar offers "Open in player" (D887), so the strip doesn't show
+    /// a second one. Set by the panel.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsOpenInPlayer))]
+    public partial bool HasMatchBar { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the strip's own "Open in player" button shows.
+    /// </summary>
+    public bool ShowsOpenInPlayer => CanOpenPlayer && !HasMatchBar;
+
+    /// <summary>
+    /// Gets the time of the keyframe that matched the search best (E09-S06-T03), or <see langword="null"/>.
+    /// </summary>
+    public TimeSpan? BestMoment { get; private set; }
 
     /// <summary>
     /// Gets what shows in place of "Open in player" while the file is offline or missing: the keyframes stay
@@ -152,10 +170,13 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         : localizer.Format(IsMomentCopied ? "Keyframes_MomentCopied" : "Keyframes_MomentSelected", Format.Timestamp(moment));
 
     /// <summary>
-    /// Shows an item's strip: for a video or an animated image the keyframes load; for anything else it hides.
+    /// Shows an item's strip: for a video or an animated image the keyframes load; for anything else it hides. The
+    /// keyframe at <paramref name="bestMoment"/> is selected and tagged "Best match" once it loads, without seeking or
+    /// copying anything (D886, D887).
     /// </summary>
     /// <param name="item">The item, or <see langword="null"/> for none.</param>
-    public void Show(ItemDetails? item)
+    /// <param name="bestMoment">The time of the keyframe that matched the search best, or <see langword="null"/>.</param>
+    public void Show(ItemDetails? item, TimeSpan? bestMoment = null)
     {
         loading?.Cancel();
         loading?.Dispose();
@@ -167,6 +188,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         IsMomentCopied = false;
         IsVisible = item is { MediaType: MediaType.Video or MediaType.AnimatedImage };
         shown = IsVisible ? item : null;
+        BestMoment = IsVisible ? bestMoment : null;
         if (!IsVisible || sender is null)
         {
             return;
@@ -272,10 +294,17 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             }
 
             var keyframes = markers.Select(marker => new KeyframeViewModel(marker, localizer)).ToList();
+            MarkBest(keyframes);
             if (!reload)
             {
                 Keyframes = keyframes;
                 IsLoaded = true;
+                if (keyframes.Find(keyframe => keyframe.IsBestMatch) is { } best)
+                {
+                    // Pre-selected, as if chosen, but without seeking: the panel already opened the video there.
+                    best.IsSelected = true;
+                    Moment = best.Timestamp;
+                }
             }
             else
             {
@@ -353,6 +382,14 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         }
     }
 
+    private void MarkBest(List<KeyframeViewModel> keyframes)
+    {
+        if (BestMoment is { } best && keyframes.Find(keyframe => keyframe.Timestamp == best) is { } match)
+        {
+            match.IsBestMatch = true;
+        }
+    }
+
     private void Clear()
     {
         var old = Keyframes;
@@ -414,7 +451,15 @@ public sealed partial class KeyframeViewModel : ViewModelBase, IDisposable
     /// <summary>
     /// Gets the keyframe's name for screen readers, e.g. "Keyframe at 02:37".
     /// </summary>
-    public string Name => localizer.Format("Keyframes_Frame", TimeText);
+    public string Name => IsBestMatch ? localizer.Format("Match_BestFrameName", TimeText) : localizer.Format("Keyframes_Frame", TimeText);
+
+    /// <summary>
+    /// Gets or sets a value indicating whether this keyframe matched the search best (E09-S06-T03): it's tagged
+    /// "Best match".
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Name))]
+    public partial bool IsBestMatch { get; set; }
 
     /// <summary>
     /// Gets the keyframe's picture, or <see langword="null"/> when there is none.

@@ -17,6 +17,7 @@ using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Collections;
+using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
@@ -45,6 +46,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     internal static readonly TimeSpan OriginalDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly SelectionModel selection;
+    private readonly IResultAnnotations? annotations;
     private readonly ISender sender;
     private readonly ShellRegions regions;
     private readonly ShellLayout layout;
@@ -96,6 +98,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// <param name="runComparison">Shows the re-analysis comparison for Compare AI runs (E08-S06), or
     /// <see langword="null"/> to not offer it.</param>
     /// <param name="collections">The Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> for none.</param>
+    /// <param name="results">The result list, which says where a search result matched (E09-S06), or
+    /// <see langword="null"/> for no match bar.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
         ISender sender,
@@ -114,9 +118,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         FolderStatusChanges? folderStatus = null,
         IEjectNotifications? ejects = null,
         IRunComparisonHost? runComparison = null,
-        DetailsCollectionsViewModel? collections = null)
+        DetailsCollectionsViewModel? collections = null,
+        IMediaResultSource? results = null)
     {
         Collections = collections;
+        annotations = results as IResultAnnotations;
         this.runComparison = runComparison;
         this.clock = clock ?? TimeProvider.System;
         this.ejects = ejects;
@@ -141,6 +147,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             strip.Chosen += OnKeyframeChosen;
             strip.OpenPlayer = OpenInPlayer;
         }
+
+        MatchBar = new MatchBarViewModel(localizer) { SeekTo = SeekToMatch, OpenInPlayerCommand = strip?.OpenInPlayerCommand };
 
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
         Editor.PropertyChanged += OnEditorChanged;
@@ -191,6 +199,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Gets the keyframe strip under the preview (E14-S13), or <see langword="null"/> without one.
     /// </summary>
     public KeyframeStripViewModel? Strip { get; }
+
+    /// <summary>
+    /// Gets the match bar under the preview (E09-S06-T03): where a search result matched, while the list comes from a
+    /// search.
+    /// </summary>
+    public MatchBarViewModel MatchBar { get; }
 
     /// <summary>
     /// Gets the metadata editor of the shown item (E07-S02).
@@ -619,6 +633,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         {
             UpdateFallback();
         }
+
+        if (e.PropertyName == nameof(VideoPlayerViewModel.State))
+        {
+            MatchBar.CanSeek = Video is { IsReady: true };
+        }
     }
 
     // D026: a video that can't play in the app, or an animation too large to, shows its frame and the strip, and the
@@ -628,6 +647,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     {
         if (Strip is null)
         {
+            UpdateMatchBarAction();
             return;
         }
 
@@ -641,7 +661,39 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             MediaType.AnimatedImage => IsAnimationTooLarge,
             _ => false,
         };
+        UpdateMatchBarAction();
     }
+
+    // D886, D887: a video that plays here gets Back to start / Go to match; one that can't gets Open in player, unless
+    // its file is offline or missing (the strip says why). An animated image only shows its best frame.
+    private void UpdateMatchBarAction()
+    {
+        var item = Item;
+        MatchBar.Action = item?.MediaType != MediaType.Video
+            ? MatchBarAction.None
+            : Strip is { IsFallback: true } strip ? (strip.CanOpenPlayer ? MatchBarAction.OpenInPlayer : MatchBarAction.None)
+            : Video is { IsActive: true, FailureText: null } ? MatchBarAction.Seek
+            : MatchBarAction.None;
+        MatchBar.CanSeek = Video is { IsReady: true };
+        if (Strip is not null)
+        {
+            Strip.HasMatchBar = MatchBar.IsVisible && MatchBar.Action == MatchBarAction.OpenInPlayer;
+        }
+    }
+
+    // Back to start and Go to match seek paused (D886): the user starts playback.
+    private void SeekToMatch(TimeSpan time)
+    {
+        if (Video is { IsActive: true, FailureText: null } video)
+        {
+            video.Pause();
+            video.JumpTo(time);
+        }
+    }
+
+    // The moment the search matched in a video or animated image (E09-S06), while the results come from a search.
+    private ResultMatch? MatchOf(ItemDetails item) =>
+        item.MediaType is MediaType.Video or MediaType.AnimatedImage ? annotations?.GetMatch(item.Id) : null;
 
     private string? WhyMomentsUnavailable(ItemLocation location) => location.Availability switch
     {
@@ -861,8 +913,22 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     {
         CancelPreview();
         ListenForEject(item);
+        var match = MatchOf(item);
         Video?.Show(item);
-        Strip?.Show(item);
+        Strip?.Show(item, match?.KeyframeMoment?.Time);
+        MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
+        if (Video is { } video)
+        {
+            // Also for the same file shown again, which keeps the player open: the mark follows the result.
+            var playable = video is { IsActive: true, FailureText: null };
+            video.ShowMatch(playable ? match?.BestMoment?.Time : null);
+            if (playable && match?.BestMoment is { } moment)
+            {
+                // A newly selected result opens paused just before its moment (D886); focus stays in the grid.
+                video.JumpTo(MatchBarViewModel.OpeningTime(moment.Time));
+            }
+        }
+
         UpdateFallback();
         previewFor = item;
         var load = ++previewLoads;
@@ -1090,6 +1156,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             PreviewNote = null;
             Video?.Show(null);
             Strip?.Show(null);
+            MatchBar.Show(null, isAnimation: false);
         }
 
         var sameItem = item is not null && Item?.Id == item.Id;

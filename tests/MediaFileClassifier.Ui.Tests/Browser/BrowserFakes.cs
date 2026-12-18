@@ -22,13 +22,20 @@ namespace MediaFileClassifier.Ui.Tests.Browser;
 /// <summary>
 /// Results made up on the fly, answered synchronously, so the grid can be tested with 100k of them.
 /// </summary>
-internal sealed class FakeResultSource : IMediaResultSource
+internal sealed class FakeResultSource : IMediaResultSource, IResultAnnotations
 {
     private static readonly DateTimeOffset Modified = new(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
     private readonly List<Id<MediaItem>> ids = [];
     private DateTimeOffset clock = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     public FakeResultSource(int count) => Resize(count);
+
+    /// <summary>
+    /// Gets why items are in the results, as a search would say (E09-S06); empty for browsing.
+    /// </summary>
+    public Dictionary<Id<MediaItem>, ResultMatch> Matches { get; } = [];
+
+    public ResultMatch? GetMatch(Id<MediaItem> itemId) => Matches.GetValueOrDefault(itemId);
 
     public event EventHandler? Changed;
 

@@ -173,6 +173,51 @@
   <data name="Keyframes_OpenInPlayer" xml:space="preserve">
     <value>Open in player</value>
   </data>
+  <data name="Match_Bar_MomentVisual" xml:space="preserve">
+    <value>Matched at {0} · Visual match</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Bar_MomentTranscript" xml:space="preserve">
+    <value>Matched at {0} · Transcript</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Bar_BestFrame" xml:space="preserve">
+    <value>Best frame at {0}</value>
+    <comment>{0}: the time in the animated image, e.g. 0:03.</comment>
+  </data>
+  <data name="Match_Bar_BackToStart" xml:space="preserve">
+    <value>Back to start</value>
+  </data>
+  <data name="Match_Bar_GoToMatch" xml:space="preserve">
+    <value>Go to match</value>
+  </data>
+  <data name="Match_Bar_BackToStartName" xml:space="preserve">
+    <value>Back to start, {0}</value>
+    <comment>Accessible name. {0}: the start time, 0:00.</comment>
+  </data>
+  <data name="Match_Bar_GoToMatchName" xml:space="preserve">
+    <value>Go to match, {0}</value>
+    <comment>Accessible name. {0}: the matched time, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Bar_Name" xml:space="preserve">
+    <value>Search match</value>
+    <comment>Accessible name of the match bar group.</comment>
+  </data>
+  <data name="Match_Marker_Tooltip" xml:space="preserve">
+    <value>Match at {0}</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_BestFrameTag" xml:space="preserve">
+    <value>Best match</value>
+  </data>
+  <data name="Match_BestFrameName" xml:space="preserve">
+    <value>Keyframe at {0}, best match</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Announce_Opened" xml:space="preserve">
+    <value>Opened at the matched moment, {0}.</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
   <data name="Details_Preview_None" xml:space="preserve">
     <value>No preview yet.</value>
   </data>

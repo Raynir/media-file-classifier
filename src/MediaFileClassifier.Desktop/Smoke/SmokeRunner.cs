@@ -14,6 +14,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
@@ -151,6 +152,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
                 return await SeedKeyframesAsync(step.Argument);
+            case "seed-match":
+                return await SeedMatchAsync(step.Argument);
             case "seed-runs":
                 return await SeedRunsAsync(step.Argument);
             case "seed-confidence":
@@ -824,6 +827,58 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         await library.Keyframes.ReplaceAsync(summary.Id, [.. sample.Frames.Select(frame => frame.ToKeyframe(summary.Id))], CancellationToken.None);
         await services.GetRequiredService<IKeyframeThumbnails>().StoreAsync(library.Layout, summary.Id, sample.Frames, CancellationToken.None);
         return $"{sample.Frames.Count} keyframes";
+    }
+
+    // Embeddings need the AI model. This stores vectors of a small smoke model, as the analysis does, so that "find
+    // similar" from the image finds the video at its last keyframe (E09-S06-T03): the image's vector is the last
+    // keyframe's, the other keyframes point elsewhere, and the whole-video vector is their mean.
+    private async Task<string> SeedMatchAsync(string argument)
+    {
+        var names = argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (names.Length != 2)
+        {
+            throw new SmokeStepException("expected a video and an image file name");
+        }
+
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        Infrastructure.Abstractions.Repositories.MediaItemSummary Find(string name) => page.FirstOrDefault(item => string.Equals(item.FileName, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{name}'");
+        var video = Find(names[0]);
+        var image = Find(names[1]);
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var keyframes = await library.Keyframes.GetForItemAsync(video.Id, CancellationToken.None);
+        if (keyframes.Count < 2)
+        {
+            throw new SmokeStepException("the video needs two or more keyframes: run seed-keyframes first");
+        }
+
+        const int Dimension = 8;
+        var now = DateTimeOffset.Now;
+        var model = ModelRegistration.Create("smoke", "match-vectors", "1", null, Dimension, now);
+        await library.Models.AddAsync(model, CancellationToken.None);
+        static float[] Axis(int axis)
+        {
+            var vector = new float[Dimension];
+            vector[axis] = 1;
+            return vector;
+        }
+
+        var frameVectors = keyframes.Select((_, i) => i == keyframes.Count - 1 ? Axis(0) : Axis(1 + (i % (Dimension - 1)))).ToList();
+        var mean = new float[Dimension];
+        foreach (var vector in frameVectors)
+        {
+            for (var i = 0; i < Dimension; i++)
+            {
+                mean[i] += vector[i] / frameVectors.Count;
+            }
+        }
+
+        List<Embedding> embeddings = [Embedding.Create(video.Id, model, EmbeddingKind.Image, mean, now)];
+        embeddings.AddRange(keyframes.Select((keyframe, i) => Embedding.Create(video.Id, model, EmbeddingKind.Image, frameVectors[i], now, keyframe.Id)));
+        await library.Embeddings.ReplaceAsync(video.Id, model.Id, embeddings, CancellationToken.None);
+        await library.Embeddings.ReplaceAsync(image.Id, model.Id, [Embedding.Create(image.Id, model, EmbeddingKind.Image, Axis(0), now)], CancellationToken.None);
+        return $"best keyframe at {keyframes[^1].Timestamp}";
     }
 
     // Two describer runs need the AI model. This applies two completed runs as the analysis does, keeping the first as

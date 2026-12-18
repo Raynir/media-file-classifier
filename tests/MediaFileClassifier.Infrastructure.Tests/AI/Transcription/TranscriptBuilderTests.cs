@@ -38,6 +38,18 @@ public sealed class TranscriptBuilderTests
     }
 
     [Fact]
+    public void Build_SpeechTimedOnBothSidesOfTheCut_IsKeptOnce()
+    {
+        // The earlier window times "near" just after the 9 s cut (so it's removed), the later window just before it.
+        var builder = new TranscriptBuilder();
+
+        builder.Add(Window(0, 0, 10), Part("en", (1, 4, "one"), (9.1, 9.8, "near")));
+        builder.Add(Window(1, 8, 10), Part("en", (8.9, 9.6, "near"), (12, 14, "four")));
+
+        Assert.Equal("one near four", builder.Build().Text);
+    }
+
+    [Fact]
     public void Build_Languages_TakesTheOneWithTheMostText()
     {
         var builder = new TranscriptBuilder();

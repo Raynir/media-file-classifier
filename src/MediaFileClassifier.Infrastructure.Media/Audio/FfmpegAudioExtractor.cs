@@ -131,7 +131,7 @@ public sealed partial class FfmpegAudioExtractor(
                 stall.CancelAfter(options.StallTimeout);
                 var read = await stdout.ReadAsync(bytes.AsMemory(carried, ReadBufferSize), CancellationToken.None).ConfigureAwait(false);
                 stall.CancelAfter(Timeout.InfiniteTimeSpan);
-                if (read == 0)
+                if (read == 0 || stall.IsCancellationRequested)
                 {
                     break;
                 }
@@ -172,6 +172,15 @@ public sealed partial class FfmpegAudioExtractor(
         finally
         {
             Kill(process);
+            try
+            {
+                // Observe the error reader, which fails when FFmpeg was stopped early.
+                await errorOutput.ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // Nothing to report: the run already ended another way.
+            }
         }
     }
 
@@ -181,10 +190,11 @@ public sealed partial class FfmpegAudioExtractor(
         {
             if (!process.HasExited)
             {
+                // The whole tree: package-manager shims (Chocolatey, Scoop) start the real ffmpeg as a child that holds the pipes.
                 process.Kill(entireProcessTree: true);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)
         {
             // It has exited meanwhile, or was never started.
         }
@@ -254,6 +264,7 @@ public sealed partial class FfmpegAudioExtractor(
             {
                 if (filled == buffer.Length)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     await EmitAsync(isLast: false, cancellationToken).ConfigureAwait(false);
                     Array.Copy(buffer, buffer.Length - overlap, buffer, 0, overlap);
                     windowStart += buffer.Length - overlap;

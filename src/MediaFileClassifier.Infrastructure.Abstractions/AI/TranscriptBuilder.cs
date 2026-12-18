@@ -7,15 +7,16 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.AI;
 /// </summary>
 /// <remarks>
 /// Windows overlap (<see cref="AudioExtractionOptions.Overlap"/>), so speech in an overlap is transcribed twice. The
-/// middle of each overlap is the cut: a segment that starts before it comes from the earlier window, one that starts
-/// at or after it from the later window. The language is the one detected in the windows with the most text.
+/// middle of each overlap is the cut: the earlier window keeps its segments that start before it, and the later window
+/// adds those that start once the earlier window's kept speech has ended (where its last kept segment ends, or where the
+/// later window starts if that's later). Both windows time the same speech a little
+/// differently, so this neither drops nor repeats a segment near the cut. The language is the one detected in the windows with the most text.
 /// </remarks>
 public sealed class TranscriptBuilder
 {
     private readonly List<TranscriptSegment> segments = [];
     private readonly Dictionary<string, int> languageWeights = new(StringComparer.Ordinal);
     private TimeSpan? previousEnd;
-    private TimeSpan cut;
 
     /// <summary>
     /// Adds the transcript of the next window.
@@ -27,6 +28,7 @@ public sealed class TranscriptBuilder
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(transcript);
+        var from = TimeSpan.Zero;
         if (previousEnd is { } end)
         {
             if (window.Start > end || window.End <= end)
@@ -34,11 +36,12 @@ public sealed class TranscriptBuilder
                 throw new ArgumentException("The window must start within the one added before and end after it.", nameof(window));
             }
 
-            cut = window.Start + ((end - window.Start) / 2);
+            var cut = window.Start + ((end - window.Start) / 2);
             segments.RemoveAll(segment => segment.Start >= cut);
+            from = segments.Count == 0 ? window.Start : Max(segments[^1].End, window.Start);
         }
 
-        segments.AddRange(transcript.Segments.Where(segment => segment.Start >= cut));
+        segments.AddRange(transcript.Segments.Where(segment => segment.Start >= from));
         if (transcript.Language is { Length: > 0 } language)
         {
             languageWeights[language] = languageWeights.GetValueOrDefault(language) + transcript.Text.Length + 1;
@@ -46,6 +49,8 @@ public sealed class TranscriptBuilder
 
         previousEnd = window.End;
     }
+
+    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
     /// <summary>
     /// Builds the joined transcript.

@@ -93,7 +93,7 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
     {
         ArgumentNullException.ThrowIfNull(audio);
         ArgumentNullException.ThrowIfNull(options);
-        var model = GetLoaded();
+        var model = Load();
         var started = time.GetTimestamp();
         var segments = new List<TranscriptSegment>();
         string? language = null;
@@ -137,6 +137,19 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
             loaded = null;
             retired.ForEach(factory => factory.Dispose());
             retired.Clear();
+        }
+    }
+
+    // Load failures become provider errors, as the interface promises; a missing model stays ModelMissing.
+    private LoadedModel Load()
+    {
+        try
+        {
+            return GetLoaded();
+        }
+        catch (Exception ex) when (ex is not (AiProviderException or ObjectDisposedException))
+        {
+            throw new AiProviderException(AiFailureKind.ProviderError, Id, $"The Whisper model couldn't be loaded: {ex.Message}", innerException: ex);
         }
     }
 

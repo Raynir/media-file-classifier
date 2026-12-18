@@ -336,7 +336,8 @@
         <Panel>
           <DockPanel IsVisible="{Binding IsSingleEdit}">
             <!-- Why it matched (E09-S06-T02, D885): only while a search is active and matched this item. -->
-            <Expander DockPanel.Dock="Top"
+            <Expander x:Name="WhyCard"
+                      DockPanel.Dock="Top"
                       Margin="{DynamicResource Padding.Compact}"
                       IsVisible="{Binding WhyCard.IsVisible}"
                       IsExpanded="{Binding WhyCard.IsExpanded, Mode=TwoWay}"

@@ -3,7 +3,7 @@
 # The sample library isn't analyzed (no AI model), so the script stores keyframes and smoke vectors whose best match
 # for the image is the video's last keyframe, then runs "find similar" from the image.
 
-window 1400x900
+window 1400x1150
 command view.theme-light
 # The first-run wizard shows on a fresh app-data folder; skip it so the results show.
 wait-for visible SkipSetup
@@ -34,6 +34,9 @@ wait 2000ms
 shot 01-match-bar-player
 
 # The Overview tab starts with the Why it matched card (E09-S06-T02): a visual match says so, with its moment.
+scroll-to WhyCard
+wait 500ms
+shot 01b-why-it-matched
 
 # Back to start seeks to 0:00, paused; the button then reads Go to match.
 focus MatchToggleButton

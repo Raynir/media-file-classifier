@@ -12,7 +12,8 @@ namespace MediaFileClassifier.Ui;
 /// does one from before a restart: every start arms a new clock timer that only knows its own generation. A handler
 /// that throws doesn't end the timer. A tick that arrives after the UI dispatcher was torn down (the end of a headless
 /// test) is dropped and stops the timer, so it never throws on a thread pool thread, where it would end the process
-/// (MFC-1154). Create it on the UI thread: it keeps that thread's dispatcher (MFC-1142).
+/// (MFC-1154). It keeps the dispatcher that <see cref="Dispatcher.UIThread"/> gives when it is made, and never reads
+/// the static again (MFC-1142); the app has one dispatcher, so it may be made on any thread.
 /// </summary>
 public sealed class UiTimer : IDisposable
 {
@@ -225,7 +226,7 @@ public sealed class UiTimer : IDisposable
         }
     }
 
-    // The dispatcher the timer was made on, not Dispatcher.UIThread read when the clock fires: on a thread pool thread
+    // The dispatcher Dispatcher.UIThread gave when the timer was made, not one read when the clock fires: on a pool thread
     // that read makes a new dispatcher owned by that thread whenever the static was reset, as a headless test session
     // does before each test, and the next test's setup then fails with "a different thread owns it" (MFC-1142). The app
     // has one dispatcher for its whole life, so there it is the same object.

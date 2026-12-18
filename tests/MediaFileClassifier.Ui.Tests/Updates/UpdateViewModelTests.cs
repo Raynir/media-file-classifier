@@ -260,8 +260,19 @@ public sealed class UpdateViewModelTests : IDisposable
     private async Task MakeReadyAsync()
     {
         await card.CheckAsync();
+
+        // The service sets Ready before it raises Changed, so waiting for the state alone races the card following it on
+        // the download's thread (MFC-1167). This handler runs after the card's, which subscribed first.
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Changed += (_, _) =>
+        {
+            if (service.State == UpdateState.Ready)
+            {
+                ready.TrySetResult();
+            }
+        };
         card.DownloadCommand.Execute(null);
-        await TestWait.UntilAsync(() => service.State == UpdateState.Ready, () => $"state {service.State}");
+        await ready.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), TestContext.Current.CancellationToken);
         await card.ShowAsync();
     }
 }

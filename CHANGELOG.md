@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Fixed
+
+- Flaky update tests (MFC-1167, tests only): the status-segment test and the update card's "ready" setup wait for the segment text and the card's own `Changed` handler, not for `UpdateService.State`, which is set before `Changed` is raised.
+
 ## 1.6.0 — 2026-12-17
 
 ### Added

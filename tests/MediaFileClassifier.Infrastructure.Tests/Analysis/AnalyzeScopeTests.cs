@@ -19,7 +19,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Analysis;
 /// </summary>
 public sealed class AnalyzeScopeTests : IAsyncLifetime
 {
-    // ManyItems of 10 instead of 1000, so a few items span several pages: writing thousands of items made these tests take
+    // Pages of 10 instead of 1000, so a few items span several pages: writing thousands of items made these tests take
     // 37 s on a slow CI runner (MFC-1177).
     private const int PageSize = 10;
     private const int ManyItems = (PageSize * 5) / 2; // two and a half pages

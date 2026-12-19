@@ -4,6 +4,7 @@ using MediaFileClassifier.UseCases.Models.DownloadModel;
 using MediaFileClassifier.UseCases.Models.GetModelOffer;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Models.ImportModel;
+using MediatR;
 
 namespace MediaFileClassifier.Ui.Tests.Models;
 
@@ -139,6 +140,43 @@ public sealed class ModelBannerViewModelTests
         Assert.Equal(ModelBannerState.Missing, banner.State);
     }
 
+    [Fact]
+    public async Task Refresh_ThatReadTheOfferBeforeTheInstall_AndEndsAfterIt_KeepsTheBannerHidden()
+    {
+        // MFC-1178: a refresh started before the download (the model changed, or the banner was just made) ends after
+        // the download's own refresh; its old "missing" answer must not bring the banner back, as nothing refreshes it
+        // again.
+        var banner = Create();
+        await banner.RefreshAsync();
+        var gate = sender.HoldNextOffer();
+        var early = banner.RefreshAsync();
+        sender.OnDownload = () => sender.Installed = true;
+
+        await banner.StartDownloadAsync();
+        Assert.Equal(ModelBannerState.Hidden, banner.State);
+        gate.SetResult();
+        await early;
+
+        Assert.Equal(ModelBannerState.Hidden, banner.State);
+    }
+
+    [Fact]
+    public async Task StartDownload_WhoseOfferReadIsOvertakenByANewerRefresh_StillDownloads()
+    {
+        var banner = Create();
+        var gate = sender.HoldNextOffer();
+        sender.OnDownload = () => sender.Installed = true;
+        var start = banner.StartDownloadAsync();
+
+        await banner.RefreshAsync();
+        Assert.Equal(ModelBannerState.Missing, banner.State);
+        gate.SetResult();
+        await start;
+
+        Assert.Equal(1, sender.Downloads);
+        Assert.Equal(ModelBannerState.Hidden, banner.State);
+    }
+
     private ModelBannerViewModel Create() =>
         new(sender, dialogs, TestLocalizer.EnUs());
 
@@ -147,6 +185,8 @@ public sealed class ModelBannerViewModelTests
     /// </summary>
     private sealed class ModelSender : FakeSender
     {
+        private TaskCompletionSource? hold;
+
         public bool Installed { get; set; }
 
         public int Downloads { get; private set; }
@@ -156,6 +196,20 @@ public sealed class ModelBannerViewModelTests
         public Action OnDownload { get; set; } = () => { };
 
         public Action OnImport { get; set; } = () => { };
+
+        // The next offer is answered now, from the state at this moment, but reaches the caller only once the gate opens.
+        public TaskCompletionSource HoldNextOffer() => hold = new TaskCompletionSource();
+
+        public override Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            if (request is GetModelOfferQuery && hold is { } gate)
+            {
+                hold = null;
+                return HeldAsync(gate.Task, base.Send(request, cancellationToken));
+            }
+
+            return base.Send(request, cancellationToken);
+        }
 
         protected override object? Handle(object request)
         {
@@ -180,6 +234,12 @@ public sealed class ModelBannerViewModelTests
             }
 
             return response;
+        }
+
+        private static async Task<T> HeldAsync<T>(Task gate, Task<T> answer)
+        {
+            await gate;
+            return await answer;
         }
     }
 }

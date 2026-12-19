@@ -146,12 +146,17 @@ public sealed class MaintenanceCommands(
     public async Task<RedoVideosOutcome> RedoVideosAsync()
     {
         var result = await sender.Send(new RedoVideosCommand());
+        if (result.Outcome == RedoVideosOutcome.FfmpegUnavailable)
+        {
+            await dialogs.ShowFfmpegMissingAsync(localizer.Get("Maintenance_RedoVideosNoFfmpeg"), localizer.Get("Folders_Close"));
+            return result.Outcome;
+        }
+
         var message = result.Outcome switch
         {
             RedoVideosOutcome.Started => localizer.Get("Maintenance_RedoVideosStarted"),
             RedoVideosOutcome.NothingToDo => localizer.Get("Maintenance_RedoVideosNothing"),
             RedoVideosOutcome.Busy => localizer.Get("Maintenance_RedoVideosBusy"),
-            RedoVideosOutcome.FfmpegUnavailable => localizer.Get("Maintenance_RedoVideosNoFfmpeg"),
             RedoVideosOutcome.Unavailable => localizer.Get("Command_NoLibraryOpen"),
             _ => null,
         };

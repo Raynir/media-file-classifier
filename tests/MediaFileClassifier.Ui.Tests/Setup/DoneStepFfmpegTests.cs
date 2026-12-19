@@ -1,4 +1,3 @@
-using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Setup;
@@ -52,40 +51,7 @@ public sealed class DoneStepFfmpegTests
 
     private DoneStepViewModel Create(bool available)
     {
-        var service = new FfmpegCapabilities(available);
+        var service = new FakeFfmpegCapabilities(available);
         return new DoneStepViewModel(TestLocalizer.EnUs(), null, service, paths, launcher);
-    }
-
-    private sealed class FfmpegCapabilities : ICapabilityService
-    {
-        private readonly CapabilityFlag flag = new(KnownCapabilities.VideoAnalysis);
-
-        public FfmpegCapabilities(bool available)
-        {
-            if (available)
-            {
-                flag.MarkAvailable();
-            }
-            else
-            {
-                flag.MarkUnavailable(CapabilityReasons.FfmpegMissing());
-            }
-        }
-
-        public event EventHandler<CapabilityChangedEventArgs>? FlagChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public IReadOnlyList<CapabilityFlag> Flags => [flag];
-
-        public CapabilityFlag Get(CapabilityDefinition capability) => flag;
-
-        public void SetAvailable(CapabilityDefinition capability) => flag.MarkAvailable();
-
-        public void SetUnavailable(CapabilityDefinition capability, CapabilityReason reason) => flag.MarkUnavailable(reason);
-
-        public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

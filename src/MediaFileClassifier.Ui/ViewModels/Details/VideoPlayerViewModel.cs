@@ -190,7 +190,7 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     public partial IReadOnlyList<KeyframeMarker> Keyframes { get; private set; } = [];
 
     /// <summary>
-    /// Gets the timeline's markers: the keyframes now, matched moments later (E09-S06).
+    /// Gets the timeline's markers: the keyframes, then the matched moment (E09-S06), if any.
     /// </summary>
     [ObservableProperty]
     public partial IReadOnlyList<TimelineMarker> Markers { get; private set; } = [];
@@ -199,6 +199,12 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     /// Gets the item shown, or <see langword="null"/>.
     /// </summary>
     public ItemDetails? Item { get; private set; }
+
+    /// <summary>
+    /// Gets the moment of the shown video that matched the search (E09-S06-T03), marked on the timeline, or
+    /// <see langword="null"/>.
+    /// </summary>
+    public TimeSpan? MatchMoment { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether an item can play in the preview: a video whose file is there.
@@ -236,6 +242,7 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         FailureText = null;
         ++keyframeLoads;
         Keyframes = [];
+        MatchMoment = null;
         Markers = [];
         player?.Close();
         Position = TimeSpan.Zero;
@@ -261,6 +268,17 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         State = PlaybackState.Opening;
         opening = new CancellationTokenSource();
         _ = OpenAfterDelayAsync(path, opening.Token);
+    }
+
+    /// <summary>
+    /// Marks the moment of the shown video that matched the search on the timeline (D886), or removes the mark. Call
+    /// it after <see cref="Show"/>, which removes it.
+    /// </summary>
+    /// <param name="moment">The moment, or <see langword="null"/> for none.</param>
+    public void ShowMatch(TimeSpan? moment)
+    {
+        MatchMoment = moment;
+        UpdateMarkers();
     }
 
     /// <summary>
@@ -451,7 +469,7 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             }
 
             Keyframes = keyframes;
-            Markers = [.. keyframes.Select(keyframe => new TimelineMarker(keyframe.Timestamp))];
+            UpdateMarkers();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -463,6 +481,14 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             LogKeyframesFailed(logger, ex);
         }
     }
+
+    // The match goes last, so it's drawn over a keyframe at the same time.
+    private void UpdateMarkers() =>
+        Markers =
+        [
+            .. Keyframes.Select(keyframe => new TimelineMarker(keyframe.Timestamp)),
+            .. MatchMoment is { } match ? [new TimelineMarker(match, TimelineMarkerKind.Match, localizer.Format("Match_Marker_Tooltip", Format.Timestamp(match)))] : Array.Empty<TimelineMarker>(),
+        ];
 
     private bool EnsurePlayer()
     {

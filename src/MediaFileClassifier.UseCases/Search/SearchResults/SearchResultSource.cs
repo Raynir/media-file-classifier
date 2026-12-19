@@ -456,9 +456,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
                 // The source of a "find similar" search is result 0, before the hits.
                 var source = offset == 0 ? search.PinnedSource : null;
                 var take = Math.Min(limit, SearchQuery.MaxLimit) - (source is null ? 0 : 1);
-                var hits = take == 0
-                    ? []
-                    : (await SendAsync(search.Query(Math.Max(0, offset - search.Pinned), take, includeFields: true), token).ConfigureAwait(false)).Hits;
+                var answer = take == 0
+                    ? null
+                    : await SendAsync(search.Query(Math.Max(0, offset - search.Pinned), take, includeFields: true), token).ConfigureAwait(false);
+                var hits = answer?.Hits ?? [];
+                var terms = answer?.Terms ?? [];
                 var ids = hits.Select(hit => hit.ItemId).ToList();
                 if (source is not null)
                 {
@@ -479,7 +481,14 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
                     if (summaries.TryGetValue(hit.ItemId, out var summary))
                     {
                         page.Add(summary);
-                        search.Matches[hit.ItemId] = new ResultMatch(hit.MatchedFields, hit.Similarity is not null, hit.IsLessRelevant);
+                        search.Matches[hit.ItemId] = new ResultMatch(hit.MatchedFields, hit.Similarity is not null, hit.IsLessRelevant)
+                        {
+                            // Only a semantic hit has a keyframe moment (D886).
+                            KeyframeMoment = hit.Similarity is not null && hit.KeyframeTime is { } time ? new MatchMoment(time, MomentKind.Keyframe) : null,
+
+                            // The words the keyword search matched, for the highlights (D885).
+                            MatchedTerms = hit.MatchedFields != SearchFields.None ? terms : [],
+                        };
                     }
                 }
 

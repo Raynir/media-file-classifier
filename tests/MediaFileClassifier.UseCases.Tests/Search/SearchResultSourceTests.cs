@@ -271,6 +271,26 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Search_SemanticHitWithAKeyframe_GetsTheKeyframeMoment_KeywordHitDoesNot()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        sender.Hits =
+        [
+            new SearchHit(items[0].Id, 0.9, null, 0.4f, SearchFields.None) { KeyframeTime = TimeSpan.FromSeconds(84) },
+            new SearchHit(items[1].Id, 0.5, 1, null, SearchFields.Title) { KeyframeTime = TimeSpan.FromSeconds(3) },
+        ];
+        source.SetText("beach");
+
+        await source.GetPageAsync(0, 10, Token);
+
+        var semantic = source.GetMatch(items[0].Id)!;
+        Assert.Equal(new MatchMoment(TimeSpan.FromSeconds(84), MomentKind.Keyframe), semantic.KeyframeMoment);
+        Assert.Equal(semantic.KeyframeMoment, semantic.BestMoment);
+        Assert.Null(source.GetMatch(items[1].Id)!.BestMoment);
+    }
+
+    [Fact]
     public async Task Search_PagesTheHitsInRelevanceOrder_AndSaysWhyEachMatched()
     {
         await OpenLibraryAsync(4);
@@ -290,6 +310,25 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Equal(new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false), source.GetMatch(items[0].Id));
         Assert.True(source.GetMatch(items[3].Id)!.IsLessRelevant);
         Assert.Null(source.GetMatch(items[1].Id));
+    }
+
+    [Fact]
+    public async Task Search_GivesEachKeywordHitTheTermsTheSearchUsed_ForHighlighting()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        sender.Terms = ["beach", "sunset"];
+        sender.Hits =
+        [
+            new SearchHit(items[0].Id, 0.9, null, null, SearchFields.Description),
+            new SearchHit(items[1].Id, 0.5, 1, 0.3f, SearchFields.None),
+        ];
+        source.SetText("beach sunset");
+
+        await source.GetPageAsync(0, 10, Token);
+
+        Assert.Equal(["beach", "sunset"], source.GetMatch(items[0].Id)!.MatchedTerms);
+        Assert.Empty(source.GetMatch(items[1].Id)!.MatchedTerms);
     }
 
     [Fact]
@@ -829,6 +868,8 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     {
         public IReadOnlyList<SearchHit> Hits { get; set; } = [];
 
+        public IReadOnlyList<string> Terms { get; set; } = [];
+
         public int LessRelevantCount { get; set; }
 
         public SemanticSearchStatus Semantic { get; set; } = SemanticSearchStatus.Used;
@@ -870,7 +911,7 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
             var page = Hits.Skip(query.Offset).Take(query.Limit).ToList();
             var mode = Semantic == SemanticSearchStatus.Used ? SearchMode.Hybrid : SearchMode.Keyword;
-            return (TResponse)(object)new MediaSearchResults(page, Hits.Count, [], mode, Semantic, LessRelevantCount);
+            return (TResponse)(object)new MediaSearchResults(page, Hits.Count, Terms, mode, Semantic, LessRelevantCount);
         }
     }
 }

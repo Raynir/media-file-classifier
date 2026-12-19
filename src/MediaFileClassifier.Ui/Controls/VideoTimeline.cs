@@ -27,6 +27,7 @@ public sealed class VideoTimeline : Control
     private const double DragThreshold = 3;
     private const double MarkerWidth = 2;
     private const double MarkerHeight = 12;
+    private const double MatchMarkerSize = 10;
 
     /// <summary>
     /// Defines the <see cref="Duration"/> property.
@@ -245,7 +246,18 @@ public sealed class VideoTimeline : Control
         var brush = MarkerBrush ?? Brushes.Gold;
         foreach (var marker in markers)
         {
-            context.FillRectangle(brush, new Rect(XOf(marker.Time) - (MarkerWidth / 2), middle - (MarkerHeight / 2), MarkerWidth, MarkerHeight));
+            var x = XOf(marker.Time);
+            if (marker.Kind == TimelineMarkerKind.Match)
+            {
+                // A diamond, so the match differs from the keyframe bars by shape, not only colour (E09-S06).
+                const double Half = MatchMarkerSize / 2;
+                var diamond = new PolylineGeometry([new Point(x, middle - Half), new Point(x + Half, middle), new Point(x, middle + Half), new Point(x - Half, middle)], isFilled: true);
+                context.DrawGeometry(brush, null, diamond);
+            }
+            else
+            {
+                context.FillRectangle(brush, new Rect(x - (MarkerWidth / 2), middle - (MarkerHeight / 2), MarkerWidth, MarkerHeight));
+            }
         }
     }
 
@@ -296,6 +308,11 @@ public sealed class VideoTimeline : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (!dragging)
+        {
+            ToolTip.SetTip(this, MarkerAt(e.GetPosition(this).X)?.Label);
+        }
+
         if (dragging)
         {
             var x = e.GetPosition(this).X;

@@ -161,7 +161,7 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
 
                 // The (model_id, item_id) index gives the grouping; only each item's few vectors are sorted.
                 command.CommandText = """
-                    SELECT e."model_id", d."doc_id", e."item_id", e."dimension", e."vector"
+                    SELECT e."model_id", d."doc_id", e."item_id", e."dimension", e."vector", k."timestamp"
                     FROM "embedding" e
                     JOIN "search_document" d ON d."item_id" = e."item_id"
                     LEFT JOIN "keyframe" k ON k."id" = e."keyframe_id"
@@ -196,7 +196,8 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
                     }
 
                     reader.GetBytes(4, 0, buffer, 0, length);
-                    var vector = new StoredVector(modelId, checked((int)reader.GetInt64(1)), itemId, reader.GetInt32(3));
+                    TimeSpan? keyframeTime = reader.IsDBNull(5) ? null : TimeSpan.FromMilliseconds(reader.GetInt64(5));
+                    var vector = new StoredVector(modelId, checked((int)reader.GetInt64(1)), itemId, reader.GetInt32(3), keyframeTime);
                     visitor(in vector, buffer.AsSpan(0, length));
                 }
 
@@ -281,10 +282,10 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
     {
         var documents = await ReadDocumentIdsAsync(db, changes.Select(change => change.ItemId), cancellationToken).ConfigureAwait(false);
         var keyframeIds = changes.SelectMany(change => change.Embeddings).Select(embedding => embedding.KeyframeId).OfType<Id<Keyframe>>().ToList();
-        var keyframeIndexes = keyframeIds.Count == 0
+        var keyframes = keyframeIds.Count == 0
             ? []
             : await db.Keyframes.AsNoTracking().Where(keyframe => keyframeIds.Contains(keyframe.Id))
-                .ToDictionaryAsync(keyframe => keyframe.Id, keyframe => keyframe.Index, cancellationToken).ConfigureAwait(false);
+                .ToDictionaryAsync(keyframe => keyframe.Id, cancellationToken).ConfigureAwait(false);
 
         var committed = new List<CommittedEmbeddings>();
         foreach (var change in changes)
@@ -314,10 +315,14 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
             // The order the index keeps and the load reads: whole item first, then keyframes in order.
             var ordered = change.Embeddings
                 .OrderBy(embedding => embedding.KeyframeId is not null)
-                .ThenBy(embedding => embedding.KeyframeId is { } keyframe ? keyframeIndexes.GetValueOrDefault(keyframe) : -1)
+                .ThenBy(embedding => embedding.KeyframeId is { } keyframe ? keyframes.GetValueOrDefault(keyframe)?.Index ?? 0 : -1)
                 .ToList();
             db.Embeddings.AddRange(ordered);
-            committed.Add(new CommittedEmbeddings(document, change with { Embeddings = ordered }));
+            var times = ordered
+                .Select(embedding => embedding.KeyframeId is { } keyframe && keyframes.TryGetValue(keyframe, out var frame) ? frame : null)
+                .OfType<Keyframe>()
+                .ToDictionary(frame => frame.Id, frame => frame.Timestamp);
+            committed.Add(new CommittedEmbeddings(document, change with { Embeddings = ordered }) { KeyframeTimes = times });
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

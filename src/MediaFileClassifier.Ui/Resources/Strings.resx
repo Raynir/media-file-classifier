@@ -2692,6 +2692,12 @@
   <data name="Profile_AnalyzerHelp_ocr" xml:space="preserve">
     <value>Reads text that appears in images, so you can search for it.</value>
   </data>
+  <data name="Profile_Analyzer_transcript" xml:space="preserve">
+    <value>Transcribe speech in videos</value>
+  </data>
+  <data name="Profile_AnalyzerHelp_transcript" xml:space="preserve">
+    <value>Turns what is said in videos into searchable text. It needs FFmpeg and a speech model, and takes time on long videos.</value>
+  </data>
   <data name="Profile_Provider" xml:space="preserve">
     <value>Provider</value>
   </data>

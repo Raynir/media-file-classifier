@@ -75,7 +75,7 @@
               </StackPanel>
             </DockPanel>
 
-            <DockPanel>
+            <DockPanel IsVisible="{Binding HasProviderChoices}">
               <TextBlock Text="{l:Loc Profile_Provider}" Width="{DynamicResource Size.SettingControl}" VerticalAlignment="Center" />
               <ComboBox ItemsSource="{Binding ProviderOptions}"
                         SelectedItem="{Binding SelectedProvider}"
@@ -90,7 +90,7 @@
               </ComboBox>
             </DockPanel>
 
-            <DockPanel>
+            <DockPanel IsVisible="{Binding HasProviderChoices}">
               <TextBlock Text="{l:Loc Profile_Model}" Width="{DynamicResource Size.SettingControl}" VerticalAlignment="Center" />
               <ComboBox ItemsSource="{Binding ModelOptions}"
                         SelectedItem="{Binding SelectedModel}"

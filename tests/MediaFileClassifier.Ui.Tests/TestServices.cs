@@ -79,6 +79,7 @@ internal sealed class TestServices : IAsyncDisposable
             .AddUseCases()
             .AddUi()
             .BuildServiceProvider();
+        UiTimerLeakCheckAttribute.ContainerBuilt();
     }
 
     /// <summary>
@@ -119,6 +120,9 @@ internal sealed class TestServices : IAsyncDisposable
         {
             folder.Dispose();
         }
+
+        // After the container stopped its view models' timers (MFC-1176).
+        UiTimerLeakCheckAttribute.CheckAfterContainer();
     }
 
     private sealed class RefusingHandler : HttpMessageHandler

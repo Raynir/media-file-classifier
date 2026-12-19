@@ -6,6 +6,7 @@ using MediaFileClassifier.Ui.Settings;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Commands;
+using MediaFileClassifier.Ui.Tests.Setup;
 using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.UseCases.Libraries.RecentLibraryList;
 
@@ -183,6 +184,23 @@ public sealed class AppDataSectionViewModelTests
         Assert.False(exit.Exited);
         Assert.NotEqual(string.Empty, section.Status);
     }
+
+    [Fact]
+    public void IsFfmpegMissing_FollowsTheVideoAnalysisCapability_AndRefreshReadsItAgain()
+    {
+        var capabilities = new FakeFfmpegCapabilities(available: false);
+        var section = new AppDataSectionViewModel(paths, usage, launcher, new RecentLibrariesSender(), session, dialog, exit, TestLocalizer.EnUs(), remover, capabilities);
+        Assert.True(section.IsFfmpegMissing);
+
+        capabilities.SetAvailable(MediaFileClassifier.Infrastructure.Abstractions.Capabilities.KnownCapabilities.VideoAnalysis);
+        Assert.True(section.IsFfmpegMissing);
+        section.Refresh();
+
+        Assert.False(section.IsFfmpegMissing);
+    }
+
+    [Fact]
+    public void IsFfmpegMissing_WithoutCapabilityInfo_IsFalse() => Assert.False(Create().IsFfmpegMissing);
 
     [Fact]
     public void WithoutARemover_RemoveIsNotOffered()

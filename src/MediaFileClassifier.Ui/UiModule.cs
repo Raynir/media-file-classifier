@@ -333,6 +333,7 @@ public static class UiModule
             provider.GetService<ITextClipboard>(),
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILogger<KeyframeStripViewModel>>()));
+        services.AddSingleton<TranscriptTabViewModel>();
         services.AddSingleton<DetailsPanelViewModel>();
         services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
             provider.GetRequiredService<DetailsPanelViewModel>(),

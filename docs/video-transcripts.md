@@ -72,6 +72,13 @@ Measured on the CPU (i7-14700HX, `ggml-small.bin`, 8 threads):
 - **Provider:** `AddAi` registers `WhisperTranscriptionProvider` with that file source, the bundled `SileroSpeechDetector` and D870 thread counts. A model change is picked up by the next call; the replaced factory is released once no call runs.
 - **Runtime:** CPU only (D899). Measured on an RTX 4070 laptop with `ggml-small` and a 6 s clip: CPU 13.7–15.6 s, Vulkan 12.8–15.8 s, so no gain; Vulkan adds 58 MB and CUDA 155 MB plus the user's CUDA 12 install.
 - **Re-transcribing:** `CurrentProvenance` includes the `transcript` analyzer when its provider has an installed model, so transcripts of another size are outdated; indexed videos that were never transcribed (and did not fail for good) count too. The model settings offer `RetranscribeVideosCommand` for the videos another size transcribed (transcript step only); the profile page's re-index offer covers all outdated work.
+## Transcript tab and filter (T06)
+
+- **Filter:** `ContainsSpeechFilter` (`has-speech`, order 545, Boolean) is `EXISTS` on `transcript` with `kind = 0` (Speech), so items whose run found no speech or no audio are left out.
+- **Tab:** `GetItemTranscriptQuery` returns a `TranscriptTabState` and the stored transcript. A stored result always shows (it stays readable whatever the setup is now). Otherwise the order is: FFmpeg missing, switched off in the profile, no speech provider (or every one waiting for its model), the analyzer's last run failed, not transcribed yet. `TranscriptTabViewModel` (owned by `DetailsPanelViewModel`, shown for videos only) turns that into lines, the header, Copy and the state page.
+- **Seam for MFC-155 T04 (seek):** a chosen line raises `TranscriptTabViewModel.SegmentChosen` with the row's `Index` and `Start`; the panel doesn't connect it to the player yet, and "Follow playback" is not built.
+- **Profile switch:** the analysis profile editor lists `transcript` as a fourth card with only the switch (no provider or model choice: the model is chosen in the speech recognition settings, T05).
+- **Not built here:** the Transcribing/Waiting states with progress and Cancel, the Technical "Speech" row, and Download model (needs T05's catalogue entry).
 
 ## Development
 

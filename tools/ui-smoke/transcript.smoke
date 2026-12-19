@@ -1,0 +1,51 @@
+# The Transcript tab and the Contains speech filter (MFC-376, E06-S09-T06). Transcripts need FFmpeg and a Whisper
+# model, so they are seeded as the analysis would store them. Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/transcript.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+# The first-run wizard shows on a fresh app-data folder; skip it so the results show.
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+seed-transcript speech video-short.mp4
+seed-transcript nospeech video-portrait.mp4
+command view.details-expanded
+
+# A video with a transcript: the third tab lists the lines with their times.
+select video-short.mp4
+wait-for visible VideoPlayerView
+details-tab transcript
+wait-for visible Segments
+shot 01-transcript
+
+# No speech found: the state page, no error colour.
+select video-portrait.mp4
+details-tab transcript
+wait 500ms
+shot 02-no-speech
+
+
+# An image has no Transcript tab.
+select jpeg-exif.jpg
+wait-for visible Preview
+shot 03-image-no-tab
+
+# The Contains speech filter keeps only the video with a transcript.
+command view.details-collapsed
+wait-for visible FiltersButton
+focus FiltersButton
+key Enter
+wait-for popup
+# Shift+Tab wraps to the end of the flyout: the tags box, then Hide offline items, then Contains speech.
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-shot 04-filters-flyout
+popup-key Space
+popup-key Escape
+wait-for no-popup 5s
+wait 1s
+shot 05-contains-speech

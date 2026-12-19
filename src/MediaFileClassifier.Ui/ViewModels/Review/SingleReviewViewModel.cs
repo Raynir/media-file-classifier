@@ -796,10 +796,17 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
                 return;
             }
 
+            // The figures are in place before the first item shows, so every step adjusts a known count: a read that
+            // answered after a step would put back the count from before it (MFC-1174).
+            await ApplyProgressAsync(progress);
+            if (current != generation)
+            {
+                return;
+            }
+
             history.Add(new Entry(page[0]));
             ahead = [.. page.Skip(1)];
             cursor = 0;
-            _ = ApplyProgressAsync(progress);
             await ShowCurrentAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

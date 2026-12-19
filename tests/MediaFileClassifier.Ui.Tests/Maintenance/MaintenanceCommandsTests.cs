@@ -257,13 +257,13 @@ public sealed class MaintenanceCommandsTests
     [Theory]
     [InlineData(RedoVideosOutcome.Started, "Videos imported without FFmpeg are being redone. You can follow them in the processing queue.")]
     [InlineData(RedoVideosOutcome.NothingToDo, "No video needs redoing.")]
-    public async Task RedoVideos_SaysWhatHappened_WithoutTheFfmpegLink(RedoVideosOutcome outcome, string? expected)
+    public async Task RedoVideos_SaysWhatHappened_WithoutTheFfmpegLink(RedoVideosOutcome outcome, string expected)
     {
         sender.OnRedo = _ => new RedoVideosResult(outcome);
 
         Assert.Equal(outcome, await Commands().RedoVideosAsync());
         Assert.Empty(dialogs.ShownWithFfmpegLink);
-        Assert.Equal(expected, dialogs.Shown.FirstOrDefault());
+        Assert.Equal([expected], dialogs.Shown);
     }
 
     [Fact]

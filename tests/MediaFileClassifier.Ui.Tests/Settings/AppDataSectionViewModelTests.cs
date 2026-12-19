@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.UseCases;
@@ -192,7 +193,7 @@ public sealed class AppDataSectionViewModelTests
         var section = new AppDataSectionViewModel(paths, usage, launcher, new RecentLibrariesSender(), session, dialog, exit, TestLocalizer.EnUs(), remover, capabilities);
         Assert.True(section.IsFfmpegMissing);
 
-        capabilities.SetAvailable(MediaFileClassifier.Infrastructure.Abstractions.Capabilities.KnownCapabilities.VideoAnalysis);
+        capabilities.SetAvailable(KnownCapabilities.VideoAnalysis);
         Assert.True(section.IsFfmpegMissing);
         section.Refresh();
 

@@ -9,11 +9,11 @@ namespace MediaFileClassifier.Domain.Tests.Analysis;
 public sealed class AnalysisProfileTests
 {
     [Fact]
-    public void Default_RunsEmbeddingDescriberAndOcrWithAutomaticProviders()
+    public void Default_RunsEmbeddingDescriberOcrAndTranscriptWithAutomaticProviders()
     {
         var profile = AnalysisProfile.Default;
 
-        Assert.Equal([AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr], profile.Analyzers.Select(settings => settings.Analyzer));
+        Assert.Equal([AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr, AnalyzerKeys.Transcript], profile.Analyzers.Select(settings => settings.Analyzer));
         Assert.All(profile.Analyzers, settings =>
         {
             Assert.True(settings.Enabled);
@@ -38,7 +38,7 @@ public sealed class AnalysisProfileTests
             .With(new AnalyzerSettings(AnalyzerKeys.Ocr) { Enabled = false })
             .With(new AnalyzerSettings("transcriber"));
 
-        Assert.Equal([AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr, "transcriber"], profile.Analyzers.Select(settings => settings.Analyzer));
+        Assert.Equal([AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr, AnalyzerKeys.Transcript, "transcriber"], profile.Analyzers.Select(settings => settings.Analyzer));
         Assert.False(profile.Find(AnalyzerKeys.Ocr)!.Enabled);
         Assert.NotEqual(AnalysisProfile.Default, profile);
     }

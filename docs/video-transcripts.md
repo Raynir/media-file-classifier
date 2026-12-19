@@ -2,7 +2,7 @@
 
 Transcripts let search find a video by what is said in it, in English or Russian (D029), and point to the moment. Audio is extracted with FFmpeg and transcribed in process with Whisper through Whisper.net (D007).
 
-Status: audio extraction (T01), the transcriber (T02) and speech detection (T03) exist; segment storage and full-text search (T04, schema 31), the model catalogue entry and size choice (T05) and the Contains speech filter (T06) follow.
+Status: audio extraction (T01), the transcriber (T02), speech detection (T03) and the `transcript` analyzer with segment storage and search (T04, schema 31) exist; the model catalogue entry and size choice (T05, which registers the Whisper provider) and the Contains speech filter and Transcript tab (T06) follow. Until T05, the analyzer skips every video with NoProvider.
 
 ## Pieces
 
@@ -16,6 +16,10 @@ Status: audio extraction (T01), the transcriber (T02) and speech detection (T03)
 | `TranscriptSpeechFilter` | `Infrastructure.Abstractions/AI` | Keeps the transcript segments that overlap detected speech, without sound tags. |
 | `SileroSpeechDetector` | `Infrastructure.AI/Transcription` | The Silero VAD model through Whisper.net's VAD; the model ships with the app. |
 | `WhisperTranscriptionProvider`, `WhisperModelFile` | `Infrastructure.AI/Transcription` | Whisper.net on its CPU runtime, after speech detection. Not registered yet: T05 gives it the installed model through the model store. |
+| `Transcript`, `TranscriptSegment`, `TranscriptKind`, `ItemTranscript` | `Domain/Transcripts` | What a video's last transcription found: speech with its timed segments, no speech, or no audio. |
+| `TranscriptItemAnalyzer` | `UseCases/Analysis/Pipeline` | The `transcript` analyzer: audio windows → transcription → `TranscriptBuilder` → stored with its run. |
+| `ITranscriptRepository`, `TranscriptSegmentMatch` | `Infrastructure.Abstractions/Repositories` | Reads a transcript, and finds the segment of each item that best matches a search. |
+| `TranscriptSegmentIndex`, `TranscriptRepository` | `Infrastructure.DataAccess` | Writes the tables and the segments' keyword index in the run's write; the BM25 lookup. |
 
 ## Audio extraction
 
@@ -51,6 +55,15 @@ Measured on the CPU (i7-14700HX, `ggml-small.bin`, 8 threads):
 | 440 Hz tone, 2 s (`video-short.mp4`) | no speech | "(Bell)" |
 | `video-speech-en.mp4` / `video-speech-ru.mp4` | 3.9 s / 3.8 s of speech from 1.09 s | the right text |
 | the same speech over the music at −6 dB | 4.2 s / 3.9 s of speech | the right text |
+
+## Storage and search (T04)
+
+- **Analyzer:** `transcript` runs after OCR in the analysis profile, on videos only (NotApplicable `NotVideo` for anything else), in the AI pool. It's on by default (D895); a profile stored before it gets it turned on when read. It doesn't decide whether an item is Indexed.
+- **Outcomes:** speech → Done, a `Speech` transcript and the run's `Transcript` field value (its segments, one per line); no speech → Done, `NoSpeech`; no audio track → Done, `NoAudio`; the last two store no text, so they replace an earlier run's. FFmpeg missing → Failed `FfmpegUnavailable`, retryable, the item isn't failed (redone with the videos once FFmpeg is installed, as for frames, D881); audio FFmpeg can't read → Failed `AudioFailed`, not retryable, the item isn't failed. A missing model throws `ModelMissing`, which the stage records as Skipped.
+- **Tables (schema 31):** `transcript` (one row per video: run, kind, language) and `transcript_segment` (`id`, item, index from 0, start and end in ms, text), deleted with the item. The run isn't a foreign key: an item's runs are rewritten on every metadata change. Each transcription replaces the rows in the run's write (`IAnalyzerStateRepository.StoreTranscriptRunAsync`), also when the run is staged for review: the transcript isn't a suggestion.
+- **Keyword index:** `transcript_segment_text` is an FTS5 table of each segment's text and Russian stems, with `search_text`'s tokenizer and prefixes; its rowid is the segment's `id` (an alias of the rowid, so VACUUM keeps it), and the `transcript_segment_delete` trigger removes the row with its segment, also on the item's cascade. A search rebuild recreates and refills it (`SearchSchema`).
+- **Moment of a hit:** `ITranscriptRepository.FindMatchingSegmentsAsync(items, terms)` matches any of the words the way search does (prefix, Russian stem, `ё` folded) and returns each item's best segment by BM25 (stem-only matches weigh less), for the match explanation's "jump to the moment" (E09-S06). It reads only the item's rows: one item's segments have consecutive IDs, so the MATCH is pinned to that rowid range.
+- **Search itself** is unchanged: the transcript text is in `search_text.transcript` with its own BM25 weight.
 
 ## Development
 

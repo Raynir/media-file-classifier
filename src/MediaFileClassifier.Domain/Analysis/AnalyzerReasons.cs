@@ -45,4 +45,19 @@ public static class AnalyzerReasons
     /// The video or animated image has no keyframes, because the embedding (which needs them) couldn't get any.
     /// </summary>
     public const string NoFrames = "NoFrames";
+
+    /// <summary>
+    /// The analyzer works on videos only, e.g. the transcript (E06-S09).
+    /// </summary>
+    public const string NotVideo = "NotVideo";
+
+    /// <summary>
+    /// FFmpeg, which reads the video's audio, isn't installed (D827, D881): the item waits until it is.
+    /// </summary>
+    public const string FfmpegUnavailable = "FfmpegUnavailable";
+
+    /// <summary>
+    /// FFmpeg couldn't read the video's audio, e.g. a damaged stream.
+    /// </summary>
+    public const string AudioFailed = "AudioFailed";
 }

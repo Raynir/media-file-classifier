@@ -35,7 +35,7 @@ public sealed record AnalysisProfile
     }
 
     /// <summary>
-    /// Gets the default profile: the embedding, then the describer, then OCR, all enabled, each with the first
+    /// Gets the default profile: the embedding, then the describer, then OCR, then the transcript of videos (D895), all enabled, each with the first
     /// available provider. The describer keeps at most <see cref="DefaultMaxTags"/> tags.
     /// </summary>
     public static AnalysisProfile Default { get; } = new(
@@ -43,6 +43,7 @@ public sealed record AnalysisProfile
         new AnalyzerSettings(AnalyzerKeys.Embedding),
         new AnalyzerSettings(AnalyzerKeys.Describer) { MaxTags = DefaultMaxTags },
         new AnalyzerSettings(AnalyzerKeys.Ocr),
+        new AnalyzerSettings(AnalyzerKeys.Transcript),
     ]);
 
     /// <summary>

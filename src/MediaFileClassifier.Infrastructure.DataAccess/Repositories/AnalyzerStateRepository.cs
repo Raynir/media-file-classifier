@@ -2,8 +2,10 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using MediaFileClassifier.Infrastructure.DataAccess.Search;
 using Microsoft.EntityFrameworkCore;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
@@ -98,18 +100,55 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
     public event EventHandler? Changed;
 
     /// <inheritdoc />
-    public async Task<RunApplication> ApplyRunAsync(
+    public Task<RunApplication> ApplyRunAsync(
         AnalysisRun run,
         IReadOnlyCollection<AiFieldValue> values,
         IReadOnlyCollection<TagAssignment> tags,
         int retainedPreviousRuns,
         AnalyzerState state,
+        CancellationToken cancellationToken = default) =>
+        ApplyAsync(run, values, tags, retainedPreviousRuns, state, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<RunApplication> StoreTranscriptRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        int retainedPreviousRuns,
+        AnalyzerState state,
+        ItemTranscript transcript,
+        bool staged,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transcript);
+
+        return staged
+            ? StageAsync(run, values, [], state, transcript, cancellationToken)
+            : ApplyAsync(run, values, [], retainedPreviousRuns, state, transcript, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<RunApplication> StageRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        IReadOnlyCollection<TagAssignment> tags,
+        AnalyzerState state,
+        CancellationToken cancellationToken = default) =>
+        StageAsync(run, values, tags, state, null, cancellationToken);
+
+    private async Task<RunApplication> ApplyAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        IReadOnlyCollection<TagAssignment> tags,
+        int retainedPreviousRuns,
+        AnalyzerState state,
+        ItemTranscript? transcript,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(tags);
         CheckState(run, state);
+        CheckTranscript(run, transcript);
 
         var (applied, supersededStaged) = await writer.ExecuteAsync(
             async (db, token) =>
@@ -119,6 +158,10 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                if (transcript is not null)
+                {
+                    await TranscriptSegmentIndex.ReplaceAsync(db, transcript, token).ConfigureAwait(false);
+                }
                 if (application.EffectiveValuesChanged)
                 {
                     await ReturnToReviewAsync(db, run, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
@@ -150,18 +193,19 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         }
     }
 
-    /// <inheritdoc />
-    public async Task<RunApplication> StageRunAsync(
+    private async Task<RunApplication> StageAsync(
         AnalysisRun run,
         IReadOnlyCollection<AiFieldValue> values,
         IReadOnlyCollection<TagAssignment> tags,
         AnalyzerState state,
-        CancellationToken cancellationToken = default)
+        ItemTranscript? transcript,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(tags);
         CheckState(run, state);
+        CheckTranscript(run, transcript);
 
         var staged = await writer.ExecuteAsync(
             async (db, token) =>
@@ -170,6 +214,10 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 var application = metadata.StageRun(run, values, tags);
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
+                if (transcript is not null)
+                {
+                    await TranscriptSegmentIndex.ReplaceAsync(db, transcript, token).ConfigureAwait(false);
+                }
                 return application;
             },
             cancellationToken).ConfigureAwait(false);
@@ -185,6 +233,14 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         if (state.ItemId != run.ItemId || !string.Equals(state.Analyzer, run.Analyzer, StringComparison.Ordinal))
         {
             throw new ArgumentException($"The state must be run {run.Id}'s item and analyzer.", nameof(state));
+        }
+    }
+
+    private static void CheckTranscript(AnalysisRun run, ItemTranscript? transcript)
+    {
+        if (transcript is not null && (transcript.Transcript.ItemId != run.ItemId || transcript.Transcript.RunId != run.Id))
+        {
+            throw new ArgumentException($"The transcript must be run {run.Id}'s.", nameof(transcript));
         }
     }
 

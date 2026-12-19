@@ -2573,6 +2573,9 @@
   <data name="Filter_HasDuplicates" xml:space="preserve">
     <value>Has duplicates</value>
   </data>
+  <data name="Filter_HasSpeech" xml:space="preserve">
+    <value>Contains speech</value>
+  </data>
   <data name="Filter_Outdated" xml:space="preserve">
     <value>Outdated analysis</value>
   </data>

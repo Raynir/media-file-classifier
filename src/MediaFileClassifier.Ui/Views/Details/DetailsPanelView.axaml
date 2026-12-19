@@ -331,7 +331,7 @@
     </StackPanel>
 
     <!-- Overview and Technical. -->
-    <TabControl SelectedIndex="{Binding SelectedTab}">
+    <TabControl x:Name="DetailsTabs" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="{l:Loc Details_Tab_Overview}">
         <Panel>
           <DockPanel IsVisible="{Binding IsSingleEdit}">

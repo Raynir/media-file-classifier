@@ -25,6 +25,8 @@ The `SearchIndex` migration adds, in raw SQL:
 - `search_sort(doc_id, name_key, item_date, size_bytes, imported_at)` (schema 12, MFC-762): one row per document with its sort keys, each indexed. `name_key` is the natural name key (`NaturalSortKey`): the file name upper-cased in every alphabet, with each run of digits written as its length (three digits) and the digits without leading zeros, so "IMG_2" sorts before "IMG_10" in plain binary order. It comes from `natural_key`, a SQL function every library connection registers (like `fold_case`), so a connection without it can't add items or rename them. `item_date` is the item date (below).
 - Triggers on `media_item` insert, path update and delete keep documents, paths and the name key in step; on `media_item` file changes (`file_modified_at`, `size_bytes`, `imported_at`) and on `technical_metadata` insert, date change and delete they keep the other sort keys current. A rebuild rewrites every `search_sort` row.
 
+- `transcript_segment_text(text, stems)` (schema 31, MFC-372, the `Transcripts` migration): FTS5 with the same tokenizer and prefixes, one row per video transcript segment, under the segment's `transcript_segment.id`, with the `transcript_segment_delete` trigger. It finds which segment of an item matched (`ITranscriptRepository.FindMatchingSegmentsAsync`); search itself reads the joined transcript in `search_text.transcript`. See `docs/video-transcripts.md`.
+
 `SearchSchema.cs` holds the same statements with `IF NOT EXISTS`, so a rebuild recreates dropped tables. A test compares the result with the migration's schema.
 
 ### Keeping it current

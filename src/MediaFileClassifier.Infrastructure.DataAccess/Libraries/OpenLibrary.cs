@@ -58,6 +58,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         DuplicateResolutions = new DuplicateResolutionRepository(connections, writer, duplicates, loggerFactory.CreateLogger<DuplicateResolutionRepository>());
         Collections = new CollectionRepository(connections, writer, loggerFactory.CreateLogger<CollectionRepository>());
         SavedSearches = new SavedSearchRepository(connections, writer, loggerFactory.CreateLogger<SavedSearchRepository>());
+        Transcripts = new TranscriptRepository(connections);
         SearchHistory = new SearchHistoryRepository(connections, writer, loggerFactory.CreateLogger<SearchHistoryRepository>());
         Embeddings = new EmbeddingRepository(connections, writer);
         Search = new SearchStore(connections, writer);
@@ -105,6 +106,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public ISavedSearchRepository SavedSearches { get; }
+
+    /// <inheritdoc />
+    public ITranscriptRepository Transcripts { get; }
 
     /// <inheritdoc />
     public ISearchHistoryRepository SearchHistory { get; }

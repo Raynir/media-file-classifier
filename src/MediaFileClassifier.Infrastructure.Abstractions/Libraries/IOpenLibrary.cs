@@ -91,6 +91,11 @@ public interface IOpenLibrary : IAsyncDisposable
     ISavedSearchRepository SavedSearches { get; }
 
     /// <summary>
+    /// Gets the video transcripts (E06-S09).
+    /// </summary>
+    ITranscriptRepository Transcripts { get; }
+
+    /// <summary>
     /// Gets the recent searches (E09-S08).
     /// </summary>
     ISearchHistoryRepository SearchHistory { get; }

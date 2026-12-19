@@ -93,6 +93,7 @@ public sealed class SearchRebuildTests : IAsyncLifetime
             DROP TRIGGER "search_item_insert"; DROP TRIGGER "search_item_path"; DROP TRIGGER "search_item_delete";
             DROP TRIGGER "search_item_sort"; DROP TRIGGER "search_technical_insert"; DROP TRIGGER "search_technical_date"; DROP TRIGGER "search_technical_delete";
             DROP TABLE "search_text"; DROP TABLE "search_filename"; DROP TABLE "search_document"; DROP TABLE "search_state"; DROP TABLE "search_sort";
+            DROP TRIGGER "transcript_segment_delete"; DROP TABLE "transcript_segment_text";
             """);
         await bed.Index.RebuildAsync(cancellationToken: Token);
 
@@ -195,7 +196,7 @@ public sealed class SearchRebuildTests : IAsyncLifetime
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT "type" || ' ' || "name" || ': ' || coalesce("sql", '') FROM "sqlite_master"
-            WHERE "name" LIKE 'search%' AND "type" IN ('table', 'trigger', 'index') ORDER BY "name"
+            WHERE ("name" LIKE 'search%' OR "name" LIKE 'transcript_segment%') AND "type" IN ('table', 'trigger', 'index') ORDER BY "name"
             """;
         var schema = new List<string>();
         await using var reader = await command.ExecuteReaderAsync(Token);

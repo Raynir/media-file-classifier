@@ -47,6 +47,10 @@
     <PackageVersion Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.0" />
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.0" />
+    <!-- Speech transcription (E06-S09, D007): Infrastructure.AI uses the managed Whisper.net, and each head brings the
+         native runtime. Only the CPU runtime for now (2 MB on win-x64); a GPU runtime is chosen with the model sizes (T05). -->
+    <PackageVersion Include="Whisper.net" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
     <!-- Playback spike (MFC-54): prototype only until D070 is settled. -->
     <PackageVersion Include="Avalonia.Labs.AnimatedImage" Version="12.1.0" />
     <PackageVersion Include="LibVLCSharp" Version="3.10.2" />

@@ -20,6 +20,7 @@
          (FullProfileThroughputTests). -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Condition="'$(OnnxGpu)' != 'true'" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Condition="'$(OnnxGpu)' == 'true'" />
+    <PackageReference Include="Whisper.net.Runtime" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
   </ItemGroup>

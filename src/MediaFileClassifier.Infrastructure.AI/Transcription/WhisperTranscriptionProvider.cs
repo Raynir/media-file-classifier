@@ -32,6 +32,7 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
     private static readonly ModelIdentity NotInstalledIdentity = new(ProviderId, "whisper");
 
     private readonly Func<WhisperModelFile?> modelSource;
+    private int activeCalls;
     private readonly ISpeechDetector speechDetector;
     private readonly Func<int> threads;
     private readonly TimeProvider time;
@@ -105,6 +106,20 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
     {
         ArgumentNullException.ThrowIfNull(audio);
         ArgumentNullException.ThrowIfNull(options);
+        Interlocked.Increment(ref activeCalls);
+        try
+        {
+            return await TranscribeCoreAsync(audio, options, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref activeCalls);
+            ReleaseRetired();
+        }
+    }
+
+    private async Task<AiOutput<Transcript>> TranscribeCoreAsync(AudioWindow audio, TranscriptionOptions options, CancellationToken cancellationToken)
+    {
         var model = Load();
         var started = time.GetTimestamp();
         var segments = new List<TranscriptSegment>();
@@ -173,14 +188,41 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
         }
     }
 
+    // A size that was replaced is released once no call runs, so switching sizes doesn't keep several models in memory.
+    private void ReleaseRetired()
+    {
+        lock (gate)
+        {
+            if (Volatile.Read(ref activeCalls) != 0 || retired.Count == 0)
+            {
+                return;
+            }
+
+            retired.ForEach(factory => factory.Dispose());
+            retired.Clear();
+        }
+    }
+
     private WhisperModelFile? FindModel() => modelSource() is { } file && File.Exists(file.Path) ? file : null;
 
     private LoadedModel GetLoaded()
     {
-        var file = FindModel() ?? throw new AiProviderException(AiFailureKind.ModelMissing, Id, "The Whisper speech model isn't installed.");
+        var file = FindModel();
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            if (file is null)
+            {
+                // The model was deleted or no size is in use: the loaded one is released once no call runs.
+                if (loaded is not null)
+                {
+                    retired.Add(loaded.Factory);
+                    loaded = null;
+                }
+
+                throw new AiProviderException(AiFailureKind.ModelMissing, Id, "The Whisper speech model isn't installed.");
+            }
+
             if (loaded is { } current && current.File == file)
             {
                 return current;

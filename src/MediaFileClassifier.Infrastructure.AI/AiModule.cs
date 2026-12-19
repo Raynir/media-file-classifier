@@ -55,6 +55,18 @@ public static class AiModule
                 provider.GetRequiredService<Describers.Florence2Options>()));
         }
 
+        // Speech recognition (E06-S09-T05): Whisper with the size the settings choose, behind the bundled speech detector.
+        // Whisper threads follow D870, as ONNX sessions do.
+        services.TryAddSingleton<Transcription.SpeechModelSelection>();
+        services.TryAddSingleton<Abstractions.Audio.ISpeechDetector>(provider => new Transcription.SileroSpeechDetector(
+            Transcription.SileroSpeechDetector.DefaultModelPath,
+            () => SpeechThreads(provider)));
+        services.AddSingleton<IAiProvider>(provider => new Transcription.WhisperTranscriptionProvider(
+            provider.GetRequiredService<Transcription.SpeechModelSelection>().Resolve,
+            provider.GetRequiredService<Abstractions.Audio.ISpeechDetector>(),
+            () => SpeechThreads(provider),
+            provider.GetRequiredService<TimeProvider>()));
+
         services.TryAddSingleton<IAiEndpointService, OpenAiCompatible.AiEndpointService>();
         services.TryAddSingleton<IModelCatalog, ModelCatalog>();
         services.TryAddSingleton<ModelCatalogUpdater>();
@@ -66,5 +78,14 @@ public static class AiModule
         services.TryAddSingleton<IModelAvailability, ModelAvailability>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExceptionClassifier, AiExceptionClassifier>());
         return services;
+    }
+
+    private static int SpeechThreads(IServiceProvider provider)
+    {
+        var processors = provider.GetService<IHardwareInfo>()?.Profile.LogicalProcessorCount ?? Environment.ProcessorCount;
+        var concurrency = provider.GetService<ProcessingSettings>() is { } processing && provider.GetService<ISettingsStore>() is { } settings
+            ? settings.Get(processing.AiConcurrency)
+            : ProcessingSettings.DefaultAiConcurrency;
+        return OnnxSessionFactory.CpuThreadsPerSession(processors, concurrency);
     }
 }

@@ -16,7 +16,7 @@ public sealed class DownloadModelCommandHandler(IModelCatalog catalog, IModelDow
     public async Task<InstalledModel> Handle(DownloadModelCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var entry = catalog.GetDefault(request.Purpose)
+        var entry = (request.ModelId is not null ? catalog.Find(request.ModelId) : catalog.GetDefault(request.Purpose))
             ?? throw new InvalidOperationException($"The model catalogue has no {request.Purpose} model.");
         var tier = request.TierId is not null ? entry.GetTier(request.TierId)
             : advisor is not null ? await advisor.ChooseDownloadAsync(entry, cancellationToken).ConfigureAwait(false)

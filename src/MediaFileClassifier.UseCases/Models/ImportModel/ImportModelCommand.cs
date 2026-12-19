@@ -10,4 +10,11 @@ namespace MediaFileClassifier.UseCases.Models.ImportModel;
 /// <param name="Purpose">The purpose.</param>
 /// <param name="Paths">The files the user picked.</param>
 /// <param name="Progress">Receives the bytes checked so far, or <see langword="null"/>.</param>
-public sealed record ImportModelCommand(ModelPurpose Purpose, IReadOnlyList<string> Paths, IProgress<long>? Progress) : IRequest<InstalledModel>;
+public sealed record ImportModelCommand(ModelPurpose Purpose, IReadOnlyList<string> Paths, IProgress<long>? Progress) : IRequest<InstalledModel>
+{
+    /// <summary>
+    /// Gets the ID of the catalogue entry to import, when the purpose has several (the Whisper sizes, the describers);
+    /// <see langword="null"/> for the purpose's default entry.
+    /// </summary>
+    public string? ModelId { get; init; }
+}

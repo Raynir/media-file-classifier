@@ -48,6 +48,8 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? download;
     private Func<Task>? lastAction;
     private ModelOffer? offer;
+    private int refreshes;
+    private int applied;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelBannerViewModel"/> class.
@@ -151,26 +153,7 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
     /// Checks whether the embedding model is installed, and shows the banner if it isn't.
     /// </summary>
     /// <returns>A task that completes when the banner is up to date.</returns>
-    public async Task RefreshAsync()
-    {
-        try
-        {
-            offer = await sender.Send(new GetModelOfferQuery(ModelPurpose.Embedding));
-        }
-        catch (Exception ex)
-        {
-            // Runs fire-and-forget on the UI thread: a failure leaves the banner as it is, and is logged.
-            LogRefreshFailed(ex);
-            return;
-        }
-
-        if (State is ModelBannerState.Downloading or ModelBannerState.Installing)
-        {
-            return;
-        }
-
-        State = offer is null or { IsInstalled: true } ? ModelBannerState.Hidden : State == ModelBannerState.Failed ? State : ModelBannerState.Missing;
-    }
+    public Task RefreshAsync() => ReadOfferAsync();
 
     /// <summary>
     /// Downloads the search model without the consent window: the setup wizard's models step, which shows the same
@@ -185,12 +168,15 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // The wizard may just have changed the tier, so the offer is read again.
-        await RefreshAsync();
-        if (offer is null or { IsInstalled: true } || State is ModelBannerState.Downloading or ModelBannerState.Installing)
+        // The wizard may just have changed the tier, so the offer is read again. Its own answer decides, also when a
+        // newer refresh started meanwhile and the banner waits for that one.
+        if (await ReadOfferAsync() is not { IsInstalled: false } current
+            || State is ModelBannerState.Downloading or ModelBannerState.Installing)
         {
             return;
         }
+
+        offer = current;
 
         lastAction = RunDownloadAsync;
         await RunDownloadAsync();
@@ -306,6 +292,41 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
 
         ProgressPercent = progress.Fraction * 100;
         ProgressText = localizer.Format("ModelBanner_Progress", Format.FileSize(progress.BytesDone), Format.FileSize(progress.TotalBytes));
+    }
+
+    // Reads the offer, and applies it unless a refresh that started later has applied its answer already (MFC-1178): an
+    // older one read the store earlier, and when it ends after a download's own refresh its "missing" would bring the
+    // banner back with nothing to hide it again. A later refresh that fails holds nothing back. Runs on the UI thread,
+    // as do its callers. Returns the answer read, applied or not, or the offer the banner had when the read failed.
+    private async Task<ModelOffer?> ReadOfferAsync()
+    {
+        var mine = ++refreshes;
+        ModelOffer? answer;
+        try
+        {
+            answer = await sender.Send(new GetModelOfferQuery(ModelPurpose.Embedding));
+        }
+        catch (Exception ex)
+        {
+            // Runs fire-and-forget on the UI thread: a failure leaves the banner as it is, and is logged.
+            LogRefreshFailed(ex);
+            return offer;
+        }
+
+        if (mine < applied)
+        {
+            return answer;
+        }
+
+        applied = mine;
+        offer = answer;
+        if (State is ModelBannerState.Downloading or ModelBannerState.Installing)
+        {
+            return answer;
+        }
+
+        State = offer is null or { IsInstalled: true } ? ModelBannerState.Hidden : State == ModelBannerState.Failed ? State : ModelBannerState.Missing;
+        return answer;
     }
 
     private void OnModelsChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = RefreshAsync());

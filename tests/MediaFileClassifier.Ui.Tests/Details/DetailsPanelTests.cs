@@ -791,7 +791,8 @@ public sealed class DetailsPanelTests : IDisposable
         Assert.True(preview.Zoom < 1);
 
         var tabs = view.GetVisualDescendants().OfType<TabControl>().Single();
-        Assert.Equal(2, tabs.ItemCount);
+        Assert.Equal(3, tabs.ItemCount);
+        Assert.False(((TabItem)tabs.Items[2]!).IsVisible);
         tabs.SelectedIndex = 1;
         Assert.Equal(DetailsTab.Technical, bed.Layout.DetailsTab);
         window.Close();

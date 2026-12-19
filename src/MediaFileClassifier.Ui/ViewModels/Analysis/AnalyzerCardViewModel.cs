@@ -84,6 +84,12 @@ public sealed partial class AnalyzerCardViewModel : ViewModelBase
     public bool HasOcrOptions => Analyzer == AnalyzerKeys.Ocr;
 
     /// <summary>
+    /// Gets a value indicating whether the analyzer has a provider and a model to choose. Transcription is a switch
+    /// only: its model is chosen in the speech recognition settings (D895).
+    /// </summary>
+    public bool HasProviderChoices => Analyzer != AnalyzerKeys.Transcript;
+
+    /// <summary>
     /// Gets the languages descriptions can be written in.
     /// </summary>
     public IReadOnlyList<ProfileOption> Languages { get; }
@@ -287,6 +293,11 @@ public sealed partial class AnalyzerCardViewModel : ViewModelBase
         if (!Enabled)
         {
             (Note, NoteKind) = (localizer.Get("Profile_NoteDisabled"), AnalyzerNoteKind.Info);
+        }
+        else if (!HasProviderChoices)
+        {
+            // The switch has no provider to pick; the Transcript tab says what is missing.
+            (Note, NoteKind) = (string.Empty, AnalyzerNoteKind.None);
         }
         else if (providerId is not null && choices.Providers.All(provider => provider.Id != providerId))
         {

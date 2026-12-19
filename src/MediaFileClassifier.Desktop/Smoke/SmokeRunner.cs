@@ -18,6 +18,7 @@ using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
@@ -154,6 +155,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedKeyframesAsync(step.Argument);
             case "seed-match":
                 return await SeedMatchAsync(step.Argument);
+            case "details-tab":
+                return await Dispatcher.UIThread.InvokeAsync(() => ShowDetailsTab(step.Argument));
+            case "seed-transcript":
+                return await SeedTranscriptAsync(step.Argument);
             case "seed-runs":
                 return await SeedRunsAsync(step.Argument);
             case "seed-confidence":
@@ -972,6 +977,59 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.9, at)),
                 retainedPreviousRuns: 1);
         }
+    }
+
+    // The tab strip can't take the focus, so a script picks the details panel's tab here (E06-S09-T06).
+    private string ShowDetailsTab(string name)
+    {
+        if (!Enum.TryParse<MediaFileClassifier.Ui.Shell.DetailsTab>(name, ignoreCase: true, out var tab))
+        {
+            throw new SmokeStepException("expected overview, technical or transcript");
+        }
+
+        var panel = services.GetRequiredService<DetailsPanelViewModel>();
+        panel.SelectedTab = (int)tab;
+        return panel.SelectedTab == (int)tab ? tab.ToString() : throw new SmokeStepException($"the {tab} tab isn't available for the shown item");
+    }
+
+    // Transcripts need FFmpeg and a Whisper model. This stores what the analysis stores for a video: a transcript of
+    // speech (six English lines), or the "no speech" or "no audio" result (E06-S09-T06).
+    private async Task<string> SeedTranscriptAsync(string argument)
+    {
+        var parts = argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2 || parts[0] is not ("speech" or "nospeech" or "noaudio"))
+        {
+            throw new SmokeStepException("expected speech|nospeech|noaudio and a file name");
+        }
+
+        var fileName = parts[1];
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{fileName}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var now = DateTimeOffset.UtcNow;
+        var model = await library.Models.GetOrAddAsync(new ModelIdentity(ProviderIds.Fake, "smoke-whisper", "1", null), now, CancellationToken.None);
+        var run = AnalysisRun.Start(summary.Id, AnalyzerKeys.Transcript, model, null, now);
+        run.Complete(now);
+        string[] lines =
+        [
+            "Hi everyone, welcome back to the channel.",
+            "Today we're at the beach for the sunset.",
+            "We watched the sunset over the water while the dog ran along the shore.",
+            "It was windy, so we put on our jackets.",
+            "Later we walked back to the car and drove home.",
+            "Thanks for watching, see you in the next one.",
+        ];
+        var kind = parts[0] switch { "speech" => TranscriptKind.Speech, "nospeech" => TranscriptKind.NoSpeech, _ => TranscriptKind.NoAudio };
+        var segments = kind == TranscriptKind.Speech
+            ? lines.Select((text, index) => (TimeSpan.FromSeconds(index * 6.5), TimeSpan.FromSeconds((index * 6.5) + 6), text)).ToList()
+            : [];
+        var transcript = ItemTranscript.For(run, kind, "en", segments, now);
+        List<AiFieldValue> values = kind == TranscriptKind.Speech ? [AiFieldValue.For(run, DescriptiveField.Transcript, FieldValue.FromText(transcript.Text), null, now)] : [];
+        var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Transcript, run.Id, now);
+        await library.AnalyzerStates.StoreTranscriptRunAsync(run, values, library.Library.Settings.RetainedPreviousRuns, state, transcript, false, CancellationToken.None);
+        return $"{kind}, {segments.Count} segments";
     }
 
     // No describer reports confidence yet, so a smoke run can't get scored AI values by analysing. This stores one AI run

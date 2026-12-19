@@ -57,6 +57,7 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
             new AnalyzerCardViewModel(AnalyzerKeys.Embedding, localizer, OnCardChanged),
             new AnalyzerCardViewModel(AnalyzerKeys.Describer, localizer, OnCardChanged),
             new AnalyzerCardViewModel(AnalyzerKeys.Ocr, localizer, OnCardChanged),
+            new AnalyzerCardViewModel(AnalyzerKeys.Transcript, localizer, OnCardChanged),
         ];
         store.AvailabilityChanged += OnAvailabilityChanged;
         localizer.Changed += OnLocalizerChanged;

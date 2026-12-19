@@ -18,22 +18,23 @@ public sealed partial class SpeechModelSelection : IDisposable
 
     private readonly IModelCatalog catalog;
     private readonly IModelStore store;
-    private readonly ISettingsStore settings;
+    private readonly Lazy<ISettingsStore> settingsSource;
     private readonly IHardwareInfo? hardware;
     private readonly ILogger logger;
     private readonly object gate = new();
     private WhisperModelFile? cached;
     private bool isFresh;
+    private bool isSubscribed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SpeechModelSelection"/> class.
     /// </summary>
     /// <param name="catalog">The model catalogue.</param>
     /// <param name="store">The model store.</param>
-    /// <param name="settings">The settings store.</param>
+    /// <param name="settings">The settings store, resolved on first use: the settings reach the library session, which reaches the providers.</param>
     /// <param name="hardware">The detected hardware, which decides the recommended size, or <see langword="null"/>.</param>
     /// <param name="logger">Logger, or <see langword="null"/>.</param>
-    public SpeechModelSelection(IModelCatalog catalog, IModelStore store, ISettingsStore settings, IHardwareInfo? hardware = null, ILogger<SpeechModelSelection>? logger = null)
+    public SpeechModelSelection(IModelCatalog catalog, IModelStore store, Lazy<ISettingsStore> settings, IHardwareInfo? hardware = null, ILogger<SpeechModelSelection>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(store);
@@ -41,12 +42,13 @@ public sealed partial class SpeechModelSelection : IDisposable
 
         this.catalog = catalog;
         this.store = store;
-        this.settings = settings;
+        settingsSource = settings;
         this.hardware = hardware;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
         store.ModelsChanged += OnModelsChanged;
-        settings.Changed += OnSettingChanged;
     }
+
+    private ISettingsStore Settings => settingsSource.Value;
 
     /// <summary>
     /// Gets the model in use, for <see cref="WhisperTranscriptionProvider"/>. It reads the model store the first time and
@@ -57,6 +59,12 @@ public sealed partial class SpeechModelSelection : IDisposable
     {
         lock (gate)
         {
+            if (!isSubscribed)
+            {
+                Settings.Changed += OnSettingChanged;
+                isSubscribed = true;
+            }
+
             if (isFresh)
             {
                 return cached;
@@ -77,12 +85,15 @@ public sealed partial class SpeechModelSelection : IDisposable
     public void Dispose()
     {
         store.ModelsChanged -= OnModelsChanged;
-        settings.Changed -= OnSettingChanged;
+        if (isSubscribed)
+        {
+            Settings.Changed -= OnSettingChanged;
+        }
     }
 
     private async Task<WhisperModelFile?> ResolveAsync(CancellationToken cancellationToken)
     {
-        var modelId = settings.Get(SpeechSettings.Model);
+        var modelId = Settings.Get(SpeechSettings.Model);
         if (modelId.Length == 0)
         {
             modelId = await AutoSelectAsync(cancellationToken).ConfigureAwait(false) ?? string.Empty;
@@ -117,7 +128,7 @@ public sealed partial class SpeechModelSelection : IDisposable
         var chosen = candidates.FirstOrDefault(entry => entry.ModelId == recommended) ?? candidates[0];
         try
         {
-            settings.SetValue(SpeechSettings.Model, chosen.ModelId);
+            Settings.SetValue(SpeechSettings.Model, chosen.ModelId);
             LogAutoSelected(chosen.ModelId);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
@@ -139,7 +150,7 @@ public sealed partial class SpeechModelSelection : IDisposable
     private void OnModelsChanged(object? sender, EventArgs e)
     {
         Invalidate();
-        if (settings.Get(SpeechSettings.Model).Length == 0)
+        if (Settings.Get(SpeechSettings.Model).Length == 0)
         {
             // Lets the settings page show the first installed size as in use without waiting for a transcription.
             _ = Task.Run(() => ResolveAsync(CancellationToken.None));

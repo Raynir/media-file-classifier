@@ -146,7 +146,7 @@ public sealed class SpeechModelSelectionTests
     private SpeechModelSelection Create(long memoryBytes = 16L << 30) => new(
         new Catalog(),
         store,
-        settings,
+        new Lazy<ISettingsStore>(settings),
         new FakeHardwareInfo(memoryBytes: memoryBytes));
 
     private void Install(string id) => store.Installed.Add(new InstalledModel(

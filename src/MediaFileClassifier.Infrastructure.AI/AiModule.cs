@@ -57,7 +57,13 @@ public static class AiModule
 
         // Speech recognition (E06-S09-T05): Whisper with the size the settings choose, behind the bundled speech detector.
         // Whisper threads follow D870, as ONNX sessions do.
-        services.TryAddSingleton<Transcription.SpeechModelSelection>();
+        // The settings store is resolved on first use: it reaches the library session, which reaches the providers.
+        services.TryAddSingleton(provider => new Transcription.SpeechModelSelection(
+            provider.GetRequiredService<IModelCatalog>(),
+            provider.GetRequiredService<IModelStore>(),
+            new Lazy<ISettingsStore>(provider.GetRequiredService<ISettingsStore>),
+            provider.GetService<IHardwareInfo>(),
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<Transcription.SpeechModelSelection>>()));
         services.TryAddSingleton<Abstractions.Audio.ISpeechDetector>(provider => new Transcription.SileroSpeechDetector(
             Transcription.SileroSpeechDetector.DefaultModelPath,
             () => SpeechThreads(provider)));

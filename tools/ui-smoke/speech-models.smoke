@@ -1,0 +1,15 @@
+# Speech recognition group of the model settings (MFC-374, E06-S09-T05): the Whisper sizes with a radio each.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/speech-models.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-dark
+library sample
+
+start tools.settings
+wait-for dialog
+dialog-size 1100x1500
+dialog-select AiModels
+wait 1500ms
+dialog-scroll SpeechGroup
+wait 500ms
+dialog-shot 01-speech-models

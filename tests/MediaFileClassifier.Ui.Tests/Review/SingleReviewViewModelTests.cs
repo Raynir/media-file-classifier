@@ -474,7 +474,6 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         }
     }
 
-    // Holds the write of a skip until the test lets it go, so the step is stopped at a known point.
     // Holds the first progress read until released, and tells whether the first item was asked for meanwhile.
     private sealed class HeldProgressSender(ISender inner) : MediaFileClassifier.Testing.UseCases.ForwardingSender(inner)
     {
@@ -512,6 +511,8 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         // Completes the page by hand, so the caller's continuation is queued on the UI thread before PageAnswered is set.
         private Task<TResponse> AnswerPageAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
         {
+            // Without RunContinuationsAsynchronously on purpose (unlike docs/testing.md asks): SetResult must queue the
+            // caller's continuation before PageAnswered is set.
             var answered = new TaskCompletionSource<TResponse>();
             _ = Task.Run(
                 async () =>
@@ -532,6 +533,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         }
     }
 
+    // Holds the write of a skip until the test lets it go, so the step is stopped at a known point.
     private sealed class GatedSkipSender(ISender inner) : MediaFileClassifier.Testing.UseCases.ForwardingSender(inner)
     {
         private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);

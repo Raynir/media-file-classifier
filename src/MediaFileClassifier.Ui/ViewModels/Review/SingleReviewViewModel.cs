@@ -798,7 +798,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
 
             // The figures are in place before the first item shows, so every step adjusts a known count: a read that
             // answered after a step would put back the count from before it (MFC-1174).
-            await ApplyProgressAsync(progress);
+            await ApplyProgressAsync(progress, current);
             if (current != generation)
             {
                 return;
@@ -820,12 +820,14 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task ApplyProgressAsync(Task<ReviewProgress> read)
+    private async Task ApplyProgressAsync(Task<ReviewProgress> read, int current)
     {
         try
         {
             var progress = await read;
-            if (IsActive)
+
+            // A read from before leaving or reopening the review answers too late for the walk it belonged to.
+            if (IsActive && current == generation)
             {
                 Progress = progress;
             }

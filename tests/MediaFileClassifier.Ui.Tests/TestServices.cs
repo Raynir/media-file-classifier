@@ -79,6 +79,7 @@ internal sealed class TestServices : IAsyncDisposable
             .AddUseCases()
             .AddUi()
             .BuildServiceProvider();
+        UiTimerLeakCheckAttribute.ContainerBuilt(this);
     }
 
     /// <summary>
@@ -110,14 +111,19 @@ internal sealed class TestServices : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        var disposed = false;
         try
         {
             await Services.GetRequiredService<ILibrarySession>().SetCurrentAsync(null);
             await Services.DisposeAsync();
+            disposed = true;
         }
         finally
         {
             folder.Dispose();
+
+            // After the container stopped its view models' timers (MFC-1176); a failed disposal keeps its own error.
+            UiTimerLeakCheckAttribute.CheckAfterContainer(this, check: disposed);
         }
     }
 

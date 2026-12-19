@@ -31,7 +31,8 @@ public sealed class M1StatusSegmentsTests
             new FakeItemOpener(),
             new FakeJobSystem(),
             new FakeTileSizeSender(),
-            new SelectionModel(() => source));
+            new SelectionModel(() => source),
+            clock: new ManualClock());
         var statusBar = new StatusBarViewModel([new ResultCountStatusSegment(() => grid, session, Localizer.Current)]);
         var segment = Assert.Single(statusBar.Left);
         Assert.Equal(ResultCountStatusSegment.SegmentId, segment.Id);

@@ -142,8 +142,11 @@ internal sealed class LibrarySettingsConverter()
             settings.PromptVersion,
             settings.PreFilterWithDetector))]);
 
-    private static AnalysisProfile FromJson(AnalysisProfileJson profile) =>
-        new(profile.Analyzers.Select(settings => new AnalyzerSettings(settings.Analyzer)
+    // An analyzer added in a later version (the transcript, E06-S09) joins a stored profile with its default settings,
+    // so an existing library gets it as a new one does (D895).
+    private static AnalysisProfile FromJson(AnalysisProfileJson profile)
+    {
+        var stored = profile.Analyzers.Select(settings => new AnalyzerSettings(settings.Analyzer)
         {
             Enabled = settings.Enabled,
             ProviderId = settings.ProviderId,
@@ -152,7 +155,11 @@ internal sealed class LibrarySettingsConverter()
             Language = settings.Language,
             PromptVersion = settings.PromptVersion,
             PreFilterWithDetector = settings.PreFilterWithDetector,
-        }));
+        }).ToList();
+        var added = AnalysisProfile.Default.Analyzers
+            .Where(settings => !stored.Exists(known => string.Equals(known.Analyzer, settings.Analyzer, StringComparison.Ordinal)));
+        return new([.. stored, .. added]);
+    }
 }
 
 /// <summary>

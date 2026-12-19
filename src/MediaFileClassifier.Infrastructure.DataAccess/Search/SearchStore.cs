@@ -252,10 +252,10 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
             {
                 var exists = await ExecuteScalarIntAsync(
                     db,
-                    """SELECT count(*) FROM "sqlite_master" WHERE "name" IN ('search_document', 'search_text', 'search_filename', 'search_state', 'search_sort')""",
+                    """SELECT count(*) FROM "sqlite_master" WHERE "name" IN ('search_document', 'search_text', 'search_filename', 'search_state', 'search_sort', 'transcript_segment_text')""",
                     [],
                     token).ConfigureAwait(false);
-                if (exists < 5)
+                if (exists < 6)
                 {
                     return true;
                 }
@@ -311,6 +311,9 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
                 await db.Database.ExecuteSqlRawAsync(
                     """DELETE FROM "search_sort" WHERE "doc_id" NOT IN (SELECT "doc_id" FROM "search_document")""",
                     token).ConfigureAwait(false);
+                await db.Database.ExecuteSqlRawAsync(
+                    """DELETE FROM "transcript_segment_text" WHERE "rowid" NOT IN (SELECT "id" FROM "transcript_segment")""",
+                    token).ConfigureAwait(false);
                 await db.Database.ExecuteSqlRawAsync(SearchSchema.FillSortStatement, token).ConfigureAwait(false);
                 return await ExecuteScalarIntAsync(db, """SELECT count(*) FROM "search_document" """, [], token).ConfigureAwait(false);
             },
@@ -339,6 +342,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
             {
                 await db.Database.ExecuteSqlRawAsync("""INSERT INTO "search_text" ("search_text") VALUES ('optimize')""", token).ConfigureAwait(false);
                 await db.Database.ExecuteSqlRawAsync("""INSERT INTO "search_filename" ("search_filename") VALUES ('optimize')""", token).ConfigureAwait(false);
+                await db.Database.ExecuteSqlRawAsync("""INSERT INTO "transcript_segment_text" ("transcript_segment_text") VALUES ('optimize')""", token).ConfigureAwait(false);
                 await db.Database.ExecuteSqlRawAsync(
                     """DELETE FROM "search_state" WHERE "key" = {0}""",
                     [SearchSchema.RebuildNeededKey],
@@ -485,6 +489,8 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
                 cancellationToken).ConfigureAwait(false);
         }
 
+        // The transcript segments of the batch's items (E06-S09-T04).
+        await TranscriptSegmentIndex.IndexAsync(db, [.. batch.Select(entry => entry.ItemId)], cancellationToken).ConfigureAwait(false);
         return (batch.Count, batch[^1].Document);
     }
 

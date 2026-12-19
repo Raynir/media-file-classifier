@@ -10,6 +10,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Searches;
+using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using Microsoft.EntityFrameworkCore;
 
@@ -99,6 +100,16 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
     /// Gets the recent searches (E09-S08).
     /// </summary>
     public DbSet<SearchHistoryEntry> SearchHistory => Set<SearchHistoryEntry>();
+
+    /// <summary>
+    /// Gets the video transcripts (E06-S09).
+    /// </summary>
+    public DbSet<Transcript> Transcripts => Set<Transcript>();
+
+    /// <summary>
+    /// Gets the transcripts' timed segments.
+    /// </summary>
+    public DbSet<TranscriptSegment> TranscriptSegments => Set<TranscriptSegment>();
 
     /// <summary>
     /// Converts a PascalCase name to snake_case, e.g. <c>AcceptedFrom_RunId</c> to <c>accepted_from_run_id</c>.

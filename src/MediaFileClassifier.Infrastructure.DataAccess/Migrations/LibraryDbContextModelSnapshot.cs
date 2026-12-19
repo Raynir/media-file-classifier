@@ -1415,6 +1415,71 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.ToTable("search_history_entry");
                 });
 
+            modelBuilder.Entity("MediaFileClassifier.Domain.Transcripts.Transcript", b =>
+                {
+                    b.Property<string>("ItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("language");
+
+                    b.Property<string>("RunId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("run_id");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("transcript");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Transcripts.TranscriptSegment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<long>("End")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("end");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("SegmentIndex")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("segment_index");
+
+                    b.Property<long>("Start")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("start");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId", "SegmentIndex")
+                        .IsUnique();
+
+                    b.ToTable("transcript_segment");
+                });
+
             modelBuilder.Entity("MediaFileClassifier.Domain.Analysis.AnalysisRun", b =>
                 {
                     b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
@@ -1654,6 +1719,24 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .WithMany()
                         .HasForeignKey("SuggestionRunId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Transcripts.Transcript", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Transcripts.TranscriptSegment", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Domain.Transcripts.Transcript", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

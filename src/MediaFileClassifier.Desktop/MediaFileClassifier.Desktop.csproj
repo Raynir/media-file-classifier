@@ -37,6 +37,8 @@
     <PackageReference Include="Avalonia.Desktop" />
     <!-- The native ONNX Runtime for Infrastructure.AI: the DirectML build, which also has the CPU provider (E06-S08). -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" />
+    <!-- The CPU runtime of Whisper.net (E06-S09); Infrastructure.AI references only the managed API. -->
+    <PackageReference Include="Whisper.net.Runtime" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
     <PackageReference Include="Serilog.Sinks.File" />

@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Transcripts;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
@@ -97,5 +98,29 @@ public interface IAnalyzerStateRepository
         IReadOnlyCollection<AiFieldValue> values,
         IReadOnlyCollection<TagAssignment> tags,
         AnalyzerState state,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores a transcription run (E06-S09-T04): applied as <see cref="ApplyRunAsync"/> does, or staged as
+    /// <see cref="StageRunAsync"/> does, and in the same write the video's transcript replaces the item's. The
+    /// transcript isn't a suggestion, so it's replaced also when the run is staged: the segments always follow the
+    /// latest transcription.
+    /// </summary>
+    /// <param name="run">The completed run.</param>
+    /// <param name="values">Field values the run produced: the transcript's text, if any.</param>
+    /// <param name="retainedPreviousRuns">How many previous runs of the analyzer to keep, when applied.</param>
+    /// <param name="state">The analyzer's new state.</param>
+    /// <param name="transcript">The run's transcript.</param>
+    /// <param name="staged">Whether the run is staged for review instead of applied.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>As <see cref="ApplyRunAsync"/> or <see cref="StageRunAsync"/>.</returns>
+    /// <exception cref="KeyNotFoundException">The item doesn't exist.</exception>
+    Task<RunApplication> StoreTranscriptRunAsync(
+        AnalysisRun run,
+        IReadOnlyCollection<AiFieldValue> values,
+        int retainedPreviousRuns,
+        AnalyzerState state,
+        ItemTranscript transcript,
+        bool staged,
         CancellationToken cancellationToken = default);
 }

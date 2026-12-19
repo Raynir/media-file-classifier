@@ -1,6 +1,7 @@
 #pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using System.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Audio;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Testing.AI;
 
@@ -30,7 +31,7 @@ public sealed class FakeProvidersTests
         Assert.Equal(first.Value.Tags, second.Value.Tags);
         Assert.Equal("fake-1", first.PromptVersion);
         Assert.Equal("text of dog", (await ocr.RecognizeTextAsync(Dog, Token)).Value.Text);
-        Assert.Equal("Speech in clip.wav.", (await transcriber.TranscribeAsync(new AiAudio(@"C:\clip.wav", "audio/wav"), Token)).Value.Text);
+        Assert.Equal("Speech for 1.5 s.", (await transcriber.TranscribeAsync(new AudioWindow(0, TimeSpan.Zero, new float[24_000], IsLast: true), TranscriptionOptions.Default, Token)).Value.Text);
     }
 
     [Fact]

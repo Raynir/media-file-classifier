@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
+using MediaFileClassifier.Infrastructure.Abstractions.Audio;
 using MediaFileClassifier.Infrastructure.Abstractions.Errors;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
@@ -71,6 +72,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
     /// <param name="tagNormalizer">Normalises the describer's tags (E06-S04-T05); the defaults if <c>null</c>.</param>
     /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip (E14-S13), if registered.</param>
     /// <param name="publisher">Announces that an item's analysis ran (D370), so the open views refresh.</param>
+    /// <param name="audio">Reads videos' audio for their transcript (E06-S09), if registered.</param>
     public AnalysisStage(
         IMediaFileSource files,
         IMediaFormatRegistry formats,
@@ -83,7 +85,8 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         IProviderCircuitBreaker? breaker = null,
         TagNormalizer? tagNormalizer = null,
         IKeyframeThumbnails? keyframeThumbnails = null,
-        IPublisher? publisher = null)
+        IPublisher? publisher = null,
+        IAudioExtractor? audio = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(formats);
@@ -105,6 +108,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
             new EmbeddingItemAnalyzer(embedder, registry, clock),
             new DescriberItemAnalyzer(registry, breaker, clock, tagNormalizer ?? new TagNormalizer()),
             new OcrItemAnalyzer(registry, breaker, clock),
+            new TranscriptItemAnalyzer(registry, audio, clock),
         ];
         analyzers = all.ToDictionary(analyzer => analyzer.Key, StringComparer.Ordinal);
     }

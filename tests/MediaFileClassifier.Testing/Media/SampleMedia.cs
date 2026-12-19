@@ -103,6 +103,21 @@ public static class SampleMedia
     public static string AudioOnlyMp4 => Combine("audio-only.mp4");
 
     /// <summary>
+    /// Gets a 6.4 s video with a synthetic English voice from 1 s: "The quick brown fox jumps over the lazy dog. Then it runs to the river.".
+    /// </summary>
+    public static string EnglishSpeechVideo => Combine("video-speech-en.mp4");
+
+    /// <summary>
+    /// Gets a 6.5 s video with a synthetic Russian voice from 1 s: "Мама мыла раму. Кошка спала на тёплом подоконнике.".
+    /// </summary>
+    public static string RussianSpeechVideo => Combine("video-speech-ru.mp4");
+
+    /// <summary>
+    /// Gets a 12 s video with synthesized instrumental music (chords, bass, melody, drums) and no voice.
+    /// </summary>
+    public static string MusicVideo => Combine("video-music.mp4");
+
+    /// <summary>
     /// Gets a PNG with the visible text "Invoice 2026-10-29" and "Счёт на оплату", for OCR.
     /// </summary>
     public static string ImageWithText => Combine("ocr-text.png");

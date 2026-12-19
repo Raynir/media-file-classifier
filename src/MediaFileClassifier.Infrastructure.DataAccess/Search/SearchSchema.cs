@@ -3,7 +3,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search;
 /// <summary>
 /// The keyword index's tables and triggers, as the <c>SearchIndex</c> migration creates them, with the prefix index
 /// of the <c>SearchPrefixIndex</c> migration (MFC-988), the sort keys of the <c>SearchSortKeys</c> migration (MFC-762) and the
-/// Russian stems of the <c>RussianStems</c> migration (MFC-328). A rebuild runs these statements first, so it also repairs an
+/// Russian stems of the <c>RussianStems</c> migration (MFC-328), and the transcript segments' index of the <c>Transcripts</c>
+/// migration (MFC-372). A rebuild runs these statements first, so it also repairs an
 /// index whose tables were dropped. Keep them identical to the migrations; a test compares the two.
 /// </summary>
 internal static class SearchSchema
@@ -146,6 +147,19 @@ internal static class SearchSchema
             UPDATE "search_sort" SET
                 "item_date" = (SELECT coalesce(t."date_taken" - coalesce(t."date_taken_offset", 0), m."file_modified_at") FROM "media_item" m LEFT JOIN "technical_metadata" t ON t."item_id" = m."id" WHERE m."id" = new."item_id")
                 WHERE "doc_id" = (SELECT "doc_id" FROM "search_document" WHERE "item_id" = new."item_id");
+        END;
+        """,
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS "transcript_segment_text" USING fts5(
+            "text", "stems",
+            tokenize = 'unicode61 remove_diacritics 2',
+            prefix = '1 2 3'
+        );
+        """,
+        """
+        CREATE TRIGGER IF NOT EXISTS "transcript_segment_delete" AFTER DELETE ON "transcript_segment"
+        BEGIN
+            DELETE FROM "transcript_segment_text" WHERE "rowid" = old."id";
         END;
         """,
         """

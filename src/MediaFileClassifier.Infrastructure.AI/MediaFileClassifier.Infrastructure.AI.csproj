@@ -10,11 +10,18 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.ML.Tokenizers" />
     <PackageReference Include="SkiaSharp" />
+    <!-- The managed API only: the heads bring the native Whisper.net runtime. -->
+    <PackageReference Include="Whisper.net" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="../../catalog/model-catalog.json" LogicalName="MediaFileClassifier.Infrastructure.AI.Models.model-catalog.json" />
     <EmbeddedResource Include="Prompts/*.json" LogicalName="MediaFileClassifier.Infrastructure.AI.Prompts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The Silero speech detection model (E06-S09-T03, 885 KB, MIT) ships with the app; Whisper.net reads it from a file. -->
+    <None Include="Transcription/ggml-silero-v5.1.2.bin" Link="speech/ggml-silero-v5.1.2.bin" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

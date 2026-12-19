@@ -24,6 +24,9 @@ All files are synthetic, so they hold no personal data. The larger labelled corp
 | `gif-variable-delays.gif` | `GifWithVariableDelays` | 96×96 GIF, 13 frames over 4 s: frames 0 and 1 last 1 s, frames 2 to 11 100 ms, frame 12 1 s. Sampling 4 frames evenly in time picks frames 0, 1, 7 and 12. |
 | `gif-three-frames.gif` | `GifWithThreeFrames` | 96×96 GIF, 3 different frames of 200 ms, looping: fewer frames than the minimum keyframe count. |
 | `audio-only.mp4` | `AudioOnlyMp4` | 1 s 440 Hz AAC tone in an MP4 container, with no video track. |
+| `video-speech-en.mp4` | `EnglishSpeechVideo` | 6.4 s, 160×120, 5 fps H.264 test pattern with mono AAC: 1 s of silence, then the Windows voice "Microsoft Zira Desktop" saying "The quick brown fox jumps over the lazy dog. Then it runs to the river." Made by `tools/sample-media/New-SpeechSamples.ps1` (E06-S09). |
+| `video-speech-ru.mp4` | `RussianSpeechVideo` | 6.5 s, like `video-speech-en.mp4`, with "Microsoft Irina Desktop" saying "Мама мыла раму. Кошка спала на тёплом подоконнике." |
+| `video-music.mp4` | `MusicVideo` | 12 s, 160×120, 5 fps H.264 test pattern with mono AAC: synthesized instrumental music at 120 bpm (four piano-like chords, bass, a plucked melody, kick drum and noise hi-hat), no voice. Speech detection must find no speech in it. Made by `tools/sample-media/New-MusicSample.ps1` (E06-S09-T03). |
 | `ocr-text.png` | `ImageWithText` | Black text on white: "Invoice 2026-10-29" and "Счёт на оплату". |
 | `corrupt.jpg` | `CorruptJpeg` | 500 bytes: the start of a valid JPEG, then junk, with no end-of-image marker. |
 | `zero-byte.png` | `ZeroByteFile` | Empty file with an image extension. |

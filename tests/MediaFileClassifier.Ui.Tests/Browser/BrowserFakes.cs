@@ -183,6 +183,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public ISavedSearchRepository SavedSearches => null!;
 
+        public ITranscriptRepository Transcripts => null!;
+
         public ISearchHistoryRepository SearchHistory { get; } = new Search.History.FakeSearchHistoryEvents();
 
         public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();

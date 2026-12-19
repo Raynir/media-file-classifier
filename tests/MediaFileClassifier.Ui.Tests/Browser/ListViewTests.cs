@@ -157,7 +157,7 @@ public sealed class ListViewTests
     {
         var source = new FakeResultSource(count);
         var loader = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
-        var grid = new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), settings: settings)
+        var grid = new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), settings: settings, clock: new ManualClock())
         {
             IsListView = true,
         };

@@ -12,6 +12,7 @@ using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Search.SearchResults;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Ui.Tests.Browser;
 
@@ -141,14 +142,14 @@ public sealed class ListViewToggleTests
     {
         var source = new FakeResultSource(10);
         var loader = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
-        return new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), settings: store);
+        return new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), settings: store, clock: new ManualClock());
     }
 
     private static (ThumbnailGridViewModel Grid, FakeResultSource Source) Create(SortBarViewModel sort)
     {
         var source = new FakeResultSource(10);
         var loader = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
-        var grid = new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), sort: sort);
+        var grid = new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), sort: sort, clock: new ManualClock());
         return (grid, source);
     }
 

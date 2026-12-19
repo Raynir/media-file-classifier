@@ -81,8 +81,9 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
             var stored = await bed!.Library.Items.GetAsync(item.Id, Token);
             Assert.Equal(MediaItemStatus.Indexed, stored!.Status);
             var states = await bed.Library.AnalyzerStates.GetForItemAsync(item.Id, Token);
-            Assert.Equal(3, states.Count);
-            Assert.All(states, state => Assert.Equal(AnalyzerStatus.Done, state.Status));
+            Assert.Equal(4, states.Count);
+            Assert.Equal(AnalyzerStatus.NotApplicable, states.Single(state => state.Analyzer == AnalyzerKeys.Transcript).Status);
+            Assert.All(states.Where(state => state.Analyzer != AnalyzerKeys.Transcript), state => Assert.Equal(AnalyzerStatus.Done, state.Status));
             Assert.Single(await bed.Library.Embeddings.GetAsync(item.Id, Token));
 
             var metadata = await bed.Library.Metadata.GetAsync(item.Id, Token);
@@ -864,7 +865,7 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
 
         Assert.Equal(before + 1, sampler!.Calls);
         Assert.All(
-            await bed!.Library.AnalyzerStates.GetForItemAsync(items[0].Id, Token),
+            (await bed!.Library.AnalyzerStates.GetForItemAsync(items[0].Id, Token)).Where(state => state.Analyzer != AnalyzerKeys.Transcript),
             state => Assert.Equal(AnalyzerStatus.Done, state.Status));
         Assert.True(describer.Calls > 0 && ocr.Calls > 0, "Every analyzer read the keyframes.");
         var keyframes = await bed.Library.Keyframes.GetForItemAsync(items[0].Id, Token);

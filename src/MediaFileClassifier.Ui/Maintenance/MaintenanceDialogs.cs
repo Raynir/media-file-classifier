@@ -42,6 +42,20 @@ public class MaintenanceDialogs
     }
 
     /// <summary>
+    /// Shows a notice that says FFmpeg is missing, with the link to where it can be downloaded (MFC-1170).
+    /// </summary>
+    /// <param name="message">The notice.</param>
+    /// <param name="close">The button.</param>
+    /// <returns>A task that completes when the notice is closed.</returns>
+    public virtual async Task ShowFfmpegMissingAsync(string message, string close)
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+        {
+            await new LibraryMessageWindow(message, close, null).WithFfmpegLink().ShowDialog<bool>(owner);
+        }
+    }
+
+    /// <summary>
     /// Asks which thumbnails to regenerate.
     /// </summary>
     /// <returns><c>true</c> for all of them, <c>false</c> for only the missing or outdated ones, <c>null</c> when cancelled.</returns>

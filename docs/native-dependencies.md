@@ -49,6 +49,8 @@ Install it with any of these:
 winget install --id Gyan.FFmpeg.Essentials   # or: choco install ffmpeg, or: scoop install ffmpeg
 ```
 
+Wherever the app says FFmpeg is missing it also shows a **Download FFmpeg ↗** link (`FfmpegDownloadLink`, MFC-1170): the wizard's Done notice, Settings › App data and the Redo videos message. It opens FFmpeg's own page, <https://ffmpeg.org/download.html#build-windows>, in the browser; the app downloads nothing itself (D827). Tooltips with the capability text stay plain, because they can't hold a link.
+
 Restart the app after you install it. The log then shows a line like `Native dependency FFmpeg: available, version 7.1.1 …`.
 
 ## FFmpeg strategy (D068, tentative)

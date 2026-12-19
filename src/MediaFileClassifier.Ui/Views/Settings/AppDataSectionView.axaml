@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
              x:Class="MediaFileClassifier.Ui.Views.Settings.AppDataSectionView"
              x:DataType="vm:AppDataSectionViewModel">
   <!-- App data (MFC-865, D832): where the settings, logs, caches and models are and how big they are, Open folder,
@@ -10,6 +11,7 @@
     <TextBlock x:Name="AppDataDescription" Text="{Binding Description}" TextWrapping="Wrap" />
     <TextBlock Classes="Secondary" Text="{l:Loc AppData_LibrariesNote}" TextWrapping="Wrap" />
     <TextBlock x:Name="AppDataFfmpegNote" Classes="Secondary" Text="{Binding FfmpegNote}" TextWrapping="Wrap" />
+    <c:FfmpegDownloadLink x:Name="AppDataFfmpegDownload" HorizontalAlignment="Left" IsVisible="{Binding IsFfmpegMissing}" />
     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
       <Button x:Name="OpenAppDataFolderButton" Content="{l:Loc AppData_OpenFolder}" Command="{Binding OpenFolderCommand}" />
       <Button x:Name="RemoveAppDataButton"

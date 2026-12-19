@@ -52,11 +52,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
     [Fact]
     public async Task Pending_PagesThroughMoreItemsThanOnePage()
     {
-        var ids = new List<Id<MediaItem>>();
-        for (var number = 1; number <= 1005; number++)
-        {
-            ids.Add((await AddAsync(number, MediaItemStatus.Pending)).Id);
-        }
+        var ids = (await AddManyAsync(1005, MediaItemStatus.Pending)).Select(item => item.Id).ToList();
 
         var items = await ResolveAsync(AnalysisScope.Pending);
 
@@ -223,6 +219,13 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
 
     private async Task<MediaItem> AddAsync(int number, MediaItemStatus status, MediaType type = MediaType.Image, string? subfolder = null)
     {
+        var item = Make(number, status, type, subfolder);
+        await bed.Library.Library.Items.AddAsync(item, Token);
+        return item;
+    }
+
+    private MediaItem Make(int number, MediaItemStatus status, MediaType type = MediaType.Image, string? subfolder = null)
+    {
         var item = MediaItem.Discover(
             bed.Library.Folder.Id,
             RelativePath.From($"{subfolder ?? "album"}/file_{number:D5}.{(type == MediaType.Video ? "mp4" : "jpg")}"),
@@ -238,7 +241,6 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
             item.ChangeStatus(status, LibraryTestBed.Start);
         }
 
-        await bed.Library.Library.Items.AddAsync(item, Token);
         return item;
     }
 
@@ -247,12 +249,9 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
 
     private async Task<List<MediaItem>> AddManyAsync(int count, MediaItemStatus status)
     {
-        var items = new List<MediaItem>(count);
-        for (var number = 1; number <= count; number++)
-        {
-            items.Add(await AddAsync(number, status));
-        }
-
+        // One batched write instead of one write per item: a thousand single writes took 37 s on a slow CI runner (MFC-1177).
+        var items = Enumerable.Range(1, count).Select(number => Make(number, status)).ToList();
+        await bed.Library.Library.Items.AddRangeAsync(items, Token);
         return items;
     }
 

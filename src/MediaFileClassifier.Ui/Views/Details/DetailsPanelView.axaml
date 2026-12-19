@@ -331,7 +331,7 @@
     </StackPanel>
 
     <!-- Overview and Technical. -->
-    <TabControl SelectedIndex="{Binding SelectedTab}">
+    <TabControl x:Name="DetailsTabs" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="{l:Loc Details_Tab_Overview}">
         <Panel>
           <DockPanel IsVisible="{Binding IsSingleEdit}">
@@ -426,6 +426,9 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
+      </TabItem>
+      <TabItem Header="{l:Loc Details_Tab_Transcript}" IsVisible="{Binding HasTranscriptTab}">
+        <v:TranscriptTabView DataContext="{Binding Transcript}" />
       </TabItem>
     </TabControl>
   </DockPanel>

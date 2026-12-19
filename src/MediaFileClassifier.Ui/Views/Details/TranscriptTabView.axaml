@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Details"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Details.TranscriptTabView"
+             x:DataType="vm:TranscriptTabViewModel">
+  <!--
+    The Transcript tab (E06-S09-T06, D888-D890): the transcript as timed lines, or the page for the reason there is
+    none. A chosen line raises SegmentChosen on the view model (MFC-155 T04 seeks the player there). Follow playback
+    comes with that seek.
+  -->
+  <Panel>
+    <DockPanel IsVisible="{Binding HasTranscript}">
+      <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Compact}">
+        <Button DockPanel.Dock="Right"
+                Command="{Binding CopyCommand}"
+                IsVisible="{Binding CanCopy}"
+                AutomationProperties.Name="{l:Loc Transcript_Copy_Automation}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+            <PathIcon Classes="Small" Data="{StaticResource Icon.Copy}" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Text="{Binding CopyLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="Secondary" Text="{Binding Header}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </DockPanel>
+      <ListBox x:Name="Segments"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+               AutomationProperties.Name="{Binding ListName}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:TranscriptRowViewModel">
+            <Grid ColumnDefinitions="56,*"
+                  MinHeight="{DynamicResource Size.Control}"
+                  AutomationProperties.Name="{Binding AutomationName}">
+              <TextBlock Text="{Binding TimeText}"
+                         Foreground="{DynamicResource Brush.Text.Tertiary}"
+                         FontFeatures="+tnum"
+                         VerticalAlignment="Top" />
+              <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <ScrollViewer IsVisible="{Binding HasState}">
+      <c:EmptyStateView x:Name="StatePage"
+                        Classes.Warning="{Binding IsWarning}"
+                        Title="{Binding StateTitle}"
+                        Body="{Binding StateBody}">
+        <c:EmptyStateView.Styles>
+          <Style Selector="c|EmptyStateView">
+            <Setter Property="Icon" Value="{StaticResource Icon.SpeechOff}" />
+          </Style>
+          <Style Selector="c|EmptyStateView.Warning">
+            <Setter Property="Icon" Value="{StaticResource Icon.Warning}" />
+          </Style>
+        </c:EmptyStateView.Styles>
+        <StackPanel Spacing="{DynamicResource Space.S}" HorizontalAlignment="Center">
+          <c:FfmpegDownloadLink HorizontalAlignment="Center" IsVisible="{Binding IsFfmpegMissing}" />
+          <Button Command="{Binding OpenFfmpegFolderCommand}"
+                  HorizontalAlignment="Center"
+                  IsVisible="{Binding CanShowFfmpegFolder}"
+                  Content="{l:Loc Transcript_Ffmpeg_Folder}" />
+          <Button Command="{Binding OpenSettingsCommand}"
+                  HorizontalAlignment="Center"
+                  IsVisible="{Binding IsNoModel}"
+                  Content="{l:Loc Transcript_OpenSettings}" />
+          <Button
+                  Command="{Binding TranscribeNowCommand}"
+                  HorizontalAlignment="Center"
+                  IsVisible="{Binding CanTranscribeNow}"
+                  Content="{Binding TranscribeLabel}" />
+          <Button Command="{Binding OpenSettingsCommand}"
+                  HorizontalAlignment="Center"
+                  IsVisible="{Binding CanTurnOn}"
+                  Content="{l:Loc Transcript_TurnOn}" />
+        </StackPanel>
+      </c:EmptyStateView>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

@@ -65,6 +65,14 @@ Measured on the CPU (i7-14700HX, `ggml-small.bin`, 8 threads):
 - **Moment of a hit:** `ITranscriptRepository.FindMatchingSegmentsAsync(items, terms)` matches any of the words the way search does (prefix, Russian stem, `ё` folded) and returns each item's best segment by BM25 (stem-only matches weigh less), for the match explanation's "jump to the moment" (E09-S06). It reads only the item's rows: one item's segments have consecutive IDs, so the MATCH is pinned to that rowid range.
 - **Search itself** is unchanged: the transcript text is in `search_text.transcript` with its own BM25 weight.
 
+## Transcript tab and filter (T06)
+
+- **Filter:** `ContainsSpeechFilter` (`has-speech`, order 545, Boolean) is `EXISTS` on `transcript` with `kind = 0` (Speech), so items whose run found no speech or no audio are left out.
+- **Tab:** `GetItemTranscriptQuery` returns a `TranscriptTabState` and the stored transcript. A stored result always shows (it stays readable whatever the setup is now). Otherwise the order is: FFmpeg missing, switched off in the profile, no speech provider (or every one waiting for its model), the analyzer's last run failed, not transcribed yet. `TranscriptTabViewModel` (owned by `DetailsPanelViewModel`, shown for videos only) turns that into lines, the header, Copy and the state page.
+- **Seam for MFC-155 T04 (seek):** a chosen line raises `TranscriptTabViewModel.SegmentChosen` with the row's `Index` and `Start`; the panel doesn't connect it to the player yet, and "Follow playback" is not built.
+- **Profile switch:** the analysis profile editor lists `transcript` as a fourth card with only the switch (no provider or model choice: the model is chosen in the speech recognition settings, T05).
+- **Not built here:** the Transcribing/Waiting states with progress and Cancel, the Technical "Speech" row, and Download model (needs T05's catalogue entry).
+
 ## Development
 
 - **Sample media:** `tests/SampleMedia/video-speech-en.mp4` and `video-speech-ru.mp4` (synthetic Windows voices, made by `tools/sample-media/New-SpeechSamples.ps1`), and `video-music.mp4` (synthesized music with no voice, made by `tools/sample-media/New-MusicSample.ps1`).

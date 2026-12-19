@@ -6194,4 +6194,85 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Ffmpeg_DownloadLink_Automation" xml:space="preserve">
     <value>Download FFmpeg, opens in your browser</value>
   </data>
+  <data name="Details_Tab_Transcript" xml:space="preserve">
+    <value>Transcript</value>
+  </data>
+  <data name="Transcript_Language_One" xml:space="preserve">
+    <value>{0} · {1} segment</value>
+  </data>
+  <data name="Transcript_Language_Other" xml:space="preserve">
+    <value>{0} · {1} segments</value>
+  </data>
+  <data name="Transcript_Language_Detected" xml:space="preserve">
+    <value>Detected: {0}</value>
+  </data>
+  <data name="Transcript_Language_Unknown" xml:space="preserve">
+    <value>Language not detected</value>
+  </data>
+  <data name="Transcript_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Transcript_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Transcript_Copy_Automation" xml:space="preserve">
+    <value>Copy transcript</value>
+  </data>
+  <data name="Transcript_List_Name" xml:space="preserve">
+    <value>Transcript, {0} segments</value>
+  </data>
+  <data name="Transcript_Row_Name" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_NoSpeech_Title" xml:space="preserve">
+    <value>No speech detected</value>
+  </data>
+  <data name="Transcript_NoSpeech_Body" xml:space="preserve">
+    <value>Only music or background sound was found.</value>
+  </data>
+  <data name="Transcript_NoAudio_Title" xml:space="preserve">
+    <value>This video has no audio track</value>
+  </data>
+  <data name="Transcript_NoAudio_Body" xml:space="preserve">
+    <value>There is nothing to transcribe.</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Title" xml:space="preserve">
+    <value>Transcripts need FFmpeg</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Body" xml:space="preserve">
+    <value>FFmpeg takes the sound out of videos so it can be transcribed. It isn't installed on this computer.</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Then" xml:space="preserve">
+    <value>Then restart the app and run Redo videos after FFmpeg install (Settings › General › Maintenance).</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Folder" xml:space="preserve">
+    <value>Open FFmpeg folder</value>
+  </data>
+  <data name="Transcript_NoModel_Title" xml:space="preserve">
+    <value>Transcripts need a speech model</value>
+  </data>
+  <data name="Transcript_NoModel_Body" xml:space="preserve">
+    <value>Speech recognition runs on this computer. Download a model once to transcribe videos.</value>
+  </data>
+  <data name="Transcript_OpenSettings" xml:space="preserve">
+    <value>Open model settings</value>
+  </data>
+  <data name="Transcript_NotYet" xml:space="preserve">
+    <value>This video hasn't been transcribed yet.</value>
+  </data>
+  <data name="Transcript_TranscribeNow" xml:space="preserve">
+    <value>Transcribe now</value>
+  </data>
+  <data name="Transcript_Failed" xml:space="preserve">
+    <value>Couldn't transcribe this video.</value>
+  </data>
+  <data name="Transcript_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Transcript_Off" xml:space="preserve">
+    <value>Transcription is switched off.</value>
+  </data>
+  <data name="Transcript_TurnOn" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
 </root>

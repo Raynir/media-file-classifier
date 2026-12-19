@@ -103,6 +103,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// <param name="collections">The Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> for none.</param>
     /// <param name="results">The result list, which says where a search result matched (E09-S06), or
     /// <see langword="null"/> for no match bar.</param>
+    /// <param name="transcript">The Transcript tab of videos (E06-S09-T06), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
         ISender sender,
@@ -122,8 +123,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         IEjectNotifications? ejects = null,
         IRunComparisonHost? runComparison = null,
         DetailsCollectionsViewModel? collections = null,
-        IMediaResultSource? results = null)
+        IMediaResultSource? results = null,
+        TranscriptTabViewModel? transcript = null)
     {
+        Transcript = transcript;
         Collections = collections;
         annotations = results as IResultAnnotations;
         resultSource = results;
@@ -183,6 +186,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             layout.Details.PropertyChanged += OnPanelChanged;
         }
     }
+
+    /// <summary>
+    /// Gets the Transcript tab, or <see langword="null"/> when the panel has none.
+    /// </summary>
+    public TranscriptTabViewModel? Transcript { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the Transcript tab shows: for every video, also one with no transcript, so the
+    /// reason is findable (D888).
+    /// </summary>
+    public bool HasTranscriptTab => Transcript is not null && Item?.MediaType == MediaType.Video;
 
     /// <summary>
     /// Raised when the preview should take keyboard focus, e.g. after Enter in the grid.
@@ -391,12 +405,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     }
 
     /// <summary>
-    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical.
+    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical, 2 for Transcript (videos only).
     /// </summary>
     public int SelectedTab
     {
-        get => (int)layout.DetailsTab;
-        set => layout.DetailsTab = value == (int)DetailsTab.Technical ? DetailsTab.Technical : DetailsTab.Overview;
+        get => layout.DetailsTab == DetailsTab.Transcript && !HasTranscriptTab ? (int)DetailsTab.Overview : (int)layout.DetailsTab;
+        set => layout.DetailsTab = value switch
+        {
+            (int)DetailsTab.Technical => DetailsTab.Technical,
+            (int)DetailsTab.Transcript when HasTranscriptTab => DetailsTab.Transcript,
+            _ => DetailsTab.Overview,
+        };
     }
 
     /// <summary>
@@ -1263,6 +1282,13 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         }
 
         TechnicalRows = item is null ? [] : TechnicalRowBuilder.Build(item, localizer);
+        OnPropertyChanged(nameof(HasTranscriptTab));
+        OnPropertyChanged(nameof(SelectedTab));
+        if (Transcript is not null)
+        {
+            _ = Transcript.LoadAsync(item is { MediaType: MediaType.Video } ? item.Id : null);
+        }
+
         if (!sameItem)
         {
             // The same item keeps the size its preview set, e.g. a thumbnail's own for a video.

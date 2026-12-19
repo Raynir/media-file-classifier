@@ -427,6 +427,9 @@
           </ItemsControl>
         </ScrollViewer>
       </TabItem>
+      <TabItem Header="{l:Loc Details_Tab_Transcript}" IsVisible="{Binding HasTranscriptTab}">
+        <v:TranscriptTabView DataContext="{Binding Transcript}" />
+      </TabItem>
     </TabControl>
   </DockPanel>
 </UserControl>

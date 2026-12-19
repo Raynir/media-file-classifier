@@ -1,4 +1,5 @@
 #pragma warning disable RS0030 // perf-loop pacing, MFC-1128 left waits
+using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
@@ -10,6 +11,9 @@ using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.ViewModels.Review;
+using MediaFileClassifier.UseCases.Browsing.ItemDetails;
+using MediaFileClassifier.UseCases.Review.GetReviewProgress;
+using MediaFileClassifier.UseCases.Review.GetReviewQueuePage;
 using MediaFileClassifier.UseCases.Review.ReanalyzeItems;
 using MediaFileClassifier.UseCases.Review.SkipReviewItem;
 using MediatR;
@@ -120,6 +124,29 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
         Assert.Null(review.UndoText);
         Assert.False(review.UndoCommand.CanExecute(null));
         Assert.True(review.AcceptCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task Open_WaitsForTheProgress_SoAcceptAndUndoAdjustAKnownCount() => TestApp.RunAsync(async () =>
+    {
+        // MFC-1174: a progress read that answered after Accept and Undo put back the count from before the Undo.
+        var items = await CreateLibraryAsync(3);
+        var sender = new HeldProgressSender(app.Services.GetRequiredService<ISender>());
+        var review = new SingleReviewViewModel(sender, app.Services.GetRequiredService<PreviewLoader>(), TestLocalizer.EnUs());
+        var opening = review.OpenAsync(ReviewQueueScope.Library, ReviewQueueOrder.NewestImportFirst, () => { });
+        await TestWait.UntilAsync(() => sender.PageAnswered, () => "the queue page to answer while the progress read is held");
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+
+        Assert.False(sender.DetailsSentWhileHeld);
+        sender.Release();
+        await opening;
+
+        Assert.Equal(items[0].Id, review.Item?.Id);
+        Assert.Equal(new ReviewProgress(0, 3), review.Progress);
+        await review.AcceptCommand.ExecuteAsync(null);
+        Assert.Equal(new ReviewProgress(1, 2), review.Progress);
+        await review.UndoCommand.ExecuteAsync(null);
+        Assert.Equal(new ReviewProgress(0, 3), review.Progress);
     });
 
     [Fact]
@@ -444,6 +471,65 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
             }
 
             return await base.Send(request, cancellationToken);
+        }
+    }
+
+    // Holds the first progress read until released, and tells whether the first item was asked for meanwhile.
+    private sealed class HeldProgressSender(ISender inner) : MediaFileClassifier.Testing.UseCases.ForwardingSender(inner)
+    {
+        private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int held;
+
+        public bool PageAnswered { get; private set; }
+
+        public bool DetailsSentWhileHeld { get; private set; }
+
+        public void Release() => release.TrySetResult();
+
+        public override Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            switch (request)
+            {
+                case GetReviewProgressQuery when Interlocked.Exchange(ref held, 1) == 0:
+                    return HoldAsync(request, cancellationToken);
+                case GetReviewQueuePageQuery:
+                    return AnswerPageAsync(request, cancellationToken);
+                case GetItemDetailsQuery when !release.Task.IsCompleted:
+                    DetailsSentWhileHeld = true;
+                    break;
+            }
+
+            return base.Send(request, cancellationToken);
+        }
+
+        private async Task<TResponse> HoldAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+        {
+            await release.Task.WaitAsync(cancellationToken);
+            return await base.Send(request, cancellationToken);
+        }
+
+        // Completes the page by hand, so the caller's continuation is queued on the UI thread before PageAnswered is set.
+        private Task<TResponse> AnswerPageAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+        {
+            // Without RunContinuationsAsynchronously on purpose (unlike docs/testing.md asks): SetResult must queue the
+            // caller's continuation before PageAnswered is set.
+            var answered = new TaskCompletionSource<TResponse>();
+            _ = Task.Run(
+                async () =>
+                {
+                    try
+                    {
+                        answered.SetResult(await base.Send(request, cancellationToken));
+                    }
+                    catch (Exception ex)
+                    {
+                        answered.SetException(ex);
+                    }
+
+                    PageAnswered = true;
+                },
+                cancellationToken);
+            return answered.Task;
         }
     }
 

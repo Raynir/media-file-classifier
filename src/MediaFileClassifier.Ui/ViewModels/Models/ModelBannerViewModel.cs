@@ -49,6 +49,7 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
     private Func<Task>? lastAction;
     private ModelOffer? offer;
     private int refreshes;
+    private int applied;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelBannerViewModel"/> class.
@@ -293,12 +294,13 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
         ProgressText = localizer.Format("ModelBanner_Progress", Format.FileSize(progress.BytesDone), Format.FileSize(progress.TotalBytes));
     }
 
-    // Reads the offer, and applies it when no newer refresh started meanwhile (MFC-1178): an older one read the store
-    // earlier, and when it ends after a download's own refresh its "missing" would bring the banner back with nothing
-    // to hide it again. Returns the answer read, applied or not, or the offer the banner had when the read failed.
+    // Reads the offer, and applies it unless a refresh that started later has applied its answer already (MFC-1178): an
+    // older one read the store earlier, and when it ends after a download's own refresh its "missing" would bring the
+    // banner back with nothing to hide it again. A later refresh that fails holds nothing back. Runs on the UI thread,
+    // as do its callers. Returns the answer read, applied or not, or the offer the banner had when the read failed.
     private async Task<ModelOffer?> ReadOfferAsync()
     {
-        var mine = Interlocked.Increment(ref refreshes);
+        var mine = ++refreshes;
         ModelOffer? answer;
         try
         {
@@ -311,11 +313,12 @@ public sealed partial class ModelBannerViewModel : ViewModelBase, IDisposable
             return offer;
         }
 
-        if (mine != Volatile.Read(ref refreshes))
+        if (mine < applied)
         {
             return answer;
         }
 
+        applied = mine;
         offer = answer;
         if (State is ModelBannerState.Downloading or ModelBannerState.Installing)
         {

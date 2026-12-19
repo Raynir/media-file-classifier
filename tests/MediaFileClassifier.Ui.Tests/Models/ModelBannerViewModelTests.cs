@@ -177,6 +177,24 @@ public sealed class ModelBannerViewModelTests
         Assert.Equal(ModelBannerState.Hidden, banner.State);
     }
 
+    [Fact]
+    public async Task Refresh_ThatEndsAfterANewerOneFailed_StillApplies()
+    {
+        var banner = Create();
+        await banner.RefreshAsync();
+        sender.Installed = true;
+        var gate = sender.HoldNextOffer();
+        var older = banner.RefreshAsync();
+        sender.FailOffers = true;
+        await banner.RefreshAsync();
+        Assert.Equal(ModelBannerState.Missing, banner.State);
+
+        gate.SetResult();
+        await older;
+
+        Assert.Equal(ModelBannerState.Hidden, banner.State);
+    }
+
     private ModelBannerViewModel Create() =>
         new(sender, dialogs, TestLocalizer.EnUs());
 
@@ -197,6 +215,8 @@ public sealed class ModelBannerViewModelTests
 
         public Action OnImport { get; set; } = () => { };
 
+        public bool FailOffers { get; set; }
+
         // The next offer is answered now, from the state at this moment, but reaches the caller only once the gate opens.
         public TaskCompletionSource HoldNextOffer() => hold = new TaskCompletionSource();
 
@@ -216,6 +236,8 @@ public sealed class ModelBannerViewModelTests
             object? response;
             switch (request)
             {
+                case GetModelOfferQuery when FailOffers:
+                    throw new IOException("The model store is locked.");
                 case GetModelOfferQuery:
                     response = new ModelOffer("SigLIP 2", 1_505_702_732, "Apache-2.0", new Uri("https://example.com/l"), new Uri("https://example.com/m"), Installed);
                     break;

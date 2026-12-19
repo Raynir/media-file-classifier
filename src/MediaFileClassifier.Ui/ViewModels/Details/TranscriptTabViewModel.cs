@@ -83,7 +83,7 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     /// Gets which page the tab shows.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTranscript), nameof(HasState), nameof(IsWarning), nameof(IsFfmpegMissing), nameof(IsNoModel), nameof(IsSwitchedOff), nameof(CanTranscribeNow), nameof(CanTurnOn))]
+    [NotifyPropertyChangedFor(nameof(HasTranscript), nameof(HasState), nameof(IsWarning), nameof(IsFfmpegMissing), nameof(CanShowFfmpegFolder), nameof(IsNoModel), nameof(IsSwitchedOff), nameof(CanTranscribeNow), nameof(CanTurnOn))]
     public partial TranscriptTabState State { get; private set; } = TranscriptTabState.None;
 
     /// <summary>
@@ -179,6 +179,11 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     public bool CanOpenFfmpegFolder => paths is not null && folderLauncher is not null;
 
     /// <summary>
+    /// Gets a value indicating whether the "Open FFmpeg folder" button shows.
+    /// </summary>
+    public bool CanShowFfmpegFolder => IsFfmpegMissing && CanOpenFfmpegFolder;
+
+    /// <summary>
     /// Gets the label of the button that queues the video: "Transcribe now", or "Try again" after a failure.
     /// </summary>
     public string TranscribeLabel => localizer.Get(State == TranscriptTabState.Failed ? "Transcript_Retry" : "Transcript_TranscribeNow");
@@ -257,6 +262,7 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
         {
             // The video's own analyzer only, at once for the user who waits (E09-S03-T03's priority).
             await sender.Send(new AnalyzeItemsCommand([id], [AnalyzerKeys.Transcript], Priority: JobPriority.UserAction));
+            await LoadAsync(id);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

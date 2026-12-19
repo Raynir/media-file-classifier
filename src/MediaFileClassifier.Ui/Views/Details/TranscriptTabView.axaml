@@ -61,7 +61,7 @@
           <c:FfmpegDownloadLink HorizontalAlignment="Center" IsVisible="{Binding IsFfmpegMissing}" />
           <Button Command="{Binding OpenFfmpegFolderCommand}"
                   HorizontalAlignment="Center"
-                  IsVisible="{Binding IsFfmpegMissing}"
+                  IsVisible="{Binding CanShowFfmpegFolder}"
                   Content="{l:Loc Transcript_Ffmpeg_Folder}" />
           <Button Command="{Binding OpenSettingsCommand}"
                   HorizontalAlignment="Center"

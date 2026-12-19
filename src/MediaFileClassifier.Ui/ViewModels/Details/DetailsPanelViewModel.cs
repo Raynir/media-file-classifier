@@ -410,12 +410,21 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     public int SelectedTab
     {
         get => layout.DetailsTab == DetailsTab.Transcript && !HasTranscriptTab ? (int)DetailsTab.Overview : (int)layout.DetailsTab;
-        set => layout.DetailsTab = value switch
+        set
         {
-            (int)DetailsTab.Technical => DetailsTab.Technical,
-            (int)DetailsTab.Transcript when HasTranscriptTab => DetailsTab.Transcript,
-            _ => DetailsTab.Overview,
-        };
+            if (!HasTranscriptTab && layout.DetailsTab == DetailsTab.Transcript)
+            {
+                // A non-video hid the tab and the strip fell back to Overview: keep the choice for the next video.
+                return;
+            }
+
+            layout.DetailsTab = value switch
+            {
+                (int)DetailsTab.Technical => DetailsTab.Technical,
+                (int)DetailsTab.Transcript when HasTranscriptTab => DetailsTab.Transcript,
+                _ => DetailsTab.Overview,
+            };
+        }
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Ui.Localization;
@@ -27,6 +28,7 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     private readonly IAppExit exit;
     private readonly Localizer localizer;
     private readonly IAppDataRemover? remover;
+    private readonly ICapabilityService? capabilities;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AppDataSectionViewModel"/> class. The folder's size is measured
@@ -41,6 +43,7 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     /// <param name="exit">Closes the app after the removal is scheduled.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="remover">Removes the data folder after the app exits, or <see langword="null"/> where the platform can't.</param>
+    /// <param name="capabilities">Tells whether FFmpeg was found, so the section can link to where to get it (MFC-1170), or <see langword="null"/> for no link.</param>
     public AppDataSectionViewModel(
         IAppPaths paths,
         IAppDataUsage usage,
@@ -50,7 +53,8 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
         IRemoveAppDataDialog dialog,
         IAppExit exit,
         Localizer localizer,
-        IAppDataRemover? remover = null)
+        IAppDataRemover? remover = null,
+        ICapabilityService? capabilities = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         this.usage = usage;
@@ -61,9 +65,11 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
         this.exit = exit;
         this.localizer = localizer;
         this.remover = remover;
+        this.capabilities = capabilities;
         Folder = paths.DataDirectory;
         FfmpegNote = localizer.Format("AppData_FfmpegNote", paths.FfmpegDirectory);
         Size = localizer.Get("AppData_SizeUnknown");
+        UpdateFfmpegState();
         Measuring = MeasureAsync();
     }
 
@@ -76,6 +82,12 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     /// Gets the note that an <c>ffmpeg</c> folder in the data folder is the user's and is kept (MFC-1166).
     /// </summary>
     public string FfmpegNote { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether FFmpeg wasn't found, so the section links to where it can be downloaded (MFC-1170).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsFfmpegMissing { get; private set; }
 
     /// <summary>
     /// Gets the data folder's size, formatted, or a placeholder until it's measured.
@@ -111,11 +123,14 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     public void Refresh()
     {
         Status = string.Empty;
+        UpdateFfmpegState();
         if (Measuring.IsCompleted)
         {
             Measuring = MeasureAsync();
         }
     }
+
+    private void UpdateFfmpegState() => IsFfmpegMissing = capabilities?.Get(KnownCapabilities.VideoAnalysis).IsAvailable == false;
 
     [RelayCommand]
     private Task OpenFolderAsync() => folderLauncher.OpenFolderAsync(Folder);

@@ -55,6 +55,16 @@ public partial class LibraryMessageWindow : Window
         return this;
     }
 
+    /// <summary>
+    /// Shows the link to where FFmpeg can be downloaded under the message (MFC-1170).
+    /// </summary>
+    /// <returns>This window.</returns>
+    public LibraryMessageWindow WithFfmpegLink()
+    {
+        FfmpegLink.IsVisible = true;
+        return this;
+    }
+
     private void OnPrimary(object? sender, RoutedEventArgs e) => Close(true);
 
     private void OnSecondary(object? sender, RoutedEventArgs e) => Close(false);

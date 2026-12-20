@@ -66,6 +66,15 @@ public sealed class ModelManagementHandlerTests
     }
 
     [Fact]
+    public async Task Download_ModelOfAnotherPurpose_Throws()
+    {
+        var handler = new DownloadModelCommandHandler(catalog, new FakeDownloader());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => handler.Handle(new DownloadModelCommand(ModelPurpose.Transcription, null) { ModelId = "siglip2" }, Token));
+    }
+
+    [Fact]
     public async Task Download_UnknownTier_Throws()
     {
         var handler = new DownloadModelCommandHandler(catalog, new FakeDownloader());

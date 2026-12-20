@@ -18,6 +18,10 @@ public sealed class DownloadModelCommandHandler(IModelCatalog catalog, IModelDow
         ArgumentNullException.ThrowIfNull(request);
         var entry = (request.ModelId is not null ? catalog.Find(request.ModelId) : catalog.GetDefault(request.Purpose))
             ?? throw new InvalidOperationException($"The model catalogue has no {request.Purpose} model.");
+        if (entry.Purpose != request.Purpose)
+        {
+            throw new InvalidOperationException($"The model {entry.ModelId} is a {entry.Purpose} model, not a {request.Purpose} model.");
+        }
         var tier = request.TierId is not null ? entry.GetTier(request.TierId)
             : advisor is not null ? await advisor.ChooseDownloadAsync(entry, cancellationToken).ConfigureAwait(false)
             : entry.Default;

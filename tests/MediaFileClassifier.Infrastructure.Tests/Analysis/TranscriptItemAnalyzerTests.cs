@@ -89,6 +89,18 @@ public sealed class TranscriptItemAnalyzerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SizeSwitchedBetweenWindows_FailsRetryablyAndStoresNothing()
+    {
+        var item = await AddItemAsync();
+        audio.Windows = 2;
+
+        var result = await RunAsync(item, new SwitchingTranscriptionProvider());
+
+        Assert.Equal((AnalyzerStatus.Failed, AnalyzerReasons.ModelChanged, true), (result.State.Status, result.State.ReasonCode, result.State.IsRetryable));
+        Assert.Null(await bed.Library.Transcripts.GetAsync(item.Id, Token));
+    }
+
+    [Fact]
     public async Task FfmpegMissing_FailsRetryablyWithoutFailingTheItem()
     {
         var item = await AddItemAsync();
@@ -245,6 +257,32 @@ public sealed class TranscriptItemAnalyzerTests : IAsyncLifetime
 
             return new AudioExtraction(AudioExtractionStatus.Extracted, TimeSpan.FromSeconds(10 * Windows));
         }
+    }
+
+    // Answers every window with the next model size, as if the size was switched while the video was read.
+    private sealed class SwitchingTranscriptionProvider : ITranscriptionProvider
+    {
+        private int calls;
+
+        public string Id => "fake:switching";
+
+        public string DisplayName => "Switching";
+
+        public AiProviderKind Kind => AiProviderKind.NativeLibrary;
+
+        public ModelIdentity Model => new(ProviderIds.Fake, "size-0", "1");
+
+        public bool IsSupportedOnCurrentPlatform => true;
+
+        public Task<ProviderHealth> CheckHealthAsync(CancellationToken cancellationToken) => Task.FromResult(new ProviderHealth(ProviderHealthStatus.Healthy));
+
+        public Task<AiOutput<AiTranscript>> TranscribeAsync(AudioWindow audio, TranscriptionOptions options, CancellationToken cancellationToken) =>
+            Task.FromResult(new AiOutput<AiTranscript>(
+                new AiTranscript("speech", "en", [new AiTranscriptSegment(audio.Start, audio.End, "speech")]),
+                Id,
+                new ModelIdentity(ProviderIds.Fake, $"size-{calls++}", "1"),
+                null,
+                TimeSpan.Zero));
     }
 
     private sealed class NoFrameSampler : IFrameSampler

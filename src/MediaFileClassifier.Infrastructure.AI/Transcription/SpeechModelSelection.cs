@@ -26,6 +26,8 @@ public sealed partial class SpeechModelSelection : IDisposable
     private readonly SemaphoreSlim autoSelectGate = new(1, 1);
     private bool isFresh;
     private int generation;
+    private int inflightGeneration;
+    private Task<WhisperModelFile?>? inflight;
     private bool isSubscribed;
 
     /// <summary>
@@ -59,7 +61,6 @@ public sealed partial class SpeechModelSelection : IDisposable
     /// <returns>The model file, or <see langword="null"/> when no installed size is in use.</returns>
     public WhisperModelFile? Resolve()
     {
-        int startGeneration;
         lock (gate)
         {
             if (!isSubscribed)
@@ -72,34 +73,10 @@ public sealed partial class SpeechModelSelection : IDisposable
             {
                 return cached;
             }
-
-            startGeneration = generation;
         }
 
-        // The store reads manifests asynchronously and the provider asks synchronously, so this runs on the pool.
-        var file = Task.Run(async () =>
-        {
-            await autoSelectGate.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                return await ResolveAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            finally
-            {
-                autoSelectGate.Release();
-            }
-        }).GetAwaiter().GetResult();
-        lock (gate)
-        {
-            // A change while the store was read makes this result stale: return it, but don't keep it as fresh.
-            if (generation == startGeneration)
-            {
-                cached = file;
-                isFresh = true;
-            }
-
-            return file;
-        }
+        // A change already started a refresh on the pool, so this mostly joins one that is nearly done.
+        return StartResolve().GetAwaiter().GetResult();
     }
 
     /// <inheritdoc />
@@ -162,6 +139,49 @@ public sealed partial class SpeechModelSelection : IDisposable
         return chosen.ModelId;
     }
 
+    // Resolves once per generation: callers that arrive while it runs share it. The result is kept only if nothing
+    // changed meanwhile.
+    private Task<WhisperModelFile?> StartResolve()
+    {
+        lock (gate)
+        {
+            if (inflight is not null && inflightGeneration == generation)
+            {
+                return inflight;
+            }
+
+            var startGeneration = generation;
+            inflightGeneration = startGeneration;
+            inflight = Task.Run(() => ResolveAndKeepAsync(startGeneration));
+            return inflight;
+        }
+    }
+
+    private async Task<WhisperModelFile?> ResolveAndKeepAsync(int startGeneration)
+    {
+        await autoSelectGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var file = await ResolveAsync(CancellationToken.None).ConfigureAwait(false);
+            lock (gate)
+            {
+                if (generation == startGeneration)
+                {
+                    cached = file;
+                    isFresh = true;
+                }
+            }
+
+            return file;
+        }
+        finally
+        {
+            autoSelectGate.Release();
+        }
+    }
+
+    // Something changed: refresh in the background so the next Resolve() usually finds the answer ready (and the
+    // first one after a Use click doesn't read the store on the UI thread).
     private void Invalidate()
     {
         lock (gate)
@@ -169,37 +189,15 @@ public sealed partial class SpeechModelSelection : IDisposable
             isFresh = false;
             generation++;
         }
+
+        _ = StartResolve().ContinueWith(
+            task => LogBackgroundResolveFailed(task.Exception!.GetBaseException()),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
-    private void OnModelsChanged(object? sender, EventArgs e)
-    {
-        Invalidate();
-        if (Settings.Get(SpeechSettings.Model).Length == 0)
-        {
-            // Lets the settings page show the first installed size as in use without waiting for a transcription.
-            _ = Task.Run(RefreshInBackgroundAsync);
-        }
-    }
-
-    private async Task RefreshInBackgroundAsync()
-    {
-        try
-        {
-            await autoSelectGate.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                await ResolveAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            finally
-            {
-                autoSelectGate.Release();
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-        {
-            LogBackgroundResolveFailed(ex);
-        }
-    }
+    private void OnModelsChanged(object? sender, EventArgs e) => Invalidate();
 
     private void OnSettingChanged(object? sender, SettingChangedEventArgs e)
     {

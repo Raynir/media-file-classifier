@@ -54,6 +54,12 @@ public sealed record MatchRowViewModel(
     public string? OpenInTranscriptText { get; init; }
 
     /// <summary>
+    /// Gets the command of a click on the row: focuses the editor field the row shows, or <see langword="null"/> for a
+    /// row without one (E09-S06, MFC-1181).
+    /// </summary>
+    public ICommand? FocusFieldCommand { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the row shows tag chips.
     /// </summary>
     public bool HasChips => Chips.Count > 0;
@@ -90,6 +96,11 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
     /// Gets or sets what "Open in transcript" does: shows the Transcript tab at the matched segment and seeks there.
     /// </summary>
     public Action<MatchMoment>? OpenInTranscript { get; set; }
+
+    /// <summary>
+    /// Gets or sets what a click on a row does: scrolls the editor field to the view and focuses it.
+    /// </summary>
+    public Action<DescriptiveField>? FocusField { get; set; }
 
     /// <summary>
     /// Gets the rows; empty while browsing.
@@ -132,7 +143,7 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
         var terms = match.MatchedTerms;
         var rows = new List<MatchRowViewModel>(4);
         Add(rows, match, SearchFields.Transcript, "Icon.Speech", "Search_Field_Transcript", editor.Transcript.Text, terms, excerpt: true, match.TranscriptMoment);
-        Add(rows, match, SearchFields.Title, "Icon.Title", "Search_Field_Title", Text(editor, DescriptiveField.Title), terms, excerpt: false);
+        Add(rows, match, SearchFields.Title, "Icon.Title", "Search_Field_Title", Text(editor, DescriptiveField.Title), terms, excerpt: false, editorField: DescriptiveField.Title);
         if (match.Fields.HasFlag(SearchFields.Tags))
         {
             var chips = editor.Tags.Select(tag => tag.Text).Where(tag => TermHighlighter.Split(tag, terms).Any(part => part.IsMatch)).Select(tag => new MatchChip(tag, terms)).ToList();
@@ -142,17 +153,18 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
             }
         }
 
-        Add(rows, match, SearchFields.Description, "Icon.Description", "Search_Field_Description", Text(editor, DescriptiveField.Description), terms, excerpt: true);
-        Add(rows, match, SearchFields.OcrText, "Icon.TextScan", "Search_Field_OcrText", Text(editor, DescriptiveField.OcrText), terms, excerpt: true);
+        Add(rows, match, SearchFields.Description, "Icon.Description", "Search_Field_Description", Text(editor, DescriptiveField.Description), terms, excerpt: true, editorField: DescriptiveField.Description);
+        Add(rows, match, SearchFields.OcrText, "Icon.TextScan", "Search_Field_OcrText", Text(editor, DescriptiveField.OcrText), terms, excerpt: true, editorField: DescriptiveField.OcrText);
         Add(rows, match, SearchFields.FileName, "Icon.File", "Search_Field_FileName", fileName, terms, excerpt: false);
 
         // "Notes and details" has no badge, but it's in the card (the notes, the summary and the AI's lists).
         if (match.Fields.HasFlag(SearchFields.Other))
         {
-            var other = new[] { DescriptiveField.Notes, DescriptiveField.Summary, DescriptiveField.Objects, DescriptiveField.Scenes, DescriptiveField.Actions, DescriptiveField.Emotions }
-                .Select(field => Text(editor, field))
-                .FirstOrDefault(text => MatchExcerpt.Around(text, terms) is not null);
-            Add(rows, match, SearchFields.Other, "Icon.Description", "Search_Field_Other", other, terms, excerpt: true);
+            var otherField = new[] { DescriptiveField.Notes, DescriptiveField.Summary, DescriptiveField.Objects, DescriptiveField.Scenes, DescriptiveField.Actions, DescriptiveField.Emotions }
+                .Cast<DescriptiveField?>()
+                .FirstOrDefault(field => MatchExcerpt.Around(Text(editor, field!.Value), terms) is not null);
+            var other = otherField is { } found ? Text(editor, found) : null;
+            Add(rows, match, SearchFields.Other, "Icon.Description", "Search_Field_Other", other, terms, excerpt: true, editorField: otherField);
         }
 
         if (match.IsSemantic)
@@ -176,7 +188,7 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
     private static string? Text(MetadataEditorViewModel editor, DescriptiveField field) =>
         editor.Descriptive.Concat(editor.Analysis).FirstOrDefault(candidate => candidate.Field == field)?.Text;
 
-    private void Add(List<MatchRowViewModel> rows, ResultMatch match, SearchFields field, string icon, string labelKey, string? text, IReadOnlyList<string> terms, bool excerpt, MatchMoment? spoken = null)
+    private void Add(List<MatchRowViewModel> rows, ResultMatch match, SearchFields field, string icon, string labelKey, string? text, IReadOnlyList<string> terms, bool excerpt, MatchMoment? spoken = null, DescriptiveField? editorField = null)
     {
         if (!match.Fields.HasFlag(field) || string.IsNullOrWhiteSpace(text))
         {
@@ -189,7 +201,10 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
             : MatchExcerpt.Around(text, terms) ?? (text.Length > FallbackLength ? text[..FallbackLength].TrimEnd() + "…" : text);
         if (spoken is null)
         {
-            rows.Add(new MatchRowViewModel(MatchBadge.IconFor(icon), localizer.Get(labelKey), shown.ReplaceLineEndings(" "), [], terms, null, null, null));
+            rows.Add(new MatchRowViewModel(MatchBadge.IconFor(icon), localizer.Get(labelKey), shown.ReplaceLineEndings(" "), [], terms, null, null, null)
+            {
+                FocusFieldCommand = editorField is { } target ? new RelayCommand(() => FocusField?.Invoke(target)) : null,
+            });
             return;
         }
 

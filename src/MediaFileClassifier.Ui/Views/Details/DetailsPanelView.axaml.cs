@@ -1,11 +1,13 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Details;
 
@@ -33,6 +35,7 @@ public partial class DetailsPanelView : UserControl
         Preview.PropertyChanged += OnPreviewPropertyChanged;
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         Preview.KeyDown += OnPreviewKeyDown;
+        WhyCard.AddHandler(TappedEvent, OnWhyCardTapped);
         ShowZoom();
     }
 
@@ -44,6 +47,7 @@ public partial class DetailsPanelView : UserControl
         {
             viewModel.FocusRequested -= OnFocusRequested;
             viewModel.EditRequested -= OnEditRequested;
+            viewModel.FieldFocusRequested -= OnFieldFocusRequested;
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
@@ -52,6 +56,7 @@ public partial class DetailsPanelView : UserControl
         {
             viewModel.FocusRequested += OnFocusRequested;
             viewModel.EditRequested += OnEditRequested;
+            viewModel.FieldFocusRequested += OnFieldFocusRequested;
             viewModel.PropertyChanged += OnViewModelPropertyChanged;
             ReportScreen();
             if (viewModel.IsFocusPending)
@@ -100,6 +105,23 @@ public partial class DetailsPanelView : UserControl
                 }
             },
             DispatcherPriority.Loaded);
+
+    // A click on a card row (but not on its time button or link) goes to the row's editor field (MFC-1181).
+    private void OnWhyCardTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is not Visual source || source.FindAncestorOfType<Button>(includeSelf: true) is not null
+            || source.FindAncestorOfType<HyperlinkButton>(includeSelf: true) is not null)
+        {
+            return;
+        }
+
+        if ((source as StyledElement)?.DataContext is MatchRowViewModel { FocusFieldCommand: { } command } && command.CanExecute(null))
+        {
+            command.Execute(null);
+        }
+    }
+
+    private void OnFieldFocusRequested(object? sender, DescriptiveField field) => Editor.FocusField(field);
 
     private void OnFocusRequested(object? sender, EventArgs e) =>
 

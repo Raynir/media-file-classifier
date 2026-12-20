@@ -1,5 +1,6 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Labs.AnimatedImage;
 using Avalonia.Interactivity;
@@ -605,6 +606,44 @@ public sealed class DetailsPanelTests : IDisposable
         row.OpenInTranscriptCommand!.Execute(null);
         Assert.Equal((int)DetailsTab.Transcript, bed.Panel.SelectedTab);
         Assert.Same(bed.Panel.Transcript!.Rows[2], bed.Panel.Transcript.SelectedRow);
+    });
+
+    [Fact]
+    public Task WhyCard_ClickingARow_FocusesItsEditorField_AndAFieldRowScrollsToIt() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1);
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Description | SearchFields.OcrText, IsSemantic: false, IsLessRelevant: false) { MatchedTerms = ["sunset"] };
+        bed.Select(0, SelectionGesture.Replace);
+        bed.Wait(bed.Panel.OpenAsync(bed.Source.Ids[0]));
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        bed.Panel.Editor.Descriptive.Single(field => field.Field == DescriptiveField.Description).Text = "A sunset over the beach.";
+        bed.Panel.Editor.Descriptive.Concat(bed.Panel.Editor.Analysis).Single(field => field.Field == DescriptiveField.OcrText).Text = "SUNSET BAR";
+        Pump.Until(() => bed.Panel.WhyCard.Rows.Count == 2);
+        Dispatcher.UIThread.RunJobs();
+
+        // A click on the description row (its excerpt) lands in the description box.
+        var rowText = view.GetVisualDescendants().OfType<MediaFileClassifier.Ui.Controls.HighlightedText>().Single(text => text.IsEffectivelyVisible && text.DataContext is MatchRowViewModel { FocusFieldCommand: not null } row && row.Label == "Description");
+        var point = rowText.TranslatePoint(new Point(4, 4), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        AssertFocused(DescriptiveField.Description);
+
+        // The OCR row's command lands in the OCR box, further down.
+        bed.Panel.WhyCard.Rows.Single(row => row.Label == "Text in the image").FocusFieldCommand!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        AssertFocused(DescriptiveField.OcrText);
+
+        void AssertFocused(DescriptiveField field)
+        {
+            var focused = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+            Assert.Equal(field, Assert.IsType<EditableFieldViewModel>(focused.DataContext).Field);
+        }
+
+        window.Close();
     });
 
     [Fact]

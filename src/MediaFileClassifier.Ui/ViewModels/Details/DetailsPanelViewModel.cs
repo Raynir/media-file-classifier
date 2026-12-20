@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -165,7 +165,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             strip.OpenPlayer = OpenInPlayer;
         }
 
-        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch, OpenInTranscript = OpenInTranscript };
+        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch, OpenInTranscript = OpenInTranscript, FocusField = field => FieldFocusRequested?.Invoke(this, field) };
         MatchBar = new MatchBarViewModel(localizer) { SeekTo = SeekToMatch, OpenInPlayerCommand = strip?.OpenInPlayerCommand };
 
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
@@ -212,6 +212,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Raised when the metadata editor should take keyboard focus (the Edit metadata command).
     /// </summary>
     public event EventHandler? EditRequested;
+
+    /// <summary>
+    /// Raised when a row of the "Why it matched" card was clicked: the editor field of it should scroll into view and
+    /// take keyboard focus (E09-S06, MFC-1181).
+    /// </summary>
+    public event EventHandler<DescriptiveField>? FieldFocusRequested;
 
     /// <summary>
     /// Gets the shown item, or <see langword="null"/>.

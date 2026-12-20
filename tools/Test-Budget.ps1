@@ -102,14 +102,20 @@ function Test-Allowed([string] $testName) {
     return $false
 }
 
-# The tests over the fail line that ran at the same time as $test, itself included, when they make a runner stall: at
-# least $StallTests of them, from at least two projects. Otherwise nothing.
-$longTests = @($projects.Tests | Where-Object { $_.Seconds -gt $FailSeconds -and $_.Start -and $_.End })
+$longTests = @($projects.Tests | Where-Object { $_.Seconds -gt $FailSeconds -and $_.Start -and $_.End -and -not (Test-Allowed $_.Name) })
+# The tests over the fail line that were running at one moment together with $test, itself included, when they make a
+# runner stall: at least $StallTests of them, from at least two projects. Otherwise nothing. Only tests that are not in
+# the allowlist count, so a test that is always slow is no evidence, and they must all run at once, not one after another
+# inside $test's time.
 function Get-Stall($test) {
     if (-not ($test.Start -and $test.End)) { return @() }
-    $together = @($longTests | Where-Object { $_.Start -lt $test.End -and $test.Start -lt $_.End })
-    $projectCount = @($together | ForEach-Object { $_.Project } | Sort-Object -Unique).Count
-    if ($together.Count -ge $StallTests -and $projectCount -ge 2) { return $together }
+    $best = @()
+    foreach ($moment in @($longTests | Where-Object { $_.Start -ge $test.Start -and $_.Start -lt $test.End } | ForEach-Object { $_.Start }) + $test.Start) {
+        $running = @($longTests | Where-Object { $_.Start -le $moment -and $moment -lt $_.End })
+        if ($running.Count -gt $best.Count) { $best = $running }
+    }
+    $projectCount = @($best | ForEach-Object { $_.Project } | Sort-Object -Unique).Count
+    if ($best.Count -ge $StallTests -and $projectCount -ge 2) { return $best }
     return @()
 }
 

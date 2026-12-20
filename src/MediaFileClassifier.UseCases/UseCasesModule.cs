@@ -108,6 +108,10 @@ public static class UseCasesModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, RefreshMediaStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Monitoring.ChangeProcessing.ApplyChangesStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RegenerateThumbnails.RegenerateThumbnailStage>());
+
+        // Library package export (E07-S08-T01).
+        services.TryAddSingleton<LibraryPackages.PackageExports>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, LibraryPackages.ExportPackage.ExportPackageStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoVideos.RedoVideoStage>());
         services.TryAddSingleton<Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();

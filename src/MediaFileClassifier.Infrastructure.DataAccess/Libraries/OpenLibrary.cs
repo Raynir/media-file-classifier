@@ -1,10 +1,12 @@
 using System.Diagnostics.CodeAnalysis;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Search;
@@ -63,6 +65,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         Embeddings = new EmbeddingRepository(connections, writer);
         Search = new SearchStore(connections, writer);
         Maintenance = new LibraryMaintenance(connections, writer);
+        PackageWriter = new LibraryPackageWriter(connections, timeProvider);
     }
 
     /// <inheritdoc />
@@ -118,6 +121,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IReviewQueue ReviewQueue { get; }
+
+    /// <inheritdoc />
+    public ILibraryPackageWriter PackageWriter { get; }
 
     /// <inheritdoc />
     public IEmbeddingRepository Embeddings { get; }

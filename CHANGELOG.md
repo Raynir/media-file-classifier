@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Library package writer (MFC-473, E07-S08-T01, D074–D076): the open library's metadata can be exported to a `.mfcpkg` package (format 1.0, one SQLite file with a manifest) as a background job, for the whole library, chosen folders or a selection, with no embeddings, the active search model's or all models'. It holds items with their hashes, technical metadata (raw metadata scrubbed of absolute paths), keyframes, user and AI values with provenance (active applied runs only), tags and tombstones, transcripts, collections with their order and cover item, saved searches, model registrations and embeddings, and never absolute machine paths, app settings or secrets. The package is read from one snapshot, built next to the destination and renamed onto it only when complete; cancelling leaves the destination as it was. A validator (application ID, manifest, format version, tables, integrity, foreign keys, item count) is shared with the import. The export dialog follows in T02. See docs/library-package-format.md.
+
 ## 1.7.0 — 2026-12-20
 
 ### Added

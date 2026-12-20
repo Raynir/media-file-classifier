@@ -197,6 +197,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public ILibraryMaintenance Maintenance => throw new NotSupportedException();
 
+        public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageWriter PackageWriter => throw new NotSupportedException();
+
         public Task UpdateLibraryAsync(Library library, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task UpdateSettingsAsync(Func<LibrarySettings, LibrarySettings> change, CancellationToken cancellationToken = default)

@@ -39,7 +39,9 @@ A package holds what a target device needs to search the media without analysing
 |------|-----|
 | Thumbnails | Regenerated on the target device. |
 | Absolute machine paths: `IndexedFolder.DisplayPath`, `PlatformHandle` | Meaningless on another device, and private. |
-| Absolute paths inside `TechnicalMetadata.RawMetadataJson` | The E03-S03 extractors read streams, so their dumps hold no file paths. The writer still removes path keys (e.g. `SourceFile`, `Directory`, `filename`) as a safeguard; E07-S08 fixes the key list. |
+| Absolute paths inside `TechnicalMetadata.RawMetadataJson` | The E03-S03 extractors read streams, so their dumps hold no file paths. As a safeguard the writer removes the keys `SourceFile`, `Directory`, `FileName`, `FilePath`, `Path`, `FullPath` and `FileSource` (any case, any depth), and every string value that contains an absolute path (`C:\…`, `C:/…`, `\\server\…`, or a rooted Unix path with two or more segments); an array element that is such a string is removed. Extraction warning details and a saved image search's image name get the same check (E07-S08-T01). |
+| Device-local data of newer Stories | Collection cover files (a local picture), tag suggestions, analyzer states, duplicate groups and their resolution log, search history and the activity log (E07-S08-T01). |
+| Folder volume labels and IDs, monitoring modes | Device-specific. |
 | App settings, and `LibrarySettings` other than the active search model | Device preferences, e.g. whether to analyse automatically. |
 | API keys and other secrets | Never exported. |
 | Previous (inactive) analysis runs | Only used to compare runs in review (E08-S06). About 15–20% of a library's size (`docs/domain-model.md`). |
@@ -47,11 +49,12 @@ A package holds what a target device needs to search the media without analysing
 | Processing jobs | Device-local processing state. |
 | Item processing status and status reason | The target works out its own status from its own files. The source status is kept in the package for information only. |
 | Items with status `Excluded` | The user removed them from the library (E02-S10). |
+| Runs that are staged for review, and the AI values, tags and transcripts of runs that aren't in the package | Only applied runs travel; a user value whose suggestion run stays home loses that link. |
 | Embeddings of other models, unless the user ticks "all models" | Size: about 150 MB per model at 100k items (512 dimensions, half precision, ~1.5 vectors per item). |
 
 ### Scope
 
-The export scope is the whole library, selected folders, or the current selection (E07-S08). A partial package contains the scoped items and only the folders, collections, runs, models, keyframes and embeddings they refer to. Collections keep only the memberships of included items.
+The export scope is the whole library, selected folders, or the current selection (E07-S08). A partial package contains the scoped items and only the folders, collections, runs, models, keyframes and embeddings they refer to; a folders export also holds the chosen folders when they have no items. Collections keep only the memberships of included items, and a collection in the package brings its parents, so the tree stays whole. A collection's cover item is kept only when that item is in the package. Saved searches are library-level and go into every package, whatever the scope. Every item except `Excluded` ones is exported, whatever its status, including discovered items without hashes.
 
 ## Container (E01-S09-T02)
 
@@ -66,9 +69,10 @@ It isn't human-readable. The optional flat JSON/CSV export (E07-S08-T03) covers 
 
 ### File
 
-- **Extension:** `.mfcpkg` (working name; E07-S08 may change it before release).
+- **Extension:** `.mfcpkg` (fixed in E07-S08-T01).
 - **`PRAGMA application_id`** = `0x4D464350` (`MFCP`), so the reader recognises a package before reading any table.
-- The writer creates the file in a temporary location, fills it in one transaction, runs `VACUUM`, and moves it to the destination only when it's complete. A partial file is never left at the destination.
+- The writer creates the file as a hidden `.<file name>.<id>.tmp` next to the destination, fills it in one transaction (with `defer_foreign_keys`, so the keys are checked at commit), runs `VACUUM`, and renames it onto the destination only when it's complete. A partial file is never left at the destination; a cancelled or failed export deletes the temp file, and the next export to the same destination deletes temp files a crash left.
+- The writer reads the library in one read transaction, so the package is a consistent snapshot even while jobs write to the library (the WAL can't be checkpointed past it while the export runs).
 - `journal_mode` is `DELETE`, so the package is one file with no `-wal` or `-shm` companions.
 
 ### Encoding
@@ -84,35 +88,42 @@ The package defines its own encodings, so it stays a stable contract even when t
 | Fingerprint and content hash (`UInt128`) | 16-byte BLOB, big-endian. |
 | Perceptual hash (`ulong`) | 8-byte BLOB, big-endian. |
 | Enums | TEXT, the member name (e.g. `AnimatedImage`), never the number. |
-| Field values (`FieldValue`) | TEXT for text fields; a JSON array of strings for list fields. |
-| `RunReference` snapshots | JSON object: run ID, analyzer, model, model version, prompt version, date. |
-| Folder rules, filters | JSON, as in the domain. |
+| Field values (`FieldValue`) | `value` TEXT for text values, a JSON array of strings for lists; `is_list` 0 or 1; `other_form` the text's form in the other language (D035) or NULL. |
+| `RunReference` snapshots | JSON object: `run_id`, `analyzer`, `model_id` (UUID strings), `prompt_version` (or null), `run_at` (ISO 8601). |
+| Folder rules | One column per rule; include and exclude patterns as JSON arrays of strings. |
+| Saved search filters | `filters_json` as in the domain; similar-item lists as a JSON array of UUID strings. |
+| Extraction warnings | JSON array of `{"code", "detail"}` objects. |
+| Booleans | INTEGER 0 or 1. |
 | Embedding vectors | BLOB, L2-normalised, little-endian half precision (D067). |
 | Relative paths | TEXT, `/`-separated, as `RelativePath` in the domain. |
 
 ### Tables
 
-Table and column names below are the draft; E07-S08-T01 fixes them. Foreign keys are declared and checked on import.
+Format 1.0, fixed by E07-S08-T01 (`PackageSchema` in `Infrastructure.DataAccess/LibraryPackages`). Foreign keys are declared; the validator runs `PRAGMA foreign_key_check`. Nullable columns are those whose domain property is optional.
 
 | Table | Key | Columns |
 |-------|-----|---------|
 | `manifest` | `key` | `value` (see below) |
 | `library` | — (one row) | `id`, `name`, `active_search_model_id` |
-| `folders` | `id` | `label`, `include_subfolders`, `include_patterns`, `exclude_patterns` |
-| `items` | `id` | `folder_id`, `path`, `media_type`, `size_bytes`, `file_created_at`, `file_modified_at`, `imported_at`, `fingerprint`, `content_hash`, `perceptual_hash`, `review_status`, `review_status_changed_at`, `is_favorite`, `favorite_changed_at`, `source_status` |
-| `technical_metadata` | `item_id` | the `TechnicalMetadata` properties, `raw_metadata_json`, `extracted_at` |
-| `technical_field_values` | `item_id`, `field` | `value`, `read_at` |
-| `keyframes` | `id` | `item_id`, `index`, `timestamp_ms`, `frame_number`, `perceptual_hash` |
+| `folders` | `id` | `label`, `include_subfolders`, `include_patterns`, `exclude_patterns`, `include_hidden`, `include_cloud_placeholders`, `selected_files_only`, `added_at` |
+| `items` | `id` | `folder_id`, `path`, `media_type`, `size_bytes`, `file_created_at`, `file_modified_at`, `imported_at`, `fingerprint`, `content_hash`, `perceptual_hash`, `review_status`, `review_status_changed_at`, `review_outcome`, `is_favorite`, `favorite_changed_at`, `source_status` |
+| `technical_metadata` | `item_id` | `width`, `height`, `orientation`, `duration_ms`, `frame_count`, `loop_count`, `frame_rate`, `container_format`, `mime_type`, `video_codec`, `audio_codec`, `has_audio`, `color_space`, `bit_rate`, `date_taken`, `date_taken_offset_minutes`, `date_taken_source`, `camera_make`, `camera_model`, `lens_model`, `latitude`, `longitude`, `altitude_meters`, `raw_metadata_json`, `warnings`, `extracted_at` |
+| `technical_field_values` | `item_id`, `field` | `value`, `is_list`, `other_form`, `read_at` |
+| `keyframes` | `id` | `item_id`, `keyframe_index`, `timestamp_ms`, `frame_number`, `perceptual_hash` |
 | `model_registrations` | `id` | `provider_id`, `model_name`, `version`, `file_hash`, `embedding_dimension`, `registered_at` |
 | `analysis_runs` | `id` | `item_id`, `analyzer`, `provider_id`, `model_id`, `model_version`, `prompt_version`, `started_at`, `completed_at`, `rejected_at` |
-| `ai_field_values` | `run_id`, `field` | `value`, `model_id`, `confidence`, `created_at` |
-| `user_field_values` | `item_id`, `field` | `value`, `origin`, `accepted_from`, `suggestion_run_id`, `updated_at` |
-| `tag_assignments` | `item_id`, `tag`, `source`, `run_id` | `model_id`, `confidence`, `origin`, `accepted_from`, `created_at` |
+| `ai_field_values` | `run_id`, `field` | `item_id`, `value`, `is_list`, `other_form`, `model_id`, `confidence`, `created_at` |
+| `user_field_values` | `item_id`, `field` | `value`, `is_list`, `other_form`, `origin`, `accepted_from`, `suggestion_run_id`, `updated_at` |
+| `tag_assignments` | none (rowid) | `item_id`, `tag`, `source`, `run_id`, `model_id`, `confidence`, `origin`, `accepted_from`, `other_form`, `other_form_derived`, `created_at` |
 | `tag_rejections` | `item_id`, `tag` | `rejected_from`, `rejected_at` |
-| `collections` | `id` | `name`, `parent_id`, `created_at` |
-| `collection_memberships` | `collection_id`, `item_id` | `added_at` |
-| `saved_searches` | `id` | `name`, `query_text`, `filters_json`, `sort`, `created_at` |
+| `transcripts` | `item_id` | `run_id`, `kind`, `language`, `created_at` |
+| `transcript_segments` | `item_id`, `segment_index` | `start_ms`, `end_ms`, `text` |
+| `collections` | `id` | `name`, `parent_id`, `created_at`, `cover_item_id`, `include_sub_collections` |
+| `collection_memberships` | `collection_id`, `item_id` | `added_at`, `position` |
+| `saved_searches` | `id` | `name`, `kind`, `query_text`, `filters_json`, `sort`, `sort_descending`, `similar_item_ids`, `similar_name`, `image_name`, `image_embedding`, `image_model_id`, `image_copy`, `created_at`, `updated_at` |
 | `embeddings` | `id` | `item_id`, `model_id`, `kind`, `keyframe_id`, `dimension`, `vector`, `created_at` |
+
+`model_registrations` holds every model an included run, AI value, tag, embedding or saved image search refers to, and the active search model. A transcript goes only with its run. Saved image searches keep their image embedding (half precision, like embeddings) and the copy of the query image.
 
 `suggestion_run_id` is kept only when that run is in the package; otherwise it's empty.
 

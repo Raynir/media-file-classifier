@@ -23,6 +23,7 @@ public static class DataAccessModule
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ILibraryStore, LibraryStore>();
         services.TryAddSingleton<ILibraryDeleter, LibraryDeleter>();
+        services.TryAddSingleton<Abstractions.LibraryPackages.ILibraryPackageValidator, LibraryPackages.LibraryPackageValidator>();
 
         // Library settings live in the open library (E02-S02); this replaces the "no library" storage of AddInfrastructure.
         services.Replace(ServiceDescriptor.Singleton<ILibrarySettingValues, OpenLibrarySettingValues>());

@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 
@@ -114,6 +115,11 @@ public interface IOpenLibrary : IAsyncDisposable
     /// Gets the integrity check, backup and optimization services.
     /// </summary>
     ILibraryMaintenance Maintenance { get; }
+
+    /// <summary>
+    /// Gets the library package writer (E07-S08-T01).
+    /// </summary>
+    ILibraryPackageWriter PackageWriter { get; }
 
     /// <summary>
     /// Saves changes to the library record, such as its settings.

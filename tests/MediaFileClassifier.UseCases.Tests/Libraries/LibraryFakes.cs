@@ -157,6 +157,10 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public ILibraryMaintenance Maintenance => MaintenanceService ?? throw new NotSupportedException();
 
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageWriter? PackageWriterService { get; set; }
+
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageWriter PackageWriter => PackageWriterService ?? throw new NotSupportedException();
+
     public bool IsDisposed { get; private set; }
 
     public int LibraryUpdates { get; private set; }

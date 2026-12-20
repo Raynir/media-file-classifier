@@ -54,7 +54,7 @@ public sealed partial class MatchBarViewModel(Localizer localizer) : ViewModelBa
     /// Gets the moment shown, or <see langword="null"/> when the bar is hidden.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsVisible), nameof(Text), nameof(AccessibleName), nameof(ToggleText), nameof(ToggleName))]
+    [NotifyPropertyChangedFor(nameof(IsVisible), nameof(IsTranscript), nameof(Text), nameof(AccessibleName), nameof(ToggleText), nameof(ToggleName))]
     public partial MatchMoment? Moment { get; private set; }
 
     /// <summary>
@@ -89,6 +89,11 @@ public sealed partial class MatchBarViewModel(Localizer localizer) : ViewModelBa
     /// Gets a value indicating whether the bar shows.
     /// </summary>
     public bool IsVisible => Moment is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether the moment is where words were said, so the bar shows the speech icon.
+    /// </summary>
+    public bool IsTranscript => Moment?.Kind == MomentKind.Transcript;
 
     /// <summary>
     /// Gets a value indicating whether Back to start / Go to match shows.

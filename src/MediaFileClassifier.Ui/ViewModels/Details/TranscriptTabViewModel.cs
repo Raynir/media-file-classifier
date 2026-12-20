@@ -45,6 +45,8 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     private Id<MediaItem>? itemId;
     private ItemTranscriptView view = ItemTranscriptView.Empty;
     private int loads;
+    private int? pendingSegment;
+    private bool showing;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TranscriptTabViewModel"/> class.
@@ -197,6 +199,13 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     public async Task LoadAsync(Id<MediaItem>? id)
     {
         var load = ++loads;
+        if (itemId != id && Rows.Count > 0)
+        {
+            // Another video: its lines must not show, nor be selected, while its transcript loads.
+            Rows = [];
+            SelectedRow = null;
+        }
+
         itemId = id;
         if (id is null)
         {
@@ -230,9 +239,46 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
         Rebuild();
     }
 
+    /// <summary>
+    /// Selects a line without raising <see cref="SegmentChosen"/>: where a search matched (E09-S06-T04). Kept until the
+    /// transcript has loaded, and replaced by the next call.
+    /// </summary>
+    /// <param name="segmentIndex">The segment's place in the transcript, or <see langword="null"/> for none.</param>
+    public void ShowSegment(int? segmentIndex)
+    {
+        pendingSegment = segmentIndex;
+        ApplyPendingSegment();
+    }
+
+    private void ApplyPendingSegment()
+    {
+        var row = pendingSegment is { } index ? Rows.FirstOrDefault(candidate => candidate.Index == index) : null;
+        if (row is null && pendingSegment is not null && Rows.Count == 0)
+        {
+            // Still loading: Rebuild tries again.
+            return;
+        }
+
+        showing = true;
+        try
+        {
+            SelectedRow = row;
+        }
+        finally
+        {
+            showing = false;
+        }
+    }
+
     partial void OnSelectedRowChanged(TranscriptRowViewModel? value)
     {
-        if (value is not null)
+        if (!showing)
+        {
+            // The user's own choice replaces where the search matched.
+            pendingSegment = null;
+        }
+
+        if (value is not null && !showing)
         {
             SegmentChosen?.Invoke(this, value);
         }
@@ -291,6 +337,7 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
             }),
         ];
         SelectedRow = null;
+        ApplyPendingSegment();
         Header = transcript is null ? string.Empty : localizer.Format(
             Rows.Count == 1 ? "Transcript_Language_One" : "Transcript_Language_Other",
             LanguageName(transcript.Transcript.Language),

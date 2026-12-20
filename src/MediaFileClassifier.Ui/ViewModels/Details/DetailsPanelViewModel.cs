@@ -127,6 +127,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         TranscriptTabViewModel? transcript = null)
     {
         Transcript = transcript;
+        if (transcript is not null)
+        {
+            transcript.SegmentChosen += OnSegmentChosen;
+        }
+
         Collections = collections;
         annotations = results as IResultAnnotations;
         resultSource = results;
@@ -160,7 +165,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             strip.OpenPlayer = OpenInPlayer;
         }
 
-        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch };
+        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch, OpenInTranscript = OpenInTranscript };
         MatchBar = new MatchBarViewModel(localizer) { SeekTo = SeekToMatch, OpenInPlayerCommand = strip?.OpenInPlayerCommand };
 
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
@@ -584,6 +589,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             Strip.Chosen -= OnKeyframeChosen;
             Strip.Dispose();
         }
+
+        if (Transcript is not null)
+        {
+            Transcript.SegmentChosen -= OnSegmentChosen;
+        }
     }
 
     private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)
@@ -745,6 +755,22 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         }
     }
 
+    // Choosing a line of the Transcript tab seeks the player to it, paused (E09-S06-T04).
+    private void OnSegmentChosen(object? sender, TranscriptRowViewModel row) => SeekToMatch(row.Start);
+
+    // "Open in transcript" on the card: the tab shows with the matched segment selected, and the player goes there.
+    private void OpenInTranscript(MatchMoment moment)
+    {
+        if (!HasTranscriptTab || Transcript is null)
+        {
+            return;
+        }
+
+        SelectedTab = (int)DetailsTab.Transcript;
+        Transcript.ShowSegment(moment.SegmentIndex);
+        SeekToMatch(moment.Time);
+    }
+
     // The moment the search matched in a video or animated image (E09-S06), while the results come from a search.
     private ResultMatch? MatchOf(ItemDetails item) =>
         item.MediaType is MediaType.Video or MediaType.AnimatedImage ? annotations?.GetMatch(item.Id) : null;
@@ -763,6 +789,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
         Video?.ShowMatch(Video is { IsActive: true, FailureText: null } ? match?.BestMoment?.Time : null);
         Strip?.ShowBest(match?.KeyframeMoment?.Time);
+        Transcript?.ShowSegment(match?.TranscriptMoment?.SegmentIndex);
         if (match?.BestMoment is null)
         {
             matchOpenedFor = null;
@@ -1027,6 +1054,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         var match = MatchOf(item);
         Video?.Show(item);
         Strip?.Show(item, match?.KeyframeMoment?.Time);
+        Transcript?.ShowSegment(match?.TranscriptMoment?.SegmentIndex);
         MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
         if (Video is { } video)
         {

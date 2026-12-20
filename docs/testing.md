@@ -1,4 +1,4 @@
-# Testing
+﻿# Testing
 
 How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (MTP, `global.json`).
 
@@ -291,6 +291,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `details-tab overview\|technical\|transcript` | Opens that tab of the details panel for the shown item (the tab strip can't take the focus); fails when the tab isn't offered for the item, e.g. Transcript for an image (E06-S09-T06). |
 | `seed-transcript speech\|nospeech\|noaudio <file name>` | Stores what the transcript analyzer stores for the video: an English transcript of six lines, or the no-speech or no-audio result, as the analysis does (that otherwise needs FFmpeg and a Whisper model; E06-S09-T06). Reload the details (select another item, then this one) to show the Transcript tab. |
 | `seed-match <video> <image>` | Stores vectors of a small smoke model for a video with seeded keyframes and for an image, so that `item.find-similar` from the image finds the video at its last keyframe (E09-S06-T03): the match bar and the best keyframe show when the video is then selected. |
+| `click-match-row <label>` | Does what a click on that row of the details panel's "Why it matched" card does, e.g. `click-match-row Description`: scrolls the editor field to the view and focuses it; fails without such a row or for a row with no field (MFC-1181). |
 | `gallery dark\|light` | Shows the shared 1.7.0 UI pieces (new icons, highlighted text, FFmpeg link, state pages) in a window of their own in that theme and saves `gallery-<theme>.png` (MFC-1171). |
 | `seed-confidence <file name>` | Stores one AI run for the item with confidence scores (a low title, a high summary, an unscored description, tags that are low, high, medium and unscored), as a scoring provider would; no describer reports scores yet. Reload the details (select another item, then this one) to show them (E08-S05). It also marks the item Indexed, so it is Unreviewed in the review queue (E08-S01). |
 | `choose-keyframe <n>` | Chooses the n-th keyframe in the preview's strip (from 1), as a click does. |

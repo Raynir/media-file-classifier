@@ -173,6 +173,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
                 strip.ChooseCommand.Execute(strip.Keyframes[number - 1]);
                 return $"{strip.Keyframes[number - 1].TimeText}";
+            case "click-match-row":
+                // A click on a row of the "Why it matched" card: focuses its editor field (MFC-1181).
+                var card = services.GetRequiredService<DetailsPanelViewModel>().WhyCard;
+                var matchRow = card.Rows.FirstOrDefault(row => string.Equals(row.Label, step.Argument, StringComparison.OrdinalIgnoreCase)) ?? throw new SmokeStepException($"the card has no row '{step.Argument}'");
+                if (matchRow.FocusFieldCommand is not { } focusField)
+                {
+                    throw new SmokeStepException($"the row '{step.Argument}' has no field to focus");
+                }
+
+                focusField.Execute(null);
+                return null;
             case "capability":
                 // The LibVLC probe runs in the background (MFC-1163); it must not overwrite the flag set here.
                 foreach (var contributor in services.GetServices<ICapabilityContributor>().OfType<NativeDependencyCapabilityContributor>())

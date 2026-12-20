@@ -1,4 +1,4 @@
-#if DEBUG
+﻿#if DEBUG
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Avalonia.Input;
@@ -39,7 +39,7 @@ internal static class SmokeScript
 
     private static readonly HashSet<string> Verbs = new(StringComparer.Ordinal)
     {
-        "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-confidence", "choose-keyframe", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
+        "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates",
         "folder-mode", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery",
     };
@@ -147,6 +147,9 @@ internal static class SmokeScript
                     ["dialog" or "no-dialog" or "popup" or "no-popup"] => null,
                     _ => "expected 'idle', 'items <count>', 'visible <control>', 'hidden <control>', 'dialog-visible <control>', 'dialog' or 'no-dialog', then an optional timeout",
                 };
+                break;
+            case "click-match-row":
+                error = string.IsNullOrWhiteSpace(step.Argument) ? "expected the row's label, e.g. Description" : null;
                 break;
             case "choose-keyframe":
                 error = int.TryParse(step.Argument, CultureInfo.InvariantCulture, out var number) && number >= 1

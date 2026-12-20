@@ -4,6 +4,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-20
+
 ### Added
 
 - Video transcripts, groundwork (MFC-366, MFC-369, MFC-370, E06-S09, D007): the audio of a video is read with FFmpeg as 16 kHz mono through a pipe, in 10-minute windows that overlap by 5 seconds, with no temporary files; a video without audio gives "no audio", not a failure, and a missing FFmpeg is reported so a later run can retry. Whisper (Whisper.net 1.9.1, CPU runtime) transcribes each window in process, detects the spoken language (English and Russian, D029) and times its segments. Speech detection comes first (MFC-370): the Silero voice activity model (885 KB, MIT, shipped with the app in its `speech` folder) finds where people speak, so music, noise and silence give "no speech" instead of made-up text, Whisper doesn't run on windows without speech, and sound tags such as "(upbeat music)" are dropped. Transcripts are stored (MFC-372, library schema 31): each transcribed video keeps its language, a kind (speech, no speech, no audio) and its segments with start and end times, and every segment has its own full-text index entry (words and Russian stems), so a search hit can be traced to the segment that matched; the full text also feeds the existing transcript search field. A new `transcript` analyzer in the analysis profile (on by default, videos only) extracts the audio, finds speech, transcribes and stores the result; it skips until the Whisper model is wired in. The UI follows. See docs/video-transcripts.md.

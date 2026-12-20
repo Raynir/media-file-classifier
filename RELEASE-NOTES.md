@@ -4,6 +4,27 @@ What's new in each version of Media File Classifier, in plain words. These are t
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-20
+
+### New
+
+- **Video transcripts.** The app can now write down what people say in your videos, on your computer, in English and Russian, so searching for words someone said finds the video. Pick a speech model size in Settings › AI & Models › Models (Small suits most computers); the first one you install is used. Music, noise and silence count as "no speech" instead of producing made-up text. Transcription needs FFmpeg, and the "Transcribe speech in videos" switch in the analysis profile turns it off.
+- **Transcript tab.** A video's details show its transcript with times and a Copy button, and choosing a line moves the player there. When a video has no transcript, the tab says why and offers to transcribe it.
+- **Contains speech filter.** Show only the videos in which someone speaks.
+- **Why it matched.** Search results show badges for what matched, the matched words are highlighted in the details, and a "Why it matched" card lists the matching fields; clicking a row takes you to that field.
+- **Jump to the moment.** Selecting a video result opens it paused just before the moment that matched, whether a scene or the spoken words, with a bar to go back to the start or to the match.
+
+### Improved
+
+- Wherever the app says FFmpeg is missing, it now links to the page where you can download it.
+- After you switch the speech model size, the app offers to transcribe again the videos done with the other size. Videos indexed before this version are transcribed through the analysis profile's offer to update outdated items.
+
+### Fixed
+
+- The search model banner could show "Missing" right after the setup wizard had installed the model.
+- Single review's counts could be wrong after Undo on a busy computer.
+- Downloading or importing the Florence-2 large model fetched the base model instead.
+
 ## 1.6.0 — 2026-12-17
 
 ### New

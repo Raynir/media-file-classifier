@@ -8,6 +8,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 - Search history and saved searches now make the picture of an image search with one service (MFC-1147): a 256 px upright WebP, which is what the image model reads. New history pictures are 256 px instead of 512 px; pictures stored before (up to 512 px) and saved-search copies still open, and a picture that is a small WebP already is kept as it is when a history entry is saved.
 
+### Fixed
+
+- A saved image search whose stored picture is empty (a damaged library) is listed as a text search, like one whose picture is missing (MFC-1148); `GetListingsAsync` no longer counts an empty blob as a picture, and the fall-back to a text search now has a test.
+
 ## 1.7.0 — 2026-12-20
 
 ### Added

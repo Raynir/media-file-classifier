@@ -10,6 +10,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- The tooltip of a saved search that shows only a picture ("find similar" with no text) has no extra gap below the picture (MFC-1149): the empty text block is hidden.
 - A saved image search whose stored picture is empty (a damaged library) is listed as a text search, like one whose picture is missing (MFC-1148); `GetListingsAsync` no longer counts an empty blob as a picture, and the fall-back to a text search now has a test.
 
 ## 1.7.0 — 2026-12-20

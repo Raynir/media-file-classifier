@@ -15,6 +15,11 @@
     the run (exit 1). A test between 5 s and 30 s, a project over its wall budget and a stale allowlist entry are
     warnings. Without -Enforce nothing fails.
 
+    A runner stall is not a slow test (MFC-1179): when the runner pauses, every test running at the time takes as long as
+    the pause, in every project. So a test over -FailSeconds does not fail the run when, counting itself, at least
+    -StallTests tests from at least two projects were over -FailSeconds at overlapping times. It is a warning instead, and
+    the summary lists the stall.
+
     -WriteAllowlist rewrites the allowlist from the TRX files: every test over the budget, one name per line.
 
     Allowlist format (tools/test-budget-allowlist.txt): one full test name per line as in the TRX, '#' starts a comment,
@@ -27,6 +32,7 @@ param(
     [string] $SummaryPath,
     [double] $TestBudgetSeconds = 5,
     [double] $FailSeconds = 30,
+    [int] $StallTests = 3,
     [switch] $Enforce,
     [switch] $WriteAllowlist
 )
@@ -54,7 +60,15 @@ $projects = foreach ($file in $files) {
     $times = $trx.SelectSingleNode('/t:TestRun/t:Times', $ns)
     $wall = ([datetimeoffset] $times.GetAttribute('finish') - [datetimeoffset] $times.GetAttribute('start')).TotalSeconds
     $tests = @($trx.SelectNodes('//t:UnitTestResult[@duration]', $ns) | ForEach-Object {
-        [pscustomobject] @{ Name = $_.GetAttribute('testName'); Seconds = [TimeSpan]::Parse($_.GetAttribute('duration')).TotalSeconds }
+        $start = $_.GetAttribute('startTime')
+        $end = $_.GetAttribute('endTime')
+        [pscustomobject] @{
+            Name    = $_.GetAttribute('testName')
+            Seconds = [TimeSpan]::Parse($_.GetAttribute('duration')).TotalSeconds
+            Project = $name
+            Start   = if ($start) { [datetimeoffset] $start } else { $null }
+            End     = if ($end) { [datetimeoffset] $end } else { $null }
+        }
     })
     [pscustomobject] @{
         Name   = $name
@@ -88,7 +102,19 @@ function Test-Allowed([string] $testName) {
     return $false
 }
 
+# The tests over the fail line that ran at the same time as $test, itself included, when they make a runner stall: at
+# least $StallTests of them, from at least two projects. Otherwise nothing.
+$longTests = @($projects.Tests | Where-Object { $_.Seconds -gt $FailSeconds -and $_.Start -and $_.End })
+function Get-Stall($test) {
+    if (-not ($test.Start -and $test.End)) { return @() }
+    $together = @($longTests | Where-Object { $_.Start -lt $test.End -and $test.Start -lt $_.End })
+    $projectCount = @($together | ForEach-Object { $_.Project } | Sort-Object -Unique).Count
+    if ($together.Count -ge $StallTests -and $projectCount -ge 2) { return $together }
+    return @()
+}
+
 $violations = [Collections.Generic.List[string]]::new()
+$stalled = [Collections.Generic.List[object]]::new()
 $failures = [Collections.Generic.List[string]]::new()
 $report = [Text.StringBuilder]::new()
 [void] $report.AppendLine('## Test durations')
@@ -105,8 +131,13 @@ foreach ($project in $projects) {
     foreach ($test in $unlisted) {
         $overBudgetTests.Add([pscustomobject] @{ Project = $project.Name; Name = $test.Name; Seconds = $test.Seconds })
         $message = '{0}: {1} took {2:N1} s (budget {3:N0} s, not in the allowlist)' -f $project.Name, $test.Name, $test.Seconds, $TestBudgetSeconds
+        $stall = if ($test.Seconds -gt $FailSeconds) { @(Get-Stall $test) } else { @() }
+        if ($stall.Count -gt 0) {
+            $message += (' during a runner stall ({0} tests over {1:N0} s at once), so it does not fail the run' -f $stall.Count, $FailSeconds)
+            foreach ($other in $stall) { if (-not $stalled.Contains($other)) { $stalled.Add($other) } }
+        }
         $violations.Add($message)
-        if ($test.Seconds -gt $FailSeconds) { $failures.Add($message) }
+        if ($test.Seconds -gt $FailSeconds -and $stall.Count -eq 0) { $failures.Add($message) }
     }
     $wallOver = $project.Wall -gt $project.Budget
     if ($wallOver) {
@@ -139,6 +170,16 @@ if ($overBudgetTests.Count -gt 0) {
     [void] $report.AppendLine('|---:|---|---|')
     foreach ($test in ($overBudgetTests | Sort-Object Seconds -Descending)) {
         [void] $report.AppendLine(('| {0:N1} | `{1}` | {2} |' -f $test.Seconds, $test.Name, $test.Project))
+    }
+}
+if ($stalled.Count -gt 0) {
+    [void] $report.AppendLine()
+    [void] $report.AppendLine("### Runner stalls: tests over $FailSeconds s at the same time in several projects (not failed)")
+    [void] $report.AppendLine()
+    [void] $report.AppendLine('| Seconds | Started | Test | Project |')
+    [void] $report.AppendLine('|---:|---|---|---|')
+    foreach ($test in ($stalled | Sort-Object Start)) {
+        [void] $report.AppendLine(('| {0:N1} | {1:HH:mm:ss} | `{2}` | {3} |' -f $test.Seconds, $test.Start, $test.Name, $test.Project))
     }
 }
 if ($stale.Count -gt 0) {

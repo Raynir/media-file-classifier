@@ -648,6 +648,18 @@ public sealed class DetailsPanelTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task TranscriptTab_DoesNotHighlight_WhenOnlyAnotherFieldMatched() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Title, IsSemantic: false, IsLessRelevant: false) { MatchedTerms = ["14"] };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Panel.Transcript!.Rows.Count == 3);
+
+        Assert.Empty(bed.Panel.Transcript!.Terms);
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

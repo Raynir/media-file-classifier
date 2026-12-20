@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- Search history and saved searches now make the picture of an image search with one service (MFC-1147): a 256 px upright WebP, which is what the image model reads. New history pictures are 256 px instead of 512 px; pictures stored before (up to 512 px) and saved-search copies still open, and a picture that is a small WebP already is kept as it is when a history entry is saved.
+
 ## 1.7.0 — 2026-12-20
 
 ### Added

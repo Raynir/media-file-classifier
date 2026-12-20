@@ -46,6 +46,8 @@ jobs:
       - name: Large tests
         env:
           MFC_LARGE_TESTS: '1'
+          # A Large test may run for minutes without another test ending: keep the local 10-min hang dump, not CI's 3 (MFC-1168).
+          MfcHangDumpTimeout: 10m
         run: dotnet test --configuration Release --no-build --report-xunit-trx --results-directory TestResults/large --show-slowest-tests 20 --ignore-exit-code 8 --filter-trait "Size=Large"
 
       # The default suite (Large tests left out) three times in a row under a CPU burner (tools/CpuBurner.ps1). The runs go

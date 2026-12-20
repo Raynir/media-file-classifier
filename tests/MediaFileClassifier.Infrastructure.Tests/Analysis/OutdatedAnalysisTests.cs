@@ -9,6 +9,8 @@ using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.Outdated;
 using MediaFileClassifier.UseCases.Analysis.UpdateAnalysisProfile;
+using MediaFileClassifier.Infrastructure.Abstractions.Audio;
+using MediaFileClassifier.Infrastructure.AI.Transcription;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Analysis;
@@ -127,6 +129,57 @@ public sealed class OutdatedAnalysisTests : IAsyncDisposable
 
         Assert.Equal("fake-describer-2", current.Single(provenance => provenance.Analyzer == AnalyzerKeys.Describer).ModelName);
         Assert.Null(current.Single(provenance => provenance.Analyzer == AnalyzerKeys.Ocr).PromptVersion);
+    }
+
+    [Fact]
+    public void Resolve_TranscriptAnalyzer_FollowsTheInstalledSpeechModel()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"ggml-test-{Guid.NewGuid():N}.bin");
+        File.WriteAllBytes(file, [1]);
+        try
+        {
+            var identity = new ModelIdentity(WhisperTranscriptionProvider.ProviderId, "whisper-small", "1.0", "ab12");
+            using var installed = Whisper(() => new WhisperModelFile(file, identity));
+            using var missing = Whisper(() => null);
+
+            var current = CurrentProvenance.Resolve(AnalysisProfile.Default, new AiProviderRegistry([installed], TimeProvider.System));
+            var none = CurrentProvenance.Resolve(AnalysisProfile.Default, new AiProviderRegistry([missing], TimeProvider.System));
+
+            Assert.Equal(
+                new AnalyzerProvenance(AnalyzerKeys.Transcript, WhisperTranscriptionProvider.ProviderId, "whisper-small", "1.0", null),
+                Assert.Single(current));
+            Assert.Empty(none);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void Resolve_TranscriptAnalyzerSwitchedOff_IsLeftOut()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"ggml-test-{Guid.NewGuid():N}.bin");
+        File.WriteAllBytes(file, [1]);
+        try
+        {
+            using var installed = Whisper(() => new WhisperModelFile(file, new ModelIdentity(WhisperTranscriptionProvider.ProviderId, "whisper-small", "1.0", "ab12")));
+            var profile = AnalysisProfile.Default.With(new AnalyzerSettings(AnalyzerKeys.Transcript) { Enabled = false });
+
+            Assert.Empty(CurrentProvenance.Resolve(profile, new AiProviderRegistry([installed], TimeProvider.System)));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static WhisperTranscriptionProvider Whisper(Func<WhisperModelFile?> source) =>
+        new(source, new NoSpeechDetector(), () => 1, TimeProvider.System);
+
+    private sealed class NoSpeechDetector : ISpeechDetector
+    {
+        public Task<IReadOnlyList<SpeechSpan>> DetectAsync(AudioWindow window, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SpeechSpan>>([]);
     }
 
     private static AnalysisProfile Profile(FakeImageDescriber chosen) =>

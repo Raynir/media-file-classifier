@@ -135,6 +135,8 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public Abstractions.Repositories.ISavedSearchRepository SavedSearches => throw new NotSupportedException();
 
+        public Abstractions.Repositories.ITranscriptRepository Transcripts => throw new NotSupportedException();
+
         public Abstractions.Repositories.ISearchHistoryRepository SearchHistory => throw new NotSupportedException();
 
         public Abstractions.Repositories.IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();

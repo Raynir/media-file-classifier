@@ -17,6 +17,7 @@ using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Collections;
+using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
@@ -45,6 +46,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     internal static readonly TimeSpan OriginalDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly SelectionModel selection;
+    private readonly IResultAnnotations? annotations;
+    private readonly IMediaResultSource? resultSource;
+    private Id<MediaItem>? matchOpenedFor;
+    private bool cardRefreshPending;
     private readonly ISender sender;
     private readonly ShellRegions regions;
     private readonly ShellLayout layout;
@@ -96,6 +101,9 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// <param name="runComparison">Shows the re-analysis comparison for Compare AI runs (E08-S06), or
     /// <see langword="null"/> to not offer it.</param>
     /// <param name="collections">The Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> for none.</param>
+    /// <param name="results">The result list, which says where a search result matched (E09-S06), or
+    /// <see langword="null"/> for no match bar.</param>
+    /// <param name="transcript">The Transcript tab of videos (E06-S09-T06), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
         ISender sender,
@@ -114,9 +122,24 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         FolderStatusChanges? folderStatus = null,
         IEjectNotifications? ejects = null,
         IRunComparisonHost? runComparison = null,
-        DetailsCollectionsViewModel? collections = null)
+        DetailsCollectionsViewModel? collections = null,
+        IMediaResultSource? results = null,
+        TranscriptTabViewModel? transcript = null)
     {
+        Transcript = transcript;
+        if (transcript is not null)
+        {
+            transcript.SegmentChosen += OnSegmentChosen;
+        }
+
         Collections = collections;
+        annotations = results as IResultAnnotations;
+        resultSource = results;
+        if (annotations is not null && results is not null)
+        {
+            results.Changed += OnResultsChanged;
+        }
+
         this.runComparison = runComparison;
         this.clock = clock ?? TimeProvider.System;
         this.ejects = ejects;
@@ -142,8 +165,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             strip.OpenPlayer = OpenInPlayer;
         }
 
+        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch, OpenInTranscript = OpenInTranscript, FocusField = field => FieldFocusRequested?.Invoke(this, field) };
+        MatchBar = new MatchBarViewModel(localizer) { SeekTo = SeekToMatch, OpenInPlayerCommand = strip?.OpenInPlayerCommand };
+
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
         Editor.PropertyChanged += OnEditorChanged;
+        WatchCardTexts();
         BulkEditor = new BulkEditorViewModel(sender, localizer, logger, undoStore);
         BulkEditor.PropertyChanged += OnBulkEditorChanged;
         selection.Changed += OnSelectionChanged;
@@ -166,6 +193,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     }
 
     /// <summary>
+    /// Gets the Transcript tab, or <see langword="null"/> when the panel has none.
+    /// </summary>
+    public TranscriptTabViewModel? Transcript { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the Transcript tab shows: for every video, also one with no transcript, so the
+    /// reason is findable (D888).
+    /// </summary>
+    public bool HasTranscriptTab => Transcript is not null && Item?.MediaType == MediaType.Video;
+
+    /// <summary>
     /// Raised when the preview should take keyboard focus, e.g. after Enter in the grid.
     /// </summary>
     public event EventHandler? FocusRequested;
@@ -174,6 +212,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Raised when the metadata editor should take keyboard focus (the Edit metadata command).
     /// </summary>
     public event EventHandler? EditRequested;
+
+    /// <summary>
+    /// Raised when a row of the "Why it matched" card was clicked: the editor field of it should scroll into view and
+    /// take keyboard focus (E09-S06, MFC-1181).
+    /// </summary>
+    public event EventHandler<DescriptiveField>? FieldFocusRequested;
 
     /// <summary>
     /// Gets the shown item, or <see langword="null"/>.
@@ -191,6 +235,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Gets the keyframe strip under the preview (E14-S13), or <see langword="null"/> without one.
     /// </summary>
     public KeyframeStripViewModel? Strip { get; }
+
+    /// <summary>
+    /// Gets the match bar under the preview (E09-S06-T03): where a search result matched, while the list comes from a
+    /// search.
+    /// </summary>
+    public MatchBarViewModel MatchBar { get; }
+
+    /// <summary>
+    /// Gets the "Why it matched" card at the top of the Overview tab (E09-S06-T02).
+    /// </summary>
+    public WhyItMatchedCardViewModel WhyCard { get; }
 
     /// <summary>
     /// Gets the metadata editor of the shown item (E07-S02).
@@ -361,12 +416,26 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     }
 
     /// <summary>
-    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical.
+    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical, 2 for Transcript (videos only).
     /// </summary>
     public int SelectedTab
     {
-        get => (int)layout.DetailsTab;
-        set => layout.DetailsTab = value == (int)DetailsTab.Technical ? DetailsTab.Technical : DetailsTab.Overview;
+        get => layout.DetailsTab == DetailsTab.Transcript && !HasTranscriptTab ? (int)DetailsTab.Overview : (int)layout.DetailsTab;
+        set
+        {
+            if (!HasTranscriptTab && layout.DetailsTab == DetailsTab.Transcript)
+            {
+                // A non-video hid the tab and the strip fell back to Overview: keep the choice for the next video.
+                return;
+            }
+
+            layout.DetailsTab = value switch
+            {
+                (int)DetailsTab.Technical => DetailsTab.Technical,
+                (int)DetailsTab.Transcript when HasTranscriptTab => DetailsTab.Transcript,
+                _ => DetailsTab.Overview,
+            };
+        }
     }
 
     /// <summary>
@@ -492,6 +561,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
         disposed = true;
         selection.Changed -= OnSelectionChanged;
+        if (resultSource is not null)
+        {
+            resultSource.Changed -= OnResultsChanged;
+        }
+
         if (folderStatus is not null)
         {
             folderStatus.Changed -= OnFolderStatusChanged;
@@ -521,10 +595,20 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             Strip.Chosen -= OnKeyframeChosen;
             Strip.Dispose();
         }
+
+        if (Transcript is not null)
+        {
+            Transcript.SegmentChosen -= OnSegmentChosen;
+        }
     }
 
     private void OnEditorChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MetadataEditorViewModel.ItemId) or nameof(MetadataEditorViewModel.HasTags) or nameof(MetadataEditorViewModel.HasTranscript))
+        {
+            RefreshCard();
+        }
+
         if (e.PropertyName == nameof(MetadataEditorViewModel.HasPreviousRun))
         {
             OnPropertyChanged(nameof(CanCompareRuns));
@@ -619,6 +703,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         {
             UpdateFallback();
         }
+
+        if (e.PropertyName == nameof(VideoPlayerViewModel.State))
+        {
+            MatchBar.CanSeek = Video is { IsReady: true };
+        }
     }
 
     // D026: a video that can't play in the app, or an animation too large to, shows its frame and the strip, and the
@@ -628,6 +717,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     {
         if (Strip is null)
         {
+            UpdateMatchBarAction();
             return;
         }
 
@@ -641,6 +731,124 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             MediaType.AnimatedImage => IsAnimationTooLarge,
             _ => false,
         };
+        UpdateMatchBarAction();
+    }
+
+    // D886, D887: a video that plays here gets Back to start / Go to match; one that can't gets Open in player, unless
+    // its file is offline or missing (the strip says why). An animated image only shows its best frame.
+    private void UpdateMatchBarAction()
+    {
+        var item = Item;
+        MatchBar.Action = item?.MediaType != MediaType.Video
+            ? MatchBarAction.None
+            : Strip is { IsFallback: true } strip ? (strip.CanOpenPlayer ? MatchBarAction.OpenInPlayer : MatchBarAction.None)
+            : Video is { IsActive: true, FailureText: null } ? MatchBarAction.Seek
+            : MatchBarAction.None;
+        MatchBar.CanSeek = Video is { IsReady: true };
+        if (Strip is not null)
+        {
+            Strip.HasMatchBar = MatchBar.IsVisible && MatchBar.Action == MatchBarAction.OpenInPlayer;
+        }
+    }
+
+    // Back to start and Go to match seek paused (D886): the user starts playback.
+    private void SeekToMatch(TimeSpan time)
+    {
+        if (Video is { IsActive: true, FailureText: null } video)
+        {
+            video.Pause();
+            video.JumpTo(time);
+        }
+    }
+
+    // Choosing a line of the Transcript tab seeks the player to it, paused (E09-S06-T04).
+    private void OnSegmentChosen(object? sender, TranscriptRowViewModel row) => SeekToMatch(row.Start);
+
+    // Where the search matched in the transcript, and the words it matched there (E09-S06-T04, MFC-1182).
+    private void ShowTranscriptMatch(ResultMatch? match)
+    {
+        if (Transcript is null)
+        {
+            return;
+        }
+
+        Transcript.Terms = match is { IsSource: false } ? match.MatchedTerms : [];
+        Transcript.ShowSegment(match?.TranscriptMoment?.SegmentIndex);
+    }
+
+    // "Open in transcript" on the card: the tab shows with the matched segment selected, and the player goes there.
+    private void OpenInTranscript(MatchMoment moment)
+    {
+        if (!HasTranscriptTab || Transcript is null)
+        {
+            return;
+        }
+
+        SelectedTab = (int)DetailsTab.Transcript;
+        Transcript.ShowSegment(moment.SegmentIndex);
+        SeekToMatch(moment.Time);
+    }
+
+    // The moment the search matched in a video or animated image (E09-S06), while the results come from a search.
+    private ResultMatch? MatchOf(ItemDetails item) =>
+        item.MediaType is MediaType.Video or MediaType.AnimatedImage ? annotations?.GetMatch(item.Id) : null;
+
+    // The results changed while the selection stayed (a new query, a cleared search): the bar, the timeline mark and the
+    // strip tag follow the new match, without seeking.
+    private void OnResultsChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
+    {
+        RefreshCard();
+        if (disposed || Item is not { } item || previewFor?.Id != item.Id)
+        {
+            return;
+        }
+
+        var match = MatchOf(item);
+        MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
+        Video?.ShowMatch(Video is { IsActive: true, FailureText: null } ? match?.BestMoment?.Time : null);
+        Strip?.ShowBest(match?.KeyframeMoment?.Time);
+        ShowTranscriptMatch(match);
+        if (match?.BestMoment is null)
+        {
+            matchOpenedFor = null;
+        }
+
+        UpdateMatchBarAction();
+    });
+
+    // The card reads the editor's texts, which load after the item does, and follows the search and the user's edits.
+    private void WatchCardTexts()
+    {
+        foreach (var field in Editor.Descriptive.Concat(Editor.Analysis).Append(Editor.Transcript))
+        {
+            field.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(EditableFieldViewModel.Text))
+                {
+                    RefreshCard();
+                }
+            };
+        }
+    }
+
+    private void RefreshCard()
+    {
+        if (cardRefreshPending)
+        {
+            return;
+        }
+
+        cardRefreshPending = true;
+        UiDispatch.Post(() =>
+        {
+            cardRefreshPending = false;
+            if (disposed)
+            {
+                return;
+            }
+
+            WhyCard.Show(!IsBulk && Item is { } item ? annotations?.GetMatch(item.Id) : null, Item?.FileName ?? string.Empty, Editor);
+        });
     }
 
     private string? WhyMomentsUnavailable(ItemLocation location) => location.Availability switch
@@ -861,8 +1069,32 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     {
         CancelPreview();
         ListenForEject(item);
+        var match = MatchOf(item);
         Video?.Show(item);
-        Strip?.Show(item);
+        Strip?.Show(item, match?.KeyframeMoment?.Time);
+        ShowTranscriptMatch(match);
+        MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
+        if (Video is { } video)
+        {
+            // Also for the same file shown again, which keeps the player open: the mark follows the result.
+            var playable = video is { IsActive: true, FailureText: null };
+            video.ShowMatch(playable ? match?.BestMoment?.Time : null);
+            if (playable && match?.BestMoment is { } moment)
+            {
+                // A newly selected result opens paused just before its moment (D886); focus stays in the grid. The same
+                // result shown again (an eject cancelled, the file available again) keeps where the user is.
+                if (matchOpenedFor != item.Id)
+                {
+                    matchOpenedFor = item.Id;
+                    video.JumpTo(MatchBarViewModel.OpeningTime(moment.Time));
+                }
+            }
+            else
+            {
+                matchOpenedFor = null;
+            }
+        }
+
         UpdateFallback();
         previewFor = item;
         var load = ++previewLoads;
@@ -1090,10 +1322,13 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             PreviewNote = null;
             Video?.Show(null);
             Strip?.Show(null);
+            MatchBar.Show(null, isAnimation: false);
+            matchOpenedFor = null;
         }
 
         var sameItem = item is not null && Item?.Id == item.Id;
         Item = item;
+        RefreshCard();
 
         // The same item shown again, e.g. after a change elsewhere, keeps what the user has staged in the editor.
         if (!IsBulk && !(sameItem && Editor.IsDirty))
@@ -1102,6 +1337,13 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         }
 
         TechnicalRows = item is null ? [] : TechnicalRowBuilder.Build(item, localizer);
+        OnPropertyChanged(nameof(HasTranscriptTab));
+        OnPropertyChanged(nameof(SelectedTab));
+        if (Transcript is not null)
+        {
+            _ = Transcript.LoadAsync(item is { MediaType: MediaType.Video } ? item.Id : null);
+        }
+
         if (!sameItem)
         {
             // The same item keeps the size its preview set, e.g. a thumbnail's own for a video.

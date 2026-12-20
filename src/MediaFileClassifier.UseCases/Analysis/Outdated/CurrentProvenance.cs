@@ -31,9 +31,17 @@ public static class CurrentProvenance
                 AnalyzerKeys.Embedding => ProviderSelection.Select<IImageEmbeddingProvider>(registry, settings, null, out _, out _),
                 AnalyzerKeys.Describer => ProviderSelection.Select<IImageDescriber>(registry, settings, null, out _, out _),
                 AnalyzerKeys.Ocr => ProviderSelection.Select<IOcrProvider>(registry, settings, null, out _, out _),
+                AnalyzerKeys.Transcript => ProviderSelection.Select<ITranscriptionProvider>(registry, settings, null, out _, out _),
                 _ => null,
             };
             if (provider is null)
+            {
+                continue;
+            }
+
+            // A speech provider without an installed model reports no file hash: transcripts made earlier aren't outdated
+            // because the model was deleted (E06-S09-T05).
+            if (provider is ITranscriptionProvider && provider.Model.FileHash is null)
             {
                 continue;
             }

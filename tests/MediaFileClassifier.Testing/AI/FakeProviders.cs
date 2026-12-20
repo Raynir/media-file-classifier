@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Audio;
 
 namespace MediaFileClassifier.Testing.AI;
 
@@ -184,25 +185,27 @@ public sealed class FakeDetectingOcrProvider(Func<AiImage, bool>? hasText = null
 }
 
 /// <summary>
-/// A fake <see cref="ITranscriptionProvider"/>. By default the transcript names the file, in one segment.
+/// A fake <see cref="ITranscriptionProvider"/>. By default the transcript says how long the window is, in one segment
+/// that spans it.
 /// </summary>
 /// <param name="behavior">Latency, failures and health.</param>
 /// <param name="transcribe">Produces the transcript, or <c>null</c> for the default.</param>
-public sealed class FakeTranscriptionProvider(FakeProviderBehavior? behavior = null, Func<AiAudio, Transcript>? transcribe = null)
+public sealed class FakeTranscriptionProvider(FakeProviderBehavior? behavior = null, Func<AudioWindow, TranscriptionOptions, Transcript>? transcribe = null)
     : FakeAiProvider("fake:transcribe", new ModelIdentity(ProviderIds.Fake, "fake-transcriber", "1"), behavior), ITranscriptionProvider
 {
     /// <inheritdoc />
-    public Task<AiOutput<Transcript>> TranscribeAsync(AiAudio audio, CancellationToken cancellationToken)
+    public Task<AiOutput<Transcript>> TranscribeAsync(AudioWindow audio, TranscriptionOptions options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(audio);
+        ArgumentNullException.ThrowIfNull(options);
 
-        return RunAsync(() => transcribe?.Invoke(audio) ?? Transcribe(audio), cancellationToken);
+        return RunAsync(() => transcribe?.Invoke(audio, options) ?? Transcribe(audio, options), cancellationToken);
     }
 
-    private static Transcript Transcribe(AiAudio audio)
+    private static Transcript Transcribe(AudioWindow audio, TranscriptionOptions options)
     {
-        var text = $"Speech in {Path.GetFileName(audio.FilePath)}.";
-        return new Transcript(text, audio.LanguageHint ?? "en", [new TranscriptSegment(TimeSpan.Zero, TimeSpan.FromSeconds(1), text)]);
+        var text = FormattableString.Invariant($"Speech for {audio.Duration.TotalSeconds:0.#} s.");
+        return new Transcript(text, options.Language ?? "en", [new TranscriptSegment(audio.Start, audio.End, text)]);
     }
 }
 

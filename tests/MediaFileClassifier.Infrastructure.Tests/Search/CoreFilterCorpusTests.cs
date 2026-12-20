@@ -19,7 +19,8 @@ namespace MediaFileClassifier.Infrastructure.Tests.Search;
 public sealed class CoreFilterCorpusTests(CoreFilterCorpusTests.Corpus corpus) : IClassFixture<CoreFilterCorpusTests.Corpus>
 {
     private static readonly string[] Videos =
-        ["video-action.mp4", "video-av1.mp4", "video-black-intro.mp4", "video-hevc.mp4", "video-portrait.mp4", "video-short.mp4", "video-static-camera.mp4"];
+        ["video-action.mp4", "video-av1.mp4", "video-black-intro.mp4", "video-hevc.mp4", "video-music.mp4", "video-portrait.mp4", "video-short.mp4", "video-speech-en.mp4",
+        "video-speech-ru.mp4", "video-static-camera.mp4"];
 
     private static readonly string[] AnimatedImages =
         ["gif-animated.gif", "gif-blank-first-frame.gif", "gif-three-frames.gif", "gif-variable-delays.gif", "webp-animated.webp"];

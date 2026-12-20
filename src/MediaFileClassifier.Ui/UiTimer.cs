@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Avalonia.Threading;
 
 namespace MediaFileClassifier.Ui;
@@ -12,10 +13,17 @@ namespace MediaFileClassifier.Ui;
 /// does one from before a restart: every start arms a new clock timer that only knows its own generation. A handler
 /// that throws doesn't end the timer. A tick that arrives after the UI dispatcher was torn down (the end of a headless
 /// test) is dropped and stops the timer, so it never throws on a thread pool thread, where it would end the process
-/// (MFC-1154). Create it on the UI thread.
+/// (MFC-1154). It keeps the dispatcher that <see cref="Dispatcher.UIThread"/> gives when it is made, and never reads
+/// the static again (MFC-1142); the app has one dispatcher, so it may be made on any thread. The timers that run on
+/// <see cref="TimeProvider.System"/> are listed in <see cref="RunningOnSystemClock"/>, so the UI tests can fail a test
+/// that leaves one running into the next test (MFC-1176); that list changes nothing for the app.
 /// </summary>
 public sealed class UiTimer : IDisposable
 {
+    // The running timers on the system clock, for the UI tests' leak check (MFC-1176). A running timer is kept alive by
+    // its clock timer anyway, so the list holds nothing longer than the clock does.
+    private static readonly ConcurrentDictionary<UiTimer, byte> SystemClockTimers = new();
+
     private readonly object gate = new();
     private readonly TimeProvider clock;
     private readonly IUiTimerThread uiThread;
@@ -30,7 +38,7 @@ public sealed class UiTimer : IDisposable
     /// <param name="clock">Times the interval.</param>
     /// <param name="interval">The time between starting (or the last tick) and a tick.</param>
     public UiTimer(TimeProvider clock, TimeSpan interval)
-        : this(clock, interval, AvaloniaUiThread.Instance)
+        : this(clock, interval, new AvaloniaUiThread(Dispatcher.UIThread))
     {
     }
 
@@ -75,6 +83,24 @@ public sealed class UiTimer : IDisposable
     }
 
     /// <summary>
+    /// Gets the timers on <see cref="TimeProvider.System"/> that are started and not yet stopped or disposed: the UI
+    /// tests check it after each test (MFC-1176).
+    /// </summary>
+    internal static IReadOnlyCollection<UiTimer> RunningOnSystemClock => [.. SystemClockTimers.Keys];
+
+    /// <summary>
+    /// Describes the timer for a test failure: its interval and the handlers of <see cref="Tick"/>.
+    /// </summary>
+    /// <returns>The description.</returns>
+    internal string Describe()
+    {
+        var handlers = Tick?.GetInvocationList()
+            .Select(handler => $"{handler.Method.DeclaringType?.FullName}.{handler.Method.Name}")
+            .ToArray() ?? [];
+        return $"UiTimer every {Interval} ticking {(handlers.Length == 0 ? "no handler" : string.Join(", ", handlers))}";
+    }
+
+    /// <summary>
     /// Starts the timer. Does nothing when it already runs.
     /// </summary>
     public void Start()
@@ -86,7 +112,7 @@ public sealed class UiTimer : IDisposable
                 return;
             }
 
-            isEnabled = true;
+            SetEnabled(true);
             generation++;
             Arm();
         }
@@ -100,7 +126,7 @@ public sealed class UiTimer : IDisposable
         ITimer? old;
         lock (gate)
         {
-            isEnabled = false;
+            SetEnabled(false);
             generation++;
             (old, timer) = (timer, null);
         }
@@ -117,12 +143,31 @@ public sealed class UiTimer : IDisposable
         lock (gate)
         {
             isDisposed = true;
-            isEnabled = false;
+            SetEnabled(false);
             generation++;
             (old, timer) = (timer, null);
         }
 
         old?.Dispose();
+    }
+
+    // Called under the gate.
+    private void SetEnabled(bool enabled)
+    {
+        isEnabled = enabled;
+        if (!ReferenceEquals(clock, TimeProvider.System))
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            SystemClockTimers.TryAdd(this, 0);
+        }
+        else
+        {
+            SystemClockTimers.TryRemove(this, out _);
+        }
     }
 
     // Called under the gate. The timer is new for each arming, so a callback already on its way from an earlier one
@@ -189,7 +234,7 @@ public sealed class UiTimer : IDisposable
                 return;
             }
 
-            isEnabled = false;
+            SetEnabled(false);
             generation++;
             (old, timer) = (timer, null);
         }
@@ -225,12 +270,14 @@ public sealed class UiTimer : IDisposable
         }
     }
 
-    private sealed class AvaloniaUiThread : IUiTimerThread
+    // The dispatcher Dispatcher.UIThread gave when the timer was made, not one read when the clock fires: on a pool thread
+    // that read makes a new dispatcher owned by that thread whenever the static was reset, as a headless test session
+    // does before each test, and the next test's setup then fails with "a different thread owns it" (MFC-1142). The app
+    // has one dispatcher for its whole life, so there it is the same object.
+    private sealed class AvaloniaUiThread(Dispatcher dispatcher) : IUiTimerThread
     {
-        public static readonly AvaloniaUiThread Instance = new();
+        public bool CheckAccess() => dispatcher.CheckAccess();
 
-        public bool CheckAccess() => Dispatcher.UIThread.CheckAccess();
-
-        public void Post(Action action) => Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
+        public void Post(Action action) => dispatcher.Post(action, DispatcherPriority.Background);
     }
 }

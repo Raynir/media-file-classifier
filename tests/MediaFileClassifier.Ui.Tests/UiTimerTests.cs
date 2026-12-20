@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Threading;
 using MediaFileClassifier.Testing.Timing;
 
@@ -135,6 +136,35 @@ public sealed class UiTimerTests
     });
 
     [Fact]
+    public Task Tick_OnAnotherThread_AfterTheUiDispatcherWasReset_GoesToTheTimersDispatcher_AndMakesNoNewOne() => TestApp.RunAsync(() =>
+    {
+        // The headless session clears Dispatcher.UIThread before each test. A tick of an earlier test's timer that read
+        // the static then made a dispatcher owned by the clock's thread, and the next test's setup threw (MFC-1142).
+        var uiThreadField = typeof(Dispatcher).GetField("s_uiThread", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.NotNull(uiThreadField);
+        var clock = new ManualClock();
+        using var timer = new UiTimer(clock, Interval);
+        var ticks = 0;
+        timer.Tick += (_, _) => ticks++;
+        timer.Start();
+        var own = Dispatcher.UIThread;
+
+        uiThreadField.SetValue(null, null);
+        try
+        {
+            AdvanceOnAnotherThread(clock);
+            Assert.Null(uiThreadField.GetValue(null));
+        }
+        finally
+        {
+            uiThreadField.SetValue(null, own);
+        }
+
+        own.RunJobs();
+        Assert.Equal(1, ticks);
+    });
+
+    [Fact]
     public void Tick_AfterTheDispatcherWasTornDown_IsDroppedWithoutAnException_AndStopsTheTimer()
     {
         // As at the end of a headless test (MFC-1154): the clock fires off the UI thread and Post throws.
@@ -169,6 +199,36 @@ public sealed class UiTimerTests
         Assert.Equal(0, ticks);
         Assert.False(timer.IsEnabled);
         Assert.Equal(0, clock.ActiveTimerCount);
+    }
+
+    [Fact]
+    public void RunningOnSystemClock_ListsAStartedTimer_UntilItIsStoppedOrDisposed()
+    {
+#pragma warning disable RS0030 // the list the UI tests' leak check reads holds only system-clock timers, MFC-1176
+        using var timer = new UiTimer(TimeProvider.System, TimeSpan.FromHours(1), new FakeUiThread());
+#pragma warning restore RS0030
+        timer.Tick += (_, _) => { };
+        Assert.DoesNotContain(timer, UiTimer.RunningOnSystemClock);
+
+        timer.Start();
+        Assert.Contains(timer, UiTimer.RunningOnSystemClock);
+        Assert.Contains(nameof(UiTimerTests), timer.Describe(), StringComparison.Ordinal);
+        timer.Stop();
+        Assert.DoesNotContain(timer, UiTimer.RunningOnSystemClock);
+
+        timer.Start();
+        timer.Dispose();
+        Assert.DoesNotContain(timer, UiTimer.RunningOnSystemClock);
+    }
+
+    [Fact]
+    public void RunningOnSystemClock_LeavesOutATimerOnAnotherClock()
+    {
+        using var timer = new UiTimer(new ManualClock(), Interval, new FakeUiThread());
+
+        timer.Start();
+
+        Assert.DoesNotContain(timer, UiTimer.RunningOnSystemClock);
     }
 
     // Waits by spinning: a blocking wait on the UI thread would let the dispatcher run the posted tick.

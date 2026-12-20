@@ -69,7 +69,7 @@ public sealed class GetAnalysisProfileQueryHandler(ILibrarySession session, IAiP
 
         // The profile lists the analyzers the library knows; one a profile lacks still shows, so it can be added.
         var profile = open.Library.Settings.AnalysisProfile;
-        var keys = new[] { AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr };
+        var keys = new[] { AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr, AnalyzerKeys.Transcript };
         var analyzers = keys.Select(key => new AnalyzerChoices(key, ChoicesFor(key))).ToList();
         return new AnalysisProfileEditorModel(profile, analyzers);
     }
@@ -81,6 +81,7 @@ public sealed class GetAnalysisProfileQueryHandler(ILibrarySession session, IAiP
             AnalyzerKeys.Embedding => registry.Providers.OfType<IImageEmbeddingProvider>(),
             AnalyzerKeys.Describer => registry.Providers.OfType<IImageDescriber>(),
             AnalyzerKeys.Ocr => registry.Providers.OfType<IOcrProvider>(),
+            AnalyzerKeys.Transcript => registry.Providers.OfType<ITranscriptionProvider>(),
             _ => [],
         };
         return [.. candidates.Select(provider => new ProviderChoice(

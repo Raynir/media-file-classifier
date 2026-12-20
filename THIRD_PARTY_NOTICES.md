@@ -79,7 +79,7 @@ Referenced only by benchmarks or prototypes, or not referenced at all. Check eac
 
 ## AI models
 
-**The app ships no model.** It downloads a model when the user asks (Tools, Settings, AI & Models), or imports it from a folder. Models are stored under `%LOCALAPPDATA%\MediaFileClassifier\models`. The files come from the pinned URLs in `model-catalog.json` and are checked against their SHA-256. The license shown in the app comes from the same catalogue. The license verdict for each model is in [docs/model-licenses.md](docs/model-licenses.md).
+**The app ships one small model**, the Silero speech detector below, in its `speech` folder. It downloads every other model when the user asks (Tools, Settings, AI & Models), or imports it from a folder. Models are stored under `%LOCALAPPDATA%\MediaFileClassifier\models`. The files come from the pinned URLs in `model-catalog.json` and are checked against their SHA-256. The license shown in the app comes from the same catalogue. The license verdict for each model is in [docs/model-licenses.md](docs/model-licenses.md).
 
 | Model | Version or checkpoint | License | Source | Used for |
 |---|---|---|---|---|
@@ -87,3 +87,5 @@ Referenced only by benchmarks or prototypes, or not referenced at all. Check eac
 | PP-OCRv5 mobile, Eastern European and Slavic languages (`pp-ocrv5-mobile-eslav`) | 1.0 | Apache-2.0 | https://github.com/RapidAI/RapidOCR | Reading text in images (OCR) |
 | Florence-2 base fine-tuned (`florence2-base-ft`) | 1.0; ONNX export by onnx-community, fp32 | MIT | https://huggingface.co/onnx-community/Florence-2-base-ft | Descriptions and tags (the default describer) |
 | Florence-2 large fine-tuned (`florence2-large-ft`) | 1.0; ONNX export by onnx-community, fp32 | MIT | https://huggingface.co/onnx-community/Florence-2-large-ft | Descriptions and tags (optional, larger) |
+| Whisper (six sizes, downloaded on request) | ggml conversions by ggerganov (whisper.cpp) of OpenAI Whisper | MIT | https://github.com/openai/whisper, https://huggingface.co/ggerganov/whisper.cpp | Transcribing speech in videos |
+| Silero VAD (`ggml-silero-v5.1.2.bin`, shipped with the app) | 5.1.2; ggml conversion by ggml-org | MIT | https://github.com/snakers4/silero-vad, https://huggingface.co/ggml-org/whisper-vad | Finding speech before transcribing videos |

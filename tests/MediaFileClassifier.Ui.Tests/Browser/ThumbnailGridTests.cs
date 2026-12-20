@@ -15,6 +15,7 @@ using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.Views.Browser;
+using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Ui.Tests.Browser;
 
@@ -410,7 +411,7 @@ public sealed class ThumbnailGridTests
         var sender = new FakeTileSizeSender { StoredSize = storedSize };
         var jobs = new FakeJobSystem();
         var loader = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
-        return (new ThumbnailGridViewModel(source, loader, opener ?? new FakeItemOpener(), jobs, sender, new SelectionModel(() => source), settings: settings), sender, source, jobs);
+        return (new ThumbnailGridViewModel(source, loader, opener ?? new FakeItemOpener(), jobs, sender, new SelectionModel(() => source), settings: settings, clock: new ManualClock()), sender, source, jobs);
     }
 
     private static (Window Window, ThumbnailGridView View) Show(ThumbnailGridViewModel grid)

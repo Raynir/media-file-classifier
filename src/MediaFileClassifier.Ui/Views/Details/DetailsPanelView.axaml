@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Details"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
              xmlns:d="using:MediaFileClassifier.Ui.Details"
              xmlns:v="using:MediaFileClassifier.Ui.Views.Details"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
@@ -146,6 +147,43 @@
                Background="Transparent"
                AutomationProperties.Name="{l:Loc Details_Preview_Resize}" />
         <!--
+          Match bar (E09-S06-T03, D886, D887): where a search result matched. Back to start / Go to match seeks the
+          in-app player; without one, Open in player opens the default app and copies the time. Never over the video.
+        -->
+        <Border x:Name="MatchBar"
+                DataContext="{Binding MatchBar}"
+                x:DataType="vm:MatchBarViewModel"
+                IsVisible="{Binding IsVisible}"
+                Background="{DynamicResource Brush.Surface.Panel}"
+                BorderBrush="{DynamicResource Brush.Border.Divider}"
+                BorderThickness="0,1"
+                MinHeight="{DynamicResource Size.Control}"
+                Padding="{DynamicResource Padding.Compact}"
+                AutomationProperties.Name="{l:Loc Match_Bar_Name}">
+          <WrapPanel VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}">
+              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Visual}" Foreground="{DynamicResource Brush.State.Focus}" IsVisible="{Binding !IsTranscript}" />
+              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Speech}" Foreground="{DynamicResource Brush.State.Focus}" IsVisible="{Binding IsTranscript}" />
+              <TextBlock x:Name="MatchBarText"
+                         Text="{Binding Text}"
+                         VerticalAlignment="Center"
+                         AutomationProperties.Name="{Binding AccessibleName}"
+                         AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <Button x:Name="MatchToggleButton"
+                    Classes="Small"
+                    IsVisible="{Binding ShowsSeek}"
+                    Command="{Binding ToggleCommand}"
+                    Content="{Binding ToggleText}"
+                    AutomationProperties.Name="{Binding ToggleName}" />
+            <Button x:Name="MatchOpenInPlayerButton"
+                    Classes="Small"
+                    IsVisible="{Binding ShowsOpenInPlayer}"
+                    Command="{Binding OpenInPlayerCommand}"
+                    Content="{l:Loc Keyframes_OpenInPlayer}" />
+          </WrapPanel>
+        </Border>
+        <!--
           Keyframe strip (E14-S13): a row of the video's or animation's keyframes under the preview, whether it plays here
           or not. A click seeks the player; without in-app playback it selects the moment, and Open in player opens the
           file and copies the time (D026). No T00 mockups: the sizes follow the design tokens.
@@ -194,6 +232,10 @@
                         <Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                       </Border>
                       <TextBlock Classes="Small" Text="{Binding TimeText}" HorizontalAlignment="Center" />
+                      <TextBlock Classes="Small Caption"
+                                 Text="{l:Loc Match_BestFrameTag}"
+                                 IsVisible="{Binding IsBestMatch}"
+                                 HorizontalAlignment="Center" />
                     </StackPanel>
                   </Button>
                 </DataTemplate>
@@ -203,6 +245,7 @@
           <StackPanel Spacing="{DynamicResource Space.XS}" IsVisible="{Binding CanOpenPlayer}">
             <Button x:Name="OpenInPlayerButton"
                     Classes="Small"
+                    IsVisible="{Binding ShowsOpenInPlayer}"
                     HorizontalAlignment="Left"
                     Command="{Binding OpenInPlayerCommand}"
                     Content="{l:Loc Keyframes_OpenInPlayer}" />
@@ -289,10 +332,71 @@
     </StackPanel>
 
     <!-- Overview and Technical. -->
-    <TabControl SelectedIndex="{Binding SelectedTab}">
+    <TabControl x:Name="DetailsTabs" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="{l:Loc Details_Tab_Overview}">
         <Panel>
           <DockPanel IsVisible="{Binding IsSingleEdit}">
+            <!-- Why it matched (E09-S06-T02, D885): only while a search is active and matched this item. -->
+            <Expander x:Name="WhyCard"
+                      DockPanel.Dock="Top"
+                      Margin="{DynamicResource Padding.Compact}"
+                      IsVisible="{Binding WhyCard.IsVisible}"
+                      IsExpanded="{Binding WhyCard.IsExpanded, Mode=TwoWay}"
+                      Header="{Binding WhyCard.Title}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      AutomationProperties.Name="{Binding WhyCard.Title}">
+              <ItemsControl ItemsSource="{Binding WhyCard.Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MatchRowViewModel">
+                    <Grid ColumnDefinitions="*,Auto" Background="Transparent" Margin="{DynamicResource Padding.Compact}" AutomationProperties.Name="{Binding AccessibleName}">
+                      <StackPanel Spacing="{DynamicResource Space.XS}">
+                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+                          <Path Data="{Binding Icon}" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource Brush.Text.Tertiary}" />
+                          <TextBlock Text="{Binding Label}" Classes="Secondary" FontSize="{DynamicResource FontSize.Caption}" />
+                        </StackPanel>
+                        <c:HighlightedText Source="{Binding Excerpt}"
+                                           Terms="{Binding Terms}"
+                                           MaxLines="3"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding Excerpt, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <HyperlinkButton x:Name="OpenInTranscriptLink"
+                                         Content="{Binding OpenInTranscriptText}"
+                                         Command="{Binding OpenInTranscriptCommand}"
+                                         IsVisible="{Binding OpenInTranscriptCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                         HorizontalAlignment="Left"
+                                         AutomationProperties.Name="{Binding OpenInTranscriptText}" />
+                        <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding HasChips}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <WrapPanel />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MatchChip">
+                              <Border Margin="{DynamicResource Padding.Compact}"
+                                      BorderThickness="1"
+                                      BorderBrush="{DynamicResource Brush.Border.Divider}"
+                                      CornerRadius="{DynamicResource Radius.Control}"
+                                      Padding="{DynamicResource Padding.Badge}">
+                                <c:HighlightedText Source="{Binding Text}" Terms="{Binding Terms}" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <Button Grid.Column="1"
+                              Content="{Binding MomentText}"
+                              Command="{Binding JumpCommand}"
+                              IsVisible="{Binding JumpCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              VerticalAlignment="Top"
+                              AutomationProperties.Name="{Binding JumpName}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
             <!-- Compare AI runs (E08-S06): only when an analyzer kept a previous run. -->
             <HyperlinkButton x:Name="CompareRunsLink"
                              DockPanel.Dock="Top"
@@ -329,6 +433,9 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
+      </TabItem>
+      <TabItem Header="{l:Loc Details_Tab_Transcript}" IsVisible="{Binding HasTranscriptTab}">
+        <v:TranscriptTabView DataContext="{Binding Transcript}" />
       </TabItem>
     </TabControl>
   </DockPanel>

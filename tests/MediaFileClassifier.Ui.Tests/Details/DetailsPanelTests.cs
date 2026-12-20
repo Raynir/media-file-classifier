@@ -1,16 +1,23 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Labs.AnimatedImage;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
@@ -27,9 +34,11 @@ using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.Views.Details;
+using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemKeyframes;
 using MediaFileClassifier.UseCases.Browsing.Selection;
+using MediaFileClassifier.UseCases.Transcripts.GetItemTranscript;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Metadata;
@@ -37,6 +46,8 @@ using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetBulkMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetItemMetadata;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
+using TimelineMarker = MediaFileClassifier.Ui.Controls.TimelineMarker;
+using TimelineMarkerKind = MediaFileClassifier.Ui.Controls.TimelineMarkerKind;
 using MediatR;
 using SkiaSharp;
 
@@ -425,6 +436,257 @@ public sealed class DetailsPanelTests : IDisposable
     });
 
     [Fact]
+    public Task SearchResult_VideoOpensPausedJustBeforeTheBestKeyframe_WithTheMatchBar() => TestApp.RunAsync(() =>
+    {
+        // E09-S06-T03: something that appears only at the end of the video opens it there.
+        var bed = new Bed(this, 2, withStrip: true, withVideo: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Strip!.HasKeyframes);
+
+        var player = bed.Players.Player;
+        Assert.EndsWith(" 00:02:36 paused", player.Requests[0], StringComparison.Ordinal);
+        var bar = bed.Panel.MatchBar;
+        Assert.True(bar.IsVisible);
+        Assert.Equal("Matched at 02:37 · Visual match", bar.Text);
+        Assert.Equal("Opened at the matched moment, 02:37.", bar.AccessibleName);
+        Assert.Equal(MatchBarAction.Seek, bar.Action);
+        Assert.False(bar.ToggleCommand.CanExecute(null));
+        Pump.Until(() => bed.Video!.Markers.Any(marker => marker.Kind == TimelineMarkerKind.Match));
+        Assert.Equal(new TimelineMarker(TimeSpan.FromSeconds(157), TimelineMarkerKind.Match, "Match at 02:37"), bed.Video!.Markers[^1]);
+        var best = Assert.Single(bed.Strip!.Keyframes);
+        Assert.True(best.IsBestMatch);
+        Assert.True(best.IsSelected);
+        Assert.Equal("Keyframe at 02:37, best match", best.Name);
+        Assert.Null(bed.Strip.MomentText);
+
+        // Back to start and Go to match seek paused, once the video is open.
+        player.SetState(PlaybackState.Paused, TimeSpan.FromMinutes(5));
+        Pump.Until(() => bar.CanSeek);
+        Assert.Equal("Back to start, 00:00", bar.ToggleName);
+        bar.ToggleCommand.Execute(null);
+        Assert.Equal(["Pause", "Seek 00:00:00"], player.Requests[^2..]);
+        Assert.Equal("Go to match", bar.ToggleText);
+        Assert.Equal("Go to match, 02:37", bar.ToggleName);
+        bar.ToggleCommand.Execute(null);
+        Assert.Equal(["Pause", "Seek 00:02:36"], player.Requests[^2..]);
+        Assert.Equal("Back to start", bar.ToggleText);
+
+        // A browsed item has no bar or match marker.
+        bed.Select(1, SelectionGesture.Replace);
+        Assert.False(bar.IsVisible);
+        Assert.Null(bed.Video.MatchMoment);
+    });
+
+    [Fact]
+    public Task SearchResult_WithoutInAppPlayback_PreselectsTheMoment_AndOffersOpenInPlayer_WithoutCopying() => TestApp.RunAsync(() =>
+    {
+        // D887: the time shows, and is copied only when the user opens the player.
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+
+        var strip = bed.Strip!;
+        Assert.Equal(MatchBarAction.OpenInPlayer, bed.Panel.MatchBar.Action);
+        Assert.True(bed.Panel.MatchBar.ShowsOpenInPlayer);
+        Assert.True(strip.HasMatchBar);
+        Assert.False(strip.ShowsOpenInPlayer);
+        Assert.True(strip.CanOpenPlayer);
+        Assert.Equal("Selected moment: 02:37", strip.MomentText);
+        Assert.False(strip.IsMomentCopied);
+    });
+
+    [Fact]
+    public Task SearchResult_AnimatedImage_TagsTheBestFrame_WithoutAButton() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.AnimatedImage };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+
+        Assert.Equal("Best frame at 02:37", bed.Panel.MatchBar.Text);
+        Assert.Equal(MatchBarAction.None, bed.Panel.MatchBar.Action);
+        Assert.False(bed.Strip!.HasMatchBar);
+        Assert.True(bed.Strip.Keyframes[0].IsBestMatch);
+        Assert.False(bed.Strip.Keyframes[0].IsSelected);
+    });
+
+    [Fact]
+    public Task SearchResult_WhenTheResultsChangeUnderTheSelection_TheBarAndMarksFollow_WithoutSeeking() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true, withVideo: true) { Type = MediaType.Video };
+        var id = bed.Source.Ids[0];
+        bed.Source.Matches[id] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Strip!.HasKeyframes);
+        var requests = bed.Players.Player.Requests.Count;
+        Assert.True(bed.Panel.MatchBar.IsVisible);
+
+        // The search was cleared: the same video stays selected, but nothing matched it any more.
+        bed.Source.Matches.Clear();
+        bed.Source.RaiseChanged();
+        Pump.Until(() => !bed.Panel.MatchBar.IsVisible);
+
+        Assert.Null(bed.Video!.MatchMoment);
+        Assert.False(bed.Strip!.Keyframes[0].IsBestMatch);
+        Assert.Equal(requests, bed.Players.Player.Requests.Count);
+    });
+
+    [Fact]
+    public Task SearchResult_TranscriptMatch_OpensAtTheSpokenWords_SelectsTheLine_AndTheLinesSeek() => TestApp.RunAsync(() =>
+    {
+        // E09-S06-T04: a transcript match opens the video at the words.
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Transcript, IsSemantic: false, IsLessRelevant: false)
+        {
+            TranscriptMoment = new MatchMoment(TimeSpan.FromSeconds(30), MomentKind.Transcript, 2),
+            MatchedTerms = ["sunset"],
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Panel.Transcript!.Rows.Count == 3);
+
+        var player = bed.Players.Player;
+        Assert.EndsWith(" 00:00:29 paused", player.Requests[0], StringComparison.Ordinal);
+        Assert.Equal("Matched at 00:30 · Transcript", bed.Panel.MatchBar.Text);
+        Assert.True(bed.Panel.MatchBar.IsTranscript);
+        Assert.Same(bed.Panel.Transcript!.Rows[2], bed.Panel.Transcript.SelectedRow);
+
+        // Selecting the line on opening did not seek again; choosing another line seeks there, paused.
+        var requests = player.Requests.Count;
+        player.SetState(PlaybackState.Paused, TimeSpan.FromMinutes(1));
+        Pump.Until(() => bed.Panel.MatchBar.CanSeek);
+        requests = player.Requests.Count;
+        bed.Panel.Transcript.SelectedRow = bed.Panel.Transcript.Rows[1];
+        Assert.Equal(["Pause", "Seek 00:00:14"], player.Requests[^2..]);
+        Assert.True(player.Requests.Count > requests);
+    });
+
+    [Fact]
+    public Task WhyCard_TranscriptRow_JumpsToTheWords_AndOpenInTranscriptShowsTheTabAtTheSegment() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Transcript, IsSemantic: false, IsLessRelevant: false)
+        {
+            TranscriptMoment = new MatchMoment(TimeSpan.FromSeconds(30), MomentKind.Transcript, 2),
+            MatchedTerms = ["sunset"],
+        };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Panel.Transcript!.Rows.Count == 3);
+        bed.Panel.Transcript!.ShowSegment(null);
+        bed.Players.Player.SetState(PlaybackState.Paused, TimeSpan.FromMinutes(1));
+        Pump.Until(() => bed.Panel.MatchBar.CanSeek);
+
+        // The card's row is filled from the editor's transcript text; set it as a load would.
+        bed.Panel.Editor.Transcript.Text = "We watched the sunset over the beach.";
+        Pump.Until(() => bed.Panel.WhyCard.Rows.Any(row => row.OpenInTranscriptCommand is not null));
+        var row = bed.Panel.WhyCard.Rows.Single(row => row.OpenInTranscriptCommand is not null);
+        Assert.Equal("Open in transcript", row.OpenInTranscriptText);
+        Assert.Equal("00:30", row.MomentText);
+
+        row.JumpCommand!.Execute(null);
+        Assert.Equal(["Pause", "Seek 00:00:30"], bed.Players.Player.Requests[^2..]);
+        Assert.Equal(0, bed.Panel.SelectedTab);
+
+        row.OpenInTranscriptCommand!.Execute(null);
+        Assert.Equal((int)DetailsTab.Transcript, bed.Panel.SelectedTab);
+        Assert.Same(bed.Panel.Transcript!.Rows[2], bed.Panel.Transcript.SelectedRow);
+    });
+
+    [Fact]
+    public Task WhyCard_ClickingARow_FocusesItsEditorField_AndAFieldRowScrollsToIt() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1);
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Description | SearchFields.OcrText, IsSemantic: false, IsLessRelevant: false) { MatchedTerms = ["sunset"] };
+        bed.Select(0, SelectionGesture.Replace);
+        bed.Wait(bed.Panel.OpenAsync(bed.Source.Ids[0]));
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        bed.Panel.Editor.Descriptive.Single(field => field.Field == DescriptiveField.Description).Text = "A sunset over the beach.";
+        bed.Panel.Editor.Descriptive.Concat(bed.Panel.Editor.Analysis).Single(field => field.Field == DescriptiveField.OcrText).Text = "SUNSET BAR";
+        Pump.Until(() => bed.Panel.WhyCard.Rows.Count == 2);
+        Dispatcher.UIThread.RunJobs();
+
+        // A click on the description row (its excerpt) lands in the description box.
+        var rowText = view.GetVisualDescendants().OfType<MediaFileClassifier.Ui.Controls.HighlightedText>().Single(text => text.IsEffectivelyVisible && text.DataContext is MatchRowViewModel { FocusFieldCommand: not null } row && row.Label == "Description");
+        var point = rowText.TranslatePoint(new Point(4, 4), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        AssertFocused(DescriptiveField.Description);
+
+        // The OCR row's command lands in the OCR box, further down.
+        bed.Panel.WhyCard.Rows.Single(row => row.Label == "Text in the image").FocusFieldCommand!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        AssertFocused(DescriptiveField.OcrText);
+
+        void AssertFocused(DescriptiveField field)
+        {
+            var focused = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+            Assert.Equal(field, Assert.IsType<EditableFieldViewModel>(focused.DataContext).Field);
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TranscriptTab_HighlightsTheMatchedTerms_OnlyWhileASearchIsActive(bool searching) => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        if (searching)
+        {
+            bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Transcript, IsSemantic: false, IsLessRelevant: false)
+            {
+                TranscriptMoment = new MatchMoment(TimeSpan.FromSeconds(14), MomentKind.Transcript, 1),
+                MatchedTerms = ["14"],
+            };
+        }
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Panel.Transcript!.Rows.Count == 3);
+        bed.Panel.SelectedTab = (int)DetailsTab.Transcript;
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        Dispatcher.UIThread.RunJobs();
+
+        var lines = view.GetVisualDescendants().OfType<MediaFileClassifier.Ui.Controls.SelectableHighlightedText>().ToList();
+        Assert.Equal(3, lines.Count);
+        var marked = lines.Select(line => string.Concat(line.Inlines!.OfType<Run>().Where(run => run.FontWeight == FontWeight.SemiBold).Select(run => run.Text))).ToList();
+        Assert.Equal(searching ? ["", "14", ""] : ["", "", ""], marked);
+        Assert.Equal(searching ? ["14"] : [], bed.Panel.Transcript!.Terms);
+
+        // The lines are selectable text, but a click on one still chooses it.
+        var point = lines[2].TranslatePoint(new Point(4, 4), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Assert.Same(bed.Panel.Transcript.Rows[2], bed.Panel.Transcript.SelectedRow);
+        window.Close();
+    });
+
+    [Fact]
     public Task FolderBackOnline_ReloadsTheShownItem_WithoutASelectionChange() => TestApp.RunAsync(() =>
     {
         var bed = new Bed(this, 3, withStrip: true) { Availability = ItemAvailability.Offline, Type = MediaType.Video };
@@ -672,7 +934,8 @@ public sealed class DetailsPanelTests : IDisposable
         Assert.True(preview.Zoom < 1);
 
         var tabs = view.GetVisualDescendants().OfType<TabControl>().Single();
-        Assert.Equal(2, tabs.ItemCount);
+        Assert.Equal(3, tabs.ItemCount);
+        Assert.False(((TabItem)tabs.Items[2]!).IsVisible);
         tabs.SelectedIndex = 1;
         Assert.Equal(DetailsTab.Technical, bed.Layout.DetailsTab);
         window.Close();
@@ -890,7 +1153,7 @@ public sealed class DetailsPanelTests : IDisposable
         private readonly string original;
         private readonly string corrupt;
 
-        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null)
+        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null, bool withTranscript = false)
         {
             this.test = test;
             original = test.WriteImage("original.png", 400, 300);
@@ -911,7 +1174,7 @@ public sealed class DetailsPanelTests : IDisposable
             Strip = withStrip ? new KeyframeStripViewModel(this, null, null, Localizer.Current) : null;
             Video = withVideo ? new VideoPlayerViewModel(Players, null, null, Layout, Localizer.Current) : null;
             Panel = new DetailsPanelViewModel(
-                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison);
+                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source, transcript: withTranscript ? new TranscriptTabViewModel(this, Localizer.Current) : null);
             Selection.ConfirmChange = Guard.ConfirmLeaveAsync;
         }
 
@@ -975,6 +1238,14 @@ public sealed class DetailsPanelTests : IDisposable
 
         public void Wait(Task task) => Pump.Until(() => task.IsCompleted);
 
+        private static ItemTranscriptView SpeechTranscript()
+        {
+            var id = Id<MediaItem>.New();
+            var run = AnalysisRun.Start(id, AnalyzerKeys.Transcript, ModelRegistration.Create("local", "whisper", "1", null, null, DateTimeOffset.UnixEpoch), null, DateTimeOffset.UnixEpoch);
+            var transcript = ItemTranscript.For(run, TranscriptKind.Speech, "en", [.. new[] { 0, 14, 30 }.Select(seconds => (TimeSpan.FromSeconds(seconds), TimeSpan.FromSeconds(seconds + 4), $"Line at {seconds}"))], DateTimeOffset.UnixEpoch);
+            return new ItemTranscriptView(TranscriptTabState.Transcript, transcript);
+        }
+
         public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
             if (request is GetItemMetadataQuery metadata)
@@ -991,6 +1262,11 @@ public sealed class DetailsPanelTests : IDisposable
             {
                 BulkQueries.Add(bulk);
                 return Task.FromResult((TResponse)(object)BulkView);
+            }
+
+            if (request is GetItemTranscriptQuery)
+            {
+                return Task.FromResult((TResponse)(object)SpeechTranscript());
             }
 
             if (request is GetItemKeyframesQuery)

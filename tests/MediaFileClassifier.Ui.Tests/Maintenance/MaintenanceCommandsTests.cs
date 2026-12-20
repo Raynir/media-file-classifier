@@ -14,6 +14,7 @@ using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
 using MediaFileClassifier.UseCases.Maintenance.CompactDatabase;
+using MediaFileClassifier.UseCases.Maintenance.RedoVideos;
 using MediaFileClassifier.UseCases.Maintenance.RegenerateThumbnails;
 using MediaFileClassifier.UseCases.Maintenance.RestoreBackup;
 using MediaFileClassifier.UseCases.Search.RebuildSearchIndex;
@@ -254,6 +255,30 @@ public sealed class MaintenanceCommandsTests
     }
 
     [Theory]
+    [InlineData(RedoVideosOutcome.Started, "Videos imported without FFmpeg are being redone. You can follow them in the processing queue.")]
+    [InlineData(RedoVideosOutcome.NothingToDo, "No video needs redoing.")]
+    public async Task RedoVideos_SaysWhatHappened_WithoutTheFfmpegLink(RedoVideosOutcome outcome, string expected)
+    {
+        sender.OnRedo = _ => new RedoVideosResult(outcome);
+
+        Assert.Equal(outcome, await Commands().RedoVideosAsync());
+        Assert.Empty(dialogs.ShownWithFfmpegLink);
+        Assert.Equal([expected], dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task RedoVideos_FfmpegMissing_SaysSoWithTheDownloadLink()
+    {
+        sender.OnRedo = _ => new RedoVideosResult(RedoVideosOutcome.FfmpegUnavailable);
+
+        Assert.Equal(RedoVideosOutcome.FfmpegUnavailable, await Commands().RedoVideosAsync());
+
+        var message = Assert.Single(dialogs.ShownWithFfmpegLink);
+        Assert.StartsWith("FFmpeg wasn't found.", message, StringComparison.Ordinal);
+        Assert.Empty(dialogs.Shown);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task RegenerateThumbnails_PassesTheChosenScope(bool all)
@@ -335,6 +360,8 @@ public sealed class MaintenanceCommandsTests
     {
         public List<string> Shown { get; } = [];
 
+        public List<string> ShownWithFfmpegLink { get; } = [];
+
         public List<string> Asked { get; } = [];
 
         public bool Answer { get; set; }
@@ -354,6 +381,12 @@ public sealed class MaintenanceCommandsTests
             Shown.Add(message);
             return Task.CompletedTask;
         }
+
+        public override Task ShowFfmpegMissingAsync(string message, string close)
+        {
+            ShownWithFfmpegLink.Add(message);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class ScriptedSender : ISender
@@ -364,6 +397,9 @@ public sealed class MaintenanceCommandsTests
 
         public Func<RegenerateThumbnailsCommand, RegenerateThumbnailsResult> OnRegenerate { get; set; } =
             _ => new RegenerateThumbnailsResult(RegenerateThumbnailsOutcome.Started);
+
+        public Func<RedoVideosCommand, RedoVideosResult> OnRedo { get; set; } =
+            _ => new RedoVideosResult(RedoVideosOutcome.Started);
 
         public Func<RestoreIntegrityBackupCommand, RestoreIntegrityBackupResult> OnRestore { get; set; } =
             _ => new RestoreIntegrityBackupResult(Failure: null, new IntegrityReport([]));
@@ -383,6 +419,7 @@ public sealed class MaintenanceCommandsTests
                 CheckLibraryIntegrityQuery => (TResponse)(object)await OnCheck(cancellationToken),
                 GetDatabaseSpaceQuery => (TResponse)(object)Space!,
                 CompactDatabaseCommand => (TResponse)(object)Compact(),
+                RedoVideosCommand redo => (TResponse)(object)OnRedo(redo),
                 RegenerateThumbnailsCommand regenerate => (TResponse)(object)OnRegenerate(regenerate),
                 RestoreIntegrityBackupCommand restore => (TResponse)(object)Restore(restore),
                 _ => throw new NotSupportedException(request.GetType().Name),

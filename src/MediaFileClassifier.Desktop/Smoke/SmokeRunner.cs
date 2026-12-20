@@ -14,9 +14,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
@@ -151,6 +153,12 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
                 return await SeedKeyframesAsync(step.Argument);
+            case "seed-match":
+                return await SeedMatchAsync(step.Argument);
+            case "details-tab":
+                return await Dispatcher.UIThread.InvokeAsync(() => ShowDetailsTab(step.Argument));
+            case "seed-transcript":
+                return await SeedTranscriptAsync(step.Argument);
             case "seed-runs":
                 return await SeedRunsAsync(step.Argument);
             case "seed-confidence":
@@ -165,6 +173,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
                 strip.ChooseCommand.Execute(strip.Keyframes[number - 1]);
                 return $"{strip.Keyframes[number - 1].TimeText}";
+            case "click-match-row":
+                // A click on a row of the "Why it matched" card: focuses its editor field (MFC-1181).
+                var card = services.GetRequiredService<DetailsPanelViewModel>().WhyCard;
+                var matchRow = card.Rows.FirstOrDefault(row => string.Equals(row.Label, step.Argument, StringComparison.OrdinalIgnoreCase)) ?? throw new SmokeStepException($"the card has no row '{step.Argument}'");
+                if (matchRow.FocusFieldCommand is not { } focusField)
+                {
+                    throw new SmokeStepException($"the row '{step.Argument}' has no field to focus");
+                }
+
+                focusField.Execute(null);
+                return null;
             case "capability":
                 // The LibVLC probe runs in the background (MFC-1163); it must not overwrite the flag set here.
                 foreach (var contributor in services.GetServices<ICapabilityContributor>().OfType<NativeDependencyCapabilityContributor>())
@@ -374,6 +393,16 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             case "allow-error":
                 log.AllowErrors(step.Argument);
                 return null;
+            case "gallery":
+                // The shared 1.7.0 UI pieces in a window of their own (MFC-1171): no screen uses them yet.
+                var gallery = UiGallery.Create(step.Argument == "dark" ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light);
+                gallery.Show();
+                await Task.Delay(400);
+                Directory.CreateDirectory(options.OutputDirectory);
+                var galleryPath = Path.Combine(options.OutputDirectory, "gallery-" + step.Argument + ".png");
+                var galleryMethod = WindowCapture.Save(gallery, galleryPath);
+                gallery.Close();
+                return $"{galleryPath} ({galleryMethod})";
             case "shot":
                 Directory.CreateDirectory(options.OutputDirectory);
                 var path = Path.Combine(options.OutputDirectory, step.Argument + ".png");
@@ -816,6 +845,58 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{sample.Frames.Count} keyframes";
     }
 
+    // Embeddings need the AI model. This stores vectors of a small smoke model, as the analysis does, so that "find
+    // similar" from the image finds the video at its last keyframe (E09-S06-T03): the image's vector is the last
+    // keyframe's, the other keyframes point elsewhere, and the whole-video vector is their mean.
+    private async Task<string> SeedMatchAsync(string argument)
+    {
+        var names = argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (names.Length != 2)
+        {
+            throw new SmokeStepException("expected a video and an image file name");
+        }
+
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        Infrastructure.Abstractions.Repositories.MediaItemSummary Find(string name) => page.FirstOrDefault(item => string.Equals(item.FileName, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{name}'");
+        var video = Find(names[0]);
+        var image = Find(names[1]);
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var keyframes = await library.Keyframes.GetForItemAsync(video.Id, CancellationToken.None);
+        if (keyframes.Count < 2)
+        {
+            throw new SmokeStepException("the video needs two or more keyframes: run seed-keyframes first");
+        }
+
+        const int Dimension = 8;
+        var now = DateTimeOffset.Now;
+        var model = ModelRegistration.Create("smoke", "match-vectors", "1", null, Dimension, now);
+        await library.Models.AddAsync(model, CancellationToken.None);
+        static float[] Axis(int axis)
+        {
+            var vector = new float[Dimension];
+            vector[axis] = 1;
+            return vector;
+        }
+
+        var frameVectors = keyframes.Select((_, i) => i == keyframes.Count - 1 ? Axis(0) : Axis(1 + (i % (Dimension - 1)))).ToList();
+        var mean = new float[Dimension];
+        foreach (var vector in frameVectors)
+        {
+            for (var i = 0; i < Dimension; i++)
+            {
+                mean[i] += vector[i] / frameVectors.Count;
+            }
+        }
+
+        List<Embedding> embeddings = [Embedding.Create(video.Id, model, EmbeddingKind.Image, mean, now)];
+        embeddings.AddRange(keyframes.Select((keyframe, i) => Embedding.Create(video.Id, model, EmbeddingKind.Image, frameVectors[i], now, keyframe.Id)));
+        await library.Embeddings.ReplaceAsync(video.Id, model.Id, embeddings, CancellationToken.None);
+        await library.Embeddings.ReplaceAsync(image.Id, model.Id, [Embedding.Create(image.Id, model, EmbeddingKind.Image, Axis(0), now)], CancellationToken.None);
+        return $"best keyframe at {keyframes[^1].Timestamp}";
+    }
+
     // Two describer runs need the AI model. This applies two completed runs as the analysis does, keeping the first as
     // the previous run, so the item has runs to compare (E08-S06): "differ" changes the title, the description, the
     // objects and the tags, and gives the title a user edit before the second run; "agree" gives both runs the same results.
@@ -907,6 +988,59 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.9, at)),
                 retainedPreviousRuns: 1);
         }
+    }
+
+    // The tab strip can't take the focus, so a script picks the details panel's tab here (E06-S09-T06).
+    private string ShowDetailsTab(string name)
+    {
+        if (!Enum.TryParse<MediaFileClassifier.Ui.Shell.DetailsTab>(name, ignoreCase: true, out var tab))
+        {
+            throw new SmokeStepException("expected overview, technical or transcript");
+        }
+
+        var panel = services.GetRequiredService<DetailsPanelViewModel>();
+        panel.SelectedTab = (int)tab;
+        return panel.SelectedTab == (int)tab ? tab.ToString() : throw new SmokeStepException($"the {tab} tab isn't available for the shown item");
+    }
+
+    // Transcripts need FFmpeg and a Whisper model. This stores what the analysis stores for a video: a transcript of
+    // speech (six English lines), or the "no speech" or "no audio" result (E06-S09-T06).
+    private async Task<string> SeedTranscriptAsync(string argument)
+    {
+        var parts = argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2 || parts[0] is not ("speech" or "nospeech" or "noaudio"))
+        {
+            throw new SmokeStepException("expected speech|nospeech|noaudio and a file name");
+        }
+
+        var fileName = parts[1];
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{fileName}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var now = DateTimeOffset.UtcNow;
+        var model = await library.Models.GetOrAddAsync(new ModelIdentity(ProviderIds.Fake, "smoke-whisper", "1", null), now, CancellationToken.None);
+        var run = AnalysisRun.Start(summary.Id, AnalyzerKeys.Transcript, model, null, now);
+        run.Complete(now);
+        string[] lines =
+        [
+            "Hi everyone, welcome back to the channel.",
+            "Today we're at the beach for the sunset.",
+            "We watched the sunset over the water while the dog ran along the shore.",
+            "It was windy, so we put on our jackets.",
+            "Later we walked back to the car and drove home.",
+            "Thanks for watching, see you in the next one.",
+        ];
+        var kind = parts[0] switch { "speech" => TranscriptKind.Speech, "nospeech" => TranscriptKind.NoSpeech, _ => TranscriptKind.NoAudio };
+        var segments = kind == TranscriptKind.Speech
+            ? lines.Select((text, index) => (TimeSpan.FromSeconds(index * 6.5), TimeSpan.FromSeconds((index * 6.5) + 6), text)).ToList()
+            : [];
+        var transcript = ItemTranscript.For(run, kind, "en", segments, now);
+        List<AiFieldValue> values = kind == TranscriptKind.Speech ? [AiFieldValue.For(run, DescriptiveField.Transcript, FieldValue.FromText(transcript.Text), null, now)] : [];
+        var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Transcript, run.Id, now);
+        await library.AnalyzerStates.StoreTranscriptRunAsync(run, values, library.Library.Settings.RetainedPreviousRuns, state, transcript, false, CancellationToken.None);
+        return $"{kind}, {segments.Count} segments";
     }
 
     // No describer reports confidence yet, so a smoke run can't get scored AI values by analysing. This stores one AI run

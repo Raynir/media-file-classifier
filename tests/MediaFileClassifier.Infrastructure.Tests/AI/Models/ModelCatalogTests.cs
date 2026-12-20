@@ -105,6 +105,29 @@ public sealed class ModelCatalogTests
     }
 
     [Fact]
+    public void Embedded_Loads_WithTheSixWhisperSizes_SmallestFirst_ForTheWhisperProvider()
+    {
+        var catalog = new ModelCatalog();
+        var sizes = catalog.Entries.Where(entry => entry.Purpose == ModelPurpose.Transcription).ToList();
+
+        Assert.Equal(
+            ["whisper-tiny", "whisper-base", "whisper-small", "whisper-medium", "whisper-large-v3-turbo", "whisper-large-v3"],
+            sizes.Select(entry => entry.ModelId));
+        Assert.All(sizes, entry =>
+        {
+            Assert.Equal("MIT", entry.License);
+            var tier = Assert.Single(entry.Tiers);
+            Assert.Equal(entry.DefaultTier, tier.TierId);
+            var file = Assert.Single(tier.Files);
+            Assert.Equal("model", file.Role);
+            Assert.Equal($"ggml-{entry.ModelId["whisper-".Length..]}.bin", file.FileName);
+            Assert.True(tier.Suits(Abstractions.Hardware.ExecutionProvider.Cpu));
+        });
+        Assert.Equal(487_601_967L, catalog.Find("whisper-small")!.Default.Size);
+        Assert.True(sizes.Zip(sizes.Skip(1)).Count(pair => pair.First.Default.Size < pair.Second.Default.Size) >= 4);
+    }
+
+    [Fact]
     public void Embedded_EveryUrlIsPinnedToARevision()
     {
         var urls = new ModelCatalog().Entries.SelectMany(entry => entry.Tiers.SelectMany(tier => tier.Files)).Select(file => file.Url);

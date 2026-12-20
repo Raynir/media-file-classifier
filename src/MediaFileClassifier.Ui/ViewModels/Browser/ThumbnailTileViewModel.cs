@@ -18,6 +18,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Browser;
 /// </summary>
 public sealed partial class ThumbnailTileViewModel : ObservableObject
 {
+    private const double SmallTileWidth = 128;
     private readonly ThumbnailLoader loader;
     private CancellationTokenSource? loading;
     private ThumbnailLease? lease;
@@ -59,6 +60,7 @@ public sealed partial class ThumbnailTileViewModel : ObservableObject
     [NotifyPropertyChangedFor(
         nameof(IsLoading),
         nameof(FileName),
+        nameof(AccessibleName),
         nameof(Details),
         nameof(MediaType),
         nameof(IsThumbnailFailed),
@@ -80,13 +82,31 @@ public sealed partial class ThumbnailTileViewModel : ObservableObject
     /// Gets why the item is in the search results, or <see langword="null"/> while browsing.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MatchReason), nameof(IsLessRelevant), nameof(IsSource))]
+    [NotifyPropertyChangedFor(nameof(MatchReason), nameof(MatchBadges), nameof(ListMatchBadges), nameof(AccessibleName), nameof(IsLessRelevant), nameof(IsSource))]
     public partial ResultMatch? Match { get; private set; }
 
     /// <summary>
     /// Gets the tooltip that says why the item matched, e.g. <c>Matched in: Tags</c>, or <see langword="null"/>.
     /// </summary>
     public string? MatchReason => MatchReasonText.For(Match, Localizer.Current);
+
+    /// <summary>
+    /// Gets the icon badges that show where the search matched (D884): at most three, two on the smallest tiles, then
+    /// "+N". Empty while browsing.
+    /// </summary>
+    public IReadOnlyList<MatchBadge> MatchBadges =>
+        MatchBadge.For(Match, Localizer.Current, Width < SmallTileWidth ? MatchBadge.MaxOnSmallTile : MatchBadge.MaxOnTile);
+
+    /// <summary>
+    /// Gets the badges for a list row: the same icons, up to four (D884).
+    /// </summary>
+    public IReadOnlyList<MatchBadge> ListMatchBadges => MatchBadge.For(Match, Localizer.Current, MatchBadge.MaxInRow);
+
+    /// <summary>
+    /// Gets the tile's accessible name: the file name, then why it matched, so screen readers hear the reasons the
+    /// decorative badges draw.
+    /// </summary>
+    public string AccessibleName => MatchReason is { } reason ? $"{FileName}. {reason}" : FileName;
 
     /// <summary>
     /// Gets a value indicating whether the item is a less relevant search result, which shows dimmed.

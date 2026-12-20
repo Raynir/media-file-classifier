@@ -380,6 +380,16 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
             AnalyzerState state,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<RunApplication> StoreTranscriptRunAsync(
+            AnalysisRun run,
+            IReadOnlyCollection<AiFieldValue> values,
+            int retainedPreviousRuns,
+            AnalyzerState state,
+            Domain.Transcripts.ItemTranscript transcript,
+            bool staged,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     /// <summary>

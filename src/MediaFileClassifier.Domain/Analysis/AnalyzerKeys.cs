@@ -20,4 +20,9 @@ public static class AnalyzerKeys
     /// Text visible in the image or its keyframes (E06-S05).
     /// </summary>
     public const string Ocr = "ocr";
+
+    /// <summary>
+    /// The transcript of a video's speech (E06-S09).
+    /// </summary>
+    public const string Transcript = "transcript";
 }

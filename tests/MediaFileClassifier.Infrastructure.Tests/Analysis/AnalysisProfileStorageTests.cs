@@ -48,4 +48,23 @@ public sealed class AnalysisProfileStorageTests : IAsyncLifetime
 
         Assert.Equal(profile, bed.Library.Library.Settings.AnalysisProfile);
     }
+
+    [Fact]
+    public async Task ProfileStoredBeforeTheTranscript_GetsItTurnedOn()
+    {
+        var session = new LibrarySession();
+        await session.SetCurrentAsync(bed.Library);
+        var older = new AnalysisProfile(
+        [
+            new AnalyzerSettings(AnalyzerKeys.Embedding),
+            new AnalyzerSettings(AnalyzerKeys.Describer) { MaxTags = 8 },
+            new AnalyzerSettings(AnalyzerKeys.Ocr) { Enabled = false },
+        ]);
+
+        await new UpdateAnalysisProfileCommandHandler(session).Handle(new UpdateAnalysisProfileCommand(older), Token);
+        await session.SetCurrentAsync(null);
+        await bed.OpenAgainAsync();
+
+        Assert.Equal(older.With(new AnalyzerSettings(AnalyzerKeys.Transcript)), bed.Library.Library.Settings.AnalysisProfile);
+    }
 }

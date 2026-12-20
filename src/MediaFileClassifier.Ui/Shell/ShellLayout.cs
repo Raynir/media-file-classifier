@@ -234,4 +234,7 @@ public enum DetailsTab
 
     /// <summary>The file and its technical metadata.</summary>
     Technical,
+
+    /// <summary>A video's transcript (E06-S09-T06).</summary>
+    Transcript,
 }

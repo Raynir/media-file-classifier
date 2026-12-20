@@ -30,7 +30,15 @@ public sealed record ResolveAnalysisScopeQuery(AnalysisScope Scope, IReadOnlyCol
 public sealed class ResolveAnalysisScopeQueryHandler(ILibrarySession session, IMediaResultSource view, IAiProviderRegistry? registry = null)
     : IRequestHandler<ResolveAnalysisScopeQuery, AnalysisScopeItems>
 {
-    private const int PageSize = 1000;
+    /// <summary>
+    /// The number of items read in one query, unless <see cref="PageSize"/> says otherwise.
+    /// </summary>
+    internal const int DefaultPageSize = 1000;
+
+    /// <summary>
+    /// Gets the number of items read in one query. Tests make it small, so a few items span several pages (MFC-1177).
+    /// </summary>
+    internal int PageSize { get; init; } = DefaultPageSize;
 
     /// <inheritdoc />
     public async Task<AnalysisScopeItems> Handle(ResolveAnalysisScopeQuery request, CancellationToken cancellationToken)
@@ -107,7 +115,7 @@ public sealed class ResolveAnalysisScopeQueryHandler(ILibrarySession session, IM
 
     // The summaries of the given items, in the order of the ids (the repository answers in no particular order).
     // Items that were deleted since the ids were read are left out.
-    private static async Task<List<MediaItemSummary>> ByIdsAsync(IOpenLibrary library, IReadOnlyList<Id<MediaItem>> ids, CancellationToken cancellationToken)
+    private async Task<List<MediaItemSummary>> ByIdsAsync(IOpenLibrary library, IReadOnlyList<Id<MediaItem>> ids, CancellationToken cancellationToken)
     {
         var distinct = ids.Distinct().ToList();
         var found = new Dictionary<Id<MediaItem>, MediaItemSummary>(distinct.Count);

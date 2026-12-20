@@ -6,7 +6,6 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Search;
-using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Browsing;
@@ -20,6 +19,11 @@ namespace MediaFileClassifier.Infrastructure.Tests.Analysis;
 /// </summary>
 public sealed class AnalyzeScopeTests : IAsyncLifetime
 {
+    // Pages of 10 instead of 1000, so a few items span several pages: writing thousands of items made these tests take
+    // 37 s on a slow CI runner (MFC-1177).
+    private const int PageSize = 10;
+    private const int ManyItems = (PageSize * 5) / 2; // two and a half pages
+
     private SearchTestBed bed = null!;
     private ViewSource view = null!;
 
@@ -52,11 +56,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
     [Fact]
     public async Task Pending_PagesThroughMoreItemsThanOnePage()
     {
-        var ids = new List<Id<MediaItem>>();
-        for (var number = 1; number <= 1005; number++)
-        {
-            ids.Add((await AddAsync(number, MediaItemStatus.Pending)).Id);
-        }
+        var ids = (await AddManyAsync(PageSize + 5, MediaItemStatus.Pending)).Select(item => item.Id).ToList();
 
         var items = await ResolveAsync(AnalysisScope.Pending);
 
@@ -67,19 +67,18 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
     [Fact]
     public async Task Pending_LeavesOutItemsThatLeftPendingDuringTheRead()
     {
-        var items = await AddManyAsync(2500, MediaItemStatus.Pending);
+        var items = await AddManyAsync(ManyItems, MediaItemStatus.Pending);
 
-        var resolved = await ResolveWhileAsync(AnalysisScope.Pending, async () => await ChangeStatusAsync(items.Take(100).ToList(), MediaItemStatus.Indexed));
+        var resolved = await ResolveWhileAsync(AnalysisScope.Pending, async () => await ChangeStatusAsync(items.Take(PageSize).ToList(), MediaItemStatus.Indexed));
 
-        Assert.Equal(items.Skip(100).Select(item => item.Id).ToHashSet(), resolved.ItemIds.ToHashSet());
-        Assert.Equal(2400, resolved.Count);
+        Assert.Equal(items.Skip(PageSize).Select(item => item.Id).ToHashSet(), resolved.ItemIds.ToHashSet());
+        Assert.Equal(ManyItems - PageSize, resolved.Count);
     }
 
-    [Large]
     [Fact]
     public async Task Folder_StillFindsEveryItemOfTheStart_WhenTheyLeavePendingDuringTheRead()
     {
-        var items = await AddManyAsync(2500, MediaItemStatus.Pending);
+        var items = await AddManyAsync(ManyItems, MediaItemStatus.Pending);
 
         var resolved = await ResolveWhileAsync(AnalysisScope.Folder(bed.Library.Folder.Id), async () => await ChangeStatusAsync(items, MediaItemStatus.Indexed));
 
@@ -89,7 +88,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
     [Fact]
     public async Task SearchResults_StillFindEveryItemOfTheView_WhenTheirStatusChangesBetweenPages()
     {
-        var items = await AddManyAsync(2500, MediaItemStatus.Pending);
+        var items = await AddManyAsync(ManyItems, MediaItemStatus.Pending);
         view.Show([.. items.Select(item => item.Id)]);
         view.AfterIdPage = async () => await ChangeStatusAsync(items, MediaItemStatus.Indexed);
 
@@ -99,12 +98,11 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         Assert.Equal(items.Count, resolved.ItemIds.Distinct().Count());
     }
 
-    [Large]
     [Fact]
     public async Task SearchResults_WithoutASearch_StillFindEveryRemainingItem_WhenItemsAreDeletedDuringTheRead()
     {
-        var items = await AddManyAsync(2500, MediaItemStatus.Pending);
-        var deleted = items.OrderByDescending(item => item.Id.Value).Take(100).Select(item => item.Id).ToList();
+        var items = await AddManyAsync(ManyItems, MediaItemStatus.Pending);
+        var deleted = items.OrderByDescending(item => item.Id.Value).Take(PageSize / 2).Select(item => item.Id).ToList();
         view.AfterIdPage = async () =>
         {
             view.AfterIdPage = null;
@@ -223,6 +221,13 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
 
     private async Task<MediaItem> AddAsync(int number, MediaItemStatus status, MediaType type = MediaType.Image, string? subfolder = null)
     {
+        var item = Make(number, status, type, subfolder);
+        await bed.Library.Library.Items.AddAsync(item, Token);
+        return item;
+    }
+
+    private MediaItem Make(int number, MediaItemStatus status, MediaType type = MediaType.Image, string? subfolder = null)
+    {
         var item = MediaItem.Discover(
             bed.Library.Folder.Id,
             RelativePath.From($"{subfolder ?? "album"}/file_{number:D5}.{(type == MediaType.Video ? "mp4" : "jpg")}"),
@@ -238,21 +243,16 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
             item.ChangeStatus(status, LibraryTestBed.Start);
         }
 
-        await bed.Library.Library.Items.AddAsync(item, Token);
         return item;
     }
 
     private async Task<AnalysisScopeItems> ResolveAsync(AnalysisScope scope) =>
-        await new ResolveAnalysisScopeQueryHandler(bed.Session, view).Handle(new ResolveAnalysisScopeQuery(scope), Token);
+        await new ResolveAnalysisScopeQueryHandler(bed.Session, view) { PageSize = PageSize }.Handle(new ResolveAnalysisScopeQuery(scope), Token);
 
     private async Task<List<MediaItem>> AddManyAsync(int count, MediaItemStatus status)
     {
-        var items = new List<MediaItem>(count);
-        for (var number = 1; number <= count; number++)
-        {
-            items.Add(await AddAsync(number, status));
-        }
-
+        var items = Enumerable.Range(1, count).Select(number => Make(number, status)).ToList();
+        await bed.Library.Library.Items.AddRangeAsync(items, Token);
         return items;
     }
 
@@ -271,7 +271,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
     private async Task<AnalysisScopeItems> ResolveWhileAsync(AnalysisScope scope, Func<Task> change)
     {
         var session = new HookedSession(bed.Library.Library, change);
-        return await new ResolveAnalysisScopeQueryHandler(session, view).Handle(new ResolveAnalysisScopeQuery(scope), Token);
+        return await new ResolveAnalysisScopeQueryHandler(session, view) { PageSize = PageSize }.Handle(new ResolveAnalysisScopeQuery(scope), Token);
     }
 
     private sealed class HookedSession(IOpenLibrary inner, Func<Task> afterScopeRead) : ILibrarySession
@@ -384,7 +384,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         {
             object? response = request switch
             {
-                ResolveAnalysisScopeQuery query => await new ResolveAnalysisScopeQueryHandler(bed.Session, view).Handle(query, cancellationToken),
+                ResolveAnalysisScopeQuery query => await new ResolveAnalysisScopeQueryHandler(bed.Session, view) { PageSize = PageSize }.Handle(query, cancellationToken),
                 AnalyzeScopeCommand command => await new AnalyzeScopeCommandHandler(this).Handle(command, cancellationToken),
                 AnalyzeItemsCommand command => Record(command),
                 _ => throw new NotSupportedException(request.GetType().Name),

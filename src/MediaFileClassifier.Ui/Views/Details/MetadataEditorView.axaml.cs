@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.ViewModels.Details;
 
@@ -60,6 +61,23 @@ public sealed partial class MetadataEditorView : UserControl
     {
         var box = this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(candidate => !candidate.IsReadOnly);
         box?.Focus();
+    }
+
+    /// <summary>
+    /// Scrolls a field's text box into view and focuses it, for a click on a row of the "Why it matched" card.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    public void FocusField(DescriptiveField field)
+    {
+        var box = this.GetVisualDescendants().OfType<TextBox>()
+            .FirstOrDefault(candidate => candidate.DataContext is EditableFieldViewModel { } model && model.Field == field);
+        if (box is null)
+        {
+            return;
+        }
+
+        box.BringIntoView();
+        box.Focus(NavigationMethod.Tab);
     }
 
     private MetadataEditorViewModel? Editor => DataContext as MetadataEditorViewModel;

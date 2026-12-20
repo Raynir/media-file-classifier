@@ -1,0 +1,34 @@
+<ContentControl xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                x:Class="MediaFileClassifier.Ui.Controls.EmptyStateView">
+  <ContentControl.Template>
+    <ControlTemplate>
+      <StackPanel HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  MaxWidth="480"
+                  Margin="{DynamicResource Padding.Panel}"
+                  Spacing="{DynamicResource Space.S}">
+        <PathIcon Classes="Large"
+                  Data="{TemplateBinding Icon}"
+                  IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  HorizontalAlignment="Center"
+                  Foreground="{DynamicResource Brush.Text.Tertiary}"
+                  AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock Classes="Title"
+                   Text="{TemplateBinding Title}"
+                   IsVisible="{TemplateBinding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap" />
+        <TextBlock Classes="Secondary"
+                   Text="{TemplateBinding Body}"
+                   IsVisible="{TemplateBinding Body, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap" />
+        <ContentPresenter HorizontalAlignment="Center"
+                          Content="{TemplateBinding Content}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </ControlTemplate>
+  </ContentControl.Template>
+</ContentControl>

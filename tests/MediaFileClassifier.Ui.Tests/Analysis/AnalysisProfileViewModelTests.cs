@@ -43,7 +43,7 @@ public sealed class AnalysisProfileViewModelTests
         await page.RefreshAsync();
 
         Assert.True(page.HasLibrary);
-        Assert.Equal([AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr], page.Analyzers.Select(card => card.Analyzer));
+        Assert.Equal([AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr, AnalyzerKeys.Transcript], page.Analyzers.Select(card => card.Analyzer));
         var describer = page.Analyzers[1];
         Assert.True(describer.HasDescriberOptions);
         Assert.Equal(["Automatic", "LM Studio (gemma)", "Ollama (llava)"], describer.ProviderOptions.Select(option => option.Label));
@@ -54,6 +54,40 @@ public sealed class AnalysisProfileViewModelTests
         Assert.Equal("ru", describer.SelectedLanguage!.Value);
         Assert.False(page.Analyzers[2].Enabled);
         Assert.False(page.Analyzers[0].HasDescriberOptions);
+    }
+
+    [Fact]
+    public async Task TranscribeSpeech_IsOnByDefault_AndIsASwitchWithoutProviderChoices()
+    {
+        var page = Create();
+
+        await page.RefreshAsync();
+
+        var card = page.Analyzers.Single(card => card.Analyzer == AnalyzerKeys.Transcript);
+        Assert.True(card.Enabled);
+        Assert.False(card.HasProviderChoices);
+        Assert.Equal("Transcribe speech in videos", card.Title);
+        Assert.Equal(AnalyzerNoteKind.None, card.NoteKind);
+        Assert.All(page.Analyzers.Where(other => other != card), other => Assert.True(other.HasProviderChoices));
+    }
+
+    [Fact]
+    public async Task SwitchingTranscriptionOff_SavesIt_AndKeepsTheOtherAnalyzers()
+    {
+        // The editor used to list three analyzers; the transcript analyzer has to survive a save and be switchable (D895).
+        var page = Create();
+        await page.RefreshAsync();
+
+        page.Analyzers.Single(card => card.Analyzer == AnalyzerKeys.Transcript).Enabled = false;
+
+        var saved = Assert.Single(sender.Saved);
+        Assert.False(saved.Find(AnalyzerKeys.Transcript)!.Enabled);
+        Assert.Equal(AnalysisProfile.Default.Analyzers.Count, saved.Analyzers.Count);
+        Assert.All(saved.Analyzers.Where(settings => settings.Analyzer != AnalyzerKeys.Transcript), settings => Assert.True(settings.Enabled));
+
+        page.Analyzers[2].Enabled = false;
+
+        Assert.False(sender.Saved.Last().Find(AnalyzerKeys.Transcript)!.Enabled);
     }
 
     [Fact]
@@ -404,6 +438,7 @@ public sealed class AnalysisProfileViewModelTests
                                 new AnalyzerChoices(AnalyzerKeys.Embedding, [.. Choices.Where(choice => choice.Id.StartsWith("onnx", StringComparison.Ordinal))]),
                                 new AnalyzerChoices(AnalyzerKeys.Describer, [.. Choices.Where(choice => choice.Id.EndsWith("describer", StringComparison.Ordinal))]),
                                 new AnalyzerChoices(AnalyzerKeys.Ocr, [.. Choices.Where(choice => choice.Id.EndsWith("ocr", StringComparison.Ordinal))]),
+                                new AnalyzerChoices(AnalyzerKeys.Transcript, []),
                             ]);
                 case UpdateAnalysisProfileCommand update:
                     if (SaveFailure is { } failure)

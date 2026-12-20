@@ -1,0 +1,59 @@
+# UI smoke script for the jump to the matched moment (E09-S06-T03, MFC-507). Steps: docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/match-bar.smoke --out artifacts/ui-smoke
+# The sample library isn't analyzed (no AI model), so the script stores keyframes and smoke vectors whose best match
+# for the image is the video's last keyframe, then runs "find similar" from the image.
+
+window 1400x1150
+command view.theme-light
+# The first-run wizard shows on a fresh app-data folder; skip it so the results show.
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+command view.details-expanded
+
+select video-short.mp4
+wait-for visible VideoPlayerView
+seed-keyframes video-short.mp4
+seed-match video-short.mp4 jpeg-exif.jpg
+select jpeg-exif.jpg
+command item.find-similar
+wait-for visible SimilarChip
+wait-for items 2
+wait 1s
+
+# The video tile carries the Visual match badge (E09-S06-T01); the image is the Source and has none.
+shot 00-badges-grid
+
+# In-app playback: the video opens paused just before its last keyframe, marked on the timeline, with the match bar
+# and the best keyframe tagged in the strip.
+select video-short.mp4
+wait-for visible MatchBar
+wait-for visible KeyframeStrip
+wait 2000ms
+shot 01-match-bar-player
+
+# The Overview tab starts with the Why it matched card (E09-S06-T02): a visual match says so, with its moment.
+scroll-to WhyCard
+wait 500ms
+shot 01b-why-it-matched
+
+# Back to start seeks to 0:00, paused; the button then reads Go to match.
+focus MatchToggleButton
+key Space
+wait 800ms
+shot 02-back-to-start
+
+# Dark theme.
+command view.theme-dark
+wait 500ms
+shot 03-match-bar-dark
+command view.theme-light
+
+# Without in-app playback (D887) the bar offers Open in player and the best keyframe is the selected moment.
+capability video-playback off
+select jpeg-exif.jpg
+select video-short.mp4
+wait-for visible MatchOpenInPlayerButton
+wait 1500ms
+shot 04-match-bar-fallback

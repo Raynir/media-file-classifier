@@ -6,6 +6,7 @@ using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.TestSupport;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.SavedSearches;
@@ -24,12 +25,14 @@ namespace MediaFileClassifier.Infrastructure.Tests.Search;
 /// The live counts of saved searches (E09-S09-T03, DNEW-6) against their budgets on a 10,000-item library: counting 20
 /// saved text searches one after another takes at most 2 seconds in the background, and a search typed meanwhile still
 /// answers within D031's 300 ms. Times go to the test output, and to the file <c>MFC_SAVED_SEARCH_BENCHMARK_RESULTS</c> names,
-/// if set; the budgets are asserted only with <c>MFC_PERF_TESTS=1</c>.
+/// if set; the budgets are asserted only with <c>MFC_PERF_TESTS=1</c>. The benchmark is Large (MFC-1179: 14-25 s on CI);
+/// the default run counts the same searches on a small library.
 /// </summary>
 [Collection(TimingTestsCollection.Name)]
 public sealed class SavedSearchCountBenchmarkTests : IAsyncLifetime
 {
-    private const int ItemCount = 10_000;
+    // The library size the budgets are for.
+    private const int BenchmarkItemCount = 10_000;
 
     // When set, the times are appended to this file too.
     private const string ResultsVariable = "MFC_SAVED_SEARCH_BENCHMARK_RESULTS";
@@ -52,9 +55,16 @@ public sealed class SavedSearchCountBenchmarkTests : IAsyncLifetime
     public ValueTask DisposeAsync() => bed.DisposeAsync();
 
     [Fact]
-    public async Task Counting20SavedSearches_On10000Items_StaysInBudget_AndATypedSearchStillAnswersQuickly()
+    public Task Counting20SavedSearches_GivesEachItsCount_WhileATypedSearchRuns() => CountAsync(100);
+
+    [Fact]
+    [Large]
+    public Task Counting20SavedSearches_On10000Items_StaysInBudget_AndATypedSearchStillAnswersQuickly() => CountAsync(BenchmarkItemCount);
+
+    // Seeds the library, counts the 20 saved searches, then types a search while they are counted again.
+    private async Task CountAsync(int itemCount)
     {
-        await SeedAsync();
+        await SeedAsync(itemCount);
         var encoder = new SemanticQueryEncoder(new AiProviderRegistry([], bed.Library.Clock), bed.Session, bed.Library.Clock);
         using var disposeEncoder = encoder;
         var converter = new SavedSearchConverter(bed.Session, encoder, new SearchImageCopier(), new FilterStateSerializer(SearchTestBed.Filters, NullLogger<FilterStateSerializer>.Instance));
@@ -105,7 +115,7 @@ public sealed class SavedSearchCountBenchmarkTests : IAsyncLifetime
         await background;
         var slowest = typed.Max();
         var line =
-            $"Saved search counts on {ItemCount} items: {Searches.Length} searches in {recount.TotalMilliseconds:F0} ms "
+            $"Saved search counts on {itemCount} items: {Searches.Length} searches in {recount.TotalMilliseconds:F0} ms "
             + $"({recount.TotalMilliseconds / Searches.Length:F1} ms each); typed searches during a recount: slowest {slowest.TotalMilliseconds:F0} ms, "
             + $"median {typed.Order().ElementAt(typed.Count / 2).TotalMilliseconds:F0} ms.";
         TestContext.Current.SendDiagnosticMessage(line);
@@ -115,9 +125,9 @@ public sealed class SavedSearchCountBenchmarkTests : IAsyncLifetime
         }
 
         Assert.All(counts, value => Assert.NotNull(value));
-        Assert.Equal(ItemCount / Words.Length, counts[0]);
-        Assert.Equal(ItemCount, counts[16]);
-        if (TestPerformance.Enabled)
+        Assert.Equal(itemCount / Words.Length, counts[0]);
+        Assert.Equal(itemCount, counts[16]);
+        if (TestPerformance.Enabled && itemCount == BenchmarkItemCount)
         {
             Assert.True(recount <= TimeSpan.FromSeconds(2), $"Counting took {recount.TotalMilliseconds:F0} ms.");
             Assert.True(slowest <= TimeSpan.FromMilliseconds(300), $"A typed search took {slowest.TotalMilliseconds:F0} ms during a recount.");
@@ -125,9 +135,9 @@ public sealed class SavedSearchCountBenchmarkTests : IAsyncLifetime
     }
 
     // Each item gets one of the words as a tag, so every word finds a tenth of the library; "img" (the file names) finds all.
-    private async Task SeedAsync()
+    private async Task SeedAsync(int itemCount)
     {
-        var items = Enumerable.Range(1, ItemCount).Select(bed.Library.NewItem).ToList();
+        var items = Enumerable.Range(1, itemCount).Select(bed.Library.NewItem).ToList();
         await bed.Library.Library.Items.AddRangeAsync(items, Token);
         for (var word = 0; word < Words.Length; word++)
         {

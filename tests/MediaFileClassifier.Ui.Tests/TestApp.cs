@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Threading;
 using Xunit.Sdk;
 using Xunit.v3;
 
@@ -32,7 +33,7 @@ public static class TestApp
     /// </summary>
     /// <param name="action">Test body.</param>
     /// <returns>A task that completes when the body has run.</returns>
-    public static Task RunAsync(Action action) => Session.Dispatch(action, TestContext.Current.CancellationToken);
+    public static Task RunAsync(Action action) => ReportStrayDispatcher(Session.Dispatch(action, TestContext.Current.CancellationToken));
 
     /// <summary>
     /// Runs an async test body on the headless UI thread, for code that decodes bitmaps or touches controls between awaits.
@@ -45,11 +46,28 @@ public static class TestApp
     /// <c>Func&lt;TResult&gt;</c>: the returned task would end at the body's first await and hide later failures (MFC-1141).
     /// </remarks>
     public static Task RunAsync(Func<Task> action)
-        => Session.Dispatch(
+        => ReportStrayDispatcher(Session.Dispatch(
             async () =>
             {
                 await action();
                 return true;
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken));
+
+    // On Avalonia's wrong-thread error, adds the work queued on the UI dispatcher to the failure: it names the late
+    // work of an earlier test that took the dispatcher over during this test's setup (MFC-1142, MFC-1173).
+    private static async Task ReportStrayDispatcher(Task test)
+    {
+        try
+        {
+            await test;
+        }
+        catch (Exception exception) when (StrayDispatcherReport.IsWrongThread(exception))
+        {
+            var lines = StrayDispatcherReport.Describe(Dispatcher.UIThread);
+            throw new InvalidOperationException(
+                $"{exception.Message} Work queued on the UI dispatcher (MFC-1142):{Environment.NewLine}{string.Join(Environment.NewLine, lines)}",
+                exception);
+        }
+    }
 }

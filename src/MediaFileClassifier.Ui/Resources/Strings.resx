@@ -173,6 +173,76 @@
   <data name="Keyframes_OpenInPlayer" xml:space="preserve">
     <value>Open in player</value>
   </data>
+  <data name="Match_Bar_MomentVisual" xml:space="preserve">
+    <value>Matched at {0} · Visual match</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Bar_MomentTranscript" xml:space="preserve">
+    <value>Matched at {0} · Transcript</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Bar_BestFrame" xml:space="preserve">
+    <value>Best frame at {0}</value>
+    <comment>{0}: the time in the animated image, e.g. 0:03.</comment>
+  </data>
+  <data name="Match_Bar_BackToStart" xml:space="preserve">
+    <value>Back to start</value>
+  </data>
+  <data name="Match_Bar_GoToMatch" xml:space="preserve">
+    <value>Go to match</value>
+  </data>
+  <data name="Match_Bar_BackToStartName" xml:space="preserve">
+    <value>Back to start, {0}</value>
+    <comment>Accessible name. {0}: the start time, 0:00.</comment>
+  </data>
+  <data name="Match_Bar_GoToMatchName" xml:space="preserve">
+    <value>Go to match, {0}</value>
+    <comment>Accessible name. {0}: the matched time, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Bar_Name" xml:space="preserve">
+    <value>Search match</value>
+    <comment>Accessible name of the match bar group.</comment>
+  </data>
+  <data name="Match_Marker_Tooltip" xml:space="preserve">
+    <value>Match at {0}</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_BestFrameTag" xml:space="preserve">
+    <value>Best match</value>
+  </data>
+  <data name="Match_BestFrameName" xml:space="preserve">
+    <value>Keyframe at {0}, best match</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Card_Title" xml:space="preserve">
+    <value>Why it matched</value>
+  </data>
+  <data name="Match_Card_Visual" xml:space="preserve">
+    <value>The picture looks like your search.</value>
+  </data>
+  <data name="Match_OpenInTranscript" xml:space="preserve">
+    <value>Open in transcript</value>
+  </data>
+  <data name="Match_JumpTo" xml:space="preserve">
+    <value>Jump to {0}</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
+  <data name="Match_Badge_More" xml:space="preserve">
+    <value>+{0}</value>
+    <comment>{0}: how many more places the search matched in than the tile has badges for.</comment>
+  </data>
+  <data name="Match_Badge_MoreTip" xml:space="preserve">
+    <value>Also matched in: {0}</value>
+    <comment>{0}: the field names, e.g. Description, Text in the image.</comment>
+  </data>
+  <data name="Match_Tooltip_Moment" xml:space="preserve">
+    <value>Moment: {0}</value>
+    <comment>{0}: the time in the video, e.g. 1:24. Second line of a result tile's tooltip.</comment>
+  </data>
+  <data name="Match_Announce_Opened" xml:space="preserve">
+    <value>Opened at the matched moment, {0}.</value>
+    <comment>{0}: the time in the video, e.g. 1:24.</comment>
+  </data>
   <data name="Details_Preview_None" xml:space="preserve">
     <value>No preview yet.</value>
   </data>
@@ -1960,6 +2030,60 @@
   <data name="Models_DeleteQuestionUsed" xml:space="preserve">
     <value>Delete {0}? These libraries use it: {1}. Their items need analysing again with another tier.</value>
   </data>
+  <data name="Models_Speech_Title" xml:space="preserve">
+    <value>Speech recognition (Whisper)</value>
+  </data>
+  <data name="Models_Speech_Help" xml:space="preserve">
+    <value>Transcribes what is said in videos, in English and Russian. A bigger model is more accurate and slower.</value>
+  </data>
+  <data name="Models_Speech_Tiny" xml:space="preserve">
+    <value>Fastest, least accurate</value>
+  </data>
+  <data name="Models_Speech_Base" xml:space="preserve">
+    <value>Fast</value>
+  </data>
+  <data name="Models_Speech_Small" xml:space="preserve">
+    <value>Balanced</value>
+  </data>
+  <data name="Models_Speech_Medium" xml:space="preserve">
+    <value>Accurate, slower</value>
+  </data>
+  <data name="Models_Speech_Turbo" xml:space="preserve">
+    <value>Nearly as accurate as Large, much faster</value>
+  </data>
+  <data name="Models_Speech_Large" xml:space="preserve">
+    <value>Most accurate, slowest</value>
+  </data>
+  <data name="Models_Speech_Use" xml:space="preserve">
+    <value>Use this model</value>
+  </data>
+  <data name="Models_Speech_UseButton" xml:space="preserve">
+    <value>Use</value>
+  </data>
+  <data name="Models_Speech_InUse" xml:space="preserve">
+    <value>Speech model in use: {0}</value>
+  </data>
+  <data name="Models_Speech_None" xml:space="preserve">
+    <value>No speech model is in use.</value>
+  </data>
+  <data name="Models_Speech_Recommended" xml:space="preserve">
+    <value>Recommended for this computer</value>
+  </data>
+  <data name="Models_Speech_DeleteWarning" xml:space="preserve">
+    <value>Transcription stops until you pick another speech model.</value>
+  </data>
+  <data name="Models_Speech_Outdated_One" xml:space="preserve">
+    <value>1 video was transcribed with a different model.</value>
+  </data>
+  <data name="Models_Speech_Outdated_Other" xml:space="preserve">
+    <value>{0} videos were transcribed with a different model.</value>
+  </data>
+  <data name="Models_Speech_ReTranscribe" xml:space="preserve">
+    <value>Re-transcribe now</value>
+  </data>
+  <data name="Models_Speech_Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
   <data name="Hardware_Heading" xml:space="preserve">
     <value>Hardware</value>
   </data>
@@ -2506,6 +2630,9 @@
   <data name="Filter_HasDuplicates" xml:space="preserve">
     <value>Has duplicates</value>
   </data>
+  <data name="Filter_HasSpeech" xml:space="preserve">
+    <value>Contains speech</value>
+  </data>
   <data name="Filter_Outdated" xml:space="preserve">
     <value>Outdated analysis</value>
   </data>
@@ -2621,6 +2748,12 @@
   </data>
   <data name="Profile_AnalyzerHelp_ocr" xml:space="preserve">
     <value>Reads text that appears in images, so you can search for it.</value>
+  </data>
+  <data name="Profile_Analyzer_transcript" xml:space="preserve">
+    <value>Transcribe speech in videos</value>
+  </data>
+  <data name="Profile_AnalyzerHelp_transcript" xml:space="preserve">
+    <value>Turns what is said in videos into searchable text. It needs FFmpeg and a speech model, and takes time on long videos.</value>
   </data>
   <data name="Profile_Provider" xml:space="preserve">
     <value>Provider</value>
@@ -6111,5 +6244,92 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Setting_SetupWizard_Heading" xml:space="preserve">
     <value>Setup wizard</value>
+  </data>
+  <data name="Ffmpeg_DownloadLink" xml:space="preserve">
+    <value>Download FFmpeg</value>
+  </data>
+  <data name="Ffmpeg_DownloadLink_Automation" xml:space="preserve">
+    <value>Download FFmpeg, opens in your browser</value>
+  </data>
+  <data name="Details_Tab_Transcript" xml:space="preserve">
+    <value>Transcript</value>
+  </data>
+  <data name="Transcript_Language_One" xml:space="preserve">
+    <value>{0} · {1} segment</value>
+  </data>
+  <data name="Transcript_Language_Other" xml:space="preserve">
+    <value>{0} · {1} segments</value>
+  </data>
+  <data name="Transcript_Language_Detected" xml:space="preserve">
+    <value>Detected: {0}</value>
+  </data>
+  <data name="Transcript_Language_Unknown" xml:space="preserve">
+    <value>Language not detected</value>
+  </data>
+  <data name="Transcript_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Transcript_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Transcript_Copy_Automation" xml:space="preserve">
+    <value>Copy transcript</value>
+  </data>
+  <data name="Transcript_List_Name" xml:space="preserve">
+    <value>Transcript, {0} segments</value>
+  </data>
+  <data name="Transcript_Row_Name" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_NoSpeech_Title" xml:space="preserve">
+    <value>No speech detected</value>
+  </data>
+  <data name="Transcript_NoSpeech_Body" xml:space="preserve">
+    <value>Only music or background sound was found.</value>
+  </data>
+  <data name="Transcript_NoAudio_Title" xml:space="preserve">
+    <value>This video has no audio track</value>
+  </data>
+  <data name="Transcript_NoAudio_Body" xml:space="preserve">
+    <value>There is nothing to transcribe.</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Title" xml:space="preserve">
+    <value>Transcripts need FFmpeg</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Body" xml:space="preserve">
+    <value>FFmpeg takes the sound out of videos so it can be transcribed. It isn't installed on this computer.</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Then" xml:space="preserve">
+    <value>Then restart the app and run Redo videos after FFmpeg install (Settings › General › Maintenance).</value>
+  </data>
+  <data name="Transcript_Ffmpeg_Folder" xml:space="preserve">
+    <value>Open FFmpeg folder</value>
+  </data>
+  <data name="Transcript_NoModel_Title" xml:space="preserve">
+    <value>Transcripts need a speech model</value>
+  </data>
+  <data name="Transcript_NoModel_Body" xml:space="preserve">
+    <value>Speech recognition runs on this computer. Download a model once to transcribe videos.</value>
+  </data>
+  <data name="Transcript_OpenSettings" xml:space="preserve">
+    <value>Open model settings</value>
+  </data>
+  <data name="Transcript_NotYet" xml:space="preserve">
+    <value>This video hasn't been transcribed yet.</value>
+  </data>
+  <data name="Transcript_TranscribeNow" xml:space="preserve">
+    <value>Transcribe now</value>
+  </data>
+  <data name="Transcript_Failed" xml:space="preserve">
+    <value>Couldn't transcribe this video.</value>
+  </data>
+  <data name="Transcript_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Transcript_Off" xml:space="preserve">
+    <value>Transcription is switched off.</value>
+  </data>
+  <data name="Transcript_TurnOn" xml:space="preserve">
+    <value>Turn on</value>
   </data>
 </root>

@@ -12,6 +12,7 @@ using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
+using MediaFileClassifier.UseCases.Transcripts.GetItemTranscript;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Search.SearchResults;
@@ -456,9 +457,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
                 // The source of a "find similar" search is result 0, before the hits.
                 var source = offset == 0 ? search.PinnedSource : null;
                 var take = Math.Min(limit, SearchQuery.MaxLimit) - (source is null ? 0 : 1);
-                var hits = take == 0
-                    ? []
-                    : (await SendAsync(search.Query(Math.Max(0, offset - search.Pinned), take, includeFields: true), token).ConfigureAwait(false)).Hits;
+                var answer = take == 0
+                    ? null
+                    : await SendAsync(search.Query(Math.Max(0, offset - search.Pinned), take, includeFields: true), token).ConfigureAwait(false);
+                var hits = answer?.Hits ?? [];
+                var terms = answer?.Terms ?? [];
                 var ids = hits.Select(hit => hit.ItemId).ToList();
                 if (source is not null)
                 {
@@ -474,17 +477,52 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
                     search.Matches[pinned.Id] = new ResultMatch(SearchFields.None, IsSemantic: false, IsLessRelevant: false, IsSource: true);
                 }
 
+                // Where in each video the words were said, for the hits that matched a transcript (E09-S06-T04, D886).
+                var spoken = await FindSpokenMomentsAsync(hits, terms, token).ConfigureAwait(false);
                 foreach (var hit in hits)
                 {
                     if (summaries.TryGetValue(hit.ItemId, out var summary))
                     {
                         page.Add(summary);
-                        search.Matches[hit.ItemId] = new ResultMatch(hit.MatchedFields, hit.Similarity is not null, hit.IsLessRelevant);
+                        search.Matches[hit.ItemId] = new ResultMatch(hit.MatchedFields, hit.Similarity is not null, hit.IsLessRelevant)
+                        {
+                            // Only a semantic hit has a keyframe moment (D886).
+                            KeyframeMoment = hit.Similarity is not null && hit.KeyframeTime is { } time ? new MatchMoment(time, MomentKind.Keyframe) : null,
+
+                            TranscriptMoment = spoken.TryGetValue(hit.ItemId, out var segment)
+                                ? new MatchMoment(segment.Start, MomentKind.Transcript, segment.SegmentIndex)
+                                : null,
+
+                            // The words the keyword search matched, for the highlights (D885).
+                            MatchedTerms = hit.MatchedFields != SearchFields.None ? terms : [],
+                        };
                     }
                 }
 
                 return page;
             }).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyDictionary<Id<MediaItem>, TranscriptSegmentMatch>> FindSpokenMomentsAsync(
+        IReadOnlyList<SearchHit> hits,
+        IReadOnlyList<string> terms,
+        CancellationToken cancellationToken)
+    {
+        var ids = hits.Where(hit => hit.MatchedFields.HasFlag(SearchFields.Transcript)).Select(hit => hit.ItemId).ToList();
+        if (ids.Count == 0 || terms.Count == 0)
+        {
+            return new Dictionary<Id<MediaItem>, TranscriptSegmentMatch>();
+        }
+
+        try
+        {
+            return await sender.Send(new FindTranscriptMomentsQuery(ids, terms), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The moment only adds a seek: the page shows without it rather than failing.
+            return new Dictionary<Id<MediaItem>, TranscriptSegmentMatch>();
+        }
     }
 
     /// <inheritdoc />

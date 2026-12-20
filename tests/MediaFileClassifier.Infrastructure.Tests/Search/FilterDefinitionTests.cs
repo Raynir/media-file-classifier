@@ -41,6 +41,7 @@ public sealed class FilterDefinitionTests
                 (OutdatedAnalysisFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (NewSuggestionsFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (HasDuplicatesFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
+                (ContainsSpeechFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (HideOfflineFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (FolderFilter.FilterId, FilterValueKind.Folder, typeof(FolderValue)),
                 (CollectionFilter.FilterId, FilterValueKind.MultiSelect, typeof(MultiSelectValue)),

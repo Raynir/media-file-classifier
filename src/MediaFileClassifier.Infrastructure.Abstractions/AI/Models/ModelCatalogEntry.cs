@@ -15,6 +15,9 @@ public enum ModelPurpose
 
     /// <summary>Text recognition (E06-S05).</summary>
     Ocr,
+
+    /// <summary>Speech recognition for video transcripts (E06-S09): one entry per Whisper size.</summary>
+    Transcription,
 }
 
 /// <summary>

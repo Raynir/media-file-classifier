@@ -2030,6 +2030,60 @@
   <data name="Models_DeleteQuestionUsed" xml:space="preserve">
     <value>Delete {0}? These libraries use it: {1}. Their items need analysing again with another tier.</value>
   </data>
+  <data name="Models_Speech_Title" xml:space="preserve">
+    <value>Speech recognition (Whisper)</value>
+  </data>
+  <data name="Models_Speech_Help" xml:space="preserve">
+    <value>Transcribes what is said in videos, in English and Russian. A bigger model is more accurate and slower.</value>
+  </data>
+  <data name="Models_Speech_Tiny" xml:space="preserve">
+    <value>Fastest, least accurate</value>
+  </data>
+  <data name="Models_Speech_Base" xml:space="preserve">
+    <value>Fast</value>
+  </data>
+  <data name="Models_Speech_Small" xml:space="preserve">
+    <value>Balanced</value>
+  </data>
+  <data name="Models_Speech_Medium" xml:space="preserve">
+    <value>Accurate, slower</value>
+  </data>
+  <data name="Models_Speech_Turbo" xml:space="preserve">
+    <value>Nearly as accurate as Large, much faster</value>
+  </data>
+  <data name="Models_Speech_Large" xml:space="preserve">
+    <value>Most accurate, slowest</value>
+  </data>
+  <data name="Models_Speech_Use" xml:space="preserve">
+    <value>Use this model</value>
+  </data>
+  <data name="Models_Speech_UseButton" xml:space="preserve">
+    <value>Use</value>
+  </data>
+  <data name="Models_Speech_InUse" xml:space="preserve">
+    <value>Speech model in use: {0}</value>
+  </data>
+  <data name="Models_Speech_None" xml:space="preserve">
+    <value>No speech model is in use.</value>
+  </data>
+  <data name="Models_Speech_Recommended" xml:space="preserve">
+    <value>Recommended for this computer</value>
+  </data>
+  <data name="Models_Speech_DeleteWarning" xml:space="preserve">
+    <value>Transcription stops until you pick another speech model.</value>
+  </data>
+  <data name="Models_Speech_Outdated_One" xml:space="preserve">
+    <value>1 video was transcribed with a different model.</value>
+  </data>
+  <data name="Models_Speech_Outdated_Other" xml:space="preserve">
+    <value>{0} videos were transcribed with a different model.</value>
+  </data>
+  <data name="Models_Speech_ReTranscribe" xml:space="preserve">
+    <value>Re-transcribe now</value>
+  </data>
+  <data name="Models_Speech_Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
   <data name="Hardware_Heading" xml:space="preserve">
     <value>Hardware</value>
   </data>

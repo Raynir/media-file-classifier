@@ -59,6 +59,8 @@ internal sealed class TranscriptItemAnalyzer(IAiProviderRegistry registry, IAudi
         var startedAt = clock.GetUtcNow();
         var builder = new TranscriptBuilder();
         var identity = provider.Model;
+        var sizeChanged = false;
+        var transcribedAny = false;
         var extraction = await audio.ExtractAsync(
             context.Inputs.Content,
             context.Inputs.Metadata,
@@ -66,6 +68,13 @@ internal sealed class TranscriptItemAnalyzer(IAiProviderRegistry registry, IAudi
             async (window, token) =>
             {
                 var output = await provider.TranscribeAsync(window, TranscriptionOptions.Default, token).ConfigureAwait(false);
+                if (transcribedAny && output.Model != identity)
+                {
+                    // The size was switched during this video: one transcript must come from one model.
+                    sizeChanged = true;
+                }
+
+                transcribedAny = true;
                 identity = output.Model;
                 builder.Add(window, output.Value);
             },
@@ -77,6 +86,12 @@ internal sealed class TranscriptItemAnalyzer(IAiProviderRegistry registry, IAudi
                 return new AnalyzerResult(AnalyzerState.Failed(itemId, Key, AnalyzerReasons.FfmpegUnavailable, null, null, isRetryable: true, clock.GetUtcNow()));
             case AudioExtractionStatus.Failed:
                 return new AnalyzerResult(AnalyzerState.Failed(itemId, Key, AnalyzerReasons.AudioFailed, extraction.Detail, null, isRetryable: false, clock.GetUtcNow()));
+        }
+
+        if (sizeChanged)
+        {
+            // Retryable, and the video counts as outdated for the new size, so it is transcribed again from the start.
+            return new AnalyzerResult(AnalyzerState.Failed(itemId, Key, AnalyzerReasons.ModelChanged, null, null, isRetryable: true, clock.GetUtcNow()));
         }
 
         var now = clock.GetUtcNow();

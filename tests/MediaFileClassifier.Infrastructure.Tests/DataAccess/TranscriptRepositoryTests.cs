@@ -233,6 +233,102 @@ public sealed class TranscriptRepositoryTests : IAsyncLifetime
         Assert.Equal(0, await CountIndexRowsAsync());
     }
 
+    [Fact]
+    public async Task GetOutdated_Transcripts_FindsOtherModelRunsAndIndexedVideosNeverTranscribed()
+    {
+        var other = ModelRegistration.Create("native:whisper", "whisper-tiny", "1.0", null, null, LibraryTestBed.Start);
+        var current = ModelRegistration.Create("native:whisper", "whisper-small", "1.0", null, null, LibraryTestBed.Start);
+        await bed.Library.Models.AddAsync(other, Token);
+        await bed.Library.Models.AddAsync(current, Token);
+        var sameModel = await AddVideoAsync(1);
+        var otherModel = await AddVideoAsync(2);
+        var never = await AddVideoAsync(3);
+        var pending = await AddVideoAsync(4, MediaItemStatus.Pending);
+        var missing = await AddVideoAsync(5, MediaItemStatus.Missing);
+        var failedForGood = await AddVideoAsync(6);
+        var image = await AddItemAsync(7);
+        await StoreAsync(sameModel, "en", "one", current);
+        await StoreAsync(otherModel, "en", "two", model: other);
+        await bed.Library.AnalyzerStates.SetAsync(
+            [AnalyzerState.Failed(failedForGood.Id, AnalyzerKeys.Transcript, AnalyzerReasons.AudioFailed, null, null, isRetryable: false, bed.Clock.Tick())],
+            Token);
+
+        var outdated = await bed.Library.AnalyzerStates.GetOutdatedAsync(
+            [new AnalyzerProvenance(AnalyzerKeys.Transcript, "native:whisper", "whisper-small", "1.0", null)],
+            Token);
+
+        Assert.Equivalent(new[] { otherModel.Id, never.Id }, outdated.For(AnalyzerKeys.Transcript), strict: true);
+        Assert.DoesNotContain(pending.Id, outdated.ItemIds);
+        Assert.DoesNotContain(missing.Id, outdated.ItemIds);
+        Assert.DoesNotContain(image.Id, outdated.ItemIds);
+    }
+
+    [Fact]
+    public async Task GetOutdated_Transcripts_VideoWithRetryableFailureCanBeTranscribed()
+    {
+        var video = await AddVideoAsync(1);
+        await bed.Library.AnalyzerStates.SetAsync(
+            [AnalyzerState.Failed(video.Id, AnalyzerKeys.Transcript, AnalyzerReasons.FfmpegUnavailable, null, null, isRetryable: true, bed.Clock.Tick())],
+            Token);
+
+        var outdated = await bed.Library.AnalyzerStates.GetOutdatedAsync(
+            [new AnalyzerProvenance(AnalyzerKeys.Transcript, "native:whisper", "whisper-small", "1.0", null)],
+            Token);
+
+        Assert.Equal([video.Id], outdated.For(AnalyzerKeys.Transcript));
+    }
+
+    [Fact]
+    public async Task GetOutdated_Transcripts_VideoWithOnlyAStagedRun_IsNotUntranscribed()
+    {
+        var current = ModelRegistration.Create("native:whisper", "whisper-small", "1.0", null, null, LibraryTestBed.Start);
+        await bed.Library.Models.AddAsync(current, Token);
+        var video = await AddVideoAsync(1);
+        await StoreAsync(video, "en", ["A mountain road"], staged: true, current);
+
+        var outdated = await bed.Library.AnalyzerStates.GetOutdatedAsync(
+            [new AnalyzerProvenance(AnalyzerKeys.Transcript, "native:whisper", "whisper-small", "1.0", null)],
+            Token);
+
+        Assert.DoesNotContain(video.Id, outdated.ItemIds);
+    }
+
+    [Fact]
+    public async Task FilterTranscribed_KeepsTheItemsWithATranscriptOfAnyKind()
+    {
+        var speech = await AddVideoAsync(1);
+        var noSpeech = await AddVideoAsync(2);
+        var never = await AddVideoAsync(3);
+        await StoreAsync(speech, "en", "one");
+        await StoreAsync(noSpeech, TranscriptKind.NoSpeech);
+
+        var found = await bed.Library.Transcripts.FilterTranscribedAsync([speech.Id, noSpeech.Id, never.Id, speech.Id], Token);
+
+        Assert.Equivalent(new[] { speech.Id, noSpeech.Id }, found, strict: true);
+        Assert.Empty(await bed.Library.Transcripts.FilterTranscribedAsync([], Token));
+    }
+
+    private async Task<MediaItem> AddVideoAsync(int number, MediaItemStatus status = MediaItemStatus.Indexed)
+    {
+        var item = MediaItem.Discover(
+            bed.Folder.Id,
+            RelativePath.From($"clips/VID_{number:D5}.mp4"),
+            MediaType.Video,
+            5000 + number,
+            LibraryTestBed.Start.AddDays(-number),
+            LibraryTestBed.Start.AddDays(-number).AddHours(1),
+            (UInt128)number * 104729,
+            LibraryTestBed.Start);
+        // Discovered items become Pending first; Indexed and Missing follow from there.
+        item.ChangeStatus(MediaItemStatus.Pending, bed.Clock.Tick());
+        if (status != MediaItemStatus.Pending)
+        {
+            item.ChangeStatus(status, bed.Clock.Tick());
+        }
+        await bed.Library.Items.AddAsync(item, Token);
+        return item;
+    }
+
     private async Task<MediaItem> AddItemAsync(int number)
     {
         var item = bed.NewItem(number);
@@ -240,19 +336,21 @@ public sealed class TranscriptRepositoryTests : IAsyncLifetime
         return item;
     }
 
-    private (AnalysisRun Run, AnalyzerState State) NewRun(MediaItem item)
+    private (AnalysisRun Run, AnalyzerState State) NewRun(MediaItem item, ModelRegistration? model = null)
     {
-        var run = AnalysisRun.Start(item.Id, AnalyzerKeys.Transcript, bed.Model, null, bed.Clock.Tick());
+        var run = AnalysisRun.Start(item.Id, AnalyzerKeys.Transcript, model ?? bed.Model, null, bed.Clock.Tick());
         run.Complete(bed.Clock.Tick());
         return (run, AnalyzerState.Done(item.Id, AnalyzerKeys.Transcript, run.Id, bed.Clock.Tick()));
     }
 
     private Task StoreAsync(MediaItem item, string language, params string[] segments) => StoreAsync(item, language, segments, staged: false);
 
+    private Task StoreAsync(MediaItem item, string language, string segment, ModelRegistration model) => StoreAsync(item, language, [segment], staged: false, model);
+
     // Segment i runs from 10·i s to 10·i + 9.5 s.
-    private async Task StoreAsync(MediaItem item, string language, string[] segments, bool staged)
+    private async Task StoreAsync(MediaItem item, string language, string[] segments, bool staged, ModelRegistration? model = null)
     {
-        var (run, state) = NewRun(item);
+        var (run, state) = NewRun(item, model);
         var now = bed.Clock.Tick();
         var transcript = ItemTranscript.For(
             run,

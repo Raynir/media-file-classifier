@@ -49,4 +49,27 @@ internal sealed class TranscriptRepository(LibraryConnectionFactory connections)
             (db, token) => TranscriptSegmentIndex.FindBestAsync(db, itemIds, terms, token),
             cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<Id<MediaItem>>> FilterTranscribedAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+
+        return connections.ReadAsync(
+            async (db, token) =>
+            {
+                // Chunks keep each query under SQLite's variable limit.
+                var found = new List<Id<MediaItem>>();
+                foreach (var chunk in itemIds.Distinct().Chunk(500))
+                {
+                    found.AddRange(await db.Transcripts.AsNoTracking()
+                        .Where(row => chunk.Contains(row.ItemId))
+                        .Select(row => row.ItemId)
+                        .ToListAsync(token).ConfigureAwait(false));
+                }
+
+                return (IReadOnlyList<Id<MediaItem>>)found;
+            },
+            cancellationToken);
+    }
 }

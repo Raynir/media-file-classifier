@@ -21,8 +21,19 @@ public sealed class SettingsWindowPresenter(SettingsViewModel viewModel)
     /// <summary>
     /// Shows the settings window, or brings it to the front if it's already open.
     /// </summary>
-    public void Show()
+    public void Show() => Show(null);
+
+    /// <summary>
+    /// Shows the settings window on a category, or brings it to the front if it's already open.
+    /// </summary>
+    /// <param name="category">The category to open on, or <see langword="null"/> to keep the current one.</param>
+    public void Show(string? category)
     {
+        if (category is not null)
+        {
+            viewModel.SelectCategory(category);
+        }
+
         if (window is not null)
         {
             window.Activate();

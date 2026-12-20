@@ -15,8 +15,12 @@ public sealed class ImportModelCommandHandler(IModelCatalog catalog, IModelStore
     public Task<InstalledModel> Handle(ImportModelCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var entry = catalog.GetDefault(request.Purpose)
+        var entry = (request.ModelId is not null ? catalog.Find(request.ModelId) : catalog.GetDefault(request.Purpose))
             ?? throw new InvalidOperationException($"The model catalogue has no {request.Purpose} model.");
+        if (entry.Purpose != request.Purpose)
+        {
+            throw new InvalidOperationException($"The model {entry.ModelId} is a {entry.Purpose} model, not a {request.Purpose} model.");
+        }
 
         var byName = request.Paths
             .GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)

@@ -31,6 +31,14 @@ public interface ITranscriptRepository
         IReadOnlyCollection<Id<MediaItem>> itemIds,
         IReadOnlyList<string> terms,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tells which of some items have a transcript row, whatever its kind (E06-S09-T05).
+    /// </summary>
+    /// <param name="itemIds">The items.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The items that have a transcript.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> FilterTranscribedAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

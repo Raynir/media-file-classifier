@@ -7,8 +7,76 @@
   <!--
     Model management (E17-S08-T01), in the AI & Models settings. Provisional layout until E17-S08-T00 designs it (D095):
     one row per model tier, texts on the left and the row's actions on the right.
+    The Whisper sizes (E06-S09-T05, D891) are a group of their own below, with a radio at the left of each row.
     Tab order: each row's actions left to right, rows top to bottom. Status changes are announced politely.
   -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="ModelRow" x:DataType="vm:ModelRowViewModel">
+      <Border Padding="{DynamicResource Padding.Compact}"
+              BorderBrush="{DynamicResource Brush.Border.Divider}"
+              BorderThickness="0,0,0,1"
+              AutomationProperties.Name="{Binding Name}">
+        <DockPanel>
+          <RadioButton DockPanel.Dock="Left"
+                       GroupName="SpeechModel"
+                       IsVisible="{Binding IsSpeech}"
+                       IsEnabled="{Binding CanSelect}"
+                       IsChecked="{Binding IsInUse, Mode=OneWay}"
+                       Command="{Binding UseCommand}"
+                       VerticalAlignment="Center"
+                       AutomationProperties.Name="{l:Loc Models_Speech_Use}" />
+          <StackPanel DockPanel.Dock="Right"
+                      Orientation="Horizontal"
+                      Spacing="{DynamicResource Space.S}"
+                      VerticalAlignment="Center"
+                      Margin="{DynamicResource Padding.Compact}">
+            <Button Classes="accent" Content="{l:Loc Models_Download}" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownload}" />
+            <Button Content="{l:Loc Models_Import}" Command="{Binding ImportCommand}" IsVisible="{Binding CanDownload}" />
+            <Button Content="{l:Loc Models_Cancel}" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding IsDownloading}" />
+            <Button Content="{l:Loc Models_Speech_UseButton}" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" />
+            <Button Content="{l:Loc Models_Verify}" Command="{Binding VerifyCommand}" IsVisible="{Binding IsInstalledIdle}" />
+            <Button Content="{l:Loc Models_Delete}" Command="{Binding DeleteCommand}" IsVisible="{Binding IsInstalledIdle}" />
+          </StackPanel>
+          <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Padding.Compact}">
+            <TextBlock Classes="Subtitle" Text="{Binding Name}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsSpeech}">
+              <TextBlock Classes="Secondary" Text="{Binding Hint}" TextWrapping="Wrap" />
+              <Border Classes="StatusBadge" IsVisible="{Binding IsRecommended}">
+                <TextBlock Classes="Secondary" Text="{l:Loc Models_Speech_Recommended}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Classes="Secondary" Text="{Binding Details}" ToolTip.Tip="{Binding LicenseUrl}" TextWrapping="Wrap" />
+            <TextBlock Classes="Secondary"
+                       Text="{Binding Status}"
+                       ToolTip.Tip="{Binding ErrorDetail}"
+                       IsVisible="{Binding !IsError}"
+                       AutomationProperties.LiveSetting="Polite"
+                       TextWrapping="Wrap" />
+            <TextBlock Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                       Text="{Binding Status}"
+                       ToolTip.Tip="{Binding ErrorDetail}"
+                       IsVisible="{Binding IsError}"
+                       AutomationProperties.LiveSetting="Assertive"
+                       TextWrapping="Wrap" />
+            <ProgressBar Minimum="0"
+                         Maximum="100"
+                         Value="{Binding ProgressPercent}"
+                         IsVisible="{Binding IsDownloading}"
+                         AutomationProperties.Name="{Binding Status}" />
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsInstalling}" AutomationProperties.Name="{Binding Status}" />
+            <!-- Delete asks first, naming the libraries that use the model. -->
+            <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsConfirmingDelete}">
+              <TextBlock Text="{Binding DeleteQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                <Button Classes="accent" Content="{l:Loc Models_DeleteConfirm}" Command="{Binding ConfirmDeleteCommand}" />
+                <Button Content="{l:Loc Models_Cancel}" Command="{Binding CancelDeleteCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <StackPanel Spacing="{DynamicResource Space.S}">
     <TextBlock Classes="Secondary"
                Margin="{DynamicResource Padding.Compact}"
@@ -26,59 +94,43 @@
                Text="{Binding LoadError}"
                IsVisible="{Binding HasLoadError}"
                TextWrapping="Wrap" />
-    <ItemsControl x:Name="ModelList" ItemsSource="{Binding Rows}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:ModelRowViewModel">
-          <Border Padding="{DynamicResource Padding.Compact}"
-                  BorderBrush="{DynamicResource Brush.Border.Divider}"
-                  BorderThickness="0,0,0,1"
-                  AutomationProperties.Name="{Binding Name}">
-            <DockPanel>
-              <StackPanel DockPanel.Dock="Right"
-                          Orientation="Horizontal"
-                          Spacing="{DynamicResource Space.S}"
-                          VerticalAlignment="Center"
-                          Margin="{DynamicResource Padding.Compact}">
-                <Button Classes="accent" Content="{l:Loc Models_Download}" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownload}" />
-                <Button Content="{l:Loc Models_Import}" Command="{Binding ImportCommand}" IsVisible="{Binding CanDownload}" />
-                <Button Content="{l:Loc Models_Cancel}" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding IsDownloading}" />
-                <Button Content="{l:Loc Models_Verify}" Command="{Binding VerifyCommand}" IsVisible="{Binding IsInstalledIdle}" />
-                <Button Content="{l:Loc Models_Delete}" Command="{Binding DeleteCommand}" IsVisible="{Binding IsInstalledIdle}" />
-              </StackPanel>
-              <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Padding.Compact}">
-                <TextBlock Classes="Subtitle" Text="{Binding Name}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{Binding Details}" ToolTip.Tip="{Binding LicenseUrl}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary"
-                           Text="{Binding Status}"
-                           ToolTip.Tip="{Binding ErrorDetail}"
-                           IsVisible="{Binding !IsError}"
-                           AutomationProperties.LiveSetting="Polite"
-                           TextWrapping="Wrap" />
-                <TextBlock Foreground="{DynamicResource Brush.Status.Error.Foreground}"
-                           Text="{Binding Status}"
-                           ToolTip.Tip="{Binding ErrorDetail}"
-                           IsVisible="{Binding IsError}"
-                           AutomationProperties.LiveSetting="Assertive"
-                           TextWrapping="Wrap" />
-                <ProgressBar Minimum="0"
-                             Maximum="100"
-                             Value="{Binding ProgressPercent}"
-                             IsVisible="{Binding IsDownloading}"
-                             AutomationProperties.Name="{Binding Status}" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsInstalling}" AutomationProperties.Name="{Binding Status}" />
-                <!-- Delete asks first, naming the libraries that use the model. -->
-                <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsConfirmingDelete}">
-                  <TextBlock Text="{Binding DeleteQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-                    <Button Classes="accent" Content="{l:Loc Models_DeleteConfirm}" Command="{Binding ConfirmDeleteCommand}" />
-                    <Button Content="{l:Loc Models_Cancel}" Command="{Binding CancelDeleteCommand}" />
-                  </StackPanel>
-                </StackPanel>
-              </StackPanel>
-            </DockPanel>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <ItemsControl x:Name="ModelList" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource ModelRow}" />
+
+    <!-- Speech recognition (E06-S09-T05, D891): the Whisper sizes, one chosen. -->
+    <StackPanel x:Name="SpeechGroup" Spacing="{DynamicResource Space.S}" IsVisible="{Binding SpeechRows.Count}">
+      <TextBlock Classes="Subtitle"
+                 Margin="{DynamicResource Padding.Compact}"
+                 Text="{l:Loc Models_Speech_Title}"
+                 AutomationProperties.HeadingLevel="3" />
+      <TextBlock Classes="Secondary"
+                 Margin="{DynamicResource Padding.Compact}"
+                 Text="{l:Loc Models_Speech_Help}"
+                 TextWrapping="Wrap" />
+      <ItemsControl x:Name="SpeechList" ItemsSource="{Binding SpeechRows}" ItemTemplate="{StaticResource ModelRow}" />
+      <TextBlock x:Name="SpeechSummaryText"
+                 Margin="{DynamicResource Padding.Compact}"
+                 Text="{Binding SpeechSummary}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <!-- Videos that another size transcribed; Re-transcribe queues only those. -->
+      <Border x:Name="OtherModelBanner"
+              Classes="Panel"
+              Padding="{DynamicResource Padding.Compact}"
+              Background="{DynamicResource Brush.Status.Pending.Background}"
+              IsVisible="{Binding HasOtherModelVideos}"
+              AutomationProperties.LiveSetting="Polite">
+        <DockPanel>
+          <PathIcon DockPanel.Dock="Left"
+                    Data="{StaticResource Icon.Info}"
+                    Foreground="{DynamicResource Brush.Status.Pending.Foreground}"
+                    Margin="{DynamicResource Padding.Compact}"
+                    VerticalAlignment="Center" />
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
+            <Button x:Name="RetranscribeButton" Classes="accent" Content="{l:Loc Models_Speech_ReTranscribe}" Command="{Binding RetranscribeCommand}" />
+            <Button x:Name="RetranscribeLaterButton" Content="{l:Loc Models_Speech_Later}" Command="{Binding HideRetranscribeCommand}" />
+          </StackPanel>
+          <TextBlock Margin="{DynamicResource Padding.Compact}" Text="{Binding OtherModelText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+    </StackPanel>
   </StackPanel>
 </UserControl>

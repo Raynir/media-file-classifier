@@ -76,6 +76,28 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SelectCategory_ClearsTheSearchAndSelectsTheCategory()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.SearchText = "zebra";
+
+        viewModel.SelectCategory(SettingCategories.AiModels);
+
+        Assert.Equal(string.Empty, viewModel.SearchText);
+        Assert.Equal(SettingCategories.AiModels, viewModel.SelectedCategory?.Category);
+    }
+
+    [Fact]
+    public void SelectCategory_UnknownCategory_ChangesNothing()
+    {
+        var viewModel = CreateViewModel();
+
+        viewModel.SelectCategory("nope");
+
+        Assert.Same(viewModel.Categories[0], viewModel.SelectedCategory);
+    }
+
+    [Fact]
     public void CustomSection_AppearsInItsCategoryByOrder()
     {
         var viewModel = CreateViewModel();

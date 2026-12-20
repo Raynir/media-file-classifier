@@ -36,7 +36,7 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
     private readonly Func<int> threads;
     private readonly TimeProvider time;
     private readonly Lock gate = new();
-    private readonly List<WhisperFactory> retired = [];
+    private readonly List<LoadedModel> retired = [];
     private LoadedModel? loaded;
     private bool disposed;
 
@@ -87,7 +87,7 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
 
         try
         {
-            GetLoaded();
+            Load(acquire: false);
             return Task.FromResult(new ProviderHealth(ProviderHealthStatus.Healthy));
         }
         catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
@@ -105,7 +105,19 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
     {
         ArgumentNullException.ThrowIfNull(audio);
         ArgumentNullException.ThrowIfNull(options);
-        var model = Load();
+        var model = Load(acquire: true);
+        try
+        {
+            return await TranscribeCoreAsync(model, audio, options, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Release(model);
+        }
+    }
+
+    private async Task<AiOutput<Transcript>> TranscribeCoreAsync(LoadedModel model, AudioWindow audio, TranscriptionOptions options, CancellationToken cancellationToken)
+    {
         var started = time.GetTimestamp();
         var segments = new List<TranscriptSegment>();
         string? language = null;
@@ -155,17 +167,17 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
             disposed = true;
             loaded?.Factory.Dispose();
             loaded = null;
-            retired.ForEach(factory => factory.Dispose());
+            retired.ForEach(model => model.Factory.Dispose());
             retired.Clear();
         }
     }
 
     // Load failures become provider errors, as the interface promises; a missing model stays ModelMissing.
-    private LoadedModel Load()
+    private LoadedModel Load(bool acquire)
     {
         try
         {
-            return GetLoaded();
+            return GetLoaded(acquire);
         }
         catch (Exception ex) when (ex is not (AiProviderException or ObjectDisposedException))
         {
@@ -173,31 +185,81 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
         }
     }
 
+    // A size that was replaced is released as soon as the last call that uses it ends, so switching sizes doesn't keep
+    // several models in memory while later calls already run on the new one.
+    private void Release(LoadedModel model)
+    {
+        lock (gate)
+        {
+            model.Users--;
+            if (model.Users == 0 && retired.Remove(model))
+            {
+                model.Factory.Dispose();
+            }
+        }
+    }
+
+    // Called under the lock.
+    private void Retire(LoadedModel model)
+    {
+        if (model.Users == 0)
+        {
+            model.Factory.Dispose();
+        }
+        else
+        {
+            retired.Add(model);
+        }
+    }
+
     private WhisperModelFile? FindModel() => modelSource() is { } file && File.Exists(file.Path) ? file : null;
 
-    private LoadedModel GetLoaded()
+    private LoadedModel GetLoaded(bool acquire)
     {
-        var file = FindModel() ?? throw new AiProviderException(AiFailureKind.ModelMissing, Id, "The Whisper speech model isn't installed.");
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+
+            // Looked up under the lock, so a call that resolved an older size can't swap the newer model out again.
+            var file = FindModel();
+            if (file is null)
+            {
+                // The model was deleted or no size is in use: the loaded one is released once no call runs.
+                if (loaded is not null)
+                {
+                    Retire(loaded);
+                    loaded = null;
+                }
+
+                throw new AiProviderException(AiFailureKind.ModelMissing, Id, "The Whisper speech model isn't installed.");
+            }
+
             if (loaded is { } current && current.File == file)
             {
+                current.Users += acquire ? 1 : 0;
                 return current;
             }
 
-            // A different file (another size chosen) replaces the loaded model. A call may still be using the old one,
-            // so it's released with the provider rather than now.
+            // A different file (another size chosen) replaces the loaded model. Calls that still use the old one finish
+            // on it, and the last of them releases it.
             var factory = WhisperFactory.FromPath(file.Path, new WhisperFactoryOptions { UseGpu = false });
             if (loaded is not null)
             {
-                retired.Add(loaded.Factory);
+                Retire(loaded);
             }
 
-            loaded = new LoadedModel(file, factory);
+            loaded = new LoadedModel(file, factory) { Users = acquire ? 1 : 0 };
             return loaded;
         }
     }
 
-    private sealed record LoadedModel(WhisperModelFile File, WhisperFactory Factory);
+    private sealed class LoadedModel(WhisperModelFile file, WhisperFactory factory)
+    {
+        public WhisperModelFile File { get; } = file;
+
+        public WhisperFactory Factory { get; } = factory;
+
+        // Calls using this model, changed under the provider's lock.
+        public int Users { get; set; }
+    }
 }

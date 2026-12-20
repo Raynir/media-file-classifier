@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Settings;
@@ -51,7 +52,7 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     /// <param name="sender">Sends the transcript query and the transcribe command.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="clipboard">Takes the copied transcript, or <see langword="null"/> for no Copy button.</param>
-    /// <param name="settings">Opens the settings window for "Open model settings" and "Turn on".</param>
+    /// <param name="settings">Opens the settings window on the AI models page for "Open model settings" and "Turn on".</param>
     /// <param name="paths">Where FFmpeg's folder is, for "Open FFmpeg folder".</param>
     /// <param name="folderLauncher">Opens that folder.</param>
     /// <param name="logger">Logger.</param>
@@ -271,7 +272,7 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void OpenSettings() => settings?.Show();
+    private void OpenSettings() => settings?.Show(SettingCategories.AiModels);
 
     [RelayCommand]
     private Task OpenFfmpegFolderAsync() => folderLauncher?.OpenFolderAsync(paths?.FfmpegDirectory ?? string.Empty) ?? Task.CompletedTask;

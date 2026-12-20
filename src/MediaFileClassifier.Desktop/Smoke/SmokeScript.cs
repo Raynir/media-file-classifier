@@ -1,4 +1,4 @@
-﻿#if DEBUG
+#if DEBUG
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Avalonia.Input;

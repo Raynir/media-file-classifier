@@ -1,4 +1,4 @@
-﻿# Testing
+# Testing
 
 How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (MTP, `global.json`).
 

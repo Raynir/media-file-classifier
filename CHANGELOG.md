@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 Notable changes per release. Each release branch moves the Unreleased entries under its version (docs/development-workflow.md).
 

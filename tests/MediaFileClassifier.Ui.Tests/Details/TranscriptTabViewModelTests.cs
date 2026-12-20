@@ -70,6 +70,42 @@ public sealed class TranscriptTabViewModelTests
     }
 
     [Fact]
+    public async Task ShowSegment_SelectsTheLineWithoutRaisingSegmentChosen_AlsoBeforeTheTranscriptHasLoaded()
+    {
+        sender.View = SpeechView("en", (0, "First"), (14, "Second"), (30, "Third"));
+        var tab = Create();
+        var chosen = new List<TranscriptRowViewModel>();
+        tab.SegmentChosen += (_, row) => chosen.Add(row);
+
+        tab.ShowSegment(2);
+        await tab.LoadAsync(item);
+
+        Assert.Same(tab.Rows[2], tab.SelectedRow);
+        Assert.Empty(chosen);
+
+        // A later choice by the user still raises it; a new match replaces the selection, none clears it.
+        tab.SelectedRow = tab.Rows[0];
+        Assert.Single(chosen);
+        tab.ShowSegment(1);
+        Assert.Same(tab.Rows[1], tab.SelectedRow);
+        tab.ShowSegment(null);
+        Assert.Null(tab.SelectedRow);
+        Assert.Single(chosen);
+    }
+
+    [Fact]
+    public async Task ShowSegment_ForASegmentTheTranscriptLacks_SelectsNothing()
+    {
+        sender.View = SpeechView("en", (0, "First"));
+        var tab = Create();
+        await tab.LoadAsync(item);
+
+        tab.ShowSegment(7);
+
+        Assert.Null(tab.SelectedRow);
+    }
+
+    [Fact]
     public async Task Copy_PutsTimedLinesOnTheClipboard_AndConfirms()
     {
         sender.View = SpeechView("en", (0, "First"), (74, "Second"));

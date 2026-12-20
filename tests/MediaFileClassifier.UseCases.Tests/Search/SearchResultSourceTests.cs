@@ -18,6 +18,7 @@ using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediaFileClassifier.UseCases.Tests.Libraries;
+using MediaFileClassifier.UseCases.Transcripts.GetItemTranscript;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -310,6 +311,48 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Equal(new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false), source.GetMatch(items[0].Id));
         Assert.True(source.GetMatch(items[3].Id)!.IsLessRelevant);
         Assert.Null(source.GetMatch(items[1].Id));
+    }
+
+    [Fact]
+    public async Task Search_TranscriptHit_GetsTheSegmentMomentOfItsBestLine_OnlyTranscriptHitsAreAsked()
+    {
+        await OpenLibraryAsync(3);
+        var items = library!.ItemList.Items;
+        sender.Terms = ["sunset"];
+        sender.Segments[items[0].Id] = new TranscriptSegmentMatch(4, TimeSpan.FromSeconds(42), TimeSpan.FromSeconds(46));
+        sender.Hits =
+        [
+            new SearchHit(items[0].Id, 0.9, null, null, SearchFields.Transcript | SearchFields.Title),
+            new SearchHit(items[1].Id, 0.5, 1, null, SearchFields.Title),
+            new SearchHit(items[2].Id, 0.4, 2, 0.3f, SearchFields.Transcript),
+        ];
+        source.SetText("sunset");
+
+        await source.GetPageAsync(0, 10, Token);
+
+        var spoken = source.GetMatch(items[0].Id)!;
+        Assert.Equal(new MatchMoment(TimeSpan.FromSeconds(42), MomentKind.Transcript, 4), spoken.TranscriptMoment);
+        Assert.Equal(spoken.TranscriptMoment, spoken.BestMoment);
+        Assert.Null(source.GetMatch(items[1].Id)!.TranscriptMoment);
+
+        // A transcript hit whose segment isn't known (nothing stored) has no moment.
+        Assert.Null(source.GetMatch(items[2].Id)!.TranscriptMoment);
+        var asked = Assert.Single(sender.MomentQueries);
+        Assert.Equal([items[0].Id, items[2].Id], asked.ItemIds);
+        Assert.Equal(["sunset"], asked.Terms);
+    }
+
+    [Fact]
+    public async Task Search_WithoutTranscriptHits_DoesNotLookForSegments()
+    {
+        await OpenLibraryAsync(1);
+        sender.Terms = ["beach"];
+        sender.Hits = [new SearchHit(library!.ItemList.Items[0].Id, 0.9, null, null, SearchFields.Title)];
+        source.SetText("beach");
+
+        await source.GetPageAsync(0, 10, Token);
+
+        Assert.Empty(sender.MomentQueries);
     }
 
     [Fact]
@@ -870,6 +913,10 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
         public IReadOnlyList<string> Terms { get; set; } = [];
 
+        public Dictionary<Id<MediaItem>, TranscriptSegmentMatch> Segments { get; } = [];
+
+        public List<FindTranscriptMomentsQuery> MomentQueries { get; } = [];
+
         public int LessRelevantCount { get; set; }
 
         public SemanticSearchStatus Semantic { get; set; } = SemanticSearchStatus.Used;
@@ -894,6 +941,12 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
                 LastSimilar = similar;
                 var hits = Semantic == SemanticSearchStatus.NotAnalyzed ? [] : Hits;
                 return (TResponse)(object)new MediaSearchResults([.. hits.Skip(similar.Offset).Take(similar.Limit)], hits.Count, [], SearchMode.Similar, Semantic);
+            }
+
+            if (request is FindTranscriptMomentsQuery moments)
+            {
+                MomentQueries.Add(moments);
+                return (TResponse)(object)(IReadOnlyDictionary<Id<MediaItem>, TranscriptSegmentMatch>)moments.ItemIds.Where(Segments.ContainsKey).ToDictionary(id => id, id => Segments[id]);
             }
 
             if (request is not SearchMediaQuery query)

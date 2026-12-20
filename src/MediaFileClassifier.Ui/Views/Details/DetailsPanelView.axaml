@@ -162,7 +162,8 @@
                 AutomationProperties.Name="{l:Loc Match_Bar_Name}">
           <WrapPanel VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}">
-              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Visual}" Foreground="{DynamicResource Brush.State.Focus}" />
+              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Visual}" Foreground="{DynamicResource Brush.State.Focus}" IsVisible="{Binding !IsTranscript}" />
+              <PathIcon Width="12" Height="12" Data="{StaticResource Icon.Speech}" Foreground="{DynamicResource Brush.State.Focus}" IsVisible="{Binding IsTranscript}" />
               <TextBlock x:Name="MatchBarText"
                          Text="{Binding Text}"
                          VerticalAlignment="Center"
@@ -360,6 +361,13 @@
                                            TextWrapping="Wrap"
                                            TextTrimming="CharacterEllipsis"
                                            IsVisible="{Binding Excerpt, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <HyperlinkButton x:Name="OpenInTranscriptLink"
+                                         Content="{Binding OpenInTranscriptText}"
+                                         Command="{Binding OpenInTranscriptCommand}"
+                                         IsVisible="{Binding OpenInTranscriptCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                         Padding="0"
+                                         HorizontalAlignment="Left"
+                                         AutomationProperties.Name="{Binding OpenInTranscriptText}" />
                         <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding HasChips}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>

@@ -5,7 +5,9 @@ using Avalonia.Labs.AnimatedImage;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
@@ -33,6 +35,7 @@ using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemKeyframes;
 using MediaFileClassifier.UseCases.Browsing.Selection;
+using MediaFileClassifier.UseCases.Transcripts.GetItemTranscript;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Metadata;
@@ -544,6 +547,67 @@ public sealed class DetailsPanelTests : IDisposable
     });
 
     [Fact]
+    public Task SearchResult_TranscriptMatch_OpensAtTheSpokenWords_SelectsTheLine_AndTheLinesSeek() => TestApp.RunAsync(() =>
+    {
+        // E09-S06-T04: a transcript match opens the video at the words.
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Transcript, IsSemantic: false, IsLessRelevant: false)
+        {
+            TranscriptMoment = new MatchMoment(TimeSpan.FromSeconds(30), MomentKind.Transcript, 2),
+            MatchedTerms = ["sunset"],
+        };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Panel.Transcript!.Rows.Count == 3);
+
+        var player = bed.Players.Player;
+        Assert.EndsWith(" 00:00:29 paused", player.Requests[0], StringComparison.Ordinal);
+        Assert.Equal("Matched at 00:30 · Transcript", bed.Panel.MatchBar.Text);
+        Assert.True(bed.Panel.MatchBar.IsTranscript);
+        Assert.Same(bed.Panel.Transcript!.Rows[2], bed.Panel.Transcript.SelectedRow);
+
+        // Selecting the line on opening did not seek again; choosing another line seeks there, paused.
+        var requests = player.Requests.Count;
+        player.SetState(PlaybackState.Paused, TimeSpan.FromMinutes(1));
+        Pump.Until(() => bed.Panel.MatchBar.CanSeek);
+        requests = player.Requests.Count;
+        bed.Panel.Transcript.SelectedRow = bed.Panel.Transcript.Rows[1];
+        Assert.Equal(["Pause", "Seek 00:00:14"], player.Requests[^2..]);
+        Assert.True(player.Requests.Count > requests);
+    });
+
+    [Fact]
+    public Task WhyCard_TranscriptRow_JumpsToTheWords_AndOpenInTranscriptShowsTheTabAtTheSegment() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Transcript, IsSemantic: false, IsLessRelevant: false)
+        {
+            TranscriptMoment = new MatchMoment(TimeSpan.FromSeconds(30), MomentKind.Transcript, 2),
+            MatchedTerms = ["sunset"],
+        };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Panel.Transcript!.Rows.Count == 3);
+        bed.Panel.Transcript!.ShowSegment(null);
+        bed.Players.Player.SetState(PlaybackState.Paused, TimeSpan.FromMinutes(1));
+        Pump.Until(() => bed.Panel.MatchBar.CanSeek);
+
+        // The card's row is filled from the editor's transcript text; set it as a load would.
+        bed.Panel.Editor.Transcript.Text = "We watched the sunset over the beach.";
+        Pump.Until(() => bed.Panel.WhyCard.Rows.Any(row => row.OpenInTranscriptCommand is not null));
+        var row = bed.Panel.WhyCard.Rows.Single(row => row.OpenInTranscriptCommand is not null);
+        Assert.Equal("Open in transcript", row.OpenInTranscriptText);
+        Assert.Equal("00:30", row.MomentText);
+
+        row.JumpCommand!.Execute(null);
+        Assert.Equal(["Pause", "Seek 00:00:30"], bed.Players.Player.Requests[^2..]);
+        Assert.Equal(0, bed.Panel.SelectedTab);
+
+        row.OpenInTranscriptCommand!.Execute(null);
+        Assert.Equal((int)DetailsTab.Transcript, bed.Panel.SelectedTab);
+        Assert.Same(bed.Panel.Transcript!.Rows[2], bed.Panel.Transcript.SelectedRow);
+    });
+
+    [Fact]
     public Task FolderBackOnline_ReloadsTheShownItem_WithoutASelectionChange() => TestApp.RunAsync(() =>
     {
         var bed = new Bed(this, 3, withStrip: true) { Availability = ItemAvailability.Offline, Type = MediaType.Video };
@@ -1010,7 +1074,7 @@ public sealed class DetailsPanelTests : IDisposable
         private readonly string original;
         private readonly string corrupt;
 
-        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null)
+        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null, bool withTranscript = false)
         {
             this.test = test;
             original = test.WriteImage("original.png", 400, 300);
@@ -1031,7 +1095,7 @@ public sealed class DetailsPanelTests : IDisposable
             Strip = withStrip ? new KeyframeStripViewModel(this, null, null, Localizer.Current) : null;
             Video = withVideo ? new VideoPlayerViewModel(Players, null, null, Layout, Localizer.Current) : null;
             Panel = new DetailsPanelViewModel(
-                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source);
+                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source, transcript: withTranscript ? new TranscriptTabViewModel(this, Localizer.Current) : null);
             Selection.ConfirmChange = Guard.ConfirmLeaveAsync;
         }
 
@@ -1095,6 +1159,14 @@ public sealed class DetailsPanelTests : IDisposable
 
         public void Wait(Task task) => Pump.Until(() => task.IsCompleted);
 
+        private static ItemTranscriptView SpeechTranscript()
+        {
+            var id = Id<MediaItem>.New();
+            var run = AnalysisRun.Start(id, AnalyzerKeys.Transcript, ModelRegistration.Create("local", "whisper", "1", null, null, DateTimeOffset.UnixEpoch), null, DateTimeOffset.UnixEpoch);
+            var transcript = ItemTranscript.For(run, TranscriptKind.Speech, "en", [.. new[] { 0, 14, 30 }.Select(seconds => (TimeSpan.FromSeconds(seconds), TimeSpan.FromSeconds(seconds + 4), $"Line at {seconds}"))], DateTimeOffset.UnixEpoch);
+            return new ItemTranscriptView(TranscriptTabState.Transcript, transcript);
+        }
+
         public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
             if (request is GetItemMetadataQuery metadata)
@@ -1111,6 +1183,11 @@ public sealed class DetailsPanelTests : IDisposable
             {
                 BulkQueries.Add(bulk);
                 return Task.FromResult((TResponse)(object)BulkView);
+            }
+
+            if (request is GetItemTranscriptQuery)
+            {
+                return Task.FromResult((TResponse)(object)SpeechTranscript());
             }
 
             if (request is GetItemKeyframesQuery)

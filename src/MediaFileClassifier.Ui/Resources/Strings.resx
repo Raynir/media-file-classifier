@@ -220,6 +220,9 @@
   <data name="Match_Card_Visual" xml:space="preserve">
     <value>The picture looks like your search.</value>
   </data>
+  <data name="Match_OpenInTranscript" xml:space="preserve">
+    <value>Open in transcript</value>
+  </data>
   <data name="Match_JumpTo" xml:space="preserve">
     <value>Jump to {0}</value>
     <comment>{0}: the time in the video, e.g. 1:24.</comment>

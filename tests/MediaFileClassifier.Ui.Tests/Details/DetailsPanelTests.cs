@@ -1,6 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Labs.AnimatedImage;
 using Avalonia.Interactivity;
@@ -643,6 +645,44 @@ public sealed class DetailsPanelTests : IDisposable
             Assert.Equal(field, Assert.IsType<EditableFieldViewModel>(focused.DataContext).Field);
         }
 
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TranscriptTab_HighlightsTheMatchedTerms_OnlyWhileASearchIsActive(bool searching) => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        if (searching)
+        {
+            bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Transcript, IsSemantic: false, IsLessRelevant: false)
+            {
+                TranscriptMoment = new MatchMoment(TimeSpan.FromSeconds(14), MomentKind.Transcript, 1),
+                MatchedTerms = ["14"],
+            };
+        }
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Panel.Transcript!.Rows.Count == 3);
+        bed.Panel.SelectedTab = (int)DetailsTab.Transcript;
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        Dispatcher.UIThread.RunJobs();
+
+        var lines = view.GetVisualDescendants().OfType<MediaFileClassifier.Ui.Controls.SelectableHighlightedText>().ToList();
+        Assert.Equal(3, lines.Count);
+        var marked = lines.Select(line => string.Concat(line.Inlines!.OfType<Run>().Where(run => run.FontWeight == FontWeight.SemiBold).Select(run => run.Text))).ToList();
+        Assert.Equal(searching ? ["", "14", ""] : ["", "", ""], marked);
+        Assert.Equal(searching ? ["14"] : [], bed.Panel.Transcript!.Terms);
+
+        // The lines are selectable text, but a click on one still chooses it.
+        var point = lines[2].TranslatePoint(new Point(4, 4), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Assert.Same(bed.Panel.Transcript.Rows[2], bed.Panel.Transcript.SelectedRow);
         window.Close();
     });
 

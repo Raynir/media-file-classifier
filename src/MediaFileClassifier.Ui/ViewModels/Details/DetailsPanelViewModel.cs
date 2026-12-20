@@ -764,6 +764,18 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     // Choosing a line of the Transcript tab seeks the player to it, paused (E09-S06-T04).
     private void OnSegmentChosen(object? sender, TranscriptRowViewModel row) => SeekToMatch(row.Start);
 
+    // Where the search matched in the transcript, and the words it matched there (E09-S06-T04, MFC-1182).
+    private void ShowTranscriptMatch(ResultMatch? match)
+    {
+        if (Transcript is null)
+        {
+            return;
+        }
+
+        Transcript.Terms = match is { IsSource: false } ? match.MatchedTerms : [];
+        Transcript.ShowSegment(match?.TranscriptMoment?.SegmentIndex);
+    }
+
     // "Open in transcript" on the card: the tab shows with the matched segment selected, and the player goes there.
     private void OpenInTranscript(MatchMoment moment)
     {
@@ -795,7 +807,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
         Video?.ShowMatch(Video is { IsActive: true, FailureText: null } ? match?.BestMoment?.Time : null);
         Strip?.ShowBest(match?.KeyframeMoment?.Time);
-        Transcript?.ShowSegment(match?.TranscriptMoment?.SegmentIndex);
+        ShowTranscriptMatch(match);
         if (match?.BestMoment is null)
         {
             matchOpenedFor = null;
@@ -1060,7 +1072,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         var match = MatchOf(item);
         Video?.Show(item);
         Strip?.Show(item, match?.KeyframeMoment?.Time);
-        Transcript?.ShowSegment(match?.TranscriptMoment?.SegmentIndex);
+        ShowTranscriptMatch(match);
         MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
         if (Video is { } video)
         {

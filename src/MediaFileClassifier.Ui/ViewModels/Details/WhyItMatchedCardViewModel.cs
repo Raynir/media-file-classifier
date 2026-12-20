@@ -44,6 +44,16 @@ public sealed record MatchRowViewModel(
     public string? JumpName { get; init; }
 
     /// <summary>
+    /// Gets the command of the "Open in transcript" link, or <see langword="null"/> for a row without one.
+    /// </summary>
+    public ICommand? OpenInTranscriptCommand { get; init; }
+
+    /// <summary>
+    /// Gets the link's text.
+    /// </summary>
+    public string? OpenInTranscriptText { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the row shows tag chips.
     /// </summary>
     public bool HasChips => Chips.Count > 0;
@@ -75,6 +85,11 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
     /// Gets or sets what a time button does: seeks the video to a moment.
     /// </summary>
     public Action<TimeSpan>? SeekTo { get; set; }
+
+    /// <summary>
+    /// Gets or sets what "Open in transcript" does: shows the Transcript tab at the matched segment and seeks there.
+    /// </summary>
+    public Action<MatchMoment>? OpenInTranscript { get; set; }
 
     /// <summary>
     /// Gets the rows; empty while browsing.
@@ -116,7 +131,7 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
 
         var terms = match.MatchedTerms;
         var rows = new List<MatchRowViewModel>(4);
-        Add(rows, match, SearchFields.Transcript, "Icon.Speech", "Search_Field_Transcript", editor.Transcript.Text, terms, excerpt: true);
+        Add(rows, match, SearchFields.Transcript, "Icon.Speech", "Search_Field_Transcript", editor.Transcript.Text, terms, excerpt: true, match.TranscriptMoment);
         Add(rows, match, SearchFields.Title, "Icon.Title", "Search_Field_Title", Text(editor, DescriptiveField.Title), terms, excerpt: false);
         if (match.Fields.HasFlag(SearchFields.Tags))
         {
@@ -161,7 +176,7 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
     private static string? Text(MetadataEditorViewModel editor, DescriptiveField field) =>
         editor.Descriptive.Concat(editor.Analysis).FirstOrDefault(candidate => candidate.Field == field)?.Text;
 
-    private void Add(List<MatchRowViewModel> rows, ResultMatch match, SearchFields field, string icon, string labelKey, string? text, IReadOnlyList<string> terms, bool excerpt)
+    private void Add(List<MatchRowViewModel> rows, ResultMatch match, SearchFields field, string icon, string labelKey, string? text, IReadOnlyList<string> terms, bool excerpt, MatchMoment? spoken = null)
     {
         if (!match.Fields.HasFlag(field) || string.IsNullOrWhiteSpace(text))
         {
@@ -172,6 +187,27 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
         var shown = !excerpt
             ? text
             : MatchExcerpt.Around(text, terms) ?? (text.Length > FallbackLength ? text[..FallbackLength].TrimEnd() + "…" : text);
-        rows.Add(new MatchRowViewModel(MatchBadge.IconFor(icon), localizer.Get(labelKey), shown.ReplaceLineEndings(" "), [], terms, null, null, null));
+        if (spoken is null)
+        {
+            rows.Add(new MatchRowViewModel(MatchBadge.IconFor(icon), localizer.Get(labelKey), shown.ReplaceLineEndings(" "), [], terms, null, null, null));
+            return;
+        }
+
+        // Where it was said (E09-S06-T04): the time seeks, the link opens the Transcript tab at the segment.
+        var time = Format.Timestamp(spoken.Time);
+        rows.Add(new MatchRowViewModel(
+            MatchBadge.IconFor(icon),
+            localizer.Get(labelKey),
+            shown.ReplaceLineEndings(" "),
+            [],
+            terms,
+            spoken.Time,
+            time,
+            new RelayCommand(() => SeekTo?.Invoke(spoken.Time)))
+        {
+            JumpName = localizer.Format("Match_JumpTo", time),
+            OpenInTranscriptCommand = new RelayCommand(() => OpenInTranscript?.Invoke(spoken)),
+            OpenInTranscriptText = localizer.Get("Match_OpenInTranscript"),
+        });
     }
 }

@@ -10,11 +10,12 @@ namespace MediaFileClassifier.Testing.AI;
 public sealed class InMemoryModelStore : IModelStore
 {
     /// <inheritdoc />
-    public event EventHandler? ModelsChanged
-    {
-        add { }
-        remove { }
-    }
+    public event EventHandler? ModelsChanged;
+
+    /// <summary>
+    /// Raises <see cref="ModelsChanged"/>, as the store does after an install or a delete.
+    /// </summary>
+    public void RaiseModelsChanged() => ModelsChanged?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
     /// Gets the installed models that the queries answer from.

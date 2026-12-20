@@ -60,4 +60,9 @@ public static class AnalyzerReasons
     /// FFmpeg couldn't read the video's audio, e.g. a damaged stream.
     /// </summary>
     public const string AudioFailed = "AudioFailed";
+
+    /// <summary>
+    /// The speech model size was switched while a video was transcribed, so the video is transcribed again with the new size.
+    /// </summary>
+    public const string ModelChanged = "ModelChanged";
 }

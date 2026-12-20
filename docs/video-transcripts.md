@@ -65,6 +65,13 @@ Measured on the CPU (i7-14700HX, `ggml-small.bin`, 8 threads):
 - **Moment of a hit:** `ITranscriptRepository.FindMatchingSegmentsAsync(items, terms)` matches any of the words the way search does (prefix, Russian stem, `ё` folded) and returns each item's best segment by BM25 (stem-only matches weigh less), for the match explanation's "jump to the moment" (E09-S06). It reads only the item's rows: one item's segments have consecutive IDs, so the MATCH is pinned to that rowid range.
 - **Search itself** is unchanged: the transcript text is in `search_text.transcript` with its own BM25 weight.
 
+## Model sizes and wiring (T05)
+
+- **Catalogue:** six entries of purpose `Transcription` (`whisper-tiny`, `-base`, `-small`, `-medium`, `-large-v3-turbo`, `-large-v3`), each with one `standard` tier holding the ggml file (role `model`), hash-locked at a pinned `ggerganov/whisper.cpp` revision (D833). Sizes: 78 MB, 148 MB, 488 MB, 1.5 GB, 1.6 GB, 3.1 GB.
+- **Choice:** the app setting `ai.speechModel` (`SpeechSettings.Model`) holds the model ID in use. `SpeechModelSelection` (Infrastructure.AI) turns it into the file the provider loads. While the setting is empty, the first size that gets installed is chosen and stored (Small if installed, Base on computers under 8 GB of memory); after that a chosen size that is not installed means no model, so deleting the one in use stops transcription instead of switching silently (D891).
+- **Provider:** `AddAi` registers `WhisperTranscriptionProvider` with that file source, the bundled `SileroSpeechDetector` and D870 thread counts. A model change is picked up by the next call; the replaced factory is released once no call runs.
+- **Runtime:** CPU only (D899). Measured on an RTX 4070 laptop with `ggml-small` and a 6 s clip: CPU 13.7–15.6 s, Vulkan 12.8–15.8 s, so no gain; Vulkan adds 58 MB and CUDA 155 MB plus the user's CUDA 12 install.
+- **Re-transcribing:** `CurrentProvenance` includes the `transcript` analyzer when its provider has an installed model, so transcripts of another size are outdated; indexed videos that were never transcribed (and did not fail for good) count too. The model settings offer `RetranscribeVideosCommand` for the videos another size transcribed (transcript step only); the profile page's re-index offer covers all outdated work.
 ## Transcript tab and filter (T06)
 
 - **Filter:** `ContainsSpeechFilter` (`has-speech`, order 545, Boolean) is `EXISTS` on `transcript` with `kind = 0` (Speech), so items whose run found no speech or no audio are left out.

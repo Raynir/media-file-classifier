@@ -79,7 +79,7 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
     /// Gets the model tier as last listed.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Details), nameof(LicenseUrl), nameof(CanDownload))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(Details), nameof(LicenseUrl), nameof(CanDownload), nameof(IsSpeech), nameof(Hint))]
     public partial ModelListEntry Entry { get; private set; }
 
     /// <summary>
@@ -92,7 +92,9 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
         nameof(IsInstalledIdle),
         nameof(IsDownloading),
         nameof(IsInstalling),
-        nameof(IsConfirmingDelete))]
+        nameof(IsConfirmingDelete),
+        nameof(CanUse),
+        nameof(CanSelect))]
     public partial ModelRowState State { get; private set; }
 
     /// <summary>
@@ -126,9 +128,52 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
     public partial string DeleteQuestion { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Gets a value indicating whether the row is a Whisper size, which has a radio, a hint and a badge (E06-S09-T05).
+    /// </summary>
+    public bool IsSpeech => Entry.Purpose == ModelPurpose.Transcription;
+
+    /// <summary>
+    /// Gets a value indicating whether the size is the one in use. The model list sets it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUse))]
+    public partial bool IsInUse { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the size is the one recommended for this computer. The model list sets it.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsRecommended { get; set; }
+
+    /// <summary>
+    /// Gets what the model list does when the size is chosen.
+    /// </summary>
+    public Action<ModelRowViewModel>? UseRequested { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the size can be chosen: it is installed and idle.
+    /// </summary>
+    public bool CanSelect => IsSpeech && State == ModelRowState.Installed;
+
+    /// <summary>
+    /// Gets a value indicating whether the Use button shows: an installed size that isn't in use.
+    /// </summary>
+    public bool CanUse => CanSelect && !IsInUse;
+
+    /// <summary>
+    /// Tells the view to show <see cref="IsInUse"/> again, e.g. when a radio button was clicked and the change failed.
+    /// </summary>
+    public void RefreshInUse() => OnPropertyChanged(nameof(IsInUse));
+
+    /// <summary>
+    /// Gets the one-line hint of a Whisper size: speed and accuracy.
+    /// </summary>
+    public string Hint => IsSpeech ? localizer.Get(HintKey(Entry.ModelId)) : string.Empty;
+
+    /// <summary>
     /// Gets the row's title, e.g. "SigLIP 2 — Compact".
     /// </summary>
-    public string Name => localizer.Format("Models_Name", Entry.DisplayName, Entry.TierDisplayName);
+    public string Name => IsSpeech ? Entry.DisplayName : localizer.Format("Models_Name", Entry.DisplayName, Entry.TierDisplayName);
 
     /// <summary>
     /// Gets the row's details: precision, size, license and version.
@@ -138,14 +183,17 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
         get
         {
             var parts = new List<string>(4);
-            if (Entry.Precision is { } precision)
+            if (!IsSpeech && Entry.Precision is { } precision)
             {
                 parts.Add(precision);
             }
 
             parts.Add(Format.FileSize(Entry.Size));
             parts.Add(Entry.License ?? localizer.Get("Models_LicenseUnknown"));
-            parts.Add(localizer.Format("Models_Version", Entry.Version));
+            if (!IsSpeech)
+            {
+                parts.Add(localizer.Format("Models_Version", Entry.Version));
+            }
             return string.Join(" · ", parts);
         }
     }
@@ -218,7 +266,21 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
         Status = statusArgs.Length == 0 ? localizer.Get(statusKey) : localizer.Format(statusKey, statusArgs);
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(Hint));
     }
+
+    private static string HintKey(string modelId) => modelId switch
+    {
+        "whisper-tiny" => "Models_Speech_Tiny",
+        "whisper-base" => "Models_Speech_Base",
+        "whisper-small" => "Models_Speech_Small",
+        "whisper-medium" => "Models_Speech_Medium",
+        "whisper-large-v3-turbo" => "Models_Speech_Turbo",
+        _ => "Models_Speech_Large",
+    };
+
+    [RelayCommand]
+    private void Use() => UseRequested?.Invoke(this);
 
     /// <inheritdoc />
     public void Dispose()
@@ -248,7 +310,7 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
         SetStatus("Models_StatusDownloading", isError: false, Format.FileSize(0), Format.FileSize(Entry.Size));
         try
         {
-            var command = new DownloadModelCommand(purpose, new Progress<ModelDownloadProgress>(OnProgress)) { TierId = Entry.TierId };
+            var command = new DownloadModelCommand(purpose, new Progress<ModelDownloadProgress>(OnProgress)) { TierId = Entry.TierId, ModelId = Entry.ModelId };
             await sender.Send(command, cancellation.Token);
             Installed();
         }
@@ -294,7 +356,7 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
         SetStatus("Models_StatusInstalling", isError: false);
         try
         {
-            var installed = await sender.Send(new ImportModelCommand(purpose, paths, null));
+            var installed = await sender.Send(new ImportModelCommand(purpose, paths, null) { ModelId = Entry.ModelId });
             if (installed is null || installed.TierId == Entry.TierId)
             {
                 Installed();
@@ -355,6 +417,11 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
         DeleteQuestion = usedBy.Count == 0
             ? localizer.Format("Models_DeleteQuestion", Name)
             : localizer.Format("Models_DeleteQuestionUsed", Name, string.Join(", ", usedBy.Select(Path.GetFileName)));
+        if (IsSpeech && IsInUse)
+        {
+            DeleteQuestion = $"{DeleteQuestion} {localizer.Get("Models_Speech_DeleteWarning")}";
+        }
+
         State = ModelRowState.ConfirmingDelete;
     }
 

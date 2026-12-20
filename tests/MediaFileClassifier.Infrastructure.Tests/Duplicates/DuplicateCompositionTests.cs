@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -59,5 +60,33 @@ public sealed class DuplicateCompositionTests : IDisposable
         }, TestContext.Current.CancellationToken);
 
         await resolve.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ProvidersFirst_ThenTheSpeechProvider_Resolve()
+    {
+        await using var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<IAppPaths>(new AppPaths(dataDirectory))
+            .AddSingleton<IMediaFileSource, FileSystemMediaFileSource>()
+            .AddSingleton<Abstractions.Platform.IPlatformServices>(new TestSupport.FakePlatformServices())
+            .AddInfrastructure()
+            .AddAi()
+            .AddDataAccess()
+            .AddJobs()
+            .AddMedia()
+            .AddSearch()
+            .AddUseCases()
+            .BuildServiceProvider();
+
+        // The Whisper provider reads the speech model setting, and the settings reach the library session, which reaches
+        // the providers: resolving the provider list first once hung startup (E06-S09-T05).
+        var resolve = Task.Run(
+            () => services.GetRequiredService<IAiProviderRegistry>().Providers.OfType<ITranscriptionProvider>().ToList(),
+            TestContext.Current.CancellationToken);
+
+        var speech = await resolve.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        Assert.Single(speech);
     }
 }

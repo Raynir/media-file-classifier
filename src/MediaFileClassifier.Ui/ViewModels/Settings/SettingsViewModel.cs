@@ -201,6 +201,21 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Selects a category, clearing any search, e.g. so "Open model settings" lands on the AI models page.
+    /// </summary>
+    /// <param name="category">The category name, one of <see cref="SettingCategories"/>.</param>
+    public void SelectCategory(string category)
+    {
+        if (Categories.FirstOrDefault(candidate => candidate.Category == category) is not { } match)
+        {
+            return;
+        }
+
+        SearchText = string.Empty;
+        SelectedCategory = match;
+    }
+
     partial void OnSelectedCategoryChanged(SettingsCategoryViewModel? value)
     {
         if (value is not null && IsSearching)

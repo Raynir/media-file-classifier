@@ -36,6 +36,13 @@ public sealed class ImportModelCommandHandlerTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task ModelOfAnotherPurpose_Throws()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => handler.Handle(new ImportModelCommand(ModelPurpose.Transcription, ["vision_model.onnx"], null) { ModelId = "siglip2" }, Token));
+    }
+
+    [Fact]
     public async Task AllFilesOfBothTiers_PrefersTheDefaultTier_WithTheCataloguedHashes()
     {
         string[] paths = [@"C:\m\VISION_MODEL.onnx", @"C:\m\text_model.onnx", @"C:\m\text_model_fp16.onnx"];

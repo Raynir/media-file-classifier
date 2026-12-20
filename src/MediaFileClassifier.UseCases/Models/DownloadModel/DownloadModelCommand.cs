@@ -16,4 +16,10 @@ public sealed record DownloadModelCommand(ModelPurpose Purpose, IProgress<ModelD
     /// <see langword="null"/> for the tier that suits the hardware (E19-S03-T04).
     /// </summary>
     public string? TierId { get; init; }
+
+    /// <summary>
+    /// Gets the ID of the catalogue entry to download, when the purpose has several (the Whisper sizes, the describers);
+    /// <see langword="null"/> for the purpose's default entry.
+    /// </summary>
+    public string? ModelId { get; init; }
 }

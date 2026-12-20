@@ -89,6 +89,12 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                     byAnalyzer[provenance.Analyzer] = string.Equals(provenance.Analyzer, AnalyzerKeys.Embedding, StringComparison.Ordinal)
                         ? await OutdatedEmbeddingsAsync(db, CurrentModels(models, provenance), token).ConfigureAwait(false)
                         : await OutdatedRunsAsync(db, provenance, models, token).ConfigureAwait(false);
+                    if (string.Equals(provenance.Analyzer, AnalyzerKeys.Transcript, StringComparison.Ordinal))
+                    {
+                        // Videos analysed before speech recognition was available can be transcribed now (E06-S09-T05).
+                        var untranscribed = await UntranscribedVideosAsync(db, token).ConfigureAwait(false);
+                        byAnalyzer[provenance.Analyzer] = [.. byAnalyzer[provenance.Analyzer], .. untranscribed];
+                    }
                 }
 
                 return new OutdatedAnalysis(byAnalyzer);
@@ -266,6 +272,17 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             .Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    // Indexed videos without an active or staged transcript run, unless transcribing them failed for good or doesn't apply.
+    private static async Task<IReadOnlyList<Id<MediaItem>>> UntranscribedVideosAsync(LibraryDbContext db, CancellationToken cancellationToken) =>
+        await db.MediaItems.AsNoTracking()
+            .Where(item => item.MediaType == MediaType.Video && item.Status == MediaItemStatus.Indexed)
+            .Where(item => !db.AnalysisRuns.Any(run => run.ItemId == item.Id && run.Analyzer == AnalyzerKeys.Transcript && (run.IsActive || run.IsStaged)))
+            .Where(item => !db.AnalyzerStates.Any(state => state.ItemId == item.Id
+                && state.Analyzer == AnalyzerKeys.Transcript
+                && ((state.Status == AnalyzerStatus.Failed && !state.IsRetryable) || state.Status == AnalyzerStatus.NotApplicable)))
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     // Items with vectors, none of them from a current model.
     private static async Task<IReadOnlyList<Id<MediaItem>>> OutdatedEmbeddingsAsync(

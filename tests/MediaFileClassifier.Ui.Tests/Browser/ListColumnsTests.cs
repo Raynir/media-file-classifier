@@ -20,7 +20,7 @@ public sealed class ListColumnsTests
     [Fact]
     public Task Defaults_ShowEveryColumnButTheFolder_ThumbnailFirst() => TestApp.RunAsync(() =>
     {
-        var columns = new ListColumnsViewModel();
+        var columns = new ListColumnsViewModel(clock: new ManualClock());
 
         Assert.Equal(ListColumnKind.Thumbnail, columns.Columns[0].Kind);
         Assert.Equal(Enum.GetValues<ListColumnKind>().Length, columns.Columns.Count);
@@ -31,14 +31,14 @@ public sealed class ListColumnsTests
     public Task Setup_SurvivesARestart() => TestApp.RunAsync(() =>
     {
         var store = new InMemorySettingsStore();
-        var columns = new ListColumnsViewModel(store);
+        var columns = new ListColumnsViewModel(store, new ManualClock());
         columns.Resize(ListColumnKind.Name, 400);
         columns.SetVisible(ListColumnKind.Folder, true);
         columns.SetVisible(ListColumnKind.Duration, false);
         columns.Move(ListColumnKind.Size, 1);
         columns.SaveNow();
 
-        var restarted = new ListColumnsViewModel(store);
+        var restarted = new ListColumnsViewModel(store, new ManualClock());
 
         Assert.Equal(columns.Columns.Select(Describe), restarted.Columns.Select(Describe));
         Assert.Equal(ListColumnKind.Size, restarted.Columns[1].Kind);
@@ -90,7 +90,7 @@ public sealed class ListColumnsTests
     [InlineData("Name:abc,Type:,:5,Thumbnail:10,Name:Infinity")]
     public void Parse_BadText_GivesTheDefaults(string text)
     {
-        Assert.Equal(new ListColumnsViewModel().Columns.Select(Describe), ListColumnsViewModel.Parse(text).Select(Describe));
+        Assert.Equal(new ListColumnsViewModel(clock: new ManualClock()).Columns.Select(Describe), ListColumnsViewModel.Parse(text).Select(Describe));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class ListColumnsTests
     [Fact]
     public Task Thumbnail_CantBeMovedResizedOrHidden_AndNothingMovesBeforeIt() => TestApp.RunAsync(() =>
     {
-        var columns = new ListColumnsViewModel();
+        var columns = new ListColumnsViewModel(clock: new ManualClock());
         var width = columns[ListColumnKind.Thumbnail].Width;
 
         columns.Resize(ListColumnKind.Thumbnail, 300);
@@ -127,14 +127,14 @@ public sealed class ListColumnsTests
     [Fact]
     public Task Reset_PutsTheDefaultsBack() => TestApp.RunAsync(() =>
     {
-        var columns = new ListColumnsViewModel();
+        var columns = new ListColumnsViewModel(clock: new ManualClock());
         columns.Resize(ListColumnKind.Name, 500);
         columns.Move(ListColumnKind.Status, 1);
         columns.SetVisible(ListColumnKind.Type, false);
 
         columns.ResetCommand.Execute(null);
 
-        Assert.Equal(new ListColumnsViewModel().Columns.Select(Describe), columns.Columns.Select(Describe));
+        Assert.Equal(new ListColumnsViewModel(clock: new ManualClock()).Columns.Select(Describe), columns.Columns.Select(Describe));
     });
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class ListColumnsTests
     [InlineData(99999, ListColumnKind.Favorite)]
     public Task ColumnAt_FindsTheColumnUnderThePointer(double x, ListColumnKind expected) => TestApp.RunAsync(() =>
     {
-        Assert.Equal(expected, ListHeaderView.ColumnAt(new ListColumnsViewModel(), x)?.Kind);
+        Assert.Equal(expected, ListHeaderView.ColumnAt(new ListColumnsViewModel(clock: new ManualClock()), x)?.Kind);
     });
 
     [Theory]

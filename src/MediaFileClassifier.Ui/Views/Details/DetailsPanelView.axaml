@@ -365,7 +365,6 @@
                                          Content="{Binding OpenInTranscriptText}"
                                          Command="{Binding OpenInTranscriptCommand}"
                                          IsVisible="{Binding OpenInTranscriptCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                         Padding="0"
                                          HorizontalAlignment="Left"
                                          AutomationProperties.Name="{Binding OpenInTranscriptText}" />
                         <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding HasChips}">

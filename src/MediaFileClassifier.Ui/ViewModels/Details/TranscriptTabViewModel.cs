@@ -198,6 +198,13 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     public async Task LoadAsync(Id<MediaItem>? id)
     {
         var load = ++loads;
+        if (itemId != id && Rows.Count > 0)
+        {
+            // Another video: its lines must not show, nor be selected, while its transcript loads.
+            Rows = [];
+            SelectedRow = null;
+        }
+
         itemId = id;
         if (id is null)
         {
@@ -264,6 +271,12 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
 
     partial void OnSelectedRowChanged(TranscriptRowViewModel? value)
     {
+        if (!showing)
+        {
+            // The user's own choice replaces where the search matched.
+            pendingSegment = null;
+        }
+
         if (value is not null && !showing)
         {
             SegmentChosen?.Invoke(this, value);

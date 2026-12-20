@@ -509,9 +509,20 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         CancellationToken cancellationToken)
     {
         var ids = hits.Where(hit => hit.MatchedFields.HasFlag(SearchFields.Transcript)).Select(hit => hit.ItemId).ToList();
-        return ids.Count == 0 || terms.Count == 0
-            ? new Dictionary<Id<MediaItem>, TranscriptSegmentMatch>()
-            : await sender.Send(new FindTranscriptMomentsQuery(ids, terms), cancellationToken).ConfigureAwait(false);
+        if (ids.Count == 0 || terms.Count == 0)
+        {
+            return new Dictionary<Id<MediaItem>, TranscriptSegmentMatch>();
+        }
+
+        try
+        {
+            return await sender.Send(new FindTranscriptMomentsQuery(ids, terms), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The moment only adds a seek: the page shows without it rather than failing.
+            return new Dictionary<Id<MediaItem>, TranscriptSegmentMatch>();
+        }
     }
 
     /// <inheritdoc />

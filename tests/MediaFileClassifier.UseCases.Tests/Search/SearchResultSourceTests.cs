@@ -343,6 +343,22 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Search_WhenTheSegmentLookupFails_TheHitsStillShow_WithoutAMoment()
+    {
+        await OpenLibraryAsync(1);
+        var id = library!.ItemList.Items[0].Id;
+        sender.Terms = ["sunset"];
+        sender.MomentFailure = new InvalidOperationException("fts broke");
+        sender.Hits = [new SearchHit(id, 0.9, null, null, SearchFields.Transcript)];
+        source.SetText("sunset");
+
+        var page = await source.GetPageAsync(0, 10, Token);
+
+        Assert.Single(page);
+        Assert.Null(source.GetMatch(id)!.TranscriptMoment);
+    }
+
+    [Fact]
     public async Task Search_WithoutTranscriptHits_DoesNotLookForSegments()
     {
         await OpenLibraryAsync(1);
@@ -917,6 +933,8 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
         public List<FindTranscriptMomentsQuery> MomentQueries { get; } = [];
 
+        public Exception? MomentFailure { get; set; }
+
         public int LessRelevantCount { get; set; }
 
         public SemanticSearchStatus Semantic { get; set; } = SemanticSearchStatus.Used;
@@ -946,6 +964,11 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
             if (request is FindTranscriptMomentsQuery moments)
             {
                 MomentQueries.Add(moments);
+                if (MomentFailure is { } failure)
+                {
+                    throw failure;
+                }
+
                 return (TResponse)(object)(IReadOnlyDictionary<Id<MediaItem>, TranscriptSegmentMatch>)moments.ItemIds.Where(Segments.ContainsKey).ToDictionary(id => id, id => Segments[id]);
             }
 

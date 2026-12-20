@@ -4,6 +4,11 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Fixed
+
+- The rows of the "Why it matched" card that have an editor field can be used from the keyboard (MFC-1184): Tab reaches the row (with a focus ring) and Enter or Space focuses its field, as a click does.
+- The Transcript tab marks the search terms only when the result matched on the transcript (MFC-1185): a result found by another field alone, such as the title, no longer has words marked in a transcript that played no part in it.
+
 ## 1.7.0 — 2026-12-20
 
 ### Added

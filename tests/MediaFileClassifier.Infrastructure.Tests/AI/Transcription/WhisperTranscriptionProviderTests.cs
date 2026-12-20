@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Audio;
 using MediaFileClassifier.Infrastructure.AI.Transcription;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.DependencyInjection;
 using static MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails.ThumbnailTestSupport;
 
@@ -126,6 +127,28 @@ public sealed class WhisperTranscriptionProviderTests
         Assert.Equal(ProviderHealthStatus.Healthy, (await provider.CheckHealthAsync(Token)).Status);
     }
 
+    [Fact]
+    public async Task TranscribeAsync_SizeSwitchedDuringACall_BothCallsFinishAndTheNewSizeIsUsed()
+    {
+        var path = WhisperTestModel.RequireFile();
+        var small = new WhisperModelFile(path, new ModelIdentity(WhisperTranscriptionProvider.ProviderId, "whisper-small"));
+        var other = new WhisperModelFile(path, new ModelIdentity(WhisperTranscriptionProvider.ProviderId, "whisper-medium"));
+        var current = small;
+        var detector = new GatedNoSpeech();
+        using var provider = new WhisperTranscriptionProvider(() => current, detector, () => 1, new ManualClock());
+        var silence = new AudioWindow(0, TimeSpan.Zero, new float[AudioFormat.SampleRate], IsLast: true);
+
+        var first = provider.TranscribeAsync(silence, TranscriptionOptions.Default, Token);
+        await detector.Entered.Task.WaitAsync(TimeSpan.FromSeconds(60), Token);
+        current = other;
+        var second = await provider.TranscribeAsync(silence, TranscriptionOptions.Default, Token);
+        detector.Release.SetResult();
+        var firstResult = await first.WaitAsync(TimeSpan.FromSeconds(60), Token);
+
+        Assert.Equal("whisper-small", firstResult.Model.ModelName);
+        Assert.Equal("whisper-medium", second.Model.ModelName);
+    }
+
     private static async Task<Transcript> TranscribeVideoAsync(string path, TranscriptionOptions options)
     {
         var model = WhisperTestModel.RequireFile();
@@ -159,6 +182,27 @@ public sealed class WhisperTranscriptionProviderTests
             },
             Token);
         return samples;
+    }
+
+    // Holds the first call after it chose its model until the test lets it go.
+    private sealed class GatedNoSpeech : ISpeechDetector
+    {
+        private int calls;
+
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<IReadOnlyList<SpeechSpan>> DetectAsync(AudioWindow window, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                Entered.SetResult();
+                await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return [];
+        }
     }
 
     private sealed class NoSpeech : ISpeechDetector

@@ -1,0 +1,39 @@
+# UI smoke script for the jump to the spoken words (E09-S06-T04, MFC-509). Steps: docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/transcript-match.smoke --out artifacts/ui-smoke
+# Transcripts need FFmpeg and a Whisper model, so one is seeded as the analysis would store it; the search then finds
+# the video by words said in its third line.
+
+window 1400x1150
+command view.theme-light
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+seed-transcript speech video-short.mp4
+command view.details-expanded
+
+focus SearchBox
+type sunset
+key Enter
+wait-for items 1
+wait 1s
+shot 00-transcript-badge
+
+# The video opens paused before the words; the bar says where, with the speech icon.
+select video-short.mp4
+wait-for visible MatchBar
+wait-for visible VideoPlayerView
+wait 2000ms
+shot 01-match-bar-transcript
+
+# The card's transcript row has the time and the Open in transcript link.
+scroll-to WhyCard
+wait 500ms
+shot 02-why-card-transcript
+
+# Open in transcript shows the Transcript tab with the matched line selected (the player went there too).
+focus OpenInTranscriptLink
+key Space
+wait-for visible Segments
+wait 800ms
+shot 03-open-in-transcript

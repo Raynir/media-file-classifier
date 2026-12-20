@@ -346,10 +346,26 @@
                       HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Stretch"
                       AutomationProperties.Name="{Binding WhyCard.Title}">
+              <Expander.Styles>
+                <Style Selector="Border.MatchRow">
+                  <Setter Property="BorderThickness" Value="1" />
+                  <Setter Property="BorderBrush" Value="Transparent" />
+                  <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+                </Style>
+                <Style Selector="Border.MatchRow:focus-visible">
+                  <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
+                </Style>
+              </Expander.Styles>
               <ItemsControl ItemsSource="{Binding WhyCard.Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MatchRowViewModel">
-                    <Grid ColumnDefinitions="*,Auto" Background="Transparent" Margin="{DynamicResource Padding.Compact}" AutomationProperties.Name="{Binding AccessibleName}">
+                    <!-- A row with an editor field is a Tab stop: Enter or Space does what a click does (MFC-1184). -->
+                    <Border Classes="MatchRow"
+                            Background="Transparent"
+                            Padding="{DynamicResource Padding.Compact}"
+                            Focusable="{Binding FocusFieldCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="{DynamicResource Space.XS}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
                           <Path Data="{Binding Icon}" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource Brush.Text.Tertiary}" />
@@ -393,6 +409,7 @@
                               VerticalAlignment="Top"
                               AutomationProperties.Name="{Binding JumpName}" />
                     </Grid>
+                    </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

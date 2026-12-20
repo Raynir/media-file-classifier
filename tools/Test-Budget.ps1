@@ -17,7 +17,7 @@
 
     A runner stall is not a slow test (MFC-1179): when the runner pauses, every test running at the time takes as long as
     the pause, in every project. So a test over -FailSeconds does not fail the run when, counting itself, at least
-    -StallTests tests from at least two projects were over -FailSeconds at overlapping times. It is a warning instead, and
+    -StallTests tests from at least two projects, none in the allowlist, were over -FailSeconds and running at the same moment. It is a warning instead, and
     the summary lists the stall.
 
     -WriteAllowlist rewrites the allowlist from the TRX files: every test over the budget, one name per line.

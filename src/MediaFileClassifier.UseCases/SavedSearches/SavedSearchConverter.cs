@@ -63,10 +63,8 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
             return null;
         }
 
-        // A picture from a saved search is already its small copy: copying it again would only lose quality.
-        var copy = image.StoredVector is not null && image.Image.MediaType == CopyMediaType
-            ? image.Image.Data.ToArray()
-            : await copier.CopyAsync(image.Image.Data, cancellationToken).ConfigureAwait(false);
+        // A picture that is its small copy already (from a saved search or the history) comes back as it is.
+        var copy = await copier.CopyAsync(image.Image.Data, cancellationToken).ConfigureAwait(false);
         return copy is null ? null : SavedSearchQuery.ForImage(image.Name, vector.Vector, vector.ModelId, copy, filters, sort, descending);
     }
 

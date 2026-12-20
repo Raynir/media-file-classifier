@@ -66,6 +66,21 @@ public sealed class SavedSearchRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetListings_AnEmptyPictureBlob_IsNotAnImage()
+    {
+        var image = SavedSearch.Create("Image", Query("image"), bed.Clock.GetUtcNow());
+        await Searches.AddAsync(image, Token);
+        await using (var db = await new LibraryConnectionFactory(bed.Temporary.DatabasePath).CreateContextAsync(cancellationToken: Token))
+        {
+            await db.Database.ExecuteSqlAsync($"""UPDATE "saved_search" SET "image_copy" = zeroblob(0)""", Token);
+        }
+
+        var listing = Assert.Single(await Searches.GetListingsAsync(Token));
+
+        Assert.Equal((SavedSearchKind.Image, false), (listing.Kind, listing.HasImage));
+    }
+
+    [Fact]
     public async Task Add_NameOfAnotherIgnoringCaseAndSpaces_IsRefused()
     {
         await Searches.AddAsync(SavedSearch.Create("Red cars", Query("text"), bed.Clock.GetUtcNow()), Token);

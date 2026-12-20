@@ -4,8 +4,14 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- Search history and saved searches now make the picture of an image search with one service (MFC-1147): a 256 px upright WebP, which is what the image model reads. New history pictures are 256 px instead of 512 px; pictures stored before (up to 512 px) and sav
+
 ### Fixed
 
+- The tooltip of a saved search that shows only a picture ("find similar" with no text) has no extra gap below the picture (MFC-1149): the empty text block is hidden.
+- A saved image search whose stored picture is empty (a damaged library) is listed as a text search, like one whose picture is missing (MFC-1148); `GetListingsAsync` no longer counts an empty blob as a picture, and the fall-back to a text search now has a test.
 - The rows of the "Why it matched" card that have an editor field can be used from the keyboard (MFC-1184): Tab reaches the row (with a focus ring) and Enter or Space focuses its field, as a click does.
 - The Transcript tab marks the search terms only when the result matched on the transcript (MFC-1185): a result found by another field alone, such as the title, no longer has words marked in a transcript that played no part in it.
 
@@ -20,7 +26,6 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Match explanation for search results (E09-S06, MFC-507, MFC-501, MFC-504): a semantic hit knows its best keyframe, found during the vector scan; selecting a video result opens it paused just before that moment, with a "Matched at 1:24" bar (Back to start / Go to match, or Open in player when the app can't play it), a diamond on the timeline and a "Best match" frame in the strip. Result tiles and list rows show icon badges for where the search matched (at most three, then "+N"), the tooltip adds "Moment: 1:24", and the Overview tab starts with a "Why it matched" card whose excerpts highlight the matched terms. Transcript badges and rows will appear once video transcripts exist.
 - Match explanation polish (MFC-1181, MFC-1182): a click on a row of the "Why it matched" card (title, description, text in the image, notes) scrolls the matching editor field into view and focuses it; the Transcript tab marks the matched words in its lines while a search is active (none while browsing), and its lines are now selectable text.
 - Jump to the spoken words (E09-S06-T04, MFC-509, D886): a search hit on a video's transcript carries the best matching segment, so selecting the result opens the video paused 1 second before those words, the match bar says "Matched at 0:42 · Transcript" with the speech icon, and that line is selected in the Transcript tab. Choosing a line of the Transcript tab seeks the player to it (paused), and the Why it matched card's transcript row gets the time button and an **Open in transcript** link that shows the tab at the segment.
-
 - A "Download FFmpeg" link wherever the app says FFmpeg is missing (MFC-1170): next to Open FFmpeg folder in the setup wizard's Done notice, in Settings › General › App data, and in the message of Redo videos after FFmpeg install. It opens https://ffmpeg.org/download.html#build-windows in the browser; the app still downloads nothing (D827).
 
 ### Fixed

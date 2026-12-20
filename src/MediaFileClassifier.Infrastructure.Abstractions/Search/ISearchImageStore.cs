@@ -5,18 +5,12 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Search;
 /// <summary>
 /// The pictures of the image searches in a library's search history (E09-S08): small upright copies, kept as files in its
 /// <c>search-images</c> folder, so an image search can run again after the original was moved, deleted or only pasted.
+/// The copy itself is made by <see cref="ISearchImageCopier"/> (MFC-1147); files stored before it, up to 512 px, still open.
 /// </summary>
 public interface ISearchImageStore
 {
     /// <summary>
-    /// The longest edge of a stored copy, in pixels. The image embedding model reads 256 × 256, so a copy this size
-    /// searches practically like the original.
-    /// </summary>
-    public const int LongestEdge = 512;
-
-    /// <summary>
-    /// Makes a copy of a picture of about <see cref="LongestEdge"/> pixels on its long side, upright, and stores it under
-    /// a new name. An animated image gives its first frame.
+    /// Makes a copy of a picture with <see cref="ISearchImageCopier"/> and stores it under a new name.
     /// </summary>
     /// <param name="library">The library.</param>
     /// <param name="content">The picture's file content.</param>

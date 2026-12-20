@@ -30,6 +30,9 @@ internal sealed partial class SavedSearchRepository(
             async (db, token) => await db.SavedSearches.AsNoTracking().ToListAsync(token).ConfigureAwait(false),
             cancellationToken);
 
+    // Compared in the query, so the list doesn't load the pictures: an empty blob is no picture (MFC-1148).
+    private static readonly byte[] EmptyBlob = [];
+
     /// <inheritdoc />
     public Task<IReadOnlyList<SavedSearchListing>> GetListingsAsync(CancellationToken cancellationToken = default) =>
         connections.ReadAsync<IReadOnlyList<SavedSearchListing>>(
@@ -42,6 +45,7 @@ internal sealed partial class SavedSearchRepository(
                     EF.Property<string?>(search, "SimilarName"),
                     EF.Property<string?>(search, "ImageName"),
                     EF.Property<byte[]?>(search, "ImageCopy") != null
+                        && EF.Property<byte[]?>(search, "ImageCopy") != EmptyBlob
                         && EF.Property<float[]?>(search, "ImageEmbedding") != null
                         && EF.Property<Id<ModelRegistration>?>(search, "ImageModelId") != null))
                 .ToListAsync(token).ConfigureAwait(false),

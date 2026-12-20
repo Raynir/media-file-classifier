@@ -1,15 +1,17 @@
-using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using SkiaSharp;
 
 namespace MediaFileClassifier.Infrastructure.Media.Thumbnails;
 
 /// <summary>
-/// Makes the small WebP copy of a saved search's reference picture (E09-S09-T01) with the thumbnail code, as the custom
-/// collection covers do (D705).
+/// Makes the small WebP copy of an image search's reference picture, for saved searches (E09-S09-T01) and the search
+/// history (E09-S08), with the thumbnail code, as the custom collection covers do (D705).
 /// </summary>
 public sealed class SearchImageCopier : ISearchImageCopier
 {
+    // The search accepts at most 64 MiB of file (LoadReferenceImageQuery.MaxBytes); the pixels get the covers' limit.
+    private const long MaxPixels = 64 * 1_000_000L;
+
     /// <inheritdoc />
     public Task<byte[]?> CopyAsync(ReadOnlyMemory<byte> picture, CancellationToken cancellationToken)
     {
@@ -24,17 +26,21 @@ public sealed class SearchImageCopier : ISearchImageCopier
         {
             using var data = SKData.CreateCopy(picture);
             using var codec = SKCodec.Create(data);
-            if (codec is null)
+            if (codec is null || (long)codec.Info.Width * codec.Info.Height > MaxPixels)
             {
                 return null;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            using var decoded = SkiaDecoding.DecodeStill(codec, ISearchImageCopier.LongestEdge * 2, ISearchImageCopier.LongestEdge);
-            using var upright = OrientationTransform.Apply(decoded, (ImageOrientation)(int)codec.EncodedOrigin);
-            using var scaled = ThumbnailEncoder.ScaleDown(upright, ISearchImageCopier.LongestEdge);
-            using var encoded = (scaled ?? upright).Encode(SKEncodedImageFormat.Webp, ThumbnailEncoder.Quality);
-            return encoded?.ToArray();
+
+            // A still WebP that is small and upright already is a copy: encoding it again would only lose quality.
+            if (codec is { EncodedFormat: SKEncodedImageFormat.Webp, FrameCount: <= 1, EncodedOrigin: SKEncodedOrigin.TopLeft }
+                && Math.Max(codec.Info.Width, codec.Info.Height) <= ISearchImageCopier.LongestEdge)
+            {
+                return picture;
+            }
+
+            return SmallImageCopy.Encode(codec, ISearchImageCopier.LongestEdge);
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or OutOfMemoryException)
         {

@@ -240,6 +240,12 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Gets or sets the terms the search matched, which the lines highlight (E09-S06, MFC-1182); empty while browsing.
+    /// </summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Terms { get; set; } = [];
+
+    /// <summary>
     /// Selects a line without raising <see cref="SegmentChosen"/>: where a search matched (E09-S06-T04). Kept until the
     /// transcript has loaded, and replaced by the next call.
     /// </summary>

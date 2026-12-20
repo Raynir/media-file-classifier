@@ -349,7 +349,7 @@
               <ItemsControl ItemsSource="{Binding WhyCard.Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MatchRowViewModel">
-                    <Grid ColumnDefinitions="*,Auto" Margin="{DynamicResource Padding.Compact}" AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="*,Auto" Background="Transparent" Margin="{DynamicResource Padding.Compact}" AutomationProperties.Name="{Binding AccessibleName}">
                       <StackPanel Spacing="{DynamicResource Space.XS}">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
                           <Path Data="{Binding Icon}" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource Brush.Text.Tertiary}" />

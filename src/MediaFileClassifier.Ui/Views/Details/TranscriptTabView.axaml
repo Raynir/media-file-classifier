@@ -37,7 +37,10 @@
                          Foreground="{DynamicResource Brush.Text.Tertiary}"
                          FontFeatures="+tnum"
                          VerticalAlignment="Top" />
-              <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
+              <c:SelectableHighlightedText Grid.Column="1"
+                                           Source="{Binding Text}"
+                                           Terms="{Binding $parent[UserControl].((vm:TranscriptTabViewModel)DataContext).Terms}"
+                                           TextWrapping="Wrap" />
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>

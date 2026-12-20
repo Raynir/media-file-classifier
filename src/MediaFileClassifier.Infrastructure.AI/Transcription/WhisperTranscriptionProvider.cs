@@ -207,10 +207,12 @@ public sealed class WhisperTranscriptionProvider : ITranscriptionProvider, IDisp
 
     private LoadedModel GetLoaded()
     {
-        var file = FindModel();
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+
+            // Looked up under the lock, so a call that resolved an older size can't swap the newer model out again.
+            var file = FindModel();
             if (file is null)
             {
                 // The model was deleted or no size is in use: the loaded one is released once no call runs.

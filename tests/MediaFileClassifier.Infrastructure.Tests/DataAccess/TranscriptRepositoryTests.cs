@@ -279,6 +279,21 @@ public sealed class TranscriptRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetOutdated_Transcripts_VideoWithOnlyAStagedRun_IsNotUntranscribed()
+    {
+        var current = ModelRegistration.Create("native:whisper", "whisper-small", "1.0", null, null, LibraryTestBed.Start);
+        await bed.Library.Models.AddAsync(current, Token);
+        var video = await AddVideoAsync(1);
+        await StoreAsync(video, "en", ["A mountain road"], staged: true, current);
+
+        var outdated = await bed.Library.AnalyzerStates.GetOutdatedAsync(
+            [new AnalyzerProvenance(AnalyzerKeys.Transcript, "native:whisper", "whisper-small", "1.0", null)],
+            Token);
+
+        Assert.DoesNotContain(video.Id, outdated.ItemIds);
+    }
+
+    [Fact]
     public async Task FilterTranscribed_KeepsTheItemsWithATranscriptOfAnyKind()
     {
         var speech = await AddVideoAsync(1);

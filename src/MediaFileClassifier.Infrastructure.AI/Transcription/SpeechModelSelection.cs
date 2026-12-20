@@ -23,7 +23,9 @@ public sealed partial class SpeechModelSelection : IDisposable
     private readonly ILogger logger;
     private readonly object gate = new();
     private WhisperModelFile? cached;
+    private readonly SemaphoreSlim autoSelectGate = new(1, 1);
     private bool isFresh;
+    private int generation;
     private bool isSubscribed;
 
     /// <summary>
@@ -57,6 +59,7 @@ public sealed partial class SpeechModelSelection : IDisposable
     /// <returns>The model file, or <see langword="null"/> when no installed size is in use.</returns>
     public WhisperModelFile? Resolve()
     {
+        int startGeneration;
         lock (gate)
         {
             if (!isSubscribed)
@@ -69,15 +72,33 @@ public sealed partial class SpeechModelSelection : IDisposable
             {
                 return cached;
             }
+
+            startGeneration = generation;
         }
 
         // The store reads manifests asynchronously and the provider asks synchronously, so this runs on the pool.
-        var file = Task.Run(() => ResolveAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        var file = Task.Run(async () =>
+        {
+            await autoSelectGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                return await ResolveAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                autoSelectGate.Release();
+            }
+        }).GetAwaiter().GetResult();
         lock (gate)
         {
-            cached = file;
-            isFresh = true;
-            return cached;
+            // A change while the store was read makes this result stale: return it, but don't keep it as fresh.
+            if (generation == startGeneration)
+            {
+                cached = file;
+                isFresh = true;
+            }
+
+            return file;
         }
     }
 
@@ -89,6 +110,8 @@ public sealed partial class SpeechModelSelection : IDisposable
         {
             Settings.Changed -= OnSettingChanged;
         }
+
+        autoSelectGate.Dispose();
     }
 
     private async Task<WhisperModelFile?> ResolveAsync(CancellationToken cancellationToken)
@@ -144,6 +167,7 @@ public sealed partial class SpeechModelSelection : IDisposable
         lock (gate)
         {
             isFresh = false;
+            generation++;
         }
     }
 
@@ -153,7 +177,27 @@ public sealed partial class SpeechModelSelection : IDisposable
         if (Settings.Get(SpeechSettings.Model).Length == 0)
         {
             // Lets the settings page show the first installed size as in use without waiting for a transcription.
-            _ = Task.Run(() => ResolveAsync(CancellationToken.None));
+            _ = Task.Run(RefreshInBackgroundAsync);
+        }
+    }
+
+    private async Task RefreshInBackgroundAsync()
+    {
+        try
+        {
+            await autoSelectGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await ResolveAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                autoSelectGate.Release();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            LogBackgroundResolveFailed(ex);
         }
     }
 
@@ -164,6 +208,9 @@ public sealed partial class SpeechModelSelection : IDisposable
             Invalidate();
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refreshing the speech model choice failed")]
+    private partial void LogBackgroundResolveFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No speech model was chosen, so {ModelId} is used")]
     private partial void LogAutoSelected(string modelId);

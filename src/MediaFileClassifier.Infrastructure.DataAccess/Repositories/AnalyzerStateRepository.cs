@@ -273,11 +273,11 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    // Indexed videos without a transcript run, unless transcribing them failed for good or doesn't apply.
+    // Indexed videos without an active or staged transcript run, unless transcribing them failed for good or doesn't apply.
     private static async Task<IReadOnlyList<Id<MediaItem>>> UntranscribedVideosAsync(LibraryDbContext db, CancellationToken cancellationToken) =>
         await db.MediaItems.AsNoTracking()
             .Where(item => item.MediaType == MediaType.Video && item.Status == MediaItemStatus.Indexed)
-            .Where(item => !db.AnalysisRuns.Any(run => run.ItemId == item.Id && run.Analyzer == AnalyzerKeys.Transcript && run.IsActive))
+            .Where(item => !db.AnalysisRuns.Any(run => run.ItemId == item.Id && run.Analyzer == AnalyzerKeys.Transcript && (run.IsActive || run.IsStaged)))
             .Where(item => !db.AnalyzerStates.Any(state => state.ItemId == item.Id
                 && state.Analyzer == AnalyzerKeys.Transcript
                 && ((state.Status == AnalyzerStatus.Failed && !state.IsRetryable) || state.Status == AnalyzerStatus.NotApplicable)))

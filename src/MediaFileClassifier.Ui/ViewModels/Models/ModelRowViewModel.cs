@@ -161,6 +161,11 @@ public sealed partial class ModelRowViewModel : ViewModelBase, IDisposable
     public bool CanUse => CanSelect && !IsInUse;
 
     /// <summary>
+    /// Tells the view to show <see cref="IsInUse"/> again, e.g. when a radio button was clicked and the change failed.
+    /// </summary>
+    public void RefreshInUse() => OnPropertyChanged(nameof(IsInUse));
+
+    /// <summary>
     /// Gets the one-line hint of a Whisper size: speed and accuracy.
     /// </summary>
     public string Hint => IsSpeech ? localizer.Get(HintKey(Entry.ModelId)) : string.Empty;

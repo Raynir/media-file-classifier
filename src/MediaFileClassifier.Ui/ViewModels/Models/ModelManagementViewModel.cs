@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Data.Common;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -32,6 +33,7 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
     private readonly ISettingsStore? settings;
     private readonly ILogger logger;
     private int refreshes;
+    private int speechRefreshes;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ModelManagementViewModel"/> class.
@@ -198,14 +200,20 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
             return;
         }
 
+        var refresh = ++speechRefreshes;
         SpeechModelState state;
         try
         {
             state = await sender.Send(new GetSpeechModelStateQuery());
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or DbException)
         {
             LogRefreshFailed(ex);
+            return;
+        }
+
+        if (refresh != speechRefreshes)
+        {
             return;
         }
 
@@ -213,6 +221,7 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
         {
             row.IsInUse = row.Entry.IsInstalled && row.Entry.ModelId == state.ModelId;
             row.IsRecommended = row.Entry.ModelId == state.RecommendedModelId;
+            row.RefreshInUse();
         }
 
         var inUse = SpeechRows.FirstOrDefault(row => row.IsInUse);
@@ -238,12 +247,12 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
         {
             await sender.Send(new SetSettingValueCommand(SpeechSettings.Model, row.Entry.ModelId));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or DbException)
         {
             LogRefreshFailed(ex);
-            return;
         }
 
+        // Also after a failure, so the radio the user clicked goes back to the size that is really in use.
         await RefreshSpeechAsync();
     }
 
@@ -255,7 +264,7 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
         {
             await sender.Send(new RetranscribeVideosCommand());
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or DbException)
         {
             LogRefreshFailed(ex);
         }

@@ -1,0 +1,113 @@
+using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediatR;
+using Microsoft.Extensions.Logging;
+
+namespace MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
+
+/// <summary>
+/// Makes a backup of the open library's database now (MFC-1187): a compacted, self-contained copy (<c>VACUUM INTO</c>, D073)
+/// in the library's <c>backups/</c> folder, named like the backups taken before a migration, so it shows in the list of
+/// backups. Reads and writes carry on meanwhile; the copy holds the state of the moment it started. The metadata import
+/// makes one before it merges (D931), and the library backup feature (E02-S09) reuses it. Restore it with
+/// <see cref="RestoreLibrary.RestoreLibraryFromBackupCommand"/>.
+/// </summary>
+public sealed record CreateLibraryBackupCommand : IRequest<CreateLibraryBackupResult>;
+
+/// <summary>
+/// Why a backup wasn't made.
+/// </summary>
+public enum CreateLibraryBackupFailure
+{
+    /// <summary>
+    /// No library is open.
+    /// </summary>
+    NoLibrary,
+
+    /// <summary>
+    /// The backup couldn't be written, e.g. the drive is full or the backups folder isn't writable. Nothing is left behind.
+    /// </summary>
+    NotWritten,
+}
+
+/// <summary>
+/// The result of <see cref="CreateLibraryBackupCommand"/>.
+/// </summary>
+/// <param name="Backup">The backup that was made, or <see langword="null"/> when it wasn't.</param>
+/// <param name="Failure">Why it wasn't made, or <see langword="null"/> when it was.</param>
+public sealed record CreateLibraryBackupResult(LibraryBackup? Backup, CreateLibraryBackupFailure? Failure = null)
+{
+    /// <summary>
+    /// Gets a value indicating whether the backup was made.
+    /// </summary>
+    public bool Succeeded => Backup is not null;
+}
+
+/// <summary>
+/// Handles <see cref="CreateLibraryBackupCommand"/>. The copy is written under a temporary name and renamed when it is
+/// whole, so a backup that is listed is always complete. Cancelling stops the copy, removes the partial file and throws.
+/// </summary>
+/// <param name="session">Holds the open library.</param>
+/// <param name="store">Makes the path of the backup.</param>
+/// <param name="logger">Logger.</param>
+public sealed class CreateLibraryBackupCommandHandler(
+    ILibrarySession session,
+    ILibraryStore store,
+    ILogger<CreateLibraryBackupCommandHandler> logger) : IRequestHandler<CreateLibraryBackupCommand, CreateLibraryBackupResult>
+{
+    private const string PartialSuffix = ".partial";
+
+    /// <inheritdoc />
+    public async Task<CreateLibraryBackupResult> Handle(CreateLibraryBackupCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (session.Current is not { } library)
+        {
+            return new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NoLibrary);
+        }
+
+        var directory = library.Layout.RootDirectory;
+        string? partial = null;
+        try
+        {
+            var backup = store.CreateBackupPath(directory, Library.CurrentSchemaVersion);
+            partial = backup.Path + PartialSuffix;
+            await library.Maintenance.BackupAsync(partial, cancellationToken).ConfigureAwait(false);
+            File.Move(partial, backup.Path);
+            logger.LogInformation("Made a backup of {Library} in {BackupPath}", directory, backup.Path);
+            return new CreateLibraryBackupResult(backup);
+        }
+        catch (OperationCanceledException)
+        {
+            DeletePartial(partial);
+            throw;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DeletePartial(partial);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // SQLite's own errors (a full disk) are not IO exceptions, and the layer can't name them here.
+            logger.LogError(ex, "Couldn't make a backup of {Library}", directory);
+            return new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NotWritten);
+        }
+    }
+
+    private void DeletePartial(string? path)
+    {
+        if (path is null)
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Couldn't remove the unfinished backup {BackupPath}", path);
+        }
+    }
+}

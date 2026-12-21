@@ -1,7 +1,7 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
-using MediaFileClassifier.UseCases.Maintenance.RestoreBackup;
+using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 
 namespace MediaFileClassifier.Ui.Maintenance;
 
@@ -40,7 +40,7 @@ public static class IntegrityReportText
     /// <param name="backup">The backup.</param>
     /// <param name="result">How it ended.</param>
     /// <returns>The message.</returns>
-    public static string DescribeRestore(Localizer localizer, LibraryBackup backup, RestoreIntegrityBackupResult result)
+    public static string DescribeRestore(Localizer localizer, LibraryBackup backup, RestoreLibraryResult result)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(backup);
@@ -50,7 +50,7 @@ public static class IntegrityReportText
         {
             null when result.Report is { IsOk: false } => localizer.Format("Integrity_RestoredDamaged", When(backup)),
             null => localizer.Format("Integrity_Restored", When(backup)),
-            RestoreBackupFailure.NotPutBack => localizer.Format("Integrity_NotPutBack", result.DamagedPath),
+            RestoreLibraryFailure.NotPutBack => localizer.Format("Integrity_NotPutBack", result.DamagedPath),
             { } failure => localizer.Format("Integrity_RestoreFailed", localizer.Get("Integrity_Reason_" + failure)),
         };
     }

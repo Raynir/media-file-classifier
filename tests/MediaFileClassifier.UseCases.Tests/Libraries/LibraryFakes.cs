@@ -75,6 +75,9 @@ internal sealed class FakeLibraryStore : ILibraryStore
 
     public IReadOnlyList<LibraryBackup> GetBackups(string libraryDirectory) => Backups;
 
+    public LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion) =>
+        new(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, $"library-v{schemaVersion}-fake.db"), DateTimeOffset.UnixEpoch, schemaVersion);
+
     public Task<IntegrityCheckResult> CheckBackupAsync(string backupPath, CancellationToken cancellationToken = default) =>
         Task.FromResult(new IntegrityCheckResult([]));
 

@@ -3591,6 +3591,9 @@
   <data name="Integrity_Reason_BackupDamaged" xml:space="preserve">
     <value>the backup is damaged too</value>
   </data>
+  <data name="Integrity_Reason_BackupMissing" xml:space="preserve">
+    <value>the backup file is gone</value>
+  </data>
   <data name="Integrity_Reason_NotReplaced" xml:space="preserve">
     <value>the library files couldn't be replaced</value>
   </data>

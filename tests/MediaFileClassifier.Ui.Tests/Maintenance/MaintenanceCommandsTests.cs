@@ -16,6 +16,7 @@ using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
 using MediaFileClassifier.UseCases.Maintenance.CompactDatabase;
 using MediaFileClassifier.UseCases.Maintenance.RedoVideos;
 using MediaFileClassifier.UseCases.Maintenance.RegenerateThumbnails;
+using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.Maintenance.RestoreBackup;
 using MediaFileClassifier.UseCases.Search.RebuildSearchIndex;
 using MediatR;
@@ -223,14 +224,14 @@ public sealed class MaintenanceCommandsTests
     [Theory]
     [InlineData(null, true, "The backup from {0} was restored and passed the integrity check. Changes made after that date are lost.")]
     [InlineData(null, false, "The backup from {0} was restored, but the integrity check still found problems. The damaged database is kept in the backups folder.")]
-    [InlineData(RestoreBackupFailure.BackupDamaged, true, "The backup couldn't be restored: the backup is damaged too. The library wasn't changed.")]
-    [InlineData(RestoreBackupFailure.NotReplaced, true, "The backup couldn't be restored: the library files couldn't be replaced. The library wasn't changed.")]
-    [InlineData(RestoreBackupFailure.OpenFailed, true, "The backup couldn't be restored: the restored library couldn't be opened. The library wasn't changed.")]
-    [InlineData(RestoreBackupFailure.NotPutBack, true, "The backup couldn't be restored, and the damaged database couldn't be put back. It's kept as D:\\kept.db.")]
-    public async Task CheckIntegrity_RestoreBackup_RestoresIt_AndSaysHowItWent(RestoreBackupFailure? failure, bool healthyAfter, string expected)
+    [InlineData(RestoreLibraryFailure.BackupDamaged, true, "The backup couldn't be restored: the backup is damaged too. The library wasn't changed.")]
+    [InlineData(RestoreLibraryFailure.NotReplaced, true, "The backup couldn't be restored: the library files couldn't be replaced. The library wasn't changed.")]
+    [InlineData(RestoreLibraryFailure.OpenFailed, true, "The backup couldn't be restored: the restored library couldn't be opened. The library wasn't changed.")]
+    [InlineData(RestoreLibraryFailure.NotPutBack, true, "The backup couldn't be restored, and the damaged database couldn't be put back. It's kept as D:\\kept.db.")]
+    public async Task CheckIntegrity_RestoreBackup_RestoresIt_AndSaysHowItWent(RestoreLibraryFailure? failure, bool healthyAfter, string expected)
     {
         sender.OnCheck = _ => Task.FromResult(new IntegrityReport(Problems, Backup));
-        sender.OnRestore = _ => new RestoreIntegrityBackupResult(failure, failure is null ? new IntegrityReport(healthyAfter ? [] : Problems) : null, @"D:\kept.db");
+        sender.OnRestore = _ => new RestoreLibraryResult(failure, failure is null ? new IntegrityReport(healthyAfter ? [] : Problems) : null, @"D:\kept.db");
         dialogs.Answer = true;
 
         await Commands().CheckIntegrityAsync();
@@ -401,8 +402,8 @@ public sealed class MaintenanceCommandsTests
         public Func<RedoVideosCommand, RedoVideosResult> OnRedo { get; set; } =
             _ => new RedoVideosResult(RedoVideosOutcome.Started);
 
-        public Func<RestoreIntegrityBackupCommand, RestoreIntegrityBackupResult> OnRestore { get; set; } =
-            _ => new RestoreIntegrityBackupResult(Failure: null, new IntegrityReport([]));
+        public Func<RestoreIntegrityBackupCommand, RestoreLibraryResult> OnRestore { get; set; } =
+            _ => new RestoreLibraryResult(Failure: null, new IntegrityReport([]));
 
         public List<RestoreIntegrityBackupCommand> Restored { get; } = [];
 
@@ -431,7 +432,7 @@ public sealed class MaintenanceCommandsTests
             return OnCompact();
         }
 
-        private RestoreIntegrityBackupResult Restore(RestoreIntegrityBackupCommand command)
+        private RestoreLibraryResult Restore(RestoreIntegrityBackupCommand command)
         {
             Restored.Add(command);
             return OnRestore(command);

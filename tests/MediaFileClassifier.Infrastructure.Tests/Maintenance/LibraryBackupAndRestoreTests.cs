@@ -73,6 +73,7 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
         Assert.Equal(bed.Clock.GetUtcNow(), backup.CreatedAt);
         Assert.True((await bed.Store.CheckBackupAsync(backup.Path, Token)).IsOk);
         Assert.Equal([backup.Path], bed.Store.GetBackups(directory).Select(listed => listed.Path));
+        Assert.Equal([backup.Path], Directory.EnumerateFiles(Path.GetDirectoryName(backup.Path)!).ToList());
         Assert.Same(bed.Library, session.Current);
     }
 

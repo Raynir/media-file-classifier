@@ -60,9 +60,9 @@ public interface ILibraryStore
     /// </summary>
     /// <param name="libraryDirectory">The library folder.</param>
     /// <param name="schemaVersion">The schema version of the database to back up.</param>
-    /// <returns>The path of the backup, which doesn't exist yet.</returns>
+    /// <returns>The backup to make: its path, which doesn't exist yet, and the time in its name.</returns>
     /// <exception cref="IOException">The folder couldn't be made, or a backup of this name exists.</exception>
-    string CreateBackupPath(string libraryDirectory, int schemaVersion);
+    LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion);
 
     /// <summary>
     /// Runs the integrity check on a backup, read-only, without opening it as a library.

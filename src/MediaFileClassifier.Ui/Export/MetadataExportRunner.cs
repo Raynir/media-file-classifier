@@ -61,22 +61,22 @@ public sealed record ExportRun(ExportFormat Format, LibraryPackageOptions Option
 /// </summary>
 /// <param name="sender">Sends the export command.</param>
 /// <param name="exports">Progress and outcome of the export.</param>
-/// <param name="jobs">Reports finished jobs.</param>
-/// <param name="jobSystem">Cancels the job.</param>
 /// <param name="notifications">Shows toasts.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="platform">Shows the file in the file manager.</param>
+/// <param name="jobs">Reports finished jobs, or <see langword="null"/> where there are no jobs.</param>
+/// <param name="jobSystem">Cancels the job, or <see langword="null"/> where there are no jobs.</param>
 /// <param name="clock">Times the estimate of the time left.</param>
 /// <param name="post">Runs work on the UI thread; <see langword="null"/> for the UI dispatcher.</param>
 /// <param name="logger">Logger.</param>
 public sealed partial class MetadataExportRunner(
     ISender sender,
     PackageExports exports,
-    IJobProgress jobs,
-    IJobSystem jobSystem,
     INotificationService notifications,
     Localizer localizer,
     IPlatformServices platform,
+    IJobProgress? jobs = null,
+    IJobSystem? jobSystem = null,
     TimeProvider? clock = null,
     Action<Action>? post = null,
     ILogger<MetadataExportRunner>? logger = null)
@@ -160,7 +160,10 @@ public sealed partial class MetadataExportRunner(
         if (Interlocked.Exchange(ref attached, 1) == 0)
         {
             exports.Changed += OnExportsChanged;
-            jobs.JobFinished += OnJobFinished;
+            if (jobs is not null)
+            {
+                jobs.JobFinished += OnJobFinished;
+            }
         }
     }
 
@@ -209,7 +212,7 @@ public sealed partial class MetadataExportRunner(
     /// <returns>A task that completes when the job was asked to stop.</returns>
     public async Task CancelAsync()
     {
-        if (State != ExportRunState.Running || jobId is not { } id || jobSystem.Current is not { } scheduler)
+        if (State != ExportRunState.Running || jobId is not { } id || jobSystem?.Current is not { } scheduler)
         {
             return;
         }

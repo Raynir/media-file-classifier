@@ -16,15 +16,15 @@
         <TextBlock Classes="Label" Text="{l:Loc Export_Format}" />
         <RadioButton x:Name="PackageRadio" GroupName="ExportFormat" Content="{l:Loc Export_Format_Package}"
                      IsChecked="{Binding IsPackage}" AutomationProperties.Name="{l:Loc Export_Format_Package_Name}" />
-        <TextBlock Classes="Secondary" Margin="28,0,0,0" TextWrapping="Wrap" Text="{l:Loc Export_Format_PackageHelp}" IsVisible="{Binding IsPackage}" />
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" TextWrapping="Wrap" Text="{l:Loc Export_Format_PackageHelp}" IsVisible="{Binding IsPackage}" />
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.L}">
           <RadioButton x:Name="CsvRadio" GroupName="ExportFormat" Content="{l:Loc Export_Format_Csv}"
                        IsChecked="{Binding IsCsv}" AutomationProperties.Name="{l:Loc Export_Format_Csv_Name}" />
           <RadioButton x:Name="JsonRadio" GroupName="ExportFormat" Content="{l:Loc Export_Format_Json}"
                        IsChecked="{Binding IsJson}" AutomationProperties.Name="{l:Loc Export_Format_Json_Name}" />
         </StackPanel>
-        <TextBlock Classes="Secondary" Margin="28,0,0,0" TextWrapping="Wrap" Text="{Binding FlatNote}" IsVisible="{Binding IsFlat}" />
-        <TextBlock Classes="Secondary" Margin="28,0,0,0" TextWrapping="Wrap" Text="{l:Loc Export_Format_FlatHelp}" IsVisible="{Binding !IsFlat}" />
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" TextWrapping="Wrap" Text="{Binding FlatNote}" IsVisible="{Binding IsFlat}" />
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" TextWrapping="Wrap" Text="{l:Loc Export_Format_FlatHelp}" IsVisible="{Binding !IsFlat}" />
       </StackPanel>
 
       <StackPanel Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{l:Loc Export_Scope}">
@@ -50,7 +50,7 @@
                         <DataTemplate x:DataType="vm:ExportFolderChoiceViewModel">
                           <CheckBox IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding AccessibleName}">
                             <DockPanel>
-                              <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding Count}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                              <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding Count}" Margin="{DynamicResource Margin.ExportCount}" VerticalAlignment="Center" />
                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Classes="Tertiary" Text="{Binding OfflineLabel}" IsVisible="{Binding IsOffline}" />
@@ -65,7 +65,7 @@
               </Flyout>
             </Button.Flyout>
           </Button>
-          <TextBlock DockPanel.Dock="Right" Classes="Secondary" Margin="0,0,12,0" Text="{Binding FoldersDetail}" VerticalAlignment="Center"
+          <TextBlock DockPanel.Dock="Right" Classes="Secondary" Margin="{DynamicResource Margin.ExportDetail}" Text="{Binding FoldersDetail}" VerticalAlignment="Center"
                      IsVisible="{Binding IsScopeFolders}" />
           <RadioButton x:Name="FoldersRadio" GroupName="ExportScope" Content="{l:Loc Export_Scope_Folders}"
                        IsChecked="{Binding IsScopeFolders}" AutomationProperties.Name="{Binding FoldersAccessibleName}" />
@@ -84,7 +84,7 @@
         <CheckBox IsChecked="True" IsEnabled="False" IsVisible="{Binding ShowCollections}">
           <TextBlock Text="{l:Loc Export_Collections}" />
         </CheckBox>
-        <TextBlock Classes="Secondary" Margin="28,0,0,0" Text="{l:Loc Export_Collections_Detail}" IsVisible="{Binding ShowCollections}" />
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" Text="{l:Loc Export_Collections_Detail}" IsVisible="{Binding ShowCollections}" />
         <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding ShowEmbeddingChoices}" AutomationProperties.Name="{l:Loc Export_Embeddings_Group}">
           <TextBlock Text="{l:Loc Export_Embeddings}" />
           <DockPanel>

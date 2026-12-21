@@ -4,7 +4,7 @@ using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.UseCases;
-using MediaFileClassifier.UseCases.Libraries.BackupLibrary;
+using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediatR;

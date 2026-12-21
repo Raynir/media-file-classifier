@@ -3,6 +3,7 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
@@ -101,6 +102,52 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
             },
             cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<EmbeddingModelRows>> GetModelRowCountsAsync(
+        IReadOnlyCollection<Id<IndexedFolder>>? folderIds,
+        IReadOnlyCollection<Id<MediaItem>>? itemIds,
+        CancellationToken cancellationToken = default) =>
+        connections.ReadAsync<IReadOnlyList<EmbeddingModelRows>>(
+            async (db, token) =>
+            {
+                var totals = new Dictionary<Id<ModelRegistration>, (int Rows, int Dimension)>();
+                void Add(IEnumerable<(Id<ModelRegistration> ModelId, int Rows, int Dimension)> rows)
+                {
+                    foreach (var (modelId, count, dimension) in rows)
+                    {
+                        totals[modelId] = totals.TryGetValue(modelId, out var seen) ? (seen.Rows + count, Math.Max(seen.Dimension, dimension)) : (count, dimension);
+                    }
+                }
+
+                // Chunked, so a big selection stays under SQLite's parameter limit.
+                foreach (var chunk in itemIds is null ? [null] : itemIds.Chunk(500).Select(items => (IReadOnlyCollection<Id<MediaItem>>?)items))
+                {
+                    var rows = from embedding in db.Embeddings.AsNoTracking()
+                               join item in db.MediaItems.AsNoTracking() on embedding.ItemId equals item.Id
+                               where item.Status != MediaItemStatus.Excluded
+                               select new { embedding, item };
+                    if (folderIds is not null)
+                    {
+                        var folders = folderIds.ToList();
+                        rows = rows.Where(row => folders.Contains(row.item.FolderId));
+                    }
+
+                    if (chunk is not null)
+                    {
+                        var items = chunk.ToList();
+                        rows = rows.Where(row => items.Contains(row.item.Id));
+                    }
+
+                    var grouped = await rows.GroupBy(row => row.embedding.ModelId)
+                        .Select(group => new { ModelId = group.Key, Rows = group.Count(), Dimension = group.Max(row => row.embedding.Dimension) })
+                        .ToListAsync(token).ConfigureAwait(false);
+                    Add(grouped.Select(group => (group.ModelId, group.Rows, group.Dimension)));
+                }
+
+                return [.. totals.Select(pair => new EmbeddingModelRows(pair.Key, pair.Value.Rows, pair.Value.Dimension))];
+            },
+            cancellationToken);
 
     /// <inheritdoc />
     public async Task<int> RemoveSupersededAsync(IReadOnlyCollection<Id<ModelRegistration>> keptModelIds, CancellationToken cancellationToken = default)

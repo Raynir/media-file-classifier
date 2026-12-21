@@ -205,7 +205,38 @@ public sealed class LibraryPackageReaderTests : IAsyncLifetime
 
         Assert.Null(result.Package);
         Assert.Equal(LibraryPackageProblemKind.MissingTable, result.Refusal!.Kind);
+        Assert.Equal(new PackageFormatVersion(0, 3), result.Validation.FormatVersion);
         Assert.Empty(Directory.EnumerateFileSystemEntries(CopyFolder));
+    }
+
+    [Fact]
+    public async Task Dispose_WhileReadingAnUpgradedCopy_DeletesTheCopyWhenTheReadEnds()
+    {
+        PackageFile.Execute(Package, MakeFormat03);
+        var package = (await Reader(new ZeroToOne()).OpenAsync(Package, Token)).Package!;
+        var items = package.ReadItemsAsync(Token).GetAsyncEnumerator(Token);
+        Assert.True(await items.MoveNextAsync());
+
+        await package.DisposeAsync();
+
+        Assert.True(File.Exists(package.ReadPath));
+        await items.DisposeAsync();
+        Assert.False(File.Exists(package.ReadPath));
+        Assert.Throws<ObjectDisposedException>(() => package.ReadItemsAsync(Token).GetAsyncEnumerator(Token).MoveNextAsync().AsTask().GetAwaiter().GetResult());
+    }
+
+    [Fact]
+    public async Task Open_OlderPackageThatCantBeCopied_IsUnreadable()
+    {
+        PackageFile.Execute(Package, MakeFormat03);
+        Directory.CreateDirectory(Path.GetDirectoryName(CopyFolder)!);
+        await File.WriteAllTextAsync(CopyFolder, "a file where the copy folder should be", Token);
+
+        var result = await Reader(new ZeroToOne()).OpenAsync(Package, Token);
+
+        Assert.Null(result.Package);
+        Assert.Equal(LibraryPackageProblemKind.Unreadable, result.Refusal!.Kind);
+        Assert.Equal(new PackageFormatVersion(0, 3), result.Validation.FormatVersion);
     }
 
     [Fact]

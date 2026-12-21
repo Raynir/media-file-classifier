@@ -9,11 +9,15 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 
 /// <summary>
 /// A validated package, read with short-lived read-only connections, so the file is open only while something reads.
+/// An upgrade copy is deleted when the package is disposed and no read is open (SQLite's open file can't be deleted
+/// on Windows), else when the last read ends.
 /// </summary>
 internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
 {
     private readonly Action? release;
     private int disposed;
+    private int activeReads;
+    private int released;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="OpenedLibraryPackage"/> class.
@@ -65,6 +69,7 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
         Task.Run(
             () =>
             {
+                using var read = BeginRead();
                 using var connection = Open();
                 string name;
                 Guid? activeModel;
@@ -98,6 +103,7 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
         Task.Run<IReadOnlyList<PackageFolder>>(
             () =>
             {
+                using var read = BeginRead();
                 using var connection = Open();
                 using var command = connection.CreateCommand();
                 command.CommandText = $"SELECT id, label FROM {T.Folders} ORDER BY label, id;";
@@ -113,38 +119,55 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
             cancellationToken);
 
     /// <inheritdoc />
+    /// <remarks>SQLite reads synchronously: the connection opens on the thread pool, and every row is read on the thread
+    /// that continues the enumeration, so enumerate off the UI thread.</remarks>
     public async IAsyncEnumerable<PackageItem> ReadItemsAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var connection = Open();
-        await using (connection.ConfigureAwait(false))
-        {
-            using var command = connection.CreateCommand();
-            command.CommandText = $"""
-                SELECT id, folder_id, path, media_type, size_bytes, file_created_at, file_modified_at,
-                       fingerprint, content_hash, perceptual_hash
-                FROM {T.Items}
-                ORDER BY id;
-                """;
-            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
+        using var read = BeginRead();
+        var (connection, command, reader) = await Task.Run(
+            () =>
             {
-                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                var connection = Open();
+                var command = connection.CreateCommand();
+                command.CommandText = $"""
+                    SELECT id, folder_id, path, media_type, size_bytes, file_created_at, file_modified_at,
+                           fingerprint, content_hash, perceptual_hash
+                    FROM {T.Items}
+                    ORDER BY id;
+                    """;
+                try
                 {
-                    yield return new PackageItem(
-                        PackageEncoding.ReadGuid(reader.GetFieldValue<byte[]>(0)),
-                        PackageEncoding.ReadGuid(reader.GetFieldValue<byte[]>(1)),
-                        reader.GetString(2),
-                        PackageEncoding.ReadName<MediaType>(reader.GetString(3)),
-                        reader.GetInt64(4),
-                        PackageEncoding.ReadTime(reader.GetString(5)),
-                        PackageEncoding.ReadTime(reader.GetString(6)),
-                        new FileHashes
-                        {
-                            Fingerprint = PackageEncoding.ReadHash128(Bytes(reader, 7)),
-                            ContentHash = PackageEncoding.ReadHash128(Bytes(reader, 8)),
-                            PerceptualHash = PackageEncoding.ReadHash64(Bytes(reader, 9)),
-                        });
+                    return (connection, command, command.ExecuteReader());
                 }
+                catch
+                {
+                    command.Dispose();
+                    connection.Dispose();
+                    throw;
+                }
+            },
+            cancellationToken).ConfigureAwait(false);
+        using (connection)
+        using (command)
+        using (reader)
+        {
+            while (reader.Read())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return new PackageItem(
+                    PackageEncoding.ReadGuid(reader.GetFieldValue<byte[]>(0)),
+                    PackageEncoding.ReadGuid(reader.GetFieldValue<byte[]>(1)),
+                    reader.GetString(2),
+                    PackageEncoding.ReadName<MediaType>(reader.GetString(3)),
+                    reader.GetInt64(4),
+                    PackageEncoding.ReadTime(reader.GetString(5)),
+                    PackageEncoding.ReadTime(reader.GetString(6)),
+                    new FileHashes
+                    {
+                        Fingerprint = PackageEncoding.ReadHash128(Bytes(reader, 7)),
+                        ContentHash = PackageEncoding.ReadHash128(Bytes(reader, 8)),
+                        PerceptualHash = PackageEncoding.ReadHash64(Bytes(reader, 9)),
+                    });
             }
         }
     }
@@ -152,9 +175,9 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref disposed, 1) == 0)
+        if (Interlocked.Exchange(ref disposed, 1) == 0 && Volatile.Read(ref activeReads) == 0)
         {
-            release?.Invoke();
+            ReleaseOnce();
         }
 
         return ValueTask.CompletedTask;
@@ -171,10 +194,37 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
+    private ReadLease BeginRead()
+    {
+        Interlocked.Increment(ref activeReads);
+        var lease = new ReadLease(this);
+        if (Volatile.Read(ref disposed) != 0)
+        {
+            lease.Dispose();
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+
+        return lease;
+    }
+
+    private void EndRead()
+    {
+        if (Interlocked.Decrement(ref activeReads) == 0 && Volatile.Read(ref disposed) != 0)
+        {
+            ReleaseOnce();
+        }
+    }
+
+    private void ReleaseOnce()
+    {
+        if (Interlocked.Exchange(ref released, 1) == 0)
+        {
+            release?.Invoke();
+        }
+    }
+
     private SqliteConnection Open()
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
-
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = ReadPath,
@@ -183,5 +233,21 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
         }.ToString());
         connection.Open();
         return connection;
+    }
+
+    /// <summary>
+    /// One open read; disposing it ends the read.
+    /// </summary>
+    private sealed class ReadLease(OpenedLibraryPackage package) : IDisposable
+    {
+        private int ended;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref ended, 1) == 0)
+            {
+                package.EndRead();
+            }
+        }
     }
 }

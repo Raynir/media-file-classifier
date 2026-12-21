@@ -23,6 +23,18 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
 
     private const int CopyBufferSize = 1 << 20;
 
+    /// <summary><c>SQLITE_ERROR</c>: a step's SQL failed on the package's tables.</summary>
+    private const int SqliteError = 1;
+
+    /// <summary><c>SQLITE_CORRUPT</c>.</summary>
+    private const int SqliteCorrupt = 11;
+
+    /// <summary><c>SQLITE_CONSTRAINT</c>: the package's data breaks a step's constraint.</summary>
+    private const int SqliteConstraint = 19;
+
+    /// <summary><c>SQLITE_NOTADB</c>.</summary>
+    private const int SqliteNotADatabase = 26;
+
     private readonly ILibraryPackageValidator validator;
     private readonly IAppPaths paths;
     private readonly ILogger<LibraryPackageReader> logger;
@@ -141,38 +153,20 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
     private async Task<LibraryPackageOpenResult> UpgradeAsync(
         string path, LibraryPackageValidation validation, PackageFormatVersion source, IReadOnlyList<IPackageUpgradeStep> chain, CancellationToken cancellationToken)
     {
-        var folder = CopyFolder;
-        Directory.CreateDirectory(folder);
-        DeleteLeftovers(folder);
-        var copy = Path.Combine(folder, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + LibraryPackageFormat.Extension);
-        lock (gate)
-        {
-            liveCopies.Add(copy);
-        }
-
+        var copy = Path.Combine(CopyFolder, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + LibraryPackageFormat.Extension);
         var kept = false;
         try
         {
-            FileStream original;
             try
             {
-                original = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, CopyBufferSize, useAsync: true);
+                Directory.CreateDirectory(CopyFolder);
+                DeleteLeftoversAndAdd(copy);
+                await CopyAsync(path, copy, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                return Refuse(new LibraryPackageValidation(validation.Manifest, [new(LibraryPackageProblemKind.Unreadable, exception.Message)])
-                {
-                    FormatVersion = source,
-                });
-            }
-
-            await using (original.ConfigureAwait(false))
-            {
-                var target = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None, CopyBufferSize, useAsync: true);
-                await using (target.ConfigureAwait(false))
-                {
-                    await original.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
-                }
+                // The package, its drive or the cache folder failed (gone, locked, disk full): another try may work.
+                return Refuse(Problem(LibraryPackageProblemKind.Unreadable, $"Copying the package for the upgrade failed: {exception.Message}"));
             }
 
             try
@@ -181,16 +175,19 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
             }
             catch (SqliteException exception)
             {
-                return Refuse(new LibraryPackageValidation(validation.Manifest, [new(LibraryPackageProblemKind.Damaged, $"Upgrading format {source} failed: {exception.Message}")])
-                {
-                    FormatVersion = source,
-                });
+                // A step that fails on the package's own data means a damaged package; SQLite failing to open, lock or
+                // write the copy (a virus scanner, a full disk) may work on another try.
+                var kind = exception.SqliteErrorCode is SqliteError or SqliteCorrupt or SqliteNotADatabase or SqliteConstraint
+                    ? LibraryPackageProblemKind.Damaged
+                    : LibraryPackageProblemKind.Unreadable;
+                return Refuse(Problem(kind, $"Upgrading format {source} failed: {exception.Message}"));
             }
 
             var upgraded = await validator.ValidateAsync(copy, cancellationToken).ConfigureAwait(false);
             if (!upgraded.IsValid)
             {
-                return Refuse(upgraded);
+                // The user's file is in the older format; name it, not the copy's.
+                return Refuse(upgraded with { FormatVersion = source });
             }
 
             var manifest = upgraded.Manifest!;
@@ -205,6 +202,22 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
                 Release(copy);
             }
         }
+
+        LibraryPackageValidation Problem(LibraryPackageProblemKind kind, string detail) =>
+            new(validation.Manifest, [new(kind, detail)]) { FormatVersion = source };
+    }
+
+    private static async Task CopyAsync(string path, string copy, CancellationToken cancellationToken)
+    {
+        var original = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, CopyBufferSize, useAsync: true);
+        await using (original.ConfigureAwait(false))
+        {
+            var target = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None, CopyBufferSize, useAsync: true);
+            await using (target.ConfigureAwait(false))
+            {
+                await original.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     private LibraryPackageOpenResult Refuse(LibraryPackageValidation validation)
@@ -216,25 +229,23 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
 
     /// <summary>
     /// Deletes what an earlier run left in the copy folder (a crash, or a copy that couldn't be deleted), except the
-    /// copies of packages that are open now.
+    /// copies of packages that are open now, and registers the new copy, all under the lock so that two opens don't
+    /// delete each other's copy.
     /// </summary>
-    private void DeleteLeftovers(string folder)
+    private void DeleteLeftoversAndAdd(string copy)
     {
-        string[] live;
         lock (gate)
         {
-            live = [.. liveCopies];
-        }
-
-        foreach (var file in Directory.EnumerateFiles(folder))
-        {
-            // A copy's SQLite companions (-journal) start with its name.
-            if (live.Any(copy => file.StartsWith(copy, StringComparison.OrdinalIgnoreCase)))
+            foreach (var file in Directory.EnumerateFiles(CopyFolder))
             {
-                continue;
+                // A copy's SQLite companions (-journal) start with its name.
+                if (!liveCopies.Any(live => file.StartsWith(live, StringComparison.OrdinalIgnoreCase)))
+                {
+                    TryDelete(file);
+                }
             }
 
-            TryDelete(file);
+            liveCopies.Add(copy);
         }
     }
 

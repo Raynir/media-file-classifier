@@ -32,6 +32,17 @@ public sealed class PackageFolderMapTests
         Assert.Equal(expected, mapping.MapSubfolder(subfolder));
     }
 
+    [Theory]
+    [InlineData("2024", "", "", null)]
+    [InlineData("2024", "", "2024/Trips", "Trips")]
+    [InlineData("", "Photos", "", "Photos")]
+    public void MapSubfolder_WithoutSubfolders_DropsAPackageFolderThatIsWiderThanTheLibraryFolder(string strip, string add, string subfolder, string? expected)
+    {
+        var mapping = new PackageFolderMapping(new PackageFolder(Guid.NewGuid(), "Videos"), Target, PackageFolderMappingSource.Items, strip, add);
+
+        Assert.Equal(expected, mapping.MapSubfolder(subfolder, includeSubfolders: false));
+    }
+
     [Fact]
     public void MapSubfolder_UnmappedFolder_IsNull()
     {

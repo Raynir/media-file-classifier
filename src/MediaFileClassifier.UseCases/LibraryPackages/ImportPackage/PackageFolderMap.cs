@@ -54,9 +54,11 @@ public sealed record PackageFolderMapping(
     /// Maps a subfolder of the package folder to the library.
     /// </summary>
     /// <param name="subfolder">The <c>/</c>-separated subfolder, or empty for the folder itself.</param>
+    /// <param name="includeSubfolders">Whether the filter includes subfolders. Without them, the package folder itself
+    /// can't map to a library folder inside it: that would show other files.</param>
     /// <returns>The subfolder of the library folder (empty for the folder itself), or <see langword="null"/> when the
     /// folder isn't mapped or the subfolder is outside the library folder.</returns>
-    public string? MapSubfolder(string subfolder)
+    public string? MapSubfolder(string subfolder, bool includeSubfolders = true)
     {
         ArgumentNullException.ThrowIfNull(subfolder);
         if (TargetFolderId is null)
@@ -65,6 +67,11 @@ public sealed record PackageFolderMapping(
         }
 
         var rest = PackageFolderMap.Canonical(subfolder);
+        if (StripPrefix.Length > 0 && rest.Length == 0 && !includeSubfolders)
+        {
+            return null;
+        }
+
         if (StripPrefix.Length > 0 && rest.Length > 0)
         {
             if (string.Equals(rest, StripPrefix, StringComparison.OrdinalIgnoreCase))
@@ -136,7 +143,7 @@ public sealed class PackageFolderMap
             var id = slash < 0 ? entry : entry[..slash];
             if (Guid.TryParse(id, out var guid)
                 && Find(guid) is { TargetFolderId: { } target } mapping
-                && mapping.MapSubfolder(slash < 0 ? string.Empty : entry[(slash + 1)..]) is { } subfolder)
+                && mapping.MapSubfolder(slash < 0 ? string.Empty : entry[(slash + 1)..], value.IncludeSubfolders) is { } subfolder)
             {
                 mapped.Add(subfolder.Length == 0 ? target.ToString() : target + "/" + subfolder);
             }

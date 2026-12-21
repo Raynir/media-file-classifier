@@ -170,6 +170,38 @@ public sealed class FileMatcherTests : IAsyncLifetime
         Assert.Equivalent(new[] { original.Id, duplicate.Id }, match.Items.Select(item => item.ItemId));
     }
 
+    [Theory]
+    [InlineData(false, "all", FileMatchType.ContentHash)]
+    [InlineData(false, "fingerprint", FileMatchType.Fingerprint)]
+    [InlineData(false, "perceptual", FileMatchType.Perceptual)]
+    [InlineData(false, "none", FileMatchType.FileNameAndMetadata)]
+    [InlineData(true, "all", FileMatchType.None)]
+    [InlineData(true, "fingerprint", FileMatchType.None)]
+    [InlineData(true, "perceptual", FileMatchType.None)]
+    [InlineData(true, "none", FileMatchType.None)]
+    public async Task MatchAsync_RemovedItem_IsACandidateInEveryTierUnlessSkipped(bool skipExcluded, string known, FileMatchType expected)
+    {
+        var hashes = new FileHashes { Fingerprint = 4242, ContentHash = 4242, PerceptualHash = 0x0123_4567_89AB_CDEF };
+        var removed = MediaItem.Discover(
+            bed.Folder.Id, RelativePath.From("removed/gone.jpg"), MediaType.Image, 4242, LibraryTestBed.Start, LibraryTestBed.Start, null, LibraryTestBed.Start);
+        removed.SetHashes(hashes);
+        removed.ChangeStatus(MediaItemStatus.Excluded, LibraryTestBed.Start, "Removed by the user");
+        await bed.Library.Items.AddAsync(removed, Token);
+        var withOptions = await new FileMatcherFactory().CreateAsync(bed.Library.Items, new FileMatcherOptions(skipExcluded), Token);
+        var facts = new FileFacts("gone.jpg", MediaType.Image, 4242, LibraryTestBed.Start, known switch
+        {
+            "all" => hashes,
+            "fingerprint" => new FileHashes { Fingerprint = hashes.Fingerprint },
+            "perceptual" => new FileHashes { PerceptualHash = hashes.PerceptualHash },
+            _ => new FileHashes(),
+        });
+
+        var match = await withOptions.MatchAsync(facts, Token);
+
+        Assert.Equal(expected, match.Type);
+        Assert.Equal(skipExcluded ? [] : [removed.Id], match.Items.Select(item => item.ItemId));
+    }
+
     private async Task<FileFacts> FactsAsync(string path, MediaType mediaType)
     {
         var info = new FileInfo(path);

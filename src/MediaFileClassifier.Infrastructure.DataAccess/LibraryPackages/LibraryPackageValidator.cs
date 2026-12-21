@@ -21,6 +21,16 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
     internal const int MaxReferenceDetails = 10;
 
     /// <summary>
+    /// <c>SQLITE_CORRUPT</c>.
+    /// </summary>
+    private const int SqliteCorrupt = 11;
+
+    /// <summary>
+    /// <c>SQLITE_NOTADB</c>.
+    /// </summary>
+    private const int SqliteNotADatabase = 26;
+
+    /// <summary>
     /// The tables every 1.x package has.
     /// </summary>
     internal static readonly IReadOnlyList<string> RequiredTables =
@@ -122,11 +132,11 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
 
     private static LibraryPackageValidation Validate(string path, CancellationToken cancellationToken)
     {
-        var problems = new List<LibraryPackageProblem>();
+        var state = new ValidationState();
         if (!File.Exists(path))
         {
-            problems.Add(new(LibraryPackageProblemKind.NotAPackage, "The file doesn't exist."));
-            return new(null, problems);
+            state.Problems.Add(new(LibraryPackageProblemKind.Unreadable, "The file doesn't exist or can't be accessed."));
+            return state.Result();
         }
 
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -137,44 +147,64 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
         }.ToString());
         try
         {
-            connection.Open();
-            if (Convert.ToInt64(Scalar(connection, "PRAGMA application_id;"), CultureInfo.InvariantCulture) != LibraryPackageFormat.ApplicationId)
-            {
-                problems.Add(new(LibraryPackageProblemKind.NotAPackage, "The file's application_id isn't a library package's."));
-                return new(null, problems);
-            }
+            Validate(connection, state, cancellationToken);
         }
         catch (SqliteException exception)
         {
-            problems.Add(new(LibraryPackageProblemKind.NotAPackage, $"The file isn't a SQLite database: {exception.Message}"));
-            return new(null, problems);
+            // What SQLite reports while reading decides the state the user sees (design E07-S09 2.1): garbage before the
+            // header is read means another kind of file; garbage after it, a damaged package; anything else (locked,
+            // gone, no access, I/O error) a file that may read on another try.
+            state.Problems.Add(exception.SqliteErrorCode switch
+            {
+                SqliteNotADatabase when !state.HeaderRead => new(LibraryPackageProblemKind.NotAPackage, $"The file isn't a SQLite database: {exception.Message}"),
+                SqliteNotADatabase or SqliteCorrupt => new(LibraryPackageProblemKind.Damaged, exception.Message),
+                _ => new(LibraryPackageProblemKind.Unreadable, exception.Message),
+            });
         }
 
+        return state.Result();
+    }
+
+    private static void Validate(SqliteConnection connection, ValidationState state, CancellationToken cancellationToken)
+    {
+        var problems = state.Problems;
+        connection.Open();
+        if (Convert.ToInt64(Scalar(connection, "PRAGMA application_id;"), CultureInfo.InvariantCulture) != LibraryPackageFormat.ApplicationId)
+        {
+            problems.Add(new(LibraryPackageProblemKind.NotAPackage, "The file's application_id isn't a library package's."));
+            return;
+        }
+
+        state.HeaderRead = true;
         var tables = Tables(connection);
         if (!tables.Contains(T.Manifest))
         {
             problems.Add(new(LibraryPackageProblemKind.NotAPackage, "The file has no manifest."));
-            return new(null, problems);
+            return;
         }
 
         var values = ReadManifest(connection);
-        if (values.TryGetValue(Keys.FormatVersion, out var text) && PackageFormatVersion.TryParse(text, out var version)
-            && version.Major != LibraryPackageFormat.CurrentVersion.Major)
+        if (values.TryGetValue(Keys.FormatVersion, out var text) && PackageFormatVersion.TryParse(text, out var version))
         {
-            // Nothing else is read in a format this app doesn't know; the manifest, if it parses, names the writer.
-            var manifest = ParseManifest(values, []);
-            problems.Add(version.Major > LibraryPackageFormat.CurrentVersion.Major
-                ? new(LibraryPackageProblemKind.NewerFormat, $"Format {version} is newer than {LibraryPackageFormat.CurrentVersion.Major}.x.")
-                : new(LibraryPackageProblemKind.UnsupportedOlderFormat, $"Format {version} is no longer read."));
-            return new(manifest, problems);
+            state.FormatVersion = version;
+            if (version.Major != LibraryPackageFormat.CurrentVersion.Major)
+            {
+                // Nothing else is read in a format this app doesn't know; the manifest, if it parses, names the writer.
+                // The reader upgrades an older major it has steps for (D075) and validates the upgraded copy again.
+                state.Manifest = ParseManifest(values, []);
+                problems.Add(version.Major > LibraryPackageFormat.CurrentVersion.Major
+                    ? new(LibraryPackageProblemKind.NewerFormat, $"Format {version} is newer than {LibraryPackageFormat.CurrentVersion.Major}.x.")
+                    : new(LibraryPackageProblemKind.UnsupportedOlderFormat, $"Format {version} is no longer read."));
+                return;
+            }
         }
 
-        var parsed = ParseManifest(values, problems);
+        var parsed = state.Manifest = ParseManifest(values, problems);
         var missing = RequiredTables.Where(table => !tables.Contains(table)).ToList();
         if (missing.Count > 0)
         {
             problems.Add(new(LibraryPackageProblemKind.MissingTable, $"The package lacks the tables {string.Join(", ", missing)}."));
-            return new(parsed, problems);
+            return;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -182,7 +212,7 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
         if (integrity is not ["ok"])
         {
             problems.Add(new(LibraryPackageProblemKind.Damaged, string.Join("; ", integrity.Take(MaxReferenceDetails))));
-            return new(parsed, problems);
+            return;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -195,8 +225,6 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
                 problems.Add(new(LibraryPackageProblemKind.ItemCountMismatch, $"The manifest says {parsed.ItemCount} items; the package has {count}."));
             }
         }
-
-        return new(parsed, problems);
     }
 
     private static void CheckReferences(SqliteConnection connection, List<LibraryPackageProblem> problems)
@@ -265,5 +293,24 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
         }
 
         return values;
+    }
+
+    /// <summary>
+    /// What the validation found so far, kept when SQLite throws part way.
+    /// </summary>
+    private sealed class ValidationState
+    {
+        public List<LibraryPackageProblem> Problems { get; } = [];
+
+        public LibraryPackageManifest? Manifest { get; set; }
+
+        public PackageFormatVersion? FormatVersion { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the file proved to be a package (its <c>application_id</c>).
+        /// </summary>
+        public bool HeaderRead { get; set; }
+
+        public LibraryPackageValidation Result() => new(Manifest, Problems) { FormatVersion = FormatVersion };
     }
 }

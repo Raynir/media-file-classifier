@@ -26,6 +26,11 @@ public enum LibraryPackageProblemKind
     NotAPackage,
 
     /// <summary>
+    /// The file can't be read: it's gone, locked by another program, or not accessible. Trying again may work.
+    /// </summary>
+    Unreadable,
+
+    /// <summary>
     /// The manifest lacks a required key, or a value doesn't parse.
     /// </summary>
     InvalidManifest,
@@ -102,6 +107,17 @@ public sealed record LibraryPackageManifest(
 /// <param name="Problems">What is wrong, in the order found; empty when the package is valid.</param>
 public sealed record LibraryPackageValidation(LibraryPackageManifest? Manifest, IReadOnlyList<LibraryPackageProblem> Problems)
 {
+    /// <summary>
+    /// Gets the package's format version, when the manifest has one that parses, even if the rest of the manifest
+    /// doesn't (an older format may lack keys this app requires; the reader upgrades it first).
+    /// </summary>
+    public PackageFormatVersion? FormatVersion { get; init; }
+
+    /// <summary>
+    /// Gets the first problem, which decides what the user is told; <see langword="null"/> when there is none.
+    /// </summary>
+    public LibraryPackageProblem? FirstProblem => Problems.Count > 0 ? Problems[0] : null;
+
     /// <summary>
     /// Gets whether the package can be imported.
     /// </summary>

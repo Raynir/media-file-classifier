@@ -186,6 +186,27 @@ Roughly, for 100k items: the metadata is 0.5–1 GB (the active AI layer alone i
 - The desktop app and the Android app (D058 version lines) both write the newest format they know. Because MINOR changes stay readable, a phone that is a minor version behind can still import a desktop package.
 - A MAJOR bump is a breaking change in the sense of D058 (2.0.0).
 
+### Reader (E07-S09-T01)
+
+`ILibraryPackageReader` (`Infrastructure.DataAccess/LibraryPackages/LibraryPackageReader`) opens a package for import and never changes the user's file:
+
+1. The validator checks the file. A missing, locked or inaccessible file is **Unreadable** (the import dialog offers Try again); garbage before the `application_id` is read is **NotAPackage**, and SQLite reporting corruption after it is **Damaged**.
+2. **Current MAJOR** (any MINOR): read in place, read-only, with short-lived connections. A newer MINOR is flagged (`IsNewerMinor`); an item whose media type this app doesn't know is read with no media type, and the caller skips and counts it.
+3. **Older MAJOR with upgrade steps:** the file is copied to the app's cache folder (`cache/package-import/<id>.mfcpkg`), each step (`IPackageUpgradeStep`, one per MAJOR in `PackageUpgradeSteps`) runs in its own transaction and sets `format_version` to the next `MAJOR.0`, and the validator checks the upgraded copy. A step that fails on the package's data refuses it as damaged; a copy that can't be made or opened (disk full, locked) is unreadable, so the user can try again. The copy is deleted when the opened package is disposed (after the last open read), on refusal and on cancel; the next upgrade deletes copies a crash left. Format 1.0 is the first, so no steps ship yet.
+4. **Older MAJOR without steps** and **newer MAJOR** are refused with the validator's problem and the writer's manifest, for the messages above.
+
+The opened package gives the manifest, the summary counts, the folders (ID and label) and a stream of each item's match keys (ID, folder, relative path, media type, size, file dates, hashes) for the matching (T02); SQLite reads synchronously, so enumerate it off the UI thread. The merge (T03) attaches `ReadPath` to the library.
+
+### Item matching (E07-S09-T02)
+
+`PackageItemMatcher` (`UseCases/LibraryPackages/ImportPackage`) matches every package item to the open library and maps the package's folders. It only reads; the merge (T03) writes.
+
+- **Order:** the same item ID first (D076), then `IFileMatcher` (content hash, fingerprint plus size, perceptual hash, file name and metadata, D121). Items the user removed (`Excluded`) are left out of every tier, so a lower tier can still find a live file (`FileMatcherOptions.SkipExcluded`); a removed item with the same ID isn't a match either.
+- **Outcomes:** **Matched** (ID, content hash, fingerprint) merges automatically into **each** candidate, so a file the library holds twice gets the metadata twice (D076). **Needs review** (look-alike, name and metadata) lists the candidates best first, with the look-alike **similarity** `(64 − distance) × 100 / 64`, rounded down (87–100 %). **Unmatched** has the reason *Not found*, or *Its folder isn't in this library* when its package folder maps to no library folder. An item with a media type this app doesn't know is skipped and counted (D075).
+- **Folders** map in this order: the same folder ID (a package from this library); else the library folder holding most of the folder's automatically matched items (a tie goes on to the next rule), with the most common **path offset** between the two sides: a package folder `D:\Photos\2024` imported into a library folder `E:\Photos` adds `2024/`, the other way round it strips it; else the only library folder whose last name is the package folder's label, ignoring case; else none. `PackageFolderMap.Map(FolderValue)` rewrites a saved search's folder filter with it and counts the folders it drops.
+- **Result:** one in-memory `PackageMatchResult` with every item's match in package ID order, the counts per outcome and per kind, and the folder map; about 10–20 MB for 100k items. Lookups go in batches of 500 items, and progress is reported per batch.
+- **Test set:** `ImportTestSet` (Infrastructure tests) writes a source library with the real writer and matches it against a target library with a file for each tier, duplicates, renamed and moved files, removed items, missing files, folders that map by items (both offsets), by name or not at all, and an unknown media type.
+
 ## Import and merge rules (E01-S09-T04)
 
 Draft (D076). E07-S09 finalises them, and E07-S09-T03 and E20-S08-T02 test each scenario.

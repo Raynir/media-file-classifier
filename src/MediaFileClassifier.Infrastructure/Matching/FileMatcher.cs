@@ -15,15 +15,18 @@ internal sealed class FileMatcher : IFileMatcher
     private readonly IMediaItemRepository items;
     private readonly PerceptualHashIndex<Id<MediaItem>> perceptualHashes = new();
     private readonly ILookup<string, MediaItemIdentity> byFileName;
+    private readonly bool skipExcluded;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FileMatcher"/> class.
     /// </summary>
     /// <param name="items">The library's items.</param>
-    /// <param name="identities">Snapshot of the items' identity facts.</param>
-    public FileMatcher(IMediaItemRepository items, IReadOnlyList<MediaItemIdentity> identities)
+    /// <param name="identities">Snapshot of the items' identity facts, without the items to skip.</param>
+    /// <param name="skipExcluded">Whether the exact tiers leave out items the user removed.</param>
+    public FileMatcher(IMediaItemRepository items, IReadOnlyList<MediaItemIdentity> identities, bool skipExcluded = false)
     {
         this.items = items;
+        this.skipExcluded = skipExcluded;
         foreach (var identity in identities)
         {
             if (identity.PerceptualHash is { } hash && IsVisual(identity.MediaType))
@@ -43,7 +46,7 @@ internal sealed class FileMatcher : IFileMatcher
         var hashes = file.Hashes;
         if (hashes.ContentHash is { } contentHash)
         {
-            var found = await items.FindByContentHashAsync(contentHash, cancellationToken).ConfigureAwait(false);
+            var found = Candidates(await items.FindByContentHashAsync(contentHash, cancellationToken).ConfigureAwait(false));
             if (found.Count > 0)
             {
                 return Match(FileMatchType.ContentHash, MatchConfidence.Certain, found.Select(item => new MatchedItem(item.Id)));
@@ -52,7 +55,7 @@ internal sealed class FileMatcher : IFileMatcher
 
         if (hashes.Fingerprint is { } fingerprint)
         {
-            var found = await items.FindByFingerprintAsync(fingerprint, file.SizeBytes, cancellationToken).ConfigureAwait(false);
+            var found = Candidates(await items.FindByFingerprintAsync(fingerprint, file.SizeBytes, cancellationToken).ConfigureAwait(false));
 
             // Two known content hashes that differ win over a fingerprint collision.
             var consistent = found.Where(item => hashes.ContentHash is null || item.Hashes.ContentHash is null || item.Hashes.ContentHash == hashes.ContentHash).ToList();
@@ -79,6 +82,9 @@ internal sealed class FileMatcher : IFileMatcher
             ? Match(FileMatchType.FileNameAndMetadata, MatchConfidence.Low, sameName.Select(identity => new MatchedItem(identity.Id)))
             : FileMatch.None;
     }
+
+    private IReadOnlyList<MediaItem> Candidates(IReadOnlyList<MediaItem> found) =>
+        skipExcluded ? [.. found.Where(item => item.Status != MediaItemStatus.Excluded)] : found;
 
     private static bool IsVisual(MediaType mediaType) => mediaType is MediaType.Image or MediaType.AnimatedImage;
 

@@ -26,7 +26,7 @@ internal sealed class WindowsFileDialogs : IFileDialogs
             ShowOverwritePrompt = true,
         };
         var file = await Dispatcher.UIThread.InvokeAsync(() => GetStorageProvider().SaveFilePickerAsync(options));
-        return file?.TryGetLocalPath();
+        return file is null ? null : file.TryGetLocalPath() ?? throw new InvalidOperationException("The chosen file has no local path.");
     }
 
     /// <inheritdoc />
@@ -42,7 +42,7 @@ internal sealed class WindowsFileDialogs : IFileDialogs
             FileTypeFilter = ToPickerTypes(request.FileTypes),
         };
         var files = await Dispatcher.UIThread.InvokeAsync(() => GetStorageProvider().OpenFilePickerAsync(options));
-        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        return files.Count == 0 ? null : files[0].TryGetLocalPath() ?? throw new InvalidOperationException("The chosen file has no local path.");
     }
 
     /// <summary>

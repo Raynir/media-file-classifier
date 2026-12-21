@@ -6,7 +6,7 @@ The format for exporting a library and importing it on another device (E01-S09).
 - taking a desktop library to the Android app (D004, E20-S03),
 - sending phone changes back to the desktop (E20-S08).
 
-This is a specification only. The writer is E07-S08, the reader and merge are E07-S09, and the phone side is E20. The merge rules below are a draft and are finalised in E07-S09.
+This is a specification only. The writer is E07-S08, the reader and merge are E07-S09, and the phone side is E20. The merge rules below are final (E07-S09-T03).
 
 Decisions: D074 (container and contents), D075 (versioning), D076 (merge rules).
 
@@ -207,69 +207,77 @@ The opened package gives the manifest, the summary counts, the folders (ID and l
 - **Result:** one in-memory `PackageMatchResult` with every item's match in package ID order, the counts per outcome and per kind, and the folder map; about 10–20 MB for 100k items. Lookups go in batches of 500 items, and progress is reported per batch.
 - **Test set:** `ImportTestSet` (Infrastructure tests) writes a source library with the real writer and matches it against a target library with a file for each tier, duplicates, renamed and moved files, removed items, missing files, folders that map by items (both offsets), by name or not at all, and an unknown media type.
 
-## Import and merge rules (E01-S09-T04)
+## Import and merge rules (E01-S09-T04, final in E07-S09-T03)
 
-Draft (D076). E07-S09 finalises them, and E07-S09-T03 and E20-S08-T02 test each scenario.
+Final rules (DNEW drafts of E07-S09-T03; they amend the D076 draft, with D932–D935). E07-S09-T03 tests each scenario; E20-S08-T02 reuses them for phone changes.
 
 ### Import modes
 
-| Mode | When | What happens |
-|------|------|--------------|
-| **New library** | The phone's first import (D004), or a restore on a new computer | Every item is imported with its package ID (IDs are globally unique, D066). The user points each package folder at a local folder, or skips it. Items start as `Missing`, and become `Indexed` as file matching finds their files. |
-| **Merge** | Importing into an existing library, including phone changes going back to the desktop (E20-S08) | Package items are matched to library items as below, and their data is merged into the matched items. Package folders aren't created. |
+Only **merge into the open library** exists (D932). The "New library" mode of the draft isn't built: to restore on a new computer, create a library, add the folders, then import. An import into a library with no items is refused (add the folders first). Package folders are never created.
 
-Each import produces a report (E07-S09-T04): counts, matches by type, conflicts, skipped items and skipped data.
+Each import keeps a report with the library (schema 32, D935): counts, matches by type, items that need review, unmatched items, conflicts, and what else happened (collections, saved searches, embeddings). A new import replaces the last report.
+
+### The import job
+
+1. **Backup.** The library database is backed up first (`CreateLibraryBackupCommand`, `backups/`), always (D931). If the backup can't be made, the import doesn't start and nothing changes.
+2. **Pause.** Analysis and embedding work waits until the import ends, and metadata editing is disabled (D933).
+3. **Matching** (T02, below).
+4. **Merging** the exact matches, then **embeddings**. The job copies the package to the library folder (`imports/last.mfcpkg`), so the Needs-review matches can be merged later, even after a restart or when the original file is gone; the next import or the end of Undo (D931) deletes the copy.
+5. **Cancel or failure** before or during merging leaves the library as it was before the import (the automatic merge runs in one write transaction, which a cancel, a failure or a crash rolls back; other library writes wait for it). Undo after the import restores the backup (D931, T04).
 
 ### Matching items
 
-1. **Same ID.** A package item whose ID is already in the library is the same item, for example when phone changes come back to the desktop the library was exported from.
-2. **The file matching service (E01-S06-T05):** full content hash, then fingerprint plus size, then perceptual hash, then the filename and metadata heuristic.
+1. **Same ID.** A package item whose ID is already in the library is the same item (a package from this library, or phone changes coming back).
+2. **The file matching service (E01-S06-T05):** full content hash, then fingerprint plus size, then perceptual hash, then the file name and metadata heuristic. Items the user removed (`Excluded`) are never matched.
 
 | Match | What happens |
 |-------|--------------|
-| ID, content hash, or fingerprint plus size | Merged automatically. |
-| Perceptual hash only, or the heuristic only | **Proposed in the report.** Merged only when the user confirms, one by one or all at once. |
+| ID, content hash, or fingerprint plus size | Merged automatically by the job. |
+| Perceptual hash only, or the heuristic only | **Needs review.** Merged only when the user confirms in the report, one by one or in bulk (D930), with the same rules; a skipped one moves to Unmatched. |
 | Several target items match one package item exactly (the file exists twice in the library) | The package item is merged into **each** of them. |
-| Several package items match one target item | Each is merged in turn. Where they disagree, the conflict rules below apply. |
-| No match | **Skipped**, and listed in the report. Metadata is restored only where the files can be identified (spec 3.13). |
+| Several package items match one target item | Merged one after the other, in package ID order. Where they disagree, the rules below apply as for any incoming value, so the second one can be a conflict with the first. |
+| No match | **Skipped**, and listed in the report as Unmatched. |
 
-A matched target item keeps its own ID, folder and path. Package IDs are mapped to target IDs for the rest of the import.
+A matched target item keeps its own ID, folder, path, file facts and status. Package IDs of items, runs, keyframes, models and collections are mapped to the target's for the rest of the import.
 
 ### Merging a matched item
 
-"Newer" compares the timestamps of the two sides. When they're equal, the case becomes a **conflict**. A favorite or review status with no change time (the user never changed it on that side, or it changed before library schema version 2) counts as older than any time; when neither side has one and the values differ, it's a conflict.
+"Newer" compares the change times of the two sides. A favorite or review status with no change time (never changed on that side, or changed before schema version 2) is older than any time.
 
-A **conflict** leaves the target's value effective and lists the incoming value in the import report, with "take incoming" per item or in bulk, and "keep newer".
+A **conflict** leaves the target's value effective and stores the incoming value in the report, where the user picks Yours or Incoming per field, or in bulk (Keep all mine, Take all incoming, Take the newer, D935). Nothing in the library changes for a conflict until the user applies a choice.
 
-| Data | Target has nothing | Both sides have it and they differ |
-|------|--------------------|------------------------------------|
-| **User field value** (including a cleared, empty value) | Incoming value is added. | **Conflict.** Equal values: nothing changes. |
-| **User tag vs. tombstone** (a tag on one side, a `TagRejection` for it on the other) | Incoming tag or tombstone is added. A tombstone hides the target's AI and technical tags, as usual. | **Newer action wins:** tag `CreatedAt` against `RejectedAt`. Equal: conflict. |
-| **User tags on both sides** | — | Union. |
-| **AI run** of an analyzer | Incoming run is added and becomes active (applied with `ApplyRun`). | If the incoming run **completed later**, it's applied with `ApplyRun`, as if it had just finished: it becomes active, user values get new-AI-suggestion flags, retention prunes old runs, and the item may go back to Unreviewed. Otherwise it's ignored. |
+| Data | Target has nothing | Both sides have it |
+|------|--------------------|--------------------|
+| **User field value** (written or accepted, including a cleared, empty value) | Incoming value is added, with its origin and update time. A suggestion link to a run that didn't come along is dropped. | Equal values: nothing changes. Different values: **conflict**. |
+| **User tags** | Incoming user tag is added. | Union; a tag on both sides keeps the target's. |
+| **User tag on one side, tombstone (`TagRejection`) for it on the other** | Incoming tag or tombstone is added. An incoming tombstone hides the target's AI and technical tag of that name, as usual. | **Newer action wins:** tag `CreatedAt` against `RejectedAt`. Equal times: **conflict**. The losing tag or tombstone is removed. |
+| **Tombstones on both sides** | — | The target's is kept. |
+| **AI run** of an analyzer (with its AI values, AI tags and transcript) | Incoming run is added and becomes active, applied as `ApplyRun` does: user values get new-suggestion flags, and the item goes back to Unreviewed if its effective values change. | If the incoming run **completed later** than the target's active run, it's applied the same way and the target's run becomes a previous run (retention prunes as usual). Otherwise it's ignored. |
 | **Same AI run** (same run ID on both sides) | — | Nothing changes, except that a rejection on either side is kept. |
-| **Technical metadata and values** | Incoming values are added, e.g. video facts the phone can't read itself. | The target's own reading is kept. |
-| **Favorite** | — | **Newer change wins** (`favorite_changed_at`). |
-| **Review status** | — | **Newer change wins** (`review_status_changed_at`). A merge that changes an effective value still sends the item back to Unreviewed (D021). |
+| **Technical metadata and values** | Incoming ones are added (e.g. video facts the target can't read). | The target's own reading is kept. |
+| **Favorite** | — | **Newer change wins** (`favorite_changed_at`). Equal times, or no time on either side, with different values: **conflict**. |
+| **Review status and outcome** | — | **Newer change wins** (`review_status_changed_at`), status and outcome together. Equal times, or no time on either side, with different values: **conflict**. A merge that changes the item's effective values sends it back to Unreviewed (D021), whatever the incoming status. |
 | **Keyframes** | Incoming keyframes are added. | The target's are kept. Incoming per-frame embeddings attach to the target keyframe with the same index, and are dropped if there's none. |
+
+Not merged: tag suggestions, staged runs, analyzer states and other device-local data (none of it is in the package).
 
 ### Models and embeddings
 
-- **Matching registrations:** by `FileHash` when both sides have it, otherwise by provider, model name and version. A matched registration is mapped to the target's ID. An unmatched one is imported as a new registration.
-- **Embeddings whose model isn't installed on the target** are imported and kept **dormant**. Text search works at once. Semantic search tells the user it needs the model, and starts working without re-embedding once the model is installed (E20-S05, E20-S03).
-- **Embeddings for a model the target item already has embeddings for:** the target's are kept, since they come from the local file.
-- **Active search model:** a new library takes the package's. A merge keeps the target's.
+- **Model registrations** match by `FileHash` when both sides have it, otherwise by provider, model name and version. A matched one maps to the target's ID; an unmatched one is added, so the provenance of imported runs stays complete.
+- **Embeddings (D934)** are imported only for a model that is **installed** on this device: the active search model, and (when installed but not active) any other, kept ready for when the user switches to it. An item that already has embeddings for that model keeps its own, since they come from the local file.
+- **Model not installed:** its embeddings aren't imported. Each matched item without an embedding for the active search model is queued for a new embed job with the local model. With no search model installed, nothing is queued, and the items get embeddings once one is installed (the existing "needs a model" state).
+- **Active search model:** the target's is kept.
 - Vectors from different models are never compared (D067).
 
 ### Collections and saved searches
 
-- **Collections** are matched by ID, then by name ignoring case. Unmatched collections are created. If the same collection has a different name on each side, the target's name is kept and the report says so.
-- **Memberships** are combined (union). Removing an item from a collection, or deleting a collection, doesn't carry over to the other device.
-- **Saved searches** are matched by ID. New ones are added, and folder filters are mapped to the target's folders (E07-S09). A saved search that differs on each side keeps the target's version, and the report says so.
+- **Collections** are matched by ID, then by name ignoring case among the children of the same (mapped) parent, since names are unique only among siblings. Unmatched collections are created under their (mapped) parent, with their name, position and settings. If the same collection has a different name on each side, the target's name is kept and the report says so. A cover item is taken only when the target collection has no cover, and only if that item was matched.
+- **Memberships** are combined (union). Removing an item from a collection, or deleting a collection, doesn't carry over.
+- **Saved searches** are matched by ID. New ones are added, with their folder filters mapped to the target's folders (`PackageFolderMap`); a folder that maps to none is dropped from the filter, and the report says so. A saved search that differs on each side keeps the target's version, and the report says so. A new saved search whose name another saved search already has is added as "{name} (imported)", then "(imported 2)" and so on.
 
 ### Repeat imports
 
-Every rule is idempotent: importing the same package twice changes nothing the second time. A conflict the user resolved by keeping the target value is listed again, because nothing records the earlier choice yet (gap G3).
+Every rule is idempotent: importing the same package again changes nothing the second time. A conflict the user didn't resolve is listed again (the new report replaces the old one).
 
 ## Model gaps (E01-S09 acceptance criterion 2)
 

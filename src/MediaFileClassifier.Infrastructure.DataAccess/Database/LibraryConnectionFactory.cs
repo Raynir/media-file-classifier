@@ -93,6 +93,11 @@ internal sealed class LibraryConnectionFactory(string databasePath)
     }
 
     /// <summary>
+    /// Gets a value indicating whether the library was closed.
+    /// </summary>
+    public bool IsClosed => closed;
+
+    /// <summary>
     /// Stops opening connections, once the library is closed, and closes the idle pooled ones. A read after this fails
     /// instead of holding the database file open after the lock is released.
     /// </summary>

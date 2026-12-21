@@ -27,7 +27,12 @@ internal sealed class RecordingScheduler : IJobScheduler
 {
     public List<JobRequest> Requests { get; } = [];
 
-    public IOpenLibrary Library => throw new NotSupportedException();
+    public IOpenLibrary Library => OpenLibrary ?? throw new NotSupportedException();
+
+    /// <summary>
+    /// Gets the library <see cref="Library"/> returns; without one it throws.
+    /// </summary>
+    public IOpenLibrary? OpenLibrary { get; init; }
 
     public bool IsPaused { get; set; }
 

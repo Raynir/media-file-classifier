@@ -5,9 +5,12 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Ui.Analysis;
+using MediaFileClassifier.Ui.Export;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Rescan;
+using MediaFileClassifier.Ui.ViewModels.Export;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
@@ -37,6 +40,7 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
     private const long OtherDriveProbeInterval = 10_000;
 
     private readonly ISender sender;
+    private readonly IExportMetadataDialog? exportDialog;
     private int modePicks;
     private readonly IPlatformServices platform;
     private readonly IMediaFileSource files;
@@ -64,8 +68,10 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
     /// <param name="analysis">Starts the analysis of the selected folder, or <c>null</c> where there's none.</param>
     /// <param name="watchers">Tells how each folder is monitored, or <c>null</c> where folders aren't monitored.</param>
     /// <param name="monitoringPause">Pauses monitoring for the whole app, or <c>null</c> where there's none.</param>
-    public IndexedFoldersViewModel(ISender sender, IPlatformServices platform, IMediaFileSource files, Localizer localizer, RescanRunner? rescan = null, AnalysisRunner? analysis = null, FolderWatchManager? watchers = null, MonitoringPause? monitoringPause = null)
+    /// <param name="exportDialog">Opens the export dialog on the selected folder, or <c>null</c> where there's none.</param>
+    public IndexedFoldersViewModel(ISender sender, IPlatformServices platform, IMediaFileSource files, Localizer localizer, RescanRunner? rescan = null, AnalysisRunner? analysis = null, FolderWatchManager? watchers = null, MonitoringPause? monitoringPause = null, IExportMetadataDialog? exportDialog = null)
     {
+        this.exportDialog = exportDialog;
         this.watchers = watchers;
         this.monitoringPause = monitoringPause;
 
@@ -109,6 +115,11 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
     public event EventHandler? CloseRequested;
 
     /// <summary>
+    /// Gets a value indicating whether the dialog offers Export this folder… (D924).
+    /// </summary>
+    public bool CanExportFolder => exportDialog is not null;
+
+    /// <summary>
     /// Gets a value indicating whether the dialog can pause monitoring (E04-S06-T02).
     /// </summary>
     public bool CanPauseMonitoring => monitoringPause is not null;
@@ -133,7 +144,7 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection), nameof(RulesTitle))]
-    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(RescanCommand), nameof(AnalyzeCommand), nameof(ExcludeSubfolderCommand), nameof(ApplyRulesCommand), nameof(IndexWholeFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(RescanCommand), nameof(ExportCommand), nameof(AnalyzeCommand), nameof(ExcludeSubfolderCommand), nameof(ApplyRulesCommand), nameof(IndexWholeFolderCommand))]
     public partial IndexedFolderViewModel? SelectedFolder { get; set; }
 
     /// <summary>
@@ -481,6 +492,16 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
         if (outcome == UseCases.Rescan.StartRescan.StartRescanOutcome.Started)
         {
             await RefreshAsync();
+        }
+    }
+
+    // Export this folder… (D924): the export dialog with this folder ticked.
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task ExportAsync()
+    {
+        if (exportDialog is not null && SelectedFolder is { } row)
+        {
+            await exportDialog.ShowAsync(new ExportPreset(PackageScope.Folders, [row.Folder.Id]));
         }
     }
 

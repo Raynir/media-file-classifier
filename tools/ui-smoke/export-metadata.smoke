@@ -1,0 +1,58 @@
+# UI smoke script for the export dialog (E07-S08-T02, MFC-476). Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/export-metadata.smoke --out artifacts/ui-smoke
+# The Save dialog is answered by "save-as" with a file in the smoke data folder, since a script can't drive it.
+
+window 1400x900
+command view.theme-light
+# The first-run wizard shows on a fresh app-data folder; skip it so the results show.
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+wait 1500ms
+# Vectors of a small smoke model, so the dialog has embeddings to size.
+seed-keyframes video-short.mp4
+seed-match video-short.mp4 jpeg-exif.jpg
+activate-search-model
+select jpeg-exif.jpg
+
+# Library > Export metadata...: the options, with the current selection offered.
+save-as sample-library.mfcpkg
+start library.export-metadata
+wait-for dialog
+dialog-focus PackageRadio
+dialog-shot 01-options
+
+# Spreadsheet: no Include group, the file size line and the values note.
+dialog-click CsvRadio
+dialog-shot 02-csv
+dialog-click PackageRadio
+
+# Selected folders: with none chosen the export is off. (The checklist flyout is in a dialog, which popup-shot can't reach.)
+dialog-click FoldersRadio
+dialog-shot 03-folders
+dialog-click LibraryRadio
+
+# Export...: the Save dialog answers, the job runs, and the done state shows.
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-shot 04-done
+dialog-click DoneCloseButton
+wait-for no-dialog
+
+# The spreadsheet through the same dialog, exported again.
+save-as sample-library.csv
+start library.export-metadata
+wait-for dialog
+dialog-click CsvRadio
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-click DoneCloseButton
+wait-for no-dialog
+
+# Item > Export selection...: the dialog opens on the selection.
+start item.export-selection
+wait-for dialog
+dialog-shot 05-selection
+dialog-click CancelButton
+wait-for no-dialog

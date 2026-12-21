@@ -96,6 +96,7 @@ public static class UiModule
             .Register<Updates.UpdatesVersionSectionViewModel, Views.Settings.UpdatesVersionSectionView>()
             .Register<Updates.UpdatesStatusSectionViewModel, Views.Settings.UpdatesStatusSectionView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
+            .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<SavedSearchNameViewModel, SavedSearchNameView>()
             .Register<DeleteSavedSearchViewModel, DeleteSavedSearchView>()
@@ -309,6 +310,15 @@ public static class UiModule
         services.TryAddSingleton<IRemoveItemsDialog, RemoveItemsDialog>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RemoveItemsCommands>());
         services.AddSetting(RemoveItemsCommands.AskBeforeRemoving);
+
+        // Export metadata (E07-S08-T02): one dialog behind four doors, and one runner that follows the export job.
+        services.TryAddSingleton<Export.IDriveSpace, Export.DriveInfoSpace>();
+        services.TryAddSingleton<Export.MetadataExportRunner>();
+        services.AddTransient<ViewModels.Export.ExportMetadataViewModel>();
+        services.TryAddSingleton<Export.IExportMetadataDialog>(provider => new Export.ExportMetadataDialog(
+            provider.GetRequiredService<ViewModels.Export.ExportMetadataViewModel>,
+            provider.GetRequiredService<Localizer>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Export.ExportMetadataCommands>());
         services.AddSetting(SavedSearchNavigation.ShowCounts);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();

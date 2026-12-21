@@ -155,6 +155,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedKeyframesAsync(step.Argument);
             case "seed-match":
                 return await SeedMatchAsync(step.Argument);
+            case "activate-search-model":
+                // Makes the model with stored vectors the library's active search model, as the first analysis does (MFC-476).
+                var activeLibrary = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+                var withVectors = (await activeLibrary.Embeddings.GetModelsInUseAsync(CancellationToken.None)).FirstOrDefault();
+                if (withVectors == default)
+                {
+                    throw new SmokeStepException("no model has vectors: run seed-match first");
+                }
+
+                await activeLibrary.UpdateSettingsAsync(settings => settings with { ActiveSearchModelId = withVectors }, CancellationToken.None);
+                return withVectors.ToString();
             case "details-tab":
                 return await Dispatcher.UIThread.InvokeAsync(() => ShowDetailsTab(step.Argument));
             case "seed-transcript":
@@ -205,6 +216,18 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             case "setting":
                 SetSetting(step.Argument);
                 return null;
+            case "save-as":
+                // Answers the next Save dialogs with a file in <data folder>\exports, or with the system dialog again for "off" (MFC-476).
+                if (step.Argument == "off")
+                {
+                    WindowsFileDialogs.SmokeSavePath = null;
+                    return null;
+                }
+
+                var exports = Path.Combine(options.DataDirectory, "exports");
+                Directory.CreateDirectory(exports);
+                WindowsFileDialogs.SmokeSavePath = Path.Combine(exports, step.Argument);
+                return WindowsFileDialogs.SmokeSavePath;
             case "command":
                 var command = services.GetRequiredService<CommandRegistry>()[step.Argument];
                 command.Refresh();

@@ -1,0 +1,212 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Export"
+             x:Class="MediaFileClassifier.Ui.Views.Export.ExportMetadataView"
+             x:DataType="vm:ExportMetadataViewModel"
+             Width="{DynamicResource Size.Dialog.Width}">
+  <!-- Export metadata (E07-S08-T02, D924 to D928): the options, then the progress, done, failed and cancelled states in place. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+
+    <!-- Options -->
+    <StackPanel x:Name="OptionsPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsOptions}">
+      <TextBlock Classes="Title" Text="{l:Loc Export_Title}" />
+
+      <StackPanel Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{l:Loc Export_Format}">
+        <TextBlock Classes="Label" Text="{l:Loc Export_Format}" />
+        <RadioButton x:Name="PackageRadio" GroupName="ExportFormat" Content="{l:Loc Export_Format_Package}"
+                     IsChecked="{Binding IsPackage}" AutomationProperties.Name="{l:Loc Export_Format_Package_Name}" />
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" TextWrapping="Wrap" Text="{l:Loc Export_Format_PackageHelp}" IsVisible="{Binding IsPackage}" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.L}">
+          <RadioButton x:Name="CsvRadio" GroupName="ExportFormat" Content="{l:Loc Export_Format_Csv}"
+                       IsChecked="{Binding IsCsv}" AutomationProperties.Name="{l:Loc Export_Format_Csv_Name}" />
+          <RadioButton x:Name="JsonRadio" GroupName="ExportFormat" Content="{l:Loc Export_Format_Json}"
+                       IsChecked="{Binding IsJson}" AutomationProperties.Name="{l:Loc Export_Format_Json_Name}" />
+        </StackPanel>
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" TextWrapping="Wrap" Text="{Binding FlatNote}" IsVisible="{Binding IsFlat}" />
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" TextWrapping="Wrap" Text="{l:Loc Export_Format_FlatHelp}" IsVisible="{Binding !IsFlat}" />
+      </StackPanel>
+
+      <StackPanel Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{l:Loc Export_Scope}">
+        <TextBlock Classes="Label" Text="{l:Loc Export_Scope}" />
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="Secondary" Text="{Binding LibraryDetail}" VerticalAlignment="Center" />
+          <RadioButton x:Name="LibraryRadio" GroupName="ExportScope" Content="{l:Loc Export_Scope_Library}"
+                       IsChecked="{Binding IsScopeLibrary}" AutomationProperties.Name="{Binding LibraryAccessibleName}" />
+        </DockPanel>
+        <DockPanel>
+          <Button x:Name="ChooseFoldersButton" DockPanel.Dock="Right" Content="{l:Loc Export_Folders_Choose}"
+                  AutomationProperties.Name="{l:Loc Export_Folders_List}" IsEnabled="{Binding IsScopeFolders}">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="300" Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{l:Loc Export_Folders_List}">
+                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                    <Button Content="{l:Loc Export_Folders_SelectAll}" Command="{Binding SelectAllFoldersCommand}" />
+                    <Button Content="{l:Loc Export_Folders_Clear}" Command="{Binding ClearFoldersCommand}" />
+                  </StackPanel>
+                  <ScrollViewer MaxHeight="240">
+                    <ItemsControl ItemsSource="{Binding Folders}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ExportFolderChoiceViewModel">
+                          <CheckBox IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding AccessibleName}">
+                            <DockPanel>
+                              <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding Count}" Margin="{DynamicResource Margin.ExportCount}" VerticalAlignment="Center" />
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="Tertiary" Text="{Binding OfflineLabel}" IsVisible="{Binding IsOffline}" />
+                              </StackPanel>
+                            </DockPanel>
+                          </CheckBox>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <TextBlock DockPanel.Dock="Right" Classes="Secondary" Margin="{DynamicResource Margin.ExportDetail}" Text="{Binding FoldersDetail}" VerticalAlignment="Center"
+                     IsVisible="{Binding IsScopeFolders}" />
+          <RadioButton x:Name="FoldersRadio" GroupName="ExportScope" Content="{l:Loc Export_Scope_Folders}"
+                       IsChecked="{Binding IsScopeFolders}" AutomationProperties.Name="{Binding FoldersAccessibleName}" />
+        </DockPanel>
+        <DockPanel IsVisible="{Binding HasSelection}">
+          <TextBlock DockPanel.Dock="Right" Classes="Secondary" Text="{Binding SelectionDetail}" VerticalAlignment="Center" />
+          <RadioButton x:Name="SelectionRadio" GroupName="ExportScope" Content="{l:Loc Export_Scope_Selection}"
+                       IsChecked="{Binding IsScopeSelection}" AutomationProperties.Name="{Binding SelectionAccessibleName}" />
+        </DockPanel>
+        <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{Binding OfflineNote}" IsVisible="{Binding OfflineNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{Binding PartialNote}" IsVisible="{Binding PartialNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+
+      <StackPanel x:Name="IncludePanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding ShowInclude}">
+        <TextBlock Classes="Label" Text="{l:Loc Export_Include}" />
+        <CheckBox IsChecked="True" IsEnabled="False" IsVisible="{Binding ShowCollections}">
+          <TextBlock Text="{l:Loc Export_Collections}" />
+        </CheckBox>
+        <TextBlock Classes="Secondary" Margin="{DynamicResource Margin.ExportIndent}" Text="{l:Loc Export_Collections_Detail}" IsVisible="{Binding ShowCollections}" />
+        <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding ShowEmbeddingChoices}" AutomationProperties.Name="{l:Loc Export_Embeddings_Group}">
+          <TextBlock Text="{l:Loc Export_Embeddings}" />
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="Secondary" Text="{Binding NoneDetail}" VerticalAlignment="Center" />
+            <RadioButton x:Name="EmbeddingsNoneRadio" GroupName="ExportEmbeddings" Content="{l:Loc Export_Embeddings_None}"
+                         IsChecked="{Binding IsEmbeddingsNone}" AutomationProperties.Name="{Binding NoneAccessibleName}" />
+          </DockPanel>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="Secondary" Text="{Binding ActiveDetail}" VerticalAlignment="Center" />
+            <RadioButton x:Name="EmbeddingsActiveRadio" GroupName="ExportEmbeddings" Content="{l:Loc Export_Embeddings_Active}"
+                         IsChecked="{Binding IsEmbeddingsActive}" AutomationProperties.Name="{Binding ActiveAccessibleName}" />
+          </DockPanel>
+          <DockPanel IsVisible="{Binding ShowAllModels}">
+            <TextBlock DockPanel.Dock="Right" Classes="Secondary" Text="{Binding AllDetail}" VerticalAlignment="Center" />
+            <RadioButton x:Name="EmbeddingsAllRadio" GroupName="ExportEmbeddings" Content="{Binding AllLabel}"
+                         IsChecked="{Binding IsEmbeddingsAll}" AutomationProperties.Name="{Binding AllAccessibleName}" />
+          </DockPanel>
+          <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Export_Embeddings_Help}" />
+        </StackPanel>
+        <TextBlock Classes="Secondary" Text="{l:Loc Export_Embeddings_Empty}" IsVisible="{Binding ShowNoEmbeddings}" />
+      </StackPanel>
+
+      <StackPanel Spacing="{DynamicResource Space.S}">
+        <TextBlock x:Name="SizeText" Text="{Binding SizeText}" AutomationProperties.Name="{Binding SizeAccessibleName}" />
+        <TextBlock Classes="Secondary" Text="{Binding FreeText}" IsVisible="{Binding FreeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding NoSpace}">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+          <TextBlock x:Name="NoSpaceText" Text="{Binding NoSpaceText}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+        </StackPanel>
+        <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Export_Flat_Values}" IsVisible="{Binding IsFlat}" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsFlat}">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Lock}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+          <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Export_NotIncluded}" MaxWidth="440" />
+        </StackPanel>
+        <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{Binding WhyCannotExport}" IsVisible="{Binding WhyCannotExport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock x:Name="StartProblemText" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                   Text="{Binding StartProblem}" IsVisible="{Binding StartProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Label" Text="{l:Loc Export_SaveAs}" VerticalAlignment="Center" />
+          <TextBlock x:Name="SuggestedNameText" Text="{Binding SuggestedName}" TextTrimming="CharacterEllipsis" MaxWidth="260" VerticalAlignment="Center" />
+          <TextBlock Classes="Tertiary" Text="{l:Loc Export_SaveAs_Suggested}" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="CancelButton" Content="{l:Loc Export_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsOptions}" />
+        <Button x:Name="ExportButton" Classes="accent" Content="{l:Loc Export_Button}" Command="{Binding ExportCommand}" IsDefault="{Binding IsOptions}"
+                IsEnabled="{Binding CanExport}" AutomationProperties.Name="{l:Loc Export_Button_Name}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Running -->
+    <StackPanel x:Name="RunningPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsRunning}">
+      <TextBlock Classes="Title" Text="{l:Loc Export_Title}" />
+      <TextBlock Text="{Binding RunningTitle}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding DestinationPath}" TextWrapping="Wrap" />
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" />
+        <TextBlock Text="{Binding StageText}" />
+      </DockPanel>
+      <ProgressBar x:Name="ExportProgress" Minimum="0" Maximum="100" Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
+                   AutomationProperties.Name="{Binding ProgressAccessibleName}" />
+      <TextBlock Classes="Secondary" Text="{Binding CountText}" IsVisible="{Binding !IsIndeterminate}" />
+      <TextBlock Classes="Secondary" Text="{Binding TimeLeftText}" IsVisible="{Binding TimeLeftText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Export_Background_Note}" />
+      <DockPanel>
+        <Button x:Name="CancelExportButton" DockPanel.Dock="Left" Content="{l:Loc Export_CancelExport}" Command="{Binding CancelExportCommand}" />
+        <Button x:Name="RunInBackgroundButton" DockPanel.Dock="Right" HorizontalAlignment="Right" Classes="accent"
+                Content="{l:Loc Export_RunInBackground}" Command="{Binding CloseCommand}" IsDefault="{Binding IsRunning}" IsCancel="{Binding IsRunning}" />
+      </DockPanel>
+    </StackPanel>
+
+    <!-- Done -->
+    <StackPanel x:Name="DonePanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsDone}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <PathIcon Data="{StaticResource Icon.Check}" />
+        <TextBlock Classes="Title" Text="{l:Loc Export_Done_Title}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Text="{Binding DoneSummary}" />
+      <TextBlock Text="{Binding DestinationPath}" TextWrapping="Wrap" />
+      <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{Binding DoneIncluded}" IsVisible="{Binding DoneIncluded, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="CopyPathButton" Command="{Binding CopyPathCommand}" AutomationProperties.Name="{l:Loc Export_CopyPath_Name}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+              <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding PathCopied}" />
+              <TextBlock Text="{l:Loc Export_CopyPath}" IsVisible="{Binding !PathCopied}" />
+              <TextBlock Text="{l:Loc Export_Copied}" IsVisible="{Binding PathCopied}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="ShowInFolderButton" Content="{l:Loc Export_ShowInFolder}" Command="{Binding ShowInFolderCommand}"
+                  AutomationProperties.Name="{l:Loc Export_ShowInFolder_Name}" />
+        </StackPanel>
+        <Button x:Name="DoneCloseButton" DockPanel.Dock="Right" Content="{l:Loc Export_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsDone}" />
+      </DockPanel>
+    </StackPanel>
+
+    <!-- Failed -->
+    <StackPanel x:Name="FailedPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsFailed}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <PathIcon Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+        <TextBlock Classes="Title" Text="{l:Loc Export_Failed_Title}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Text="{Binding FailureText}" TextWrapping="Wrap" />
+      <TextBlock Classes="Secondary" Text="{l:Loc Export_Failed_NoFile}" />
+      <DockPanel LastChildFill="False">
+        <Button DockPanel.Dock="Left" Content="{l:Loc Export_CopyDetails}" Command="{Binding CopyDetailsCommand}" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="ChooseOtherButton" Content="{l:Loc Export_ChooseOther}" Command="{Binding ChooseAnotherPlaceCommand}" IsVisible="{Binding CanChooseOtherPlace}" />
+          <Button x:Name="TryAgainButton" Classes="accent" Content="{l:Loc Export_TryAgain}" Command="{Binding TryAgainCommand}" IsDefault="{Binding IsFailed}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+
+    <!-- Cancelled -->
+    <StackPanel x:Name="CancelledPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsCancelled}">
+      <TextBlock Classes="Title" Text="{l:Loc Export_Title}" />
+      <TextBlock Text="{l:Loc Export_Cancelled}" />
+      <Button x:Name="CancelledCloseButton" HorizontalAlignment="Right" Content="{l:Loc Export_Close}" Command="{Binding CloseCommand}" IsDefault="{Binding IsCancelled}" IsCancel="{Binding IsCancelled}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

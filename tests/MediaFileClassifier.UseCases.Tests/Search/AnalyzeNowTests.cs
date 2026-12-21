@@ -294,6 +294,11 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
         public Task<IReadOnlyList<Embedding>> GetAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task ReadAllVectorsAsync(StoredVectorVisitor visitor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<EmbeddingModelRows>> GetModelRowCountsAsync(
+            IReadOnlyCollection<Id<IndexedFolder>>? folderIds,
+            IReadOnlyCollection<Id<MediaItem>>? itemIds,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class FakeAnalyzerStates : IAnalyzerStateRepository

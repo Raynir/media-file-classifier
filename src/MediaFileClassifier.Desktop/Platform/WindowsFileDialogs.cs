@@ -11,11 +11,25 @@ namespace MediaFileClassifier.Desktop.Platform;
 /// </summary>
 internal sealed class WindowsFileDialogs : IFileDialogs
 {
+#if DEBUG
+    /// <summary>
+    /// Gets or sets the path the UI smoke tool's <c>save-as</c> step answers the Save dialog with, since a script can't
+    /// drive the system dialog; <see langword="null"/> shows the real dialog.
+    /// </summary>
+    internal static string? SmokeSavePath { get; set; }
+#endif
+
     /// <inheritdoc />
     public async Task<string?> PickSaveFileAsync(SaveFileRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
+#if DEBUG
+        if (SmokeSavePath is { } smoke)
+        {
+            return smoke;
+        }
+#endif
 
         var options = new FilePickerSaveOptions
         {

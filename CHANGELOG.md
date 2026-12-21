@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- Library backup and restore as reusable use cases (MFC-1187): `CreateLibraryBackupCommand` makes a backup of the open library now in its `backups/` folder (listed with the others), and `RestoreLibraryFromBackupCommand` restores a backup by its path. The damaged-database restore uses the same path and behaves as before; the metadata import's undo will use both.
 - A Save and Open file dialog service, `IFileDialogs` (MFC-1186), for the metadata export and import: a suggested name, file types and a plain path as the answer. Windows only for now; a fake is in the shared test project.
 
 ### Changed

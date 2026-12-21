@@ -6,6 +6,7 @@ using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
+using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.Maintenance.RestoreBackup;
 using MediatR;
 using Microsoft.Data.Sqlite;
@@ -134,7 +135,7 @@ public sealed class IntegrityRestoreTests : IAsyncLifetime
 
         var result = await Sender.Send(new RestoreIntegrityBackupCommand(report.Backup!), Token);
 
-        Assert.Equal(RestoreBackupFailure.BackupDamaged, result.Failure);
+        Assert.Equal(RestoreLibraryFailure.BackupDamaged, result.Failure);
         Assert.Same(bed.Library, session.Current);
         Assert.False(Directory.EnumerateFiles(Path.GetDirectoryName(BackupPath)!, "library-damaged-*").Any());
     }
@@ -159,7 +160,7 @@ public sealed class IntegrityRestoreTests : IAsyncLifetime
 
         var result = await Sender.Send(new RestoreIntegrityBackupCommand(report.Backup!), Token);
 
-        Assert.Equal(RestoreBackupFailure.OpenFailed, result.Failure);
+        Assert.Equal(RestoreLibraryFailure.OpenFailed, result.Failure);
         var reopened = Assert.IsAssignableFrom<IOpenLibrary>(session.Current);
         Assert.Equal(30, (await reopened.Items.GetPageAsync(0, 100, Token)).Count);
         Assert.False((await Sender.Send(new CheckLibraryIntegrityQuery(), Token)).IsOk);

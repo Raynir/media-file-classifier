@@ -44,6 +44,23 @@ internal sealed partial class LibraryStore
     }
 
     /// <inheritdoc />
+    public LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion)
+    {
+        var layout = LibraryLayout.FromDirectory(libraryDirectory);
+        Directory.CreateDirectory(layout.BackupsDirectory);
+        var now = timeProvider.GetUtcNow();
+        var path = Path.Combine(
+            layout.BackupsDirectory,
+            string.Create(CultureInfo.InvariantCulture, $"library-v{schemaVersion}-{now.ToString(BackupTimeFormat, CultureInfo.InvariantCulture)}.db"));
+        if (File.Exists(path))
+        {
+            throw new IOException($"The backup {path} already exists.");
+        }
+
+        return new LibraryBackup(path, now, schemaVersion);
+    }
+
+    /// <inheritdoc />
     public Task<IntegrityCheckResult> CheckBackupAsync(string backupPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);

@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- A Save and Open file dialog service, `IFileDialogs` (MFC-1186), for the metadata export and import: a suggested name, file types and a plain path as the answer. Windows only for now; a fake is in the shared test project.
+
 ### Changed
 
 - Search history and saved searches now make the picture of an image search with one service (MFC-1147): a 256 px upright WebP, which is what the image model reads. New history pictures are 256 px instead of 512 px; pictures stored before (up to 512 px) and sav

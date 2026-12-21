@@ -1,0 +1,492 @@
+using System.Collections;
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.Files;
+
+namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
+
+/// <summary>
+/// One test per merge scenario of the final merge rules (E07-S09-T03, <c>docs/library-package-format.md</c>): a source
+/// library is written to a package by the real writer and merged into a target library pair by pair.
+/// </summary>
+public sealed class LibraryPackageMergerTests : IAsyncLifetime
+{
+    private static readonly DateTimeOffset T0 = LibraryTestBed.Start;
+    private readonly TemporaryFolder output = new();
+    private LibraryTestBed source = null!;
+    private LibraryTestBed target = null!;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private string PackagePath => output.Combine("merge" + LibraryPackageFormat.Extension);
+
+    public async ValueTask InitializeAsync()
+    {
+        source = await LibraryTestBed.CreateAsync();
+        target = await LibraryTestBed.CreateAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await source.DisposeAsync();
+        await target.DisposeAsync();
+        output.Dispose();
+    }
+
+    [Fact]
+    public async Task UserValue_TargetHasNone_IsAddedWithItsTime()
+    {
+        var (from, to) = await PairAsync();
+        await EditAsync(source, from, DescriptiveField.Description, "Beach day", T0.AddDays(1));
+
+        var result = await MergeAsync((from, to));
+
+        var value = (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Description)!;
+        Assert.Equal("Beach day", value.Value.Text);
+        Assert.Equal(T0.AddDays(1), value.UpdatedAt);
+        Assert.Equal([to.Id], result.ChangedItemIds);
+        Assert.Empty(result.Conflicts);
+    }
+
+    [Fact]
+    public async Task UserValue_EqualOnBothSides_ChangesNothing()
+    {
+        var (from, to) = await PairAsync();
+        await EditAsync(source, from, DescriptiveField.Title, "Sunset", T0.AddDays(2));
+        await EditAsync(target, to, DescriptiveField.Title, "Sunset", T0.AddDays(1));
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Empty(result.ChangedItemIds);
+        Assert.Empty(result.Conflicts);
+        Assert.Equal(T0.AddDays(1), (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title)!.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task UserValue_DiffersOnBothSides_IsAConflictAndKeepsTheLibrarysValue()
+    {
+        var (from, to) = await PairAsync();
+        await EditAsync(source, from, DescriptiveField.Description, "Sunset at the beach", T0.AddDays(5));
+        await EditAsync(target, to, DescriptiveField.Description, "Beach day", T0.AddDays(1));
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Equal("Beach day", (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Description)!.Value.Text);
+        var conflict = Assert.Single(result.Conflicts);
+        Assert.Equal(PackageConflictKind.UserValue, conflict.Kind);
+        Assert.Equal(DescriptiveField.Description, conflict.Field);
+        Assert.Equal("Sunset at the beach", conflict.Incoming!.Text);
+        Assert.Equal(T0.AddDays(5), conflict.IncomingChangedAt);
+        Assert.Equal(from.Id.Value, conflict.PackageItemId);
+    }
+
+    [Fact]
+    public async Task UserTags_OnBothSides_AreCombined()
+    {
+        var (from, to) = await PairAsync();
+        await TagAsync(source, from, "beach", T0.AddDays(1));
+        await TagAsync(source, from, "family", T0.AddDays(1));
+        await TagAsync(target, to, "beach", T0.AddDays(2));
+        await TagAsync(target, to, "summer", T0.AddDays(2));
+
+        await MergeAsync((from, to));
+
+        Assert.Equal(["beach", "family", "summer"], await UserTagsAsync(to));
+    }
+
+    [Fact]
+    public async Task IncomingTag_NewerThanTheLibrarysTombstone_Wins()
+    {
+        var (from, to) = await PairAsync();
+        await TagAsync(source, from, "dog", T0.AddDays(3));
+        await RejectAsync(target, to, "dog", T0.AddDays(1));
+
+        await MergeAsync((from, to));
+
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        Assert.Contains("dog", await UserTagsAsync(to));
+        Assert.Empty(metadata.Rejections);
+    }
+
+    [Fact]
+    public async Task IncomingTag_OlderThanTheLibrarysTombstone_IsIgnored()
+    {
+        var (from, to) = await PairAsync();
+        await TagAsync(source, from, "dog", T0.AddDays(1));
+        await RejectAsync(target, to, "dog", T0.AddDays(3));
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Empty(await UserTagsAsync(to));
+        Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).Rejections);
+        Assert.Empty(result.ChangedItemIds);
+    }
+
+    [Fact]
+    public async Task IncomingTombstone_NewerThanTheLibrarysTag_RemovesIt()
+    {
+        var (from, to) = await PairAsync();
+        await RejectAsync(source, from, "dog", T0.AddDays(3));
+        await TagAsync(target, to, "dog", T0.AddDays(1));
+
+        await MergeAsync((from, to));
+
+        Assert.Empty(await UserTagsAsync(to));
+        Assert.Equal("dog", Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).Rejections).Tag.Value);
+    }
+
+    [Fact]
+    public async Task TagAndTombstone_AtTheSameTime_AreAConflict()
+    {
+        var (from, to) = await PairAsync();
+        await RejectAsync(source, from, "dog", T0.AddDays(2));
+        await TagAsync(target, to, "dog", T0.AddDays(2));
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Equal(["dog"], await UserTagsAsync(to));
+        var conflict = Assert.Single(result.Conflicts);
+        Assert.Equal(PackageConflictKind.Tag, conflict.Kind);
+        Assert.Equal("dog", conflict.Tag!.Value);
+        Assert.False(conflict.IncomingFlag);
+    }
+
+    [Fact]
+    public async Task IncomingTombstone_TargetHasOnlyAnAiTag_IsAddedAndHidesIt()
+    {
+        var (from, to) = await PairAsync();
+        await ApplyRunAsync(target, to, T0.AddDays(1), "Cat", ["cat"]);
+        await RejectAsync(source, from, "cat", T0.AddDays(2));
+
+        await MergeAsync((from, to));
+
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        Assert.Single(metadata.Rejections);
+        Assert.DoesNotContain(metadata.GetEffectiveTags(), tag => tag.Tag.Value == "cat");
+    }
+
+    [Fact]
+    public async Task AiRun_TargetHasNone_IsAppliedAndActiveWithItsValuesAndTags()
+    {
+        var (from, to) = await PairAsync();
+        var run = await ApplyRunAsync(source, from, T0.AddDays(1), "A cat on a sofa", ["cat"]);
+
+        var result = await MergeAsync((from, to));
+
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        var active = metadata.GetActiveRun("caption")!;
+        Assert.Equal(run.Id, active.Id);
+        Assert.Equal(target.Model.Id, active.ModelId);
+        Assert.Equal("A cat on a sofa", metadata.GetEffectiveValue(DescriptiveField.Description)!.Value.Text);
+        Assert.Contains(metadata.GetEffectiveTags(), tag => tag.Tag.Value == "cat");
+        Assert.Empty(result.ReturnedToReview);
+    }
+
+    [Fact]
+    public async Task AiRun_CompletedLater_IsAppliedAndSendsAReviewedItemBackToUnreviewed()
+    {
+        var (from, to) = await PairAsync(targetChange: item => item.MarkReviewed(ReviewOutcome.Accepted, T0.AddDays(1)));
+        await ApplyRunAsync(target, to, T0.AddDays(1), "Old caption", []);
+        var newer = await ApplyRunAsync(source, from, T0.AddDays(4), "New caption", []);
+
+        var result = await MergeAsync((from, to));
+
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        Assert.Equal(newer.Id, metadata.GetActiveRun("caption")!.Id);
+        Assert.Single(metadata.GetPreviousRuns("caption"));
+        Assert.Equal("New caption", metadata.GetEffectiveValue(DescriptiveField.Description)!.Value.Text);
+        Assert.Equal([to.Id], result.ReturnedToReview);
+        Assert.Equal(ReviewStatus.Unreviewed, (await target.Library.Items.GetAsync(to.Id, Token))!.ReviewStatus);
+    }
+
+    [Fact]
+    public async Task AiRun_CompletedEarlier_IsIgnored()
+    {
+        var (from, to) = await PairAsync();
+        var own = await ApplyRunAsync(target, to, T0.AddDays(4), "Mine", []);
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Older", []);
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Equal(own.Id, (await target.Library.Metadata.GetAsync(to.Id, Token)).GetActiveRun("caption")!.Id);
+        Assert.Empty(result.ChangedItemIds);
+    }
+
+    [Fact]
+    public async Task SameAiRun_RejectedInThePackage_KeepsTheRejection()
+    {
+        var (from, to) = await PairAsync();
+        await source.Library.Models.AddAsync(target.Model, Token);
+        var run = await ApplyRunAsync(target, to, T0.AddDays(1), "Same", []);
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Same", [], model: target.Model, id: run.Id);
+        await source.Library.Metadata.UpdateAsync(from.Id, metadata => metadata.RejectActiveRun("caption", T0.AddDays(2)), Token);
+
+        await MergeAsync((from, to));
+
+        var runs = (await target.Library.Metadata.GetAsync(to.Id, Token)).Runs;
+        Assert.Equal(T0.AddDays(2), Assert.Single(runs).RejectedAt);
+    }
+
+    [Fact]
+    public async Task TechnicalValues_AreAddedOnlyWhenTheLibraryHasNone()
+    {
+        var (from, to) = await PairAsync();
+        var (from2, to2) = await PairAsync(2);
+        await TechnicalAsync(source, from, "From the package");
+        await TechnicalAsync(source, from2, "From the package");
+        await TechnicalAsync(target, to2, "Read here");
+
+        await MergeAsync((from, to), (from2, to2));
+
+        Assert.Equal("From the package", (await target.Library.Metadata.GetAsync(to.Id, Token)).GetTechnicalValue(DescriptiveField.Title)!.Value.Text);
+        Assert.Equal("Read here", (await target.Library.Metadata.GetAsync(to2.Id, Token)).GetTechnicalValue(DescriptiveField.Title)!.Value.Text);
+    }
+
+    [Theory]
+    [InlineData(3, 1, true, false)] // incoming newer: taken
+    [InlineData(1, 3, false, false)] // library newer: kept
+    [InlineData(2, 2, false, true)] // same time: conflict
+    [InlineData(null, null, false, true)] // never changed on either side: conflict
+    public async Task Favorite_NewerChangeWins(int? incomingDay, int? targetDay, bool expectFavorite, bool expectConflict)
+    {
+        var (from, to) = await PairAsync(
+            sourceChange: item => Favorite(item, true, incomingDay),
+            targetChange: item => Favorite(item, false, targetDay));
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Equal(expectFavorite, (await target.Library.Items.GetAsync(to.Id, Token))!.IsFavorite);
+        Assert.Equal(expectConflict, result.Conflicts.Any(conflict => conflict.Kind == PackageConflictKind.Favorite));
+    }
+
+    [Theory]
+    [InlineData(3, 1, ReviewStatus.Reviewed, false)]
+    [InlineData(1, 3, ReviewStatus.Unreviewed, false)]
+    [InlineData(2, 2, ReviewStatus.Unreviewed, true)]
+    public async Task ReviewStatus_NewerChangeWins(int incomingDay, int targetDay, ReviewStatus expected, bool expectConflict)
+    {
+        var (from, to) = await PairAsync(
+            sourceChange: item => item.MarkReviewed(ReviewOutcome.Edited, T0.AddDays(incomingDay)),
+            targetChange: item =>
+            {
+                item.MarkReviewed(ReviewOutcome.Accepted, T0);
+                item.MarkUnreviewed(T0.AddDays(targetDay));
+            });
+
+        var result = await MergeAsync((from, to));
+
+        var merged = (await target.Library.Items.GetAsync(to.Id, Token))!;
+        Assert.Equal(expected, merged.ReviewStatus);
+        Assert.Equal(expected == ReviewStatus.Reviewed ? ReviewOutcome.Edited : null, merged.ReviewOutcome);
+        Assert.Equal(expectConflict, result.Conflicts.Any(conflict => conflict.Kind == PackageConflictKind.ReviewStatus));
+    }
+
+    [Fact]
+    public async Task OnePackageItem_MatchedTwice_MergesIntoEachWithItsOwnRun()
+    {
+        var (from, to) = await PairAsync();
+        var copy = target.NewItem(9);
+        await target.Library.Items.AddAsync(copy, Token);
+        await EditAsync(source, from, DescriptiveField.Title, "Twice", T0.AddDays(1));
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Caption", []);
+
+        var result = await MergeAsync((from, to), (from, copy));
+
+        var first = await target.Library.Metadata.GetAsync(to.Id, Token);
+        var second = await target.Library.Metadata.GetAsync(copy.Id, Token);
+        Assert.Equal("Twice", second.GetUserValue(DescriptiveField.Title)!.Value.Text);
+        Assert.NotEqual(first.GetActiveRun("caption")!.Id, second.GetActiveRun("caption")!.Id);
+        Assert.Equal(2, result.ChangedItemIds.Count);
+    }
+
+    [Fact]
+    public async Task TwoPackageItems_ForOneLibraryItem_MergeInTurnAndTheSecondConflicts()
+    {
+        var (from, to) = await PairAsync();
+        var other = source.NewItem(2);
+        await source.Library.Items.AddAsync(other, Token);
+        await EditAsync(source, from, DescriptiveField.Title, "First", T0.AddDays(1));
+        await EditAsync(source, other, DescriptiveField.Title, "Second", T0.AddDays(2));
+
+        var result = await MergeAsync((from, to), (other, to));
+
+        Assert.Equal("First", (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title)!.Value.Text);
+        Assert.Equal(other.Id.Value, Assert.Single(result.Conflicts).PackageItemId);
+    }
+
+    [Fact]
+    public async Task Models_AreMatchedByNameOrAddedWhenUnknown()
+    {
+        var (from, to) = await PairAsync();
+        var unknown = ModelRegistration.Create("local", "florence", "2", "ABC", null, T0);
+        await source.Library.Models.AddAsync(unknown, Token);
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Caption", [], model: unknown, analyzer: "ocr", field: DescriptiveField.OcrText);
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Caption", []);
+
+        await MergeAsync((from, to));
+
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        Assert.Equal(target.Model.Id, metadata.GetActiveRun("caption")!.ModelId);
+        Assert.Equal(unknown.Id, metadata.GetActiveRun("ocr")!.ModelId);
+        Assert.Contains(await target.Library.Models.GetAllAsync(Token), model => model.FileHash == "ABC");
+    }
+
+    [Fact]
+    public async Task RepeatMerge_ChangesNothingTheSecondTime()
+    {
+        var (from, to) = await PairAsync(sourceChange: item => Favorite(item, true, 1));
+        await EditAsync(source, from, DescriptiveField.Description, "Once", T0.AddDays(1));
+        await TagAsync(source, from, "beach", T0.AddDays(1));
+        await RejectAsync(source, from, "dog", T0.AddDays(1));
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Caption", ["cat"]);
+        await MergeAsync((from, to));
+
+        var again = await MergeAsync((from, to));
+
+        Assert.Empty(again.ChangedItemIds);
+        Assert.Empty(again.Conflicts);
+    }
+
+    [Fact]
+    public async Task Failure_RollsBackEverythingMergedBefore()
+    {
+        var (from, to) = await PairAsync();
+        await EditAsync(source, from, DescriptiveField.Title, "Merged", T0.AddDays(1));
+        await WriteAsync();
+
+        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => target.Library.PackageMerger.MergeAsync(
+            PackagePath,
+            [new(from.Id.Value, to.Id), new(from.Id.Value, Id<MediaItem>.New())],
+            cancellationToken: Token));
+
+        Assert.Null((await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title));
+    }
+
+    [Fact]
+    public async Task Cancel_RollsBackEverythingMergedBefore()
+    {
+        var (from, to) = await PairAsync();
+        var (from2, to2) = await PairAsync(2);
+        await EditAsync(source, from, DescriptiveField.Title, "Merged", T0.AddDays(1));
+        await WriteAsync();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var pairs = new CancelAfterFirst([new(from.Id.Value, to.Id), new(from2.Id.Value, to2.Id)], cancel);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => target.Library.PackageMerger.MergeAsync(PackagePath, pairs, cancellationToken: cancel.Token));
+
+        Assert.Null((await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title));
+    }
+
+    private static void Favorite(MediaItem item, bool favorite, int? day)
+    {
+        if (day is { } changed)
+        {
+            item.SetFavorite(!favorite, T0);
+            item.SetFavorite(favorite, T0.AddDays(changed));
+        }
+        else
+        {
+            // No change time: as before schema 2, or never changed.
+            typeof(MediaItem).GetProperty(nameof(MediaItem.IsFavorite))!.SetValue(item, favorite);
+        }
+    }
+
+    private static Task EditAsync(LibraryTestBed bed, MediaItem item, DescriptiveField field, string text, DateTimeOffset at) =>
+        bed.Library.Metadata.UpdateAsync(item.Id, metadata => metadata.EditValue(field, FieldValue.FromText(text), at), Token);
+
+    private static Task TagAsync(LibraryTestBed bed, MediaItem item, string tag, DateTimeOffset at) =>
+        bed.Library.Metadata.UpdateAsync(item.Id, metadata => metadata.AddTag(TagName.From(tag), at), Token);
+
+    private static Task RejectAsync(LibraryTestBed bed, MediaItem item, string tag, DateTimeOffset at) =>
+        bed.Library.Metadata.UpdateAsync(item.Id, metadata => metadata.RejectTag(TagName.From(tag), at), Token);
+
+    private static Task TechnicalAsync(LibraryTestBed bed, MediaItem item, string title) =>
+        bed.Library.Metadata.UpdateAsync(
+            item.Id,
+            metadata => metadata.SetTechnicalValues([new TechnicalFieldValue(item.Id, DescriptiveField.Title, FieldValue.FromText(title), T0)]),
+            Token);
+
+    private static async Task<AnalysisRun> ApplyRunAsync(
+        LibraryTestBed bed,
+        MediaItem item,
+        DateTimeOffset completedAt,
+        string text,
+        string[] tags,
+        ModelRegistration? model = null,
+        Id<AnalysisRun>? id = null,
+        string analyzer = "caption",
+        DescriptiveField field = DescriptiveField.Description)
+    {
+        model ??= bed.Model;
+        var run = new AnalysisRun(
+            id ?? Id<AnalysisRun>.New(), item.Id, analyzer, model.ProviderId, model.Id, model.Version, null,
+            completedAt.AddMinutes(-1), completedAt, AnalysisRunStatus.Completed, null, isActive: false, rejectedAt: null);
+        await bed.Library.Metadata.UpdateAsync(
+            item.Id,
+            metadata => metadata.ApplyRun(
+                run,
+                [AiFieldValue.For(run, field, FieldValue.FromText(text), 0.9, completedAt)],
+                [.. tags.Select(tag => TagAssignment.Ai(run, TagName.From(tag), 0.8, completedAt))],
+                1),
+            Token);
+        return run;
+    }
+
+    private async Task<(MediaItem From, MediaItem To)> PairAsync(
+        int number = 1,
+        Action<MediaItem>? sourceChange = null,
+        Action<MediaItem>? targetChange = null)
+    {
+        var from = source.NewItem(number);
+        var to = target.NewItem(number);
+        sourceChange?.Invoke(from);
+        targetChange?.Invoke(to);
+        await source.Library.Items.AddAsync(from, Token);
+        await target.Library.Items.AddAsync(to, Token);
+        return (from, to);
+    }
+
+    private async Task<List<string>> UserTagsAsync(MediaItem item) =>
+        [.. (await target.Library.Metadata.GetAsync(item.Id, Token)).Tags
+            .Where(tag => tag.Source == MetadataSource.User)
+            .Select(tag => tag.Tag.Value)
+            .Order(StringComparer.Ordinal)];
+
+    private Task WriteAsync() => source.Library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, PackagePath, cancellationToken: Token);
+
+    private async Task<PackageMergeResult> MergeAsync(params (MediaItem From, MediaItem To)[] pairs)
+    {
+        await WriteAsync();
+        return await target.Library.PackageMerger.MergeAsync(
+            PackagePath,
+            [.. pairs.Select(pair => new PackageMergePair(pair.From.Id.Value, pair.To.Id))],
+            cancellationToken: Token);
+    }
+
+    // Cancels the merge once the first pair is handed out, so the second pair stops it mid-transaction.
+    private sealed class CancelAfterFirst(IReadOnlyList<PackageMergePair> pairs, CancellationTokenSource cancel) : IReadOnlyList<PackageMergePair>
+    {
+        public int Count => pairs.Count;
+
+        public PackageMergePair this[int index] => pairs[index];
+
+        public IEnumerator<PackageMergePair> GetEnumerator()
+        {
+            for (var index = 0; index < pairs.Count; index++)
+            {
+                if (index == 1)
+                {
+                    cancel.Cancel();
+                }
+
+                yield return pairs[index];
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+}

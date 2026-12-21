@@ -122,6 +122,11 @@ public interface IOpenLibrary : IAsyncDisposable
     ILibraryPackageWriter PackageWriter { get; }
 
     /// <summary>
+    /// Gets the merge of a library package's matched items into this library (E07-S09-T03).
+    /// </summary>
+    ILibraryPackageMerger PackageMerger { get; }
+
+    /// <summary>
     /// Saves changes to the library record, such as its settings.
     /// </summary>
     /// <param name="library">The changed library record, with the same ID.</param>

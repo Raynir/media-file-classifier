@@ -66,6 +66,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         Search = new SearchStore(connections, writer);
         Maintenance = new LibraryMaintenance(connections, writer);
         PackageWriter = new LibraryPackageWriter(connections, timeProvider);
+        PackageMerger = new LibraryPackageMerger(writer, timeProvider, () => Library.Settings.RetainedPreviousRuns);
     }
 
     /// <inheritdoc />
@@ -124,6 +125,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public ILibraryPackageWriter PackageWriter { get; }
+
+    /// <inheritdoc />
+    public ILibraryPackageMerger PackageMerger { get; }
 
     /// <inheritdoc />
     public IEmbeddingRepository Embeddings { get; }

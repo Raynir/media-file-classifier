@@ -31,6 +31,11 @@ public enum RestoreLibraryFailure
     BackupDamaged,
 
     /// <summary>
+    /// The backup file doesn't exist, e.g. it was removed. Nothing was changed.
+    /// </summary>
+    BackupMissing,
+
+    /// <summary>
     /// The database files couldn't be moved. They were put back and the library opened again.
     /// </summary>
     NotReplaced,
@@ -86,6 +91,12 @@ public sealed class RestoreLibraryFromBackupCommandHandler(
 
         var directory = library.Layout.RootDirectory;
         var backup = request.BackupPath;
+        if (!File.Exists(backup))
+        {
+            logger.LogError("The backup {BackupPath} of {Library} doesn't exist", backup, directory);
+            return new RestoreLibraryResult(RestoreLibraryFailure.BackupMissing);
+        }
+
         var check = await store.CheckBackupAsync(backup, cancellationToken).ConfigureAwait(false);
         if (!check.IsOk)
         {

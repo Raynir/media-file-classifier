@@ -164,7 +164,7 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
 
         var result = await Sender.Send(new RestoreLibraryFromBackupCommand(Path.Combine(directory, "backups", "nothing.db")), Token);
 
-        Assert.Equal(RestoreLibraryFailure.BackupDamaged, result.Failure);
+        Assert.Equal(RestoreLibraryFailure.BackupMissing, result.Failure);
         Assert.Same(bed.Library, session.Current);
         Assert.Equal(5, (await bed.Library.Items.GetPageAsync(0, 100, Token)).Count);
     }

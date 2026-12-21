@@ -300,7 +300,10 @@ public sealed class ExportMetadataViewModelTests
 
         Assert.Empty(bed.Sender.Started);
         Assert.True(dialog.IsOptions);
-        Assert.StartsWith("Not enough free space on E:", dialog.NoSpaceText, StringComparison.Ordinal);
+        Assert.StartsWith("Not enough free space on E:", dialog.StartProblem, StringComparison.Ordinal);
+
+        // The button stays usable, so the user can pick another place.
+        Assert.True(dialog.CanExport);
     }
 
     [Theory]

@@ -709,10 +709,11 @@ public sealed partial class ExportMetadataViewModel : ViewModelBase, IDisposable
         }
 
         // The writer builds its temporary file beside the destination, so that drive needs the room (section 2.4).
-        freeSpace = space.Get(path) ?? freeSpace;
-        OnPropertyChanged(string.Empty);
-        if (NoSpace)
+        // A shortage there is told, but doesn't disable Export…, so the user can pick another place.
+        if (space.Get(path) is { } chosen && chosen.FreeBytes < EstimatedBytes)
         {
+            StartProblem = localizer.Format("Export_NoSpace", chosen.Drive, Size(EstimatedBytes), Localization.Format.FileSize(chosen.FreeBytes));
+            OnPropertyChanged(string.Empty);
             return;
         }
 

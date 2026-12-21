@@ -296,9 +296,16 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
         private async Task<HashSet<Id<ModelRegistration>>> FindEmbeddingModelsAsync(Library library, CancellationToken cancellationToken) => options.Embeddings switch
         {
             PackageEmbeddings.None => [],
-            PackageEmbeddings.ActiveModel => library.Settings.ActiveSearchModelId is { } active ? [active] : [],
+            PackageEmbeddings.ActiveModel => library.Settings.ActiveSearchModelId is { } active ? [active] : await OnlyEmbeddingModelAsync(cancellationToken).ConfigureAwait(false),
             _ => [.. await db.Embeddings.Select(embedding => embedding.ModelId).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false)],
         };
+
+        // With no active search model set, the only model that has embeddings counts as the active one (user's choice, 2026-12-21).
+        private async Task<HashSet<Id<ModelRegistration>>> OnlyEmbeddingModelAsync(CancellationToken cancellationToken)
+        {
+            var found = await db.Embeddings.Select(embedding => embedding.ModelId).Distinct().Take(2).ToListAsync(cancellationToken).ConfigureAwait(false);
+            return found.Count == 1 ? [found[0]] : [];
+        }
 
         private async Task WritePageAsync(ItemTables tables, List<Id<MediaItem>> page, HashSet<Id<ModelRegistration>> wantedModels, CancellationToken cancellationToken)
         {

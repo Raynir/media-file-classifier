@@ -51,7 +51,17 @@ public sealed class ExportMetadataDialog(Func<ExportMetadataViewModel> create, L
 
         // Over a dialog that is open already, such as Manage folders, which has its Export… button.
         var owner = main.OwnedWindows.LastOrDefault() ?? main;
-        await viewModel.InitializeAsync(preset);
-        await dialog.ShowDialog(owner);
+        try
+        {
+            await viewModel.InitializeAsync(preset);
+            await dialog.ShowDialog(owner);
+        }
+        catch
+        {
+            // The window never opened, or failed while open: without this the model stays subscribed and the runner
+            // thinks a dialog is open, which would hide every export toast.
+            viewModel.WindowClosed();
+            throw;
+        }
     }
 }

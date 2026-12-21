@@ -123,6 +123,11 @@ internal sealed class ExportSender(ExportBed bed) : FakeSender
 
     public List<ExportPackageCommand> Started { get; } = [];
 
+    /// <summary>
+    /// Gets or sets what runs while the command is handled, after the job is queued: a small export that ends at once.
+    /// </summary>
+    public Action? WhileStarting { get; set; }
+
     public List<GetExportEmbeddingsQuery> RowQueries { get; } = [];
 
     protected override object? Handle(object request)
@@ -138,6 +143,7 @@ internal sealed class ExportSender(ExportBed bed) : FakeSender
                 if (Outcome == ExportPackageOutcome.Started)
                 {
                     Started.Add(command);
+                    WhileStarting?.Invoke();
                     return new ExportPackageResult(Outcome, JobId);
                 }
 

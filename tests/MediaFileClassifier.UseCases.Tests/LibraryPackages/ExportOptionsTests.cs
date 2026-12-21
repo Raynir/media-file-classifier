@@ -79,6 +79,20 @@ public sealed class ExportOptionsTests
     }
 
     [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void Build_WithoutAnActiveModel_TheOnlyModelWithEmbeddingsIsActive(int modelsWithRows, bool active)
+    {
+        var first = ModelRegistration.Create("local", "First", "1", null, 4, Now);
+        var second = ModelRegistration.Create("local", "Second", "1", null, 4, Now);
+        EmbeddingModelRows[] rows = [new(first.Id, 5, 4), new(second.Id, modelsWithRows == 2 ? 5 : 0, 4)];
+
+        var info = GetExportOptionsQueryHandler.Build("Photos", [], [], [first, second], rows, null, 0, 0);
+
+        Assert.Equal(active, info.Models.Any(model => model.IsActive));
+    }
+
+    [Theory]
     [InlineData(10, 512, 10 * ((512 * 2) + 12))]
     [InlineData(0, 512, 0)]
     public void Embeddings_IsRowsTimesDimensionTimesTwoPlusOverhead(int rows, int dimension, long expected)

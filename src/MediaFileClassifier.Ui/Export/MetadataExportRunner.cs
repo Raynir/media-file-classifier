@@ -86,6 +86,7 @@ public sealed partial class MetadataExportRunner(
     private readonly ILogger log = logger ?? NullLogger<MetadataExportRunner>.Instance;
     private readonly object gate = new();
     private Id<ProcessingJob>? jobId;
+    private readonly List<JobFinishedEventArgs> finishedEarly = [];
     private long startedAt;
     private int attached;
 
@@ -189,9 +190,12 @@ public sealed partial class MetadataExportRunner(
             return result.Outcome;
         }
 
+        JobFinishedEventArgs? early;
         lock (gate)
         {
             jobId = result.JobId;
+            early = finishedEarly.Find(finished => finished.Progress.JobId == result.JobId);
+            finishedEarly.Clear();
             startedAt = clock.GetTimestamp();
             Run = run;
             ItemsWritten = 0;
@@ -203,6 +207,13 @@ public sealed partial class MetadataExportRunner(
         }
 
         RaiseChanged();
+
+        // A small export can end before this call has recorded its job: its finish was kept, and is applied now.
+        if (early is not null)
+        {
+            OnJobFinished(this, early);
+        }
+
         return ExportPackageOutcome.Started;
     }
 
@@ -262,11 +273,6 @@ public sealed partial class MetadataExportRunner(
 
     private void OnExportsChanged(object? sender, EventArgs e)
     {
-        if (State != ExportRunState.Running)
-        {
-            return;
-        }
-
         var progress = exports.Progress;
         if (progress is null)
         {
@@ -275,6 +281,11 @@ public sealed partial class MetadataExportRunner(
 
         lock (gate)
         {
+            if (State != ExportRunState.Running)
+            {
+                return;
+            }
+
             ItemsWritten = progress.ItemsWritten;
             ItemCount = progress.ItemCount;
         }
@@ -288,6 +299,12 @@ public sealed partial class MetadataExportRunner(
         {
             if (State != ExportRunState.Running || e.Progress.JobId != jobId)
             {
+                if (State != ExportRunState.Running && e.Progress.Type == PackageExportJobs.Job)
+                {
+                    // Not started yet as far as this runner knows (StartAsync is still recording the job): keep it.
+                    finishedEarly.Add(e);
+                }
+
                 return;
             }
 

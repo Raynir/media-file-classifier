@@ -26,6 +26,18 @@ public sealed class ExportRunnerAndCommandsTests
         new(format, LibraryPackageOptions.Default, @"D:\Backups\Photos.mfcpkg", 42);
 
     [Fact]
+    public async Task Start_WhenTheJobEndsBeforeItIsRecorded_StillEndsTheRun()
+    {
+        var bed = new ExportBed();
+        bed.Sender.WhileStarting = () => bed.Finish(ProcessingJobState.Completed, ExportBed.Result(items: 3));
+
+        await bed.Runner.StartAsync(Run(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ExportRunState.Done, bed.Runner.State);
+        Assert.Equal(3, bed.Runner.Result!.ItemCount);
+    }
+
+    [Fact]
     public async Task Finish_WithTheDialogClosed_ShowsASuccessToastWithShowInFolder()
     {
         var bed = new ExportBed();

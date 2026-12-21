@@ -96,6 +96,10 @@ public sealed class GetExportOptionsQueryHandler(ILibrarySession session) : IReq
             .OrderBy(folder => folder.Label, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         var names = registrations.ToDictionary(model => model.Id);
+        var withRows = rows.Where(row => row.Rows > 0).ToList();
+
+        // With no active search model, the only model that has embeddings counts as the active one (the writer does the same).
+        activeModel ??= withRows.Count == 1 ? withRows[0].ModelId : null;
         var models = rows
             .Where(row => row.Rows > 0)
             .Select(row => new ExportModelInfo(

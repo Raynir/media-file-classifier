@@ -54,6 +54,17 @@ public interface ILibraryStore
     IReadOnlyList<LibraryBackup> GetBackups(string libraryDirectory);
 
     /// <summary>
+    /// Makes the path for a new backup of a library's database in its <c>backups/</c> folder, named like the backups
+    /// taken before a migration (<c>library-v&lt;N&gt;-&lt;time&gt;.db</c>), so <see cref="GetBackups"/> lists it. Creates the
+    /// folder; the file isn't made.
+    /// </summary>
+    /// <param name="libraryDirectory">The library folder.</param>
+    /// <param name="schemaVersion">The schema version of the database to back up.</param>
+    /// <returns>The path of the backup, which doesn't exist yet.</returns>
+    /// <exception cref="IOException">The folder couldn't be made, or a backup of this name exists.</exception>
+    string CreateBackupPath(string libraryDirectory, int schemaVersion);
+
+    /// <summary>
     /// Runs the integrity check on a backup, read-only, without opening it as a library.
     /// </summary>
     /// <param name="backupPath">The backup.</param>

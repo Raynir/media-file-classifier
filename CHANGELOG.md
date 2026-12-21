@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Library backup and restore as reusable use cases (MFC-1187): `CreateLibraryBackupCommand` makes a backup of the open library now in its `backups/` folder (listed with the others), and `RestoreLibraryFromBackupCommand` restores a backup by its path. The damaged-database restore uses the same path and behaves as before; the metadata import's undo will use both.
+
 ### Changed
 
 - Search history and saved searches now make the picture of an image search with one service (MFC-1147): a 256 px upright WebP, which is what the image model reads. New history pictures are 256 px instead of 512 px; pictures stored before (up to 512 px) and sav

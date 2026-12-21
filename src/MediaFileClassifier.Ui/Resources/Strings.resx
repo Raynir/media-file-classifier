@@ -1319,6 +1319,9 @@
   <data name="Stage_rescan.reconcile" xml:space="preserve">
     <value>Comparing folders with the library</value>
   </data>
+  <data name="Stage_package.export.write" xml:space="preserve">
+    <value>Exporting metadata</value>
+  </data>
   <data name="Stage_rescan.check" xml:space="preserve">
     <value>Checking changed files</value>
   </data>

@@ -186,6 +186,17 @@ Roughly, for 100k items: the metadata is 0.5–1 GB (the active AI layer alone i
 - The desktop app and the Android app (D058 version lines) both write the newest format they know. Because MINOR changes stay readable, a phone that is a minor version behind can still import a desktop package.
 - A MAJOR bump is a breaking change in the sense of D058 (2.0.0).
 
+### Reader (E07-S09-T01)
+
+`ILibraryPackageReader` (`Infrastructure.DataAccess/LibraryPackages/LibraryPackageReader`) opens a package for import and never changes the user's file:
+
+1. The validator checks the file. A missing, locked or inaccessible file is **Unreadable** (the import dialog offers Try again); garbage before the `application_id` is read is **NotAPackage**, and SQLite reporting corruption after it is **Damaged**.
+2. **Current MAJOR** (any MINOR): read in place, read-only, with short-lived connections. A newer MINOR is flagged (`IsNewerMinor`); an item whose media type this app doesn't know is read with no media type, and the caller skips and counts it.
+3. **Older MAJOR with upgrade steps:** the file is copied to the app's cache folder (`cache/package-import/<id>.mfcpkg`), each step (`IPackageUpgradeStep`, one per MAJOR in `PackageUpgradeSteps`) runs in its own transaction and sets `format_version` to the next `MAJOR.0`, and the validator checks the upgraded copy. A failing step refuses the package as damaged. The copy is deleted when the opened package is disposed, on refusal and on cancel; the next upgrade deletes copies a crash left. Format 1.0 is the first, so no steps ship yet.
+4. **Older MAJOR without steps** and **newer MAJOR** are refused with the validator's problem and the writer's manifest, for the messages above.
+
+The opened package gives the manifest, the summary counts, the folders (ID and label) and a stream of each item's match keys (ID, folder, relative path, media type, size, file dates, hashes) for the matching (T02). The merge (T03) attaches `ReadPath` to the library.
+
 ## Import and merge rules (E01-S09-T04)
 
 Draft (D076). E07-S09 finalises them, and E07-S09-T03 and E20-S08-T02 test each scenario.

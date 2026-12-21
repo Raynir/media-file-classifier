@@ -42,7 +42,66 @@ internal static class PackageEncoding
     /// </summary>
     /// <param name="bytes">The 16 bytes.</param>
     /// <returns>The UUID.</returns>
-    public static Guid ReadGuid(byte[] bytes) => new(bytes, bigEndian: true);
+    /// <exception cref="InvalidDataException">The value isn't 16 bytes.</exception>
+    public static Guid ReadGuid(byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+
+        return bytes.Length == 16 ? new(bytes, bigEndian: true) : throw new InvalidDataException($"An ID has {bytes.Length} bytes, not 16.");
+    }
+
+    /// <summary>
+    /// Reads a timestamp written by <see cref="Time(DateTimeOffset)"/>.
+    /// </summary>
+    /// <param name="text">The ISO 8601 text with its offset.</param>
+    /// <returns>The time.</returns>
+    /// <exception cref="InvalidDataException">The text isn't such a time.</exception>
+    public static DateTimeOffset ReadTime(string text) =>
+        DateTimeOffset.TryParseExact(text, "o", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time
+            : throw new InvalidDataException($"'{text}' isn't an ISO 8601 time with an offset.");
+
+    /// <summary>
+    /// Reads a fingerprint or content hash written by <see cref="Hash(UInt128?)"/>.
+    /// </summary>
+    /// <param name="bytes">The 16 bytes, or <see langword="null"/>.</param>
+    /// <returns>The hash, or <see langword="null"/>.</returns>
+    /// <exception cref="InvalidDataException">The value isn't 16 bytes.</exception>
+    public static UInt128? ReadHash128(byte[]? bytes) => bytes switch
+    {
+        null => null,
+        { Length: 16 } => BinaryPrimitives.ReadUInt128BigEndian(bytes),
+        _ => throw new InvalidDataException($"A hash has {bytes.Length} bytes, not 16."),
+    };
+
+    /// <summary>
+    /// Reads a perceptual hash written by <see cref="Hash(ulong?)"/>.
+    /// </summary>
+    /// <param name="bytes">The 8 bytes, or <see langword="null"/>.</param>
+    /// <returns>The hash, or <see langword="null"/>.</returns>
+    /// <exception cref="InvalidDataException">The value isn't 8 bytes.</exception>
+    public static ulong? ReadHash64(byte[]? bytes) => bytes switch
+    {
+        null => null,
+        { Length: 8 } => BinaryPrimitives.ReadUInt64BigEndian(bytes),
+        _ => throw new InvalidDataException($"A perceptual hash has {bytes.Length} bytes, not 8."),
+    };
+
+    /// <summary>
+    /// Reads an enum written by <see cref="Name{T}(T?)"/>: its exact member name. A number, or a name this app doesn't
+    /// know (a newer minor format, D075), gives <see langword="null"/>, so the caller skips the row and counts it.
+    /// </summary>
+    /// <typeparam name="T">The enum.</typeparam>
+    /// <param name="text">The name.</param>
+    /// <returns>The value, or <see langword="null"/> when it isn't a known member name.</returns>
+    public static T? ReadName<T>(string? text)
+        where T : struct, Enum
+    {
+        // Enum.TryParse also takes numbers, padding and comma lists, which the format never writes: only an exact
+        // member name counts.
+        return Enum.TryParse<T>(text, ignoreCase: false, out var value) && Enum.IsDefined(value)
+            && string.Equals(value.ToString(), text, StringComparison.Ordinal) ? value : null;
+    }
 
     /// <summary>
     /// A timestamp as ISO 8601 round-trip text with its offset.

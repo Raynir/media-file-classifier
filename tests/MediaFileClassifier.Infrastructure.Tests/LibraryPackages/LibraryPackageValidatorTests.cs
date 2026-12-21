@@ -50,11 +50,35 @@ public sealed class LibraryPackageValidatorTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Validate_MissingFile_IsNotAPackage()
+    public async Task Validate_MissingFile_IsUnreadable()
     {
         var result = await validator.ValidateAsync(output.Combine("gone.mfcpkg"), Token);
 
-        Assert.Equal(LibraryPackageProblemKind.NotAPackage, Assert.Single(result.Problems).Kind);
+        Assert.Equal(LibraryPackageProblemKind.Unreadable, Assert.Single(result.Problems).Kind);
+    }
+
+    [Fact]
+    public async Task Validate_FileLockedByAnotherProgram_IsUnreadable()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows enforces FileShare.None against SQLite.");
+        await using var locked = new FileStream(Package, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var result = await validator.ValidateAsync(Package, Token);
+
+        Assert.Equal(LibraryPackageProblemKind.Unreadable, Assert.Single(result.Problems).Kind);
+    }
+
+    [Fact]
+    public async Task Validate_TruncatedPackage_IsDamaged()
+    {
+        await using (var file = new FileStream(Package, FileMode.Open, FileAccess.ReadWrite))
+        {
+            file.SetLength(file.Length / 2);
+        }
+
+        var result = await validator.ValidateAsync(Package, Token);
+
+        Assert.Equal(LibraryPackageProblemKind.Damaged, result.FirstProblem!.Kind);
     }
 
     [Theory]
@@ -68,6 +92,7 @@ public sealed class LibraryPackageValidatorTests : IAsyncLifetime
 
         Assert.Equal(expected, Assert.Single(result.Problems).Kind);
         Assert.Equal(version, result.Manifest!.FormatVersion.ToString());
+        Assert.Equal(version, result.FormatVersion.ToString());
         Assert.False(result.IsValid);
     }
 

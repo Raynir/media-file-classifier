@@ -99,7 +99,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
 
     private static void DeleteStaleTemps(string folder, string destination)
     {
-        // Left by an export that crashed; only this destination's own temp files, by their exact pattern.
+        // Left by an export that crashed (with its rollback journal); only this destination's own temp files, by their exact pattern.
         var prefix = $".{Path.GetFileName(destination)}.";
         foreach (var file in Directory.EnumerateFiles(folder, prefix + "*.tmp"))
         {
@@ -107,6 +107,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
             if (id.Length == 32 && Guid.TryParseExact(id, "N", out _))
             {
                 TryDelete(file);
+                TryDelete(file + "-journal");
             }
         }
     }
@@ -151,6 +152,14 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
         {
             TryDelete(temp);
             throw;
+        }
+        finally
+        {
+            // An export still running when the library closed returns its connection to the pool afterwards.
+            if (connections.IsClosed)
+            {
+                connections.Close();
+            }
         }
     }
 

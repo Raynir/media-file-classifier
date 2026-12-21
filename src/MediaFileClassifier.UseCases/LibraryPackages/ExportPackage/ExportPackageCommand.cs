@@ -12,8 +12,9 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ExportPackage;
 /// that writes the whole package, at user-action priority. Its progress is in <see cref="PackageExports"/>.
 /// </summary>
 /// <param name="Options">What to export.</param>
-/// <param name="DestinationPath">The package file to create or replace; its folder must exist.</param>
-public sealed record ExportPackageCommand(LibraryPackageOptions Options, string DestinationPath) : IRequest<ExportPackageResult>;
+/// <param name="DestinationPath">The file to create or replace; its folder must exist.</param>
+/// <param name="Format">The package, or a flat CSV or JSON file with one row per item (D927).</param>
+public sealed record ExportPackageCommand(LibraryPackageOptions Options, string DestinationPath, ExportFormat Format = ExportFormat.Package) : IRequest<ExportPackageResult>;
 
 /// <summary>
 /// What <see cref="ExportPackageCommand"/> did.
@@ -119,7 +120,7 @@ public sealed class ExportPackageCommandHandler(
                 return new(ExportPackageOutcome.Busy);
             }
 
-            var id = exports.Register(new PackageExportRequest(options, destination));
+            var id = exports.Register(new PackageExportRequest(options, destination, request.Format));
             var jobId = await scheduler.EnqueueJobAsync(
                 new JobRequest(
                     PackageExportJobs.Job,

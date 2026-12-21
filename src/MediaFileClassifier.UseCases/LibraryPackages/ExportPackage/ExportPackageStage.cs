@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.UseCases.LibraryPackages.FlatExport;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.LibraryPackages.ExportPackage;
@@ -36,9 +37,13 @@ public sealed class ExportPackageStage(PackageExports exports, ILogger<ExportPac
         LibraryPackageResult result;
         try
         {
-            result = await context.Library.PackageWriter
-                .WriteAsync(request.Options, request.DestinationPath, progress, cancellationToken)
-                .ConfigureAwait(false);
+            result = request.Format == ExportFormat.Package
+                ? await context.Library.PackageWriter
+                    .WriteAsync(request.Options, request.DestinationPath, progress, cancellationToken)
+                    .ConfigureAwait(false)
+                : await FlatExportWriter
+                    .WriteAsync(context.Library, request.Format, request.Options, request.DestinationPath, progress, cancellationToken)
+                    .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -46,7 +51,7 @@ public sealed class ExportPackageStage(PackageExports exports, ILogger<ExportPac
             logger.LogInformation("The package export of {Library} was stopped", context.Library.Library.Name);
             throw;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(ex, "The package export of {Library} failed", context.Library.Library.Name);
             exports.End(id, new PackageExportOutcome(request.DestinationPath, null, ex.Message));

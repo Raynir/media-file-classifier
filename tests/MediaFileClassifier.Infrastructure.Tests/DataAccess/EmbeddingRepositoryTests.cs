@@ -50,6 +50,31 @@ public sealed class EmbeddingRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetModelRowCountsAsync_CountsPerModel_ForTheLibraryASelectionAndFolders_LeavingOutExcludedItems()
+    {
+        var other = ModelRegistration.Create("local", "siglip-2", "1", null, 4, LibraryTestBed.Start);
+        await bed.Library.Models.AddAsync(other, Token);
+        var first = await AddItemAsync(1);
+        var second = await AddItemAsync(2);
+        var excluded = await AddItemAsync(3);
+        await bed.Library.Embeddings.ReplaceAsync(first.Id, bed.Model.Id, [Embedding.Create(first.Id, bed.Model, EmbeddingKind.Image, [1, 0, 0, 0], bed.Clock.Tick()), Embedding.Create(first.Id, bed.Model, EmbeddingKind.Image, [0, 1, 0, 0], bed.Clock.Tick())], Token);
+        await bed.Library.Embeddings.ReplaceAsync(first.Id, other.Id, [Embedding.Create(first.Id, other, EmbeddingKind.Image, [0, 0, 1, 0], bed.Clock.Tick())], Token);
+        await bed.Library.Embeddings.ReplaceAsync(second.Id, bed.Model.Id, [Embedding.Create(second.Id, bed.Model, EmbeddingKind.Image, [0, 0, 0, 1], bed.Clock.Tick())], Token);
+        await bed.Library.Embeddings.ReplaceAsync(excluded.Id, bed.Model.Id, [Embedding.Create(excluded.Id, bed.Model, EmbeddingKind.Image, [1, 1, 0, 0], bed.Clock.Tick())], Token);
+        await bed.Library.Items.ExcludeAsync([excluded.Id], "test", bed.Clock.Tick(), Token);
+
+        var library = await bed.Library.Embeddings.GetModelRowCountsAsync(null, null, Token);
+        var selection = await bed.Library.Embeddings.GetModelRowCountsAsync(null, [second.Id], Token);
+        var folder = await bed.Library.Embeddings.GetModelRowCountsAsync([bed.Folder.Id], null, Token);
+        var noFolder = await bed.Library.Embeddings.GetModelRowCountsAsync([Id<MediaFileClassifier.Domain.Libraries.IndexedFolder>.New()], null, Token);
+
+        Assert.Equivalent(new[] { new EmbeddingModelRows(bed.Model.Id, 3, 4), new EmbeddingModelRows(other.Id, 1, 4) }, library);
+        Assert.Equal([new EmbeddingModelRows(bed.Model.Id, 1, 4)], selection);
+        Assert.Equivalent(library, folder);
+        Assert.Empty(noFolder);
+    }
+
+    [Fact]
     public async Task ReplaceAsync_StoresTheVectors_AndRaisesChangedAfterCommit()
     {
         var item = await AddItemAsync(1);

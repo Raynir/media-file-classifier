@@ -648,6 +648,51 @@ public sealed class DetailsPanelTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public Task WhyCard_AFieldRow_IsATabStop_AndEnterOrSpaceFocusesItsEditorField() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1);
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Description | SearchFields.OcrText, IsSemantic: false, IsLessRelevant: false) { MatchedTerms = ["sunset"] };
+        bed.Select(0, SelectionGesture.Replace);
+        bed.Wait(bed.Panel.OpenAsync(bed.Source.Ids[0]));
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        bed.Panel.Editor.Descriptive.Single(field => field.Field == DescriptiveField.Description).Text = "A sunset over the beach.";
+        bed.Panel.Editor.Descriptive.Concat(bed.Panel.Editor.Analysis).Single(field => field.Field == DescriptiveField.OcrText).Text = "SUNSET BAR";
+        Pump.Until(() => bed.Panel.WhyCard.Rows.Count == 2);
+        Dispatcher.UIThread.RunJobs();
+
+        var rows = view.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("MatchRow") && border.IsEffectivelyVisible).ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.True(row.Focusable && row.IsTabStop));
+
+        foreach (var (label, field, key) in new[] { ("Description", DescriptiveField.Description, PhysicalKey.Enter), ("Text in the image", DescriptiveField.OcrText, PhysicalKey.Space) })
+        {
+            var row = rows.Single(candidate => ((MatchRowViewModel)candidate.DataContext!).Label == label);
+            Assert.True(row.Focus(NavigationMethod.Tab));
+            window.KeyPressQwerty(key, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            var focused = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+            Assert.Equal(field, Assert.IsType<EditableFieldViewModel>(focused.DataContext).Field);
+        }
+
+        window.Close();
+    });
+
+    [Fact]
+    public Task TranscriptTab_DoesNotHighlight_WhenOnlyAnotherFieldMatched() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withVideo: true, withTranscript: true) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.Title, IsSemantic: false, IsLessRelevant: false) { MatchedTerms = ["14"] };
+
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Panel.Transcript!.Rows.Count == 3);
+
+        Assert.Empty(bed.Panel.Transcript!.Terms);
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

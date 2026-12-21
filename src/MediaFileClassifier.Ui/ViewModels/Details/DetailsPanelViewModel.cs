@@ -8,6 +8,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
@@ -772,7 +773,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             return;
         }
 
-        Transcript.Terms = match is { IsSource: false } ? match.MatchedTerms : [];
+        // The terms are marked only when the transcript itself matched, not when another field did (MFC-1185).
+        Transcript.Terms = match is { IsSource: false } && match.Fields.HasFlag(SearchFields.Transcript) ? match.MatchedTerms : [];
         Transcript.ShowSegment(match?.TranscriptMoment?.SegmentIndex);
     }
 

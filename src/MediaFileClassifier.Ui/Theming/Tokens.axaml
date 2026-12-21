@@ -131,6 +131,9 @@
   <Thickness x:Key="Margin.SinglePreview">0,0,16,0</Thickness>
   <Thickness x:Key="Margin.ReviewGridBelow">0,0,0,8</Thickness>
   <Thickness x:Key="Margin.ReviewGridAbove">0,8,0,0</Thickness>
+  <Thickness x:Key="Margin.ExportIndent">28,0,0,0</Thickness>
+  <Thickness x:Key="Margin.ExportCount">12,0,0,0</Thickness>
+  <Thickness x:Key="Margin.ExportDetail">0,0,12,0</Thickness>
   <!-- The crash report card (E19-S08): the gap after its title icon, under the viewer note, above its buttons. -->
   <Thickness x:Key="Margin.CardIcon">0,0,8,0</Thickness>
   <Thickness x:Key="Margin.CardIconTop">0,2,8,0</Thickness>

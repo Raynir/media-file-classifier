@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Media;
@@ -23,6 +24,7 @@ using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkiaSharp;
 
@@ -252,6 +254,25 @@ public sealed class SavedSearchTests : IAsyncLifetime
         Assert.Equal(["IMG_1.jpg", null, "sea.jpg"], list.Select(summary => summary.Detail));
         Assert.Equal([first.Id, null, null], list.Select(summary => summary.ItemId));
         Assert.Equal(first.FileModifiedAt, list[0].ItemModifiedAt);
+    }
+
+    [Theory]
+    [InlineData("""UPDATE "saved_search" SET "image_copy" = zeroblob(0)""")]
+    [InlineData("""UPDATE "saved_search" SET "image_copy" = NULL""")]
+    [InlineData("""UPDATE "saved_search" SET "image_name" = NULL""")]
+    public async Task List_AnImageSearchWithADamagedPicture_FallsBackToAText(string damage)
+    {
+        using var app = Create(ImageProvider());
+        var picture = new ReferenceImage(new AiImage(await File.ReadAllBytesAsync(SampleMedia.JpegWithExif, Token), "image/jpeg", "sea.jpg"), "sea.jpg");
+        await app.SaveAsync("Like sea", new SearchDefinition(string.Empty, FilterState.Empty, SortChoice.SearchDefault, Image: picture));
+        await using (var db = await new LibraryConnectionFactory(bed.Library.Temporary.DatabasePath).CreateContextAsync(cancellationToken: Token))
+        {
+            await db.Database.ExecuteSqlRawAsync(damage, Token);
+        }
+
+        var summary = Assert.Single(await app.ListAsync());
+
+        Assert.Equal(("Like sea", SavedSearchKind.Text, null), (summary.Name, summary.Kind, summary.Detail));
     }
 
     [Fact]

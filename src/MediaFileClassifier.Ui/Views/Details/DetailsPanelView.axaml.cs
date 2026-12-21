@@ -36,6 +36,7 @@ public partial class DetailsPanelView : UserControl
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         Preview.KeyDown += OnPreviewKeyDown;
         WhyCard.AddHandler(TappedEvent, OnWhyCardTapped);
+        WhyCard.AddHandler(KeyDownEvent, OnWhyCardKeyDown);
         ShowZoom();
     }
 
@@ -118,6 +119,19 @@ public partial class DetailsPanelView : UserControl
         if ((source as StyledElement)?.DataContext is MatchRowViewModel { FocusFieldCommand: { } command } && command.CanExecute(null))
         {
             command.Execute(null);
+        }
+    }
+
+    // Enter or Space on a focused card row does what a click on it does (MFC-1184).
+    private void OnWhyCardKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e is { Handled: false, KeyModifiers: KeyModifiers.None, Key: Key.Enter or Key.Space }
+            && e.Source is Border { DataContext: MatchRowViewModel { FocusFieldCommand: { } command } } border
+            && border.Classes.Contains("MatchRow")
+            && command.CanExecute(null))
+        {
+            command.Execute(null);
+            e.Handled = true;
         }
     }
 

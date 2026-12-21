@@ -124,7 +124,7 @@ public sealed class ExportPackageCommandHandler(
             var jobId = await scheduler.EnqueueJobAsync(
                 new JobRequest(
                     PackageExportJobs.Job,
-                    "Export library",
+                    "Export metadata",
                     JobPriority.UserAction,
                     [new WorkItemRequest(PackageExportJobs.Stage, Payload: id.ToString())]),
                 cancellationToken).ConfigureAwait(false);

@@ -14,6 +14,7 @@
         <Button Content="{l:Loc Folders_Remove}" Command="{Binding RemoveCommand}" />
         <Button Content="{l:Loc Folders_Rescan}" Command="{Binding RescanCommand}" />
         <Button Content="{l:Loc Folders_Analyze}" Command="{Binding AnalyzeCommand}" />
+        <Button x:Name="ExportButton" Content="{l:Loc Command_ExportFolder}" Command="{Binding ExportCommand}" IsVisible="{Binding CanExportFolder}" />
         <Button x:Name="MonitoringPauseButton" Content="{Binding MonitoringPauseLabel}" Command="{Binding ToggleMonitoringPauseCommand}" IsVisible="{Binding CanPauseMonitoring}" />
       </StackPanel>
 

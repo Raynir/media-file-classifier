@@ -1,0 +1,45 @@
+# UI smoke script for the match explanation polish (E09-S06, MFC-1184 and MFC-1185). Steps: docs/testing.md.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/match-keyboard.smoke --out artifacts/ui-smoke
+# A transcript and a run with a description are seeded as the analysis would store them; the search finds the video by
+# words in both.
+
+window 1400x1300
+command view.theme-light
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+seed-transcript speech video-short.mp4
+seed-runs agree video-short.mp4
+command view.details-expanded
+
+wait 4s
+focus SearchBox
+type sunset
+key Enter
+wait-for items 1
+wait 2s
+select video-short.mp4
+wait-for visible WhyCard
+wait 2s
+scroll-to WhyCard
+shot 00-why-card
+
+# Tab goes through the card header, the transcript row's link and time button, to the Tags row (focus ring); Enter
+# focuses the row's editor field.
+focus TabItem
+key Tab
+key Tab
+key Tab
+key Tab
+wait 300ms
+shot 01-row-focused
+key Enter
+wait 500ms
+shot 02-field-focused
+
+# The transcript matched here too, so its lines still mark the words (the case of another field alone is a headless test).
+details-tab transcript
+wait-for visible Segments
+wait 800ms
+shot 03-transcript-highlight

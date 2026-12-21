@@ -56,7 +56,7 @@ public sealed class ExportPackageCommandHandlerTests : IAsyncDisposable
         {
             Id = Id<ProcessingJob>.New(),
             Type = PackageExportJobs.Job,
-            Description = "Export library",
+            Description = "Export metadata",
             CreatedAt = DateTimeOffset.UnixEpoch,
         });
 

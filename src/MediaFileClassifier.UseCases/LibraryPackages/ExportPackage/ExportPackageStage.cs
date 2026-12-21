@@ -46,7 +46,7 @@ public sealed class ExportPackageStage(PackageExports exports, ILogger<ExportPac
             logger.LogInformation("The package export of {Library} was stopped", context.Library.Library.Name);
             throw;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(ex, "The package export of {Library} failed", context.Library.Library.Name);
             exports.End(id, new PackageExportOutcome(request.DestinationPath, null, ex.Message));

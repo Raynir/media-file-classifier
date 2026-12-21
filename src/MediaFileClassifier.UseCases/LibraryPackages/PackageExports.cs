@@ -57,7 +57,7 @@ public sealed class PackageExports
     public void Report(LibraryPackageProgress current)
     {
         Volatile.Write(ref progress, current);
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
     }
 
     /// <summary>
@@ -72,7 +72,22 @@ public sealed class PackageExports
         requests.TryRemove(id, out _);
         LastOutcome = outcome;
         Volatile.Write(ref progress, null);
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
+    }
+
+    // A throwing subscriber (a UI marshalling error at shutdown) must not fail the export or skip its bookkeeping.
+    private void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+#pragma warning disable CA1031
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            // Nothing to do: the next change raises it again.
+        }
     }
 }
 

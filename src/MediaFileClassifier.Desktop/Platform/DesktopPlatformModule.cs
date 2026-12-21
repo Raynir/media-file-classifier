@@ -23,6 +23,7 @@ internal static class DesktopPlatformModule
     public static IServiceCollection AddDesktopPlatform(this IServiceCollection services)
     {
         services.TryAddSingleton<IPlatformServices, WindowsPlatformServices>();
+        services.TryAddSingleton<IFileDialogs, WindowsFileDialogs>();
         services.TryAddSingleton<IMediaFileSource, FileSystemMediaFileSource>();
         services.TryAddSingleton<WindowsEjectNotifications>();
         services.TryAddSingleton<IEjectNotifications>(provider => provider.GetRequiredService<WindowsEjectNotifications>());

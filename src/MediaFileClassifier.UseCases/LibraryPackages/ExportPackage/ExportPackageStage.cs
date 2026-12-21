@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.UseCases.LibraryPackages.FlatExport;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.LibraryPackages.ExportPackage;
@@ -36,9 +37,13 @@ public sealed class ExportPackageStage(PackageExports exports, ILogger<ExportPac
         LibraryPackageResult result;
         try
         {
-            result = await context.Library.PackageWriter
-                .WriteAsync(request.Options, request.DestinationPath, progress, cancellationToken)
-                .ConfigureAwait(false);
+            result = request.Format == ExportFormat.Package
+                ? await context.Library.PackageWriter
+                    .WriteAsync(request.Options, request.DestinationPath, progress, cancellationToken)
+                    .ConfigureAwait(false)
+                : await FlatExportWriter
+                    .WriteAsync(context.Library, request.Format, request.Options, request.DestinationPath, progress, cancellationToken)
+                    .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

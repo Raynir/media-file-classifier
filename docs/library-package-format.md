@@ -262,3 +262,11 @@ Checked against `src/MediaFileClassifier.Domain` on `develop` (E01-S02, MFC-56).
 | G4 | No change tracking: no per-item modified date, and no record of earlier imports and exports (`package_id`, peer library, date). | Changes-only export from the phone (E20-S08-T01) | E20-S08 adds it. Needed only on the phone side, Later. |
 
 **Not gaps:** IDs (D066), relative paths, the three hashes, provenance (`RunReference`, origins, update and rejection dates), tag tombstones, run rejection dates, model registrations with file hash, embeddings per model and keyframe, collections with `AddedAt`, saved searches and `Library.Id` are all in the model. Collection renames and removals don't need tracking, because memberships are merged as a union.
+
+## Flat export: CSV and JSON (E07-S08-T03, D927)
+
+Not a package and not importable. One row (CSV) or object (JSON) per item that isn't excluded, for the scope chosen in the export dialog. The values are the effective ones the app shows: the user's edit first, then the AI result.
+
+- **Columns:** `id`, `file_name`, `relative_path`, `folder` (the folder's last name), `media_type`, `size_bytes`, `created_at`, `modified_at` (UTC), `favorite`, `reviewed`, `review_outcome`, `width`, `height`, `duration_seconds`, `date_taken`, `camera`, one column per descriptive field except the transcript (`title`, `description`, `ocr_text`, `objects`, …), `has_transcript`, `tags`, `collections`. No absolute path appears.
+- **CSV:** UTF-8 with a byte order mark (so spreadsheets read it as UTF-8), comma separator, CRLF lines, quotes only where needed. List values (objects, tags, collections) are joined with `; `. Booleans are `yes` / `no`. A cell is cut at 32,000 characters (spreadsheets silently cut at 32,767). Text starting with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet doesn't run it as a formula.
+- **JSON:** UTF-8 without a byte order mark, an indented array of objects with the same keys. Lists are arrays, booleans and numbers are typed, missing values are `null`, dates are ISO 8601.

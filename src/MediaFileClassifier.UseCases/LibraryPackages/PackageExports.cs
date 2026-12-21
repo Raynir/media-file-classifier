@@ -95,8 +95,9 @@ public sealed class PackageExports
 /// An export to run.
 /// </summary>
 /// <param name="Options">What to export.</param>
-/// <param name="DestinationPath">The package file to create or replace.</param>
-public sealed record PackageExportRequest(LibraryPackageOptions Options, string DestinationPath);
+/// <param name="DestinationPath">The file to create or replace.</param>
+/// <param name="Format">What to write.</param>
+public sealed record PackageExportRequest(LibraryPackageOptions Options, string DestinationPath, ExportFormat Format = ExportFormat.Package);
 
 /// <summary>
 /// How an export ended.

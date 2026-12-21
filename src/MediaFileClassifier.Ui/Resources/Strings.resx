@@ -6335,4 +6335,339 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Transcript_TurnOn" xml:space="preserve">
     <value>Turn on</value>
   </data>
+  <data name="Command_ExportMetadata" xml:space="preserve">
+    <value>Export metadata…</value>
+  </data>
+  <data name="Command_ExportSelection" xml:space="preserve">
+    <value>Export selection…</value>
+  </data>
+  <data name="Command_ExportFolder" xml:space="preserve">
+    <value>Export this folder…</value>
+  </data>
+  <data name="Export_AlreadyRunning" xml:space="preserve">
+    <value>An export is already running.</value>
+  </data>
+  <data name="Export_Title" xml:space="preserve">
+    <value>Export metadata</value>
+  </data>
+  <data name="Export_Format" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="Export_Format_Package" xml:space="preserve">
+    <value>Library package (.mfcpkg)</value>
+  </data>
+  <data name="Export_Format_PackageHelp" xml:space="preserve">
+    <value>For backup, moving to another computer or the phone</value>
+  </data>
+  <data name="Export_Format_Csv" xml:space="preserve">
+    <value>Spreadsheet (.csv)</value>
+  </data>
+  <data name="Export_Format_Json" xml:space="preserve">
+    <value>JSON (.json)</value>
+  </data>
+  <data name="Export_Format_FlatHelp" xml:space="preserve">
+    <value>Readable in other tools. Can't be imported back</value>
+  </data>
+  <data name="Export_Format_Package_Name" xml:space="preserve">
+    <value>Library package, .mfcpkg file</value>
+  </data>
+  <data name="Export_Format_Csv_Name" xml:space="preserve">
+    <value>Spreadsheet, .csv file</value>
+  </data>
+  <data name="Export_Format_Json_Name" xml:space="preserve">
+    <value>JSON, .json file</value>
+  </data>
+  <data name="Export_Csv_Note" xml:space="preserve">
+    <value>A spreadsheet file lists one row per item. It can't be imported back.</value>
+  </data>
+  <data name="Export_Json_Note" xml:space="preserve">
+    <value>A JSON file lists one entry per item. It can't be imported back.</value>
+  </data>
+  <data name="Export_Flat_Values" xml:space="preserve">
+    <value>Values are the ones the app shows: your edits first, then the AI results.</value>
+  </data>
+  <data name="Export_Scope" xml:space="preserve">
+    <value>What to export</value>
+  </data>
+  <data name="Export_Scope_Library" xml:space="preserve">
+    <value>Whole library</value>
+  </data>
+  <data name="Export_Scope_Folders" xml:space="preserve">
+    <value>Selected folders</value>
+  </data>
+  <data name="Export_Scope_Selection" xml:space="preserve">
+    <value>Current selection</value>
+  </data>
+  <data name="Export_Scope_Library_Name" xml:space="preserve">
+    <value>Whole library, {0}</value>
+  </data>
+  <data name="Export_Scope_Folders_Name" xml:space="preserve">
+    <value>Selected folders, {0} chosen</value>
+  </data>
+  <data name="Export_Scope_Selection_Name" xml:space="preserve">
+    <value>Current selection, {0}</value>
+  </data>
+  <data name="Export_Items_One" xml:space="preserve">
+    <value>{0} item</value>
+  </data>
+  <data name="Export_Items_Other" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Export_Folders_Choose" xml:space="preserve">
+    <value>choose…</value>
+  </data>
+  <data name="Export_Folders_Chosen_One" xml:space="preserve">
+    <value>{0} folder · {1} items</value>
+  </data>
+  <data name="Export_Folders_Chosen_Other" xml:space="preserve">
+    <value>{0} folders · {1} items</value>
+  </data>
+  <data name="Export_Folders_None" xml:space="preserve">
+    <value>Pick at least one folder</value>
+  </data>
+  <data name="Export_Folders_SelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="Export_Folders_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Export_Folders_Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="Export_Folders_List" xml:space="preserve">
+    <value>Folders to export</value>
+  </data>
+  <data name="Export_Folders_Name" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Export_Folders_NameOffline" xml:space="preserve">
+    <value>{0}, {1}, offline</value>
+  </data>
+  <data name="Export_Partial_Note" xml:space="preserve">
+    <value>Collections and saved searches that belong to these items are included.</value>
+  </data>
+  <data name="Export_Include" xml:space="preserve">
+    <value>Include</value>
+  </data>
+  <data name="Export_Collections" xml:space="preserve">
+    <value>Collections and saved searches</value>
+  </data>
+  <data name="Export_Collections_Detail" xml:space="preserve">
+    <value>Included when you have any</value>
+  </data>
+  <data name="Export_Embeddings" xml:space="preserve">
+    <value>Embeddings (for finding by description)</value>
+  </data>
+  <data name="Export_Embeddings_Group" xml:space="preserve">
+    <value>Embeddings</value>
+  </data>
+  <data name="Export_Embeddings_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Export_Embeddings_Active" xml:space="preserve">
+    <value>Active search model only</value>
+  </data>
+  <data name="Export_Embeddings_All" xml:space="preserve">
+    <value>All models ({0})</value>
+  </data>
+  <data name="Export_Embeddings_Saves" xml:space="preserve">
+    <value>saves about {0}</value>
+  </data>
+  <data name="Export_Embeddings_Help" xml:space="preserve">
+    <value>Without embeddings the other device has to analyse the media again to search by description.</value>
+  </data>
+  <data name="Export_Embeddings_Empty" xml:space="preserve">
+    <value>No embeddings yet. Nothing to include.</value>
+  </data>
+  <data name="Export_Embeddings_None_Name" xml:space="preserve">
+    <value>No embeddings</value>
+  </data>
+  <data name="Export_Embeddings_Active_Name" xml:space="preserve">
+    <value>Active search model only, {0}, about {1}</value>
+  </data>
+  <data name="Export_Embeddings_All_Name" xml:space="preserve">
+    <value>All models, about {0}</value>
+  </data>
+  <data name="Export_Size" xml:space="preserve">
+    <value>Package size: about {0}</value>
+  </data>
+  <data name="Export_Size_File" xml:space="preserve">
+    <value>File size: about {0}</value>
+  </data>
+  <data name="Export_Size_Name" xml:space="preserve">
+    <value>Size about {0}, free space needed on {1}</value>
+  </data>
+  <data name="Export_Free" xml:space="preserve">
+    <value>Needs {0} free on {1}</value>
+  </data>
+  <data name="Export_NoSpace" xml:space="preserve">
+    <value>Not enough free space on {0}: {1} needed, {2} available.</value>
+  </data>
+  <data name="Export_NotIncluded" xml:space="preserve">
+    <value>Not included: API keys, thumbnails, and file paths on this computer.</value>
+  </data>
+  <data name="Export_SaveAs" xml:space="preserve">
+    <value>Save as</value>
+  </data>
+  <data name="Export_SaveAs_Suggested" xml:space="preserve">
+    <value>(suggested)</value>
+  </data>
+  <data name="Export_Button" xml:space="preserve">
+    <value>Export…</value>
+  </data>
+  <data name="Export_Button_Name" xml:space="preserve">
+    <value>Export metadata</value>
+  </data>
+  <data name="Export_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Export_Empty" xml:space="preserve">
+    <value>There are no items to export.</value>
+  </data>
+  <data name="Export_Offline" xml:space="preserve">
+    <value>{0} of these files are offline. Their metadata is still exported.</value>
+  </data>
+  <data name="Export_FileType_Package" xml:space="preserve">
+    <value>Library package</value>
+  </data>
+  <data name="Export_FileType_Csv" xml:space="preserve">
+    <value>Spreadsheet</value>
+  </data>
+  <data name="Export_FileType_Json" xml:space="preserve">
+    <value>JSON</value>
+  </data>
+  <data name="Export_Running" xml:space="preserve">
+    <value>Exporting {0} items to</value>
+  </data>
+  <data name="Export_Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="Export_Count" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Export_Stage_Prepare" xml:space="preserve">
+    <value>Preparing…</value>
+  </data>
+  <data name="Export_Stage_Items" xml:space="preserve">
+    <value>Writing items</value>
+  </data>
+  <data name="Export_Stage_Embeddings" xml:space="preserve">
+    <value>Writing embeddings</value>
+  </data>
+  <data name="Export_Stage_Finish" xml:space="preserve">
+    <value>Finishing the file…</value>
+  </data>
+  <data name="Export_TimeLeft" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="Export_Progress_Name" xml:space="preserve">
+    <value>Exporting, {0} percent</value>
+  </data>
+  <data name="Export_Background_Note" xml:space="preserve">
+    <value>You can close this window. The export keeps running; you get a message when it's done.</value>
+  </data>
+  <data name="Export_RunInBackground" xml:space="preserve">
+    <value>Run in background</value>
+  </data>
+  <data name="Export_CancelExport" xml:space="preserve">
+    <value>Cancel export</value>
+  </data>
+  <data name="Export_Cancelled" xml:space="preserve">
+    <value>Export cancelled.</value>
+  </data>
+  <data name="Export_Done_Title" xml:space="preserve">
+    <value>Export finished</value>
+  </data>
+  <data name="Export_Done_Summary" xml:space="preserve">
+    <value>{0} items · {1}</value>
+  </data>
+  <data name="Export_Done_Included" xml:space="preserve">
+    <value>Included: {0}</value>
+  </data>
+  <data name="Export_Done_NoEmbeddings" xml:space="preserve">
+    <value>Embeddings: not included.</value>
+  </data>
+  <data name="Export_Done_Embeddings" xml:space="preserve">
+    <value>embeddings of {0}</value>
+  </data>
+  <data name="Export_Done_Collections_One" xml:space="preserve">
+    <value>{0} collection</value>
+  </data>
+  <data name="Export_Done_Collections_Other" xml:space="preserve">
+    <value>{0} collections</value>
+  </data>
+  <data name="Export_Done_Searches_One" xml:space="preserve">
+    <value>{0} saved search</value>
+  </data>
+  <data name="Export_Done_Searches_Other" xml:space="preserve">
+    <value>{0} saved searches</value>
+  </data>
+  <data name="Export_Done_Toast" xml:space="preserve">
+    <value>Metadata exported: {0} items, {1}</value>
+  </data>
+  <data name="Export_CopyPath" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="Export_CopyPath_Name" xml:space="preserve">
+    <value>Copy file path</value>
+  </data>
+  <data name="Export_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Export_ShowInFolder" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="Export_ShowInFolder_Name" xml:space="preserve">
+    <value>Show exported file in folder</value>
+  </data>
+  <data name="Export_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Export_Failed_Title" xml:space="preserve">
+    <value>Couldn't export</value>
+  </data>
+  <data name="Export_Failed_NoFile" xml:space="preserve">
+    <value>No file was written.</value>
+  </data>
+  <data name="Export_Failed_Disk" xml:space="preserve">
+    <value>The destination drive is full.</value>
+  </data>
+  <data name="Export_Failed_Write" xml:space="preserve">
+    <value>The app can't write to that folder. Pick another place.</value>
+  </data>
+  <data name="Export_Failed_Gone" xml:space="preserve">
+    <value>The destination isn't available any more.</value>
+  </data>
+  <data name="Export_Failed_Closed" xml:space="preserve">
+    <value>The library was closed during the export.</value>
+  </data>
+  <data name="Export_Failed_Other" xml:space="preserve">
+    <value>Something went wrong while writing the file. Details are in the log.</value>
+  </data>
+  <data name="Export_Failed_Toast" xml:space="preserve">
+    <value>Couldn't export metadata. {0}</value>
+  </data>
+  <data name="Export_Failed_Details" xml:space="preserve">
+    <value>Show details</value>
+  </data>
+  <data name="Export_CopyDetails" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
+  <data name="Export_ChooseOther" xml:space="preserve">
+    <value>Choose another place</value>
+  </data>
+  <data name="Export_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Export_Details" xml:space="preserve">
+    <value>Couldn't export metadata. {0}
+{1}
+Destination: {2}</value>
+  </data>
+  <data name="Export_Announce_Started" xml:space="preserve">
+    <value>Export started.</value>
+  </data>
+  <data name="Setting_ExportLastFormat" xml:space="preserve">
+    <value>Last export format</value>
+  </data>
 </root>

@@ -9,9 +9,15 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ExportOptions;
 public static class ExportSizeEstimate
 {
     /// <summary>
-    /// Bytes of metadata (technical data, tags, descriptions, search text) assumed per item of a package.
+    /// Bytes of metadata (technical data, tags, descriptions, search text) assumed per item of a package, from a measured
+    /// package of 8 sample items (about 180 KB); not measured on a large library.
     /// </summary>
-    public const long PackageBytesPerItem = 4096;
+    public const long PackageBytesPerItem = 8192;
+
+    /// <summary>
+    /// Bytes a package has whatever it holds (the database's schema, pages and manifest).
+    /// </summary>
+    public const long PackageBaseBytes = 131072;
 
     /// <summary>
     /// Bytes assumed per item of a CSV or JSON file.
@@ -38,7 +44,7 @@ public static class ExportSizeEstimate
     /// <param name="embeddingBytes">Bytes of the included embeddings.</param>
     /// <returns>The estimate in bytes.</returns>
     public static long Total(ExportFormat format, int items, long embeddingBytes) => format == ExportFormat.Package
-        ? (items * PackageBytesPerItem) + embeddingBytes
+        ? PackageBaseBytes + (items * PackageBytesPerItem) + embeddingBytes
         : items * FlatBytesPerItem;
 
     /// <summary>

@@ -89,7 +89,7 @@ public sealed class ExportOptionsTests
     [Fact]
     public void Total_PackageAddsItemsAndEmbeddings_FlatFilesIgnoreEmbeddings()
     {
-        Assert.Equal((100 * ExportSizeEstimate.PackageBytesPerItem) + 5000, ExportSizeEstimate.Total(ExportFormat.Package, 100, 5000));
+        Assert.Equal(ExportSizeEstimate.PackageBaseBytes + (100 * ExportSizeEstimate.PackageBytesPerItem) + 5000, ExportSizeEstimate.Total(ExportFormat.Package, 100, 5000));
         Assert.Equal(100 * ExportSizeEstimate.FlatBytesPerItem, ExportSizeEstimate.Total(ExportFormat.Csv, 100, 5000));
         Assert.Equal(100 * ExportSizeEstimate.FlatBytesPerItem, ExportSizeEstimate.Total(ExportFormat.Json, 100, 5000));
     }

@@ -1,9 +1,12 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Logging;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Identity;
@@ -323,6 +326,30 @@ public sealed class SavedSearchNavigationTests
         }
 
         Assert.True(warnings.Count == 0, string.Join(Environment.NewLine, warnings));
+    });
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("beach · 0", true)]
+    public Task ToolTipTemplate_ShowsTheTextBlock_OnlyWhenThereIsText(string text, bool textShown) => TestApp.RunAsync(() =>
+    {
+        using var picture = new WriteableBitmap(new PixelSize(40, 30), new Vector(96, 96), PixelFormat.Bgra8888);
+        var tip = new NavigationToolTip(text, picture);
+        var view = new NavigationPanelView();
+        var content = new ContentControl { Content = tip, ContentTemplate = view.DataTemplates.First(template => template.Match(tip)) };
+        var window = new Window { Width = 300, Height = 300, Content = content };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var image = content.GetVisualDescendants().OfType<Image>().Single();
+        var block = content.GetVisualDescendants().OfType<TextBlock>().Single(candidate => candidate.Text == text);
+        Assert.True(image.IsEffectivelyVisible);
+        Assert.Equal(textShown, block.IsVisible);
+
+        // A picture alone fills the tooltip: no spacing for the empty text below it.
+        var stack = content.GetVisualDescendants().OfType<StackPanel>().First();
+        Assert.Equal(textShown ? image.Bounds.Height + stack.Spacing + block.Bounds.Height : image.Bounds.Height, stack.DesiredSize.Height);
+        window.Close();
     });
 
     [Fact]

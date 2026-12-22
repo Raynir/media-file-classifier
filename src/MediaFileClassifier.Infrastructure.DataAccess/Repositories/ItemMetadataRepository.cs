@@ -253,8 +253,11 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
         return updated;
     }
 
-    // As MediaItemRepository's: a failing listener never fails the write that raised it.
-    private void RaiseChanged()
+    /// <summary>
+    /// Raises <see cref="Changed"/>, also after a library package merge, which writes the table itself.
+    /// As <see cref="MediaItemRepository"/>'s: a failing listener never fails the write that raised it.
+    /// </summary>
+    internal void RaiseChanged()
     {
         if (Changed is not { } changed)
         {

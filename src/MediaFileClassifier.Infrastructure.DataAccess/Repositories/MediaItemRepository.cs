@@ -1049,7 +1049,10 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         entry.Property<double>(LowestConfidence.Property).IsModified = false;
     }
 
-    private void RaiseChanged()
+    /// <summary>
+    /// Raises <see cref="Changed"/>, also after a library package merge, which writes the table itself.
+    /// </summary>
+    internal void RaiseChanged()
     {
         if (Changed is not { } changed)
         {

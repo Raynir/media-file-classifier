@@ -253,6 +253,48 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
             cancellationToken);
     }
 
+    /// <summary>
+    /// Raises <see cref="Changed"/> for embeddings that a library package merge wrote and committed. They're read back
+    /// in batches on the writer, so a large merge doesn't keep every vector in memory, and a change made since then is
+    /// announced as it is now, in order.
+    /// </summary>
+    /// <param name="written">The items and models written.</param>
+    /// <returns>A task that completes when every batch was announced.</returns>
+    internal async Task AnnounceAsync(IReadOnlyList<(Id<MediaItem> ItemId, Id<ModelRegistration> ModelId)> written)
+    {
+        foreach (var batch in written.Distinct().Chunk(MediaItemRepository.BatchSize))
+        {
+            await writer.ExecuteAsync((db, token) => ReadCommittedAsync(db, batch, token), RaiseChanged, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<IReadOnlyList<CommittedEmbeddings>> ReadCommittedAsync(
+        LibraryDbContext db,
+        (Id<MediaItem> ItemId, Id<ModelRegistration> ModelId)[] written,
+        CancellationToken cancellationToken)
+    {
+        var itemIds = written.Select(pair => pair.ItemId).Distinct().ToList();
+        var documents = await ReadDocumentIdsAsync(db, itemIds, cancellationToken).ConfigureAwait(false);
+        var embeddings = (await db.Embeddings.AsNoTracking().Where(embedding => itemIds.Contains(embedding.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToLookup(embedding => (embedding.ItemId, embedding.ModelId));
+        var keyframes = await db.Keyframes.AsNoTracking().Where(keyframe => itemIds.Contains(keyframe.ItemId))
+            .ToDictionaryAsync(keyframe => keyframe.Id, cancellationToken).ConfigureAwait(false);
+        return
+        [
+            .. written.Where(pair => documents.ContainsKey(pair.ItemId)).Select(pair =>
+            {
+                var ordered = embeddings[pair]
+                    .OrderBy(embedding => embedding.KeyframeId is { } id && keyframes.TryGetValue(id, out var frame) ? frame.Index : -1)
+                    .ToList();
+                return new CommittedEmbeddings(documents[pair.ItemId], new ItemEmbeddings(pair.ItemId, pair.ModelId, ordered))
+                {
+                    KeyframeTimes = ordered.Select(embedding => embedding.KeyframeId).OfType<Id<Keyframe>>().Distinct()
+                        .Where(keyframes.ContainsKey).ToDictionary(id => id, id => keyframes[id].Timestamp),
+                };
+            }),
+        ];
+    }
+
     private static void Validate(ItemEmbeddings change)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -321,7 +363,7 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
             .Select(pair => new CommittedEmbeddings(documents[pair.ItemId], new ItemEmbeddings(pair.ItemId, pair.ModelId, [])))];
     }
 
-    private static async Task<IReadOnlyList<CommittedEmbeddings>> WriteAsync(
+    internal static async Task<IReadOnlyList<CommittedEmbeddings>> WriteAsync(
         LibraryDbContext db,
         IReadOnlyList<ItemEmbeddings> changes,
         bool removeOtherModels,

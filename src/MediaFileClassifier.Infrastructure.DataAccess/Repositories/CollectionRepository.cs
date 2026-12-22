@@ -379,7 +379,10 @@ internal sealed partial class CollectionRepository(
         return siblings.Any(sibling => Collection.IsSameName(sibling, name));
     }
 
-    private void RaiseChanged()
+    /// <summary>
+    /// Raises <see cref="Changed"/>, also after a library package merge, which writes the table itself.
+    /// </summary>
+    internal void RaiseChanged()
     {
         try
         {

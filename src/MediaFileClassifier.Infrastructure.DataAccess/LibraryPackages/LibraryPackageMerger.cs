@@ -1,15 +1,12 @@
-using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
-using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using T = MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.LibraryPackageFormat.Tables;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 
@@ -21,8 +18,13 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 /// <param name="writer">The library's single writer.</param>
 /// <param name="timeProvider">Clock, for the time an item goes back to Unreviewed.</param>
 /// <param name="retainedPreviousRuns">Gets the library's run retention.</param>
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "SQL from constants; values are parameters.")]
-internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider timeProvider, Func<int> retainedPreviousRuns) : ILibraryPackageMerger
+/// <param name="committed">Told what a committed merge or choice wrote, so the repositories can raise their events: the
+/// merger writes their tables itself, in its one transaction.</param>
+internal sealed partial class LibraryPackageMerger(
+    LibraryWriter writer,
+    TimeProvider timeProvider,
+    Func<int> retainedPreviousRuns,
+    Func<PackageMergeCommit, Task> committed) : ILibraryPackageMerger
 {
     private const int ProgressEvery = 200;
 
@@ -30,6 +32,7 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
     public async Task<PackageMergeResult> MergeAsync(
         string packagePath,
         IReadOnlyList<PackageMergePair> pairs,
+        PackageMergeOptions? options = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -39,10 +42,12 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
         await using var package = new SqliteConnection(
             new SqliteConnectionStringBuilder { DataSource = packagePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
         await package.OpenAsync(cancellationToken).ConfigureAwait(false);
-        return await writer.ExecuteAsync(
+        var (result, commit) = await writer.ExecuteAsync(
             async (db, token) =>
             {
-                var merge = new Merge(db, new PackageRows(package), timeProvider.GetUtcNow(), retainedPreviousRuns());
+                var rows = new PackageRows(package);
+                rows.Prepare();
+                var merge = new Merge(db, rows, options ?? new PackageMergeOptions(), timeProvider.GetUtcNow(), retainedPreviousRuns());
                 await merge.LoadModelsAsync(token).ConfigureAwait(false);
                 var done = 0;
                 foreach (var pair in pairs)
@@ -56,23 +61,29 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                 }
 
                 progress?.Report(done);
-                return merge.Result(done);
+                await merge.MergeLibraryDataAsync(token).ConfigureAwait(false);
+                return (await merge.ResultAsync(token).ConfigureAwait(false), merge.Commit);
             },
             cancellationToken).ConfigureAwait(false);
+        await committed(commit).ConfigureAwait(false);
+        return result;
     }
 
     private static bool IsNewer(DateTimeOffset? incoming, DateTimeOffset? target) =>
         incoming is { } time && (target is not { } other || time > other);
 
-    private sealed class Merge(LibraryDbContext db, PackageRows rows, DateTimeOffset now, int retained)
+    private sealed partial class Merge(LibraryDbContext db, PackageRows rows, PackageMergeOptions options, DateTimeOffset now, int retained)
     {
         private readonly Dictionary<Id<ModelRegistration>, ModelRegistration> packageModels = [];
         private readonly Dictionary<Id<ModelRegistration>, Id<ModelRegistration>> modelMap = [];
         private readonly List<ModelRegistration> targetModels = [];
-        private readonly HashSet<Id<MediaItem>> changed = [];
-        private readonly HashSet<Id<MediaItem>> toReview = [];
+        private readonly List<ItemChange> changes = [];
         private readonly List<PackageMergeConflict> conflicts = [];
+        private readonly Dictionary<Guid, List<Id<MediaItem>>> mergedItems = [];
+        private int merged;
         private int skipped;
+
+        public PackageMergeCommit Commit { get; } = new();
 
         public async Task LoadModelsAsync(CancellationToken cancellationToken)
         {
@@ -81,54 +92,109 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
             {
                 packageModels[model.Id] = model;
             }
+
+            LoadEmbeddingModels();
         }
 
-        public PackageMergeResult Result(int merged) => new(merged, [.. changed], [.. toReview], conflicts, skipped);
+        public async Task<PackageMergeResult> ResultAsync(CancellationToken cancellationToken)
+        {
+            var toEmbed = await FindItemsToEmbedAsync(cancellationToken).ConfigureAwait(false);
+            return new PackageMergeResult(
+                merged,
+                [.. changes.Where(change => change.Kinds != PackageItemChangeKinds.None).Select(change => change.ToRecord())],
+                conflicts,
+                skipped)
+            {
+                LibraryData = libraryData,
+                EmbeddedCount = changes.Count(change => change.Kinds.HasFlag(PackageItemChangeKinds.Embeddings)),
+                UnavailableModels = unavailableModels,
+                ItemsToEmbed = toEmbed,
+            };
+        }
 
         public async Task MergeItemAsync(PackageMergePair pair, CancellationToken cancellationToken)
         {
             var target = pair.TargetItemId;
             var incoming = rows.ReadItem(pair.PackageItemId);
-            if (incoming is null)
+            var item = incoming is null
+                ? null
+                : await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(entity => entity.Id == target, cancellationToken).ConfigureAwait(false);
+            if (incoming is null || item is null || item.Status == MediaItemStatus.Excluded)
             {
+                // Forgotten or removed since the matching.
                 return;
             }
 
-            var item = await db.MediaItems.AsNoTracking().SingleAsync(entity => entity.Id == target, cancellationToken).ConfigureAwait(false);
+            merged++;
+            if (!mergedItems.TryGetValue(pair.PackageItemId, out var targets))
+            {
+                mergedItems[pair.PackageItemId] = targets = [];
+            }
+
+            targets.Add(target);
+            var change = new ItemChange(pair);
+            changes.Add(change);
+
             var metadata = await ItemMetadataRepository.LoadExistingAsync(db, target, cancellationToken).ConfigureAwait(false);
             var before = Effective(metadata);
             var signature = Signature(metadata);
 
-            var appliedRuns = await MergeRunsAsync(pair, metadata, cancellationToken).ConfigureAwait(false);
+            var appliedRuns = await MergeRunsAsync(pair, metadata, change, cancellationToken).ConfigureAwait(false);
             var user = metadata.UserValues.ToDictionary(value => value.Field);
-            MergeUserValues(pair, user, appliedRuns);
+            await MergeUserValuesAsync(pair, user, appliedRuns, change, cancellationToken).ConfigureAwait(false);
             var tags = metadata.Tags.ToList();
             var rejections = metadata.Rejections.ToList();
-            MergeTags(pair, tags, rejections);
+            await MergeTagsAsync(pair, tags, rejections, change, cancellationToken).ConfigureAwait(false);
             var technical = metadata.TechnicalValues.ToList();
             if (technical.Count == 0)
             {
                 technical.AddRange(rows.ReadTechnicalValues(pair.PackageItemId, target, ref skipped));
+                change.Add(technical.Count > 0, PackageItemChangeKinds.Technical);
             }
 
             if (!tags.Any(tag => tag.Source == MetadataSource.Technical))
             {
-                tags.AddRange(rows.ReadTags(pair.PackageItemId, target, ref skipped).Where(tag => tag.Source == MetadataSource.Technical));
+                var incomingTags = rows.ReadTags(pair.PackageItemId, target, ref skipped).Where(tag => tag.Source == MetadataSource.Technical).ToList();
+                tags.AddRange(incomingTags);
+                change.Add(incomingTags.Count > 0, PackageItemChangeKinds.Technical);
             }
 
-            var merged = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, metadata.TagSuggestions);
-            if (Signature(merged) != signature)
+            var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, metadata.TagSuggestions);
+            if (Signature(result) != signature)
             {
-                await ItemMetadataRepository.ReplaceAsync(db, merged, cancellationToken).ConfigureAwait(false);
-                changed.Add(target);
+                await ItemMetadataRepository.ReplaceAsync(db, result, cancellationToken).ConfigureAwait(false);
             }
+
+            await MergeTechnicalMetadataAsync(pair, change, cancellationToken).ConfigureAwait(false);
+            var keyframes = await MergeKeyframesAsync(pair, change, cancellationToken).ConfigureAwait(false);
+            await MergeTranscriptAsync(pair, appliedRuns, cancellationToken).ConfigureAwait(false);
+            var isSearchable = await MergeEmbeddingsAsync(pair, keyframes, change, cancellationToken).ConfigureAwait(false);
+            await SetAnalyzerStatesAsync(target, result, appliedRuns.Values, isSearchable, cancellationToken).ConfigureAwait(false);
 
             var (favorite, favoriteAt) = MergeFavorite(pair, item, incoming);
             var (review, outcome, reviewAt) = MergeReview(pair, item, incoming);
-            if (Effective(merged) != before && review == ReviewStatus.Reviewed)
+            change.Add(favorite != item.IsFavorite, PackageItemChangeKinds.Favorite);
+            change.Add(review != item.ReviewStatus || outcome != item.ReviewOutcome, PackageItemChangeKinds.ReviewStatus);
+            if (Effective(result) != before && review == ReviewStatus.Reviewed)
             {
                 (review, outcome, reviewAt) = (ReviewStatus.Unreviewed, null, now);
-                toReview.Add(target);
+                change.Add(true, PackageItemChangeKinds.ReturnedToReview);
+
+                // Both sides are Unreviewed now, so there's nothing left to choose.
+                conflicts.RemoveAll(conflict => conflict.Kind == PackageConflictKind.ReviewStatus
+                    && conflict.TargetItemId == target && conflict.IncomingFlag == false);
+            }
+
+            if (isSearchable && item.Status == MediaItemStatus.Pending)
+            {
+                // Its embeddings came with the package, so nothing waits for the analysis any more (DNEW-6).
+                item.ChangeStatus(MediaItemStatus.Indexed, now);
+                await db.MediaItems.Where(entity => entity.Id == target).ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(entity => entity.Status, item.Status)
+                        .SetProperty(entity => entity.StatusReason, item.StatusReason)
+                        .SetProperty(entity => entity.StatusChangedAt, item.StatusChangedAt),
+                    cancellationToken).ConfigureAwait(false);
             }
 
             if (favorite != item.IsFavorite || favoriteAt != item.FavoriteChangedAt
@@ -142,7 +208,6 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                         .SetProperty(entity => entity.ReviewOutcome, outcome)
                         .SetProperty(entity => entity.ReviewStatusChangedAt, reviewAt),
                     cancellationToken).ConfigureAwait(false);
-                changed.Add(target);
             }
         }
 
@@ -165,6 +230,7 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
         private async Task<Dictionary<Id<AnalysisRun>, Id<AnalysisRun>>> MergeRunsAsync(
             PackageMergePair pair,
             ItemMetadata metadata,
+            ItemChange change,
             CancellationToken cancellationToken)
         {
             var applied = new Dictionary<Id<AnalysisRun>, Id<AnalysisRun>>();
@@ -176,6 +242,7 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                     if (run.RejectedAt is { } rejectedAt && same.RejectedAt is null && same.IsActive)
                     {
                         metadata.RejectActiveRun(same.Analyzer, rejectedAt);
+                        change.Add(true, PackageItemChangeKinds.AiResults);
                     }
 
                     continue;
@@ -238,15 +305,18 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                 }
 
                 applied[run.Id] = id;
+                change.Add(true, PackageItemChangeKinds.AiResults);
             }
 
             return applied;
         }
 
-        private void MergeUserValues(
+        private async Task MergeUserValuesAsync(
             PackageMergePair pair,
             Dictionary<DescriptiveField, UserFieldValue> user,
-            Dictionary<Id<AnalysisRun>, Id<AnalysisRun>> appliedRuns)
+            Dictionary<Id<AnalysisRun>, Id<AnalysisRun>> appliedRuns,
+            ItemChange change,
+            CancellationToken cancellationToken)
         {
             foreach (var value in rows.ReadUserValues(pair.PackageItemId, ref skipped))
             {
@@ -255,9 +325,11 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                     // A suggestion link survives only with a run applied here.
                     var suggestion = value.SuggestionRunId is { } run && appliedRuns.TryGetValue(run, out var mapped) ? mapped : (Id<AnalysisRun>?)null;
                     user[value.Field] = new UserFieldValue(
-                        pair.TargetItemId, value.Field, value.Value, value.Origin, MapRun(value.AcceptedFrom), value.UpdatedAt, suggestion);
+                        pair.TargetItemId, value.Field, value.Value, value.Origin, await MapRunAsync(value.AcceptedFrom, cancellationToken).ConfigureAwait(false), value.UpdatedAt, suggestion);
+                    change.Fields.Add(value.Field);
+                    change.Add(true, PackageItemChangeKinds.UserValues);
                 }
-                else if (own.Value != value.Value || own.Value.OtherForm != value.Value.OtherForm)
+                else if (own.Value != value.Value)
                 {
                     conflicts.Add(new PackageMergeConflict(
                         pair.TargetItemId,
@@ -270,7 +342,12 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
             }
         }
 
-        private void MergeTags(PackageMergePair pair, List<TagAssignment> tags, List<TagRejection> rejections)
+        private async Task MergeTagsAsync(
+            PackageMergePair pair,
+            List<TagAssignment> tags,
+            List<TagRejection> rejections,
+            ItemChange change,
+            CancellationToken cancellationToken)
         {
             foreach (var tag in rows.ReadTags(pair.PackageItemId, pair.TargetItemId, ref skipped).Where(tag => tag.Source == MetadataSource.User))
             {
@@ -303,10 +380,12 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                     null,
                     null,
                     tag.Origin ?? UserValueOrigin.Edited,
-                    MapRun(tag.AcceptedFrom),
+                    await MapRunAsync(tag.AcceptedFrom, cancellationToken).ConfigureAwait(false),
                     tag.CreatedAt,
                     tag.OtherForm,
                     tag.IsOtherFormDerived));
+                change.TagsAdded++;
+                change.Add(true, PackageItemChangeKinds.Tags);
             }
 
             foreach (var rejection in rows.ReadRejections(pair.PackageItemId, pair.TargetItemId))
@@ -332,7 +411,8 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                     tags.Remove(own);
                 }
 
-                rejections.Add(rejection with { RejectedFrom = MapRun(rejection.RejectedFrom) });
+                rejections.Add(rejection with { RejectedFrom = await MapRunAsync(rejection.RejectedFrom, cancellationToken).ConfigureAwait(false) });
+                change.Add(true, PackageItemChangeKinds.Tags);
             }
         }
 
@@ -392,8 +472,8 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
             return own;
         }
 
-        private RunReference? MapRun(RunReference? run) =>
-            run is not null && modelMap.TryGetValue(run.ModelId, out var model) ? run with { ModelId = model } : run;
+        private async Task<RunReference?> MapRunAsync(RunReference? run, CancellationToken cancellationToken) =>
+            run is not null && await MapModelAsync(run.ModelId, cancellationToken).ConfigureAwait(false) is { } model ? run with { ModelId = model } : run;
 
         // Matches a package model to the library's by file hash, else by provider, name and version (DNEW-1); an
         // unknown one is added, so the provenance of merged runs stays complete.
@@ -409,10 +489,7 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
                 return null;
             }
 
-            var match = targetModels.FirstOrDefault(own => own.FileHash is not null && model.FileHash is not null
-                    && string.Equals(own.FileHash, model.FileHash, StringComparison.OrdinalIgnoreCase))
-                ?? targetModels.FirstOrDefault(own => (own.FileHash is null || model.FileHash is null)
-                    && own.ProviderId == model.ProviderId && own.ModelName == model.ModelName && own.Version == model.Version);
+            var match = FindModel(model);
             if (match is null)
             {
                 var id = targetModels.Any(own => own.Id == model.Id) ? Id<ModelRegistration>.New() : model.Id;
@@ -426,273 +503,56 @@ internal sealed class LibraryPackageMerger(LibraryWriter writer, TimeProvider ti
             modelMap[packageId] = match.Id;
             return match.Id;
         }
+
+        private ModelRegistration? FindModel(ModelRegistration model) =>
+            targetModels.FirstOrDefault(own => own.FileHash is not null && model.FileHash is not null
+                && string.Equals(own.FileHash, model.FileHash, StringComparison.OrdinalIgnoreCase))
+            ?? targetModels.FirstOrDefault(own => (own.FileHash is null || model.FileHash is null)
+                && own.ProviderId == model.ProviderId && own.ModelName == model.ModelName && own.Version == model.Version);
     }
 
-    /// <summary>
-    /// The favorite and review state of a package item.
-    /// </summary>
-    private sealed record PackageItemState(
-        bool IsFavorite,
-        DateTimeOffset? FavoriteChangedAt,
-        ReviewStatus ReviewStatus,
-        ReviewOutcome? ReviewOutcome,
-        DateTimeOffset? ReviewStatusChangedAt);
-
-    private sealed record PackageRun(
-        Id<AnalysisRun> Id,
-        string Analyzer,
-        string ProviderId,
-        Id<ModelRegistration> ModelId,
-        string? ModelVersion,
-        string? PromptVersion,
-        DateTimeOffset StartedAt,
-        DateTimeOffset CompletedAt,
-        DateTimeOffset? RejectedAt);
-
-    private sealed record PackageAiValue(DescriptiveField Field, FieldValue Value, Id<ModelRegistration> ModelId, double? Confidence, DateTimeOffset CreatedAt);
-
-    private sealed record PackageUserValue(
-        DescriptiveField Field,
-        FieldValue Value,
-        UserValueOrigin Origin,
-        RunReference? AcceptedFrom,
-        Id<AnalysisRun>? SuggestionRunId,
-        DateTimeOffset UpdatedAt);
-
-    /// <summary>
-    /// Reads one package item's rows as domain values. SQLite reads synchronously; the merge runs on the writer.
-    /// </summary>
-    private sealed class PackageRows(SqliteConnection connection)
+    // What the merge changed on one pair so far.
+    private sealed class ItemChange(PackageMergePair pair)
     {
-        public IEnumerable<ModelRegistration> ReadModels()
+        public PackageMergePair Pair { get; } = pair;
+
+        public PackageItemChangeKinds Kinds { get; private set; }
+
+        public List<DescriptiveField> Fields { get; } = [];
+
+        public int TagsAdded { get; set; }
+
+        public int CollectionsAdded { get; set; }
+
+        public void Add(bool isChanged, PackageItemChangeKinds kind)
         {
-            using var command = Command($"SELECT id, provider_id, model_name, version, file_hash, embedding_dimension, registered_at FROM {T.ModelRegistrations}");
-            using var reader = command.ExecuteReader();
-            var models = new List<ModelRegistration>();
-            while (reader.Read())
+            if (isChanged)
             {
-                models.Add(new ModelRegistration(
-                    new Id<ModelRegistration>(PackageEncoding.ReadGuid((byte[])reader[0])),
-                    reader.GetString(1),
-                    reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3),
-                    reader.IsDBNull(4) ? null : reader.GetString(4),
-                    reader.IsDBNull(5) ? null : reader.GetInt32(5),
-                    PackageEncoding.ReadTime(reader.GetString(6))));
+                Kinds |= kind;
             }
-
-            return models;
         }
 
-        public PackageItemState? ReadItem(Guid itemId)
-        {
-            using var command = Command(
-                $"SELECT is_favorite, favorite_changed_at, review_status, review_outcome, review_status_changed_at FROM {T.Items} WHERE id = $id",
-                itemId);
-            using var reader = command.ExecuteReader();
-            if (!reader.Read())
-            {
-                return null;
-            }
-
-            return new PackageItemState(
-                reader.GetInt64(0) != 0,
-                Time(reader, 1),
-                PackageEncoding.ReadName<ReviewStatus>(reader.GetString(2)) ?? ReviewStatus.Unreviewed,
-                reader.IsDBNull(3) ? null : PackageEncoding.ReadName<ReviewOutcome>(reader.GetString(3)),
-                Time(reader, 4));
-        }
-
-        public List<PackageRun> ReadRuns(Guid itemId)
-        {
-            using var command = Command(
-                $"SELECT id, analyzer, provider_id, model_id, model_version, prompt_version, started_at, completed_at, rejected_at FROM {T.AnalysisRuns} WHERE item_id = $id ORDER BY completed_at",
-                itemId);
-            using var reader = command.ExecuteReader();
-            var runs = new List<PackageRun>();
-            while (reader.Read())
-            {
-                runs.Add(new PackageRun(
-                    new Id<AnalysisRun>(PackageEncoding.ReadGuid((byte[])reader[0])),
-                    reader.GetString(1),
-                    reader.GetString(2),
-                    new Id<ModelRegistration>(PackageEncoding.ReadGuid((byte[])reader[3])),
-                    reader.IsDBNull(4) ? null : reader.GetString(4),
-                    reader.IsDBNull(5) ? null : reader.GetString(5),
-                    PackageEncoding.ReadTime(reader.GetString(6)),
-                    PackageEncoding.ReadTime(reader.GetString(7)),
-                    Time(reader, 8)));
-            }
-
-            return runs;
-        }
-
-        public List<PackageAiValue> ReadAiValues(Id<AnalysisRun> runId, ref int skipped)
-        {
-            using var command = Command(
-                $"SELECT field, value, is_list, other_form, model_id, confidence, created_at FROM {T.AiFieldValues} WHERE run_id = $id",
-                runId.Value);
-            using var reader = command.ExecuteReader();
-            var values = new List<PackageAiValue>();
-            while (reader.Read())
-            {
-                if (PackageEncoding.ReadName<DescriptiveField>(reader.GetString(0)) is not { } field)
-                {
-                    skipped++;
-                    continue;
-                }
-
-                values.Add(new PackageAiValue(
-                    field,
-                    Value(reader, 1),
-                    new Id<ModelRegistration>(PackageEncoding.ReadGuid((byte[])reader[4])),
-                    reader.IsDBNull(5) ? null : reader.GetDouble(5),
-                    PackageEncoding.ReadTime(reader.GetString(6))));
-            }
-
-            return values;
-        }
-
-        public List<PackageUserValue> ReadUserValues(Guid itemId, ref int skipped)
-        {
-            using var command = Command(
-                $"SELECT field, value, is_list, other_form, origin, accepted_from, suggestion_run_id, updated_at FROM {T.UserFieldValues} WHERE item_id = $id",
-                itemId);
-            using var reader = command.ExecuteReader();
-            var values = new List<PackageUserValue>();
-            while (reader.Read())
-            {
-                var field = PackageEncoding.ReadName<DescriptiveField>(reader.GetString(0));
-                var origin = PackageEncoding.ReadName<UserValueOrigin>(reader.GetString(4));
-                if (field is null || origin is null)
-                {
-                    skipped++;
-                    continue;
-                }
-
-                var accepted = reader.IsDBNull(5) ? null : ReadRun(reader.GetString(5));
-                values.Add(new PackageUserValue(
-                    field.Value,
-                    Value(reader, 1),
-                    accepted is null ? UserValueOrigin.Edited : origin.Value,
-                    origin == UserValueOrigin.Accepted ? accepted : null,
-                    reader.IsDBNull(6) ? null : new Id<AnalysisRun>(PackageEncoding.ReadGuid((byte[])reader[6])),
-                    PackageEncoding.ReadTime(reader.GetString(7))));
-            }
-
-            return values;
-        }
-
-        public List<TagAssignment> ReadTags(Guid itemId, Id<MediaItem> target, ref int skipped)
-        {
-            using var command = Command(
-                $"SELECT tag, source, run_id, model_id, confidence, origin, accepted_from, other_form, other_form_derived, created_at FROM {T.TagAssignments} WHERE item_id = $id",
-                itemId);
-            using var reader = command.ExecuteReader();
-            var tags = new List<TagAssignment>();
-            while (reader.Read())
-            {
-                if (PackageEncoding.ReadName<MetadataSource>(reader.GetString(1)) is not { } source)
-                {
-                    skipped++;
-                    continue;
-                }
-
-                var origin = reader.IsDBNull(5) ? null : PackageEncoding.ReadName<UserValueOrigin>(reader.GetString(5));
-                var accepted = reader.IsDBNull(6) ? null : ReadRun(reader.GetString(6));
-                if (source == MetadataSource.User)
-                {
-                    origin = accepted is null ? UserValueOrigin.Edited : origin ?? UserValueOrigin.Accepted;
-                }
-
-                tags.Add(new TagAssignment(
-                    target,
-                    TagName.From(reader.GetString(0)),
-                    source,
-                    reader.IsDBNull(2) ? null : new Id<AnalysisRun>(PackageEncoding.ReadGuid((byte[])reader[2])),
-                    reader.IsDBNull(3) ? null : new Id<ModelRegistration>(PackageEncoding.ReadGuid((byte[])reader[3])),
-                    reader.IsDBNull(4) ? null : reader.GetDouble(4),
-                    source == MetadataSource.User ? origin : null,
-                    source == MetadataSource.User && origin == UserValueOrigin.Accepted ? accepted : null,
-                    PackageEncoding.ReadTime(reader.GetString(9)),
-                    reader.IsDBNull(7) ? null : reader.GetString(7),
-                    !reader.IsDBNull(8) && reader.GetInt64(8) != 0));
-            }
-
-            return tags;
-        }
-
-        public List<TagRejection> ReadRejections(Guid itemId, Id<MediaItem> target)
-        {
-            using var command = Command($"SELECT tag, rejected_from, rejected_at FROM {T.TagRejections} WHERE item_id = $id", itemId);
-            using var reader = command.ExecuteReader();
-            var rejections = new List<TagRejection>();
-            while (reader.Read())
-            {
-                rejections.Add(new TagRejection(
-                    target,
-                    TagName.From(reader.GetString(0)),
-                    reader.IsDBNull(1) ? null : ReadRun(reader.GetString(1)),
-                    PackageEncoding.ReadTime(reader.GetString(2))));
-            }
-
-            return rejections;
-        }
-
-        public List<TechnicalFieldValue> ReadTechnicalValues(Guid itemId, Id<MediaItem> target, ref int skipped)
-        {
-            using var command = Command($"SELECT field, value, is_list, other_form, read_at FROM {T.TechnicalFieldValues} WHERE item_id = $id", itemId);
-            using var reader = command.ExecuteReader();
-            var values = new List<TechnicalFieldValue>();
-            while (reader.Read())
-            {
-                if (PackageEncoding.ReadName<DescriptiveField>(reader.GetString(0)) is not { } field)
-                {
-                    skipped++;
-                    continue;
-                }
-
-                values.Add(new TechnicalFieldValue(target, field, Value(reader, 1), PackageEncoding.ReadTime(reader.GetString(4))));
-            }
-
-            return values;
-        }
-
-        private static DateTimeOffset? Time(SqliteDataReader reader, int ordinal) =>
-            reader.IsDBNull(ordinal) ? null : PackageEncoding.ReadTime(reader.GetString(ordinal));
-
-        // value, is_list, other_form at ordinal, +1, +2.
-        private static FieldValue Value(SqliteDataReader reader, int ordinal)
-        {
-            var text = reader.GetString(ordinal);
-            var value = reader.GetInt64(ordinal + 1) != 0
-                ? FieldValue.FromList(JsonSerializer.Deserialize(text, DataAccessJsonContext.Default.StringArray) ?? [])
-                : FieldValue.FromText(text);
-            return reader.IsDBNull(ordinal + 2) ? value : value.WithOtherForm(reader.GetString(ordinal + 2));
-        }
-
-        private static RunReference? ReadRun(string json)
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            return new RunReference(
-                new Id<AnalysisRun>(root.GetProperty("run_id").GetGuid()),
-                root.GetProperty("analyzer").GetString() ?? string.Empty,
-                new Id<ModelRegistration>(root.GetProperty("model_id").GetGuid()),
-                root.GetProperty("prompt_version").ValueKind == JsonValueKind.Null ? null : root.GetProperty("prompt_version").GetString(),
-                PackageEncoding.ReadTime(root.GetProperty("run_at").GetString() ?? string.Empty));
-        }
-
-        private SqliteCommand Command(string sql, Guid? id = null)
-        {
-            var command = connection.CreateCommand();
-            command.CommandText = sql;
-            if (id is { } value)
-            {
-                command.Parameters.AddWithValue("$id", PackageEncoding.Guid(value));
-            }
-
-            return command;
-        }
+        public PackageItemChange ToRecord() => new(Pair.PackageItemId, Pair.TargetItemId, Kinds, Fields, TagsAdded, CollectionsAdded);
     }
+}
+
+/// <summary>
+/// What a committed merge wrote, for the repositories' change events.
+/// </summary>
+internal sealed class PackageMergeCommit
+{
+    /// <summary>
+    /// Gets the item and model of each embedding set written.
+    /// </summary>
+    public List<(Id<MediaItem> ItemId, Id<ModelRegistration> ModelId)> Embeddings { get; } = [];
+
+    /// <summary>
+    /// Gets or sets whether collections or memberships were written.
+    /// </summary>
+    public bool Collections { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether saved searches were written.
+    /// </summary>
+    public bool SavedSearches { get; set; }
 }

@@ -358,12 +358,111 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
         await EditAsync(source, from, DescriptiveField.Title, "Merged", T0.AddDays(1));
         await WriteAsync();
 
-        await Assert.ThrowsAnyAsync<InvalidOperationException>(() => target.Library.PackageMerger.MergeAsync(
-            PackagePath,
-            [new(from.Id.Value, to.Id), new(from.Id.Value, Id<MediaItem>.New())],
-            cancellationToken: Token));
+        var pairs = new AfterFirst([new(from.Id.Value, to.Id), new(from.Id.Value, to.Id)], () => throw new InvalidOperationException("Failed on purpose."));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => target.Library.PackageMerger.MergeAsync(PackagePath, pairs, cancellationToken: Token));
 
         Assert.Null((await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title));
+    }
+
+    [Fact]
+    public async Task LibraryItemGoneOrRemovedSinceTheMatching_IsSkippedAndTheRestMerges()
+    {
+        var (from, to) = await PairAsync();
+        var (from2, to2) = await PairAsync(2, targetChange: item => item.ChangeStatus(MediaItemStatus.Excluded, T0));
+        await EditAsync(source, from, DescriptiveField.Title, "Merged", T0.AddDays(1));
+        await EditAsync(source, from2, DescriptiveField.Title, "Removed", T0.AddDays(1));
+        await WriteAsync();
+
+        var result = await target.Library.PackageMerger.MergeAsync(
+            PackagePath,
+            [new(from.Id.Value, Id<MediaItem>.New()), new(from2.Id.Value, to2.Id), new(from.Id.Value, to.Id)],
+            cancellationToken: Token);
+
+        Assert.Equal(1, result.MergedCount);
+        Assert.Equal([to.Id], result.ChangedItemIds);
+    }
+
+    [Fact]
+    public async Task UserValue_EqualExceptForItsOtherLanguage_IsNotAConflict()
+    {
+        var (from, to) = await PairAsync();
+        await source.Library.Metadata.UpdateAsync(from.Id, metadata => metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Dog").WithOtherForm("Собака"), T0), Token);
+        await EditAsync(target, to, DescriptiveField.Title, "Dog", T0);
+
+        Assert.Empty((await MergeAsync((from, to))).Conflicts);
+    }
+
+    [Fact]
+    public async Task ReviewConflict_OfAnItemSentBackToUnreviewed_IsDropped()
+    {
+        var (from, to) = await PairAsync(
+            sourceChange: item =>
+            {
+                item.MarkReviewed(ReviewOutcome.Accepted, T0);
+                item.MarkUnreviewed(T0.AddDays(1));
+            },
+            targetChange: item => item.MarkReviewed(ReviewOutcome.Accepted, T0.AddDays(1)));
+        await TagAsync(source, from, "beach", T0.AddDays(1));
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Equal([to.Id], result.ReturnedToReview);
+        Assert.Empty(result.Conflicts);
+    }
+
+    [Fact]
+    public async Task Changes_SayWhatChangedPerItem()
+    {
+        var (from, to) = await PairAsync(sourceChange: item => Favorite(item, true, 1));
+        await EditAsync(source, from, DescriptiveField.Title, "Dog", T0.AddDays(1));
+        await TagAsync(source, from, "beach", T0.AddDays(1));
+        await TagAsync(source, from, "family", T0.AddDays(1));
+
+        var change = Assert.Single((await MergeAsync((from, to))).Changes);
+
+        Assert.Equal(PackageItemChangeKinds.UserValues | PackageItemChangeKinds.Tags | PackageItemChangeKinds.Favorite, change.Kinds);
+        Assert.Equal([DescriptiveField.Title], change.Fields);
+        Assert.Equal(2, change.TagsAdded);
+    }
+
+    [Fact]
+    public async Task TakeIncoming_WritesTheChosenValuesAsTheUsersChange()
+    {
+        var (from, to) = await PairAsync(
+            sourceChange: item =>
+            {
+                Favorite(item, true, null);
+                item.MarkReviewed(ReviewOutcome.Edited, T0.AddDays(1));
+            },
+            targetChange: item => item.MarkReviewed(ReviewOutcome.Accepted, T0.AddDays(1)));
+        await EditAsync(source, from, DescriptiveField.Title, "Theirs", T0.AddDays(1));
+        await EditAsync(target, to, DescriptiveField.Title, "Mine", T0.AddDays(1));
+        await RejectAsync(source, from, "dog", T0.AddDays(2));
+        await TagAsync(target, to, "dog", T0.AddDays(2));
+        var conflicts = (await MergeAsync((from, to))).Conflicts;
+        Assert.Equal(4, conflicts.Count);
+        target.Clock.Advance(TimeSpan.FromDays(10));
+
+        var changed = await target.Library.PackageMerger.TakeIncomingAsync(conflicts, Token);
+
+        Assert.Equal([to.Id], changed);
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        Assert.Equal("Theirs", metadata.GetUserValue(DescriptiveField.Title)!.Value.Text);
+        Assert.Equal(target.Clock.GetUtcNow(), metadata.GetUserValue(DescriptiveField.Title)!.UpdatedAt);
+        Assert.Empty(await UserTagsAsync(to));
+        var item = (await target.Library.Items.GetAsync(to.Id, Token))!;
+        Assert.True(item.IsFavorite);
+        Assert.Equal(ReviewOutcome.Edited, item.ReviewOutcome);
+        Assert.Empty((await MergeAsync((from, to))).Conflicts);
+    }
+
+    [Fact]
+    public async Task TakeIncoming_OfARemovedItem_ChangesNothing()
+    {
+        var conflict = new PackageMergeConflict(Id<MediaItem>.New(), Guid.NewGuid(), PackageConflictKind.Favorite, IncomingFlag: true);
+
+        Assert.Empty(await target.Library.PackageMerger.TakeIncomingAsync([conflict], Token));
     }
 
     [Fact]
@@ -374,7 +473,7 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
         await EditAsync(source, from, DescriptiveField.Title, "Merged", T0.AddDays(1));
         await WriteAsync();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var pairs = new CancelAfterFirst([new(from.Id.Value, to.Id), new(from2.Id.Value, to2.Id)], cancel);
+        var pairs = new AfterFirst([new(from.Id.Value, to.Id), new(from2.Id.Value, to2.Id)], cancel.Cancel);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => target.Library.PackageMerger.MergeAsync(PackagePath, pairs, cancellationToken: cancel.Token));
 
@@ -467,8 +566,8 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
             cancellationToken: Token);
     }
 
-    // Cancels the merge once the first pair is handed out, so the second pair stops it mid-transaction.
-    private sealed class CancelAfterFirst(IReadOnlyList<PackageMergePair> pairs, CancellationTokenSource cancel) : IReadOnlyList<PackageMergePair>
+    // Acts once the first pair is merged, so the second pair stops the merge mid-transaction.
+    private sealed class AfterFirst(IReadOnlyList<PackageMergePair> pairs, Action act) : IReadOnlyList<PackageMergePair>
     {
         public int Count => pairs.Count;
 
@@ -480,7 +579,7 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
             {
                 if (index == 1)
                 {
-                    cancel.Cancel();
+                    act();
                 }
 
                 yield return pairs[index];

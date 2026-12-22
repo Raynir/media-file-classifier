@@ -164,7 +164,10 @@ internal sealed partial class SavedSearchRepository(
         return names.Any(other => SavedSearch.IsSameName(other, name));
     }
 
-    private void RaiseChanged()
+    /// <summary>
+    /// Raises <see cref="Changed"/>, also after a library package merge, which writes the table itself.
+    /// </summary>
+    internal void RaiseChanged()
     {
         try
         {

@@ -46,27 +46,60 @@ internal sealed class OpenLibrary : IOpenLibrary
         this.heldLock = heldLock;
         this.timeProvider = timeProvider;
         Folders = new FolderRepository(connections, writer);
-        Items = new MediaItemRepository(connections, writer, loggerFactory.CreateLogger<MediaItemRepository>());
-        Metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
+        var items = new MediaItemRepository(connections, writer, loggerFactory.CreateLogger<MediaItemRepository>());
+        Items = items;
+        var metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
+        Metadata = metadata;
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);
-        AnalyzerStates = new AnalyzerStateRepository(connections, writer, timeProvider);
+        var states = new AnalyzerStateRepository(connections, writer, timeProvider);
+        AnalyzerStates = states;
         Activity = new ActivityRepository(connections, writer);
         var duplicates = new DuplicateGroupRepository(connections, writer, loggerFactory.CreateLogger<DuplicateGroupRepository>());
         Duplicates = duplicates;
         VisualDuplicates = new VisualDuplicateRepository(connections, writer, duplicates);
         ReviewQueue = new ReviewQueue(connections);
         DuplicateResolutions = new DuplicateResolutionRepository(connections, writer, duplicates, loggerFactory.CreateLogger<DuplicateResolutionRepository>());
-        Collections = new CollectionRepository(connections, writer, loggerFactory.CreateLogger<CollectionRepository>());
-        SavedSearches = new SavedSearchRepository(connections, writer, loggerFactory.CreateLogger<SavedSearchRepository>());
+        var collections = new CollectionRepository(connections, writer, loggerFactory.CreateLogger<CollectionRepository>());
+        Collections = collections;
+        var savedSearches = new SavedSearchRepository(connections, writer, loggerFactory.CreateLogger<SavedSearchRepository>());
+        SavedSearches = savedSearches;
         Transcripts = new TranscriptRepository(connections);
         SearchHistory = new SearchHistoryRepository(connections, writer, loggerFactory.CreateLogger<SearchHistoryRepository>());
-        Embeddings = new EmbeddingRepository(connections, writer);
+        var embeddings = new EmbeddingRepository(connections, writer);
+        Embeddings = embeddings;
         Search = new SearchStore(connections, writer);
         Maintenance = new LibraryMaintenance(connections, writer);
         PackageWriter = new LibraryPackageWriter(connections, timeProvider);
-        PackageMerger = new LibraryPackageMerger(writer, timeProvider, () => Library.Settings.RetainedPreviousRuns);
+        PackageMerger = new LibraryPackageMerger(
+            writer,
+            timeProvider,
+            () => Library.Settings.RetainedPreviousRuns,
+            async commit =>
+            {
+                items.RaiseChanged();
+                metadata.RaiseChanged();
+                states.RaiseChanged();
+                if (commit.Collections)
+                {
+                    collections.RaiseChanged();
+                }
+
+                if (commit.SavedSearches)
+                {
+                    savedSearches.RaiseChanged();
+                }
+
+                try
+                {
+                    await embeddings.AnnounceAsync(commit.Embeddings).ConfigureAwait(false);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // The library closed after the commit: the vector index loads everything when it opens again.
+                }
+            });
     }
 
     /// <inheritdoc />

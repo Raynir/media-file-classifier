@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
@@ -16,7 +17,7 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 ///   imports/          the last imported metadata package, last.mfcpkg
 /// </code>
 /// </summary>
-public sealed record LibraryLayout
+public sealed partial record LibraryLayout
 {
     /// <summary>
     /// Extension of a library folder.
@@ -73,6 +74,11 @@ public sealed record LibraryLayout
     /// </summary>
     public const string PartialImportedPackageFileName = ImportedPackageFileName + ".partial";
 
+    /// <summary>
+    /// File name of the record of import backups that no report names, in the imports folder.
+    /// </summary>
+    public const string PendingImportBackupsFileName = "pending-backups.txt";
+
     private LibraryLayout(string rootDirectory) => RootDirectory = rootDirectory;
 
     /// <summary>
@@ -124,6 +130,20 @@ public sealed record LibraryLayout
     /// Gets the package copy of the running import; it becomes <see cref="ImportedPackagePath"/> once the merge is saved.
     /// </summary>
     public string PartialImportedPackagePath => Path.Combine(ImportsDirectory, PartialImportedPackageFileName);
+
+    /// <summary>
+    /// Gets the record of backups made by imports that never stored a report (killed, or the report wasn't stored): one
+    /// file name per line. The next successful import deletes them.
+    /// </summary>
+    public string PendingImportBackupsPath => Path.Combine(ImportsDirectory, PendingImportBackupsFileName);
+
+    /// <summary>
+    /// Checks whether a file name in the backups folder is one the app writes: a schema-migration backup, a kept damaged
+    /// database, or a SQLite side file of either.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns><c>true</c> if the app writes such names.</returns>
+    public static bool IsBackupFileName(string name) => BackupFileName().IsMatch(name);
 
     /// <summary>
     /// Gets the path of a custom cover by its file name, as stored in the collection.
@@ -225,4 +245,9 @@ public sealed record LibraryLayout
     /// <returns>The search pattern.</returns>
     public static string KeyframeThumbnailSearchPattern(Id<MediaItem> itemId) =>
         FormattableString.Invariant($"{itemId.Value}-frame-*");
+
+    [GeneratedRegex(
+        @"^library-(v\d{1,9}|damaged)-\d{8}-\d{6}-\d{3}\.db(-wal|-shm|-journal)?$",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex BackupFileName();
 }

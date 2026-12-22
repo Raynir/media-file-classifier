@@ -267,6 +267,9 @@ public sealed class LibraryDeleterTests
     [InlineData("last.mfcpkg.partial", true)]
     [InlineData("LAST.MFCPKG.partial-wal", true)]
     [InlineData("my.mfcpkg", false)]
+    [InlineData("pending-backups.txt", true)]
+    [InlineData("Pending-Backups.TXT", true)]
+    [InlineData("pending-backups.txt.bak", false)]
     [InlineData("last.mfcpkg.bak", false)]
     [InlineData("my last.mfcpkg", false)]
     public void IsImportFile_MatchesOnlyTheAppsNames(string name, bool known) =>
@@ -303,6 +306,7 @@ public sealed class LibraryDeleterTests
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-damaged-20261030-120000-000.db-wal"));
         WriteFile(layout.ImportedPackagePath);
         WriteFile(layout.PartialImportedPackagePath);
+        WriteFile(layout.PendingImportBackupsPath);
     }
 
     private static void WriteFile(string path)

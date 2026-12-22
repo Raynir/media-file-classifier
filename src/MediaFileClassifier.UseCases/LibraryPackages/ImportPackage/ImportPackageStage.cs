@@ -159,6 +159,9 @@ public sealed class ImportPackageStage(
         run.BackupPath = backup.Backup?.Path
             ?? throw new PackageImportException("The backup couldn't be made.") { Failure = PackageImportFailure.BackupFailed };
 
+        // Until this import ends, a kill leaves the backup; the record lets a later import clean it up.
+        new PendingImportBackups(library.Layout, logger).Add(run.BackupPath);
+
         // Held apart from the user's own pause, which stays as it is on every way out.
         using var hold = context.Scheduler.HoldPool(ResourcePool.Ai);
         imports.Report(new PackageImportProgress(PackageImportStage.Reading));
@@ -235,6 +238,7 @@ public sealed class ImportPackageStage(
             var previousBackup = (await library.ImportReport.GetAsync(CancellationToken.None).ConfigureAwait(false))?.Import.BackupFileName;
             await library.ImportReport.ReplaceAsync(CreateReport(import, matches, folders, merge), CancellationToken.None).ConfigureAwait(false);
             DeletePreviousBackup(library.Layout, previousBackup, import.BackupFileName);
+            new PendingImportBackups(library.Layout, logger).DeleteAllExcept(import.BackupFileName);
             logger.LogInformation(
                 "Imported a package into {Library} in {ElapsedMs} ms: {Matched} matched, {NeedsReview} to review, {Unmatched} unmatched, {Conflicts} conflicts",
                 library.Library.Name,
@@ -373,25 +377,29 @@ public sealed class ImportPackageStage(
     private void CleanUp(Run run)
     {
         TryDelete(run.Library.Layout.PartialImportedPackagePath);
-        if (!run.Merged && run.BackupPath is { } backup)
+        if (!run.Merged && run.BackupPath is { } backup && TryDelete(backup))
         {
-            TryDelete(backup);
+            // A backup that couldn't be deleted stays on the record for the next successful import.
+            new PendingImportBackups(run.Library.Layout, logger).Remove(backup);
         }
     }
 
-    private void TryDelete(string path)
+    // True when the file is gone.
+    private bool TryDelete(string path)
     {
         try
         {
             File.Delete(path);
+            return true;
         }
         catch (DirectoryNotFoundException)
         {
-            // Nothing to delete.
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(exception, "Couldn't delete {Path}", path);
+            return false;
         }
     }
 

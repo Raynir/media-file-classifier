@@ -40,6 +40,8 @@ Thumbnails are files on disk, not database rows, to keep the database small; at 
 
 A metadata import copies the package to `imports/last.mfcpkg.partial`, matches and merges from that copy, and renames it to `last.mfcpkg` once the merge is saved. The matches that need review are merged from `last.mfcpkg` later, also after a restart. A cancelled or failed import deletes its unfinished copy and keeps the previous one. The next import overwrites a copy that a crash left.
 
+Every import makes a backup first, and at most one is kept for Undo (D931). A backup that a killed import left, or one whose report couldn't be stored, would stay for good, so the import writes its name into `imports/pending-backups.txt` (one file name per line) as soon as the backup exists, and strikes it out when the import ends with the backup deleted or named by its report. The next successful import deletes the backups still listed, after its own report is stored (DNEW-19, extending DNEW-14). A cancelled or failed import deletes only its own backup and leaves the older ones listed. The record is read as untrusted: only a bare file name of the kind the app writes into `backups/` is deleted, and a damaged or unreadable record deletes nothing and fails no import.
+
 ### Lock file (D077)
 
 `library.lock` is opened with no sharing (`FileShare.None`) and held for as long as the library is open.
@@ -61,7 +63,7 @@ A metadata import copies the package to `imports/last.mfcpkg.partial`, matches a
   | `<name>.mfc/` | `library.db`, `library.db-wal`, `library.db-shm`, `library.db-journal`, `library.db.restoring`, `library.lock` |
   | `thumbnails/<2 hex digits>/` | `<item-id>-<size>.webp`, `<item-id>-frame-<n>.webp`, and either with `.<32 hex>.tmp` |
   | `backups/` | `library-v<n>-<time>.db`, `library-damaged-<time>.db`, and either with `-wal`, `-shm` or `-journal` |
-  | `imports/` | `last.mfcpkg`, `last.mfcpkg.partial`, and either with `-wal`, `-shm` or `-journal` |
+  | `imports/` | `last.mfcpkg`, `last.mfcpkg.partial`, and either with `-wal`, `-shm` or `-journal`; `pending-backups.txt` |
 
 - **Never recursive:** each delete is of one named file, or of a folder that's already empty. A folder that is a link (junction or symbolic link) isn't looked into.
 - **Order:** the database is read first, so a `library.db` that isn't a library gives `NotALibrary` and nothing is deleted. Then the lock is taken, so a library open in another instance gives `InUse`. The database goes next; if it can't be deleted, nothing is (`NotWritable`). Then the side files, thumbnails, backups and the imported package, then the lock file, and last the library folder if it's empty. Files that can't be deleted after the database are logged and listed as kept.

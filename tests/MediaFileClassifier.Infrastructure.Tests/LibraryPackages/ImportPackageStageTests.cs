@@ -9,6 +9,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Matching;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Matching;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Jobs;
@@ -39,6 +41,7 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
     private BackupSender sender = null!;
     private JobScheduler scheduler = null!;
 
+    private readonly Killing killing = new();
     private bool reopened;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -128,6 +131,134 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
         var second = (await Library.ImportReport.GetAsync(Token))!.Import;
         Assert.NotEqual(first.Id, second.Id);
         Assert.Equal([second.BackupFileName], Backups());
+    }
+
+    [Theory]
+    [InlineData(PackageImportStage.Matching)]
+    [InlineData(PackageImportStage.Finishing)]
+    public async Task Handle_KilledImport_KeepsItsBackupUntilTheNextSuccessfulImportDeletesIt(PackageImportStage killedAt)
+    {
+        await KillAsync(killedAt);
+        var killed = Assert.Single(Backups());
+        Assert.Equal([killed], Pending());
+
+        sender.Tick();
+        await RunAsync();
+
+        var report = (await Library.ImportReport.GetAsync(Token))!.Import;
+        Assert.Equal([report.BackupFileName], Backups());
+        Assert.NotEqual(killed, report.BackupFileName);
+        Assert.Empty(Pending());
+        Assert.False(File.Exists(Layout.PendingImportBackupsPath));
+    }
+
+    [Fact]
+    public async Task Handle_TwoKilledImportsInARow_BothBackupsAreDeletedByTheNextSuccessfulImport()
+    {
+        await KillAsync(PackageImportStage.Matching);
+        sender.Tick();
+        await KillAsync(PackageImportStage.Finishing);
+        Assert.Equal(2, Pending().Count);
+        Assert.Equal(2, Backups().Count);
+
+        sender.Tick();
+        await RunAsync();
+
+        var report = (await Library.ImportReport.GetAsync(Token))!.Import;
+        Assert.Equal([report.BackupFileName], Backups());
+        Assert.False(File.Exists(Layout.PendingImportBackupsPath));
+    }
+
+    [Fact]
+    public async Task Handle_ReportNotStored_KeepsTheBackupOnTheRecordUntilTheNextSuccessfulImport()
+    {
+        await ExecuteAsync("CREATE TRIGGER fail_report BEFORE INSERT ON package_import BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END");
+        await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
+        var kept = Path.GetFileName(imports.LastOutcome!.BackupPath);
+        Assert.Equal([kept], Pending());
+
+        await ExecuteAsync("DROP TRIGGER fail_report");
+        sender.Tick();
+        await RunAsync();
+
+        Assert.False(File.Exists(Path.Combine(Layout.BackupsDirectory, kept!)));
+        Assert.Single(Backups());
+        Assert.Empty(Pending());
+    }
+
+    [Fact]
+    public async Task Handle_CleanEnds_LeaveNothingOnTheRecord()
+    {
+        await RunAsync();
+        Assert.False(File.Exists(Layout.PendingImportBackupsPath));
+        await FavoriteInPackageAsync("album/beach.jpg");
+        await ExecuteAsync("CREATE TRIGGER fail_merge BEFORE UPDATE ON media_item BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END");
+        sender.Tick();
+
+        await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
+
+        Assert.False(File.Exists(Layout.PendingImportBackupsPath));
+    }
+
+    [Fact]
+    public async Task Handle_FailedOrCancelledImportAfterAKilledOne_KeepsTheOldBackups()
+    {
+        await KillAsync(PackageImportStage.Finishing);
+        var killed = Pending();
+        await FavoriteInPackageAsync("album/beach.jpg");
+        await ExecuteAsync("CREATE TRIGGER fail_merge BEFORE UPDATE ON media_item BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END");
+        sender.Tick();
+        await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
+        await ExecuteAsync("DROP TRIGGER fail_merge");
+        sender.Tick();
+        using var cancel = new CancellationTokenSource();
+        imports.Changed += (_, _) =>
+        {
+            if (imports.Progress?.Stage == PackageImportStage.Matching)
+            {
+                cancel.Cancel();
+            }
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => HandleAsync(imports.Register(set.PackagePath), cancel.Token));
+
+        Assert.Equal(killed, Pending());
+        Assert.Equal(killed.Count, Backups().Count);
+    }
+
+    [Fact]
+    public async Task Handle_DamagedOrForgedRecord_DeletesOnlyBackupsAndFailsNothing()
+    {
+        Directory.CreateDirectory(Layout.BackupsDirectory);
+        var outside = Path.Combine(Layout.RootDirectory, "keep.txt");
+        await File.WriteAllTextAsync(outside, "x", Token);
+        var notABackup = Path.Combine(Layout.BackupsDirectory, "notes.txt");
+        await File.WriteAllTextAsync(notABackup, "x", Token);
+        var listed = "library-v1-20261001-100000-000.db";
+        await File.WriteAllTextAsync(Path.Combine(Layout.BackupsDirectory, listed), "x", Token);
+        Directory.CreateDirectory(Layout.ImportsDirectory);
+        await File.WriteAllLinesAsync(
+            Layout.PendingImportBackupsPath,
+            ["..\\keep.txt", "../keep.txt", outside, "notes.txt", "\0\u0001??", string.Empty, "  " + listed + "  ", "library-v1-20261001-100000-000.db\\..\\..\\keep.txt"],
+            Token);
+
+        await RunAsync();
+
+        Assert.True(File.Exists(outside));
+        Assert.True(File.Exists(notABackup));
+        Assert.False(File.Exists(Path.Combine(Layout.BackupsDirectory, listed)));
+        Assert.False(File.Exists(Layout.PendingImportBackupsPath));
+        Assert.True(imports.LastOutcome!.Succeeded);
+    }
+
+    [Fact]
+    public async Task Handle_UnreadableRecord_DoesNotFailTheImport()
+    {
+        Directory.CreateDirectory(Layout.PendingImportBackupsPath);
+
+        await RunAsync();
+
+        Assert.True(imports.LastOutcome!.Succeeded);
     }
 
     [Fact]
@@ -444,10 +575,10 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
             new AiProviderRegistry(providers, set.Target.Clock),
             sender,
             publisher,
-            set.Target.Clock,
+            killing.Clock(set.Target.Clock),
             NullLogger<ImportPackageStage>.Instance,
             set.Reader(),
-            new FileMatcherFactory(),
+            killing.Matchers(new FileMatcherFactory()),
             availability);
 
     // Work started in a write counts as part of it, unless its context doesn't flow there; the user's click isn't.
@@ -499,6 +630,41 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
         return created;
     }
 
+    // Simulates a killed process: an exception the stage never catches, so none of its clean-up runs.
+    private async Task KillAsync(PackageImportStage stage)
+    {
+        var id = imports.Register(set.PackagePath);
+        EventHandler? handler = null;
+        if (stage == PackageImportStage.Matching)
+        {
+            killing.KillMatching = true;
+        }
+        else
+        {
+            handler = (_, _) => killing.KillAtFinish = imports.Progress?.Stage == PackageImportStage.Finishing || killing.KillAtFinish;
+            imports.Changed += handler;
+        }
+
+        try
+        {
+            await Assert.ThrowsAsync<OutOfMemoryException>(() => HandleAsync(id, Token));
+        }
+        finally
+        {
+            killing.KillMatching = false;
+            killing.KillAtFinish = false;
+            if (handler is not null)
+            {
+                imports.Changed -= handler;
+            }
+        }
+
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+    }
+
+    private List<string?> Pending() =>
+        File.Exists(Layout.PendingImportBackupsPath) ? [.. File.ReadAllLines(Layout.PendingImportBackupsPath)] : [];
+
     private List<string?> Backups() =>
         Directory.Exists(Layout.BackupsDirectory) ? [.. Directory.EnumerateFiles(Layout.BackupsDirectory).Select(Path.GetFileName)] : [];
 
@@ -514,6 +680,30 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
         Assert.False(File.Exists(Layout.PartialImportedPackagePath));
         Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
         Assert.False(scheduler.IsPoolPaused(ResourcePool.Ai));
+    }
+
+    // Throws what the stage never catches, where the test says.
+    private sealed class Killing
+    {
+        public bool KillMatching { get; set; }
+
+        public bool KillAtFinish { get; set; }
+
+        public TimeProvider Clock(TimeProvider inner) => new KillingClock(this, inner);
+
+        public IFileMatcherFactory Matchers(IFileMatcherFactory inner) => new KillingMatchers(this, inner);
+
+        private sealed class KillingClock(Killing killing, TimeProvider inner) : TimeProvider
+        {
+            public override DateTimeOffset GetUtcNow() =>
+                killing.KillAtFinish ? throw new OutOfMemoryException("Simulated kill.") : inner.GetUtcNow();
+        }
+
+        private sealed class KillingMatchers(Killing killing, IFileMatcherFactory inner) : IFileMatcherFactory
+        {
+            public Task<IFileMatcher> CreateAsync(IMediaItemRepository items, FileMatcherOptions options, CancellationToken cancellationToken = default) =>
+                killing.KillMatching ? throw new OutOfMemoryException("Simulated kill.") : inner.CreateAsync(items, options, cancellationToken);
+        }
     }
 
     // The real stage, with its token for the test.

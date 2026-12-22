@@ -538,6 +538,12 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             {
                 pausedJobs.Add(jobId);
             }
+
+            if (alreadyPaused)
+            {
+                // The entry was left from a pause the job finished in: the work that runs since isn't settled yet.
+                Settle(jobId, work => work.JobId == jobId);
+            }
         }
         finally
         {
@@ -685,7 +691,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         Wake();
     }
 
-    private static async Task CancelAllAsync(IEnumerable<CancellationTokenSource> cancellations)
+    private async Task CancelAllAsync(IEnumerable<CancellationTokenSource> cancellations)
     {
         foreach (var cancellation in cancellations)
         {
@@ -696,6 +702,11 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             catch (ObjectDisposedException)
             {
                 // The work item finished in the meantime.
+            }
+            catch (AggregateException exception)
+            {
+                // A callback of one handler's token failed: the other work must still stop, and the cancel be stored.
+                LogCancelCallbackFailed(exception);
             }
         }
     }
@@ -1219,6 +1230,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
     private async Task RunWorkItemAsync(WorkItem queued, PoolState pool, CancellationTokenSource cancellation)
     {
+        var requeued = false;
         try
         {
             var workItem = await Library.Jobs.StartAsync(queued, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
@@ -1240,6 +1252,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             }
 
             var job = await Library.Jobs.FinishAsync(finished, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            requeued = finished.State == WorkItemState.Queued;
             progress.Finished(finished, job);
             if (ProcessingJobStateTransitions.IsFinished(job.State))
             {
@@ -1292,6 +1305,12 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             {
                 running.Remove(queued.Id);
                 pool.Running--;
+                if (requeued)
+                {
+                    // The pool may have been read since the work was stopped and before it was stored as queued again.
+                    pool.Exhausted = false;
+                    pool.Stale = true;
+                }
             }
 
             cancellation.Dispose();
@@ -1536,6 +1555,9 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The state of work item {WorkItemId} ({Stage}) couldn't be recorded")]
     private partial void LogWorkItemNotRecorded(Exception exception, string workItemId, string stage);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "A running work item's cancellation callback failed")]
+    private partial void LogCancelCallbackFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Processing paused ({Scope})")]
     private partial void LogPaused(string scope);

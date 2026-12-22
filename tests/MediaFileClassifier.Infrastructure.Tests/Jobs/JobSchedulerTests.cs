@@ -261,6 +261,49 @@ public sealed class JobSchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CancelJobAsync_GivenUpWhileAWriteBlocksIt_RunsTheStoppedWorkAgain()
+    {
+        var runs = 0;
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) =>
+            Interlocked.Increment(ref runs) == 1 ? Task.Delay(TimeSpan.FromMinutes(1), token) : Task.CompletedTask);
+        Start([handler]);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        await TestWait.UntilAsync(() => runs == 1, () => "the work to start");
+        using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        await using (var connection = new SqliteConnection($"Data Source={bed.Library.Layout.DatabasePath};Pooling=False"))
+        {
+            // Holds the write lock, so neither the cancel nor the stopped work can be stored.
+            await connection.OpenAsync(Token);
+            await using var write = connection.BeginTransaction();
+            var cancel = scheduler.CancelJobAsync(jobId, giveUp.Token);
+            await giveUp.CancelAsync();
+            await write.RollbackAsync(Token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancel);
+        }
+
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+        Assert.Equal(2, runs);
+    }
+
+    [Fact]
+    public async Task CancelJobAsync_ATokenCallbackThrows_StillStopsAllWorkAndStoresTheCancel()
+    {
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, async (_, token) =>
+        {
+            await using var registration = token.Register(() => throw new InvalidOperationException("Simulated failure."));
+            await Task.Delay(TimeSpan.FromMinutes(1), token);
+        });
+        Start([handler], cpu: 2);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, Enumerable.Repeat(new WorkItemRequest("stage"), 2)), Token);
+        await TestWait.UntilAsync(() => handler.Started.Count == 2, () => "both to start");
+
+        Assert.True(await scheduler.CancelJobAsync(jobId, Token));
+
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 0, () => "no running work");
+        Assert.All(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token), item => Assert.Equal(WorkItemState.Cancelled, item.State));
+    }
+
+    [Fact]
     public async Task CancelJobAsync_StoppedWorkFailsWithATransientError_IsCancelledNotRetried()
     {
         var handler = new TestStageHandler("stage", ResourcePool.Cpu, async (_, token) =>

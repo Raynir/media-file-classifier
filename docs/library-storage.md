@@ -184,6 +184,10 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
   4. Run the tests. `LibraryStoreTests.OpenAsync_LibraryAtEachOlderVersion_BacksUpAndUpgradesKeepingData` rolls a library back to every older version and upgrades it again. It also checks that the upgraded columns match a new library's, and that an item keeps its values and can save new ones.
 - **Generated code:** files in `Migrations/` are marked `generated_code` in `.editorconfig`, so the style analyzers skip them. EF can't index complex-type columns, so the hash indexes are hand-written SQL in the initial migration.
 
+### Reading a consistent snapshot
+
+A read of several queries that must agree (the activity page, a transcript, the search list, a package export, the import report) goes through `ReadSnapshot.BeginSnapshotAsync`, which opens a **deferred** transaction. EF's default `BeginTransactionAsync` is `BEGIN IMMEDIATE` in this app, which takes the write lock, so a read built on it waits for a long write such as a metadata import's merge or fails with "database is locked". A deferred transaction reads one snapshot in WAL mode and never waits for the writer. Use it for every new multi-query read.
+
 ## Integrity check and backup (D073)
 
 `IOpenLibrary.Maintenance` provides three operations:

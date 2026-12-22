@@ -13,6 +13,7 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 ///   library.lock      held open by the app instance that has the library open
 ///   thumbnails/xx/    thumbnail cache, &lt;item-id&gt;-256.webp and -512.webp; xx is the last two hex digits of the item ID
 ///   backups/          database copies, e.g. the one taken before a schema migration
+///   imports/          the last imported metadata package, last.mfcpkg
 /// </code>
 /// </summary>
 public sealed record LibraryLayout
@@ -57,6 +58,21 @@ public sealed record LibraryLayout
     /// </summary>
     public const string SearchImagesFolderName = "search-images";
 
+    /// <summary>
+    /// Name of the folder with the copy of the last imported library package (E07-S09).
+    /// </summary>
+    public const string ImportsFolderName = "imports";
+
+    /// <summary>
+    /// File name of the copy of the last imported library package.
+    /// </summary>
+    public const string ImportedPackageFileName = "last.mfcpkg";
+
+    /// <summary>
+    /// File name of a package copy while its import runs.
+    /// </summary>
+    public const string PartialImportedPackageFileName = ImportedPackageFileName + ".partial";
+
     private LibraryLayout(string rootDirectory) => RootDirectory = rootDirectory;
 
     /// <summary>
@@ -93,6 +109,21 @@ public sealed record LibraryLayout
     /// Gets the folder with the pictures of the image searches in the search history.
     /// </summary>
     public string SearchImagesDirectory => Path.Combine(RootDirectory, SearchImagesFolderName);
+
+    /// <summary>
+    /// Gets the folder with the copy of the last imported library package.
+    /// </summary>
+    public string ImportsDirectory => Path.Combine(RootDirectory, ImportsFolderName);
+
+    /// <summary>
+    /// Gets the copy of the last imported package, which its "Needs review" matches are merged from later.
+    /// </summary>
+    public string ImportedPackagePath => Path.Combine(ImportsDirectory, ImportedPackageFileName);
+
+    /// <summary>
+    /// Gets the package copy of the running import; it becomes <see cref="ImportedPackagePath"/> once the merge is saved.
+    /// </summary>
+    public string PartialImportedPackagePath => Path.Combine(ImportsDirectory, PartialImportedPackageFileName);
 
     /// <summary>
     /// Gets the path of a custom cover by its file name, as stored in the collection.

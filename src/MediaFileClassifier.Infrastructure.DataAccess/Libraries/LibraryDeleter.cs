@@ -143,6 +143,7 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
 
             failed += DeleteThumbnails(layout.ThumbnailsDirectory);
             failed += DeleteMatching(layout.BackupsDirectory, LibraryFiles.IsBackupFile);
+            failed += DeleteMatching(layout.ImportsDirectory, LibraryFiles.IsImportFile);
         }
 
         // Released above; another instance may have taken it since, and then its file stays.

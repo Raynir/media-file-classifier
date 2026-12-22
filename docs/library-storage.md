@@ -16,7 +16,9 @@ A library is one self-contained folder, so it can be backed up or moved as a uni
     a7/              last two hex digits of the item ID
       019a3b2c-...-0000000000a7.webp
   backups/
-    library-v1-20261030-120000-000.db   taken before a schema migration
+    library-v1-20261030-120000-000.db   taken before a schema migration or a metadata import
+  imports/
+    last.mfcpkg      copy of the last imported metadata package
 ```
 
 - **Create:** `ILibraryStore.CreateAsync(parent, name)` creates the folder, the database at the latest schema, the library record and `thumbnails/`. It fails with `AlreadyExists` if a non-empty folder of that name exists. If creating fails or is cancelled after the lock is taken, it removes what it made, so the library can be created again.
@@ -33,6 +35,10 @@ Thumbnails are files on disk, not database rows, to keep the database small; at 
   - Its head is a timestamp and would cluster.
 - **Keyed by item:** deleting or regenerating an item's thumbnail touches only its own files. Duplicates get separate thumbnails.
 - **Two sizes:** each item has `<item-id>-256.webp` and `<item-id>-512.webp`, WebP at quality 80, 256 and 512 pixels on the longest edge, never upscaled (E03-S04). `IThumbnailCache` finds, writes and deletes them; see `docs/thumbnails.md`.
+
+### Imported package (E07-S09)
+
+A metadata import copies the package to `imports/last.mfcpkg.partial`, matches and merges from that copy, and renames it to `last.mfcpkg` once the merge is saved. The matches that need review are merged from `last.mfcpkg` later, also after a restart. A cancelled or failed import deletes its unfinished copy and keeps the previous one. The next import overwrites a copy that a crash left.
 
 ### Lock file (D077)
 
@@ -55,9 +61,10 @@ Thumbnails are files on disk, not database rows, to keep the database small; at 
   | `<name>.mfc/` | `library.db`, `library.db-wal`, `library.db-shm`, `library.db-journal`, `library.db.restoring`, `library.lock` |
   | `thumbnails/<2 hex digits>/` | `<item-id>-<size>.webp`, `<item-id>-frame-<n>.webp`, and either with `.<32 hex>.tmp` |
   | `backups/` | `library-v<n>-<time>.db`, `library-damaged-<time>.db`, and either with `-wal`, `-shm` or `-journal` |
+  | `imports/` | `last.mfcpkg`, `last.mfcpkg.partial`, and either with `-wal`, `-shm` or `-journal` |
 
 - **Never recursive:** each delete is of one named file, or of a folder that's already empty. A folder that is a link (junction or symbolic link) isn't looked into.
-- **Order:** the database is read first, so a `library.db` that isn't a library gives `NotALibrary` and nothing is deleted. Then the lock is taken, so a library open in another instance gives `InUse`. The database goes next; if it can't be deleted, nothing is (`NotWritable`). Then the side files, thumbnails and backups, then the lock file, and last the library folder if it's empty. Files that can't be deleted after the database are logged and listed as kept.
+- **Order:** the database is read first, so a `library.db` that isn't a library gives `NotALibrary` and nothing is deleted. Then the lock is taken, so a library open in another instance gives `InUse`. The database goes next; if it can't be deleted, nothing is (`NotWritable`). Then the side files, thumbnails, backups and the imported package, then the lock file, and last the library folder if it's empty. Files that can't be deleted after the database are logged and listed as kept.
 - **Cut short:** if the app stops after the database is deleted, the `.mfc` folder keeps some library files and no database. Deleting it again finishes the job: the confirmation says so, and only the known files above go.
 - **Confirmation data:** `InspectAsync` reads a closed library's name and item count with plain SQL while holding the lock, so looking doesn't migrate it.
 - A new file the app writes into the library folder must be added to `LibraryFiles`, or deleting a library leaves it behind.

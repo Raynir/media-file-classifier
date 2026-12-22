@@ -51,6 +51,7 @@ public sealed class LibraryDeleterTests
             Path.Combine(layout.ThumbnailsDirectory, "a7", "019a3b2c-0000-7000-8000-0000000000a7-256.webp.txt"),
             Path.Combine(layout.ThumbnailsDirectory, "custom", "019a3b2c-0000-7000-8000-0000000000a7-256.webp"),
             Path.Combine(layout.BackupsDirectory, "my-backup.db"),
+            Path.Combine(layout.ImportsDirectory, "mine.mfcpkg"),
             Path.Combine(layout.BackupsDirectory, "library-v3.db"),
         ];
         foreach (var file in unknown)
@@ -62,12 +63,13 @@ public sealed class LibraryDeleterTests
 
         Assert.False(result.FolderRemoved);
         Assert.All(unknown, file => Assert.True(File.Exists(file), file));
-        Assert.Equal(["backups", "library.db.bak", "notes.txt", "Photos", "thumbnails"], result.KeptEntries);
+        Assert.Equal(["backups", "imports", "library.db.bak", "notes.txt", "Photos", "thumbnails"], result.KeptEntries);
         Assert.False(File.Exists(layout.DatabasePath));
         Assert.False(File.Exists(layout.LockFilePath));
         Assert.False(File.Exists(ThumbnailOf(layout, 0xa7)));
         Assert.False(Directory.Exists(Path.Combine(layout.ThumbnailsDirectory, "0f")));
         Assert.Empty(Directory.EnumerateFiles(layout.BackupsDirectory, "library-v1-*"));
+        Assert.Equal([Path.Combine(layout.ImportsDirectory, "mine.mfcpkg")], Directory.EnumerateFiles(layout.ImportsDirectory));
     }
 
     [Fact]
@@ -248,6 +250,17 @@ public sealed class LibraryDeleterTests
         Assert.Equal(known, LibraryFiles.IsBackupFile(name));
 
     [Theory]
+    [InlineData("last.mfcpkg", true)]
+    [InlineData("last.mfcpkg-journal", true)]
+    [InlineData("last.mfcpkg.partial", true)]
+    [InlineData("LAST.MFCPKG.partial-wal", true)]
+    [InlineData("my.mfcpkg", false)]
+    [InlineData("last.mfcpkg.bak", false)]
+    [InlineData("my last.mfcpkg", false)]
+    public void IsImportFile_MatchesOnlyTheAppsNames(string name, bool known) =>
+        Assert.Equal(known, LibraryFiles.IsImportFile(name));
+
+    [Theory]
     [InlineData("a7", true)]
     [InlineData("0F", true)]
     [InlineData("a", false)]
@@ -276,6 +289,8 @@ public sealed class LibraryDeleterTests
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-v1-20261030-120000-000.db"));
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-damaged-20261030-120000-000.db"));
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-damaged-20261030-120000-000.db-wal"));
+        WriteFile(layout.ImportedPackagePath);
+        WriteFile(layout.PartialImportedPackagePath);
     }
 
     private static void WriteFile(string path)

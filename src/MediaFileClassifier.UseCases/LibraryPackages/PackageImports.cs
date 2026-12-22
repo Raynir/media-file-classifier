@@ -76,6 +76,15 @@ public sealed class PackageImports
         RaiseChanged();
     }
 
+    /// <summary>
+    /// Drops the last outcome: what it says about the library is no longer true after an undo.
+    /// </summary>
+    public void Forget()
+    {
+        Volatile.Write(ref lastOutcome, null);
+        RaiseChanged();
+    }
+
     // A throwing subscriber (a UI marshalling error at shutdown) must not fail the import or skip its bookkeeping.
     private void RaiseChanged()
     {

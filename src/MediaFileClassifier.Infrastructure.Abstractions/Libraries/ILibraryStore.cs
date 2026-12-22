@@ -54,6 +54,24 @@ public interface ILibraryStore
     IReadOnlyList<LibraryBackup> GetBackups(string libraryDirectory);
 
     /// <summary>
+    /// Removes the unfinished jobs of a type, with their work, from a database file that isn't open: a backup made while
+    /// such a job runs must not bring the job back when it is restored.
+    /// </summary>
+    /// <param name="databasePath">The database file.</param>
+    /// <param name="jobType">The job type.</param>
+    /// <param name="cancellationToken">Cancels the removal.</param>
+    /// <returns>A task that completes when the jobs are removed.</returns>
+    Task RemoveUnfinishedJobsAsync(string databasePath, string jobType, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Renames the database an undone import replaced, which a restore keeps as a damaged one, so it is told apart from
+    /// those and can be deleted after a while.
+    /// </summary>
+    /// <param name="damagedPath">The kept database, from <see cref="ReplaceDamagedDatabaseAsync"/>.</param>
+    /// <returns>Its new path.</returns>
+    string KeepAsReplaced(string damagedPath);
+
+    /// <summary>
     /// Makes the path for a new backup of a library's database in its <c>backups/</c> folder, named like the backups
     /// taken before a migration (<c>library-v&lt;N&gt;-&lt;time&gt;.db</c>), so <see cref="GetBackups"/> lists it. Creates the
     /// folder; the file isn't made.

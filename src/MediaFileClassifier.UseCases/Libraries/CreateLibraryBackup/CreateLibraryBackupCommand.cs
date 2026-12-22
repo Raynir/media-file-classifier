@@ -18,6 +18,12 @@ public sealed record CreateLibraryBackupCommand : IRequest<CreateLibraryBackupRe
     /// Gets the library to back up, for a job, whose library may be closing; <see langword="null"/> for the open one.
     /// </summary>
     public IOpenLibrary? Library { get; init; }
+
+    /// <summary>
+    /// Gets a job type whose unfinished jobs the backup leaves out, or <c>null</c>. A backup a job makes of its own
+    /// library holds that job as running, and restoring it would queue the job again.
+    /// </summary>
+    public string? LeaveOutUnfinishedJobs { get; init; }
 }
 
 /// <summary>
@@ -80,6 +86,12 @@ public sealed class CreateLibraryBackupCommandHandler(
             var backup = store.CreateBackupPath(directory, Library.CurrentSchemaVersion);
             partial = backup.Path + PartialSuffix;
             await library.Maintenance.BackupAsync(partial, cancellationToken).ConfigureAwait(false);
+            if (request.LeaveOutUnfinishedJobs is { } jobType)
+            {
+                // Before the rename, so a backup never exists with the job in it.
+                await store.RemoveUnfinishedJobsAsync(partial, jobType, cancellationToken).ConfigureAwait(false);
+            }
+
             File.Move(partial, backup.Path);
             logger.LogInformation("Made a backup of {Library} in {BackupPath}", directory, backup.Path);
             return new CreateLibraryBackupResult(backup);

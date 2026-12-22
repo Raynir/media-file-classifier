@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
@@ -22,6 +23,7 @@ public sealed partial record LibraryLayout
     /// <summary>
     /// Extension of a library folder.
     /// </summary>
+    private const string ReplacedTimeFormat = "yyyyMMdd-HHmmss-fff";
     public const string Extension = ".mfc";
 
     /// <summary>
@@ -248,8 +250,40 @@ public sealed partial record LibraryLayout
     public static string KeyframeThumbnailSearchPattern(Id<MediaItem> itemId) =>
         FormattableString.Invariant($"{itemId.Value}-frame-*");
 
+    /// <summary>
+    /// Gets the file name, in the backups folder, of a database that undoing a metadata import replaced.
+    /// </summary>
+    /// <param name="replacedAt">When it was replaced.</param>
+    /// <returns>The file name.</returns>
+    public static string ReplacedDatabaseName(DateTimeOffset replacedAt) =>
+        string.Create(CultureInfo.InvariantCulture, $"library-replaced-{replacedAt.ToUniversalTime().ToString(ReplacedTimeFormat, CultureInfo.InvariantCulture)}.db");
+
+    /// <summary>
+    /// Reads when a database was replaced from its file name, see <see cref="ReplacedDatabaseName"/>. Its sidecar files
+    /// don't count.
+    /// </summary>
+    /// <param name="name">The file name, without folder.</param>
+    /// <param name="replacedAt">When it was replaced.</param>
+    /// <returns>Whether the name is a replaced database's.</returns>
+    public static bool TryParseReplacedDatabaseName(string name, out DateTimeOffset replacedAt)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        replacedAt = default;
+        var match = ReplacedFileName().Match(name);
+        return match.Success && DateTimeOffset.TryParseExact(
+            match.Groups["time"].Value,
+            ReplacedTimeFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out replacedAt);
+    }
+
+    [GeneratedRegex(@"^library-replaced-(?<time>\d{8}-\d{6}-\d{3})\.db$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ReplacedFileName();
+
     [GeneratedRegex(
-        @"^library-(v\d{1,9}|damaged)-\d{8}-\d{6}-\d{3}\.db(-wal|-shm|-journal)?$",
+        @"^library-(v\d{1,9}|damaged|replaced)-\d{8}-\d{6}-\d{3}\.db(-wal|-shm|-journal)?$",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex BackupFileName();
 

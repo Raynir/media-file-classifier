@@ -143,7 +143,7 @@ public sealed class ImportPackageStage(
         var started = Stopwatch.GetTimestamp();
         var library = run.Library;
         imports.Report(new PackageImportProgress(PackageImportStage.Backup));
-        var backup = await sender.Send(new CreateLibraryBackupCommand { Library = library }, cancellationToken).ConfigureAwait(false);
+        var backup = await sender.Send(new CreateLibraryBackupCommand { Library = library, LeaveOutUnfinishedJobs = PackageImportJobs.Job }, cancellationToken).ConfigureAwait(false);
         run.BackupPath = backup.Backup?.Path
             ?? throw new PackageImportException("The backup couldn't be made.") { Failure = PackageImportFailure.BackupFailed };
 

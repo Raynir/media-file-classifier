@@ -36,6 +36,12 @@ public sealed record PackageImport
     /// </summary>
     public string? BackupFileName { get; init; }
 
+    /// <summary>Gets when Undo ends even without a later import (D931).</summary>
+    public DateTimeOffset UndoExpiresAt => FinishedAt + UndoPeriod;
+
+    /// <summary>Gets how long an import can be undone.</summary>
+    public static TimeSpan UndoPeriod { get; } = TimeSpan.FromDays(14);
+
     /// <summary>Gets what else the import did, for the report's footer.</summary>
     public required PackageImportSummary Summary { get; init; }
 }

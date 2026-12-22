@@ -98,13 +98,16 @@ public sealed class CollectionCoverStoreTests : IDisposable
         var source = WritePicture("a.png", 300, 300);
         var kept = await store.SaveAsync(library, source, Token);
         var dropped = await store.SaveAsync(library, source, Token);
-        await File.WriteAllTextAsync(Path.Combine(library.CoversDirectory, "left-over.webp.tmp"), "x", Token);
+        await File.WriteAllTextAsync(Path.Combine(library.CoversDirectory, "0123456789abcdef0123456789abcdef.webp.tmp"), "x", Token);
+        var foreign = Path.Combine(library.CoversDirectory, "my-cover.png");
+        await File.WriteAllTextAsync(foreign, "x", Token);
 
         var deleted = store.DeleteUnused(library, new HashSet<string> { kept });
 
         Assert.Equal(2, deleted);
         Assert.NotNull(store.Find(library, kept));
         Assert.Null(store.Find(library, dropped));
+        Assert.True(File.Exists(foreign));
     }
 
     [Fact]

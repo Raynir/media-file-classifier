@@ -57,6 +57,8 @@ public sealed record LibraryLayout
     /// </summary>
     public const string SearchImagesFolderName = "search-images";
 
+    private const int PictureCopyNameLength = 32;
+
     private LibraryLayout(string rootDirectory) => RootDirectory = rootDirectory;
 
     /// <summary>
@@ -194,4 +196,20 @@ public sealed record LibraryLayout
     /// <returns>The search pattern.</returns>
     public static string KeyframeThumbnailSearchPattern(Id<MediaItem> itemId) =>
         FormattableString.Invariant($"{itemId.Value}-frame-*");
+
+    /// <summary>
+    /// Checks whether a file name in the covers or search pictures folder is one the app writes: 32 hex digits and
+    /// <c>.webp</c>, or the same with <c>.tmp</c> (a copy a crash cut short). Clean-ups delete only these, so a file
+    /// the user put there stays.
+    /// </summary>
+    /// <param name="fileName">The file name only.</param>
+    /// <returns><c>true</c> if the app wrote it.</returns>
+    public static bool IsPictureCopyFileName(string fileName)
+    {
+        ArgumentNullException.ThrowIfNull(fileName);
+        var name = fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ? fileName[..^4] : fileName;
+        return name.Length == PictureCopyNameLength + 5
+            && name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
+            && !name.AsSpan(0, PictureCopyNameLength).ContainsAnyExcept("0123456789abcdefABCDEF");
+    }
 }

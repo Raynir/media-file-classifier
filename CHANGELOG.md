@@ -23,6 +23,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - A saved image search whose stored picture is empty (a damaged library) is listed as a text search, like one whose picture is missing (MFC-1148); `GetListingsAsync` no longer counts an empty blob as a picture, and the fall-back to a text search now has a test.
 - The rows of the "Why it matched" card that have an editor field can be used from the keyboard (MFC-1184): Tab reaches the row (with a focus ring) and Enter or Space focuses its field, as a click does.
 - The Transcript tab marks the search terms only when the result matched on the transcript (MFC-1185): a result found by another field alone, such as the title, no longer has words marked in a transcript that played no part in it.
+- Delete library now also removes the custom collection covers and the pictures of image searches (MFC-1188): the files the app wrote in the library's `covers/` and `search-images/` folders, leftover temporary files included, go with the library, and the folders when they're then empty. Other files in them stay, with their folder. A delete cut short before those folders were cleared is finished by deleting again. The clean-up that removes covers and search pictures nothing uses any more now also leaves files the app didn't write.
 
 ## 1.7.0 — 2026-12-20
 

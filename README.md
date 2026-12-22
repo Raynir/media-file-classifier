@@ -59,7 +59,7 @@ The app looks in a folder named `ffmpeg` next to `MediaFileClassifier.Desktop.ex
 
 | What | Where |
 |---|---|
-| **Libraries** | The folder you chose, as `<name>.mfc`: the database, thumbnails and backups. Move or back up the whole folder. |
+| **Libraries** | The folder you chose, as `<name>.mfc`: the database, thumbnails, backups, custom covers and search pictures. Move or back up the whole folder. |
 | **Settings** | `%LOCALAPPDATA%\MediaFileClassifier\settings.json`. Delete the file to reset. |
 | **AI models** | `%LOCALAPPDATA%\MediaFileClassifier\models`. **Tools, Settings, AI & Models, Open models folder** opens it. |
 | **Logs** | `%LOCALAPPDATA%\MediaFileClassifier\logs`, one file a day, the last 14 days. **Help, Open log folder** opens it. |

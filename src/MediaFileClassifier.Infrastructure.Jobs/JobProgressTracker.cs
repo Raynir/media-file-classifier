@@ -47,6 +47,9 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
     public event EventHandler<JobFinishedEventArgs>? JobFinished;
 
     /// <inheritdoc />
+    public event EventHandler<JobFinishedEventArgs>? JobCancelled;
+
+    /// <inheritdoc />
     public ProgressSummary Current
     {
         get
@@ -110,16 +113,29 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
     }
 
     /// <summary>
-    /// Forgets every job, e.g. when the library closes.
+    /// Forgets every job when the library closes. A job that was still tracked is reported as cancelled.
     /// </summary>
     public void Clear()
     {
+        List<JobFinishedEventArgs> cancelled;
         lock (gate)
         {
+            var now = clock.GetUtcNow();
+            cancelled = [.. jobs.Select(job => new JobFinishedEventArgs(job.ToProgress(now, () => null), ProcessingJobState.Cancelled))];
             jobs.Clear();
         }
 
-        OnChanged();
+        try
+        {
+            OnChanged();
+        }
+        finally
+        {
+            foreach (var job in cancelled)
+            {
+                RaiseJobFinished(job, JobCancelled);
+            }
+        }
     }
 
     /// <summary>
@@ -329,9 +345,11 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
     }
 
     // Each listener runs on its own, so one that throws can't stop the others or break the job system's bookkeeping.
-    private void RaiseJobFinished(JobFinishedEventArgs e)
+    private void RaiseJobFinished(JobFinishedEventArgs e) => RaiseJobFinished(e, JobFinished);
+
+    private void RaiseJobFinished(JobFinishedEventArgs e, EventHandler<JobFinishedEventArgs>? listeners)
     {
-        foreach (var handler in JobFinished?.GetInvocationList() ?? [])
+        foreach (var handler in listeners?.GetInvocationList() ?? [])
         {
 #pragma warning disable CA1031 // A notification listener must never break job bookkeeping.
             try
@@ -351,6 +369,7 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
     /// <param name="jobId">The job.</param>
     public void RemoveJob(Id<ProcessingJob> jobId)
     {
+        JobFinishedEventArgs cancelled;
         lock (gate)
         {
             if (Find(jobId) is not { } counters)
@@ -359,9 +378,17 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
             }
 
             jobs.Remove(counters);
+            cancelled = new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), ProcessingJobState.Cancelled);
         }
 
-        OnChanged();
+        try
+        {
+            OnChanged();
+        }
+        finally
+        {
+            RaiseJobFinished(cancelled, JobCancelled);
+        }
     }
 
     private JobCounters? Find(Id<ProcessingJob> jobId) => jobs.Find(job => job.Job.Id == jobId);

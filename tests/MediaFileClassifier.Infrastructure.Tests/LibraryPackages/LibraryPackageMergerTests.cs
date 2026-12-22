@@ -6,6 +6,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Files;
+using Microsoft.Data.Sqlite;
 
 namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 
@@ -251,6 +252,8 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
     [InlineData(1, 3, false, false)] // library newer: kept
     [InlineData(2, 2, false, true)] // same time: conflict
     [InlineData(null, null, false, true)] // never changed on either side: conflict
+    [InlineData(1, null, true, false)] // no time is older than any time
+    [InlineData(null, 1, false, false)]
     public async Task Favorite_NewerChangeWins(int? incomingDay, int? targetDay, bool expectFavorite, bool expectConflict)
     {
         var (from, to) = await PairAsync(
@@ -502,6 +505,179 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
         Assert.Null((await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title));
     }
 
+    [Fact]
+    public async Task ClearedUserValue_TargetHasNone_IsAddedEmpty()
+    {
+        var (from, to) = await PairAsync();
+        await EditAsync(source, from, DescriptiveField.Title, string.Empty, T0.AddDays(1));
+
+        await MergeAsync((from, to));
+
+        Assert.Equal(string.Empty, (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title)!.Value.Text);
+    }
+
+    [Fact]
+    public async Task SuggestionLink_ToARunTheLibraryAlreadyHas_IsKept_AndToOneThatDidNotComeAlong_IsDropped()
+    {
+        var (from, to) = await PairAsync();
+        var (from2, to2) = await PairAsync(2);
+        await source.Library.Models.AddAsync(target.Model, Token);
+        await EditAsync(source, from, DescriptiveField.Description, "Mine", T0);
+        await EditAsync(source, from2, DescriptiveField.Description, "Mine", T0);
+        var shared = await ApplyRunAsync(source, from, T0.AddDays(1), "Suggested", [], model: target.Model);
+        await ApplyRunAsync(target, to, T0.AddDays(1), "Suggested", [], id: shared.Id);
+        await ApplyRunAsync(source, from2, T0.AddDays(1), "Older", []);
+        await ApplyRunAsync(target, to2, T0.AddDays(2), "Newer", []);
+
+        await MergeAsync((from, to), (from2, to2));
+
+        Assert.Equal(shared.Id, (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Description)!.SuggestionRunId);
+        Assert.Null((await target.Library.Metadata.GetAsync(to2.Id, Token)).GetUserValue(DescriptiveField.Description)!.SuggestionRunId);
+    }
+
+    [Fact]
+    public async Task IncomingTagOrTombstone_AnswersTheLibrarysSuggestionOfThatTag()
+    {
+        var (from, to) = await PairAsync();
+        await ApplyRunAsync(target, to, T0.AddDays(1), "Old", []);
+        await ApplyRunAsync(target, to, T0.AddDays(2), "New", ["beach", "dog", "sea"]);
+        Assert.Equal(3, (await target.Library.Metadata.GetAsync(to.Id, Token)).TagSuggestions.Count);
+        await TagAsync(source, from, "beach", T0.AddDays(3));
+        await RejectAsync(source, from, "dog", T0.AddDays(3));
+
+        await MergeAsync((from, to));
+
+        Assert.Equal("sea", Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).TagSuggestions).Tag.Value);
+    }
+
+    [Fact]
+    public async Task IncomingTombstone_OlderThanTheLibrarysTag_IsIgnored()
+    {
+        var (from, to) = await PairAsync();
+        await RejectAsync(source, from, "dog", T0.AddDays(1));
+        await TagAsync(target, to, "dog", T0.AddDays(3));
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Equal(["dog"], await UserTagsAsync(to));
+        Assert.Empty((await target.Library.Metadata.GetAsync(to.Id, Token)).Rejections);
+        Assert.Empty(result.Changes);
+        Assert.Empty(result.Conflicts);
+    }
+
+    [Fact]
+    public async Task AiRun_CompletedAtTheSameTime_IsIgnored()
+    {
+        var (from, to) = await PairAsync();
+        var own = await ApplyRunAsync(target, to, T0.AddDays(2), "Mine", []);
+        await ApplyRunAsync(source, from, T0.AddDays(2), "Theirs", []);
+
+        var result = await MergeAsync((from, to));
+
+        Assert.Equal(own.Id, Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).Runs).Id);
+        Assert.Empty(result.Changes);
+    }
+
+    [Fact]
+    public async Task AiRun_WithAnotherValueThanTheUsers_KeepsTheUsersAndFlagsASuggestion()
+    {
+        var (from, to) = await PairAsync();
+        await EditAsync(target, to, DescriptiveField.Description, "Mine", T0);
+        var run = await ApplyRunAsync(source, from, T0.AddDays(1), "Suggested", []);
+
+        await MergeAsync((from, to));
+
+        var value = (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Description)!;
+        Assert.Equal("Mine", value.Value.Text);
+        Assert.Equal(run.Id, value.SuggestionRunId);
+    }
+
+    [Fact]
+    public async Task SameAiRun_RejectedInTheLibrary_StaysRejected()
+    {
+        var (from, to) = await PairAsync();
+        await source.Library.Models.AddAsync(target.Model, Token);
+        var run = await ApplyRunAsync(target, to, T0.AddDays(1), "Same", []);
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Same", [], model: target.Model, id: run.Id);
+        await target.Library.Metadata.UpdateAsync(to.Id, metadata => metadata.RejectActiveRun("caption", T0.AddDays(2)), Token);
+
+        await MergeAsync((from, to));
+
+        Assert.Equal(T0.AddDays(2), Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).Runs).RejectedAt);
+    }
+
+    [Fact]
+    public async Task Model_IsMatchedByFileHash_WhateverItsName()
+    {
+        var (from, to) = await PairAsync();
+        var theirs = ModelRegistration.Create("local", "their-name", "1", "ABC", null, T0);
+        var ours = ModelRegistration.Create("local", "our-name", "2", "abc", null, T0);
+        await source.Library.Models.AddAsync(theirs, Token);
+        await target.Library.Models.AddAsync(ours, Token);
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Caption", [], model: theirs);
+
+        await MergeAsync((from, to));
+
+        Assert.Equal(ours.Id, (await target.Library.Metadata.GetAsync(to.Id, Token)).GetActiveRun("caption")!.ModelId);
+        Assert.Equal(2, (await target.Library.Models.GetAllAsync(Token)).Count);
+    }
+
+    [Fact]
+    public async Task ReviewedPackageItem_ThatChangesTheEffectiveValues_LeavesTheItemUnreviewed()
+    {
+        var (from, to) = await PairAsync(sourceChange: item => item.MarkReviewed(ReviewOutcome.Edited, T0.AddDays(2)));
+        await EditAsync(source, from, DescriptiveField.Title, "New here", T0.AddDays(1));
+
+        await MergeAsync((from, to));
+
+        var merged = (await target.Library.Items.GetAsync(to.Id, Token))!;
+        Assert.Equal((ReviewStatus.Unreviewed, (ReviewOutcome?)null), (merged.ReviewStatus, merged.ReviewOutcome));
+    }
+
+    [Fact]
+    public async Task UnknownReviewStatus_OfANewerFormat_KeepsTheLibrarysAndIsCounted()
+    {
+        var (from, to) = await PairAsync(
+            sourceChange: item => item.MarkReviewed(ReviewOutcome.Edited, T0.AddDays(5)),
+            targetChange: item => item.MarkReviewed(ReviewOutcome.Accepted, T0.AddDays(1)));
+        await WriteAsync();
+        await ExecuteAsync("UPDATE items SET review_status = 'Postponed'");
+
+        var result = await target.Library.PackageMerger.MergeAsync(PackagePath, [new(from.Id.Value, to.Id)], cancellationToken: Token);
+
+        Assert.Equal(ReviewStatus.Reviewed, (await target.Library.Items.GetAsync(to.Id, Token))!.ReviewStatus);
+        Assert.Equal(1, result.SkippedRows);
+    }
+
+    [Fact]
+    public async Task UnknownTagSource_OfANewerFormat_IsCountedOnce()
+    {
+        var (from, to) = await PairAsync();
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Caption", []);
+        await TagAsync(source, from, "beach", T0.AddDays(1));
+        await WriteAsync();
+        await ExecuteAsync("UPDATE tag_assignments SET source = 'Cloud'");
+
+        var result = await target.Library.PackageMerger.MergeAsync(PackagePath, [new(from.Id.Value, to.Id)], cancellationToken: Token);
+
+        Assert.Equal(1, result.SkippedRows);
+        Assert.Empty(await UserTagsAsync(to));
+    }
+
+    [Fact]
+    public async Task ItemsOwnFacts_StayTheLibrarys()
+    {
+        var (from, to) = await PairAsync(sourceChange: item => Favorite(item, true, 1));
+        var before = (await target.Library.Items.GetAsync(to.Id, Token))!;
+
+        await MergeAsync((from, to));
+
+        var after = (await target.Library.Items.GetAsync(to.Id, Token))!;
+        Assert.Equal(
+            (before.FolderId, before.Path, before.SizeBytes, before.ImportedAt, before.Status),
+            (after.FolderId, after.Path, after.SizeBytes, after.ImportedAt, after.Status));
+    }
+
     private static void Favorite(MediaItem item, bool favorite, int? day)
     {
         if (day is { } changed)
@@ -576,6 +752,16 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
             .Where(tag => tag.Source == MetadataSource.User)
             .Select(tag => tag.Tag.Value)
             .Order(StringComparer.Ordinal)];
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "SQL from the tests' constants.")]
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={PackagePath};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        Assert.NotEqual(0, await command.ExecuteNonQueryAsync(Token));
+    }
 
     private Task WriteAsync() => source.Library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, PackagePath, cancellationToken: Token);
 

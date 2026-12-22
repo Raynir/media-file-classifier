@@ -447,6 +447,67 @@ public sealed class LibraryPackageMergerDataTests : IAsyncLifetime
         Assert.Equal(new PackageLibraryDataResult { CollectionsMatched = 1 }, again.LibraryData);
     }
 
+    [Fact]
+    public async Task RepeatMerge_OfEverything_LeavesTheDatabaseAsItWas()
+    {
+        var pairs = await FillAsync();
+        await MergeAsync(Installed, pairs);
+        var before = await DumpAsync();
+        target.Clock.Advance(TimeSpan.FromDays(1));
+
+        await MergeAsync(Installed, pairs);
+
+        Assert.Equal(before, await DumpAsync());
+    }
+
+    [Fact]
+    public async Task Failure_AfterEveryItemMerged_LeavesTheDatabaseAsItWas()
+    {
+        var pairs = await FillAsync();
+        var before = await DumpAsync();
+        var options = Installed with { MapFilters = (_, _) => throw new InvalidOperationException("Failed on purpose.") };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => MergeAsync(options, pairs));
+
+        Assert.Equal(before, await DumpAsync());
+        Assert.NotEqual(0, (await MergeAsync(Installed, pairs)).MergedCount);
+    }
+
+    [Fact]
+    public async Task Embeddings_OfAnInstalledModelSearchDoesNotUse_AreImported_AndTheItemStillWaitsForTheSearchModel()
+    {
+        var (from, to) = await PairAsync(targetChange: item => item.ChangeStatus(MediaItemStatus.Pending, T0));
+        await EmbedAsync(source, from, [1, 0, 0, 0]);
+
+        var result = await MergeAsync(new PackageMergeOptions { IsInstalled = IsClip, IsSearchModel = model => model.ModelName == "siglip" }, (from, to));
+
+        Assert.Equal(target.Model.Id, Assert.Single(await target.Library.Embeddings.GetAsync(to.Id, Token)).ModelId);
+        Assert.Equal([to.Id], result.ItemsToEmbed);
+        Assert.Equal(MediaItemStatus.Pending, (await target.Library.Items.GetAsync(to.Id, Token))!.Status);
+        Assert.Empty(await target.Library.AnalyzerStates.GetForItemAsync(to.Id, Token));
+    }
+
+    [Fact]
+    public async Task Collections_ThatAreEachOthersParent_AreCreatedWithoutTheLoop()
+    {
+        var first = Collection.Create("First", T0);
+        var second = Collection.Create("Second", first.Id, T0);
+        await AddAsync(source, first, second);
+        await source.Library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, PackagePath, cancellationToken: Token);
+        await using (var connection = new SqliteConnection($"Data Source={PackagePath};Pooling=False"))
+        {
+            await connection.OpenAsync(Token);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE collections SET parent_id = (SELECT id FROM collections WHERE name = 'Second') WHERE name = 'First'";
+            Assert.Equal(1, await command.ExecuteNonQueryAsync(Token));
+        }
+
+        await target.Library.PackageMerger.MergeAsync(PackagePath, [], cancellationToken: Token);
+
+        Assert.Single(await target.Library.Collections.GetAllAsync(Token), collection => collection.ParentId is null);
+        Assert.Equal(2, (await target.Library.Collections.GetAllAsync(Token)).Count);
+    }
+
     private static bool IsClip(ModelRegistration model) => model.ModelName == "clip";
 
     private static Keyframe Frame(MediaItem item, int index) => new(Id<Keyframe>.New(), item.Id, index, TimeSpan.FromSeconds(index), index, 42UL);
@@ -492,6 +553,85 @@ public sealed class LibraryPackageMergerDataTests : IAsyncLifetime
         await source.Library.Items.AddAsync(from, Token);
         await target.Library.Items.AddAsync(to, Token);
         return (from, to);
+    }
+
+    // Something of every kind, with the first package item in the library twice, and data on both sides.
+    private async Task<(MediaItem From, MediaItem To)[]> FillAsync()
+    {
+        var (from, to) = await PairAsync(1, item => item.ChangeStatus(MediaItemStatus.Pending, T0));
+        var (from2, to2) = await PairAsync(2, item => item.MarkReviewed(ReviewOutcome.Accepted, T0.AddDays(1)));
+        var copy = target.NewItem(3);
+        await target.Library.Items.AddAsync(copy, Token);
+        foreach (var item in new[] { from, from2 })
+        {
+            await source.Library.Items.ReplaceTechnicalMetadataAsync(new TechnicalMetadata { ItemId = item.Id, Width = 1, ExtractedAt = T0 }, Token);
+            await source.Library.Keyframes.ReplaceAsync(item.Id, [Frame(item, 0)], Token);
+            await TranscribeAsync(source, item, T0.AddDays(2), "hello");
+            await EmbedAsync(source, item, [1, 0, 0, 0]);
+            await source.Library.Metadata.UpdateAsync(
+                item.Id,
+                metadata =>
+                {
+                    metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Theirs"), T0.AddDays(2));
+                    metadata.AddTag(TagName.From("beach"), T0.AddDays(2));
+                    metadata.RejectTag(TagName.From("dog"), T0.AddDays(2));
+                },
+                Token);
+        }
+
+        await source.Library.Metadata.UpdateAsync(from.Id, metadata => metadata.RejectActiveRun(AnalyzerKeys.Transcript, T0.AddDays(3)), Token);
+        await TranscribeAsync(target, to2, T0.AddDays(1), "mine");
+        await target.Library.Metadata.UpdateAsync(
+            to2.Id,
+            metadata =>
+            {
+                metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Mine"), T0);
+                metadata.AddTag(TagName.From("dog"), T0);
+            },
+            Token);
+        var trips = Collection.Create("Trips", T0);
+        trips.SetCoverItem(from.Id);
+        await AddAsync(source, trips);
+        await source.Library.Collections.AddMembershipsAsync([new(trips.Id, from.Id), new(trips.Id, from2.Id)], T0, Token);
+        await source.Library.SavedSearches.AddAsync(
+            SavedSearch.Create("Dogs", SavedSearchQuery.ForText("dog", "filters", SortMode.Relevance, true), T0), Token);
+        await source.Library.SavedSearches.AddAsync(Similar("Like it", from.Id), Token);
+        await target.Library.SavedSearches.AddAsync(TextSearch("Dogs"), Token);
+        return [(from, to), (from, copy), (from2, to2)];
+    }
+
+    // Every row of every table of the library's database, search indexes included.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "Table names of the test's own database.")]
+    private async Task<List<string>> DumpAsync()
+    {
+        await using var connection = new SqliteConnection($"Data Source={target.Temporary.DatabasePath};Mode=ReadOnly;Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%' AND name NOT LIKE '%\\_data' ESCAPE '\\' AND name NOT LIKE '%\\_idx' ESCAPE '\\' ORDER BY name";
+        var tables = new List<string>();
+        await using (var names = await command.ExecuteReaderAsync(Token))
+        {
+            while (await names.ReadAsync(Token))
+            {
+                tables.Add(names.GetString(0));
+            }
+        }
+
+        Assert.Contains(tables, table => table.Contains("saved_search", StringComparison.OrdinalIgnoreCase));
+        var rows = new List<string>();
+        foreach (var table in tables)
+        {
+            command.CommandText = $"SELECT * FROM \"{table}\"";
+            await using var reader = await command.ExecuteReaderAsync(Token);
+            while (await reader.ReadAsync(Token))
+            {
+                rows.Add(table + ": " + string.Join('|', Enumerable.Range(0, reader.FieldCount)
+                    .Select(column => reader.GetValue(column) is byte[] bytes ? Convert.ToHexString(bytes) : reader.GetValue(column).ToString())));
+            }
+        }
+
+        rows.Sort(StringComparer.Ordinal);
+        return rows;
     }
 
     private async Task<PackageMergeResult> MergeAsync(PackageMergeOptions? options, params (MediaItem From, MediaItem To)[] pairs)

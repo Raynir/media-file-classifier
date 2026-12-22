@@ -23,8 +23,11 @@ internal static class CollectionFingerprints
             var text = new StringBuilder()
                 .Append(collection.Name).Append('\n')
                 .Append(collection.ParentId?.Value).Append('\n')
-                .Append(collection.IncludeSubCollections).Append('\n');
-            foreach (var membership in await collections.GetMembershipsAsync(summary.Id, includeSubCollections: false, cancellationToken).ConfigureAwait(false))
+                .Append(collection.IncludeSubCollections).Append('\n')
+                .Append(collection.CoverItemId?.Value).Append('\n')
+                .Append(collection.CoverFile).Append('\n');
+            var memberships = await collections.GetMembershipsAsync(summary.Id, includeSubCollections: false, cancellationToken).ConfigureAwait(false);
+            foreach (var membership in memberships.OrderBy(membership => membership.Position).ThenBy(membership => membership.ItemId.Value))
             {
                 text.Append(membership.ItemId.Value).Append('\n');
             }

@@ -61,7 +61,11 @@ public sealed class ExpireImportBackupsCommandHandler(
             return;
         }
 
-        foreach (var path in Directory.GetFiles(layout.BackupsDirectory, "library-replaced-*.db"))
+        // With the sidecar files, so one that couldn't be deleted after its database is found again.
+        var names = Directory.GetFiles(layout.BackupsDirectory, "library-replaced-*")
+            .Select(path => path.EndsWith("-wal", StringComparison.OrdinalIgnoreCase) || path.EndsWith("-shm", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in names)
         {
             if (LibraryLayout.TryParseReplacedDatabaseName(Path.GetFileName(path), out var replacedAt)
                 && now >= replacedAt + PackageImport.UndoPeriod
@@ -81,6 +85,10 @@ public sealed class ExpireImportBackupsCommandHandler(
         try
         {
             File.Delete(path);
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

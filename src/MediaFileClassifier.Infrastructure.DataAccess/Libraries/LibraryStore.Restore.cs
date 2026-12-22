@@ -85,7 +85,16 @@ internal sealed partial class LibraryStore
         File.Move(damagedPath, replaced);
         if (File.Exists(damagedPath + "-wal"))
         {
-            File.Move(damagedPath + "-wal", replaced + "-wal");
+            try
+            {
+                File.Move(damagedPath + "-wal", replaced + "-wal");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The WAL is part of the database: they stay together under the old name.
+                File.Move(replaced, damagedPath);
+                throw;
+            }
         }
 
         return replaced;

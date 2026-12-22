@@ -300,6 +300,10 @@ internal sealed partial class PackageImportReportStore(
                     .ConfigureAwait(false);
                 var total = await db.MediaItems.CountAsync(token).ConfigureAwait(false);
                 var removed = Math.Max(0, (import.Summary.ItemCount ?? 0) - (total - addedIds.Count));
+                // "Remove from library" keeps the row, marked as excluded.
+                removed += await db.MediaItems
+                    .CountAsync(item => item.Status == MediaItemStatus.Excluded && item.StatusChangedAt > since && item.ImportedAt <= since, token)
+                    .ConfigureAwait(false);
                 return new PackageImportItemChanges(edited.Count, analyses, addedIds.Count, removed);
             },
             cancellationToken);

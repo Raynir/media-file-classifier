@@ -163,14 +163,15 @@ public sealed class ResolvePackageImportHandler(
 
     private async Task<PackageResolveResult> RunAsync(Func<IJobScheduler, CancellationToken, Task<PackageResolveResult>> resolve, CancellationToken cancellationToken)
     {
-        if (jobs?.Current is not { } scheduler || reader is null)
-        {
-            return new(PackageResolveOutcome.Unavailable);
-        }
-
         await PackageResolveLock.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // Read under the lock: an undo holds it while it closes and opens the library.
+            if (jobs?.Current is not { } scheduler || reader is null)
+            {
+                return new(PackageResolveOutcome.Unavailable);
+            }
+
             var unfinished = await scheduler.Library.Jobs.GetUnfinishedJobsAsync(cancellationToken).ConfigureAwait(false);
             return unfinished.Any(job => job.Type == PackageImportJobs.Job)
                 ? new(PackageResolveOutcome.ImportRunning)

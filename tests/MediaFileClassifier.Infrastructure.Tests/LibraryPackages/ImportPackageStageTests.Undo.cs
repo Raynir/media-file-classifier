@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -201,6 +202,7 @@ public sealed partial class ImportPackageStageTests
         var replaced = (await app.UndoAsync(import.Id)).DatabasePath!;
         var damaged = Path.Combine(app.Layout.BackupsDirectory, "library-damaged-20261001-000000-000.db");
         await File.WriteAllTextAsync(damaged, "kept", Token);
+        await File.WriteAllTextAsync(replaced + "-wal", string.Empty, Token);
 
         set.Target.Clock.Advance(PackageImport.UndoPeriod - TimeSpan.FromMinutes(1));
         await app.ExpireAsync();
@@ -210,6 +212,7 @@ public sealed partial class ImportPackageStageTests
         await app.ExpireAsync();
 
         Assert.False(File.Exists(replaced));
+        Assert.False(File.Exists(replaced + "-wal"));
         Assert.True(File.Exists(damaged));
     }
 
@@ -280,6 +283,17 @@ public sealed partial class ImportPackageStageTests
             Assert.Equal(7, recorded[0].Count(ActivityCounts.Matched));
             Assert.Equal(import.FinishedAt.ToUnixTimeMilliseconds(), recorded[0].Count(ActivityCounts.MetadataImport));
         }
+    }
+
+    [Fact]
+    public async Task Changes_ExcludedItems_CountAsRemoved()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var later = set.Target.Clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE media_item SET status = {(int)MediaItemStatus.Excluded}, status_changed_at = {later.ToUnixTimeMilliseconds()} WHERE id = '{Target("beach").Id.Value}'"));
+
+        Assert.Equal(1, (await app.ChangesAsync(import.Id))!.ItemsRemoved);
     }
 
     private async Task<PackageImport> ImportAsync()

@@ -1,14 +1,10 @@
-using Microsoft.EntityFrameworkCore.Migrations;
+﻿using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 {
-    /// <summary>
-    /// Library schema 32: the stored report of the last metadata import (E07-S09-T03, MFC-491, D935). A
-    /// <c>package_import</c> header row, a <c>package_import_item</c> row per package item, its matches and its conflicts,
-    /// both deleted with the package item. Library items aren't foreign keys, so the report outlives them.
-    /// </summary>
+    /// <inheritdoc />
     public partial class PackageImportReport : Migration
     {
         /// <inheritdoc />
@@ -70,6 +66,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     incoming_flag = table.Column<bool>(type: "INTEGER", nullable: true),
                     incoming_outcome = table.Column<int>(type: "INTEGER", nullable: true),
                     incoming_changed_at = table.Column<long>(type: "INTEGER", nullable: true),
+                    incoming_other_form = table.Column<string>(type: "TEXT", nullable: true),
+                    incoming_is_other_form_derived = table.Column<bool>(type: "INTEGER", nullable: true),
                     decision = table.Column<int>(type: "INTEGER", nullable: false),
                     decided_at = table.Column<long>(type: "INTEGER", nullable: true)
                 },

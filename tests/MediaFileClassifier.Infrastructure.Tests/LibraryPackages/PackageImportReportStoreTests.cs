@@ -42,8 +42,18 @@ public sealed class PackageImportReportStoreTests : IAsyncLifetime
 
         Assert.Equal(Library.CurrentSchemaVersion, bed.Library.Library.SchemaVersion);
         Assert.Null(await Store.GetAsync(Token));
-        await Store.ReplaceAsync(Report(Item(1, PackageMatchOutcome.Unmatched)), Token);
-        Assert.Equal(1, (await Store.GetAsync(Token))!.UnmatchedCount);
+        var item = Item(1, PackageMatchOutcome.Matched);
+        var conflict = Conflict(item) with
+        {
+            Kind = PackageConflictKind.Tag,
+            Tag = TagName.From("zzyzx"),
+            IncomingFlag = true,
+            IncomingOtherForm = "зызыкс",
+            IncomingIsOtherFormDerived = true,
+        };
+        await Store.ReplaceAsync(Report([item], [Match(item)], [conflict]), Token);
+        Assert.Equal(1, (await Store.GetAsync(Token))!.MatchedCount);
+        Assert.Equal(conflict, (await Store.GetConflictsAsync(Token)).Single() with { Id = 0 });
     }
 
     [Fact]
@@ -65,8 +75,16 @@ public sealed class PackageImportReportStoreTests : IAsyncLifetime
             IncomingChangedAt = T0.AddDays(-3),
         };
         var tag = Conflict(item) with { Kind = PackageConflictKind.Tag, Tag = TagName.From("beach"), IncomingFlag = false };
+        var formTag = Conflict(item) with
+        {
+            Kind = PackageConflictKind.Tag,
+            Tag = TagName.From("zzyzx"),
+            IncomingFlag = true,
+            IncomingOtherForm = "зызыкс",
+            IncomingIsOtherFormDerived = false,
+        };
         var review = Conflict(item) with { Kind = PackageConflictKind.ReviewStatus, IncomingFlag = true, IncomingOutcome = ReviewOutcome.Accepted };
-        var report = Report([item], [match], [value, tag, review]);
+        var report = Report([item], [match], [value, tag, formTag, review]);
         await Store.ReplaceAsync(report, Token);
 
         await bed.ReopenAsync();
@@ -76,14 +94,16 @@ public sealed class PackageImportReportStoreTests : IAsyncLifetime
         Assert.Equal(["clip-large 2"], overview.Import.Summary.UnavailableModels);
         Assert.Equal(report.Import.Summary.LibraryData, overview.Import.Summary.LibraryData);
         Assert.Equal((12, 7, "clip 1"), (overview.Import.Summary.SkippedRows, overview.Import.Summary.QueuedToEmbed, overview.Import.Summary.SearchModel));
-        Assert.Equal((1, 1, 3), (overview.MatchedCount, overview.ReturnedToReview, overview.OpenConflictCount));
+        Assert.Equal((1, 1, 4), (overview.MatchedCount, overview.ReturnedToReview, overview.OpenConflictCount));
         var entry = Assert.Single(await Store.GetItemsAsync(new PackageImportItemFilter(PackageImportTab.Matched), 0, 10, Token));
         Assert.Equal(item, entry.Item);
         var storedMatch = Assert.Single(entry.Matches);
         Assert.Equal(match.Fields, storedMatch.Fields);
         Assert.Equal(match with { Fields = storedMatch.Fields }, storedMatch);
         var conflicts = await Store.GetConflictsAsync(Token);
-        Assert.Equal([value, tag, review], conflicts.OrderBy(conflict => conflict.Id).Select(conflict => conflict with { Id = 0 }));
+        Assert.Equal([value, tag, formTag, review], conflicts.OrderBy(conflict => conflict.Id).Select(conflict => conflict with { Id = 0 }));
+        var storedForm = conflicts.Single(conflict => conflict.IncomingOtherForm is not null).ToMergeConflict();
+        Assert.Equal(("зызыкс", false), (storedForm.IncomingOtherForm, storedForm.IncomingIsOtherFormDerived));
         Assert.Equal(value, PackageImportConflict.From(conflicts.Single(conflict => conflict.Kind == PackageConflictKind.UserValue).ToMergeConflict()));
     }
 

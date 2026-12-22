@@ -450,7 +450,7 @@ internal sealed partial class LibraryPackageMerger(
                 {
                     if (tag.CreatedAt == rejection.RejectedAt)
                     {
-                        AddTagConflict(pair, tag.Tag, true, tag.CreatedAt);
+                        AddTagConflict(pair, tag.Tag, true, tag.CreatedAt, tag.OtherForm, tag.IsOtherFormDerived);
                         continue;
                     }
 
@@ -510,9 +510,22 @@ internal sealed partial class LibraryPackageMerger(
             }
         }
 
-        private void AddTagConflict(PackageMergePair pair, TagName tag, bool incomingHasTag, DateTimeOffset at) =>
+        private void AddTagConflict(
+            PackageMergePair pair,
+            TagName tag,
+            bool incomingHasTag,
+            DateTimeOffset at,
+            string? otherForm = null,
+            bool otherFormDerived = false) =>
             conflicts.Add(new PackageMergeConflict(
-                pair.TargetItemId, pair.PackageItemId, PackageConflictKind.Tag, Tag: tag, IncomingFlag: incomingHasTag, IncomingChangedAt: at));
+                pair.TargetItemId,
+                pair.PackageItemId,
+                PackageConflictKind.Tag,
+                Tag: tag,
+                IncomingFlag: incomingHasTag,
+                IncomingChangedAt: at,
+                IncomingOtherForm: otherForm,
+                IncomingIsOtherFormDerived: otherFormDerived));
 
         private (bool Favorite, DateTimeOffset? At) MergeFavorite(PackageMergePair pair, MediaItem item, PackageItemState incoming)
         {

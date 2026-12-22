@@ -150,11 +150,23 @@ public sealed class TagAssignment
     /// <param name="itemId">Tagged item.</param>
     /// <param name="tag">The tag.</param>
     /// <param name="now">Current time.</param>
+    /// <param name="otherForm">The other-language form to keep, if known; without one it's derived from the dictionary.</param>
+    /// <param name="isOtherFormDerived">Whether <paramref name="otherForm"/> was derived rather than written with the tag.</param>
     /// <returns>The assignment.</returns>
-    public static TagAssignment UserEdited(Id<MediaItem> itemId, TagName tag, DateTimeOffset now)
+    public static TagAssignment UserEdited(
+        Id<MediaItem> itemId,
+        TagName tag,
+        DateTimeOffset now,
+        string? otherForm = null,
+        bool isOtherFormDerived = false)
     {
-        var otherForm = Derive(tag);
-        return new(itemId, tag, MetadataSource.User, null, null, null, UserValueOrigin.Edited, null, now, otherForm, otherForm is not null);
+        if (string.IsNullOrWhiteSpace(otherForm))
+        {
+            otherForm = Derive(tag);
+            isOtherFormDerived = otherForm is not null;
+        }
+
+        return new(itemId, tag, MetadataSource.User, null, null, null, UserValueOrigin.Edited, null, now, otherForm, isOtherFormDerived);
     }
 
     /// <summary>

@@ -196,6 +196,12 @@ public sealed record PackageImportConflict
     /// <summary>Gets when the incoming side changed it, when known.</summary>
     public DateTimeOffset? IncomingChangedAt { get; init; }
 
+    /// <summary>Gets the incoming tag's form in the other language, for a tag.</summary>
+    public string? IncomingOtherForm { get; init; }
+
+    /// <summary>Gets a value indicating whether <see cref="IncomingOtherForm"/> was derived from the dictionary.</summary>
+    public bool? IncomingIsOtherFormDerived { get; init; }
+
     /// <summary>Gets the user's choice.</summary>
     public PackageConflictDecision Decision { get; init; }
 
@@ -222,6 +228,8 @@ public sealed record PackageImportConflict
             IncomingFlag = conflict.IncomingFlag,
             IncomingOutcome = conflict.IncomingOutcome,
             IncomingChangedAt = conflict.IncomingChangedAt,
+            IncomingOtherForm = conflict.IncomingOtherForm,
+            IncomingIsOtherFormDerived = conflict.IncomingOtherForm is null ? null : conflict.IncomingIsOtherFormDerived,
         };
     }
 
@@ -230,7 +238,7 @@ public sealed record PackageImportConflict
     /// </summary>
     /// <returns>The conflict.</returns>
     public PackageMergeConflict ToMergeConflict() =>
-        new(ItemId, PackageItemId, Kind, Field, Tag, Incoming, IncomingFlag, IncomingOutcome, IncomingChangedAt);
+        new(ItemId, PackageItemId, Kind, Field, Tag, Incoming, IncomingFlag, IncomingOutcome, IncomingChangedAt, IncomingOtherForm, IncomingIsOtherFormDerived ?? false);
 }
 
 /// <summary>

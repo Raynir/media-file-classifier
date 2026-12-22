@@ -50,7 +50,7 @@ internal sealed partial class LibraryPackageMerger
                             {
                                 if (conflict.IncomingFlag == true)
                                 {
-                                    metadata.AddTag(tag, now);
+                                    metadata.AddTag(tag, now, conflict.IncomingOtherForm, conflict.IncomingIsOtherFormDerived);
                                 }
                                 else
                                 {

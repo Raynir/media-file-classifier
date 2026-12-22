@@ -1555,6 +1555,14 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("incoming_flag");
 
+                    b.Property<bool?>("IncomingIsOtherFormDerived")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("incoming_is_other_form_derived");
+
+                    b.Property<string>("IncomingOtherForm")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("incoming_other_form");
+
                     b.Property<int?>("IncomingOutcome")
                         .HasColumnType("INTEGER")
                         .HasColumnName("incoming_outcome");

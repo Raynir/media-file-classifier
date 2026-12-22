@@ -232,6 +232,9 @@ public sealed record PackageLibraryDataResult
 /// side has the tag, <see langword="false"/> when it removed it. For a review status: whether it's Reviewed.</param>
 /// <param name="IncomingOutcome">The incoming review outcome, for <see cref="PackageConflictKind.ReviewStatus"/>.</param>
 /// <param name="IncomingChangedAt">When the incoming side changed it, when known.</param>
+/// <param name="IncomingOtherForm">The incoming tag's form in the other language, for a taken <see cref="PackageConflictKind.Tag"/>;
+/// missing when it has none or the conflict was stored before the forms were.</param>
+/// <param name="IncomingIsOtherFormDerived">Whether <paramref name="IncomingOtherForm"/> was derived from the dictionary.</param>
 public sealed record PackageMergeConflict(
     Id<MediaItem> TargetItemId,
     Guid PackageItemId,
@@ -241,7 +244,9 @@ public sealed record PackageMergeConflict(
     FieldValue? Incoming = null,
     bool? IncomingFlag = null,
     ReviewOutcome? IncomingOutcome = null,
-    DateTimeOffset? IncomingChangedAt = null);
+    DateTimeOffset? IncomingChangedAt = null,
+    string? IncomingOtherForm = null,
+    bool IncomingIsOtherFormDerived = false);
 
 /// <summary>
 /// What a <see cref="PackageMergeConflict"/> is about.

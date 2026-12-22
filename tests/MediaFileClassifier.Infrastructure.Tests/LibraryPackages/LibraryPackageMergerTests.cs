@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Text;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Files;
@@ -154,6 +155,37 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
         Assert.Equal(PackageConflictKind.Tag, conflict.Kind);
         Assert.Equal("dog", conflict.Tag!.Value);
         Assert.False(conflict.IncomingFlag);
+    }
+
+    [Fact]
+    public async Task TakeIncoming_OfATagConflict_KeepsTheOtherFormThePackageHad()
+    {
+        var (from, to) = await PairAsync();
+        await source.Library.Metadata.UpdateAsync(
+            from.Id, metadata => metadata.AddTag(TagName.From("zzyzx"), T0.AddDays(2), "зызыкс"), Token);
+        await RejectAsync(target, to, "zzyzx", T0.AddDays(2));
+        var conflict = Assert.Single((await MergeAsync((from, to))).Conflicts);
+        Assert.Equal(("зызыкс", false), (conflict.IncomingOtherForm, conflict.IncomingIsOtherFormDerived));
+
+        await target.Library.PackageMerger.TakeIncomingAsync([conflict], Token);
+
+        var taken = Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).Tags, tag => tag.Source == MetadataSource.User);
+        Assert.Equal(("зызыкс", false), (taken.OtherForm, taken.IsOtherFormDerived));
+    }
+
+    [Fact]
+    public async Task TakeIncoming_OfATagConflictWithoutAForm_DerivesItFromTheDictionary()
+    {
+        var (from, to) = await PairAsync();
+        await RejectAsync(target, to, "dog", T0.AddDays(2));
+        var conflict = new PackageMergeConflict(
+            to.Id, Guid.NewGuid(), PackageConflictKind.Tag, Tag: TagName.From("dog"), IncomingFlag: true, IncomingChangedAt: T0.AddDays(2));
+
+        await target.Library.PackageMerger.TakeIncomingAsync([conflict], Token);
+
+        var taken = Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).Tags, tag => tag.Source == MetadataSource.User);
+        Assert.Equal((TagDictionary.Default.Translate("dog"), true), (taken.OtherForm, taken.IsOtherFormDerived));
+        Assert.NotNull(taken.OtherForm);
     }
 
     [Fact]

@@ -360,14 +360,16 @@ public sealed partial class ItemMetadata
     /// </summary>
     /// <param name="tag">The tag.</param>
     /// <param name="now">Current time.</param>
-    public void AddTag(TagName tag, DateTimeOffset now)
+    /// <param name="otherForm">The other-language form to keep, if known; without one it's derived from the dictionary.</param>
+    /// <param name="isOtherFormDerived">Whether <paramref name="otherForm"/> was derived rather than written with the tag.</param>
+    public void AddTag(TagName tag, DateTimeOffset now, string? otherForm = null, bool isOtherFormDerived = false)
     {
         ArgumentNullException.ThrowIfNull(tag);
 
         rejections.Remove(tag);
         if (!HasUserTag(tag))
         {
-            tags.Add(TagAssignment.UserEdited(ItemId, tag, now));
+            tags.Add(TagAssignment.UserEdited(ItemId, tag, now, otherForm, isOtherFormDerived));
             tagSuggestions.Remove(tag);
         }
     }

@@ -1,0 +1,429 @@
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.Jobs;
+using MediaFileClassifier.Infrastructure.Libraries;
+using MediaFileClassifier.Infrastructure.Matching;
+using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.AI;
+using MediaFileClassifier.Testing.UseCases;
+using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
+using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
+using MediaFileClassifier.UseCases.LibraryPackages;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.Metadata;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
+
+/// <summary>
+/// Tests for <see cref="ImportPackageStage"/> on the import test set: real package, reader, matcher, merger, report
+/// store, backup and scheduler.
+/// </summary>
+public sealed class ImportPackageStageTests : IAsyncLifetime
+{
+    private readonly PackageImports imports = new();
+    private readonly FakePublisher publisher = new();
+    private readonly StubAvailability availability = new();
+    private readonly List<IAiProvider> providers = [];
+    private ImportTestSet set = null!;
+    private BackupSender sender = null!;
+    private JobScheduler scheduler = null!;
+
+    private bool reopened;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private IOpenLibrary Library => set.Target.Library;
+
+    private LibraryLayout Layout => Library.Layout;
+
+    public async ValueTask InitializeAsync()
+    {
+        set = await ImportTestSet.CreateAsync();
+        sender = new BackupSender(set.Target);
+        scheduler = CreateScheduler();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!reopened)
+        {
+            await scheduler.DisposeAsync();
+        }
+
+        await set.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Handle_RealPackage_MergesAndStoresAReportThatSurvivesReopening()
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var before = await File.ReadAllBytesAsync(set.PackagePath, Token);
+        var stages = new List<PackageImportStage>();
+        var held = new List<bool>();
+        imports.Changed += (_, _) =>
+        {
+            if (imports.Progress is { } progress)
+            {
+                stages.Add(progress.Stage);
+                held.Add(scheduler.IsPoolHeld(ResourcePool.Ai));
+            }
+        };
+
+        await RunAsync();
+
+        var outcome = imports.LastOutcome!;
+        Assert.True(outcome.Succeeded, outcome.Error);
+        Assert.Equal(Enum.GetValues<PackageImportStage>(), stages.Distinct());
+        Assert.All(stages.Zip(held).Where(entry => entry.First > PackageImportStage.Backup), entry => Assert.True(entry.Second));
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+        Assert.Null(imports.Progress);
+        var beach = await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token);
+        Assert.True(beach!.IsFavorite);
+        Assert.Equal(before, await File.ReadAllBytesAsync(set.PackagePath, Token));
+        Assert.Equal(before, await File.ReadAllBytesAsync(Layout.ImportedPackagePath, Token));
+        Assert.False(File.Exists(Layout.PartialImportedPackagePath));
+        var published = Assert.Single(publisher.Of<ItemsMetadataChanged>());
+        Assert.Contains(beach.Id, published.ItemIds);
+        Assert.True(published.Change.HasFlag(ItemMetadataChange.Favorite));
+
+        await scheduler.DisposeAsync();
+        reopened = true;
+        await set.Target.ReopenAsync();
+        var overview = await Library.ImportReport.GetAsync(Token);
+
+        Assert.Equal(outcome.Result!.ImportId, overview!.Import.Id);
+        Assert.Equal(Path.GetFileName(set.PackagePath), overview.Import.PackageName);
+        Assert.Equal(before.Length, overview.Import.PackageSize);
+        Assert.Equal(17, overview.ItemCount);
+        Assert.Equal((7, 4, 5, 1), (overview.MatchedCount, overview.NeedsReviewCount, overview.UnmatchedCount, overview.UnknownTypeCount));
+        Assert.Equal((7, 4, 5), (outcome.Result.MatchedCount, outcome.Result.NeedsReviewCount, outcome.Result.UnmatchedCount));
+        Assert.True(File.Exists(Path.Combine(Layout.BackupsDirectory, overview.Import.BackupFileName!)));
+        var entry = Assert.Single(await Library.ImportReport.GetItemsAsync([set.SourceIds["Photos:album/beach.jpg"]], Token));
+        Assert.Equal("Photos", entry.Item.FolderLabel);
+        Assert.True(Assert.Single(entry.Matches).Changes.HasFlag(PackageItemChangeKinds.Favorite));
+        var twice = Assert.Single(await Library.ImportReport.GetItemsAsync([set.SourceIds["Photos:album/dup.jpg"]], Token));
+        Assert.Equal([0, 1], twice.Matches.Select(match => match.Rank));
+    }
+
+    [Fact]
+    public async Task Handle_SecondImport_ReplacesTheReportAndDeletesThePreviousBackup()
+    {
+        await RunAsync();
+        var first = (await Library.ImportReport.GetAsync(Token))!.Import;
+        sender.Tick();
+
+        await RunAsync();
+
+        var second = (await Library.ImportReport.GetAsync(Token))!.Import;
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal([second.BackupFileName], Backups());
+    }
+
+    [Fact]
+    public async Task Handle_BackupFails_DoesNotStart()
+    {
+        await RunAsync();
+        var before = await SnapshotAsync();
+        sender.Fails = true;
+
+        await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
+
+        Assert.Equal(PackageImportFailure.BackupFailed, imports.LastOutcome!.Failure);
+        Assert.False(imports.LastOutcome.LibraryChanged);
+        await AssertUnchangedAsync(before);
+    }
+
+    [Theory]
+    [InlineData(PackageImportStage.Backup)]
+    [InlineData(PackageImportStage.Reading)]
+    [InlineData(PackageImportStage.Matching)]
+    [InlineData(PackageImportStage.Merging)]
+    public async Task Handle_CancelledBeforeTheMergeIsSaved_LeavesEverythingAsItWas(PackageImportStage stage)
+    {
+        // Enough copies of one picture for the merge to report its progress in the middle.
+        await Library.Items.AddRangeAsync(
+            [.. Enumerable.Range(0, 250).Select(number => ImportTestSet.Item(set.TargetMedia.Id, $"Photos/many/{number}.jpg", 1002, content: 2))],
+            Token);
+        await RunAsync();
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var before = await SnapshotAsync();
+        using var cancel = new CancellationTokenSource();
+        imports.Changed += (_, _) =>
+        {
+            if (imports.Progress is { } progress && progress.Stage == stage && (stage != PackageImportStage.Merging || progress.Done > 0))
+            {
+                cancel.Cancel();
+            }
+        };
+        sender.Tick();
+        var id = imports.Register(set.PackagePath);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => HandleAsync(id, cancel.Token));
+
+        Assert.True(cancel.IsCancellationRequested);
+        Assert.NotNull(imports.Find(id));
+        Assert.Null(imports.Progress);
+        Assert.False((await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token))!.IsFavorite);
+        await AssertUnchangedAsync(before);
+    }
+
+    [Fact]
+    public async Task Handle_CancelledAfterTheMergeIsSaved_StillStoresTheReport()
+    {
+        using var cancel = new CancellationTokenSource();
+        imports.Changed += (_, _) =>
+        {
+            if (imports.Progress?.Stage == PackageImportStage.Finishing)
+            {
+                cancel.Cancel();
+            }
+        };
+
+        await HandleAsync(imports.Register(set.PackagePath), cancel.Token);
+
+        Assert.True(cancel.IsCancellationRequested);
+        Assert.True(imports.LastOutcome!.Succeeded);
+        Assert.NotNull(await Library.ImportReport.GetAsync(Token));
+        Assert.True(File.Exists(Layout.ImportedPackagePath));
+    }
+
+    [Fact]
+    public async Task Handle_MergeFails_LeavesEverythingAsItWas()
+    {
+        await RunAsync();
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var before = await SnapshotAsync();
+        await ExecuteAsync("CREATE TRIGGER fail_merge BEFORE UPDATE ON media_item BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END");
+        sender.Tick();
+
+        var failure = await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
+
+        // No inner exception, which the job system could classify as transient and retry.
+        Assert.Null(failure.InnerException);
+        Assert.Equal(PackageImportFailure.Failed, imports.LastOutcome!.Failure);
+        Assert.False(imports.LastOutcome.LibraryChanged);
+        Assert.Null(imports.LastOutcome.BackupPath);
+        await AssertUnchangedAsync(before);
+    }
+
+    [Fact]
+    public async Task Handle_ReportCannotBeStored_KeepsTheBackupAndTellsTheLibraryChanged()
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        await ExecuteAsync("CREATE TRIGGER fail_report BEFORE INSERT ON package_import BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END");
+
+        await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
+
+        var outcome = imports.LastOutcome!;
+        Assert.Equal(PackageImportFailure.ReportNotStored, outcome.Failure);
+        Assert.True(outcome.LibraryChanged);
+        Assert.True(File.Exists(outcome.BackupPath));
+        Assert.True((await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token))!.IsFavorite);
+        Assert.NotEmpty(publisher.Notifications);
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Handle_PackageGoneOrReplacedSinceItWasChosen_FailsAsUnreadable(bool replaced)
+    {
+        var path = set.PackagePath;
+        if (replaced)
+        {
+            await File.WriteAllTextAsync(path, "Not a package.", Token);
+        }
+        else
+        {
+            File.Delete(path);
+        }
+
+        await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
+
+        Assert.Equal(PackageImportFailure.PackageUnreadable, imports.LastOutcome!.Failure);
+        Assert.Equal(replaced ? LibraryPackageProblemKind.NotAPackage : null, imports.LastOutcome.Refusal?.Kind);
+        Assert.Empty(Backups());
+        Assert.False(File.Exists(Layout.PartialImportedPackagePath));
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Handle_UserPausedAi_StaysPaused(bool duringTheImport)
+    {
+        if (duringTheImport)
+        {
+            imports.Changed += (_, _) =>
+            {
+                if (imports.Progress?.Stage == PackageImportStage.Matching)
+                {
+                    scheduler.PausePool(ResourcePool.Ai);
+                }
+            };
+        }
+        else
+        {
+            scheduler.PausePool(ResourcePool.Ai);
+        }
+
+        await RunAsync();
+
+        Assert.True(imports.LastOutcome!.Succeeded);
+        Assert.True(scheduler.IsPoolPaused(ResourcePool.Ai));
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Handle_ItemsWithoutEmbeddings_AreQueuedOnlyWithAnInstalledSearchModel(bool installed, int jobs)
+    {
+        providers.Add(new FakeEmbeddingProvider());
+        availability.Installed = installed;
+
+        await RunAsync();
+
+        var queued = sender.Analyses;
+        Assert.Equal(jobs, queued.Count);
+        Assert.All(queued, command => Assert.Equal([AnalyzerKeys.Embedding], command.Analyzers!));
+        var summary = (await Library.ImportReport.GetAsync(Token))!.Import.Summary;
+        Assert.Equal(queued.Sum(command => command.ItemIds.Count), summary.QueuedToEmbed);
+        Assert.Equal(installed, summary.SearchModel is not null);
+    }
+
+    [Theory]
+    [InlineData("not-a-guid")]
+    [InlineData("0193d5c4-0000-7000-8000-000000000000")]
+    public async Task Handle_RequestFromAnEarlierRun_FailsAsInterruptedAndRemovesTheUnfinishedCopy(string payload)
+    {
+        Directory.CreateDirectory(Layout.ImportsDirectory);
+        await File.WriteAllTextAsync(Layout.PartialImportedPackagePath, "half", Token);
+
+        var failure = await Assert.ThrowsAsync<PackageImportException>(() => HandleAsync(payload, Token));
+
+        Assert.Contains("interrupted", failure.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(Layout.PartialImportedPackagePath));
+        Assert.Empty(Backups());
+    }
+
+    private static async Task ExecuteAsync(string path, string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // SQL written in this file.
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    private Task ExecuteAsync(string sql) => ExecuteAsync(Layout.DatabasePath, sql);
+
+    // Makes the item a favorite in the package, so the merge has something to change.
+    private Task FavoriteInPackageAsync(string path) =>
+        ExecuteAsync(set.PackagePath, FormattableString.Invariant($"UPDATE items SET is_favorite = 1, favorite_changed_at = '2026-11-01T00:00:00.0000000Z' WHERE path = '{path}'"));
+
+    private Task RunAsync() => HandleAsync(imports.Register(set.PackagePath), Token);
+
+    private Task HandleAsync(Guid id, CancellationToken cancellationToken) => HandleAsync(id.ToString(), cancellationToken);
+
+    private Task HandleAsync(string payload, CancellationToken cancellationToken)
+    {
+        var stage = new ImportPackageStage(
+            imports,
+            set.Reader(),
+            new PackageItemMatcher(new FileMatcherFactory()),
+            new AiProviderRegistry(providers, set.Target.Clock),
+            availability,
+            sender,
+            publisher,
+            set.Target.Clock,
+            NullLogger<ImportPackageStage>.Instance);
+        var work = WorkItem.Create(Id<ProcessingJob>.New(), null, PackageImportJobs.Stage, ResourcePool.Io, (int)JobPriority.UserAction, payload, LibraryTestBed.Start);
+        return stage.HandleAsync(new WorkItemContext(work, scheduler), cancellationToken);
+    }
+
+    private JobScheduler CreateScheduler()
+    {
+        var limits = new Dictionary<ResourcePool, int> { [ResourcePool.Io] = 1, [ResourcePool.Cpu] = 1, [ResourcePool.Ai] = 1 };
+        var created = new JobScheduler(Library, [], limits, new JobProgressTracker(set.Target.Clock), set.Target.Clock, NullLogger.Instance);
+        created.Start(startPaused: false);
+        return created;
+    }
+
+    private List<string?> Backups() =>
+        Directory.Exists(Layout.BackupsDirectory) ? [.. Directory.EnumerateFiles(Layout.BackupsDirectory).Select(Path.GetFileName)] : [];
+
+    private async Task<(Guid Report, byte[] Copy, List<string?> Backups)> SnapshotAsync() =>
+        ((await Library.ImportReport.GetAsync(Token))!.Import.Id, await File.ReadAllBytesAsync(Layout.ImportedPackagePath, Token), Backups());
+
+    private async Task AssertUnchangedAsync((Guid Report, byte[] Copy, List<string?> Backups) before)
+    {
+        var after = await SnapshotAsync();
+        Assert.Equal(before.Report, after.Report);
+        Assert.Equal(before.Copy, after.Copy);
+        Assert.Equal(before.Backups, after.Backups);
+        Assert.False(File.Exists(Layout.PartialImportedPackagePath));
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+        Assert.False(scheduler.IsPoolPaused(ResourcePool.Ai));
+    }
+
+    private sealed class StubAvailability : IModelAvailability
+    {
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public bool Installed { get; set; } = true;
+
+        public Task<bool> IsInstalledAsync(ModelPurpose purpose, CancellationToken cancellationToken) =>
+            Task.FromResult(Installed && purpose == ModelPurpose.Embedding);
+    }
+
+    // Makes real backups, and records the analysis it's asked to queue.
+    private sealed class BackupSender(LibraryTestBed bed) : FakeSender
+    {
+        public bool Fails { get; set; }
+
+        public List<AnalyzeItemsCommand> Analyses { get; } = [];
+
+        // Backup names have the time in them.
+        public void Tick() => bed.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        public override async Task<TResponse> Send<TResponse>(MediatR.IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            if (request is not CreateLibraryBackupCommand command)
+            {
+                return await base.Send(request, cancellationToken);
+            }
+
+            if (Fails)
+            {
+                return (TResponse)(object)new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NotWritten);
+            }
+
+            var session = new LibrarySession();
+            await session.SetCurrentAsync(bed.Library);
+            var handler = new CreateLibraryBackupCommandHandler(session, bed.Store, NullLogger<CreateLibraryBackupCommandHandler>.Instance);
+            return (TResponse)(object)await handler.Handle(command, cancellationToken);
+        }
+
+        protected override object? Handle(object request)
+        {
+            Analyses.Add(Assert.IsType<AnalyzeItemsCommand>(request));
+            return Id<ProcessingJob>.New();
+        }
+    }
+}

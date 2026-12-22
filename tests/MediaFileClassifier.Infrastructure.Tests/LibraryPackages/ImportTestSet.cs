@@ -98,7 +98,7 @@ internal sealed class ImportTestSet : IAsyncDisposable
         appData.Dispose();
     }
 
-    private static MediaItem Item(
+    internal static MediaItem Item(
         Id<IndexedFolder> folder,
         string path,
         long size,

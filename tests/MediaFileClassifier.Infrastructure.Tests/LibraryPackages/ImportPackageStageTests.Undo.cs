@@ -1,3 +1,6 @@
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -9,6 +12,7 @@ using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportChanges;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
 using MediatR;
@@ -201,6 +205,56 @@ public sealed partial class ImportPackageStageTests
         Assert.True(File.Exists(damaged));
     }
 
+    [Fact]
+    public async Task Changes_SinceTheImport_AreCounted()
+    {
+        await FavoriteInPackageAsync("album/name.jpg");
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        Assert.Equal(new ImportChangeCounts(0, 0, 0, 0, 0), await app.ChangesAsync(import.Id));
+
+        set.Target.Clock.Advance(TimeSpan.FromMinutes(1));
+        var now = set.Target.Clock.GetUtcNow();
+        await app.Library.Items.SetFavoriteAsync([Target("beach").Id], true, now, Token);
+        Assert.True(await app.Library.Collections.AddAsync(Collection.Create("Later", now), Token));
+
+        var changes = await app.ChangesAsync(import.Id);
+        Assert.Equal(new ImportChangeCounts(1, 0, 0, 0, 1), changes);
+        Assert.Equal(2, changes!.Total);
+        Assert.Null(await app.ChangesAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task Changes_AfterResolving_CountTheResolvedItems()
+    {
+        await FavoriteInPackageAsync("album/name.jpg");
+        var import = await ImportAsync();
+        set.Target.Clock.Advance(TimeSpan.FromMinutes(1));
+        await MergeAsync(("name.jpg", "name"));
+        await using var app = await OpenInAppAsync();
+
+        Assert.Equal(1, (await app.ChangesAsync(import.Id))!.EditedItems);
+    }
+
+    [Fact]
+    public async Task Changes_AddedRemovedAndAnalysedItems_AreCounted()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var later = set.Target.Clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE media_item SET imported_at = {later.ToUnixTimeMilliseconds()} WHERE id = '{Target("name").Id.Value}'"));
+        await ExecuteAsync(FormattableString.Invariant($"DELETE FROM media_item WHERE id = '{Target("beach").Id.Value}'"));
+        var model = await app.Library.Models.GetOrAddAsync(new ModelIdentity("local", "ocr", "1"), later, Token);
+        var run = AnalysisRun.Start(Target("name").Id, AnalyzerKeys.Ocr, model, null, later);
+        run.Complete(later);
+        await app.Library.AnalyzerStates.ApplyRunAsync(run, [], [], 1, AnalyzerState.Done(Target("name").Id, AnalyzerKeys.Ocr, run.Id, later), Token);
+
+        var changes = await app.ChangesAsync(import.Id);
+
+        // The re-dated item counts as added, so one of the items the import left is gone besides the deleted one.
+        Assert.Equal((1, 2, 1), (changes!.ItemsAdded, changes.ItemsRemoved, changes.AnalysisResults));
+    }
+
     private async Task<PackageImport> ImportAsync()
     {
         await RunAsync();
@@ -243,6 +297,9 @@ public sealed partial class ImportPackageStageTests
 
         public Task<UndoPackageImportResult> UndoAsync(Guid importId) =>
             services.GetRequiredService<ISender>().Send(new UndoPackageImportCommand(importId), Token);
+
+        public Task<ImportChangeCounts?> ChangesAsync(Guid importId) =>
+            services.GetRequiredService<ISender>().Send(new GetImportChangesQuery(importId), Token);
 
         public Task ExpireAsync() => services.GetRequiredService<ISender>().Send(new ExpireImportBackupsCommand(), Token);
 

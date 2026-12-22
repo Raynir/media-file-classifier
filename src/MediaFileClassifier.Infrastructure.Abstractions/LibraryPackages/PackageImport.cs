@@ -72,6 +72,18 @@ public sealed record PackageImportSummary
 
     /// <summary>Gets the name of the search model at the import, or <see langword="null"/> when none was installed.</summary>
     public string? SearchModel { get; init; }
+
+    /// <summary>
+    /// Gets how many items the library had when the import ended, so the Undo dialog can count the removed ones. The
+    /// report store fills it in.
+    /// </summary>
+    public int? ItemCount { get; init; }
+
+    /// <summary>
+    /// Gets a fingerprint of every collection as the import left it, by collection ID, so the Undo dialog can count the
+    /// changed ones: collections have no dates of change.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Collections { get; init; }
 }
 
 /// <summary>

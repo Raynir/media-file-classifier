@@ -220,6 +220,7 @@ public sealed class ImportPackageStage(
                     UnavailableModels = merge.UnavailableModels,
                     QueuedToEmbed = merge.ItemsToEmbed.Count,
                     SearchModel = searchModel?.ModelName,
+                    Collections = await CollectionFingerprints.ReadAsync(library.Collections, CancellationToken.None).ConfigureAwait(false),
                 },
             };
             var previousBackup = (await library.ImportReport.GetAsync(CancellationToken.None).ConfigureAwait(false))?.Import.BackupFileName;

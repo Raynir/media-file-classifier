@@ -1,4 +1,4 @@
-namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+﻿namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 
 /// <summary>
 /// Stores the report of the last metadata import with the library (E07-S09, D935), so it survives a restart: the
@@ -105,6 +105,13 @@ public interface IPackageImportReportStore
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when it's stored.</returns>
     Task ForgetBackupAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts what changed in the library's items since the report's import ended: what Undo would lose.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The counts, or <see langword="null"/> without a report.</returns>
+    Task<PackageImportItemChanges?> GetItemChangesAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -219,3 +226,16 @@ public sealed record PackageImportItemFilter(
     bool? Changed = null,
     PackageUnmatchedReason? Reason = null,
     bool Skipped = false);
+
+/// <summary>
+/// What changed in the library's items since a metadata import ended. A removed tag or cleared value leaves no date, so
+/// an item whose only change was one isn't counted as edited.
+/// </summary>
+/// <param name="EditedItems">
+/// Items the user edited: values, tags, rejected tags, favorite, review, and matches or conflicts of the report resolved
+/// later.
+/// </param>
+/// <param name="AnalysisResults">Completed analysis runs.</param>
+/// <param name="ItemsAdded">Items added to the library.</param>
+/// <param name="ItemsRemoved">Items removed from the library.</param>
+public sealed record PackageImportItemChanges(int EditedItems, int AnalysisResults, int ItemsAdded, int ItemsRemoved);

@@ -1,4 +1,8 @@
 using System.Globalization;
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -40,7 +44,8 @@ internal sealed partial class PackageImportReportStore(
                 await db.PackageImports.ExecuteDeleteAsync(token).ConfigureAwait(false);
                 InsertItems(db, report.Items, token);
                 InsertMatches(db, report.Matches, token);
-                db.PackageImports.Add(report.Import);
+                var items = await db.MediaItems.CountAsync(token).ConfigureAwait(false);
+                db.PackageImports.Add(report.Import with { Summary = report.Import.Summary with { ItemCount = items } });
                 // Copies: EF writes the new numbers into the entities it adds.
                 db.PackageImportConflicts.AddRange(report.Conflicts.Select(conflict => conflict with { Id = 0 }));
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
@@ -249,6 +254,55 @@ internal sealed partial class PackageImportReportStore(
             cancellationToken).ConfigureAwait(false);
         RaiseChanged();
     }
+
+    /// <inheritdoc />
+    public Task<PackageImportItemChanges?> GetItemChangesAsync(CancellationToken cancellationToken = default) =>
+        connections.ReadAsync<PackageImportItemChanges?>(
+            async (db, token) =>
+            {
+                await using var snapshot = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
+                var import = await db.PackageImports.AsNoTracking().SingleOrDefaultAsync(token).ConfigureAwait(false);
+                if (import is null)
+                {
+                    return null;
+                }
+
+                var since = import.FinishedAt;
+                var edited = new HashSet<Id<MediaItem>>(await db.MediaItems
+                    .Where(item => item.FavoriteChangedAt > since
+                        || (item.ReviewStatus == ReviewStatus.Reviewed && item.ReviewStatusChangedAt > since)
+                        || db.UserFieldValues.Any(value => value.ItemId == item.Id && value.UpdatedAt > since)
+                        || db.TagAssignments.Any(tag => tag.ItemId == item.Id && tag.Source == MetadataSource.User && tag.CreatedAt > since)
+                        || db.TagRejections.Any(rejection => rejection.ItemId == item.Id && rejection.RejectedAt > since))
+                    .Select(item => item.Id)
+                    .ToListAsync(token)
+                    .ConfigureAwait(false));
+
+                // Resolving the report later merges values dated as in the package.
+                edited.UnionWith(await db.PackageImportMatches
+                    .Where(match => match.Changes != PackageItemChangeKinds.None
+                        && db.PackageImportItems.Any(item => item.PackageItemId == match.PackageItemId
+                            && item.Decision == PackageItemDecision.Merge && item.DecidedAt > since))
+                    .Select(match => match.ItemId)
+                    .ToListAsync(token)
+                    .ConfigureAwait(false));
+                edited.UnionWith(await db.PackageImportConflicts
+                    .Where(conflict => conflict.Decision == PackageConflictDecision.TakeIncoming && conflict.DecidedAt > since)
+                    .Select(conflict => conflict.ItemId)
+                    .ToListAsync(token)
+                    .ConfigureAwait(false));
+
+                // An item added since is lost as a whole, so it isn't also an edited one.
+                var addedIds = await db.MediaItems.Where(item => item.ImportedAt > since).Select(item => item.Id).ToListAsync(token).ConfigureAwait(false);
+                edited.ExceptWith(addedIds);
+                var analyses = await db.AnalysisRuns
+                    .CountAsync(run => run.Status == AnalysisRunStatus.Completed && run.CompletedAt > since, token)
+                    .ConfigureAwait(false);
+                var total = await db.MediaItems.CountAsync(token).ConfigureAwait(false);
+                var removed = Math.Max(0, (import.Summary.ItemCount ?? 0) - (total - addedIds.Count));
+                return new PackageImportItemChanges(edited.Count, analyses, addedIds.Count, removed);
+            },
+            cancellationToken);
 
     private static IQueryable<PackageImportItem> Filter(LibraryDbContext db, PackageImportItemFilter filter)
     {

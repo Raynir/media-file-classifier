@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
@@ -39,4 +40,10 @@ public sealed record AnalyzeItemsCommand(
     /// E08-S03-T03, D021), also when its results didn't change. Never combined with <see cref="Staged"/> (D642).
     /// </summary>
     public bool ReturnToReview { get; init; }
+
+    /// <summary>
+    /// Gets the scheduler to queue the job in, for a job, whose library may be closing; <see langword="null"/> for the
+    /// open library's.
+    /// </summary>
+    public IJobScheduler? Scheduler { get; init; }
 }

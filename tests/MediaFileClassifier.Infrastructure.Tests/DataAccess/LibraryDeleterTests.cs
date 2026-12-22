@@ -163,6 +163,18 @@ public sealed class LibraryDeleterTests
     }
 
     [Fact]
+    public async Task Delete_OnlyTheImportedPackageLeft_IsFinished()
+    {
+        var layout = LibraryLayout.For(Path.GetTempPath(), "import-left-" + Guid.NewGuid().ToString("N"));
+        WriteFile(layout.ImportedPackagePath);
+
+        var result = await NewDeleter().DeleteAsync(layout.RootDirectory, Token);
+
+        Assert.True(result.FolderRemoved);
+        Assert.False(Directory.Exists(layout.RootDirectory));
+    }
+
+    [Fact]
     public async Task Delete_ADeleteCutShort_IsFinished_AndUnknownFilesSurvive()
     {
         await using var bed = await LibraryTestBed.CreateAsync();

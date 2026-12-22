@@ -50,6 +50,16 @@ public sealed class ImportPackageCommandHandlerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Handle_ImportOfAnotherLibraryWaiting_KeepsItsRequest()
+    {
+        var waiting = imports.Register("other.mfcpkg");
+
+        await HandleAsync();
+
+        Assert.Equal("other.mfcpkg", imports.Find(waiting));
+    }
+
+    [Fact]
     public async Task Handle_ImportUnfinished_IsBusyAndQueuesNothing()
     {
         library.JobList.Unfinished.Add(new ProcessingJob

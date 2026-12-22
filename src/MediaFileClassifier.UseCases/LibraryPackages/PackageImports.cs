@@ -31,7 +31,7 @@ public sealed class PackageImports
     public PackageImportOutcome? LastOutcome => Volatile.Read(ref lastOutcome);
 
     /// <summary>
-    /// Keeps a request for the job that runs it, forgetting those of earlier imports, which have ended.
+    /// Keeps a request for the job that runs it. Other requests stay: an import of another library may wait to be resumed.
     /// </summary>
     /// <param name="packagePath">The package file.</param>
     /// <returns>The request's ID, the work item's payload.</returns>
@@ -39,7 +39,6 @@ public sealed class PackageImports
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
 
-        requests.Clear();
         var id = Guid.NewGuid();
         requests[id] = packagePath;
         return id;

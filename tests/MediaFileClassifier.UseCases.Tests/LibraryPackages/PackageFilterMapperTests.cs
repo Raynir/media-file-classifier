@@ -58,6 +58,7 @@ public sealed class PackageFilterMapperTests
     [InlineData("""{ "version": 1, "filters": [ {"id":"collection","value":{"values":[]}} ] }""")]
     [InlineData("""{ "version": 1 }""")]
     [InlineData("""{ "filters": [], "filters": [] }""")]
+    [InlineData("""{ "filters": [ {"id":"collection","value":{"values":["\ud83d"]}} ] }""")]
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("not JSON")]

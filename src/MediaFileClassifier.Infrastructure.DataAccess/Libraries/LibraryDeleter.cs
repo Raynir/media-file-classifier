@@ -88,6 +88,7 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
         && (File.Exists(layout.LockFilePath)
             || Directory.Exists(layout.ThumbnailsDirectory)
             || Directory.Exists(layout.BackupsDirectory)
+            || Directory.Exists(layout.ImportsDirectory)
             || LibraryFiles.DatabaseFileNames.Skip(1).Any(name => File.Exists(Path.Combine(layout.RootDirectory, name))));
 
     private LibraryDeletionPreview Inspect(LibraryLayout layout)

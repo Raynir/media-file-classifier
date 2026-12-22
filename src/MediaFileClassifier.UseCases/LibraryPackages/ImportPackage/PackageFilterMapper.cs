@@ -33,9 +33,9 @@ public static class PackageFilterMapper
                 ? Map(filtersJson, root, filters, folders, collections)
                 : new(filtersJson, 0);
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
         {
-            // Unreadable (also a property twice): the app shows no filters for it, here as in the source library.
+            // Unreadable (also a property twice or broken text): the app shows no filters for it, here as in the source library.
             return new(filtersJson, 0);
         }
     }

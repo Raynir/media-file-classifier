@@ -229,6 +229,7 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
         Assert.True(File.Exists(outcome.BackupPath));
         Assert.True((await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token))!.IsFavorite);
         Assert.NotEmpty(publisher.Notifications);
+        Assert.False(File.Exists(Layout.ImportedPackagePath));
         Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
     }
 
@@ -295,6 +296,7 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
 
         var queued = sender.Analyses;
         Assert.Equal(jobs, queued.Count);
+        Assert.All(queued, command => Assert.Same(scheduler, command.Scheduler));
         Assert.All(queued, command => Assert.Equal([AnalyzerKeys.Embedding], command.Analyzers!));
         var summary = (await Library.ImportReport.GetAsync(Token))!.Import.Summary;
         Assert.Equal(queued.Sum(command => command.ItemIds.Count), summary.QueuedToEmbed);
@@ -341,14 +343,14 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
     {
         var stage = new ImportPackageStage(
             imports,
-            set.Reader(),
-            new PackageItemMatcher(new FileMatcherFactory()),
             new AiProviderRegistry(providers, set.Target.Clock),
-            availability,
             sender,
             publisher,
             set.Target.Clock,
-            NullLogger<ImportPackageStage>.Instance);
+            NullLogger<ImportPackageStage>.Instance,
+            set.Reader(),
+            new FileMatcherFactory(),
+            availability);
         var work = WorkItem.Create(Id<ProcessingJob>.New(), null, PackageImportJobs.Stage, ResourcePool.Io, (int)JobPriority.UserAction, payload, LibraryTestBed.Start);
         return stage.HandleAsync(new WorkItemContext(work, scheduler), cancellationToken);
     }
@@ -415,7 +417,7 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
             }
 
             var session = new LibrarySession();
-            await session.SetCurrentAsync(bed.Library);
+            // No library is open for the session, as while the job's library closes.
             var handler = new CreateLibraryBackupCommandHandler(session, bed.Store, NullLogger<CreateLibraryBackupCommandHandler>.Instance);
             return (TResponse)(object)await handler.Handle(command, cancellationToken);
         }

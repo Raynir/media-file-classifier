@@ -9,6 +9,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.Abstractions.Matching;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
@@ -24,24 +25,24 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 /// copy as they were and deletes the new backup; after that nothing is cancelled any more, so the report isn't lost.
 /// </summary>
 /// <param name="imports">The requests and progress of this app run's imports.</param>
-/// <param name="reader">Opens the package.</param>
-/// <param name="matcher">Matches its items with the library's.</param>
 /// <param name="registry">The AI providers, for the installed embedding models.</param>
-/// <param name="models">Tells whether the search model's files are installed.</param>
 /// <param name="sender">Sends the backup and analysis commands.</param>
 /// <param name="publisher">Tells the views what changed.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="reader">Opens the package, or <c>null</c> where packages can't be read: the other jobs still run there.</param>
+/// <param name="matchers">Matches its items with the library's, or <c>null</c> like the reader.</param>
+/// <param name="models">Tells whether the search model's files are installed, or <c>null</c> where there are none.</param>
 public sealed class ImportPackageStage(
     PackageImports imports,
-    ILibraryPackageReader reader,
-    PackageItemMatcher matcher,
     IAiProviderRegistry registry,
-    IModelAvailability models,
     ISender sender,
     IPublisher publisher,
     TimeProvider clock,
-    ILogger<ImportPackageStage> logger) : IStageHandler
+    ILogger<ImportPackageStage> logger,
+    ILibraryPackageReader? reader = null,
+    IFileMatcherFactory? matchers = null,
+    IModelAvailability? models = null) : IStageHandler
 {
     private const int CopyBufferSize = 1 << 20;
 
@@ -146,10 +147,15 @@ public sealed class ImportPackageStage(
 
     private async Task<PackageImportResult> ImportAsync(WorkItemContext context, Run run, CancellationToken cancellationToken)
     {
+        if (reader is null || matchers is null)
+        {
+            throw new PackageImportException("Packages can't be read here.");
+        }
+
         var started = Stopwatch.GetTimestamp();
         var library = run.Library;
         imports.Report(new PackageImportProgress(PackageImportStage.Backup));
-        var backup = await sender.Send(new CreateLibraryBackupCommand(), cancellationToken).ConfigureAwait(false);
+        var backup = await sender.Send(new CreateLibraryBackupCommand { Library = library }, cancellationToken).ConfigureAwait(false);
         run.BackupPath = backup.Backup?.Path
             ?? throw new PackageImportException("The backup couldn't be made.") { Failure = PackageImportFailure.BackupFailed };
 
@@ -177,7 +183,7 @@ public sealed class ImportPackageStage(
             folders = (await package.ReadFoldersAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(folder => folder.Id, folder => folder.Label);
 
             imports.Report(new PackageImportProgress(PackageImportStage.Matching, 0, summary.ItemCount));
-            matches = await matcher
+            matches = await new PackageItemMatcher(matchers)
                 .MatchAsync(library, package, new Progress(imports, PackageImportStage.Matching, summary.ItemCount), cancellationToken)
                 .ConfigureAwait(false);
             var pairs = matches.Items
@@ -238,10 +244,16 @@ public sealed class ImportPackageStage(
                 merge.Conflicts.Count);
             return new PackageImportResult(import.Id, matches.MatchedCount, matches.NeedsReviewCount, matches.UnmatchedCount, merge.Conflicts.Count);
         }
+        catch
+        {
+            // The previous report stays: this import's copy must not pass for its package.
+            TryDelete(library.Layout.ImportedPackagePath);
+            throw;
+        }
         finally
         {
             // Also when the report couldn't be stored: the library did change.
-            await AnnounceAsync(merge).ConfigureAwait(false);
+            await AnnounceAsync(merge, context.Scheduler).ConfigureAwait(false);
         }
     }
 
@@ -271,7 +283,7 @@ public sealed class ImportPackageStage(
     }
 
     private async Task<IReadOnlyList<ModelIdentity>> GetInstalledModelsAsync(CancellationToken cancellationToken) =>
-        await models.IsInstalledAsync(ModelPurpose.Embedding, cancellationToken).ConfigureAwait(false)
+        models is not null && await models.IsInstalledAsync(ModelPurpose.Embedding, cancellationToken).ConfigureAwait(false)
             ? [.. registry.GetProviders<IImageEmbeddingProvider>().Select(provider => provider.Model)
                 .Concat(registry.GetProviders<ITextEmbeddingProvider>().Select(provider => provider.Model))
                 .Distinct()]
@@ -325,13 +337,13 @@ public sealed class ImportPackageStage(
         }
     }
 
-    private async Task AnnounceAsync(PackageMergeResult merge)
+    private async Task AnnounceAsync(PackageMergeResult merge, IJobScheduler scheduler)
     {
         try
         {
             if (merge.ItemsToEmbed.Count > 0)
             {
-                await sender.Send(new AnalyzeItemsCommand(merge.ItemsToEmbed, [AnalyzerKeys.Embedding]), CancellationToken.None).ConfigureAwait(false);
+                await sender.Send(new AnalyzeItemsCommand(merge.ItemsToEmbed, [AnalyzerKeys.Embedding]) { Scheduler = scheduler }, CancellationToken.None).ConfigureAwait(false);
             }
 
             IReadOnlyList<Id<MediaItem>> changed = merge.ChangedItemIds;

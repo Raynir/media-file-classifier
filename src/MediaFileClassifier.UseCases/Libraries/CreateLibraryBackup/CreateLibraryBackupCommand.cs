@@ -12,7 +12,13 @@ namespace MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
 /// makes one before it merges (D931), and the library backup feature (E02-S09) reuses it. Restore it with
 /// <see cref="RestoreLibrary.RestoreLibraryFromBackupCommand"/>.
 /// </summary>
-public sealed record CreateLibraryBackupCommand : IRequest<CreateLibraryBackupResult>;
+public sealed record CreateLibraryBackupCommand : IRequest<CreateLibraryBackupResult>
+{
+    /// <summary>
+    /// Gets the library to back up, for a job, whose library may be closing; <see langword="null"/> for the open one.
+    /// </summary>
+    public IOpenLibrary? Library { get; init; }
+}
 
 /// <summary>
 /// Why a backup wasn't made.
@@ -62,7 +68,7 @@ public sealed class CreateLibraryBackupCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (session.Current is not { } library)
+        if ((request.Library ?? session.Current) is not { } library)
         {
             return new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NoLibrary);
         }

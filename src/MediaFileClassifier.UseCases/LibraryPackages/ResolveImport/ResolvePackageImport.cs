@@ -1,0 +1,342 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediatR;
+using Microsoft.Extensions.Logging;
+
+namespace MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
+
+/// <summary>
+/// Merges the matches of the last import's report that needed review and that the user confirmed (E07-S09-T04, D930). Each
+/// pair is a package item and the library item it merges into. The items merge from the package copy kept in the library
+/// (<c>imports/last.mfcpkg</c>), without the package's collections and saved searches, which the import merged already.
+/// Items that are merged already are left alone, so repeating a choice changes nothing.
+/// </summary>
+/// <param name="Pairs">The confirmed pairs; a package item may come with several library items.</param>
+public sealed record MergePackageMatchesCommand(IReadOnlyList<PackageMergePair> Pairs) : IRequest<PackageResolveResult>;
+
+/// <summary>
+/// Stores that Needs review items were skipped (they're listed as unmatched then), or that they are to be reviewed again.
+/// Nothing in the library changes.
+/// </summary>
+/// <param name="PackageItemIds">The package items.</param>
+/// <param name="Decision">Skip, or None to review again; merging has its own command.</param>
+public sealed record DecidePackageMatchesCommand(IReadOnlyCollection<Guid> PackageItemIds, PackageItemDecision Decision) : IRequest<PackageResolveResult>;
+
+/// <summary>
+/// Decides conflicts of the last import's report. Taking the package's value changes the library items, as the user's own
+/// edit (D935, DNEW-8); keeping the library's value, or deciding again later, only stores the choice. A taken value can't be
+/// changed back here: the user edits the item.
+/// </summary>
+/// <param name="ConflictIds">The conflicts' numbers in the report.</param>
+/// <param name="Decision">The choice.</param>
+public sealed record ResolvePackageConflictsCommand(IReadOnlyCollection<long> ConflictIds, PackageConflictDecision Decision) : IRequest<PackageResolveResult>;
+
+/// <summary>
+/// What resolving did, or why it didn't.
+/// </summary>
+/// <param name="Outcome">How it ended.</param>
+/// <param name="MergedCount">Library items merged into, or taken into, by this call.</param>
+/// <param name="GoneItemIds">For <see cref="PackageResolveOutcome.ItemGone"/>: the library items that are gone or removed.</param>
+public sealed record PackageResolveResult(PackageResolveOutcome Outcome, int MergedCount = 0, IReadOnlyList<Id<MediaItem>>? GoneItemIds = null)
+{
+    /// <summary>
+    /// Gets whether the library changed. After <see cref="PackageResolveOutcome.DecisionNotStored"/> it did.
+    /// </summary>
+    public bool LibraryChanged => MergedCount > 0 || Outcome == PackageResolveOutcome.DecisionNotStored;
+}
+
+/// <summary>
+/// How resolving ended. Nothing was changed unless it says so.
+/// </summary>
+public enum PackageResolveOutcome
+{
+    /// <summary>
+    /// Done and stored.
+    /// </summary>
+    Done,
+
+    /// <summary>
+    /// No library is open, or processing isn't available.
+    /// </summary>
+    Unavailable,
+
+    /// <summary>
+    /// An import is running or waiting; its report will replace this one.
+    /// </summary>
+    ImportRunning,
+
+    /// <summary>
+    /// The library has no import report.
+    /// </summary>
+    NoReport,
+
+    /// <summary>
+    /// The package copy in the library is gone, so the matches can't be merged; the user can import the package again.
+    /// </summary>
+    PackageCopyMissing,
+
+    /// <summary>
+    /// The package copy isn't the one the report is of (another size, or it can't be read).
+    /// </summary>
+    PackageCopyChanged,
+
+    /// <summary>
+    /// A library item of a pair or conflict is gone, or was removed since the matching; see
+    /// <see cref="PackageResolveResult.GoneItemIds"/>. Nothing was merged: the view refreshes and the user chooses again.
+    /// </summary>
+    ItemGone,
+
+    /// <summary>
+    /// A pair, item or conflict isn't in the report, or isn't open to this choice.
+    /// </summary>
+    UnknownChoice,
+
+    /// <summary>
+    /// The library was changed, but the choice couldn't be stored, so the report still shows it as open. Choosing again is
+    /// harmless.
+    /// </summary>
+    DecisionNotStored,
+}
+
+/// <summary>
+/// Handles <see cref="MergePackageMatchesCommand"/>, <see cref="DecidePackageMatchesCommand"/> and
+/// <see cref="ResolvePackageConflictsCommand"/>. Resolving isn't a job, so it can't be cancelled by the job system; a
+/// cancelled token rolls an unfinished merge back.
+/// </summary>
+/// <param name="reader">Opens the package copy.</param>
+/// <param name="support">Builds the merge options and announces the changes.</param>
+/// <param name="clock">Clock.</param>
+/// <param name="logger">Logger.</param>
+/// <param name="jobs">The job system, or <c>null</c> where there's none.</param>
+public sealed class ResolvePackageImportHandler(
+    ILibraryPackageReader reader,
+    PackageMergeSupport support,
+    TimeProvider clock,
+    ILogger<ResolvePackageImportHandler> logger,
+    IJobSystem? jobs = null) :
+    IRequestHandler<MergePackageMatchesCommand, PackageResolveResult>,
+    IRequestHandler<DecidePackageMatchesCommand, PackageResolveResult>,
+    IRequestHandler<ResolvePackageConflictsCommand, PackageResolveResult>
+{
+    // One resolve at a time, so two quick clicks don't merge the same items twice.
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
+    /// <inheritdoc />
+    public Task<PackageResolveResult> Handle(MergePackageMatchesCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return RunAsync((scheduler, token) => MergeAsync(scheduler, request.Pairs, token), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<PackageResolveResult> Handle(DecidePackageMatchesCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Decision == PackageItemDecision.Merge)
+        {
+            throw new ArgumentException("Merging has its own command.", nameof(request));
+        }
+
+        return RunAsync((scheduler, token) => DecideAsync(scheduler.Library, request, token), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<PackageResolveResult> Handle(ResolvePackageConflictsCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return RunAsync((scheduler, token) => ResolveConflictsAsync(scheduler.Library, request, token), cancellationToken);
+    }
+
+    private async Task<PackageResolveResult> RunAsync(Func<IJobScheduler, CancellationToken, Task<PackageResolveResult>> resolve, CancellationToken cancellationToken)
+    {
+        if (jobs?.Current is not { } scheduler)
+        {
+            return new(PackageResolveOutcome.Unavailable);
+        }
+
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var unfinished = await scheduler.Library.Jobs.GetUnfinishedJobsAsync(cancellationToken).ConfigureAwait(false);
+            return unfinished.Any(job => job.Type == PackageImportJobs.Job)
+                ? new(PackageResolveOutcome.ImportRunning)
+                : await resolve(scheduler, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    private async Task<PackageResolveResult> DecideAsync(IOpenLibrary library, DecidePackageMatchesCommand request, CancellationToken cancellationToken)
+    {
+        if (await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false) is null)
+        {
+            return new(PackageResolveOutcome.NoReport);
+        }
+
+        var ids = request.PackageItemIds.Distinct().ToList();
+        var entries = await library.ImportReport.GetItemsAsync(ids, cancellationToken).ConfigureAwait(false);
+        if (entries.Count != ids.Count || entries.Any(entry => entry.Item.Outcome != PackageMatchOutcome.NeedsReview || entry.Item.Decision == PackageItemDecision.Merge))
+        {
+            return new(PackageResolveOutcome.UnknownChoice);
+        }
+
+        await library.ImportReport.DecideItemsAsync(ids, request.Decision, clock.GetUtcNow(), null, cancellationToken).ConfigureAwait(false);
+        return new(PackageResolveOutcome.Done);
+    }
+
+    private async Task<PackageResolveResult> MergeAsync(IJobScheduler scheduler, IReadOnlyList<PackageMergePair> requested, CancellationToken cancellationToken)
+    {
+        var library = scheduler.Library;
+        var overview = await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (overview is null)
+        {
+            return new(PackageResolveOutcome.NoReport);
+        }
+
+        var packageIds = requested.Select(pair => pair.PackageItemId).Distinct().ToList();
+        var entries = (await library.ImportReport.GetItemsAsync(packageIds, cancellationToken).ConfigureAwait(false)).ToDictionary(entry => entry.Item.PackageItemId);
+        var pairs = new List<PackageMergePair>();
+        foreach (var pair in requested.Distinct())
+        {
+            if (!entries.TryGetValue(pair.PackageItemId, out var entry)
+                || entry.Item.Outcome != PackageMatchOutcome.NeedsReview
+                || entry.Matches.All(match => match.ItemId != pair.TargetItemId))
+            {
+                return new(PackageResolveOutcome.UnknownChoice);
+            }
+
+            // Merged already, which a repeated click or a second window can cause: its data is in the library.
+            if (entry.Item.Decision != PackageItemDecision.Merge)
+            {
+                pairs.Add(pair);
+            }
+        }
+
+        if (pairs.Count == 0)
+        {
+            return new(PackageResolveOutcome.Done);
+        }
+
+        var copy = library.Layout.ImportedPackagePath;
+        if (!File.Exists(copy))
+        {
+            return new(PackageResolveOutcome.PackageCopyMissing);
+        }
+
+        if (new FileInfo(copy).Length != overview.Import.PackageSize)
+        {
+            return new(PackageResolveOutcome.PackageCopyChanged);
+        }
+
+        var gone = await FindGoneAsync(library, pairs.Select(pair => pair.TargetItemId), cancellationToken).ConfigureAwait(false);
+        if (gone.Count > 0)
+        {
+            return new(PackageResolveOutcome.ItemGone, GoneItemIds: gone);
+        }
+
+        var opened = await reader.OpenAsync(copy, cancellationToken).ConfigureAwait(false);
+        if (opened.Package is not { } package)
+        {
+            logger.LogWarning("The package copy of the import report can't be read: {Problem}", opened.Refusal);
+            return new(PackageResolveOutcome.PackageCopyChanged);
+        }
+
+        PackageMergeResult merge;
+        await using (package.ConfigureAwait(false))
+        {
+            var setup = await support.CreateOptionsAsync(library, includeLibraryData: false, null, null, cancellationToken).ConfigureAwait(false);
+            merge = await library.PackageMerger.MergeAsync(package.ReadPath, pairs, setup.Options, null, cancellationToken).ConfigureAwait(false);
+        }
+
+        // The merge is saved. Whatever happens to the report, the views and the embedding queue must hear of it.
+        try
+        {
+            await library.ImportReport.DecideItemsAsync(
+                [.. pairs.Select(pair => pair.PackageItemId).Distinct()],
+                PackageItemDecision.Merge,
+                clock.GetUtcNow(),
+                merge,
+                CancellationToken.None).ConfigureAwait(false);
+            return new(PackageResolveOutcome.Done, merge.MergedCount);
+        }
+#pragma warning disable CA1031
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+#pragma warning restore CA1031
+        {
+            logger.LogError(exception, "Merged {Count} confirmed matches, but couldn't store the decision", merge.MergedCount);
+            return new(PackageResolveOutcome.DecisionNotStored, merge.MergedCount);
+        }
+        finally
+        {
+            await support.AnnounceAsync(merge, scheduler).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<PackageResolveResult> ResolveConflictsAsync(IOpenLibrary library, ResolvePackageConflictsCommand request, CancellationToken cancellationToken)
+    {
+        if (await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false) is null)
+        {
+            return new(PackageResolveOutcome.NoReport);
+        }
+
+        var ids = request.ConflictIds.Distinct().ToList();
+        var conflicts = (await library.ImportReport.GetConflictsAsync(cancellationToken).ConfigureAwait(false))
+            .Where(conflict => ids.Contains(conflict.Id))
+            .ToList();
+        if (conflicts.Count != ids.Count)
+        {
+            return new(PackageResolveOutcome.UnknownChoice);
+        }
+
+        IReadOnlyList<Id<MediaItem>> changed = [];
+        if (request.Decision == PackageConflictDecision.TakeIncoming)
+        {
+            // A value taken already is in the library; taking it again would overwrite the user's edits since.
+            var open = conflicts.Where(conflict => conflict.Decision != PackageConflictDecision.TakeIncoming).ToList();
+            var gone = await FindGoneAsync(library, open.Select(conflict => conflict.ItemId).Distinct(), cancellationToken).ConfigureAwait(false);
+            if (gone.Count > 0)
+            {
+                return new(PackageResolveOutcome.ItemGone, GoneItemIds: gone);
+            }
+
+            if (open.Count > 0)
+            {
+                changed = await library.PackageMerger.TakeIncomingAsync([.. open.Select(conflict => conflict.ToMergeConflict())], cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        try
+        {
+            await library.ImportReport.DecideConflictsAsync(ids, request.Decision, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            return new(PackageResolveOutcome.Done, changed.Count);
+        }
+#pragma warning disable CA1031
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+#pragma warning restore CA1031
+        {
+            logger.LogError(exception, "Took the package's values for {Count} items, but couldn't store the choice", changed.Count);
+            return new(PackageResolveOutcome.DecisionNotStored, changed.Count);
+        }
+        finally
+        {
+            await support.AnnounceChangedAsync(changed).ConfigureAwait(false);
+        }
+    }
+
+    // A library item that is gone, or was removed from the library.
+    private static async Task<IReadOnlyList<Id<MediaItem>>> FindGoneAsync(IOpenLibrary library, IEnumerable<Id<MediaItem>> itemIds, CancellationToken cancellationToken)
+    {
+        var wanted = itemIds.Distinct().ToList();
+        var present = (await library.Items.GetByIdsAsync(wanted, cancellationToken).ConfigureAwait(false))
+            .Where(item => item.Status != MediaItemStatus.Excluded)
+            .Select(item => item.Id)
+            .ToHashSet();
+        return [.. wanted.Where(id => !present.Contains(id))];
+    }
+}

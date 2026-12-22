@@ -1,19 +1,11 @@
 using System.Diagnostics;
-using MediaFileClassifier.Domain.Analysis;
-using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
-using MediaFileClassifier.Domain.Media;
-using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
-using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Matching;
-using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
-using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
-using MediaFileClassifier.UseCases.Metadata;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -25,24 +17,20 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 /// copy as they were and deletes the new backup; after that nothing is cancelled any more, so the report isn't lost.
 /// </summary>
 /// <param name="imports">The requests and progress of this app run's imports.</param>
-/// <param name="registry">The AI providers, for the installed embedding models.</param>
-/// <param name="sender">Sends the backup and analysis commands.</param>
-/// <param name="publisher">Tells the views what changed.</param>
+/// <param name="sender">Sends the backup command.</param>
+/// <param name="support">Builds the merge options and announces what a merge changed.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="reader">Opens the package, or <c>null</c> where packages can't be read: the other jobs still run there.</param>
 /// <param name="matchers">Matches its items with the library's, or <c>null</c> like the reader.</param>
-/// <param name="models">Tells whether the search model's files are installed, or <c>null</c> where there are none.</param>
 public sealed class ImportPackageStage(
     PackageImports imports,
-    IAiProviderRegistry registry,
     ISender sender,
-    IPublisher publisher,
+    PackageMergeSupport support,
     TimeProvider clock,
     ILogger<ImportPackageStage> logger,
     ILibraryPackageReader? reader = null,
-    IFileMatcherFactory? matchers = null,
-    IModelAvailability? models = null) : IStageHandler
+    IFileMatcherFactory? matchers = null) : IStageHandler
 {
     private const int CopyBufferSize = 1 << 20;
 
@@ -194,15 +182,14 @@ public sealed class ImportPackageStage(
                 .SelectMany(match => match.Candidates.Select(candidate => new PackageMergePair(match.Item.Id, candidate.ItemId)))
                 .ToList();
 
-            var installed = await GetInstalledModelsAsync(cancellationToken).ConfigureAwait(false);
-            searchModel = await FindSearchModelAsync(library, installed, cancellationToken).ConfigureAwait(false);
-            var options = new PackageMergeOptions
-            {
-                IsInstalled = registration => installed.Any(model => SearchModels.Matches(model, registration)),
-                IsSearchModel = searchModel is { } search ? registration => SearchModels.Matches(search, registration) : null,
-                MapFilters = (filters, collections) => PackageFilterMapper.Map(filters, matches.Folders, collections),
-                Committing = () => context.BeginFinalStep(cancellationToken),
-            };
+            var setup = await support.CreateOptionsAsync(
+                library,
+                includeLibraryData: true,
+                (filters, collections) => PackageFilterMapper.Map(filters, matches.Folders, collections),
+                () => context.BeginFinalStep(cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+            var options = setup.Options;
+            searchModel = setup.SearchModel;
             imports.Report(new PackageImportProgress(PackageImportStage.Merging, 0, pairs.Count));
             merge = await library.PackageMerger
                 .MergeAsync(package.ReadPath, pairs, options, new Progress(imports, PackageImportStage.Merging, pairs.Count), cancellationToken)
@@ -258,7 +245,7 @@ public sealed class ImportPackageStage(
         finally
         {
             // Also when the report couldn't be stored: the library did change.
-            await AnnounceAsync(merge, context.Scheduler).ConfigureAwait(false);
+            await support.AnnounceAsync(merge, context.Scheduler).ConfigureAwait(false);
         }
     }
 
@@ -287,35 +274,6 @@ public sealed class ImportPackageStage(
         }
     }
 
-    private async Task<IReadOnlyList<ModelIdentity>> GetInstalledModelsAsync(CancellationToken cancellationToken) =>
-        models is not null && await models.IsInstalledAsync(ModelPurpose.Embedding, cancellationToken).ConfigureAwait(false)
-            ? [.. registry.GetProviders<IImageEmbeddingProvider>().Select(provider => provider.Model)
-                .Concat(registry.GetProviders<ITextEmbeddingProvider>().Select(provider => provider.Model))
-                .Distinct()]
-            : [];
-
-    // The library's search model while it's installed, else the one new embeddings are made with; null without either.
-    private async Task<ModelIdentity?> FindSearchModelAsync(IOpenLibrary library, IReadOnlyList<ModelIdentity> installed, CancellationToken cancellationToken)
-    {
-        if (installed.Count == 0)
-        {
-            return null;
-        }
-
-        var settings = library.Library.Settings;
-        if (settings.ActiveSearchModelId is { } active)
-        {
-            var registrations = await library.Models.GetAllAsync(cancellationToken).ConfigureAwait(false);
-            if (registrations.FirstOrDefault(registration => registration.Id == active) is { } current
-                && installed.FirstOrDefault(model => SearchModels.Matches(model, current)) is { } model)
-            {
-                return model;
-            }
-        }
-
-        return SearchModels.FindCurrentEmbedder(registry, settings)?.Model;
-    }
-
     // Without the copy the report still stands; only its "Needs review" matches can't be merged later.
     private void KeepPackageCopy(LibraryLayout layout)
     {
@@ -339,38 +297,6 @@ public sealed class ImportPackageStage(
         if (previous is not null && previous != current && Path.GetFileName(previous) == previous)
         {
             TryDelete(Path.Combine(layout.BackupsDirectory, previous));
-        }
-    }
-
-    private async Task AnnounceAsync(PackageMergeResult merge, IJobScheduler scheduler)
-    {
-        try
-        {
-            if (merge.ItemsToEmbed.Count > 0)
-            {
-                await sender.Send(new AnalyzeItemsCommand(merge.ItemsToEmbed, [AnalyzerKeys.Embedding]) { Scheduler = scheduler }, CancellationToken.None).ConfigureAwait(false);
-            }
-
-            IReadOnlyList<Id<MediaItem>> changed = merge.ChangedItemIds;
-            if (changed.Count > 0)
-            {
-                var change = ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.Analysis;
-                if (merge.Changes.Any(item => item.Kinds.HasFlag(PackageItemChangeKinds.Favorite)))
-                {
-                    change |= ItemMetadataChange.Favorite;
-                }
-
-                await publisher.Publish(
-                    new ItemsMetadataChanged(changed, change) { Fields = Enum.GetValues<DescriptiveField>().ToHashSet() },
-                    CancellationToken.None).ConfigureAwait(false);
-            }
-        }
-#pragma warning disable CA1031
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-#pragma warning restore CA1031
-        {
-            // The import itself is complete; the items can be embedded from Maintenance and views refresh later.
-            logger.LogError(exception, "Couldn't queue or announce the imported items");
         }
     }
 

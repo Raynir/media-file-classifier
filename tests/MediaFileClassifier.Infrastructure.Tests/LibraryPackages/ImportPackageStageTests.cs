@@ -31,7 +31,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 /// Tests for <see cref="ImportPackageStage"/> on the import test set: real package, reader, matcher, merger, report
 /// store, backup and scheduler.
 /// </summary>
-public sealed class ImportPackageStageTests : IAsyncLifetime
+public sealed partial class ImportPackageStageTests : IAsyncLifetime
 {
     private readonly PackageImports imports = new();
     private readonly FakePublisher publisher = new();
@@ -572,14 +572,15 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
     private ImportPackageStage CreateStage() =>
         new(
             imports,
-            new AiProviderRegistry(providers, set.Target.Clock),
             sender,
-            publisher,
+            CreateSupport(),
             killing.Clock(set.Target.Clock),
             NullLogger<ImportPackageStage>.Instance,
             set.Reader(),
-            killing.Matchers(new FileMatcherFactory()),
-            availability);
+            killing.Matchers(new FileMatcherFactory()));
+
+    private PackageMergeSupport CreateSupport() =>
+        new(new AiProviderRegistry(providers, set.Target.Clock), sender, publisher, NullLogger<PackageMergeSupport>.Instance, availability);
 
     // Work started in a write counts as part of it, unless its context doesn't flow there; the user's click isn't.
     private static Task<bool> Outside(Func<Task<bool>> action)

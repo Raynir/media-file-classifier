@@ -12,6 +12,8 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 ///   library.lock
 ///   thumbnails/&lt;2 hex digits&gt;/&lt;item-id&gt;-&lt;size&gt;.webp, &lt;item-id&gt;-frame-&lt;n&gt;.webp, and either with .&lt;32 hex&gt;.tmp
 ///   backups/library-v&lt;n&gt;-&lt;time&gt;.db, library-damaged-&lt;time&gt;.db, and either with -wal, -shm or -journal
+///   covers/&lt;32 hex&gt;.webp, and with .tmp
+///   search-images/&lt;32 hex&gt;.webp, and with .tmp
 /// </code>
 /// Names are compared ignoring case, as Windows does.
 /// </summary>
@@ -54,6 +56,14 @@ internal static partial class LibraryFiles
     /// <param name="name">The file name.</param>
     /// <returns><c>true</c> if the app wrote it.</returns>
     public static bool IsBackupFile(string name) => BackupFileName().IsMatch(name);
+
+    /// <summary>
+    /// Checks whether a file in <c>covers/</c> or <c>search-images/</c> is a picture copy the app stored, or its
+    /// temporary file. Both folders use the same names.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns><c>true</c> if the app wrote it.</returns>
+    public static bool IsPictureCopyFile(string name) => LibraryLayout.IsPictureCopyFileName(name);
 
     [GeneratedRegex(@"^[0-9a-f]{2}$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ThumbnailShardName();

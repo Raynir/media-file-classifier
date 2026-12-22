@@ -15,6 +15,9 @@ public sealed class LibraryDeleterTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private const string CoverName = "0123456789abcdef0123456789abcdef.webp";
+    private const string SearchImageName = "fedcba9876543210fedcba9876543210.webp";
+
     private static LibraryDeleter NewDeleter() => new(TimeProvider.System, NullLogger<LibraryDeleter>.Instance);
 
     [Fact]
@@ -52,6 +55,10 @@ public sealed class LibraryDeleterTests
             Path.Combine(layout.ThumbnailsDirectory, "custom", "019a3b2c-0000-7000-8000-0000000000a7-256.webp"),
             Path.Combine(layout.BackupsDirectory, "my-backup.db"),
             Path.Combine(layout.BackupsDirectory, "library-v3.db"),
+            Path.Combine(layout.CoversDirectory, "my-cover.png"),
+            Path.Combine(layout.CoversDirectory, "0123456789abcdef0123456789abcdef.png"),
+            Path.Combine(layout.SearchImagesDirectory, "holiday.webp"),
+            Path.Combine(layout.SearchImagesDirectory, "sub", CoverName),
         ];
         foreach (var file in unknown)
         {
@@ -62,7 +69,11 @@ public sealed class LibraryDeleterTests
 
         Assert.False(result.FolderRemoved);
         Assert.All(unknown, file => Assert.True(File.Exists(file), file));
-        Assert.Equal(["backups", "library.db.bak", "notes.txt", "Photos", "thumbnails"], result.KeptEntries);
+        Assert.Equal(["backups", "covers", "library.db.bak", "notes.txt", "Photos", "search-images", "thumbnails"], result.KeptEntries);
+        Assert.False(File.Exists(layout.GetCoverPath(CoverName)));
+        Assert.False(File.Exists(layout.GetSearchImagePath(SearchImageName)));
+        Assert.Empty(Directory.EnumerateFiles(layout.CoversDirectory, "*.tmp"));
+        Assert.Empty(Directory.EnumerateFiles(layout.SearchImagesDirectory, "*.tmp"));
         Assert.False(File.Exists(layout.DatabasePath));
         Assert.False(File.Exists(layout.LockFilePath));
         Assert.False(File.Exists(ThumbnailOf(layout, 0xa7)));
@@ -180,7 +191,31 @@ public sealed class LibraryDeleterTests
         Assert.True(File.Exists(notes));
         Assert.False(Directory.Exists(layout.ThumbnailsDirectory));
         Assert.False(Directory.Exists(layout.BackupsDirectory));
+        Assert.False(Directory.Exists(layout.CoversDirectory));
+        Assert.False(Directory.Exists(layout.SearchImagesDirectory));
         Assert.False(File.Exists(layout.LockFilePath));
+    }
+
+    [Theory]
+    [InlineData("covers")]
+    [InlineData("search-images")]
+    public async Task Delete_ADeleteCutShortAfterEverythingButOnePictureFolder_IsStillFinished(string folder)
+    {
+        await using var bed = await LibraryTestBed.CreateAsync();
+        var layout = bed.Library.Layout;
+        await bed.Library.DisposeAsync();
+        File.Delete(layout.DatabasePath);
+        File.Delete(layout.LockFilePath);
+        Directory.Delete(layout.ThumbnailsDirectory, recursive: true);
+        var picture = Path.Combine(layout.RootDirectory, folder, folder == "covers" ? CoverName : SearchImageName);
+        WriteFile(picture);
+
+        var preview = await NewDeleter().InspectAsync(layout.RootDirectory, Token);
+        var result = await NewDeleter().DeleteAsync(layout.RootDirectory, Token);
+
+        Assert.True(preview.IsPartial);
+        Assert.True(result.FolderRemoved);
+        Assert.False(File.Exists(picture));
     }
 
     [Fact]
@@ -248,6 +283,19 @@ public sealed class LibraryDeleterTests
         Assert.Equal(known, LibraryFiles.IsBackupFile(name));
 
     [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef.webp", true)]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF.WEBP", true)]
+    [InlineData("0123456789abcdef0123456789abcdef.webp.tmp", true)]
+    [InlineData("0123456789abcdef0123456789abcdef.png", false)]
+    [InlineData("0123456789abcdef0123456789abcdef.webp.bak", false)]
+    [InlineData("0123456789abcdef0123456789abcde.webp", false)]
+    [InlineData("0123456789abcdef0123456789abcdef0.webp", false)]
+    [InlineData("my-cover.webp", false)]
+    [InlineData(".webp", false)]
+    public void IsPictureCopyFile_MatchesOnlyTheAppsNames(string name, bool known) =>
+        Assert.Equal(known, LibraryFiles.IsPictureCopyFile(name));
+
+    [Theory]
     [InlineData("a7", true)]
     [InlineData("0F", true)]
     [InlineData("a", false)]
@@ -276,6 +324,10 @@ public sealed class LibraryDeleterTests
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-v1-20261030-120000-000.db"));
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-damaged-20261030-120000-000.db"));
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-damaged-20261030-120000-000.db-wal"));
+        WriteFile(layout.GetCoverPath(CoverName));
+        WriteFile(layout.GetCoverPath(CoverName) + ".tmp");
+        WriteFile(layout.GetSearchImagePath(SearchImageName));
+        WriteFile(layout.GetSearchImagePath(SearchImageName) + ".tmp");
     }
 
     private static void WriteFile(string path)

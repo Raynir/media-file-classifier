@@ -63,7 +63,7 @@ internal static partial class LibraryFiles
     /// </summary>
     /// <param name="name">The file name.</param>
     /// <returns><c>true</c> if the app wrote it.</returns>
-    public static bool IsPictureCopyFile(string name) => PictureCopyFileName().IsMatch(name);
+    public static bool IsPictureCopyFile(string name) => LibraryLayout.IsPictureCopyFileName(name);
 
     [GeneratedRegex(@"^[0-9a-f]{2}$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ThumbnailShardName();
@@ -77,7 +77,4 @@ internal static partial class LibraryFiles
         @"^library-(v\d{1,9}|damaged)-\d{8}-\d{6}-\d{3}\.db(-wal|-shm|-journal)?$",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex BackupFileName();
-
-    [GeneratedRegex(@"^[0-9a-f]{32}\.webp(\.tmp)?\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex PictureCopyFileName();
 }

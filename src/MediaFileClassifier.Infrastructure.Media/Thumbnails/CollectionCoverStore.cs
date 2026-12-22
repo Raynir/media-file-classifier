@@ -76,7 +76,8 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
 
         foreach (var file in files)
         {
-            if (keep.Contains(Path.GetFileName(file)))
+            var name = Path.GetFileName(file);
+            if (keep.Contains(name) || !LibraryLayout.IsPictureCopyFileName(name))
             {
                 continue;
             }

@@ -34,7 +34,7 @@ public enum ImportPackageOutcome
     Started,
 
     /// <summary>
-    /// Another metadata import of the library is unfinished.
+    /// Another metadata import of the library is unfinished, or matches of its report are being merged.
     /// </summary>
     Busy,
 
@@ -100,8 +100,16 @@ public sealed class ImportPackageCommandHandler(
         }
 
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var resolving = false;
         try
         {
+            // Matches of the last report are being merged: the backup would miss them.
+            resolving = !await ResolveImport.PackageResolveLock.Gate.WaitAsync(0, cancellationToken).ConfigureAwait(false);
+            if (resolving)
+            {
+                return new(ImportPackageOutcome.Busy);
+            }
+
             var library = scheduler.Library;
             var unfinished = await library.Jobs.GetUnfinishedJobsAsync(cancellationToken).ConfigureAwait(false);
             if (unfinished.Any(job => job.Type == PackageImportJobs.Job))
@@ -139,6 +147,11 @@ public sealed class ImportPackageCommandHandler(
         }
         finally
         {
+            if (!resolving)
+            {
+                ResolveImport.PackageResolveLock.Gate.Release();
+            }
+
             Gate.Release();
         }
     }

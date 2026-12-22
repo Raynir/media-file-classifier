@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.Metadata;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,7 +20,7 @@ public sealed partial class ImportPackageStageTests
         Resolver().Handle(new MergePackageMatchesCommand([.. pairs.Select(pair => new PackageMergePair(Package(pair.Package), Target(pair.Target).Id))]), Token);
 
     private ResolvePackageImportHandler Resolver() =>
-        new(set.Reader(), CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(scheduler));
+        new(CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(scheduler), set.Reader());
 
     private async Task<PackageImportOverview> OverviewAsync() => (await Library.ImportReport.GetAsync(Token))!;
 
@@ -301,9 +302,68 @@ public sealed partial class ImportPackageStageTests
     }
 
     [Fact]
+    public async Task Resolve_SecondLibraryItemOfAnItemMergedBefore_IsCountedAsIgnored()
+    {
+        await FavoriteInPackageAsync("album/multi.jpg");
+        await RunAsync();
+        await MergeAsync(("multi.jpg", "multi-far"));
+
+        var result = await MergeAsync(("multi.jpg", "multi-far"), ("multi.jpg", "multi-near"));
+
+        Assert.Equal((PackageResolveOutcome.Done, 0, 2), (result.Outcome, result.MergedCount, result.IgnoredCount));
+        Assert.False(await IsFavoriteAsync("multi-near"));
+    }
+
+    [Fact]
+    public async Task Import_WhileMatchesAreBeingResolved_IsBusy()
+    {
+        await RunAsync();
+        await StartWithStageAsync();
+        scheduler.Pause();
+        var handler = new ImportPackageCommandHandler(imports, set.Reader(), NullLogger<ImportPackageCommandHandler>.Instance, new CurrentJobSystem(scheduler));
+        await PackageResolveLock.Gate.WaitAsync(Token);
+        try
+        {
+            Assert.Equal(ImportPackageOutcome.Busy, (await handler.Handle(new ImportPackageCommand(set.PackagePath), Token)).Outcome);
+        }
+        finally
+        {
+            PackageResolveLock.Gate.Release();
+        }
+
+        // The lock is free again, and a refused import didn't keep it.
+        Assert.Equal(ImportPackageOutcome.Started, (await handler.Handle(new ImportPackageCommand(set.PackagePath), Token)).Outcome);
+    }
+
+    [Fact]
+    public async Task Handle_PreviousBackupCannotBeDeleted_StaysOnTheRecordForTheNextImport()
+    {
+        await RunAsync();
+        var previous = Path.Combine(Layout.BackupsDirectory, Assert.Single(Backups())!);
+        sender.Tick();
+        FileStream locked = new(previous, FileMode.Open, FileAccess.Read, FileShare.None);
+        try
+        {
+            await RunAsync();
+            Assert.True(File.Exists(previous));
+            Assert.Equal([Path.GetFileName(previous)], Pending());
+        }
+        finally
+        {
+            await locked.DisposeAsync();
+        }
+
+        sender.Tick();
+        await RunAsync();
+
+        Assert.Equal([(await Library.ImportReport.GetAsync(Token))!.Import.BackupFileName], Backups());
+        Assert.False(File.Exists(Layout.PendingImportBackupsPath));
+    }
+
+    [Fact]
     public async Task Resolve_WithoutAnOpenLibrary_IsUnavailable()
     {
-        var handler = new ResolvePackageImportHandler(set.Reader(), CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance);
+        var handler = new ResolvePackageImportHandler(CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(scheduler));
 
         var result = await handler.Handle(new DecidePackageMatchesCommand([Package("name.jpg")], PackageItemDecision.Skip), Token);
 

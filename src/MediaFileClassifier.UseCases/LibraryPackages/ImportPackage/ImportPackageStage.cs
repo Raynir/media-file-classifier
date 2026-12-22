@@ -224,8 +224,16 @@ public sealed class ImportPackageStage(
             };
             var previousBackup = (await library.ImportReport.GetAsync(CancellationToken.None).ConfigureAwait(false))?.Import.BackupFileName;
             await library.ImportReport.ReplaceAsync(CreateReport(import, matches, folders, merge), CancellationToken.None).ConfigureAwait(false);
-            DeletePreviousBackup(library.Layout, previousBackup, import.BackupFileName);
-            new PendingImportBackups(library.Layout, logger).DeleteAllExcept(import.BackupFileName);
+
+            // At most one import backup is kept (D931): the previous one goes on the record, which also keeps it for the
+            // next import if it can't be deleted now.
+            var pending = new PendingImportBackups(library.Layout, logger);
+            if (previousBackup is not null && Path.GetFileName(previousBackup) == previousBackup)
+            {
+                pending.Add(Path.Combine(library.Layout.BackupsDirectory, previousBackup));
+            }
+
+            pending.DeleteAllExcept(import.BackupFileName);
             logger.LogInformation(
                 "Imported a package into {Library} in {ElapsedMs} ms: {Matched} matched, {NeedsReview} to review, {Unmatched} unmatched, {Conflicts} conflicts",
                 library.Library.Name,
@@ -288,15 +296,6 @@ public sealed class ImportPackageStage(
 
             // An older import's copy must not pass for this one's.
             TryDelete(layout.ImportedPackagePath);
-        }
-    }
-
-    // At most one import backup is kept (D931).
-    private void DeletePreviousBackup(LibraryLayout layout, string? previous, string? current)
-    {
-        if (previous is not null && previous != current && Path.GetFileName(previous) == previous)
-        {
-            TryDelete(Path.Combine(layout.BackupsDirectory, previous));
         }
     }
 

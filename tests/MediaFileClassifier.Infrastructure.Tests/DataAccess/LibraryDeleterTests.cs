@@ -316,6 +316,7 @@ public sealed class LibraryDeleterTests
     [InlineData("LAST.MFCPKG.partial-wal", true)]
     [InlineData("my.mfcpkg", false)]
     [InlineData("pending-backups.txt", true)]
+    [InlineData("pending-backups.txt.partial", true)]
     [InlineData("Pending-Backups.TXT", true)]
     [InlineData("pending-backups.txt.bak", false)]
     [InlineData("last.mfcpkg.bak", false)]

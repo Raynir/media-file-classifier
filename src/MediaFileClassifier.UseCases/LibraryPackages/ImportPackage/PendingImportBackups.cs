@@ -59,11 +59,16 @@ internal sealed class PendingImportBackups(LibraryLayout layout, ILogger logger)
             }
             else
             {
+                // Written aside and renamed, so a kill in the middle can't leave a half-written record.
                 Directory.CreateDirectory(layout.ImportsDirectory);
-                File.WriteAllLines(layout.PendingImportBackupsPath, names);
+                var partial = layout.PendingImportBackupsPath + ".partial";
+                File.WriteAllLines(partial, names);
+                File.Move(partial, layout.PendingImportBackupsPath, overwrite: true);
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+#pragma warning disable CA1031 // Best effort: a damaged record must never fail an import.
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+#pragma warning restore CA1031
         {
             logger.LogWarning(exception, "Couldn't update the record of import backups {Path}", layout.PendingImportBackupsPath);
         }

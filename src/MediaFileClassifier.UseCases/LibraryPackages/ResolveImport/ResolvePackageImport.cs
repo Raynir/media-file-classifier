@@ -13,7 +13,8 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 /// Merges the matches of the last import's report that needed review and that the user confirmed (E07-S09-T04, D930). Each
 /// pair is a package item and the library item it merges into. The items merge from the package copy kept in the library
 /// (<c>imports/last.mfcpkg</c>), without the package's collections and saved searches, which the import merged already.
-/// Items that are merged already are left alone, so repeating a choice changes nothing.
+/// Items that are merged already are left alone (and counted in <see cref="PackageResolveResult.IgnoredCount"/>), so
+/// repeating a choice changes nothing.
 /// </summary>
 /// <param name="Pairs">The confirmed pairs; a package item may come with several library items.</param>
 public sealed record MergePackageMatchesCommand(IReadOnlyList<PackageMergePair> Pairs) : IRequest<PackageResolveResult>;
@@ -41,7 +42,9 @@ public sealed record ResolvePackageConflictsCommand(IReadOnlyCollection<long> Co
 /// <param name="Outcome">How it ended.</param>
 /// <param name="MergedCount">Library items merged into, or taken into, by this call.</param>
 /// <param name="GoneItemIds">For <see cref="PackageResolveOutcome.ItemGone"/>: the library items that are gone or removed.</param>
-public sealed record PackageResolveResult(PackageResolveOutcome Outcome, int MergedCount = 0, IReadOnlyList<Id<MediaItem>>? GoneItemIds = null)
+/// <param name="IgnoredCount">Pairs left out because their package item was merged by an earlier call. A package item
+/// merges once, so the view offers all its library items in one call.</param>
+public sealed record PackageResolveResult(PackageResolveOutcome Outcome, int MergedCount = 0, IReadOnlyList<Id<MediaItem>>? GoneItemIds = null, int IgnoredCount = 0)
 {
     /// <summary>
     /// Gets whether the library changed. After <see cref="PackageResolveOutcome.DecisionNotStored"/> it did.
@@ -103,28 +106,35 @@ public enum PackageResolveOutcome
 }
 
 /// <summary>
+/// Held while matches or conflicts are resolved, so two resolves don't merge the same items twice, and no import starts
+/// meanwhile (its backup would miss the merge, and it would replace the report being resolved). The import's command
+/// handler refuses with <see cref="ImportPackageOutcome.Busy"/> while it's held.
+/// </summary>
+internal static class PackageResolveLock
+{
+    public static SemaphoreSlim Gate { get; } = new(1, 1);
+}
+
+/// <summary>
 /// Handles <see cref="MergePackageMatchesCommand"/>, <see cref="DecidePackageMatchesCommand"/> and
 /// <see cref="ResolvePackageConflictsCommand"/>. Resolving isn't a job, so it can't be cancelled by the job system; a
 /// cancelled token rolls an unfinished merge back.
 /// </summary>
-/// <param name="reader">Opens the package copy.</param>
 /// <param name="support">Builds the merge options and announces the changes.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="jobs">The job system, or <c>null</c> where there's none.</param>
+/// <param name="reader">Opens the package copy, or <c>null</c> where packages can't be read.</param>
 public sealed class ResolvePackageImportHandler(
-    ILibraryPackageReader reader,
     PackageMergeSupport support,
     TimeProvider clock,
     ILogger<ResolvePackageImportHandler> logger,
-    IJobSystem? jobs = null) :
+    IJobSystem? jobs = null,
+    ILibraryPackageReader? reader = null) :
     IRequestHandler<MergePackageMatchesCommand, PackageResolveResult>,
     IRequestHandler<DecidePackageMatchesCommand, PackageResolveResult>,
     IRequestHandler<ResolvePackageConflictsCommand, PackageResolveResult>
 {
-    // One resolve at a time, so two quick clicks don't merge the same items twice.
-    private static readonly SemaphoreSlim Gate = new(1, 1);
-
     /// <inheritdoc />
     public Task<PackageResolveResult> Handle(MergePackageMatchesCommand request, CancellationToken cancellationToken)
     {
@@ -153,12 +163,12 @@ public sealed class ResolvePackageImportHandler(
 
     private async Task<PackageResolveResult> RunAsync(Func<IJobScheduler, CancellationToken, Task<PackageResolveResult>> resolve, CancellationToken cancellationToken)
     {
-        if (jobs?.Current is not { } scheduler)
+        if (jobs?.Current is not { } scheduler || reader is null)
         {
             return new(PackageResolveOutcome.Unavailable);
         }
 
-        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await PackageResolveLock.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var unfinished = await scheduler.Library.Jobs.GetUnfinishedJobsAsync(cancellationToken).ConfigureAwait(false);
@@ -168,7 +178,7 @@ public sealed class ResolvePackageImportHandler(
         }
         finally
         {
-            Gate.Release();
+            PackageResolveLock.Gate.Release();
         }
     }
 
@@ -202,6 +212,7 @@ public sealed class ResolvePackageImportHandler(
         var packageIds = requested.Select(pair => pair.PackageItemId).Distinct().ToList();
         var entries = (await library.ImportReport.GetItemsAsync(packageIds, cancellationToken).ConfigureAwait(false)).ToDictionary(entry => entry.Item.PackageItemId);
         var pairs = new List<PackageMergePair>();
+        var ignored = 0;
         foreach (var pair in requested.Distinct())
         {
             if (!entries.TryGetValue(pair.PackageItemId, out var entry)
@@ -216,11 +227,15 @@ public sealed class ResolvePackageImportHandler(
             {
                 pairs.Add(pair);
             }
+            else
+            {
+                ignored++;
+            }
         }
 
         if (pairs.Count == 0)
         {
-            return new(PackageResolveOutcome.Done);
+            return new(PackageResolveOutcome.Done, IgnoredCount: ignored);
         }
 
         var copy = library.Layout.ImportedPackagePath;
@@ -240,7 +255,7 @@ public sealed class ResolvePackageImportHandler(
             return new(PackageResolveOutcome.ItemGone, GoneItemIds: gone);
         }
 
-        var opened = await reader.OpenAsync(copy, cancellationToken).ConfigureAwait(false);
+        var opened = await reader!.OpenAsync(copy, cancellationToken).ConfigureAwait(false);
         if (opened.Package is not { } package)
         {
             logger.LogWarning("The package copy of the import report can't be read: {Problem}", opened.Refusal);
@@ -263,14 +278,14 @@ public sealed class ResolvePackageImportHandler(
                 clock.GetUtcNow(),
                 merge,
                 CancellationToken.None).ConfigureAwait(false);
-            return new(PackageResolveOutcome.Done, merge.MergedCount);
+            return new(PackageResolveOutcome.Done, merge.MergedCount, IgnoredCount: ignored);
         }
 #pragma warning disable CA1031
         catch (Exception exception) when (exception is not OutOfMemoryException)
 #pragma warning restore CA1031
         {
             logger.LogError(exception, "Merged {Count} confirmed matches, but couldn't store the decision", merge.MergedCount);
-            return new(PackageResolveOutcome.DecisionNotStored, merge.MergedCount);
+            return new(PackageResolveOutcome.DecisionNotStored, merge.MergedCount, IgnoredCount: ignored);
         }
         finally
         {
@@ -286,8 +301,9 @@ public sealed class ResolvePackageImportHandler(
         }
 
         var ids = request.ConflictIds.Distinct().ToList();
+        var wanted = ids.ToHashSet();
         var conflicts = (await library.ImportReport.GetConflictsAsync(cancellationToken).ConfigureAwait(false))
-            .Where(conflict => ids.Contains(conflict.Id))
+            .Where(conflict => wanted.Contains(conflict.Id))
             .ToList();
         if (conflicts.Count != ids.Count)
         {

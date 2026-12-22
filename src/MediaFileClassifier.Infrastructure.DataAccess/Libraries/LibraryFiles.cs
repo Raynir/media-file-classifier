@@ -12,7 +12,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 ///   library.lock
 ///   thumbnails/&lt;2 hex digits&gt;/&lt;item-id&gt;-&lt;size&gt;.webp, &lt;item-id&gt;-frame-&lt;n&gt;.webp, and either with .&lt;32 hex&gt;.tmp
 ///   backups/library-v&lt;n&gt;-&lt;time&gt;.db, library-damaged-&lt;time&gt;.db, and either with -wal, -shm or -journal
-///   imports/last.mfcpkg, last.mfcpkg.partial, and either with -wal, -shm or -journal; pending-backups.txt
+///   imports/last.mfcpkg, last.mfcpkg.partial, and either with -wal, -shm or -journal; pending-backups.txt, pending-backups.txt.partial
 ///   covers/&lt;32 hex&gt;.webp, and with .tmp
 ///   search-images/&lt;32 hex&gt;.webp, and with .tmp
 /// </code>
@@ -82,6 +82,6 @@ internal static partial class LibraryFiles
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ThumbnailFileName();
 
-    [GeneratedRegex(@"^(last\.mfcpkg(\.partial)?(-wal|-shm|-journal)?|pending-backups\.txt)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(last\.mfcpkg(\.partial)?(-wal|-shm|-journal)?|pending-backups\.txt(\.partial)?)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ImportFileName();
 }

@@ -48,6 +48,44 @@ public sealed class LibraryPackageWriterTests : IAsyncLifetime
         Assert.Equal("delete", PackageFile.Scalar(Destination, "PRAGMA journal_mode"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CheckKeys_FailsOnlyWhenARowPointsAtAMissingRow(bool dangling)
+    {
+        // The writer doesn't enforce the keys while it writes (MFC-1190), so this check is what keeps a broken package from being finished.
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        Run(connection, null, "PRAGMA foreign_keys = OFF;");
+        using var transaction = connection.BeginTransaction();
+        Run(connection, transaction, "CREATE TABLE folders (id INTEGER PRIMARY KEY); CREATE TABLE items (id INTEGER PRIMARY KEY, folder_id INTEGER NOT NULL REFERENCES folders (id)); INSERT INTO folders VALUES (1); INSERT INTO items VALUES (1, 1);");
+        if (dangling)
+        {
+            Run(connection, transaction, "INSERT INTO items VALUES (2, 7);");
+        }
+
+        if (dangling)
+        {
+            var failure = Assert.Throws<InvalidOperationException>(() => LibraryPackageWriter.CheckKeys(connection, transaction));
+            Assert.Contains("items", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("folders", failure.Message, StringComparison.Ordinal);
+        }
+        else
+        {
+            LibraryPackageWriter.CheckKeys(connection, transaction);
+        }
+    }
+
+    private static void Run(Microsoft.Data.Sqlite.SqliteConnection connection, Microsoft.Data.Sqlite.SqliteTransaction? transaction, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+#pragma warning disable CA2100 // Constant SQL of this test.
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        command.ExecuteNonQuery();
+    }
+
     [Fact]
     public async Task Write_SampleLibrary_HoldsEveryKindOfData()
     {

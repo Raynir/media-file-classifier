@@ -184,17 +184,20 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
         await using (package.ConfigureAwait(false))
         {
             package.Open();
-            Execute(package, null, string.Create(CultureInfo.InvariantCulture, $"PRAGMA application_id = {LibraryPackageFormat.ApplicationId}; PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = ON;"));
+            Execute(package, null, string.Create(CultureInfo.InvariantCulture, $"PRAGMA application_id = {LibraryPackageFormat.ApplicationId}; PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = OFF;"));
             int itemCount;
             IReadOnlyList<Id<ModelRegistration>> models;
             using (var transaction = package.BeginTransaction())
             {
                 Execute(package, transaction, PackageSchema.Create);
 
-                // Rows go in item by item, library-level rows at the end; the keys are checked at commit.
-                Execute(package, transaction, "PRAGMA defer_foreign_keys = ON;");
+                // Rows go in item by item, library-level rows at the end, so the keys aren't enforced while they go in:
+                // with deferred keys SQLite looks for child rows on every parent insert, and a scan of the child tables
+                // without an index on the key made the export grow with the square of the items (MFC-1190). The keys are
+                // checked once before the commit instead.
                 var export = new Export(db, package, transaction, options);
                 (itemCount, models) = await export.RunAsync(packageId, clock.GetUtcNow(), AppVersion(), progress, cancellationToken).ConfigureAwait(false);
+                CheckKeys(package, transaction);
                 transaction.Commit();
             }
 
@@ -202,6 +205,27 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
             Execute(package, null, "VACUUM;");
             package.Close();
             return (itemCount, models);
+        }
+    }
+
+    /// <summary>
+    /// Checks that every foreign key of the written rows points at a row that was written.
+    /// </summary>
+    /// <param name="package">The package file.</param>
+    /// <param name="transaction">The transaction that writes it.</param>
+    /// <exception cref="InvalidOperationException">A row points at a row that isn't there.</exception>
+    internal static void CheckKeys(SqliteConnection package, SqliteTransaction transaction)
+    {
+        using var command = package.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "PRAGMA foreign_key_check;";
+        using var reader = command.ExecuteReader();
+        if (reader.Read())
+        {
+            // Columns: the table of the row, its rowid, the table it points at, and the key's number.
+            throw new InvalidOperationException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"The package has a row in {reader.GetString(0)} that points at a missing row of {reader.GetString(2)}."));
         }
     }
 

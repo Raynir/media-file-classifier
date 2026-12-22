@@ -13,7 +13,8 @@ using T = MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.Librar
 namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 
 /// <summary>
-/// The favorite and review state of a package item. A review status this app doesn't know is <see langword="null"/>.
+/// The favorite and review state of a package item. A review status or outcome this app doesn't know makes
+/// the status <see langword="null"/>.
 /// </summary>
 internal sealed record PackageItemState(
     bool IsFavorite,
@@ -126,11 +127,20 @@ internal sealed class PackageRows(SqliteConnection connection)
             return null;
         }
 
+        var status = PackageEncoding.ReadName<ReviewStatus>(reader.GetString(2));
+        ReviewOutcome? outcome = null;
+        if (status == ReviewStatus.Reviewed)
+        {
+            // Reviewed before outcomes were stored counts as accepted; an unknown outcome is a newer format's.
+            outcome = reader.IsDBNull(3) ? ReviewOutcome.Accepted : PackageEncoding.ReadName<ReviewOutcome>(reader.GetString(3));
+            status = outcome is null ? null : status;
+        }
+
         return new PackageItemState(
             reader.GetInt64(0) != 0,
             Time(reader, 1),
-            PackageEncoding.ReadName<ReviewStatus>(reader.GetString(2)),
-            reader.IsDBNull(3) ? null : PackageEncoding.ReadName<ReviewOutcome>(reader.GetString(3)),
+            status,
+            outcome,
             Time(reader, 4));
     }
 

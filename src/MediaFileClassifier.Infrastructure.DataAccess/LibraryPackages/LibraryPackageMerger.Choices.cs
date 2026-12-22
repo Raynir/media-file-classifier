@@ -27,7 +27,8 @@ internal sealed partial class LibraryPackageMerger
             {
                 var now = timeProvider.GetUtcNow();
                 var written = new List<Id<MediaItem>>();
-                foreach (var group in conflicts.GroupBy(conflict => conflict.TargetItemId))
+                // Of two choices about the same value, the one changed last wins.
+                foreach (var group in conflicts.OrderBy(conflict => conflict.IncomingChangedAt).GroupBy(conflict => conflict.TargetItemId))
                 {
                     var target = group.Key;
                     var item = await db.MediaItems.AsNoTracking().SingleOrDefaultAsync(entity => entity.Id == target, token).ConfigureAwait(false);
@@ -97,7 +98,7 @@ internal sealed partial class LibraryPackageMerger
             cancellationToken).ConfigureAwait(false);
         if (changed.Count > 0)
         {
-            await committed(new PackageMergeCommit()).ConfigureAwait(false);
+            await AnnounceAsync(new PackageMergeCommit()).ConfigureAwait(false);
         }
 
         return changed;

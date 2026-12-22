@@ -119,6 +119,11 @@ public sealed record PackageMergeResult(
     public IReadOnlyList<Id<MediaItem>> ItemsToEmbed { get; init; } = [];
 
     /// <summary>
+    /// Gets the items that got the package's keyframes. Their pictures aren't in the package, so they're still to be made.
+    /// </summary>
+    public IReadOnlyList<Id<MediaItem>> ItemsWithNewKeyframes { get; init; } = [];
+
+    /// <summary>
     /// Gets the library items whose data the merge changed.
     /// </summary>
     public IReadOnlyList<Id<MediaItem>> ChangedItemIds => [.. Changes.Select(change => change.TargetItemId).Distinct()];

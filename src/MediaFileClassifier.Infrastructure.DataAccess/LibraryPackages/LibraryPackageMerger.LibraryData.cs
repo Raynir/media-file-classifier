@@ -67,7 +67,8 @@ internal sealed partial class LibraryPackageMerger
             }
         }
 
-        // By ID, then by name among the children of its mapped parent (DNEW-4), else a new collection there. Parents
+        // By ID, then by name among the children of its mapped parent (DNEW-4), else a new collection there. A collection
+        // the package has by ID is another one, whatever its name, so it isn't matched by name (DNEW-10). Parents
         // go first; the path guards against a loop in a damaged package.
         private void MapCollection(Guid id, Dictionary<Guid, PackageCollection> incoming, List<Collection> own, HashSet<Guid> path)
         {
@@ -89,17 +90,22 @@ internal sealed partial class LibraryPackageMerger
                 libraryData = libraryData with
                 {
                     CollectionsMatched = libraryData.CollectionsMatched + 1,
-                    CollectionsKeptName = libraryData.CollectionsKeptName + (Collection.IsSameName(same.Name, collection.Name) ? 0 : 1),
+                    CollectionsKeptName = libraryData.CollectionsKeptName + (Collection.IsSameName(same.Name, collection.Name) || IsImportedName(same.Name, collection.Name) ? 0 : 1),
                 };
             }
-            else if (own.FirstOrDefault(candidate => candidate.ParentId == parent && Collection.IsSameName(candidate.Name, collection.Name)) is { } named)
+            else if (own.FirstOrDefault(candidate => candidate.ParentId == parent && !incoming.ContainsKey(candidate.Id.Value)
+                && Collection.IsSameName(candidate.Name, collection.Name)) is { } named)
             {
                 collectionMap[id] = named.Id;
                 libraryData = libraryData with { CollectionsMatched = libraryData.CollectionsMatched + 1 };
             }
             else
             {
-                var added = new Collection(new Id<Collection>(id), collection.Name, parent, collection.CreatedAt, null, collection.IncludeSubCollections);
+                var name = FindFreeName(
+                    collection.Name,
+                    Collection.MaxNameLength,
+                    other => own.Exists(candidate => candidate.ParentId == parent && Collection.IsSameName(candidate.Name, other)));
+                var added = new Collection(new Id<Collection>(id), name, parent, collection.CreatedAt, null, collection.IncludeSubCollections);
                 own.Add(added);
                 db.Collections.Add(added);
                 collectionMap[id] = added.Id;
@@ -182,7 +188,7 @@ internal sealed partial class LibraryPackageMerger
                     continue;
                 }
 
-                var name = FindFreeName(search.Name, own);
+                var name = FindFreeName(search.Name, SavedSearch.MaxNameLength, other => own.Exists(candidate => SavedSearch.IsSameName(candidate.Name, other)));
                 var added = new SavedSearch(new Id<SavedSearch>(search.Id), name, query, search.CreatedAt, search.UpdatedAt);
                 own.Add(added);
                 db.SavedSearches.Add(added);
@@ -204,9 +210,7 @@ internal sealed partial class LibraryPackageMerger
         private static bool IsSameSearch(SavedSearch own, string incomingName, SavedSearchQuery incoming)
         {
             var query = own.Query;
-            var stem = ImportedSuffix().Replace(own.Name, string.Empty);
-            return (SavedSearch.IsSameName(own.Name, incomingName)
-                    || (stem.Length < own.Name.Length && incomingName.Trim().StartsWith(stem, StringComparison.OrdinalIgnoreCase)))
+            return (SavedSearch.IsSameName(own.Name, incomingName) || IsImportedName(own.Name, incomingName))
                 && query.Kind == incoming.Kind
                 && query.Text == incoming.Text
                 && query.FiltersJson == incoming.FiltersJson
@@ -220,12 +224,19 @@ internal sealed partial class LibraryPackageMerger
                 && (query.ImageCopy ?? default).Span.SequenceEqual((incoming.ImageCopy ?? default).Span);
         }
 
+        // Whether an earlier import made the library's name from the package's, which it may have shortened.
+        private static bool IsImportedName(string own, string incoming)
+        {
+            var stem = ImportedSuffix().Replace(own, string.Empty);
+            return stem.Length < own.Length && incoming.Trim().StartsWith(stem, StringComparison.OrdinalIgnoreCase);
+        }
+
         private static string? FileName(string? name) => name is null ? null : Path.GetFileName(name.Replace('\\', '/'));
 
         private static byte[] Half(ReadOnlyMemory<float>? vector) => vector is { } values ? HalfVectorConverter.ToBytes(values) : [];
 
         // The package's name, or "{name} (imported)", "{name} (imported 2)" and so on when it's in use (DNEW-5).
-        private static string FindFreeName(string name, List<SavedSearch> own)
+        private static string FindFreeName(string name, int maxLength, Predicate<string> isTaken)
         {
             var trimmed = name.Trim();
             for (var number = 0; ; number++)
@@ -236,14 +247,14 @@ internal sealed partial class LibraryPackageMerger
                     1 => " (imported)",
                     _ => $" (imported {number})",
                 };
-                var length = Math.Min(trimmed.Length, SavedSearch.MaxNameLength - suffix.Length);
+                var length = Math.Min(trimmed.Length, maxLength - suffix.Length);
                 if (length < trimmed.Length && char.IsHighSurrogate(trimmed[length - 1]))
                 {
                     length--;
                 }
 
                 var candidate = trimmed[..length].TrimEnd() + suffix;
-                if (!own.Exists(other => SavedSearch.IsSameName(other.Name, candidate)))
+                if (!isTaken(candidate))
                 {
                     return candidate;
                 }

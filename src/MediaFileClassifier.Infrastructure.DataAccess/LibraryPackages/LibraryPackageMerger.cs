@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 
@@ -20,11 +21,13 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 /// <param name="retainedPreviousRuns">Gets the library's run retention.</param>
 /// <param name="committed">Told what a committed merge or choice wrote, so the repositories can raise their events: the
 /// merger writes their tables itself, in its one transaction.</param>
+/// <param name="logger">Gets a failure to announce what was committed.</param>
 internal sealed partial class LibraryPackageMerger(
     LibraryWriter writer,
     TimeProvider timeProvider,
     Func<int> retainedPreviousRuns,
-    Func<PackageMergeCommit, Task> committed) : ILibraryPackageMerger
+    Func<PackageMergeCommit, Task> committed,
+    ILogger<LibraryPackageMerger>? logger = null) : ILibraryPackageMerger
 {
     private const int ProgressEvery = 200;
 
@@ -65,8 +68,27 @@ internal sealed partial class LibraryPackageMerger(
                 return (await merge.ResultAsync(token).ConfigureAwait(false), merge.Commit);
             },
             cancellationToken).ConfigureAwait(false);
-        await committed(commit).ConfigureAwait(false);
+        await AnnounceAsync(commit).ConfigureAwait(false);
         return result;
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The package merge was saved, but announcing it failed")]
+    private static partial void LogAnnounceFailed(ILogger logger, Exception exception);
+
+    // The write is committed, so a listener's failure must not look like a merge that was rolled back.
+    private async Task AnnounceAsync(PackageMergeCommit commit)
+    {
+        try
+        {
+            await committed(commit).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            if (logger is not null)
+            {
+                LogAnnounceFailed(logger, exception);
+            }
+        }
     }
 
     private static bool IsNewer(DateTimeOffset? incoming, DateTimeOffset? target) =>
@@ -109,6 +131,7 @@ internal sealed partial class LibraryPackageMerger(
                 EmbeddedCount = changes.Count(change => change.Kinds.HasFlag(PackageItemChangeKinds.Embeddings)),
                 UnavailableModels = unavailableModels,
                 ItemsToEmbed = toEmbed,
+                ItemsWithNewKeyframes = itemsWithNewKeyframes,
             };
         }
 
@@ -178,9 +201,10 @@ internal sealed partial class LibraryPackageMerger(
             var (review, outcome, reviewAt) = MergeReview(pair, item, incoming);
             change.Add(favorite != item.IsFavorite, PackageItemChangeKinds.Favorite);
             change.Add(review != item.ReviewStatus || outcome != item.ReviewOutcome, PackageItemChangeKinds.ReviewStatus);
-            if (Effective(result) != before && review == ReviewStatus.Reviewed)
+            if (Effective(result) != before && review == ReviewStatus.Reviewed && !IsReviewedAsMerged(pair, item, incoming, result, packageTags))
             {
-                (review, outcome, reviewAt) = (ReviewStatus.Unreviewed, null, now);
+                // Not before either side's change, so a repeat import doesn't take the package's status after all.
+                (review, outcome, reviewAt) = (ReviewStatus.Unreviewed, null, Latest(now, incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt));
                 change.Add(true, PackageItemChangeKinds.ReturnedToReview);
 
                 // Both sides are Unreviewed now, so there's nothing left to choose.
@@ -212,6 +236,49 @@ internal sealed partial class LibraryPackageMerger(
                         .SetProperty(entity => entity.ReviewStatusChangedAt, reviewAt),
                     cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        private static DateTimeOffset Latest(DateTimeOffset time, params ReadOnlySpan<DateTimeOffset?> others)
+        {
+            foreach (var other in others)
+            {
+                time = other > time ? other.Value : time;
+            }
+
+            return time;
+        }
+
+        // Whether the package's later review was of exactly what the item shows now, so it still holds (a restore).
+        private bool IsReviewedAsMerged(
+            PackageMergePair pair,
+            MediaItem item,
+            PackageItemState incoming,
+            ItemMetadata result,
+            List<TagAssignment> packageTags)
+        {
+            if (incoming.ReviewStatus != ReviewStatus.Reviewed || !IsNewer(incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt))
+            {
+                return false;
+            }
+
+            // Its unknown rows were counted when they were merged.
+            var ignored = 0;
+            var target = pair.TargetItemId;
+            var runs = rows.ReadRuns(pair.PackageItemId).GroupBy(run => run.Analyzer).Select(group => group.Last()).ToList();
+            var runIds = runs.ConvertAll(run => run.Id);
+            var reviewed = new ItemMetadata(
+                target,
+                rows.ReadTechnicalValues(pair.PackageItemId, target, ref ignored),
+                rows.ReadUserValues(pair.PackageItemId, ref ignored).Select(value => new UserFieldValue(
+                    target, value.Field, value.Value, value.Origin, value.AcceptedFrom, value.UpdatedAt, null)),
+                runs.Select(run => new AnalysisRun(
+                    run.Id, target, run.Analyzer, run.ProviderId, run.ModelId, run.ModelVersion, run.PromptVersion,
+                    run.StartedAt, run.CompletedAt, AnalysisRunStatus.Completed, null, isActive: true, run.RejectedAt)),
+                runs.SelectMany(run => rows.ReadAiValues(run.Id, ref ignored).Select(value => new AiFieldValue(
+                    run.Id, target, value.Field, value.Value, value.ModelId, value.Confidence, value.CreatedAt))),
+                packageTags.Where(tag => tag.RunId is not { } run || runIds.Contains(run)),
+                rows.ReadRejections(pair.PackageItemId, target));
+            return Effective(reviewed) == Effective(result);
         }
 
         // The effective values and tags, as text, to see whether the merge changed what the item shows.
@@ -253,8 +320,10 @@ internal sealed partial class LibraryPackageMerger(
                 }
 
                 var active = metadata.GetActiveRun(run.Analyzer);
-                if (active is not null && !IsNewer(run.CompletedAt, active.CompletedAt))
+                if ((active is not null && !IsNewer(run.CompletedAt, active.CompletedAt))
+                    || (metadata.GetStagedRun(run.Analyzer) is { } staged && !IsNewer(run.CompletedAt, staged.CompletedAt)))
                 {
+                    // Applying a run drops the staged one, so a later staged run stays for the user to decide.
                     continue;
                 }
 
@@ -339,7 +408,16 @@ internal sealed partial class LibraryPackageMerger(
                     change.Fields.Add(value.Field);
                     change.Add(true, PackageItemChangeKinds.UserValues);
                 }
-                else if (own.Value != value.Value)
+                else if (own.Value == value.Value)
+                {
+                    // Only the form in the other language is filled in: nothing the user sees changes, so it isn't reported.
+                    if (own.Value.OtherForm is null && value.Value.OtherForm is { } form)
+                    {
+                        user[value.Field] = new UserFieldValue(
+                            pair.TargetItemId, own.Field, own.Value.WithOtherForm(form), own.Origin, own.AcceptedFrom, own.UpdatedAt, own.SuggestionRunId);
+                    }
+                }
+                else
                 {
                     conflicts.Add(new PackageMergeConflict(
                         pair.TargetItemId,

@@ -22,6 +22,7 @@ internal sealed partial class LibraryPackageMerger
     {
         private readonly List<Id<ModelRegistration>> embeddingModels = [];
         private readonly List<string> unavailableModels = [];
+        private readonly List<Id<MediaItem>> itemsWithNewKeyframes = [];
 
         // Embeddings come in only for installed models (D934); the names of the others go to the report.
         private void LoadEmbeddingModels()
@@ -91,6 +92,7 @@ internal sealed partial class LibraryPackageMerger
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             db.ChangeTracker.Clear();
             change.Add(true, PackageItemChangeKinds.Technical);
+            itemsWithNewKeyframes.Add(target);
             return added.ToDictionary(keyframe => keyframe.Index, keyframe => keyframe.Id);
         }
 

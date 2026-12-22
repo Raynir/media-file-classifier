@@ -271,6 +271,12 @@ public sealed class ActivityJobRecorderTests
 
         public event EventHandler<JobFinishedEventArgs>? JobFinished;
 
+        public event EventHandler<JobFinishedEventArgs>? JobCancelled
+        {
+            add { }
+            remove { }
+        }
+
         public ProgressSummary Current => ProgressSummary.Empty;
 
         public void Finish(JobFinishedEventArgs finished) => JobFinished?.Invoke(this, finished);

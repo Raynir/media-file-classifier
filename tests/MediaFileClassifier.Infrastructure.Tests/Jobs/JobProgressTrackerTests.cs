@@ -501,6 +501,26 @@ public sealed class JobProgressTrackerTests
     }
 
     [Fact]
+    public void RemoveJob_RaisesJobCancelledOnce_WithTheJob_AndNotJobFinished()
+    {
+        var finished = new List<JobFinishedEventArgs>();
+        var cancelled = new List<JobFinishedEventArgs>();
+        tracker.JobFinished += (_, e) => finished.Add(e);
+        tracker.JobCancelled += (_, e) => cancelled.Add(e);
+        var job = NewJob();
+        tracker.AddWork(job, Items(job, "stage", 2));
+
+        tracker.RemoveJob(job.Id);
+        tracker.RemoveJob(job.Id);
+        tracker.RemoveJob(NewJob().Id);
+
+        var report = Assert.Single(cancelled);
+        Assert.Equal(job.Id, report.Progress.JobId);
+        Assert.Equal(ProcessingJobState.Cancelled, report.State);
+        Assert.Empty(finished);
+    }
+
+    [Fact]
     public void Summary_AddsUpTheJobs_AndRemoveJobForgetsOne()
     {
         var first = NewJob();

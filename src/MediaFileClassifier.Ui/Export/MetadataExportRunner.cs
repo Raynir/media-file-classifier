@@ -164,6 +164,7 @@ public sealed partial class MetadataExportRunner(
             if (jobs is not null)
             {
                 jobs.JobFinished += OnJobFinished;
+                jobs.JobCancelled += OnJobFinished;
             }
         }
     }

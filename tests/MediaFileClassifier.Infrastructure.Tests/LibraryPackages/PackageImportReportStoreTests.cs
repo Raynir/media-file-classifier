@@ -189,6 +189,71 @@ public sealed class PackageImportReportStoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DecideItems_RepeatedMerge_KeepsTheFirstResult()
+    {
+        var review = Item(1, PackageMatchOutcome.NeedsReview);
+        var automatic = Item(2, PackageMatchOutcome.Matched);
+        await Store.ReplaceAsync(Report([review, automatic], [Match(review), Match(automatic)], []), Token);
+        Guid[] ids = [review.PackageItemId, automatic.PackageItemId];
+        var conflict = new PackageMergeConflict(Match(review).ItemId, review.PackageItemId, PackageConflictKind.Favorite, IncomingFlag: true);
+        var changed = new PackageItemChange(review.PackageItemId, Match(review).ItemId, PackageItemChangeKinds.Tags, [], TagsAdded: 2);
+        var other = new PackageItemChange(automatic.PackageItemId, Match(automatic).ItemId, PackageItemChangeKinds.Favorite, []);
+        await Store.DecideItemsAsync(ids, PackageItemDecision.Merge, T0, new PackageMergeResult(2, [changed, other], [conflict], 0), Token);
+
+        var nothing = changed with { Kinds = PackageItemChangeKinds.None, TagsAdded = 0 };
+        await Store.DecideItemsAsync(ids, PackageItemDecision.Merge, T0.AddHours(1), new PackageMergeResult(1, [nothing], [conflict], 0), Token);
+
+        var entries = (await Store.GetItemsAsync(ids, Token)).ToDictionary(entry => entry.Item.PackageItemId);
+        Assert.Equal((PackageItemChangeKinds.Tags, 2), (entries[ids[0]].Matches[0].Changes, entries[ids[0]].Matches[0].TagsAdded));
+        Assert.Equal(T0, entries[ids[0]].Item.DecidedAt);
+        Assert.Equal(PackageItemChangeKinds.None, entries[ids[1]].Matches[0].Changes);
+        Assert.Single(await Store.GetConflictsAsync(Token));
+    }
+
+    [Fact]
+    public async Task DecideConflicts_TakenValue_KeepsItsChoice()
+    {
+        var item = Item(1, PackageMatchOutcome.Matched);
+        await Store.ReplaceAsync(Report([item], [Match(item)], [Conflict(item)]), Token);
+        var id = (await Store.GetConflictsAsync(Token))[0].Id;
+        await Store.DecideConflictsAsync([id], PackageConflictDecision.TakeIncoming, T0, Token);
+
+        await Store.DecideConflictsAsync([id], PackageConflictDecision.KeepLibrary, T0.AddHours(1), Token);
+
+        Assert.Equal(PackageConflictDecision.TakeIncoming, (await Store.GetConflictsAsync(Token))[0].Decision);
+    }
+
+    [Fact]
+    public async Task Decisions_ForMoreIdsThanSqliteTakesParameters_AreStored()
+    {
+        const int Count = 33_000;
+        var items = Enumerable.Range(1, Count).Select(number => Item(number, PackageMatchOutcome.NeedsReview)).ToList();
+        await Store.ReplaceAsync(Report(items, [.. items.Select(Match)], [Conflict(items[0])]), Token);
+        var ids = items.ConvertAll(item => item.PackageItemId);
+
+        await Store.DecideItemsAsync(ids, PackageItemDecision.Skip, T0, cancellationToken: Token);
+        await Store.DecideConflictsAsync([.. Enumerable.Range(1, Count).Select(id => (long)id)], PackageConflictDecision.KeepLibrary, T0, Token);
+
+        Assert.Equal(Count, (await Store.GetAsync(Token))!.UnmatchedCount);
+        Assert.Equal(PackageConflictDecision.KeepLibrary, (await Store.GetConflictsAsync(Token)).Single().Decision);
+        var entries = await Store.GetItemsAsync(ids, Token);
+        Assert.Equal(Count, entries.Count);
+        Assert.All(entries, entry => Assert.Single(entry.Matches));
+    }
+
+    [Fact]
+    public async Task GetAsync_WhileAnotherConnectionWrites_DoesNotWait()
+    {
+        await Store.ReplaceAsync(Report(Item(1, PackageMatchOutcome.Unmatched)), Token);
+        await using var db = await new LibraryConnectionFactory(bed.Temporary.DatabasePath).CreateContextAsync(cancellationToken: Token);
+        await using var write = await db.Database.BeginTransactionAsync(Token);
+        await db.PackageImports.ExecuteDeleteAsync(Token);
+
+        // A read that needed the write lock would throw "database is locked" here.
+        Assert.Equal(1, (await Store.GetAsync(Token))!.UnmatchedCount);
+    }
+
+    [Fact]
     public async Task ForgetBackup_EndsUndoAndKeepsTheReport()
     {
         await Store.ReplaceAsync(Report(Item(1, PackageMatchOutcome.Unmatched)), Token);

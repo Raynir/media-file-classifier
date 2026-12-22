@@ -21,6 +21,9 @@ internal sealed partial class PackageImportReportStore(
     LibraryWriter writer,
     ILogger<PackageImportReportStore> logger) : IPackageImportReportStore
 {
+    // SQLite takes about 32,000 parameters per statement, and "Skip all" can pass more items than that.
+    private const int IdBatchSize = 5000;
+
     /// <inheritdoc />
     public event EventHandler? Changed;
 
@@ -52,7 +55,9 @@ internal sealed partial class PackageImportReportStore(
             async (db, token) =>
             {
                 // One transaction, so the counts belong to the header while an import replaces the report.
-                await using var snapshot = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+                // Deferred: EF's own transaction would take the write lock and wait for the writer.
+                await using var snapshot = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+                await db.Database.UseTransactionAsync(snapshot, token).ConfigureAwait(false);
                 var import = await db.PackageImports.AsNoTracking().SingleOrDefaultAsync(token).ConfigureAwait(false);
                 if (import is null)
                 {
@@ -124,15 +129,20 @@ internal sealed partial class PackageImportReportStore(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(packageItemIds);
-        var ids = packageItemIds.ToList();
+        var ids = packageItemIds.Distinct().ToList();
 
         return connections.ReadAsync(
             async (db, token) =>
             {
-                var items = await db.PackageImportItems.AsNoTracking()
-                    .Where(item => ids.Contains(item.PackageItemId))
-                    .ToListAsync(token)
-                    .ConfigureAwait(false);
+                var items = new List<PackageImportItem>(ids.Count);
+                foreach (var batch in ids.Chunk(IdBatchSize))
+                {
+                    items.AddRange(await db.PackageImportItems.AsNoTracking()
+                        .Where(item => batch.Contains(item.PackageItemId))
+                        .ToListAsync(token)
+                        .ConfigureAwait(false));
+                }
+
                 return await WithMatchesAsync(db, items, token).ConfigureAwait(false);
             },
             cancellationToken);
@@ -161,29 +171,41 @@ internal sealed partial class PackageImportReportStore(
             throw new ArgumentException("Only a merge has a result.", nameof(merge));
         }
 
-        var ids = packageItemIds.ToList();
+        var ids = packageItemIds.Distinct().ToList();
         DateTimeOffset? decidedAt = decision == PackageItemDecision.None ? null : at;
         await writer.ExecuteAsync(
             async (db, token) =>
             {
-                // A merged item stays merged: its data is in the library already.
-                await db.PackageImportItems
-                    .Where(item => ids.Contains(item.PackageItemId)
-                        && item.Outcome == PackageMatchOutcome.NeedsReview
-                        && item.Decision != PackageItemDecision.Merge)
-                    .ExecuteUpdateAsync(
-                        setters => setters
-                            .SetProperty(item => item.Decision, decision)
-                            .SetProperty(item => item.DecidedAt, decidedAt),
-                        token)
-                    .ConfigureAwait(false);
+                // A merged item stays merged: its data is in the library already, and repeating the merge must not
+                // overwrite its changes or add its conflicts again.
+                var decided = new HashSet<Guid>();
+                foreach (var batch in ids.Chunk(IdBatchSize))
+                {
+                    var open = await db.PackageImportItems
+                        .Where(item => batch.Contains(item.PackageItemId)
+                            && item.Outcome == PackageMatchOutcome.NeedsReview
+                            && item.Decision != PackageItemDecision.Merge)
+                        .Select(item => item.PackageItemId)
+                        .ToListAsync(token)
+                        .ConfigureAwait(false);
+                    await db.PackageImportItems
+                        .Where(item => open.Contains(item.PackageItemId))
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(item => item.Decision, decision)
+                                .SetProperty(item => item.DecidedAt, decidedAt),
+                            token)
+                        .ConfigureAwait(false);
+                    decided.UnionWith(open);
+                }
+
                 if (merge is null)
                 {
                     return;
                 }
 
-                UpdateMatches(db, merge.Changes, token);
-                db.PackageImportConflicts.AddRange(merge.Conflicts.Select(PackageImportConflict.From));
+                UpdateMatches(db, [.. merge.Changes.Where(change => decided.Contains(change.PackageItemId))], token);
+                db.PackageImportConflicts.AddRange(merge.Conflicts.Where(conflict => decided.Contains(conflict.PackageItemId)).Select(PackageImportConflict.From));
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
             },
             cancellationToken).ConfigureAwait(false);
@@ -199,16 +221,24 @@ internal sealed partial class PackageImportReportStore(
     {
         ArgumentNullException.ThrowIfNull(conflictIds);
 
-        var ids = conflictIds.ToList();
+        var ids = conflictIds.Distinct().ToList();
         DateTimeOffset? decidedAt = decision == PackageConflictDecision.None ? null : at;
         await writer.ExecuteAsync(
-            (db, token) => db.PackageImportConflicts
-                .Where(conflict => ids.Contains(conflict.Id))
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(conflict => conflict.Decision, decision)
-                        .SetProperty(conflict => conflict.DecidedAt, decidedAt),
-                    token),
+            async (db, token) =>
+            {
+                // A taken value is in the library already, and the report doesn't know the value it replaced.
+                foreach (var batch in ids.Chunk(IdBatchSize))
+                {
+                    await db.PackageImportConflicts
+                        .Where(conflict => batch.Contains(conflict.Id) && conflict.Decision != PackageConflictDecision.TakeIncoming)
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(conflict => conflict.Decision, decision)
+                                .SetProperty(conflict => conflict.DecidedAt, decidedAt),
+                            token)
+                        .ConfigureAwait(false);
+                }
+            },
             cancellationToken).ConfigureAwait(false);
         RaiseChanged();
     }
@@ -259,13 +289,17 @@ internal sealed partial class PackageImportReportStore(
 
     private static async Task<IReadOnlyList<PackageImportEntry>> WithMatchesAsync(LibraryDbContext db, List<PackageImportItem> items, CancellationToken cancellationToken)
     {
-        var ids = items.ConvertAll(item => item.PackageItemId);
-        var matches = (await db.PackageImportMatches.AsNoTracking()
-                .Where(match => ids.Contains(match.PackageItemId))
+        var found = new List<PackageImportMatch>(items.Count);
+        foreach (var batch in items.Select(item => item.PackageItemId).Chunk(IdBatchSize))
+        {
+            found.AddRange(await db.PackageImportMatches.AsNoTracking()
+                .Where(match => batch.Contains(match.PackageItemId))
                 .OrderBy(match => match.Rank)
                 .ToListAsync(cancellationToken)
-                .ConfigureAwait(false))
-            .ToLookup(match => match.PackageItemId);
+                .ConfigureAwait(false));
+        }
+
+        var matches = found.ToLookup(match => match.PackageItemId);
         return [.. items.Select(item => new PackageImportEntry(item, [.. matches[item.PackageItemId]]))];
     }
 

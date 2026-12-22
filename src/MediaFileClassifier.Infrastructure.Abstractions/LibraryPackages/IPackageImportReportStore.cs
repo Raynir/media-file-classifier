@@ -67,7 +67,8 @@ public interface IPackageImportReportStore
 
     /// <summary>
     /// Stores the user's decision for items that need review; <see cref="PackageItemDecision.None"/> puts them back in
-    /// the review. Items that don't need review are left as they are.
+    /// the review. Items that don't need review or are merged already are left as they are, with their part of
+    /// <paramref name="merge"/>.
     /// </summary>
     /// <param name="packageItemIds">The package items.</param>
     /// <param name="decision">The decision.</param>
@@ -84,7 +85,8 @@ public interface IPackageImportReportStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stores the user's choice for conflicts. It doesn't change the library items.
+    /// Stores the user's choice for conflicts. It doesn't change the library items. A conflict whose incoming value was
+    /// taken keeps that choice.
     /// </summary>
     /// <param name="conflictIds">The conflicts' numbers in the report.</param>
     /// <param name="decision">The choice.</param>

@@ -100,7 +100,8 @@ internal sealed class OpenLibrary : IOpenLibrary
                 {
                     // The library closed after the commit: the vector index loads everything when it opens again.
                 }
-            });
+            },
+            loggerFactory.CreateLogger<LibraryPackageMerger>());
     }
 
     /// <inheritdoc />

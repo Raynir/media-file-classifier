@@ -319,6 +319,28 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AcceptedValueAndTag_ReferToTheLibrarysModel()
+    {
+        var (from, to) = await PairAsync();
+        await ApplyRunAsync(source, from, T0.AddDays(1), "Caption", ["beach"]);
+        await source.Library.Metadata.UpdateAsync(
+            from.Id,
+            metadata =>
+            {
+                metadata.AcceptAiValue(DescriptiveField.Description, T0.AddDays(2));
+                metadata.AcceptTag(TagName.From("beach"), T0.AddDays(2));
+            },
+            Token);
+
+        await MergeAsync((from, to));
+
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        Assert.NotEqual(source.Model.Id, target.Model.Id);
+        Assert.Equal(target.Model.Id, metadata.GetUserValue(DescriptiveField.Description)!.AcceptedFrom!.ModelId);
+        Assert.Equal(target.Model.Id, metadata.Tags.Single(tag => tag.Source == MetadataSource.User).AcceptedFrom!.ModelId);
+    }
+
+    [Fact]
     public async Task Models_AreMatchedByNameOrAddedWhenUnknown()
     {
         var (from, to) = await PairAsync();

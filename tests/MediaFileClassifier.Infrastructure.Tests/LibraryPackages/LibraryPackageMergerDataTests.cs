@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Files;
+using Microsoft.Data.Sqlite;
 
 namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 
@@ -197,6 +198,27 @@ public sealed class LibraryPackageMergerDataTests : IAsyncLifetime
         Assert.Equal(["clip"], result.UnavailableModels);
         Assert.Equal([to.Id], result.ItemsToEmbed);
         Assert.Equal(MediaItemStatus.Pending, (await target.Library.Items.GetAsync(to.Id, Token))!.Status);
+    }
+
+    [Fact]
+    public async Task Embeddings_OfAnotherLengthThanTheModels_AreSkippedAndCounted()
+    {
+        var (from, to) = await PairAsync(targetChange: item => item.ChangeStatus(MediaItemStatus.Pending, T0));
+        await EmbedAsync(source, from, [1, 0, 0, 0]);
+        await source.Library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, PackagePath, cancellationToken: Token);
+        await using (var connection = new SqliteConnection($"Data Source={PackagePath};Pooling=False"))
+        {
+            await connection.OpenAsync(Token);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE embeddings SET dimension = 2, vector = zeroblob(4)";
+            Assert.Equal(1, await command.ExecuteNonQueryAsync(Token));
+        }
+
+        var result = await target.Library.PackageMerger.MergeAsync(PackagePath, [new(from.Id.Value, to.Id)], Installed, cancellationToken: Token);
+
+        Assert.Empty(await target.Library.Embeddings.GetAsync(to.Id, Token));
+        Assert.Equal(1, result.SkippedRows);
+        Assert.Equal([to.Id], result.ItemsToEmbed);
     }
 
     [Fact]

@@ -409,13 +409,22 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task UserValue_EqualExceptForItsOtherLanguage_IsNotAConflict()
+    public async Task UserValue_EqualExceptForItsOtherLanguage_GetsTheFormItMisses_AndIsNoConflict()
     {
         var (from, to) = await PairAsync();
         await source.Library.Metadata.UpdateAsync(from.Id, metadata => metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Dog").WithOtherForm("Собака"), T0), Token);
-        await EditAsync(target, to, DescriptiveField.Title, "Dog", T0);
+        await EditAsync(target, to, DescriptiveField.Title, "Dog", T0.AddDays(1));
+        var (from2, to2) = await PairAsync(2);
+        await source.Library.Metadata.UpdateAsync(from2.Id, metadata => metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Dog").WithOtherForm("Собака"), T0), Token);
+        await target.Library.Metadata.UpdateAsync(to2.Id, metadata => metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Dog").WithOtherForm("Пёс"), T0), Token);
 
-        Assert.Empty((await MergeAsync((from, to))).Conflicts);
+        var result = await MergeAsync((from, to), (from2, to2));
+
+        Assert.Empty(result.Conflicts);
+        Assert.Empty(result.Changes);
+        var filled = (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title)!;
+        Assert.Equal(("Собака", T0.AddDays(1)), (filled.Value.OtherForm, filled.UpdatedAt));
+        Assert.Equal("Пёс", (await target.Library.Metadata.GetAsync(to2.Id, Token)).GetUserValue(DescriptiveField.Title)!.Value.OtherForm);
     }
 
     [Fact]
@@ -623,29 +632,87 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ReviewedPackageItem_ThatChangesTheEffectiveValues_LeavesTheItemUnreviewed()
+    public async Task ReviewedPackageItem_ShownExactlyAsReviewed_StaysReviewed()
     {
         var (from, to) = await PairAsync(sourceChange: item => item.MarkReviewed(ReviewOutcome.Edited, T0.AddDays(2)));
+        await ApplyRunAsync(source, from, T0, "A cat", ["cat", "sofa"]);
+        await RejectAsync(source, from, "sofa", T0.AddDays(1));
         await EditAsync(source, from, DescriptiveField.Title, "New here", T0.AddDays(1));
 
-        await MergeAsync((from, to));
+        var result = await MergeAsync((from, to));
 
+        var merged = (await target.Library.Items.GetAsync(to.Id, Token))!;
+        Assert.Equal((ReviewStatus.Reviewed, ReviewOutcome.Edited, T0.AddDays(2)), (merged.ReviewStatus, merged.ReviewOutcome, merged.ReviewStatusChangedAt));
+        Assert.Empty(result.ReturnedToReview);
+    }
+
+    // The package's review time is later than the merge: the two devices' clocks differ.
+    [Fact]
+    public async Task ReviewedPackageItem_MixedWithTheLibrarysValues_GoesBackToUnreviewed_AndStaysSoOnARepeat()
+    {
+        var (from, to) = await PairAsync(sourceChange: item => item.MarkReviewed(ReviewOutcome.Edited, T0.AddDays(50)));
+        await EditAsync(source, from, DescriptiveField.Title, "New here", T0.AddDays(1));
+        await TagAsync(target, to, "mine", T0);
+
+        var first = await MergeAsync((from, to));
+        var again = await MergeAsync((from, to));
+
+        Assert.Equal([to.Id], first.ReturnedToReview);
+        Assert.Empty(again.Changes);
         var merged = (await target.Library.Items.GetAsync(to.Id, Token))!;
         Assert.Equal((ReviewStatus.Unreviewed, (ReviewOutcome?)null), (merged.ReviewStatus, merged.ReviewOutcome));
     }
 
+    [Theory]
+    [InlineData(3, true)] // the library's staged run is later: it stays for the user to decide
+    [InlineData(1, false)]
+    public async Task AiRun_NewerThanTheActiveOne_IsAppliedOnlyWhenNoLaterRunIsStaged(int stagedDay, bool expectStaged)
+    {
+        var (from, to) = await PairAsync();
+        var own = await ApplyRunAsync(target, to, T0, "Active", []);
+        var staged = new AnalysisRun(
+            Id<AnalysisRun>.New(), to.Id, "caption", target.Model.ProviderId, target.Model.Id, "1", null,
+            T0.AddDays(stagedDay), T0.AddDays(stagedDay), AnalysisRunStatus.Completed, null, isActive: false, rejectedAt: null);
+        await target.Library.Metadata.UpdateAsync(
+            to.Id,
+            metadata => metadata.StageRun(staged, [AiFieldValue.For(staged, DescriptiveField.Description, FieldValue.FromText("Staged"), 0.9, T0)], []),
+            Token);
+        var incoming = await ApplyRunAsync(source, from, T0.AddDays(2), "Theirs", []);
+
+        await MergeAsync((from, to));
+
+        var metadata = await target.Library.Metadata.GetAsync(to.Id, Token);
+        Assert.Equal(expectStaged ? staged.Id : null, metadata.GetStagedRun("caption")?.Id);
+        Assert.Equal(expectStaged ? own.Id : incoming.Id, metadata.GetActiveRun("caption")!.Id);
+    }
+
     [Fact]
-    public async Task UnknownReviewStatus_OfANewerFormat_KeepsTheLibrarysAndIsCounted()
+    public async Task TakeIncoming_OfTwoChoicesForOneField_TakesTheOneChangedLast()
+    {
+        var (from, to) = await PairAsync();
+        PackageMergeConflict Title(string text, int day) => new(
+            to.Id, from.Id.Value, PackageConflictKind.UserValue, DescriptiveField.Title, Incoming: FieldValue.FromText(text), IncomingChangedAt: T0.AddDays(day));
+
+        await target.Library.PackageMerger.TakeIncomingAsync([Title("Later", 2), Title("Earlier", 1)], Token);
+
+        Assert.Equal("Later", (await target.Library.Metadata.GetAsync(to.Id, Token)).GetUserValue(DescriptiveField.Title)!.Value.Text);
+    }
+
+    [Theory]
+    [InlineData("review_status = 'Postponed'")]
+    [InlineData("review_outcome = 'Delegated'")]
+    public async Task UnknownReviewStatusOrOutcome_OfANewerFormat_KeepsTheLibrarysAndIsCounted(string change)
     {
         var (from, to) = await PairAsync(
             sourceChange: item => item.MarkReviewed(ReviewOutcome.Edited, T0.AddDays(5)),
             targetChange: item => item.MarkReviewed(ReviewOutcome.Accepted, T0.AddDays(1)));
         await WriteAsync();
-        await ExecuteAsync("UPDATE items SET review_status = 'Postponed'");
+        await ExecuteAsync("UPDATE items SET " + change);
 
         var result = await target.Library.PackageMerger.MergeAsync(PackagePath, [new(from.Id.Value, to.Id)], cancellationToken: Token);
 
-        Assert.Equal(ReviewStatus.Reviewed, (await target.Library.Items.GetAsync(to.Id, Token))!.ReviewStatus);
+        var kept = (await target.Library.Items.GetAsync(to.Id, Token))!;
+        Assert.Equal((ReviewStatus.Reviewed, ReviewOutcome.Accepted), (kept.ReviewStatus, kept.ReviewOutcome));
         Assert.Equal(1, result.SkippedRows);
     }
 

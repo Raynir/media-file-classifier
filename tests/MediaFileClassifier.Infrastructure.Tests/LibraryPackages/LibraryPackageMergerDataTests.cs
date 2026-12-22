@@ -102,7 +102,7 @@ public sealed class LibraryPackageMergerDataTests : IAsyncLifetime
         await source.Library.Keyframes.ReplaceAsync(from2.Id, [Frame(from2, 0)], Token);
         await target.Library.Keyframes.ReplaceAsync(to2.Id, [Frame(to2, 0), Frame(to2, 1), Frame(to2, 2)], Token);
 
-        await MergeAsync(null, (from, to), (from, copy), (from2, to2));
+        var result = await MergeAsync(null, (from, to), (from, copy), (from2, to2));
 
         var first = await target.Library.Keyframes.GetForItemAsync(to.Id, Token);
         var second = await target.Library.Keyframes.GetForItemAsync(copy.Id, Token);
@@ -110,6 +110,7 @@ public sealed class LibraryPackageMergerDataTests : IAsyncLifetime
         Assert.Equal(first.Select(frame => frame.Timestamp), second.Select(frame => frame.Timestamp));
         Assert.Empty(first.Select(frame => frame.Id).Intersect(second.Select(frame => frame.Id)));
         Assert.Equal(3, (await target.Library.Keyframes.GetForItemAsync(to2.Id, Token)).Count);
+        Assert.Equal([to.Id, copy.Id], result.ItemsWithNewKeyframes);
     }
 
     [Fact]
@@ -485,6 +486,44 @@ public sealed class LibraryPackageMergerDataTests : IAsyncLifetime
         Assert.Equal([to.Id], result.ItemsToEmbed);
         Assert.Equal(MediaItemStatus.Pending, (await target.Library.Items.GetAsync(to.Id, Token))!.Status);
         Assert.Empty(await target.Library.AnalyzerStates.GetForItemAsync(to.Id, Token));
+    }
+
+    [Fact]
+    public async Task Collection_NamedLikeOneThePackageAlsoHas_IsKeptApart()
+    {
+        var (from, to) = await PairAsync();
+        var (from2, to2) = await PairAsync(2);
+        var shared = Collection.Create("Travel", T0);
+        var added = Collection.Create("Trips", T0);
+        await AddAsync(source, shared, added);
+        await source.Library.Collections.AddMembershipsAsync([new(shared.Id, from.Id), new(added.Id, from2.Id)], T0, Token);
+        await AddAsync(target, new Collection(shared.Id, "Trips", null, T0));
+
+        await MergeAsync(null, (from, to), (from2, to2));
+        var again = await MergeAsync(null, (from, to), (from2, to2));
+
+        var names = (await target.Library.Collections.GetAllAsync(Token)).ToDictionary(collection => collection.Id, collection => collection.Name);
+        Assert.Equal((2, "Trips", "Trips (imported)"), (names.Count, names[shared.Id], names[added.Id]));
+        Assert.Equal(added.Id, Assert.Single(await target.Library.Collections.GetMembershipsAsync([to2.Id], Token)).CollectionId);
+        Assert.Equal(new PackageLibraryDataResult { CollectionsMatched = 2, CollectionsKeptName = 1 }, again.LibraryData);
+    }
+
+    [Fact]
+    public async Task FailingListener_AfterTheCommit_StillReturnsTheResult()
+    {
+        var (from, to) = await PairAsync();
+        await EmbedAsync(source, from, [1, 0, 0, 0]);
+        var raised = 0;
+        target.Library.Embeddings.Changed += (_, _) =>
+        {
+            raised++;
+            throw new InvalidOperationException("Failed on purpose.");
+        };
+
+        var result = await MergeAsync(Installed, (from, to));
+
+        Assert.Equal((1, 1), (raised, result.EmbeddedCount));
+        Assert.Single(await target.Library.Embeddings.GetAsync(to.Id, Token));
     }
 
     [Fact]

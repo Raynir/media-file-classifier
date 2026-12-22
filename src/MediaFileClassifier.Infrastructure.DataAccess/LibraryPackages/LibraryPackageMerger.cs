@@ -139,12 +139,15 @@ internal sealed partial class LibraryPackageMerger(
             var before = Effective(metadata);
             var signature = Signature(metadata);
 
-            var appliedRuns = await MergeRunsAsync(pair, metadata, change, cancellationToken).ConfigureAwait(false);
+            // Read once: an unknown source is counted once, however many steps use the tags.
+            var packageTags = rows.ReadTags(pair.PackageItemId, target, ref skipped);
+            var appliedRuns = await MergeRunsAsync(pair, metadata, packageTags, change, cancellationToken).ConfigureAwait(false);
             var user = metadata.UserValues.ToDictionary(value => value.Field);
-            await MergeUserValuesAsync(pair, user, appliedRuns, change, cancellationToken).ConfigureAwait(false);
+            await MergeUserValuesAsync(pair, metadata, user, appliedRuns, change, cancellationToken).ConfigureAwait(false);
             var tags = metadata.Tags.ToList();
             var rejections = metadata.Rejections.ToList();
-            await MergeTagsAsync(pair, tags, rejections, change, cancellationToken).ConfigureAwait(false);
+            var suggestions = metadata.TagSuggestions.ToList();
+            await MergeTagsAsync(pair, packageTags, tags, rejections, suggestions, change, cancellationToken).ConfigureAwait(false);
             var technical = metadata.TechnicalValues.ToList();
             if (technical.Count == 0)
             {
@@ -154,12 +157,12 @@ internal sealed partial class LibraryPackageMerger(
 
             if (!tags.Any(tag => tag.Source == MetadataSource.Technical))
             {
-                var incomingTags = rows.ReadTags(pair.PackageItemId, target, ref skipped).Where(tag => tag.Source == MetadataSource.Technical).ToList();
+                var incomingTags = packageTags.Where(tag => tag.Source == MetadataSource.Technical).ToList();
                 tags.AddRange(incomingTags);
                 change.Add(incomingTags.Count > 0, PackageItemChangeKinds.Technical);
             }
 
-            var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, metadata.TagSuggestions);
+            var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, suggestions);
             if (Signature(result) != signature)
             {
                 await ItemMetadataRepository.ReplaceAsync(db, result, cancellationToken).ConfigureAwait(false);
@@ -230,6 +233,7 @@ internal sealed partial class LibraryPackageMerger(
         private async Task<Dictionary<Id<AnalysisRun>, Id<AnalysisRun>>> MergeRunsAsync(
             PackageMergePair pair,
             ItemMetadata metadata,
+            List<TagAssignment> packageTags,
             ItemChange change,
             CancellationToken cancellationToken)
         {
@@ -282,7 +286,7 @@ internal sealed partial class LibraryPackageMerger(
                 }
 
                 var aiTags = new List<TagAssignment>();
-                foreach (var tag in rows.ReadTags(pair.PackageItemId, pair.TargetItemId, ref skipped).Where(tag => tag.RunId == run.Id))
+                foreach (var tag in packageTags.Where(tag => tag.RunId == run.Id))
                 {
                     aiTags.Add(new TagAssignment(
                         pair.TargetItemId,
@@ -313,6 +317,7 @@ internal sealed partial class LibraryPackageMerger(
 
         private async Task MergeUserValuesAsync(
             PackageMergePair pair,
+            ItemMetadata metadata,
             Dictionary<DescriptiveField, UserFieldValue> user,
             Dictionary<Id<AnalysisRun>, Id<AnalysisRun>> appliedRuns,
             ItemChange change,
@@ -322,8 +327,13 @@ internal sealed partial class LibraryPackageMerger(
             {
                 if (!user.TryGetValue(value.Field, out var own))
                 {
-                    // A suggestion link survives only with a run applied here.
-                    var suggestion = value.SuggestionRunId is { } run && appliedRuns.TryGetValue(run, out var mapped) ? mapped : (Id<AnalysisRun>?)null;
+                    // A suggestion link survives only with its run: applied here, or the library's already.
+                    var suggestion = value.SuggestionRunId is { } run ? appliedRuns.TryGetValue(run, out var mapped) ? mapped : run : (Id<AnalysisRun>?)null;
+                    if (suggestion is { } link && !metadata.Runs.Any(own => own.Id == link && own.IsActive && !own.IsRejected))
+                    {
+                        suggestion = null;
+                    }
+
                     user[value.Field] = new UserFieldValue(
                         pair.TargetItemId, value.Field, value.Value, value.Origin, await MapRunAsync(value.AcceptedFrom, cancellationToken).ConfigureAwait(false), value.UpdatedAt, suggestion);
                     change.Fields.Add(value.Field);
@@ -344,12 +354,14 @@ internal sealed partial class LibraryPackageMerger(
 
         private async Task MergeTagsAsync(
             PackageMergePair pair,
+            List<TagAssignment> packageTags,
             List<TagAssignment> tags,
             List<TagRejection> rejections,
+            List<TagSuggestion> suggestions,
             ItemChange change,
             CancellationToken cancellationToken)
         {
-            foreach (var tag in rows.ReadTags(pair.PackageItemId, pair.TargetItemId, ref skipped).Where(tag => tag.Source == MetadataSource.User))
+            foreach (var tag in packageTags.Where(tag => tag.Source == MetadataSource.User))
             {
                 if (tags.Any(own => own.Source == MetadataSource.User && own.Tag == tag.Tag))
                 {
@@ -384,6 +396,9 @@ internal sealed partial class LibraryPackageMerger(
                     tag.CreatedAt,
                     tag.OtherForm,
                     tag.IsOtherFormDerived));
+
+                // The tag answers a suggestion about it, as when the user adds or removes one.
+                suggestions.RemoveAll(suggestion => suggestion.Tag == tag.Tag);
                 change.TagsAdded++;
                 change.Add(true, PackageItemChangeKinds.Tags);
             }
@@ -411,6 +426,7 @@ internal sealed partial class LibraryPackageMerger(
                     tags.Remove(own);
                 }
 
+                suggestions.RemoveAll(suggestion => suggestion.Tag == rejection.Tag);
                 rejections.Add(rejection with { RejectedFrom = await MapRunAsync(rejection.RejectedFrom, cancellationToken).ConfigureAwait(false) });
                 change.Add(true, PackageItemChangeKinds.Tags);
             }
@@ -448,14 +464,21 @@ internal sealed partial class LibraryPackageMerger(
         private (ReviewStatus Status, ReviewOutcome? Outcome, DateTimeOffset? At) MergeReview(PackageMergePair pair, MediaItem item, PackageItemState incoming)
         {
             var own = (item.ReviewStatus, item.ReviewOutcome, item.ReviewStatusChangedAt);
-            if (incoming.ReviewStatus == item.ReviewStatus && incoming.ReviewOutcome == item.ReviewOutcome)
+            if (incoming.ReviewStatus is not { } status)
+            {
+                // A newer format's status: nothing to compare (D075).
+                skipped++;
+                return own;
+            }
+
+            if (status == item.ReviewStatus && incoming.ReviewOutcome == item.ReviewOutcome)
             {
                 return own;
             }
 
             if (IsNewer(incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt))
             {
-                return (incoming.ReviewStatus, incoming.ReviewOutcome, incoming.ReviewStatusChangedAt);
+                return (status, incoming.ReviewOutcome, incoming.ReviewStatusChangedAt);
             }
 
             if (!IsNewer(item.ReviewStatusChangedAt, incoming.ReviewStatusChangedAt))
@@ -464,7 +487,7 @@ internal sealed partial class LibraryPackageMerger(
                     pair.TargetItemId,
                     pair.PackageItemId,
                     PackageConflictKind.ReviewStatus,
-                    IncomingFlag: incoming.ReviewStatus == ReviewStatus.Reviewed,
+                    IncomingFlag: status == ReviewStatus.Reviewed,
                     IncomingOutcome: incoming.ReviewOutcome,
                     IncomingChangedAt: incoming.ReviewStatusChangedAt));
             }

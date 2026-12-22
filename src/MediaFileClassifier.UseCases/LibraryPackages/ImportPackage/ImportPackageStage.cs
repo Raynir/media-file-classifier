@@ -198,6 +198,7 @@ public sealed class ImportPackageStage(
                 IsInstalled = registration => installed.Any(model => SearchModels.Matches(model, registration)),
                 IsSearchModel = searchModel is { } search ? registration => SearchModels.Matches(search, registration) : null,
                 MapFilters = (filters, collections) => PackageFilterMapper.Map(filters, matches.Folders, collections),
+                Committing = () => context.BeginFinalStep(cancellationToken),
             };
             imports.Report(new PackageImportProgress(PackageImportStage.Merging, 0, pairs.Count));
             merge = await library.PackageMerger

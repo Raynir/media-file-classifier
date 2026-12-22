@@ -76,6 +76,12 @@ public sealed record PackageMergeOptions
     /// collection of each package collection; by default they stay as they are.
     /// </summary>
     public Func<string, IReadOnlyDictionary<Guid, Guid>, PackageFilterMapping> MapFilters { get; init; } = (filters, _) => new(filters, 0);
+
+    /// <summary>
+    /// Gets what is called when everything is merged, right before the transaction commits. If it throws, the merge is
+    /// rolled back; after it returns, cancelling has no effect.
+    /// </summary>
+    public Action? Committing { get; init; }
 }
 
 /// <summary>

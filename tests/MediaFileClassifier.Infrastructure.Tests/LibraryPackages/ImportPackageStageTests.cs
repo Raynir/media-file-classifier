@@ -11,7 +11,9 @@ using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Matching;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.Testing.AI;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
@@ -197,6 +199,97 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CancelJob_WhileTheMergeRuns_StopsItAndLeavesEverythingAsItWas()
+    {
+        await RunAsync();
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var before = await SnapshotAsync();
+        sender.Tick();
+        var stage = await StartWithStageAsync();
+        Task<bool>? cancel = null;
+        Id<ProcessingJob> jobId = default;
+        OnceInTheMerge(() =>
+        {
+            cancel = Outside(() => scheduler.CancelJobAsync(jobId, Token));
+            stage.WaitForCancel();
+        });
+
+        jobId = await EnqueueImportAsync();
+        scheduler.Resume();
+        await TestWait.UntilAsync(() => stage.Ended == 1, () => $"the import to end, {stage.Ended} did");
+
+        Assert.True(await cancel!);
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Io) == 0, () => "no running work");
+        Assert.Equal(ProcessingJobState.Cancelled, (await Library.Jobs.GetJobAsync(jobId, Token))!.State);
+        Assert.Equal(WorkItemState.Cancelled, Assert.Single(await Library.Jobs.GetWorkItemsAsync(jobId, Token)).State);
+        Assert.False((await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token))!.IsFavorite);
+        await AssertUnchangedAsync(before);
+    }
+
+    [Fact]
+    public async Task PauseJob_WhileTheMergeRuns_StopsItAfterTheGrace_AndResumeImportsFromTheStart()
+    {
+        await RunAsync();
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var before = await SnapshotAsync();
+        sender.Tick();
+        var stage = await StartWithStageAsync();
+        Task<bool>? pause = null;
+        Id<ProcessingJob> jobId = default;
+        OnceInTheMerge(() =>
+        {
+            pause = Outside(() => scheduler.PauseJobAsync(jobId, Token));
+            stage.WaitForCancel(() => set.Target.Clock.Advance(JobScheduler.StopGracePeriod));
+        });
+
+        jobId = await EnqueueImportAsync();
+        scheduler.Resume();
+        await TestWait.UntilAsync(() => stage.Ended == 1, () => $"the import to end, {stage.Ended} did");
+
+        Assert.True(await pause!);
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Io) == 0, () => "no running work");
+        Assert.Equal(ProcessingJobState.Paused, (await Library.Jobs.GetJobAsync(jobId, Token))!.State);
+        Assert.Equal(WorkItemState.Queued, Assert.Single(await Library.Jobs.GetWorkItemsAsync(jobId, Token)).State);
+        Assert.False((await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token))!.IsFavorite);
+        await AssertUnchangedAsync(before);
+
+        Assert.True(await scheduler.ResumeJobAsync(jobId, Token));
+        await Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+        Assert.True(imports.LastOutcome!.Succeeded);
+        Assert.True((await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token))!.IsFavorite);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelOrPauseJob_RightAfterTheMergeIsSaved_LeavesTheJobCompleted(bool pauses)
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        await StartWithStageAsync();
+        Task<bool>? stop = null;
+        Id<ProcessingJob> jobId = default;
+        imports.Changed += (_, _) =>
+        {
+            if (imports.Progress?.Stage == PackageImportStage.Finishing)
+            {
+                stop = Outside(() => pauses ? scheduler.PauseJobAsync(jobId, Token) : scheduler.CancelJobAsync(jobId, Token));
+#pragma warning disable xUnit1031 // The stage waits here, so the stop is stored before the import ends.
+                stop.Wait(Token);
+#pragma warning restore xUnit1031
+            }
+        };
+
+        jobId = await EnqueueImportAsync();
+        scheduler.Resume();
+        await Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+
+        Assert.Equal(pauses, await stop!);
+        Assert.True(imports.LastOutcome!.Succeeded);
+        Assert.NotNull(await Library.ImportReport.GetAsync(Token));
+        Assert.True((await Library.Items.GetAsync(set.TargetItems["beach"].Id, Token))!.IsFavorite);
+    }
+
+    [Fact]
     public async Task Handle_MergeFails_LeavesEverythingAsItWas()
     {
         await RunAsync();
@@ -341,7 +434,12 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
 
     private Task HandleAsync(string payload, CancellationToken cancellationToken)
     {
-        var stage = new ImportPackageStage(
+        var work = WorkItem.Create(Id<ProcessingJob>.New(), null, PackageImportJobs.Stage, ResourcePool.Io, (int)JobPriority.UserAction, payload, LibraryTestBed.Start);
+        return CreateStage().HandleAsync(new WorkItemContext(work, scheduler), cancellationToken);
+    }
+
+    private ImportPackageStage CreateStage() =>
+        new(
             imports,
             new AiProviderRegistry(providers, set.Target.Clock),
             sender,
@@ -351,14 +449,52 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
             set.Reader(),
             new FileMatcherFactory(),
             availability);
-        var work = WorkItem.Create(Id<ProcessingJob>.New(), null, PackageImportJobs.Stage, ResourcePool.Io, (int)JobPriority.UserAction, payload, LibraryTestBed.Start);
-        return stage.HandleAsync(new WorkItemContext(work, scheduler), cancellationToken);
+
+    // Work started in a write counts as part of it, unless its context doesn't flow there; the user's click isn't.
+    private static Task<bool> Outside(Func<Task<bool>> action)
+    {
+        using (ExecutionContext.SuppressFlow())
+        {
+            return Task.Run(action);
+        }
     }
 
-    private JobScheduler CreateScheduler()
+    // Runs once, on the merge's thread while its transaction is open.
+    private void OnceInTheMerge(Action action)
+    {
+        var ran = false;
+        imports.Changed += (_, _) =>
+        {
+            if (!ran && imports.Progress is { Stage: PackageImportStage.Merging, Done: > 0 })
+            {
+                ran = true;
+                action();
+            }
+        };
+    }
+
+    // Replaces the scheduler with one that runs the import stage.
+    private async Task<WatchedStage> StartWithStageAsync()
+    {
+        await scheduler.DisposeAsync();
+        var stage = new WatchedStage(CreateStage());
+        scheduler = CreateScheduler(stage);
+        return stage;
+    }
+
+    // The scheduler waits for Resume, so the caller has the job's ID before the import runs.
+    private async Task<Id<ProcessingJob>> EnqueueImportAsync()
+    {
+        scheduler.Pause();
+        var request = new WorkItemRequest(PackageImportJobs.Stage, Payload: imports.Register(set.PackagePath).ToString());
+        var jobId = await scheduler.EnqueueJobAsync(new JobRequest(PackageImportJobs.Job, "Import", JobPriority.UserAction, [request]), Token);
+        return jobId;
+    }
+
+    private JobScheduler CreateScheduler(params IStageHandler[] handlers)
     {
         var limits = new Dictionary<ResourcePool, int> { [ResourcePool.Io] = 1, [ResourcePool.Cpu] = 1, [ResourcePool.Ai] = 1 };
-        var created = new JobScheduler(Library, [], limits, new JobProgressTracker(set.Target.Clock), set.Target.Clock, NullLogger.Instance);
+        var created = new JobScheduler(Library, handlers, limits, new JobProgressTracker(set.Target.Clock), set.Target.Clock, NullLogger.Instance);
         created.Start(startPaused: false);
         return created;
     }
@@ -378,6 +514,41 @@ public sealed class ImportPackageStageTests : IAsyncLifetime
         Assert.False(File.Exists(Layout.PartialImportedPackagePath));
         Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
         Assert.False(scheduler.IsPoolPaused(ResourcePool.Ai));
+    }
+
+    // The real stage, with its token for the test.
+    private sealed class WatchedStage(ImportPackageStage stage) : IStageHandler
+    {
+        private CancellationToken token;
+        private int ended;
+
+        public string Stage => stage.Stage;
+
+        public ResourcePool Pool => stage.Pool;
+
+        public int Ended => Volatile.Read(ref ended);
+
+        // Returns also when the token isn't cancelled in time, so a merge that isn't stopped commits and fails the test.
+        public void WaitForCancel(Action? repeat = null)
+        {
+            for (var i = 0; i < 100 && !token.WaitHandle.WaitOne(50); i++)
+            {
+                repeat?.Invoke();
+            }
+        }
+
+        public async Task HandleAsync(WorkItemContext context, CancellationToken cancellationToken)
+        {
+            token = cancellationToken;
+            try
+            {
+                await stage.HandleAsync(context, cancellationToken);
+            }
+            finally
+            {
+                Interlocked.Increment(ref ended);
+            }
+        }
     }
 
     private sealed class StubAvailability : IModelAvailability

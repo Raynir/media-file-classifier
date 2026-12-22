@@ -65,7 +65,9 @@ internal sealed partial class LibraryPackageMerger(
 
                 progress?.Report(done);
                 await merge.MergeLibraryDataAsync(token).ConfigureAwait(false);
-                return (await merge.ResultAsync(token).ConfigureAwait(false), merge.Commit);
+                var merged = await merge.ResultAsync(token).ConfigureAwait(false);
+                options?.Committing?.Invoke();
+                return (merged, merge.Commit);
             },
             cancellationToken).ConfigureAwait(false);
         await AnnounceAsync(commit).ConfigureAwait(false);

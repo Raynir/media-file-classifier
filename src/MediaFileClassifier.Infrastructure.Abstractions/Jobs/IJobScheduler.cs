@@ -65,7 +65,8 @@ public interface IJobScheduler
     /// </summary>
     /// <param name="jobId">The job.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns><see langword="false"/> if the job doesn't exist or was already finished.</returns>
+    /// <returns><see langword="false"/> if the job doesn't exist, was already finished, or runs work that can't be cancelled
+    /// any more (<see cref="WorkItemContext.BeginFinalStep"/>).</returns>
     Task<bool> CancelJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default);
 
     /// <summary>

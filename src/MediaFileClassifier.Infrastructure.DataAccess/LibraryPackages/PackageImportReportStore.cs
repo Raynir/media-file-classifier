@@ -55,9 +55,7 @@ internal sealed partial class PackageImportReportStore(
             async (db, token) =>
             {
                 // One transaction, so the counts belong to the header while an import replaces the report.
-                // Deferred: EF's own transaction would take the write lock and wait for the writer.
-                await using var snapshot = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
-                await db.Database.UseTransactionAsync(snapshot, token).ConfigureAwait(false);
+                await using var snapshot = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
                 var import = await db.PackageImports.AsNoTracking().SingleOrDefaultAsync(token).ConfigureAwait(false);
                 if (import is null)
                 {

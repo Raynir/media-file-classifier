@@ -133,7 +133,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
             async (db, token) =>
             {
                 // One read transaction, so the page and the total come from the same snapshot while items are added.
-                await using var snapshot = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+                await using var snapshot = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
                 var documents = new List<SearchDocument>();
                 await QueryAsync(
                     db,

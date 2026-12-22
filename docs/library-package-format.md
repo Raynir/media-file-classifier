@@ -238,46 +238,50 @@ Each import keeps a report with the library (schema 32, D935): counts, matches b
 | Several package items match one target item | Merged one after the other, in package ID order. Where they disagree, the rules below apply as for any incoming value, so the second one can be a conflict with the first. |
 | No match | **Skipped**, and listed in the report as Unmatched. |
 
-A matched target item keeps its own ID, folder, path, file facts and status. Package IDs of items, runs, keyframes, models and collections are mapped to the target's for the rest of the import.
+A target item that is gone, or that the user removed since the matching, is skipped and the rest merges (DNEW-8).
+
+A matched target item keeps its own ID, folder, path and file facts. It keeps its status too, except that a Pending item that gets embeddings of the active search model becomes Indexed (DNEW-6). Package IDs of items, runs, keyframes, models and collections are mapped to the target's for the rest of the import.
 
 ### Merging a matched item
 
 "Newer" compares the change times of the two sides. A favorite or review status with no change time (never changed on that side, or changed before schema version 2) is older than any time.
 
-A **conflict** leaves the target's value effective and stores the incoming value in the report, where the user picks Yours or Incoming per field, or in bulk (Keep all mine, Take all incoming, Take the newer, D935). Nothing in the library changes for a conflict until the user applies a choice.
+A **conflict** leaves the target's value effective and stores the incoming value in the report, where the user picks Yours or Incoming per field, or in bulk (Keep all mine, Take all incoming, Take the newer, D935). Nothing in the library changes for a conflict until the user applies a choice. Taking the incoming value is the user's edit (DNEW-8): it's dated now, doesn't send the item back to Unreviewed, and replaces the value the library has at that moment, also one edited after the import, so the Conflicts tab shows the library's current value. If two choices are about the same field, the one changed last wins.
 
 | Data | Target has nothing | Both sides have it |
 |------|--------------------|--------------------|
-| **User field value** (written or accepted, including a cleared, empty value) | Incoming value is added, with its origin and update time. A suggestion link to a run that didn't come along is dropped. | Equal values: nothing changes. Different values: **conflict**. |
-| **User tags** | Incoming user tag is added. | Union; a tag on both sides keeps the target's. |
+| **User field value** (written or accepted, including a cleared, empty value) | Incoming value is added, with its origin and update time. A suggestion link is kept only when its run is the active one in the library after the merge. | Equal values: the target's is kept with its date; a form in the other language that only the package has is filled in, without a line in the report (DNEW-11). Different values: **conflict**. |
+| **User tags** | Incoming user tag is added. | Union; a tag on both sides keeps the target's, with its date. A tag or tombstone that comes in answers the target's AI suggestion about that tag. |
 | **User tag on one side, tombstone (`TagRejection`) for it on the other** | Incoming tag or tombstone is added. An incoming tombstone hides the target's AI and technical tag of that name, as usual. | **Newer action wins:** tag `CreatedAt` against `RejectedAt`. Equal times: **conflict**. The losing tag or tombstone is removed. |
 | **Tombstones on both sides** | — | The target's is kept. |
-| **AI run** of an analyzer (with its AI values, AI tags and transcript) | Incoming run is added and becomes active, applied as `ApplyRun` does: user values get new-suggestion flags, and the item goes back to Unreviewed if its effective values change. | If the incoming run **completed later** than the target's active run, it's applied the same way and the target's run becomes a previous run (retention prunes as usual). Otherwise it's ignored. |
+| **AI run** of an analyzer (with its AI values, AI tags and transcript) | Incoming run is added and becomes active, applied as `ApplyRun` does: user values get new-suggestion flags, and the item goes back to Unreviewed if its effective values change. | If the incoming run **completed later** than the target's active run, it's applied the same way and the target's run becomes a previous run (retention prunes as usual). Otherwise it's ignored, also when a run staged in the target completed later or at the same time, so that one still waits for the user. |
 | **Same AI run** (same run ID on both sides) | — | Nothing changes, except that a rejection on either side is kept. |
 | **Technical metadata and values** | Incoming ones are added (e.g. video facts the target can't read). | The target's own reading is kept. |
 | **Favorite** | — | **Newer change wins** (`favorite_changed_at`). Equal times, or no time on either side, with different values: **conflict**. |
-| **Review status and outcome** | — | **Newer change wins** (`review_status_changed_at`), status and outcome together. Equal times, or no time on either side, with different values: **conflict**. A merge that changes the item's effective values sends it back to Unreviewed (D021), whatever the incoming status. |
+| **Review status and outcome** | — | **Newer change wins** (`review_status_changed_at`), status and outcome together. Equal times, or no time on either side, with different values: **conflict**. A merge that changes the item's effective values sends it back to Unreviewed (D021), except when the package's Reviewed status is the newer change and the item now shows exactly the package's effective values and tags (DNEW-9), as after a restore. A review status or outcome this app doesn't know keeps the target's and is counted as skipped. |
 | **Keyframes** | Incoming keyframes are added. | The target's are kept. Incoming per-frame embeddings attach to the target keyframe with the same index, and are dropped if there's none. |
 
-Not merged: tag suggestions, staged runs, analyzer states and other device-local data (none of it is in the package).
+The same favorite, review status or tag on both sides keeps the target's change time (DNEW-11).
+
+Not merged: tag suggestions, staged runs, analyzer states and other device-local data (none of it is in the package). The merge stores a Done analyzer state itself for each run it applies and for imported embeddings of the active search model, so nothing that came with the package is analysed again (DNEW-6). Keyframe pictures aren't in the package either: the merger returns the items that got keyframes.
 
 ### Models and embeddings
 
 - **Model registrations** match by `FileHash` when both sides have it, otherwise by provider, model name and version. A matched one maps to the target's ID; an unmatched one is added, so the provenance of imported runs stays complete.
-- **Embeddings (D934)** are imported only for a model that is **installed** on this device: the active search model, and (when installed but not active) any other, kept ready for when the user switches to it. An item that already has embeddings for that model keeps its own, since they come from the local file.
+- **Embeddings (D934)** are imported only for a model that is **installed** on this device: the active search model, and (when installed but not active) any other. Those of an inactive model only bridge the time until the item has embeddings of the active one: `EmbeddingModelMigration` then removes them, at the latest when the library is next opened. An item that already has embeddings for that model keeps its own, since they come from the local file.
 - **Model not installed:** its embeddings aren't imported. Each matched item without an embedding for the active search model is queued for a new embed job with the local model. With no search model installed, nothing is queued, and the items get embeddings once one is installed (the existing "needs a model" state).
 - **Active search model:** the target's is kept.
 - Vectors from different models are never compared (D067).
 
 ### Collections and saved searches
 
-- **Collections** are matched by ID, then by name ignoring case among the children of the same (mapped) parent, since names are unique only among siblings. Unmatched collections are created under their (mapped) parent, with their name, position and settings. If the same collection has a different name on each side, the target's name is kept and the report says so. A cover item is taken only when the target collection has no cover, and only if that item was matched.
+- **Collections** are matched by ID, then by name ignoring case among the children of the same (mapped) parent, since names are unique only among siblings. A target collection that the package also has by ID is never matched by name; a new collection whose name is taken that way is added as "{name} (imported)", then "(imported 2)" and so on (DNEW-10). Unmatched collections are created under their (mapped) parent, with their name and settings, their items in the package's order after the target's own. If the same collection has a different name on each side, the target's name is kept and the report says so. A cover item is taken only when the target collection has no cover, and only if that item was matched.
 - **Memberships** are combined (union). Removing an item from a collection, or deleting a collection, doesn't carry over.
-- **Saved searches** are matched by ID. New ones are added, with their folder filters mapped to the target's folders (`PackageFolderMap`); a folder that maps to none is dropped from the filter, and the report says so. A saved search that differs on each side keeps the target's version, and the report says so. A new saved search whose name another saved search already has is added as "{name} (imported)", then "(imported 2)" and so on.
+- **Saved searches** are matched by ID. New ones are added, with their folder filters mapped to the target's folders (`PackageFolderMap`); a folder that maps to none is dropped from the filter, and so is a collection of the filter that isn't in the library, and the report says so. A "find similar" search keeps only its matched items; when none is left it isn't imported, and the report counts it (DNEW-7). A saved search that differs on each side keeps the target's version, and the report says so. A new saved search whose name another saved search already has is added as "{name} (imported)", then "(imported 2)" and so on.
 
 ### Repeat imports
 
-Every rule is idempotent: importing the same package again changes nothing the second time. A conflict the user didn't resolve is listed again (the new report replaces the old one).
+Every rule is idempotent: importing the same package again changes nothing the second time. One rare exception follows from keeping the target's change time (DNEW-11): when several package items match one target item and disagree on a favorite, review status or tag, a repeat import can apply the later of them. A conflict the user didn't resolve is listed again (the new report replaces the old one).
 
 ## Model gaps (E01-S09 acceptance criterion 2)
 

@@ -21,7 +21,7 @@ public sealed class DeleteLibraryViewModelTests
         await bed.ViewModel.LoadAsync(Family, "Family");
 
         Assert.Equal("Delete the library “Family”?", bed.ViewModel.Heading);
-        Assert.Equal("This deletes the library’s index of 12 items: its database, thumbnails and backups.", bed.ViewModel.Summary);
+        Assert.Equal("This deletes the library’s index of 12 items: its database, thumbnails, backups, custom covers and search pictures.", bed.ViewModel.Summary);
         Assert.Equal("Type Family to confirm.", bed.ViewModel.Prompt);
         Assert.True(bed.ViewModel.IsOpen);
         Assert.True(bed.ViewModel.CanConfirm);

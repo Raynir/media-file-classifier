@@ -3972,11 +3972,11 @@
     <comment>{0} is a library name.</comment>
   </data>
   <data name="DeleteLibrary_Summary_One" xml:space="preserve">
-    <value>This deletes the library’s index of {0} item: its database, thumbnails and backups.</value>
+    <value>This deletes the library’s index of {0} item: its database, thumbnails, backups, custom covers and search pictures.</value>
     <comment>{0} is the number 1.</comment>
   </data>
   <data name="DeleteLibrary_Summary_Other" xml:space="preserve">
-    <value>This deletes the library’s index of {0} items: its database, thumbnails and backups.</value>
+    <value>This deletes the library’s index of {0} items: its database, thumbnails, backups, custom covers and search pictures.</value>
     <comment>{0} is a number of items.</comment>
   </data>
   <data name="DeleteLibrary_MediaSafe" xml:space="preserve">
@@ -4010,7 +4010,7 @@
     <comment>{0} is a library name.</comment>
   </data>
   <data name="DeleteLibrary_Partial" xml:space="preserve">
-    <value>An earlier delete of this library was cut short: its database is gone. Deleting finishes the job by removing its remaining thumbnails, backups and lock file.</value>
+    <value>An earlier delete of this library was cut short: its database is gone. Deleting finishes the job by removing its remaining thumbnails, backups, custom covers, search pictures and lock file.</value>
   </data>
   <data name="DeleteLibrary_ClosedNotDeleted" xml:space="preserve">
     <value>The library was closed, but it couldn't be deleted. {0}</value>

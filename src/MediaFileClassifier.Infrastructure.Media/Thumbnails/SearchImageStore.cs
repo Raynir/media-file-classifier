@@ -78,7 +78,7 @@ public sealed partial class SearchImageStore(ISearchImageCopier copier, ILogger<
         }
 
         var deleted = 0;
-        foreach (var file in files.Where(file => !keep.Contains(Path.GetFileName(file))))
+        foreach (var file in files.Where(file => !keep.Contains(Path.GetFileName(file)) && LibraryLayout.IsPictureCopyFileName(Path.GetFileName(file))))
         {
             try
             {

@@ -86,8 +86,11 @@ public sealed class SearchImageStoreTests : IDisposable
     {
         var kept = await store.SaveAsync(library, Picture(50, 50), Token);
         var dropped = await store.SaveAsync(library, Picture(60, 60), Token);
+        var foreign = Path.Combine(library.SearchImagesDirectory, "holiday.webp");
+        await File.WriteAllTextAsync(foreign, "x", Token);
 
         Assert.Equal(1, store.DeleteUnused(library, new HashSet<string>([kept!], StringComparer.OrdinalIgnoreCase)));
+        Assert.True(File.Exists(foreign));
 
         Assert.NotNull(store.Find(library, kept!));
         Assert.Null(store.Find(library, dropped!));

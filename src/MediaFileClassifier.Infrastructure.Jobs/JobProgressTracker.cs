@@ -113,16 +113,29 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
     }
 
     /// <summary>
-    /// Forgets every job, e.g. when the library closes.
+    /// Forgets every job when the library closes. A job that was still tracked is reported as cancelled.
     /// </summary>
     public void Clear()
     {
+        List<JobFinishedEventArgs> cancelled;
         lock (gate)
         {
+            var now = clock.GetUtcNow();
+            cancelled = [.. jobs.Select(job => new JobFinishedEventArgs(job.ToProgress(now, () => null), ProcessingJobState.Cancelled))];
             jobs.Clear();
         }
 
-        OnChanged();
+        try
+        {
+            OnChanged();
+        }
+        finally
+        {
+            foreach (var job in cancelled)
+            {
+                RaiseJobFinished(job, JobCancelled);
+            }
+        }
     }
 
     /// <summary>

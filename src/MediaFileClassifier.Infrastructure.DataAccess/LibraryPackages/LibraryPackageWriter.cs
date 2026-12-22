@@ -197,6 +197,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
                 // checked once before the commit instead.
                 var export = new Export(db, package, transaction, options);
                 (itemCount, models) = await export.RunAsync(packageId, clock.GetUtcNow(), AppVersion(), progress, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 CheckKeys(package, transaction);
                 transaction.Commit();
             }

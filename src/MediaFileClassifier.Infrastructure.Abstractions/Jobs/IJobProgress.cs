@@ -24,7 +24,7 @@ public interface IJobProgress
     event EventHandler<JobFinishedEventArgs>? JobFinished;
 
     /// <summary>
-    /// Raised on a background thread once when a tracked job is cancelled, with <see cref="ProcessingJobState.Cancelled"/>.
+    /// Raised once, on the thread that cancels it, when a tracked job is cancelled, with <see cref="ProcessingJobState.Cancelled"/>.
     /// Apart from <see cref="JobFinished"/>, so what reacts to finished jobs, like toasts and activity rows, stays silent
     /// for cancelled ones (MFC-1191).
     /// </summary>

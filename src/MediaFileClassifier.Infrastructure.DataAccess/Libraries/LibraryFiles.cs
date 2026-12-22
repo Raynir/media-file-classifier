@@ -78,6 +78,6 @@ internal static partial class LibraryFiles
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex BackupFileName();
 
-    [GeneratedRegex(@"^[0-9a-f]{32}\.webp(\.tmp)?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^[0-9a-f]{32}\.webp(\.tmp)?\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex PictureCopyFileName();
 }

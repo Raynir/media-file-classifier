@@ -535,7 +535,7 @@ public sealed class JobProgressTrackerTests
         tracker.Clear();
         tracker.Clear();
 
-        Assert.Equal([first.Id.Value, second.Id.Value], cancelled.Select(e => e.Progress.JobId.Value).Order());
+        Assert.Equal(new[] { first.Id.Value, second.Id.Value }.Order(), cancelled.Select(e => e.Progress.JobId.Value).Order());
         Assert.All(cancelled, e => Assert.Equal(ProcessingJobState.Cancelled, e.State));
         Assert.Empty(finished);
     }

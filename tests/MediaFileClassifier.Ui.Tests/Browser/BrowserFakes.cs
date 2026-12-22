@@ -280,6 +280,10 @@ internal sealed class FakeJobSystem : IJobSystem
         {
         }
 
+        public IDisposable HoldPool(ResourcePool pool) => throw new NotSupportedException();
+
+        public bool IsPoolHeld(ResourcePool pool) => false;
+
         public Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
         public Task<bool> ResumeJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);

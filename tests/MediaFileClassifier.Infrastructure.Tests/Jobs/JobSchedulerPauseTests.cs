@@ -188,6 +188,53 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task HoldPool_KeepsThePoolWaiting_UntilEveryHoldIsReleased()
+    {
+        var ai = new TestStageHandler("ai", ResourcePool.Ai);
+        var cpu = new TestStageHandler("cpu", ResourcePool.Cpu);
+        Start([ai, cpu]);
+
+        var first = scheduler!.HoldPool(ResourcePool.Ai);
+        var second = scheduler.HoldPool(ResourcePool.Ai);
+        var jobId = await scheduler.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("ai"), new WorkItemRequest("cpu")]), Token);
+
+        // The user's Resume doesn't end a hold, and releasing one twice doesn't release the other.
+        scheduler.ResumePool(ResourcePool.Ai);
+        first.Dispose();
+        first.Dispose();
+        await TestWait.UntilAsync(() => cpu.Started.Count == 1, () => $"1 started cpu item, saw {cpu.Started.Count}");
+
+        Assert.True(scheduler.IsPoolHeld(ResourcePool.Ai));
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Cpu));
+        Assert.False(scheduler.IsPoolPaused(ResourcePool.Ai));
+        Assert.Empty(ai.Started);
+
+        second.Dispose();
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+        Assert.Single(ai.Started);
+    }
+
+    [Fact]
+    public async Task HoldPool_UserPausesMeanwhile_StaysPausedAfterTheRelease()
+    {
+        var ai = new TestStageHandler("ai", ResourcePool.Ai);
+        var cpu = new TestStageHandler("cpu", ResourcePool.Cpu);
+        Start([ai, cpu]);
+
+        using (scheduler!.HoldPool(ResourcePool.Ai))
+        {
+            scheduler.PausePool(ResourcePool.Ai);
+        }
+
+        await scheduler.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("ai"), new WorkItemRequest("cpu")]), Token);
+        await TestWait.UntilAsync(() => cpu.Started.Count == 1, () => $"1 started cpu item, saw {cpu.Started.Count}");
+
+        Assert.True(scheduler.IsPoolPaused(ResourcePool.Ai));
+        Assert.Empty(ai.Started);
+    }
+
+    [Fact]
     public async Task PauseJobAsync_HoldsOnlyThatJob_IncludingWorkAddedLater_AndStoresTheState()
     {
         var handler = new TestStageHandler("stage", ResourcePool.Cpu);

@@ -58,6 +58,9 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     private readonly HashSet<Id<ProcessingJob>> cancelledJobs = [];
     private readonly HashSet<ResourcePool> pausedPools = [];
 
+    // How many operations hold each pool (HoldPool), apart from the user's pauses.
+    private readonly Dictionary<ResourcePool, int> poolHolds = [];
+
     // Jobs paused while this scheduler runs, so their running work is settled; the stored job state is the truth.
     private readonly HashSet<Id<ProcessingJob>> pausedJobs = [];
     private readonly Channel<bool> wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
@@ -454,6 +457,49 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     }
 
     /// <inheritdoc />
+    public IDisposable HoldPool(ResourcePool pool)
+    {
+        lock (gate)
+        {
+            poolHolds[pool] = poolHolds.GetValueOrDefault(pool) + 1;
+        }
+
+        LogHeld(pool);
+        OnPauseChanged();
+        Settle(new HoldScope(pool), work => work.Pool == pool);
+        return new PoolHold(this, pool);
+    }
+
+    /// <inheritdoc />
+    public bool IsPoolHeld(ResourcePool pool)
+    {
+        lock (gate)
+        {
+            return poolHolds.ContainsKey(pool);
+        }
+    }
+
+    private void ReleasePool(ResourcePool pool)
+    {
+        lock (gate)
+        {
+            if (poolHolds[pool] > 1)
+            {
+                poolHolds[pool]--;
+                return;
+            }
+
+            poolHolds.Remove(pool);
+            pools[pool].Exhausted = false;
+            pools[pool].Stale = true;
+        }
+
+        LogReleased(pool);
+        OnPauseChanged();
+        Wake();
+    }
+
+    /// <inheritdoc />
     public async Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
     {
         // Stored first: from then on the job's queued work can't start (JobRepository.StartAsync checks it), so the
@@ -646,12 +692,13 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets whether a pause scope (<see cref="AllScope"/>, a <see cref="ResourcePool"/> or a job ID) is paused. Called
+    /// Gets whether a pause scope (<see cref="AllScope"/>, a <see cref="ResourcePool"/>, a hold or a job ID) is paused. Called
     /// under the lock.
     /// </summary>
     private bool IsScopePaused(object scope) => scope switch
     {
         ResourcePool pool => pausedPools.Contains(pool),
+        HoldScope hold => poolHolds.ContainsKey(hold.Pool),
         Id<ProcessingJob> jobId => pausedJobs.Contains(jobId),
         _ => paused,
     };
@@ -969,7 +1016,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                 lock (gate)
                 {
                     // Checked under the lock, so work can't start after Pause has taken its snapshot of the running work.
-                    if (pool.Running >= pool.Limit || paused || pausedPools.Contains(resource))
+                    if (pool.Running >= pool.Limit || paused || pausedPools.Contains(resource) || poolHolds.ContainsKey(resource))
                     {
                         break;
                     }
@@ -1382,6 +1429,28 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Count} running work items were stopped by a pause and are queued again")]
     private partial void LogPausedWorkRequeued(int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The {Pool} pool is held by a running operation")]
+    private partial void LogHeld(ResourcePool pool);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The {Pool} pool is no longer held")]
+    private partial void LogReleased(ResourcePool pool);
+
+    // The pause scope of a pool's holds, apart from the pool itself, which is the scope of the user's pause.
+    private sealed record HoldScope(ResourcePool Pool);
+
+    private sealed class PoolHold(JobScheduler scheduler, ResourcePool pool) : IDisposable
+    {
+        private int released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref released, 1) == 0)
+            {
+                scheduler.ReleasePool(pool);
+            }
+        }
+    }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The job dispatcher failed, and retries in a second")]
     private partial void LogDispatcherFailed(Exception exception);

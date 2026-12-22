@@ -123,6 +123,23 @@ public interface IJobScheduler
     void ResumePool(ResourcePool pool);
 
     /// <summary>
+    /// Holds a pool while an operation needs its work to wait, e.g. AI analysis during a metadata import (D933). New work
+    /// of the pool waits and running work is settled like <see cref="Pause"/> does. A hold is apart from the user's pause:
+    /// <see cref="IsPoolPaused"/> doesn't include it, <see cref="ResumePool"/> doesn't end it, and it isn't kept after a
+    /// restart. The pool runs again when every hold is released and it isn't paused.
+    /// </summary>
+    /// <param name="pool">The pool.</param>
+    /// <returns>The hold; dispose it to release it.</returns>
+    IDisposable HoldPool(ResourcePool pool);
+
+    /// <summary>
+    /// Gets whether an operation holds a pool with <see cref="HoldPool"/>.
+    /// </summary>
+    /// <param name="pool">The pool.</param>
+    /// <returns><see langword="true"/> while there is a hold.</returns>
+    bool IsPoolHeld(ResourcePool pool);
+
+    /// <summary>
     /// Pauses a job (E05-S05): it goes to <see cref="ProcessingJobState.Paused"/>, and its work is settled like
     /// <see cref="Pause"/> does. Work added to it while it's paused waits too. The state is stored with the job.
     /// </summary>

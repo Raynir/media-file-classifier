@@ -107,6 +107,23 @@ public sealed class JobSystemTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StartAsync_LibraryClosedDuringAHold_StartsWithThePoolRunning()
+    {
+        system = CreateSystem(new TestStageHandler("stage", ResourcePool.Ai));
+        var scheduler = await system.StartAsync(bed.Library, Token);
+        var hold = scheduler.HoldPool(ResourcePool.Ai);
+        await system.StopAsync();
+        hold.Dispose();
+        await bed.ReopenAsync();
+
+        scheduler = await system.StartAsync(bed.Library, Token);
+
+        Assert.False(scheduler.IsPoolHeld(ResourcePool.Ai));
+        Assert.False(scheduler.IsPoolPaused(ResourcePool.Ai));
+        Assert.Empty(bed.Library.Library.Settings.PausedPools);
+    }
+
+    [Fact]
     public async Task StartAsync_TheAskFirstWait_IsNotKeptAsAPause()
     {
         settings.SetValue(processing.ResumeOnOpen, ResumeMode.Ask);

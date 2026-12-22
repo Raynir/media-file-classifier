@@ -1,4 +1,5 @@
 #pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
+using System.Collections.Concurrent;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
@@ -71,7 +72,7 @@ public sealed class ReviewPageTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Page_ShowsProgressOfTheLibrary_AndOfAFolder()
+    public Task Page_ShowsProgressOfTheLibrary_AndOfAFolder() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(analysed: 4, unanalysed: 1);
         await Library.Items.SetReviewAsync([items[0].Id], ReviewOutcome.Edited, DateTimeOffset.UtcNow, Token);
@@ -91,13 +92,19 @@ public sealed class ReviewPageTests : IAsyncDisposable
         await TestWait.UntilAsync(() => page.Progress is not null, () => "page.Progress is not null");
         Assert.Equal(new ReviewProgress(1, 3), page.Progress);
         page.Deactivate();
-    }
+    });
 
     [Fact]
-    public async Task Page_ShowsTheStates_ForAllReviewedAndAnEmptyScope()
+    public Task Page_ShowsTheStates_ForAllReviewedAndAnEmptyScope() => TestApp.RunAsync(async () =>
     {
         var items = await CreateLibraryAsync(analysed: 1, unanalysed: 0);
         var page = app.Services.GetRequiredService<ReviewPageViewModel>();
+
+        // A scope change starts a grid load nothing awaits, so this runs on the UI thread as in the app: off it, the
+        // loads resume on pool threads and change the tiles while Deactivate clears them (MFC-1192).
+        var uiThread = Environment.CurrentManagedThreadId;
+        var changedOn = new ConcurrentQueue<int>();
+        page.Grid!.Tiles.CollectionChanged += (_, _) => changedOn.Enqueue(Environment.CurrentManagedThreadId);
         await page.ActivateAsync();
         Assert.True(page.HasWork);
         Assert.False(page.IsCaughtUp);
@@ -117,7 +124,9 @@ public sealed class ReviewPageTests : IAsyncDisposable
         await TestWait.UntilAsync(() => page.Progress is not null, () => "page.Progress is not null");
         Assert.True(page.IsCaughtUp);
         page.Deactivate();
-    }
+        Assert.NotEmpty(changedOn);
+        Assert.All(changedOn, thread => Assert.Equal(uiThread, thread));
+    });
 
     [Fact]
     public async Task Page_ShowsNothingToReviewYet_WhenNoItemIsAnalysed()

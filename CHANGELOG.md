@@ -19,6 +19,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- A large metadata export no longer slows down with the square of its items (MFC-1190): 10,000 items took 13 s, 25,000 took 127 s, and 100,000 would take over half an hour. The writer enforced the package's foreign keys while rows went in, and SQLite scanned child tables without an index for every parent row. It now checks the keys once before the commit and fails the export if a row points at a missing row; 100,000 items take about 9 s. The package format is unchanged.
+- A cancelled metadata export ends in Cancelled, so the next export can start (MFC-1191): the job system now reports a cancelled job to a separate `JobCancelled` event, which only the export follows, so cancelling other jobs shows no new toast or log row. Before, the export screen stayed in Running and every later export was refused as busy until the app restarted.
 - The tooltip of a saved search that shows only a picture ("find similar" with no text) has no extra gap below the picture (MFC-1149): the empty text block is hidden.
 - A saved image search whose stored picture is empty (a damaged library) is listed as a text search, like one whose picture is missing (MFC-1148); `GetListingsAsync` no longer counts an empty blob as a picture, and the fall-back to a text search now has a test.
 - The rows of the "Why it matched" card that have an editor field can be used from the keyboard (MFC-1184): Tab reaches the row (with a focus ring) and Enter or Space focuses its field, as a click does.

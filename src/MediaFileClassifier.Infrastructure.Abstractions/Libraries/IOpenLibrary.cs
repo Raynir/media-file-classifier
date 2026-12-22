@@ -127,6 +127,11 @@ public interface IOpenLibrary : IAsyncDisposable
     ILibraryPackageMerger PackageMerger { get; }
 
     /// <summary>
+    /// Gets the stored report of the last metadata import (D935).
+    /// </summary>
+    IPackageImportReportStore ImportReport { get; }
+
+    /// <summary>
     /// Saves changes to the library record, such as its settings.
     /// </summary>
     /// <param name="library">The changed library record, with the same ID.</param>

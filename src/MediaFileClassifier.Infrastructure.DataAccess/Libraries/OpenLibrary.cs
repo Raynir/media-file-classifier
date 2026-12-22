@@ -72,6 +72,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         Search = new SearchStore(connections, writer);
         Maintenance = new LibraryMaintenance(connections, writer);
         PackageWriter = new LibraryPackageWriter(connections, timeProvider);
+        ImportReport = new PackageImportReportStore(connections, writer, loggerFactory.CreateLogger<PackageImportReportStore>());
         PackageMerger = new LibraryPackageMerger(
             writer,
             timeProvider,
@@ -161,6 +162,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public ILibraryPackageMerger PackageMerger { get; }
+
+    /// <inheritdoc />
+    public IPackageImportReportStore ImportReport { get; }
 
     /// <inheritdoc />
     public IEmbeddingRepository Embeddings { get; }

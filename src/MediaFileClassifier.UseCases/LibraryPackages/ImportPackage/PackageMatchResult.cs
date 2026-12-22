@@ -1,3 +1,5 @@
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+
 namespace MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 
 /// <summary>

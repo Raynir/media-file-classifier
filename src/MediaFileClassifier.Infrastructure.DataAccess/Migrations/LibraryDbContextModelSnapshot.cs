@@ -1480,6 +1480,208 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.ToTable("transcript_segment");
                 });
 
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImport", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BackupFileName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("backup_file_name");
+
+                    b.Property<long>("FinishedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("finished_at");
+
+                    b.Property<long>("PackageCreatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("package_created_at");
+
+                    b.Property<string>("PackageName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("package_name");
+
+                    b.Property<long>("PackageSize")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("package_size");
+
+                    b.Property<long>("StartedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("summary");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("package_import");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportConflict", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<long?>("DecidedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("decided_at");
+
+                    b.Property<int>("Decision")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("decision");
+
+                    b.Property<int?>("Field")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("field");
+
+                    b.Property<string>("Incoming")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("incoming");
+
+                    b.Property<long?>("IncomingChangedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("incoming_changed_at");
+
+                    b.Property<bool?>("IncomingFlag")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("incoming_flag");
+
+                    b.Property<int?>("IncomingOutcome")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("incoming_outcome");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("PackageItemId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("package_item_id");
+
+                    b.Property<string>("Tag")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tag");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PackageItemId");
+
+                    b.ToTable("package_import_conflict");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportItem", b =>
+                {
+                    b.Property<string>("PackageItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("package_item_id");
+
+                    b.Property<long?>("DecidedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("decided_at");
+
+                    b.Property<int>("Decision")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("decision");
+
+                    b.Property<long>("FileCreatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("file_created_at");
+
+                    b.Property<long>("FileModifiedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("file_modified_at");
+
+                    b.Property<string>("FolderLabel")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("folder_label");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("MediaType")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("media_type");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("outcome");
+
+                    b.Property<int?>("Reason")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RelativePath")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("relative_path");
+
+                    b.Property<int?>("Similarity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("similarity");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("size_bytes");
+
+                    b.HasKey("PackageItemId");
+
+                    b.ToTable("package_import_item");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportMatch", b =>
+                {
+                    b.Property<string>("PackageItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("package_item_id");
+
+                    b.Property<string>("ItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("Changes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("changes");
+
+                    b.Property<int>("CollectionsAdded")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("collections_added");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fields");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("rank");
+
+                    b.Property<int?>("Similarity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("similarity");
+
+                    b.Property<int>("TagsAdded")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("tags_added");
+
+                    b.HasKey("PackageItemId", "ItemId");
+
+                    b.ToTable("package_import_match");
+                });
+
             modelBuilder.Entity("MediaFileClassifier.Domain.Analysis.AnalysisRun", b =>
                 {
                     b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
@@ -1735,6 +1937,24 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.HasOne("MediaFileClassifier.Domain.Transcripts.Transcript", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportConflict", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportItem", null)
+                        .WithMany()
+                        .HasForeignKey("PackageItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportMatch", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportItem", null)
+                        .WithMany()
+                        .HasForeignKey("PackageItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

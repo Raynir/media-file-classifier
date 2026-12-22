@@ -1,5 +1,7 @@
+using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
@@ -144,6 +146,14 @@ public sealed class UndoPackageImportCommandHandler(
         logger.LogInformation("Undid a metadata import into {Library}", layout.RootDirectory);
         var kept = KeepReplaced(restored.DamagedPath);
         await ForgetUndoneImportAsync(layout, backup).ConfigureAwait(false);
+
+        // Into the restored library, which has no row of the import: the backup is older than it.
+        var counts = new Dictionary<string, long>
+        {
+            [ActivityCounts.Undone] = 1,
+            [ActivityCounts.MetadataImport] = import.FinishedAt.ToUnixTimeMilliseconds(),
+        };
+        await sender.Send(new RecordActivityCommand(ActivityEventType.LibraryImport, Counts: counts), CancellationToken.None).ConfigureAwait(false);
         return new(UndoImportOutcome.Done, kept);
     }
 

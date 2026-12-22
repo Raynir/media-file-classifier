@@ -1,18 +1,24 @@
+using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
-using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.UseCases;
+using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportChanges;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
 using MediatR;
@@ -46,6 +52,8 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal(Path.GetFileName(result.DatabasePath), Assert.Single(Backups()));
         Assert.True(LibraryLayout.TryParseReplacedDatabaseName(Path.GetFileName(result.DatabasePath!), out _));
         Assert.Equal(UndoImportOutcome.NoReport, (await app.UndoAsync(id)).Outcome);
+        var row = Assert.Single(await app.ActivityAsync());
+        Assert.Equal((ActivityEventType.LibraryImport, 1L), (row.Type, row.Count(ActivityCounts.Undone)));
     }
 
     [Fact]
@@ -255,6 +263,25 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal((1, 2, 1), (changes!.ItemsAdded, changes.ItemsRemoved, changes.AnalysisResults));
     }
 
+    [Theory]
+    [InlineData(ProcessingJobState.Completed, 1)]
+    [InlineData(ProcessingJobState.Failed, 0)]
+    public async Task Activity_OnlyAFinishedImport_GetsARow(ProcessingJobState state, int rows)
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+
+        await app.RecordJobAsync(PackageImportJobs.Job, state);
+
+        var recorded = await app.ActivityAsync();
+        Assert.Equal(rows, recorded.Count);
+        if (rows == 1)
+        {
+            Assert.Equal(7, recorded[0].Count(ActivityCounts.Matched));
+            Assert.Equal(import.FinishedAt.ToUnixTimeMilliseconds(), recorded[0].Count(ActivityCounts.MetadataImport));
+        }
+    }
+
     private async Task<PackageImport> ImportAsync()
     {
         await RunAsync();
@@ -276,6 +303,7 @@ public sealed partial class ImportPackageStageTests
             .AddSingleton<ILibraryStore>(set.Target.Store)
             .AddSingleton<ILibrarySession>(session)
             .AddSingleton(imports)
+            .AddSingleton<ActivityChanges>()
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.
@@ -300,6 +328,13 @@ public sealed partial class ImportPackageStageTests
 
         public Task<ImportChangeCounts?> ChangesAsync(Guid importId) =>
             services.GetRequiredService<ISender>().Send(new GetImportChangesQuery(importId), Token);
+
+        public async Task<IReadOnlyList<ActivityEvent>> ActivityAsync() =>
+            (await Library.Activity.GetPageWithTotalAsync(ActivityFilter.All, 0, 10, Token)).Events;
+
+        public Task RecordJobAsync(string type, ProcessingJobState state) =>
+            new ActivityJobRecorder(new JobProgressTracker(services.GetRequiredService<TimeProvider>()), session, services.GetRequiredService<ISender>(), NullLogger<ActivityJobRecorder>.Instance)
+                .RecordAsync(new JobFinishedEventArgs(new JobProgress(Id<ProcessingJob>.New(), type, "Import", [], null), state), Token);
 
         public Task ExpireAsync() => services.GetRequiredService<ISender>().Send(new ExpireImportBackupsCommand(), Token);
 

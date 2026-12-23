@@ -323,9 +323,9 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         }
 
         jobs.Remove(counters);
-        return counters.FinalState is ProcessingJobState.Completed or ProcessingJobState.Failed
-            ? new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), counters.FinalState)
-            : null;
+
+        // A cancelled job too: its last work can end before RemoveJob, which then finds nothing to report (MFC-1194).
+        return new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), counters.FinalState);
     }
 
     private void RaiseChanges(JobFinishedEventArgs? finished)
@@ -339,14 +339,12 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
             // The job has left the list, so nothing else would report it: a failing Changed handler must not lose it.
             if (finished is not null)
             {
-                RaiseJobFinished(finished);
+                RaiseJobFinished(finished, finished.State == ProcessingJobState.Cancelled ? JobCancelled : JobFinished);
             }
         }
     }
 
     // Each listener runs on its own, so one that throws can't stop the others or break the job system's bookkeeping.
-    private void RaiseJobFinished(JobFinishedEventArgs e) => RaiseJobFinished(e, JobFinished);
-
     private void RaiseJobFinished(JobFinishedEventArgs e, EventHandler<JobFinishedEventArgs>? listeners)
     {
         foreach (var handler in listeners?.GetInvocationList() ?? [])

@@ -17,6 +17,11 @@ internal sealed class WindowsFileDialogs : IFileDialogs
     /// drive the system dialog; <see langword="null"/> shows the real dialog.
     /// </summary>
     internal static string? SmokeSavePath { get; set; }
+
+    /// <summary>
+    /// Gets or sets the path the UI smoke tool's <c>open-file</c> step answers the Open dialog with.
+    /// </summary>
+    internal static string? SmokeOpenPath { get; set; }
 #endif
 
     /// <inheritdoc />
@@ -48,6 +53,12 @@ internal sealed class WindowsFileDialogs : IFileDialogs
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
+#if DEBUG
+        if (SmokeOpenPath is { } smoke)
+        {
+            return smoke;
+        }
+#endif
 
         var options = new FilePickerOpenOptions
         {

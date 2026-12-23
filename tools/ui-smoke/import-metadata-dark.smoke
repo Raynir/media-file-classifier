@@ -1,0 +1,97 @@
+# UI smoke script for the metadata import dialog (E07-S09-T02/T04, MFC-494). Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/import-metadata.smoke --out artifacts/ui-smoke
+# The Save and Open dialogs are answered by "save-as" and "open-file", since a script can't drive them.
+# The dark run is import-metadata-dark.smoke.
+window 1400x900
+command view.theme-dark
+# The first-run wizard shows on a fresh app-data folder; skip it so the results show.
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+wait 1500ms
+seed-keyframes video-short.mp4
+seed-match video-short.mp4 jpeg-exif.jpg
+activate-search-model
+
+# A package of this library to import.
+save-as sample.mfcpkg
+start library.export-metadata
+wait-for dialog
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-click DoneCloseButton
+wait-for no-dialog
+
+# A file that is no package (a spreadsheet under the package's name): refused.
+save-as not-a-package.mfcpkg
+start library.export-metadata
+wait-for dialog
+dialog-click CsvRadio
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-click DoneCloseButton
+wait-for no-dialog
+open-file not-a-package.mfcpkg
+start library.import-metadata
+wait-for dialog-visible RefusedPanel 30s
+dialog-shot dark-01-refused
+dialog-key Tab
+dialog-shot dark-02-refused-focus
+dialog-click RefusedCloseButton
+wait-for no-dialog
+
+# The summary, with keyboard focus moved through its buttons.
+open-file sample.mfcpkg
+start library.import-metadata
+wait-for dialog-visible SummaryPanel 30s
+dialog-focus StartButton
+dialog-shot dark-03-summary
+dialog-key Shift+Tab
+dialog-shot dark-04-summary-focus
+dialog-click SummaryCancelButton
+wait-for no-dialog
+
+# The import itself: held by the paused queue, so the progress page stays.
+start view.processing-queue
+wait-for dialog
+dialog-click Pause all processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+start library.import-metadata
+wait-for dialog-visible SummaryPanel 30s
+dialog-click StartButton
+wait-for dialog-visible ImportingPanel 30s
+wait 500ms
+dialog-shot dark-05-importing
+dialog-key Tab
+dialog-shot dark-06-importing-focus
+dialog-click RunInBackgroundButton
+wait-for no-dialog
+shot dark-07-main-importing
+start view.processing-queue
+wait-for dialog
+dialog-click Resume processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+wait-for idle 60s
+wait 1000ms
+shot dark-08-main-finished
+
+# A backup that can't be made: the failure page.
+open-file sample.mfcpkg
+start library.import-metadata
+wait-for dialog-visible SummaryPanel 30s
+block-backups
+# The expected failure is logged as errors.
+allow-error MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup.CreateLibraryBackupCommandHandler
+allow-error MediaFileClassifier.UseCases.LibraryPackages.ImportPackage.ImportPackageStage
+dialog-click StartButton
+wait-for dialog-visible FailedPanel 60s
+dialog-shot dark-09-failed
+dialog-key Tab
+dialog-shot dark-10-failed-focus
+dialog-click FailedCloseButton
+wait-for no-dialog

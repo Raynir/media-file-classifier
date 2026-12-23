@@ -181,8 +181,12 @@ public sealed partial class ImportMetadataViewModel(
 
     /// <summary>Gets where the package comes from.</summary>
     public string FromText => preview is { Summary: { } summary, Manifest: { } manifest }
-        ? localizer.Format("Import_Summary_From", summary.Package.LibraryName, Format.Date(manifest.CreatedAt), manifest.AppPlatform, manifest.AppVersion)
+        ? localizer.Format("Import_Summary_From", summary.Package.LibraryName, Format.Date(manifest.CreatedAt), PlatformName(manifest.AppPlatform), manifest.AppVersion)
         : string.Empty;
+
+    // The manifest has "windows" or "android"; both are names.
+    private static string PlatformName(string platform) =>
+        platform.Length == 0 ? platform : char.ToUpperInvariant(platform[0]) + platform[1..];
 
     /// <summary>Gets how many items in how many folders the package has.</summary>
     public string ItemsText => Summary is { } summary

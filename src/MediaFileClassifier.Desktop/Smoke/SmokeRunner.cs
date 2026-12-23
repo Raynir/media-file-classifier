@@ -228,6 +228,26 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 Directory.CreateDirectory(exports);
                 WindowsFileDialogs.SmokeSavePath = Path.Combine(exports, step.Argument);
                 return WindowsFileDialogs.SmokeSavePath;
+            case "open-file":
+                // Answers the next Open dialogs with a file in <data folder>\exports, or with the system dialog again for "off" (MFC-494).
+                if (step.Argument == "off")
+                {
+                    WindowsFileDialogs.SmokeOpenPath = null;
+                    return null;
+                }
+
+                WindowsFileDialogs.SmokeOpenPath = Path.Combine(options.DataDirectory, "exports", step.Argument);
+                return WindowsFileDialogs.SmokeOpenPath;
+            case "block-backups":
+                // Puts a file where the open library's backups folder belongs, so making a backup fails (MFC-494).
+                var backups = (services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open")).Layout.BackupsDirectory;
+                if (Directory.Exists(backups))
+                {
+                    Directory.Move(backups, backups + ".moved");
+                }
+
+                File.WriteAllText(backups, string.Empty);
+                return backups;
             case "command":
                 var command = services.GetRequiredService<CommandRegistry>()[step.Argument];
                 command.Refresh();

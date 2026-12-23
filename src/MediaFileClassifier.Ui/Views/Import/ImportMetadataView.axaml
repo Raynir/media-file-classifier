@@ -56,15 +56,21 @@
       </StackPanel>
       <TextBlock Classes="Secondary" Text="{Binding ModelMissingText}" TextWrapping="Wrap" IsVisible="{Binding ModelMissingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="Secondary" Text="{l:Loc Import_SameLibrary}" TextWrapping="Wrap" IsVisible="{Binding IsSameLibrary}" />
-      <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Border.Default}" Padding="{DynamicResource Padding.Panel}">
+      <Border x:Name="IntoPanel" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border.Divider}" CornerRadius="{DynamicResource Radius.Control}" Padding="{DynamicResource Padding.Panel}">
         <StackPanel Spacing="{DynamicResource Space.S}">
           <TextBlock Text="{Binding IntoText}" TextWrapping="Wrap" Classes="Label"/>
           <TextBlock Text="{Binding IntoHelp}" TextWrapping="Wrap" x:Name="IntoHelp"/>
           <Button x:Name="AddFolderButton" Content="{l:Loc Import_AddFolder}" Command="{Binding AddFolderCommand}" IsVisible="{Binding CanAddFolder}" />
         </StackPanel>
       </Border>
-      <TextBlock Text="{Binding BackupText}" TextWrapping="Wrap" Classes="Secondary"/>
-      <TextBlock Text="{l:Loc Import_Edits_Note}" TextWrapping="Wrap" Classes="Secondary"/>
+      <DockPanel>
+        <PathIcon DockPanel.Dock="Left" Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Brush.Status.Pending.Foreground}" Margin="{DynamicResource Padding.Compact}" VerticalAlignment="Top" />
+        <TextBlock Text="{Binding BackupText}" TextWrapping="Wrap" Classes="Secondary" />
+      </DockPanel>
+      <DockPanel>
+        <PathIcon DockPanel.Dock="Left" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" Margin="{DynamicResource Padding.Compact}" VerticalAlignment="Top" />
+        <TextBlock Text="{l:Loc Import_Edits_Note}" TextWrapping="Wrap" Classes="Secondary" />
+      </DockPanel>
       <TextBlock Classes="" Text="{Binding NoSpaceText}" TextWrapping="Wrap" IsVisible="{Binding NoSpaceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="" Text="{Binding StartProblem}" TextWrapping="Wrap" IsVisible="{Binding StartProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <DockPanel LastChildFill="False">

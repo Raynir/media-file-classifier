@@ -4,6 +4,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-24
+
 ### Added
 
 - Metadata import, merge and report (MFC-491, E07-S09-T03, D932–D935, DNEW-8 to DNEW-19): importing a package backs the library up, then merges the exact matches in one write transaction and stores a report (library schema 32) with the matches, the ones that need review, the unmatched items and the conflicts, where the library's value is kept. Cancel and Pause stop a running merge and roll it back; once the merge is about to commit, Cancel is refused. AI work is held during the import, imported items without an embedding of the search model are queued to embed, and the package is kept as `imports/last.mfcpkg` for the matches that need review. New use cases merge the confirmed matches, store skip or review again, and apply or keep conflicts. The backups of killed imports are deleted by the next successful import. Pictures of imported video keyframes are made later (MFC-1189). See docs/library-package-format.md.

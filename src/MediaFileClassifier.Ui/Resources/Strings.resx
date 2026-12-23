@@ -7070,6 +7070,9 @@ Destination: {2}</value>
     <value>Merge those ≥ 98% similar</value>
   </data>
   <data name="Review_ConfirmMergeAll" xml:space="preserve">
+    <value>Merge {0} matches?</value>
+  </data>
+  <data name="Review_ConfirmMergeAll_Lookalike" xml:space="preserve">
     <value>Merge {0} look-alike matches?</value>
   </data>
   <data name="Review_Col_Package" xml:space="preserve">

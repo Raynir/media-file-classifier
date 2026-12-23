@@ -159,8 +159,25 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
 
         await page.Review.MergeAllCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Merge 51 look-alike matches?"], bed.Dialogs.Questions);
+        Assert.Equal(["Merge 51 matches?"], bed.Dialogs.Questions);
         Assert.Equal(applyText, page.Review.ApplyText);
+    });
+
+    [Theory]
+    [InlineData(PackageMatchKind.LookAlike, "Merge 51 look-alike matches?")]
+    [InlineData(PackageMatchKind.NameAndMetadata, "Merge 51 matches?")]
+    public Task MergeAll_UnderAFilter_NamesLookAlikesOnlyUnderTheirs(PackageMatchKind kind, string question) => TestApp.RunAsync(async () =>
+    {
+        var targets = await bed.AddItemsAsync(51);
+        var package = Enumerable.Range(1, 51).Select(number => ImportReportTestBed.Item(number, Outcome.NeedsReview, kind, 90)).ToList();
+        await bed.ReplaceAsync(package, [.. package.Select((item, index) => ImportReportTestBed.Match(item, targets[index]))]);
+        var page = await bed.OpenAsync();
+        page.Review.Filter = page.Review.Filters.Single(filter => filter.Kind == kind);
+        await page.Review.LoadAsync();
+
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+
+        Assert.Equal([question], bed.Dialogs.Questions);
     });
 
     [Fact]

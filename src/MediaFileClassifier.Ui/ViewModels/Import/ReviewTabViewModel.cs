@@ -281,7 +281,9 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
             .ToList();
         if (decision == PackageItemDecision.Merge && minimum is null && chosen.Count > ReportPagerViewModel.PageSize && Context.Dialogs is { } dialogs
             && !await dialogs.ConfirmAsync(
-                Context.Localizer.Format("Review_ConfirmMergeAll", Format.Number(chosen.Count)),
+                Context.Localizer.Format(
+                    Filter.Kind == PackageMatchKind.LookAlike ? "Review_ConfirmMergeAll_Lookalike" : "Review_ConfirmMergeAll",
+                    Format.Number(chosen.Count)),
                 Context.Localizer.Get("Review_MergeAll"),
                 Context.Localizer.Get("Import_Cancel_Button")))
         {

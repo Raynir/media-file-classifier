@@ -116,14 +116,18 @@ public sealed class MatchedTabViewModelTests : IAsyncLifetime
     });
 
     [Theory]
-    [InlineData(false, "The import didn't change any matched item. Values you took on Conflicts aren't listed here.")]
-    [InlineData(true, "No items match this filter.")]
-    public Task Items_WhenTheFilterShowsNothing_SayWhy(bool unchanged, string text) => TestApp.RunAsync(async () =>
+    [InlineData(false, false, "The import didn't change any matched item.")]
+    [InlineData(false, true, "The import didn't change any matched item. Values you took on Conflicts aren't listed here.")]
+    [InlineData(true, false, "No items match this filter.")]
+    public Task Items_WhenTheFilterShowsNothing_SayWhy(bool unchanged, bool conflicted, string text) => TestApp.RunAsync(async () =>
     {
         var targets = await bed.AddItemsAsync(1);
         var item = ImportReportTestBed.Item(1, Outcome.Matched, PackageMatchKind.SameId);
         var changes = unchanged ? PackageItemChangeKinds.Favorite : PackageItemChangeKinds.None;
-        await bed.ReplaceAsync([item], [ImportReportTestBed.Match(item, targets[0]) with { Changes = changes }]);
+        PackageImportConflict[] conflicts = conflicted
+            ? [new() { PackageItemId = item.PackageItemId, ItemId = targets[0].Id, Kind = PackageConflictKind.Favorite, IncomingFlag = true }]
+            : [];
+        await bed.ReplaceAsync([item], [ImportReportTestBed.Match(item, targets[0]) with { Changes = changes }], conflicts);
         var page = await bed.OpenAsync();
 
         page.Matched.ShowsUnchanged = unchanged;

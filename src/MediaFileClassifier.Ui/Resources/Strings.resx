@@ -6938,6 +6938,9 @@ Destination: {2}</value>
     <value>No items match this filter.</value>
   </data>
   <data name="Report_Matched_NoneChanged" xml:space="preserve">
+    <value>The import didn't change any matched item.</value>
+  </data>
+  <data name="Report_Matched_NoneChanged_Conflicts" xml:space="preserve">
     <value>The import didn't change any matched item. Values you took on Conflicts aren't listed here.</value>
   </data>
   <data name="Report_Tab_Review" xml:space="preserve">

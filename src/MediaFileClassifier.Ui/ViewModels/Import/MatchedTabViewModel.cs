@@ -100,7 +100,10 @@ public sealed partial class MatchedTabViewModel : ReportTabViewModel
 
     /// <inheritdoc />
     protected override string? NoMatchesKey() =>
-        !IsListShown ? null : ShowsUnchanged ? "Report_Filter_None" : "Report_Matched_NoneChanged";
+        !IsListShown ? null
+        : ShowsUnchanged ? "Report_Filter_None"
+        : overview?.ConflictCounts.Values.Sum() > 0 ? "Report_Matched_NoneChanged_Conflicts"
+        : "Report_Matched_NoneChanged";
 
     /// <inheritdoc />
     protected override async Task<ReportTabContent> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)

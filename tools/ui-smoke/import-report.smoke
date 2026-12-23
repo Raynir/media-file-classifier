@@ -10,6 +10,10 @@ key Space
 library sample
 wait 1500ms
 
+# The package carries vectors of a small smoke model, which isn't installed, so the footer offers AI & Models.
+seed-keyframes gif-animated.gif
+seed-match gif-animated.gif png-alpha.png
+
 # What goes into the package.
 describe png-alpha.png A green square from the other library
 describe webp.webp A blue landscape from the other library
@@ -32,12 +36,23 @@ exclude jpeg-exif.jpg
 exclude video-short.mp4
 wait-for idle 60s
 
+# The library as it is just before the import; the export after Undo must match it.
+save-as before.mfcpkg
+start library.export-metadata
+wait-for dialog
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-click DoneCloseButton
+wait-for no-dialog
+
 open-file sample.mfcpkg
 start library.import-metadata
 wait-for dialog-visible SummaryPanel 30s
 dialog-click StartButton
 wait 8000ms
 dialog-shot light-19-done
+dialog-click Close
+wait-for no-dialog
 wait-for idle 60s
 
 command import.open-report
@@ -158,3 +173,77 @@ shot light-38-tab-to-rebuilt-row
 key M
 wait 500ms
 shot light-39-merge-by-key
+
+# Apply the review merge picked by key, then the footer's button.
+focus ApplyButton
+key Space
+wait 3000ms
+shot light-40-merge-applied
+focus DetailsButton
+key Space
+wait 500ms
+shot light-41-footer
+focus OpenModelsButton
+key Space
+wait 1500ms
+dialog-shot light-42-ai-models
+dialog-key Escape
+wait-for no-dialog
+
+# The Activity log's row of this import opens the report and offers Undo.
+command view.theme-light
+focus BackButton
+key Space
+wait 1000ms
+start view.activity-log
+wait-for dialog
+dialog-shot light-43-activity
+dialog-click Open report
+wait 1500ms
+shot light-44-report-from-activity
+
+# Library > Last import report…
+focus BackButton
+key Space
+wait 1000ms
+command library.last-import-report
+wait 1500ms
+shot light-45-last-report
+
+# Undo from the header: changes were made since, so Cancel has the focus and Enter cancels.
+focus UndoButton
+key Space
+wait-for dialog-visible LoseButton 30s
+wait 500ms
+dialog-focus CancelButton
+dialog-shot light-46-undo
+dialog-key Tab
+dialog-shot light-46a-undo-tab
+dialog-key Shift+Tab
+dialog-key Enter
+wait-for no-dialog
+
+# And from the Activity log, this time for real.
+start view.activity-log
+wait-for dialog
+dialog-click Undo import
+wait-for dialog-visible LoseButton 30s
+dialog-click LoseButton
+wait 5000ms
+shot light-47-after-undo
+dialog-shot light-47a-activity-undone
+dialog-click Close
+wait-for no-dialog
+wait-for idle 60s
+
+# The library is back to what it was before the import.
+save-as after.mfcpkg
+start library.export-metadata
+wait-for dialog
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-click DoneCloseButton
+wait-for no-dialog
+select png-alpha.png
+wait 1500ms
+shot light-48-restored

@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Ui.Import;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
@@ -33,6 +35,21 @@ public sealed class ActivityNavigator(IServiceProvider services) : IActivityNavi
             services.GetRequiredService<LibraryItemsSource>().Scope = new FolderScope(folderId);
         }
 
+        ActivateMainWindow();
+    }
+
+    /// <inheritdoc />
+    public void ShowImportReport()
+    {
+        services.GetRequiredService<BrowserPages>().ShowImportReport();
+        ActivateMainWindow();
+    }
+
+    /// <inheritdoc />
+    public void UndoImport() => _ = services.GetRequiredService<IUndoImportDialog>().ShowAsync();
+
+    private static void ActivateMainWindow()
+    {
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
         {
             main.Activate();

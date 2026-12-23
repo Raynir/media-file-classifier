@@ -12,8 +12,14 @@ namespace MediaFileClassifier.Ui.ViewModels.Activity;
 /// </summary>
 public sealed partial class ActivityRowViewModel : ViewModelBase
 {
-    private ActivityRowViewModel(string key, string? header, ActivityEntry? entry, string title, string detail, string time, string? iconKey, Action<ActivityRowViewModel>? show)
+    private ActivityRowViewModel(string key, string? header, ActivityEntry? entry, string title, string detail, string time, string? iconKey, Action<ActivityRowViewModel>? show, ImportRowActions? import = null)
     {
+        if (import is not null)
+        {
+            OpenReportCommand = new RelayCommand(import.OpenReport);
+            UndoImportCommand = import.Undo is { } undo ? new RelayCommand(undo) : null;
+        }
+
         Key = key;
         Header = header;
         Entry = entry;
@@ -91,6 +97,18 @@ public sealed partial class ActivityRowViewModel : ViewModelBase
     /// </summary>
     public IRelayCommand? ShowItemsCommand { get; }
 
+    /// <summary>Gets the command that opens the import's report, on the row of the current report's import.</summary>
+    public IRelayCommand? OpenReportCommand { get; }
+
+    /// <summary>Gets the command that undoes the import, while that is possible.</summary>
+    public IRelayCommand? UndoImportCommand { get; }
+
+    /// <summary>Gets whether Open report shows.</summary>
+    public bool CanOpenReport => OpenReportCommand is not null;
+
+    /// <summary>Gets whether Undo import shows.</summary>
+    public bool CanUndoImport => UndoImportCommand is not null;
+
     /// <summary>
     /// Gets the text a screen reader reads for the whole row.
     /// </summary>
@@ -113,12 +131,23 @@ public sealed partial class ActivityRowViewModel : ViewModelBase
     /// <param name="detail">The second line.</param>
     /// <param name="time">The time of day.</param>
     /// <param name="show">Runs "Show items".</param>
+    /// <param name="import">The buttons of the current metadata import's row, or <see langword="null"/>.</param>
     /// <returns>The row.</returns>
-    public static ActivityRowViewModel ForEvent(ActivityEntry entry, string title, string detail, string time, Action<ActivityRowViewModel>? show)
+    public static ActivityRowViewModel ForEvent(ActivityEntry entry, string title, string detail, string time, Action<ActivityRowViewModel>? show, ImportRowActions? import = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
         var iconKey = entry.Event.Severity >= ActivitySeverity.Warning ? "Icon.Status.Error" : ActivityPresentation.IconKey(entry.Event.Type);
-        return new($"event:{entry.Event.Id}", null, entry, title, detail, time, iconKey, show);
+
+        // The key changes with the buttons, so the row is made again when they do.
+        var key = import is null ? $"event:{entry.Event.Id}" : $"event:{entry.Event.Id}:{(import.Undo is null ? "report" : "undo")}";
+        return new(key, null, entry, title, detail, time, iconKey, show, import);
     }
 }
+
+/// <summary>
+/// What the row of the current metadata import offers.
+/// </summary>
+/// <param name="OpenReport">Opens the report.</param>
+/// <param name="Undo">Undoes the import, or <see langword="null"/> once it can't be undone.</param>
+public sealed record ImportRowActions(Action OpenReport, Action? Undo);

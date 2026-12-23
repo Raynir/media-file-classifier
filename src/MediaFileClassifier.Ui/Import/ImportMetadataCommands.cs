@@ -40,7 +40,11 @@ public sealed partial class ImportMetadataCommands(
     /// <summary>Command ID: open the dialog on how the last import ended (the failure toast's action).</summary>
     public const string ShowDetails = "import.show-details";
 
+    /// <summary>Command ID: show the report of the last import.</summary>
+    public const string LastReport = "library.last-import-report";
+
     private readonly ILogger log = logger ?? NullLogger<ImportMetadataCommands>.Instance;
+    private bool hasReport;
 
     /// <summary>
     /// Gets what the Open dialog asks for.
@@ -74,12 +78,55 @@ public sealed partial class ImportMetadataCommands(
         registry.Add(new AppCommand(ShowDetails, CommandGroups.ShortcutOnly, 0, "Import_Failed_Details",
             // The toast stays when the library changes or the failure was seen: then there's nothing left to show.
             () => runner.State == ImportRunState.Idle ? Task.CompletedTask : dialog.ShowAsync(null)));
-        runner.Changed += (_, _) => import.Refresh();
+        var last = pages is null ? null : registry.Add(new AppCommand(LastReport, CommandGroups.Library, 246, "Command_LastImportReport", () => pages.Value.ShowImportReport())
+        {
+            AppliesTo = () => hasReport,
+            WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
+        });
+        _ = ReadReportAsync(last);
+        runner.Changed += (_, _) =>
+        {
+            import.Refresh();
+            _ = ReadReportAsync(last);
+        };
         exports.Changed += (_, _) => import.Refresh();
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => UiDispatch.Post(import.Refresh);
+            session.CurrentChanged += (_, _) => UiDispatch.Post(() =>
+            {
+                import.Refresh();
+                _ = ReadReportAsync(last);
+            });
         }
+    }
+
+    // Whether the open library has a report, read again when the library or the import's state changes.
+    private async Task ReadReportAsync(AppCommand? command)
+    {
+        if (command is null)
+        {
+            return;
+        }
+
+        var library = session?.Current;
+        var found = false;
+        try
+        {
+            found = library is not null && await library.ImportReport.GetAsync() is not null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogReportFailed(log, ex);
+        }
+
+        // Another library opened meanwhile: its own read follows.
+        if (library != session?.Current)
+        {
+            return;
+        }
+
+        hasReport = found;
+        command.Refresh();
     }
 
     private async Task OpenAsync()
@@ -114,4 +161,7 @@ public sealed partial class ImportMetadataCommands(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't open the import dialog")]
     private static partial void LogOpenFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't read whether there is an import report")]
+    private static partial void LogReportFailed(ILogger logger, Exception exception);
 }

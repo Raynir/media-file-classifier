@@ -265,14 +265,10 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         {
             ShowMessage(context.Localizer.Get("Resolve_Unavailable"), isProblem: true);
         }
-        catch (DbException exception)
+        catch (Exception exception) when (IsDatabaseFailure(exception))
         {
             // E.g. a full disk or a locked library file: the transaction rolled back, and the user can try again.
-            if (context.Log is { } log)
-            {
-                LogChangeFailed(log, exception);
-            }
-
+            LogDatabaseFailure(exception);
             ShowMessage(context.Localizer.Get("Resolve_Unavailable"), isProblem: true);
         }
         finally
@@ -324,6 +320,12 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         catch (ObjectDisposedException)
         {
             // The library closed.
+        }
+        catch (Exception exception) when (IsDatabaseFailure(exception))
+        {
+            // The database can't be read now: the page keeps what it showed.
+            LogDatabaseFailure(exception);
+            return;
         }
 
         HasReport = overview is not null;
@@ -474,6 +476,17 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     [RelayCommand]
     private void OpenAiModels() => OpenModels?.Invoke();
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't change the import report")]
-    private static partial void LogChangeFailed(ILogger logger, Exception exception);
+    // The writes go through EF, which wraps the database's own error.
+    private static bool IsDatabaseFailure(Exception exception) => exception is DbException || exception.InnerException is DbException;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The library database refused to read or change the import report")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+
+    private void LogDatabaseFailure(Exception exception)
+    {
+        if (context.Log is { } log)
+        {
+            LogFailed(log, exception);
+        }
+    }
 }

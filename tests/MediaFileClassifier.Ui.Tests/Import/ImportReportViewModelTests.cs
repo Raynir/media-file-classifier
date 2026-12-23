@@ -18,12 +18,15 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
 
     public ValueTask DisposeAsync() => bed.DisposeAsync();
 
-    [Fact]
-    public Task Change_TheLibraryDatabaseRefuses_SaysSoAndCanBeTriedAgain() => TestApp.RunAsync(async () =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Change_TheLibraryDatabaseRefuses_SaysSoAndCanBeTriedAgain(bool wrapped) => TestApp.RunAsync(async () =>
     {
         var page = await bed.OpenAsync();
+        Exception failure = new RefusedByDatabase();
 
-        await page.RunAsync(() => Task.FromException(new RefusedByDatabase()));
+        await page.RunAsync(() => Task.FromException(wrapped ? new InvalidDataException("An error occurred while saving.", failure) : failure));
 
         Assert.Equal("The library isn't available.", page.Message);
         Assert.False(page.IsBusy);

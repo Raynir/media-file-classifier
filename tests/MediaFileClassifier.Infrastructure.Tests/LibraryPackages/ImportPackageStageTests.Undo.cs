@@ -266,6 +266,21 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal((1, 2, 1), (changes!.ItemsAdded, changes.ItemsRemoved, changes.AnalysisResults));
     }
 
+    [Fact]
+    public async Task Changes_ItemsAddedWhileTheImportRan_CountAsAdded()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var finished = import.FinishedAt.ToUnixTimeMilliseconds();
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE package_import SET started_at = {finished - 60_000}"));
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE media_item SET imported_at = {finished - 120_000}"));
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE media_item SET imported_at = {finished - 1_000} WHERE id = '{Target("name").Id.Value}'"));
+
+        var changes = await app.ChangesAsync(import.Id);
+
+        Assert.Equal((1, 0, 0), (changes!.ItemsAdded, changes.ItemsRemoved, changes.EditedItems));
+    }
+
     [Theory]
     [InlineData(ProcessingJobState.Completed, 1)]
     [InlineData(ProcessingJobState.Failed, 0)]

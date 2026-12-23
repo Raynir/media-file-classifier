@@ -295,6 +295,16 @@ internal sealed partial class PackageImportReportStore(
                 // An item added since is lost as a whole, so it isn't also an edited one.
                 var addedIds = await db.MediaItems.Where(item => item.ImportedAt > since).Select(item => item.Id).ToListAsync(token).ConfigureAwait(false);
                 edited.ExceptWith(addedIds);
+
+                // A watched folder can add items while the import runs. The backup is older, so Undo loses them too; the
+                // import itself adds none.
+                var started = import.StartedAt;
+                var addedDuringIds = await db.MediaItems
+                    .Where(item => item.ImportedAt > started && item.ImportedAt <= since)
+                    .Select(item => item.Id)
+                    .ToListAsync(token)
+                    .ConfigureAwait(false);
+                edited.ExceptWith(addedDuringIds);
                 var analyses = await db.AnalysisRuns
                     .CountAsync(run => run.Status == AnalysisRunStatus.Completed && run.CompletedAt > since, token)
                     .ConfigureAwait(false);
@@ -304,7 +314,7 @@ internal sealed partial class PackageImportReportStore(
                 removed += await db.MediaItems
                     .CountAsync(item => item.Status == MediaItemStatus.Excluded && item.StatusChangedAt > since && item.ImportedAt <= since, token)
                     .ConfigureAwait(false);
-                return new PackageImportItemChanges(edited.Count, analyses, addedIds.Count, removed);
+                return new PackageImportItemChanges(edited.Count, analyses, addedIds.Count + addedDuringIds.Count, removed);
             },
             cancellationToken);
 

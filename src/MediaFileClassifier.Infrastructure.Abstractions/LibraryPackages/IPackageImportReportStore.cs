@@ -236,6 +236,6 @@ public sealed record PackageImportItemFilter(
 /// later.
 /// </param>
 /// <param name="AnalysisResults">Completed analysis runs.</param>
-/// <param name="ItemsAdded">Items added to the library.</param>
+/// <param name="ItemsAdded">Items added to the library since the import started.</param>
 /// <param name="ItemsRemoved">Items removed from the library.</param>
 public sealed record PackageImportItemChanges(int EditedItems, int AnalysisResults, int ItemsAdded, int ItemsRemoved);

@@ -1,15 +1,19 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Ui.ViewModels.Import;
 
 namespace MediaFileClassifier.Ui.Views.Import;
 
 /// <summary>The Report page of the last metadata import.</summary>
 public partial class ImportReportView : UserControl
 {
+    private ImportReportViewModel? page;
+
     /// <summary>Initializes a new instance of the <see cref="ImportReportView"/> class.</summary>
     public ImportReportView()
     {
@@ -27,6 +31,22 @@ public partial class ImportReportView : UserControl
     }
 
     /// <inheritdoc />
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (page is not null)
+        {
+            page.PropertyChanged -= OnPagePropertyChanged;
+        }
+
+        page = DataContext as ImportReportViewModel;
+        if (page is not null)
+        {
+            page.PropertyChanged += OnPagePropertyChanged;
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -38,6 +58,26 @@ public partial class ImportReportView : UserControl
         {
             e.Handled = filter.Focus(NavigationMethod.Tab);
         }
+    }
+
+    // The tabs are disabled while an action runs, which leaves the focus on nothing. It goes back to the selected tab,
+    // unless the action or the user put it somewhere else meanwhile.
+    private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(ImportReportViewModel.IsBusy) || page is not { IsBusy: false })
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (TopLevel.GetTopLevel(this) is { } top && top.FocusManager?.GetFocusedElement() is null)
+                {
+                    (Tabs.SelectedItem as TabItem)?.Focus(NavigationMethod.Tab);
+                }
+            },
+            DispatcherPriority.Background);
     }
 
     // The TabControl remembers what has the focus, a row of the tab's list too, as the one stop of its tab strip: Tab

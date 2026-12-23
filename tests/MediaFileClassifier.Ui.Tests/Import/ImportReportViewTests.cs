@@ -155,6 +155,25 @@ public sealed class ImportReportViewTests : IAsyncLifetime
         Assert.Equal([skipped.PackageItemId], command.PackageItemIds);
     });
 
+    [Fact]
+    public Task Action_ThatLeavesTheFocusOnNothing_PutsItOnTheSelectedTab() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReplaceAsync([ImportReportTestBed.Item(1, Outcome.NeedsReview, PackageMatchKind.NameAndMetadata)]);
+        var page = await ShowAsync();
+        EnterList();
+        var running = new TaskCompletionSource();
+
+        var action = page.RunAsync(() => running.Task);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(window!.FocusManager!.GetFocusedElement());
+        running.SetResult();
+        await action;
+        Dispatcher.UIThread.RunJobs();
+
+        var tab = Assert.IsType<TabItem>(window.FocusManager.GetFocusedElement());
+        Assert.Equal("ReviewTab", tab.Name);
+    });
+
     private async Task<ImportReportViewModel> ShowAsync()
     {
         var page = await bed.OpenAsync();

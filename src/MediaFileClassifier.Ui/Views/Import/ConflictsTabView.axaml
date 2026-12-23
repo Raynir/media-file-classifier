@@ -17,7 +17,7 @@
         <Button x:Name="TakeNewerButton" Content="{l:Loc Conflicts_TakeNewer}" Command="{Binding TakeNewerCommand}" Margin="{DynamicResource Padding.Compact}" />
       </WrapPanel>
     </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+    <StackPanel DockPanel.Dock="Bottom" TabIndex="1" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
       <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
       <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Classes="accent" HorizontalAlignment="Right" />
     </StackPanel>
@@ -33,7 +33,7 @@
                   <controls:MediaThumbnail Width="56" Height="42" VerticalAlignment="Top" Source="{Binding Thumbnail}" MediaType="{Binding MediaType}" />
                   <StackPanel Grid.Column="1" Spacing="{DynamicResource Space.S}">
                     <DockPanel>
-                      <Button DockPanel.Dock="Right" Content="{l:Loc Report_ShowInLibrary}" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      <Button x:Name="ShowConflictButton" DockPanel.Dock="Right" Content="{l:Loc Report_ShowInLibrary}" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
                               Command="{Binding #Root.((vm:ConflictsTabViewModel)DataContext).ShowInLibraryCommand}" CommandParameter="{Binding}" />
                       <TextBlock Text="{Binding Title}" Classes="Label" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>

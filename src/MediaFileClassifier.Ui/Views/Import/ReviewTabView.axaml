@@ -24,12 +24,13 @@
           </SplitButton.Flyout>
         </SplitButton>
       </WrapPanel>
-      <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="{DynamicResource Space.M}">
+      <!-- The same columns as a row, inset like a list item. -->
+      <Grid ColumnDefinitions="*,*,260" ColumnSpacing="{DynamicResource Space.M}" Margin="12,0">
         <TextBlock Text="{l:Loc Review_Col_Package}" Classes="Secondary" />
         <TextBlock Grid.Column="1" Text="{l:Loc Review_Col_Library}" Classes="Secondary" />
       </Grid>
     </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource Space.S}">
+    <StackPanel DockPanel.Dock="Bottom" TabIndex="1" Spacing="{DynamicResource Space.S}">
       <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
       <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Classes="accent" HorizontalAlignment="Right" />
     </StackPanel>
@@ -38,7 +39,7 @@
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{l:Loc Report_Tab_Review}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ReviewRowViewModel">
-            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="{DynamicResource Space.M}">
+            <Grid ColumnDefinitions="*,*,260" ColumnSpacing="{DynamicResource Space.M}">
               <StackPanel>
                 <TextBlock Text="{Binding PackageName}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding PackageFacts}" Classes="Secondary" TextWrapping="Wrap" />
@@ -51,11 +52,11 @@
                   <TextBlock Text="{Binding LibraryFacts}" Classes="Secondary" TextWrapping="Wrap" />
                 </StackPanel>
               </Grid>
-              <StackPanel Grid.Column="2" Spacing="{DynamicResource Space.XS}" MinWidth="220">
+              <StackPanel Grid.Column="2" Spacing="{DynamicResource Space.XS}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-                  <ToggleButton Content="{l:Loc Review_Merge}" IsChecked="{Binding IsMerge}" />
+                  <ToggleButton x:Name="MergeButton" Content="{l:Loc Review_Merge}" IsChecked="{Binding IsMerge}" />
                   <ToggleButton Content="{l:Loc Review_Skip}" IsChecked="{Binding IsSkip}" />
-                  <Button Content="{l:Loc Review_Open}" IsEnabled="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  <Button x:Name="OpenButton" Content="{l:Loc Review_Open}" IsEnabled="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
                           Command="{Binding #Root.((vm:ReviewTabViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
                 </StackPanel>
                 <TextBlock Text="{Binding MatchText}" Classes="Secondary" TextWrapping="Wrap" />

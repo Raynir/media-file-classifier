@@ -1,0 +1,149 @@
+# UI smoke script (dark) for the Report page of the metadata import (E07-S09 sections 5 to 7, MFC-494), with rows on all four
+# tabs. Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/import-report.smoke --out artifacts/ui-smoke
+# The light run is import-report.smoke.
+window 1400x900
+command view.theme-dark
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+wait 1500ms
+
+# What goes into the package.
+describe png-alpha.png A green square from the other library
+describe webp.webp A blue landscape from the other library
+describe ocr-text.png A scanned page from the other library
+save-as sample.mfcpkg
+start library.export-metadata
+wait-for dialog
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-click DoneCloseButton
+wait-for no-dialog
+
+# Then the library moves on: two other descriptions (conflicts), a removed video (unmatched), and a removed picture
+# with two near-copies of it (needs review).
+describe png-alpha.png My own words for the green square
+describe webp.webp My own words for the landscape
+add-copy jpeg-exif.jpg holiday.jpg
+add-copy jpeg-exif.jpg holiday-again.jpg
+exclude jpeg-exif.jpg
+exclude video-short.mp4
+wait-for idle 60s
+
+open-file sample.mfcpkg
+start library.import-metadata
+wait-for dialog-visible SummaryPanel 30s
+dialog-click StartButton
+wait 8000ms
+dialog-shot dark-19-done
+wait-for idle 60s
+
+command import.open-report
+wait 1500ms
+shot dark-20-report
+# Left and Right move between the tabs (design section 9). Needs review is selected on open.
+focus ReviewTab
+key Left
+wait 500ms
+shot dark-21-matched
+key Right
+wait 1500ms
+shot dark-22-review
+key Right
+wait 1000ms
+shot dark-23-unmatched
+key Right
+wait 1000ms
+shot dark-24-conflicts
+
+# The footer's details.
+focus DetailsButton
+key Space
+wait 500ms
+shot dark-25-footer
+key Space
+
+# Conflicts: open one in the library, come back, take the incoming values.
+focus ShowConflictButton
+key Space
+wait 1500ms
+shot dark-26-conflict-shown
+command import.open-report
+wait 1500ms
+focus ConflictsTab
+key Right
+focus TakeIncomingButton
+key Space
+wait 500ms
+shot dark-27-conflicts-picked
+focus ApplyButton
+key Space
+wait 3000ms
+shot dark-28-conflicts-applied
+
+# Matched: the list, what changed and what didn't, selecting and showing.
+focus ConflictsTab
+key Left
+key Left
+key Left
+wait 500ms
+focus ShowItemsButton
+key Space
+wait 1500ms
+shot dark-29-matched-changed
+focus NothingRadio
+key Space
+wait 1500ms
+shot dark-30-matched-nothing
+focus SelectInLibraryButton
+key Space
+wait 1500ms
+shot dark-31-selected
+command import.open-report
+wait 1500ms
+focus ReviewTab
+key Left
+wait 500ms
+focus ShowInLibraryButton
+key Space
+wait 1500ms
+shot dark-32-shown
+
+# Needs review: Open keeps the report and shows the file in the details panel, a search that hides it cleared.
+focus SearchBox
+type nothing-matches-this
+wait 1500ms
+command import.open-report
+wait 1500ms
+focus MatchedTab
+key Right
+wait 1000ms
+focus OpenButton
+key Space
+wait 2000ms
+shot dark-33-open-in-details
+
+# The keyboard on a row: S skips, then review it again from Unmatched, then M merges.
+focus MergeSimilarButton
+key Tab
+key Left
+shot dark-34a-row-focus
+key S
+wait 500ms
+shot dark-34-skip-picked
+focus ApplyButton
+key Space
+wait 3000ms
+shot dark-35-review-empty
+focus ReviewTab
+key Right
+wait 1000ms
+shot dark-36-unmatched-skipped
+focus SaveListButton
+key Tab
+shot dark-36a-row-focus
+key Enter
+wait 3000ms
+shot dark-37-review-again

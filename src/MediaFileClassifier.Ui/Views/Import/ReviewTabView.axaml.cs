@@ -13,12 +13,14 @@ public partial class ReviewTabView : UserControl
     {
         InitializeComponent();
         List.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+        ReportRowKeys.Attach(List);
     }
 
-    // Only while the row itself has the focus: its buttons keep Space and Enter.
+    // M and S decide the row also from one of its buttons; Space and Enter only from the row, as the buttons keep them.
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || e.Source is not ListBoxItem { DataContext: ReviewRowViewModel row })
+        if (e.KeyModifiers != KeyModifiers.None || ReportRowKeys.RowOf(e.Source) is not { DataContext: ReviewRowViewModel row } item
+            || (e.Source != item && e.Key is not (Key.M or Key.S)))
         {
             return;
         }

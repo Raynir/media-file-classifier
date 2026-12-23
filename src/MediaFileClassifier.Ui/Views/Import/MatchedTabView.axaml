@@ -11,10 +11,10 @@
       <ItemsControl ItemsSource="{Binding Summary}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MatchSummaryRow">
-            <Grid ColumnDefinitions="220,100,*" AutomationProperties.Name="{Binding MatchedBy}">
+            <Grid ColumnDefinitions="220,100,*" ColumnSpacing="{DynamicResource Space.M}" AutomationProperties.Name="{Binding MatchedBy}">
               <TextBlock Text="{Binding MatchedBy}" />
               <TextBlock Grid.Column="1" Text="{Binding Count}" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Text="{Binding What}" Classes="Secondary" Margin="{DynamicResource Padding.Compact}" />
+              <TextBlock Grid.Column="2" Text="{Binding What}" Classes="Secondary" />
             </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -28,7 +28,7 @@
         </StackPanel>
       </WrapPanel>
     </StackPanel>
-    <views:ReportPagerView DockPanel.Dock="Bottom" DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+    <views:ReportPagerView DockPanel.Dock="Bottom" TabIndex="1" DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
     <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding IsListShown}" AutomationProperties.Name="{l:Loc Report_Tab_Matched}">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:MatchedRowViewModel">
@@ -52,7 +52,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button Grid.Column="3" Content="{l:Loc Report_ShowInLibrary}" VerticalAlignment="Center" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
+            <Button x:Name="ShowInLibraryButton" Grid.Column="3" Content="{l:Loc Report_ShowInLibrary}" VerticalAlignment="Center" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
                     Command="{Binding #Root.((vm:MatchedTabViewModel)DataContext).ShowInLibraryCommand}" CommandParameter="{Binding}" />
           </Grid>
         </DataTemplate>

@@ -1,5 +1,6 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using MediaFileClassifier.Ui.ViewModels.Import;
 
 namespace MediaFileClassifier.Ui.Views.Import;
@@ -11,7 +12,8 @@ public partial class UnmatchedTabView : UserControl
     public UnmatchedTabView()
     {
         InitializeComponent();
-        List.KeyDown += OnListKeyDown;
+        List.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+        ReportRowKeys.Attach(List);
     }
 
     // Enter on a skipped row reviews it again.

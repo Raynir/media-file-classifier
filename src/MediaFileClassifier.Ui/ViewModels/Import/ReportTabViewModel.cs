@@ -108,7 +108,9 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
 
         var path = location.Location.RelativePath;
         var slash = path.LastIndexOf('/');
-        return slash < 0 ? location.FolderName : $"{location.FolderName}\\{path[..slash].Replace('/', '\\')}";
+        var folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(location.FolderName));
+        folder = string.IsNullOrEmpty(folder) ? location.FolderName : folder;
+        return slash < 0 ? folder : $"{folder}\\{path[..slash].Replace('/', '\\')}";
     }
 
     private void Release()

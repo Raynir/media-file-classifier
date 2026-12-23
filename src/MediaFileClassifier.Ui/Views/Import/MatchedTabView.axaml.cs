@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 
 namespace MediaFileClassifier.Ui.Views.Import;
 
@@ -6,5 +6,9 @@ namespace MediaFileClassifier.Ui.Views.Import;
 public partial class MatchedTabView : UserControl
 {
     /// <summary>Initializes a new instance of the <see cref="MatchedTabView"/> class.</summary>
-    public MatchedTabView() => InitializeComponent();
+    public MatchedTabView()
+    {
+        InitializeComponent();
+        ReportRowKeys.Attach(List);
+    }
 }

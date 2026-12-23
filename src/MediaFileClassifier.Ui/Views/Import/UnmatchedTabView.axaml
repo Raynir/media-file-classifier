@@ -15,7 +15,7 @@
         <Button x:Name="SaveListButton" Content="{l:Loc Unmatched_SaveList}" Command="{Binding SaveListCommand}" Margin="{DynamicResource Padding.Compact}" />
       </WrapPanel>
     </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+    <StackPanel DockPanel.Dock="Bottom" TabIndex="1" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
       <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
       <TextBlock Text="{l:Loc Unmatched_Help}" Classes="Secondary" TextWrapping="Wrap" />
     </StackPanel>

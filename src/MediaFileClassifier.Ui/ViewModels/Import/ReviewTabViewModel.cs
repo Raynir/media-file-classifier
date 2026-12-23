@@ -271,8 +271,13 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
         }
 
         var entries = await library.ImportReport.GetItemsAsync(ItemFilter, 0, filtered);
+        var (items, _) = await ReadItemsAsync(library, [.. entries.SelectMany(entry => entry.Matches.Select(match => match.ItemId)).Distinct()], CancellationToken.None);
+
+        // A row with no file to merge into takes no Merge pick: nothing would be merged, and the row would stay.
         var chosen = entries
             .Where(entry => minimum is not { } least || (entry.Item.Kind == PackageMatchKind.LookAlike && entry.Item.Similarity >= least))
+            .Select(entry => (entry.Item.PackageItemId, Candidates: Present(entry, items)))
+            .Where(entry => decision != PackageItemDecision.Merge || entry.Candidates.Count > 0)
             .ToList();
         if (decision == PackageItemDecision.Merge && minimum is null && chosen.Count > ReportPagerViewModel.PageSize && Context.Dialogs is { } dialogs
             && !await dialogs.ConfirmAsync(
@@ -283,10 +288,9 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
             return;
         }
 
-        var (items, _) = await ReadItemsAsync(library, [.. chosen.SelectMany(entry => entry.Matches.Select(match => match.ItemId)).Distinct()], CancellationToken.None);
-        foreach (var entry in chosen)
+        foreach (var (packageItemId, candidates) in chosen)
         {
-            picks[entry.Item.PackageItemId] = (decision, Present(entry, items));
+            picks[packageItemId] = (decision, candidates);
         }
 
         PicksChanged();

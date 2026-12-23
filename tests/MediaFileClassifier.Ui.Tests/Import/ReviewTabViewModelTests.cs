@@ -272,8 +272,22 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
 
         var gone = (ReviewRowViewModel)page.Review.Rows[0];
         Assert.Equal(("Not in this library any more", 0), (gone.LibraryName, gone.Candidates.Count));
-        var merge = Assert.IsType<MergePackageMatchesCommand>(Assert.Single(bed.Sender.Commands, command => ((MergePackageMatchesCommand)command).Pairs.Count > 0));
+        var merge = Assert.IsType<MergePackageMatchesCommand>(Assert.Single(bed.Sender.Commands));
         Assert.Equal([new PackageMergePair(package[1].PackageItemId, targets[1].Id)], merge.Pairs);
+    });
+
+    [Fact]
+    public Task MergeAll_LeavesARowWithoutAMatchUnpicked_AndSkipAllPicksIt() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReplaceAsync([ImportReportTestBed.Item(1, Outcome.NeedsReview, PackageMatchKind.NameAndMetadata)]);
+        var page = await bed.OpenAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Review, 1);
+
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+        var merge = page.Review.ApplyText;
+        await page.Review.SkipAllCommand.ExecuteAsync(null);
+
+        Assert.Equal(("Apply 0 decisions", "Apply 1 decision"), (merge, page.Review.ApplyText));
     });
 
     [Theory]

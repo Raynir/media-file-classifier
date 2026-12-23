@@ -181,6 +181,30 @@ public sealed class ConflictsTabViewModelTests : IAsyncLifetime
         Assert.Contains(cards, card => card.Title == "Not in this library any more");
     });
 
+    [Fact]
+    public Task TakeIncoming_LeavesOutAFileThatIsGone() => TestApp.RunAsync(async () =>
+    {
+        var targets = await bed.AddItemsAsync(2);
+        var here = ImportReportTestBed.Item(1, Outcome.Matched, PackageMatchKind.SameId);
+        var removed = ImportReportTestBed.Item(2, Outcome.Matched, PackageMatchKind.SameId);
+        await bed.ReplaceAsync(
+            [here, removed],
+            [ImportReportTestBed.Match(here, targets[0]), ImportReportTestBed.Match(removed, targets[1])],
+            [Conflict(here, targets[0], PackageConflictKind.Favorite), Conflict(removed, targets[1], PackageConflictKind.Favorite)]);
+        targets[1].ChangeStatus(MediaItemStatus.Excluded, ImportReportTestBed.T0, "Removed by the user");
+        await bed.Library.Items.UpdateAsync(targets[1], Token);
+        var page = await bed.OpenAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Conflicts, 2);
+
+        await page.Conflicts.TakeIncomingCommand.ExecuteAsync(null);
+        await page.Conflicts.ApplyCommand.ExecuteAsync(null);
+
+        var open = await bed.Library.ImportReport.GetConflictsAsync(Token);
+        var command = Assert.IsType<ResolvePackageConflictsCommand>(Assert.Single(bed.Sender.Commands));
+        Assert.Equal([open.Single(conflict => conflict.ItemId == targets[0].Id).Id], command.ConflictIds);
+        Assert.Equal([false, true], Fields(page).Select(field => field.CanTakeIncoming).Order());
+    });
+
     private static IReadOnlyList<ConflictFieldViewModel> Fields(ImportReportViewModel page) =>
         [.. page.Conflicts.Rows.Cast<ConflictCardViewModel>().SelectMany(card => card.Fields)];
 

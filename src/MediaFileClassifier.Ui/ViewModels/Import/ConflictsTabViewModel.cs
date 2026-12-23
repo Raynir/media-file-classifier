@@ -45,6 +45,9 @@ public sealed partial class ConflictFieldViewModel : ViewModelBase
     /// <summary>Gets when the incoming side changed it, or empty.</summary>
     public required string IncomingChanged { get; init; }
 
+    /// <summary>Gets whether the incoming value can be picked: not for a file that left the library.</summary>
+    public required bool CanTakeIncoming { get; init; }
+
     /// <summary>Gets or sets whether the incoming value is picked.</summary>
     [ObservableProperty]
     public partial bool TakeIncoming { get; set; }
@@ -164,7 +167,7 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
     {
         var entries = await Context.Sender.Send(new GetImportConflictsQuery(), cancellationToken);
         open = [.. entries.Where(entry => entry.Conflict.Decision == PackageConflictDecision.None)];
-        incoming.IntersectWith(open.Select(entry => entry.Conflict.Id));
+        incoming.IntersectWith(open.Where(entry => entry.Item is not null).Select(entry => entry.Conflict.Id));
         Header = Context.Localizer.Counted("Conflicts_Header", open.Count);
         IsNone = open.Count == 0;
 
@@ -232,6 +235,7 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
         return new ConflictFieldViewModel(incoming.Contains(conflict.Id), Picked)
         {
             ConflictId = conflict.Id,
+            CanTakeIncoming = entry.Item is not null,
             Label = label,
             Yours = yours,
             Incoming = theirs,
@@ -290,7 +294,8 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
     {
         foreach (var entry in Filtered())
         {
-            if (take(entry))
+            // A removed file takes nothing, and one in a pick would have the whole batch refused.
+            if (entry.Item is not null && take(entry))
             {
                 incoming.Add(entry.Conflict.Id);
             }

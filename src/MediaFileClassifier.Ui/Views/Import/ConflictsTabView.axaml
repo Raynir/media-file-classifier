@@ -46,7 +46,7 @@
                                 <TextBlock Text="{Binding Yours}" TextWrapping="Wrap" MaxWidth="560" />
                               </StackPanel>
                             </RadioButton>
-                            <RadioButton Grid.Row="1" Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding TakeIncoming}">
+                            <RadioButton Grid.Row="1" Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding TakeIncoming}" IsEnabled="{Binding CanTakeIncoming}">
                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                                 <TextBlock Text="{l:Loc Conflicts_Incoming}" MinWidth="72" Classes="Secondary" />
                                 <TextBlock Text="{Binding Incoming}" TextWrapping="Wrap" MaxWidth="560" />

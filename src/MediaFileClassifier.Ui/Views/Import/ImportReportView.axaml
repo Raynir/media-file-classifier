@@ -23,7 +23,9 @@
     <StackPanel Spacing="{DynamicResource Space.S}">
       <Button x:Name="BackButton" Content="{l:Loc Report_Back}" Command="{Binding BackCommand}" />
       <DockPanel IsVisible="{Binding HasReport}">
-        <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{l:Loc Report_Undo}" Command="{Binding UndoImportCommand}" IsVisible="{Binding CanUndo}" />
+        <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{l:Loc Report_Undo}" Command="{Binding UndoImportCommand}" IsVisible="{Binding CanUndo}"
+                IsEnabled="{Binding IsUndoAvailable}" ToolTip.Tip="{Binding UndoUnavailableReason}" ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding UndoUnavailableReason}" />
         <TextBlock Classes="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
       </DockPanel>
       <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding HasReport}" />

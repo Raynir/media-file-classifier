@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             x:Class="MediaFileClassifier.Ui.Views.Import.UndoImportView"
+             x:DataType="vm:UndoImportViewModel"
+             Width="520"
+             AutomationProperties.Name="{l:Loc Undo_Title}">
+  <UserControl.Styles>
+    <!-- The danger button of the duplicate resolve dialogs (D593): the destructive answer uses the error colours. -->
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Opacity" Value="0.9" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Undo a metadata import (E07-S09 section 8). When changes would be lost, Cancel is the default button, so Enter
+       never undoes by accident. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+    <TextBlock Classes="Title" Text="{l:Loc Undo_Title}" />
+
+    <StackPanel Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsConfirming}">
+      <TextBlock x:Name="BodyText" Text="{Binding Body}" TextWrapping="Wrap" />
+      <TextBlock x:Name="CleanText" Text="{l:Loc Undo_Clean}" TextWrapping="Wrap" IsVisible="{Binding IsClean}" />
+      <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsLossy}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <PathIcon Data="{DynamicResource Icon.Warning}" Width="16" Height="16" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" />
+          <TextBlock Text="{l:Loc Undo_Lose}" VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock x:Name="ChangesText" Text="{Binding Changes}" TextWrapping="Wrap" />
+        <TextBlock Text="{l:Loc Undo_Lose_Kept}" TextWrapping="Wrap" />
+      </StackPanel>
+      <TextBlock x:Name="RemovalsText" Text="{l:Loc Undo_Removals}" TextWrapping="Wrap" />
+      <TextBlock x:Name="DuringText" Text="{l:Loc Undo_DuringImport}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsRestoring}">
+      <TextBlock x:Name="RestoringText" Text="{l:Loc Undo_Restoring}" AutomationProperties.LiveSetting="Polite" />
+      <ProgressBar IsIndeterminate="True" />
+    </StackPanel>
+
+    <TextBlock x:Name="FailureText" Text="{Binding Failure}" TextWrapping="Wrap" IsVisible="{Binding IsFailed}"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <DockPanel IsVisible="{Binding !IsRestoring}">
+      <Button x:Name="CancelButton" DockPanel.Dock="Left" Content="{l:Loc Undo_Cancel}" Command="{Binding CancelCommand}"
+              IsVisible="{Binding CanCancel}" IsCancel="True" IsDefault="{Binding IsLossy}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="UndoButton" Content="{l:Loc Undo_Button}" Command="{Binding UndoCommand}" IsVisible="{Binding IsClean}"
+                IsDefault="{Binding IsClean}" />
+        <Button x:Name="LoseButton" Classes="danger" Content="{Binding LoseText}" Command="{Binding UndoCommand}"
+                IsVisible="{Binding IsLossy}" />
+        <Button x:Name="OpenBackupsButton" Content="{l:Loc Undo_OpenBackups}" Command="{Binding OpenBackupsCommand}"
+                IsVisible="{Binding ShowsOpenBackups}" />
+        <Button x:Name="CloseButton" Content="{l:Loc Undo_Close}" Command="{Binding CancelCommand}" IsVisible="{Binding IsFailed}"
+                IsDefault="{Binding IsFailed}" IsCancel="True" />
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</UserControl>

@@ -57,6 +57,14 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     /// <summary>Gets whether Undo import shows.</summary>
     public bool CanUndo => Undo is not null;
 
+    /// <summary>Gets whether the import can still be undone: its backup is there and not yet expired (D931).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UndoUnavailableReason))]
+    public partial bool IsUndoAvailable { get; private set; }
+
+    /// <summary>Gets why Undo import is disabled, or <see langword="null"/> while it isn't.</summary>
+    public string? UndoUnavailableReason => IsUndoAvailable ? null : context.Localizer["Undo_Expired"];
+
     /// <summary>Gets the Matched tab.</summary>
     public MatchedTabViewModel Matched { get; }
 
@@ -329,6 +337,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     {
         var localizer = context.Localizer;
         var import = overview.Import;
+        IsUndoAvailable = import.BackupFileName is not null && (context.Clock ?? TimeProvider.System).GetUtcNow() < import.UndoExpiresAt;
         var total = overview.MatchedCount + overview.NeedsReviewCount + overview.UnmatchedCount;
         Title = localizer.Format("Report_Title", import.PackageName, Format.DateTime(import.FinishedAt));
         Summary = localizer.Format(

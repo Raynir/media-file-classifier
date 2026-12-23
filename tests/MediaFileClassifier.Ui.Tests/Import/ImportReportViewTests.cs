@@ -29,6 +29,7 @@ public sealed class ImportReportViewTests : IAsyncLifetime
     [Fact]
     public Task Tab_GoesBackUndoTabStripContentThenFooter_AndTheListIsOneStop() => TestApp.RunAsync(async () =>
     {
+        bed.HasBackup = true;
         await bed.ReviewReportAsync(3);
         bed.Page.Undo = () => { };
         await ShowAsync();

@@ -7333,4 +7333,100 @@ Destination: {2}</value>
   <data name="Embed_OpenModels" xml:space="preserve">
     <value>Open AI &amp; Models</value>
   </data>
+  <data name="Command_LastImportReport" xml:space="preserve">
+    <value>Last import report…</value>
+  </data>
+  <data name="Undo_Title" xml:space="preserve">
+    <value>Undo import</value>
+  </data>
+  <data name="Undo_Body" xml:space="preserve">
+    <value>This puts your library back as it was before the import on {0}.</value>
+  </data>
+  <data name="Undo_Clean" xml:space="preserve">
+    <value>Nothing has changed since the import.</value>
+  </data>
+  <data name="Undo_Lose" xml:space="preserve">
+    <value>These changes made since then will be lost:</value>
+  </data>
+  <data name="Undo_Lose_Kept" xml:space="preserve">
+    <value>The replaced library is kept in the backups folder for 14 days.</value>
+  </data>
+  <data name="Undo_Removals" xml:space="preserve">
+    <value>Tags and values you removed since the import come back.</value>
+  </data>
+  <data name="Undo_DuringImport" xml:space="preserve">
+    <value>Anything changed while the import ran is undone too.</value>
+  </data>
+  <data name="Undo_Edited" xml:space="preserve">
+    <value>{0} edited items</value>
+  </data>
+  <data name="Undo_Edited_One" xml:space="preserve">
+    <value>1 edited item</value>
+  </data>
+  <data name="Undo_Analysed" xml:space="preserve">
+    <value>{0} new analysis results</value>
+  </data>
+  <data name="Undo_Analysed_One" xml:space="preserve">
+    <value>1 new analysis result</value>
+  </data>
+  <data name="Undo_Added" xml:space="preserve">
+    <value>{0} items added</value>
+  </data>
+  <data name="Undo_Added_One" xml:space="preserve">
+    <value>1 item added</value>
+  </data>
+  <data name="Undo_Removed" xml:space="preserve">
+    <value>{0} items removed</value>
+  </data>
+  <data name="Undo_Removed_One" xml:space="preserve">
+    <value>1 item removed</value>
+  </data>
+  <data name="Undo_Collections" xml:space="preserve">
+    <value>{0} collections changed</value>
+  </data>
+  <data name="Undo_Collections_One" xml:space="preserve">
+    <value>1 collection changed</value>
+  </data>
+  <data name="Undo_Confirm_Lose" xml:space="preserve">
+    <value>Undo and lose {0} changes</value>
+  </data>
+  <data name="Undo_Confirm_Lose_One" xml:space="preserve">
+    <value>Undo and lose 1 change</value>
+  </data>
+  <data name="Undo_Button" xml:space="preserve">
+    <value>Undo import</value>
+  </data>
+  <data name="Undo_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Undo_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Undo_OpenBackups" xml:space="preserve">
+    <value>Open backups folder</value>
+  </data>
+  <data name="Undo_Restoring" xml:space="preserve">
+    <value>Restoring…</value>
+  </data>
+  <data name="Undo_Done" xml:space="preserve">
+    <value>Import undone. Your library is as it was.</value>
+  </data>
+  <data name="Undo_Busy" xml:space="preserve">
+    <value>Another change to this import is still being applied. Try again in a moment.</value>
+  </data>
+  <data name="Undo_Expired" xml:space="preserve">
+    <value>The backup for this import was removed after 14 days or by a later import.</value>
+  </data>
+  <data name="Undo_Failed_Damaged" xml:space="preserve">
+    <value>The backup is damaged, so nothing was changed.</value>
+  </data>
+  <data name="Undo_Failed_NotReplaced" xml:space="preserve">
+    <value>Couldn't put the backup in place. Your library wasn't changed.</value>
+  </data>
+  <data name="Undo_Failed_OpenFailed" xml:space="preserve">
+    <value>The restored library didn't open. The previous library was put back.</value>
+  </data>
+  <data name="Undo_Failed_NotPutBack" xml:space="preserve">
+    <value>Your library couldn't be put back. The previous database is in {0}.</value>
+  </data>
 </root>

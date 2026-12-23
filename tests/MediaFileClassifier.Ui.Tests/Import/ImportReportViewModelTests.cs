@@ -47,6 +47,22 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
         Assert.Equal((1, 1, 1), (page.MatchedShare.Value, page.ReviewShare.Value, page.UnmatchedShare.Value));
     });
 
+    [Theory]
+    [InlineData(true, 13, true)]
+    [InlineData(true, 15, false)]
+    [InlineData(false, 1, false)]
+    public Task Activate_OffersUndoUntilItExpires(bool hasBackup, int daysAfter, bool expected) => TestApp.RunAsync(async () =>
+    {
+        bed.HasBackup = hasBackup;
+        bed.Now = ImportReportTestBed.T0.AddDays(daysAfter);
+        await bed.ReplaceAsync([ImportReportTestBed.Item(1, Outcome.Unmatched)]);
+
+        var page = await bed.OpenAsync();
+
+        Assert.Equal(expected, page.IsUndoAvailable);
+        Assert.Equal(expected ? null : "The backup for this import was removed after 14 days or by a later import.", page.UndoUnavailableReason);
+    });
+
     [Fact]
     public Task Activate_WithOneItemInThePackage_SaysOneItem() => TestApp.RunAsync(async () =>
     {

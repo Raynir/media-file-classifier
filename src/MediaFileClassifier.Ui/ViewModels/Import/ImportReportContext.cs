@@ -20,6 +20,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Import;
 /// <param name="Dialogs">Asks before a bulk action.</param>
 /// <param name="Files">Picks where the unmatched list is saved.</param>
 /// <param name="Clipboard">Takes the copied unmatched list.</param>
+/// <param name="Clock">Tells whether Undo has expired.</param>
 public sealed record ImportReportContext(
     ILibrarySession Session,
     ISender Sender,
@@ -28,4 +29,5 @@ public sealed record ImportReportContext(
     ThumbnailLoader? Thumbnails = null,
     IAnalysisDialogs? Dialogs = null,
     IFileDialogs? Files = null,
-    ITextClipboard? Clipboard = null);
+    ITextClipboard? Clipboard = null,
+    TimeProvider? Clock = null);

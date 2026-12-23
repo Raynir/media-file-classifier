@@ -16,6 +16,7 @@ using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
+using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -50,6 +51,12 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
 
     public FakeTextClipboard Clipboard { get; } = new();
 
+    /// <summary>Gets or sets whether the next report has a pre-import backup, so it can be undone.</summary>
+    public bool HasBackup { get; set; }
+
+    /// <summary>Gets or sets the time the page sees.</summary>
+    public DateTimeOffset Now { get; set; } = T0.AddHours(1);
+
     public IndexedFolder Folder { get; private set; } = null!;
 
     public IOpenLibrary Library => App.Services.GetRequiredService<ILibrarySession>().Current!;
@@ -67,7 +74,8 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
         LibraryView,
         Dialogs: Dialogs,
         Files: Files,
-        Clipboard: Clipboard));
+        Clipboard: Clipboard,
+        Clock: new BedClock(this)));
 
     /// <param name="fullStack">Whether the app's real view parts work, the library view and search too.</param>
     public static async Task<ImportReportTestBed> CreateAsync(bool fullStack = false)
@@ -113,6 +121,7 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
                     StartedAt = T0,
                     FinishedAt = T0.AddMinutes(1),
                     Summary = summary ?? new PackageImportSummary(),
+                    BackupFileName = HasBackup ? "backup.db" : null,
                 },
                 items ?? [],
                 matches ?? [],
@@ -177,6 +186,11 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
     }
 
     /// <summary>Records what the page asks to change; everything else goes to the real handlers.</summary>
+    private sealed class BedClock(ImportReportTestBed bed) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => bed.Now;
+    }
+
     internal sealed class RecordingSender(ISender inner) : ForwardingSender(inner)
     {
         public List<object> Commands { get; } = [];
@@ -186,6 +200,9 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
 
         /// <summary>Gets or sets what a resolve command answers.</summary>
         public Func<object, PackageResolveResult> Resolve { get; set; } = _ => new PackageResolveResult(PackageResolveOutcome.Done);
+
+        /// <summary>Gets or sets what the undo command answers.</summary>
+        public Func<UndoPackageImportResult> Undo { get; set; } = () => new UndoPackageImportResult(UndoImportOutcome.Done);
 
         public PackageResolveOutcome DetailsOutcome { get; set; } = PackageResolveOutcome.Done;
 
@@ -205,6 +222,10 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
                     {
                         return Task.FromException<TResponse>(exception);
                     }
+
+                case UndoPackageImportCommand:
+                    Commands.Add(request);
+                    return Task.FromResult((TResponse)(object)Undo());
 
                 case GetPackageReviewDetailsQuery:
                     return Task.FromResult((TResponse)(object)new PackageReviewDetails(DetailsOutcome, Details));

@@ -99,6 +99,7 @@ public static class UiModule
             .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
             .Register<ViewModels.Import.ImportMetadataViewModel, Views.Import.ImportMetadataView>()
             .Register<ViewModels.Import.ImportReportViewModel, Views.Import.ImportReportView>()
+            .Register<ViewModels.Import.UndoImportViewModel, Views.Import.UndoImportView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<SavedSearchNameViewModel, SavedSearchNameView>()
             .Register<DeleteSavedSearchViewModel, DeleteSavedSearchView>()
@@ -330,6 +331,7 @@ public static class UiModule
         {
             // The footer's buttons; both open on demand, so their windows aren't built with the page.
             var page = ActivatorUtilities.CreateInstance<ViewModels.Import.ImportReportViewModel>(provider);
+            page.Undo = () => _ = provider.GetRequiredService<Import.IUndoImportDialog>().ShowAsync();
             page.OpenQueue = () => provider.GetRequiredService<Processing.ProcessingPanelPresenter>().Show();
             page.OpenModels = () => provider.GetRequiredService<Settings.SettingsWindowPresenter>().Show(SettingCategories.AiModels);
             return page;
@@ -337,6 +339,10 @@ public static class UiModule
         services.AddTransient(provider => ActivatorUtilities.CreateInstance<ViewModels.Import.ImportMetadataViewModel>(
             provider,
             (Func<Commands.CommandRegistry>)provider.GetRequiredService<Commands.CommandRegistry>));
+        services.AddTransient<ViewModels.Import.UndoImportViewModel>();
+        services.TryAddSingleton<Import.IUndoImportDialog>(provider => new Import.UndoImportDialog(
+            provider.GetRequiredService<ViewModels.Import.UndoImportViewModel>,
+            provider.GetRequiredService<Localization.Localizer>()));
         services.TryAddSingleton<Import.IImportMetadataDialog>(provider => new Import.ImportMetadataDialog(
             provider.GetRequiredService<ViewModels.Import.ImportMetadataViewModel>,
             provider.GetRequiredService<Localization.Localizer>()));

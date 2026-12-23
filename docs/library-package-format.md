@@ -71,7 +71,7 @@ It isn't human-readable. The optional flat JSON/CSV export (E07-S08-T03) covers 
 
 - **Extension:** `.mfcpkg` (fixed in E07-S08-T01).
 - **`PRAGMA application_id`** = `0x4D464350` (`MFCP`), so the reader recognises a package before reading any table.
-- The writer creates the file as a hidden `.<file name>.<id>.tmp` next to the destination, fills it in one transaction (with `defer_foreign_keys`, so the keys are checked at commit), runs `VACUUM`, and renames it onto the destination only when it's complete. A partial file is never left at the destination; a cancelled or failed export deletes the temp file, and the next export to the same destination deletes temp files a crash left.
+- The writer creates the file as a hidden `.<file name>.<id>.tmp` next to the destination, fills it in one transaction (the keys aren't enforced while rows go in, which made a large export grow with the square of its items; `PRAGMA foreign_key_check` runs before the commit and fails the export if a row points at a missing row), runs `VACUUM`, and renames it onto the destination only when it's complete. A partial file is never left at the destination; a cancelled or failed export deletes the temp file, and the next export to the same destination deletes temp files a crash left.
 - The writer reads the library in one read transaction, so the package is a consistent snapshot even while jobs write to the library (the WAL can't be checkpointed past it while the export runs).
 - `journal_mode` is `DELETE`, so the package is one file with no `-wal` or `-shm` companions.
 

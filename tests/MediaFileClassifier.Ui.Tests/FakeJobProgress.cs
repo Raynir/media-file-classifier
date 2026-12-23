@@ -13,6 +13,8 @@ internal sealed class FakeJobProgress : IJobProgress
 
     public event EventHandler<JobFinishedEventArgs>? JobFinished;
 
+    public event EventHandler<JobFinishedEventArgs>? JobCancelled;
+
     public int Reads { get; private set; }
 
     public ProgressSummary Current
@@ -39,4 +41,10 @@ internal sealed class FakeJobProgress : IJobProgress
     /// </summary>
     /// <param name="args">What the job did.</param>
     public void Finish(JobFinishedEventArgs args) => JobFinished?.Invoke(this, args);
+
+    /// <summary>
+    /// Raises <see cref="JobCancelled"/>.
+    /// </summary>
+    /// <param name="args">The cancelled job.</param>
+    public void Cancel(JobFinishedEventArgs args) => JobCancelled?.Invoke(this, args);
 }

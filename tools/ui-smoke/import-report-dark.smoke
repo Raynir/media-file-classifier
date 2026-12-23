@@ -147,3 +147,14 @@ shot dark-36a-row-focus
 key Enter
 wait 3000ms
 shot dark-37-review-again
+
+# Rows rebuilt by switching tabs: Tab still reaches the row, and M merges.
+focus UnmatchedTab
+key Left
+wait 1500ms
+focus MergeSimilarButton
+key Tab
+shot dark-38-tab-to-rebuilt-row
+key M
+wait 500ms
+shot dark-39-merge-by-key

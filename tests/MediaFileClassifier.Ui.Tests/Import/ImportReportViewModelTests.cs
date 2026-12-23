@@ -1,3 +1,4 @@
+using System.Data.Common;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.ViewModels.Import;
@@ -16,6 +17,17 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
     public async ValueTask InitializeAsync() => bed = await ImportReportTestBed.CreateAsync();
 
     public ValueTask DisposeAsync() => bed.DisposeAsync();
+
+    [Fact]
+    public Task Change_TheLibraryDatabaseRefuses_SaysSoAndCanBeTriedAgain() => TestApp.RunAsync(async () =>
+    {
+        var page = await bed.OpenAsync();
+
+        await page.RunAsync(() => Task.FromException(new RefusedByDatabase()));
+
+        Assert.Equal("The library isn't available.", page.Message);
+        Assert.False(page.IsBusy);
+    });
 
     [Fact]
     public Task Activate_WithoutAReport_ShowsNone() => TestApp.RunAsync(async () =>
@@ -273,6 +285,12 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
             false, false
         },
         {
+            "no search model and no embeddings in the package",
+            new(),
+            ["No search model is installed, so embeddings can't be made. Install one in Settings › AI & Models; the items will be queued then."],
+            false, true
+        },
+        {
             "no search model, items waiting",
             new() { QueuedToEmbed = 5 },
             ["No search model is installed, so embeddings can't be made. Install one in Settings › AI & Models; the items will be queued then."],
@@ -281,12 +299,6 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
         {
             "no search model, unavailable models",
             new() { UnavailableModels = ["big 2"], PackageEmbeddingCount = 4 },
-            ["No search model is installed, so embeddings can't be made. Install one in Settings › AI & Models; the items will be queued then."],
-            false, true
-        },
-        {
-            "no search model and no embeddings in the package",
-            new(),
             ["No search model is installed, so embeddings can't be made. Install one in Settings › AI & Models; the items will be queued then."],
             false, true
         },
@@ -351,4 +363,6 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
         Assert.Single(page.Footer);
         Assert.False(page.ShowsOpenQueue || page.ShowsOpenModels);
     });
+
+    private sealed class RefusedByDatabase() : DbException("database or disk is full");
 }

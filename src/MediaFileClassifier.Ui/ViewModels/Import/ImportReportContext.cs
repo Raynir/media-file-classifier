@@ -6,6 +6,7 @@ using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Platform;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.ViewModels.Import;
 
@@ -21,6 +22,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Import;
 /// <param name="Files">Picks where the unmatched list is saved.</param>
 /// <param name="Clipboard">Takes the copied unmatched list.</param>
 /// <param name="Clock">Tells whether Undo has expired.</param>
+/// <param name="Log">Logs a change that the library refused.</param>
 public sealed record ImportReportContext(
     ILibrarySession Session,
     ISender Sender,
@@ -30,4 +32,5 @@ public sealed record ImportReportContext(
     IAnalysisDialogs? Dialogs = null,
     IFileDialogs? Files = null,
     ITextClipboard? Clipboard = null,
-    TimeProvider? Clock = null);
+    TimeProvider? Clock = null,
+    ILogger<ImportReportViewModel>? Log = null);

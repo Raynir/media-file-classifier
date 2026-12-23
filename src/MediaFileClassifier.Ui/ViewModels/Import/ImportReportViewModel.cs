@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Data.Common;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.ViewModels.Import;
 
@@ -263,6 +265,16 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         {
             ShowMessage(context.Localizer.Get("Resolve_Unavailable"), isProblem: true);
         }
+        catch (DbException exception)
+        {
+            // E.g. a full disk or a locked library file: the transaction rolled back, and the user can try again.
+            if (context.Log is { } log)
+            {
+                LogChangeFailed(log, exception);
+            }
+
+            ShowMessage(context.Localizer.Get("Resolve_Unavailable"), isProblem: true);
+        }
         finally
         {
             busyHere = false;
@@ -461,4 +473,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenAiModels() => OpenModels?.Invoke();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't change the import report")]
+    private static partial void LogChangeFailed(ILogger logger, Exception exception);
 }

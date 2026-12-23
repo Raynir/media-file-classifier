@@ -414,7 +414,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
             }
         }
 
-        if (summary.SearchModel is null && (queued > 0 || summary.UnavailableModels.Count > 0))
+        if (summary.SearchModel is null && (queued > 0 || summary.UnavailableModels.Count > 0 || summary.PackageEmbeddingCount == 0))
         {
             Footer.Add(localizer.Get("Embed_NoModel"));
             ShowsOpenModels = OpenModels is not null;

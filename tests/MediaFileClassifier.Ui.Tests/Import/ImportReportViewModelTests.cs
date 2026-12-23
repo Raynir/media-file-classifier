@@ -234,6 +234,7 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
             summary: new PackageImportSummary
             {
                 SkippedRows = 1,
+                PackageEmbeddingCount = 1,
                 LibraryData = new PackageLibraryDataResult { CollectionsMatched = 1, SavedSearchesAdded = 1, SavedSearchesKept = 1, SavedSearchesWithDroppedFilters = 2 },
             });
 
@@ -280,6 +281,12 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
         {
             "no search model, unavailable models",
             new() { UnavailableModels = ["big 2"], PackageEmbeddingCount = 4 },
+            ["No search model is installed, so embeddings can't be made. Install one in Settings › AI & Models; the items will be queued then."],
+            false, true
+        },
+        {
+            "no search model and no embeddings in the package",
+            new(),
             ["No search model is installed, so embeddings can't be made. Install one in Settings › AI & Models; the items will be queued then."],
             false, true
         },

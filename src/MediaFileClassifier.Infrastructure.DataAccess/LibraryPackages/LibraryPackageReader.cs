@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using Microsoft.Data.Sqlite;
@@ -104,6 +105,43 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
         }
 
         return Refuse(validation);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(
+        string packagePath,
+        IReadOnlyCollection<Guid> packageItemIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentNullException.ThrowIfNull(packageItemIds);
+
+        var path = Path.GetFullPath(packagePath);
+        try
+        {
+            if (await Task.Run(() => PackageItemDetailsReader.IsCurrentMajor(path), cancellationToken).ConfigureAwait(false))
+            {
+                return await Task.Run(() => PackageItemDetailsReader.Read(path, packageItemIds, cancellationToken), cancellationToken).ConfigureAwait(false);
+            }
+
+            // An older format is read from its upgraded copy.
+            var opened = await OpenAsync(path, cancellationToken).ConfigureAwait(false);
+            if (opened.Package is not { } package)
+            {
+                return null;
+            }
+
+            await using (package.ConfigureAwait(false))
+            {
+                return await Task.Run(() => PackageItemDetailsReader.Read(package.ReadPath, packageItemIds, cancellationToken), cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException or InvalidCastException or FormatException or JsonException)
+        {
+            // Gone, locked, or changed since the import into something that isn't this package.
+            LogDetailsNotRead(exception, path);
+            return null;
+        }
     }
 
     private static void RunSteps(string copy, PackageFormatVersion source, IReadOnlyList<IPackageUpgradeStep> chain, CancellationToken cancellationToken)
@@ -280,6 +318,9 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Refused a library package of format {Format}: {Kind}, {Detail}")]
     private partial void LogRefused(LibraryPackageProblemKind kind, string? format, string detail);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't read item details from the package {Path}")]
+    private partial void LogDetailsNotRead(Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't delete the package copy {Path}")]
     private partial void LogNotDeleted(Exception exception, string path);

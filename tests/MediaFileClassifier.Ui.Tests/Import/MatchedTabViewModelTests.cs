@@ -39,6 +39,30 @@ public sealed class MatchedTabViewModelTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task Load_ThatALaterOneOvertook_LeavesThePagerOfTheLaterOne() => TestApp.RunAsync(async () =>
+    {
+        var targets = await bed.AddItemsAsync(1);
+        var items = Enumerable.Range(1, 51).Select(number => ImportReportTestBed.Item(number, Outcome.Matched, PackageMatchKind.SameId)).ToList();
+        await bed.ReplaceAsync(items, [.. items.Select(item => ImportReportTestBed.Match(item, targets[0]))]);
+        var page = await bed.OpenAsync();
+        var tab = page.Matched;
+        tab.ShowsUnchanged = true;
+        tab.IsListShown = true;
+        await tab.LoadAsync();
+        var hold = bed.HoldCount(filter => filter.Changed == false);
+        var older = tab.LoadAsync();
+        await hold.Reached;
+
+        tab.ShowsChanged = true;
+        await TestWait.UntilAsync(() => tab.NoMatches.Length > 0, () => "the empty text");
+        hold.Release();
+        await older;
+
+        Assert.Equal(1, tab.Pager.PageCount);
+        Assert.Empty(tab.Rows);
+    });
+
+    [Fact]
     public Task Summary_AddsTheConfirmedLookAlikes() => TestApp.RunAsync(async () =>
     {
         var targets = await bed.AddItemsAsync(1);

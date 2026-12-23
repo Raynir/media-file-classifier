@@ -163,22 +163,26 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
     protected override string? NoMatchesKey() => IsNone ? null : "Report_Filter_None";
 
     /// <inheritdoc />
-    protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
+    protected override async Task<ReportTabContent> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         var entries = await Context.Sender.Send(new GetImportConflictsQuery(), cancellationToken);
-        open = [.. entries.Where(entry => entry.Conflict.Decision == PackageConflictDecision.None)];
-        incoming.IntersectWith(open.Where(entry => entry.Item is not null).Select(entry => entry.Conflict.Id));
-        Header = Context.Localizer.Counted("Conflicts_Header", open.Count);
-        IsNone = open.Count == 0;
-
-        var ids = open.Where(entry => entry.Item is not null).Select(entry => entry.Conflict.ItemId).Distinct().ToList();
+        List<ImportConflictEntry> found = [.. entries.Where(entry => entry.Conflict.Decision == PackageConflictDecision.None)];
+        var ids = found.Where(entry => entry.Item is not null).Select(entry => entry.Conflict.ItemId).Distinct().ToList();
         var (items, locations) = await ReadItemsAsync(library, ids, cancellationToken);
-        files = items.ToDictionary(pair => pair.Key, pair => (pair.Value, FolderText(locations.GetValueOrDefault(pair.Key))));
+        var known = items.ToDictionary(pair => pair.Key, pair => (pair.Value, FolderText(locations.GetValueOrDefault(pair.Key))));
 
-        var cards = Filtered().GroupBy(entry => entry.Conflict.ItemId).ToList();
-        Pager.SetCount(cards.Count);
-        PicksChanged();
-        return [.. cards.Skip(Pager.Offset).Take(ReportPagerViewModel.PageSize).Select(Card)];
+        var cards = Filtered(found, known).GroupBy(entry => entry.Conflict.ItemId).ToList();
+        IReadOnlyList<ViewModelBase> rows = [.. cards.Skip(Pager.OffsetOf(cards.Count)).Take(ReportPagerViewModel.PageSize).Select(card => Card(card, known))];
+        return new(rows, () =>
+        {
+            open = found;
+            files = known;
+            incoming.IntersectWith(open.Where(entry => entry.Item is not null).Select(entry => entry.Conflict.Id));
+            Header = Context.Localizer.Counted("Conflicts_Header", open.Count);
+            IsNone = open.Count == 0;
+            Pager.SetCount(cards.Count);
+            PicksChanged();
+        });
     }
 
     private static bool Matches(ImportConflictEntry entry, string filter) => filter switch
@@ -190,12 +194,12 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
         _ => true,
     };
 
-    private IEnumerable<ImportConflictEntry> Filtered() => open.Where(entry =>
+    private IEnumerable<ImportConflictEntry> Filtered(List<ImportConflictEntry> entries, Dictionary<Id<MediaItem>, (MediaItem Item, string Folder)> known) => entries.Where(entry =>
         Matches(entry, Filter.Id)
         && (Search.Length == 0
-            || (files.TryGetValue(entry.Conflict.ItemId, out var file) && file.Item.Path.FileName.Contains(Search, StringComparison.CurrentCultureIgnoreCase))));
+            || (known.TryGetValue(entry.Conflict.ItemId, out var file) && file.Item.Path.FileName.Contains(Search, StringComparison.CurrentCultureIgnoreCase))));
 
-    private ConflictCardViewModel Card(IGrouping<Id<MediaItem>, ImportConflictEntry> card)
+    private ConflictCardViewModel Card(IGrouping<Id<MediaItem>, ImportConflictEntry> card, Dictionary<Id<MediaItem>, (MediaItem Item, string Folder)> files)
     {
         var known = files.TryGetValue(card.Key, out var file);
         return new ConflictCardViewModel
@@ -292,7 +296,7 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
 
     private Task PickAsync(Func<ImportConflictEntry, bool> take)
     {
-        foreach (var entry in Filtered())
+        foreach (var entry in Filtered(open, files))
         {
             // A removed file takes nothing, and one in a pick would have the whole batch refused.
             if (entry.Item is not null && take(entry))

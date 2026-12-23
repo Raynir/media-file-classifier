@@ -1,3 +1,4 @@
+using System.Reflection;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
@@ -55,8 +56,12 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private HeldSession? session;
+
+    private HeldSession Session => session ??= new HeldSession(App.Services.GetRequiredService<ILibrarySession>());
+
     public ImportReportViewModel Page => page ??= new ImportReportViewModel(new ImportReportContext(
-        App.Services.GetRequiredService<ILibrarySession>(),
+        Session,
         Sender,
         TestLocalizer.EnUs(),
         LibraryView,
@@ -126,6 +131,9 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
         return Page;
     }
 
+    /// <summary>Holds the answer of the next count of the report's items that <paramref name="which"/> picks.</summary>
+    public Hold HoldCount(Func<PackageImportItemFilter, bool> which) => Session.Count = new Hold(argument => argument is PackageImportItemFilter filter && which(filter));
+
     public static PackageImportItem Item(int number, PackageMatchOutcome outcome, PackageMatchKind kind = PackageMatchKind.None, int? similarity = null) => new()
     {
         PackageItemId = new Guid(number, 0, 0, new byte[8]),
@@ -173,6 +181,9 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
     {
         public List<object> Commands { get; } = [];
 
+        /// <summary>Gets or sets a hold on the answer of the next query it picks.</summary>
+        public Hold? Query { get; set; }
+
         /// <summary>Gets or sets what a resolve command answers.</summary>
         public Func<object, PackageResolveResult> Resolve { get; set; } = _ => new PackageResolveResult(PackageResolveOutcome.Done);
 
@@ -198,9 +209,86 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
                 case GetPackageReviewDetailsQuery:
                     return Task.FromResult((TResponse)(object)new PackageReviewDetails(DetailsOutcome, Details));
                 default:
-                    return base.Send(request, cancellationToken);
+                    var answer = base.Send(request, cancellationToken);
+                    return Query?.Takes(request) == true ? Query.After(answer) : answer;
             }
         }
+    }
+
+    /// <summary>One answer that waits for the test: <see cref="Reached"/> when it's asked, given after <see cref="Release"/>.</summary>
+    internal sealed class Hold(Func<object, bool> which)
+    {
+        private readonly TaskCompletionSource reached = new();
+        private readonly TaskCompletionSource released = new();
+        private bool taken;
+
+        public Task Reached => reached.Task;
+
+        public void Release() => released.SetResult();
+
+        public bool Takes(object request)
+        {
+            if (taken || !which(request))
+            {
+                return false;
+            }
+
+            taken = true;
+            return true;
+        }
+
+        public async Task<T> After<T>(Task<T> answer)
+        {
+            var result = await answer;
+            reached.SetResult();
+            await released.Task;
+            return result;
+        }
+    }
+
+    // The open library, with the report's counts holdable.
+    private sealed class HeldSession(ILibrarySession inner) : ILibrarySession
+    {
+        public event EventHandler? CurrentChanged
+        {
+            add => inner.CurrentChanged += value;
+            remove => inner.CurrentChanged -= value;
+        }
+
+        public Hold? Count { get; set; }
+
+        public IOpenLibrary? Current
+        {
+            get
+            {
+                if (Count is null || inner.Current is not { } library)
+                {
+                    return inner.Current;
+                }
+
+                var store = DispatchProxy.Create<IPackageImportReportStore, Forwarding>();
+                ((Forwarding)(object)store).Call = (method, args) =>
+                {
+                    var answer = method.Invoke(library.ImportReport, args);
+                    return method.Name == nameof(IPackageImportReportStore.CountItemsAsync) && Count.Takes(args![0]!)
+                        ? Count.After((Task<int>)answer!)
+                        : answer;
+                };
+                var held = DispatchProxy.Create<IOpenLibrary, Forwarding>();
+                ((Forwarding)(object)held).Call = (method, args) =>
+                    method.Name == "get_" + nameof(IOpenLibrary.ImportReport) ? store : method.Invoke(library, args);
+                return held;
+            }
+        }
+
+        public Task SetCurrentAsync(IOpenLibrary? library) => inner.SetCurrentAsync(library);
+    }
+
+    public class Forwarding : DispatchProxy
+    {
+        public Func<MethodInfo, object?[]?, object?> Call { get; set; } = null!;
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => Call(targetMethod!, args);
     }
 
     internal sealed class RecordingLibraryView : IImportReportLibrary

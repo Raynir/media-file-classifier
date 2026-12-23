@@ -8,6 +8,14 @@ using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 namespace MediaFileClassifier.Ui.ViewModels.Import;
 
 /// <summary>
+/// What a tab read: the rows of its page, and what else the tab shows of the same read.
+/// </summary>
+/// <param name="Rows">The rows.</param>
+/// <param name="Show">Puts the rest on the tab. Called only when no later load started meanwhile, so a read doesn't
+/// write the tab's state itself.</param>
+public sealed record ReportTabContent(IReadOnlyList<ViewModelBase> Rows, Action? Show = null);
+
+/// <summary>
 /// What a tab of the Report page shares: its rows of one page, and reading them.
 /// </summary>
 /// <param name="context">What the tabs need from the app.</param>
@@ -45,14 +53,15 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
 
         try
         {
-            var rows = await ReadAsync(library, CancellationToken.None);
+            var content = await ReadAsync(library, CancellationToken.None);
             if (load != generation)
             {
                 return;
             }
 
             Release();
-            foreach (var row in rows)
+            content.Show?.Invoke();
+            foreach (var row in content.Rows)
             {
                 Rows.Add(row);
             }
@@ -83,8 +92,8 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
     /// </summary>
     /// <param name="library">The open library.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The rows.</returns>
-    protected abstract Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken);
+    /// <returns>The rows and the rest of what the tab shows.</returns>
+    protected abstract Task<ReportTabContent> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reads the library files of some matches.

@@ -65,6 +65,30 @@ public sealed class UnmatchedTabViewModelTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task Load_ThatALaterOneOvertook_LeavesTheListTheLaterOneShows() => TestApp.RunAsync(async () =>
+    {
+        var items = Enumerable.Range(1, 51).Select(number => ImportReportTestBed.Item(number, Outcome.Unmatched) with { Reason = PackageUnmatchedReason.NotFound }).ToList();
+        await bed.ReplaceAsync(items);
+        var page = await bed.OpenAsync();
+        await SelectAsync(page, 50);
+        var tab = page.Unmatched;
+        tab.Filter = tab.Filters.Single(filter => filter.Reason == PackageUnmatchedReason.NotFound);
+        await tab.LoadAsync();
+        var hold = bed.HoldCount(filter => filter.Reason == PackageUnmatchedReason.NotFound);
+        var older = tab.LoadAsync();
+        await hold.Reached;
+
+        tab.Filter = tab.Filters.Single(filter => filter.Skipped);
+        await TestWait.UntilAsync(() => tab.NoMatches.Length > 0, () => "the empty text");
+        hold.Release();
+        await older;
+        await tab.CopyListCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, tab.Pager.PageCount);
+        Assert.Single(bed.Clipboard.Text!.TrimEnd().Split(Environment.NewLine));
+    });
+
+    [Fact]
     public Task SaveList_WritesACsvOfTheFilter() => TestApp.RunAsync(async () =>
     {
         using var folder = new TemporaryFolder();

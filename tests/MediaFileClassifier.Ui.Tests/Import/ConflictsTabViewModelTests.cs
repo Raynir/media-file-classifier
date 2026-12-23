@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.ViewModels.Import;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using Outcome = MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageMatchOutcome;
 
@@ -133,6 +134,27 @@ public sealed class ConflictsTabViewModelTests : IAsyncLifetime
 
         await TestWait.UntilAsync(() => page.Conflicts.NoMatches.Length > 0, () => "the empty text");
         Assert.Equal("No items match this filter.", page.Conflicts.NoMatches);
+    });
+
+    [Fact]
+    public Task Load_ThatALaterOneOvertook_LeavesTheTabAsTheLaterOneDid() => TestApp.RunAsync(async () =>
+    {
+        var page = await OpenAllKindsAsync(Mine);
+        var tab = page.Conflicts;
+        bed.Sender.Query = new ImportReportTestBed.Hold(request => request is GetImportConflictsQuery);
+        var hold = bed.Sender.Query;
+        var older = tab.LoadAsync();
+        await hold.Reached;
+
+        var open = await bed.Library.ImportReport.GetConflictsAsync(Token);
+        await bed.Library.ImportReport.DecideConflictsAsync([.. open.Select(conflict => conflict.Id)], PackageConflictDecision.KeepLibrary, Mine, Token);
+        // The store's change makes the page read again.
+        await TestWait.UntilAsync(() => tab.IsNone, () => "no conflicts");
+        hold.Release();
+        await older;
+
+        Assert.Equal((true, "0 conflicts — your value is kept until you choose"), (tab.IsNone, tab.Header));
+        Assert.Empty(tab.Rows);
     });
 
     [Fact]

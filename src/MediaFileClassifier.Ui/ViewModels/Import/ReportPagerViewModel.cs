@@ -37,12 +37,19 @@ public sealed partial class ReportPagerViewModel(Localizer localizer, Func<Task>
     public string OfText => localizer.Format("Report_Page_Of", Format.Number(PageCount));
 
     /// <summary>
+    /// Gets the rows before the page that would show of so many rows, without changing the pager.
+    /// </summary>
+    /// <param name="count">Rows of the whole list.</param>
+    /// <returns>The offset.</returns>
+    public int OffsetOf(int count) => (Math.Clamp(Page, 1, Pages(count)) - 1) * PageSize;
+
+    /// <summary>
     /// Takes the number of rows, and keeps the page within it.
     /// </summary>
     /// <param name="count">Rows of the whole list.</param>
     public void SetCount(int count)
     {
-        PageCount = Math.Max(1, (count + PageSize - 1) / PageSize);
+        PageCount = Pages(count);
         Show(Page);
         OnPropertyChanged(nameof(HasPages));
         OnPropertyChanged(nameof(OfText));
@@ -50,6 +57,8 @@ public sealed partial class ReportPagerViewModel(Localizer localizer, Func<Task>
 
     /// <summary>Goes back to the first page, without loading it.</summary>
     public void Reset() => Show(1);
+
+    private static int Pages(int count) => Math.Max(1, (count + PageSize - 1) / PageSize);
 
     private bool CanGoPrevious() => Page > 1;
 

@@ -159,17 +159,14 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
     protected override string? NoMatchesKey() => IsNone ? null : "Report_Filter_None";
 
     /// <inheritdoc />
-    protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
+    protected override async Task<ReportTabContent> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         var store = library.ImportReport;
         var all = await store.CountItemsAsync(new(PackageImportTab.NeedsReview), cancellationToken);
-        Header = Context.Localizer.Counted("Review_Header", all);
-        IsNone = all == 0;
-        filtered = await store.CountItemsAsync(ItemFilter, cancellationToken);
-        Pager.SetCount(filtered);
-        var entries = await store.GetItemsAsync(ItemFilter, Pager.Offset, ReportPagerViewModel.PageSize, cancellationToken);
+        var filter = ItemFilter;
+        var count = await store.CountItemsAsync(filter, cancellationToken);
+        var entries = await store.GetItemsAsync(filter, Pager.OffsetOf(count), ReportPagerViewModel.PageSize, cancellationToken);
         var details = await Context.Sender.Send(new GetPackageReviewDetailsQuery([.. entries.Select(entry => entry.Item.PackageItemId)]), cancellationToken);
-        report.ShowPackageProblem(details.Outcome);
         var (items, locations) = await ReadItemsAsync(library, [.. entries.SelectMany(entry => entry.Matches.Select(match => match.ItemId)).Distinct()], cancellationToken);
 
         var localizer = Context.Localizer;
@@ -212,7 +209,14 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
             });
         }
 
-        return rows;
+        return new(rows, () =>
+        {
+            Header = localizer.Counted("Review_Header", all);
+            IsNone = all == 0;
+            filtered = count;
+            Pager.SetCount(count);
+            report.ShowPackageProblem(details.Outcome);
+        });
     }
 
     // The matched files still in the library, best first: a removed one can't be merged into.

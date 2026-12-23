@@ -103,18 +103,19 @@ public sealed partial class MatchedTabViewModel : ReportTabViewModel
         !IsListShown ? null : ShowsUnchanged ? "Report_Filter_None" : "Report_Matched_NoneChanged";
 
     /// <inheritdoc />
-    protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
+    protected override async Task<ReportTabContent> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         if (!IsListShown)
         {
-            return [];
+            return new([]);
         }
 
-        Pager.SetCount(await library.ImportReport.CountItemsAsync(Filter, cancellationToken));
-        var entries = await library.ImportReport.GetItemsAsync(Filter, Pager.Offset, ReportPagerViewModel.PageSize, cancellationToken);
+        var filter = Filter;
+        var count = await library.ImportReport.CountItemsAsync(filter, cancellationToken);
+        var entries = await library.ImportReport.GetItemsAsync(filter, Pager.OffsetOf(count), ReportPagerViewModel.PageSize, cancellationToken);
         var ids = entries.SelectMany(entry => entry.Matches.Select(match => match.ItemId)).Distinct().ToList();
         var (items, locations) = await ReadItemsAsync(library, ids, cancellationToken);
-        return [.. entries.Select(entry => Row(entry, items, locations))];
+        return new([.. entries.Select(entry => Row(entry, items, locations))], () => Pager.SetCount(count));
     }
 
     private MatchedRowViewModel Row(

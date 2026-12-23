@@ -96,16 +96,20 @@ public sealed partial class UnmatchedTabViewModel : ReportTabViewModel
     protected override string? NoMatchesKey() => IsNone ? null : "Report_Filter_None";
 
     /// <inheritdoc />
-    protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
+    protected override async Task<ReportTabContent> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         var store = library.ImportReport;
         var all = await store.CountItemsAsync(new(PackageImportTab.Unmatched), cancellationToken);
-        Header = Context.Localizer.Counted("Unmatched_Header", all);
-        IsNone = all == 0;
-        filtered = await store.CountItemsAsync(ItemFilter, cancellationToken);
-        Pager.SetCount(filtered);
-        var entries = await store.GetItemsAsync(ItemFilter, Pager.Offset, ReportPagerViewModel.PageSize, cancellationToken);
-        return [.. entries.Select(entry => Row(entry.Item))];
+        var filter = ItemFilter;
+        var count = await store.CountItemsAsync(filter, cancellationToken);
+        var entries = await store.GetItemsAsync(filter, Pager.OffsetOf(count), ReportPagerViewModel.PageSize, cancellationToken);
+        return new([.. entries.Select(entry => Row(entry.Item))], () =>
+        {
+            Header = Context.Localizer.Counted("Unmatched_Header", all);
+            IsNone = all == 0;
+            filtered = count;
+            Pager.SetCount(count);
+        });
     }
 
     private static string PackageFolder(PackageImportItem item)

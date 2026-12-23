@@ -107,6 +107,28 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
         Assert.False(page.Review.ApplyCommand.CanExecute(null));
     });
 
+    [Fact]
+    public Task Load_ThatALaterOneOvertook_LeavesTheTabAsTheLaterOneDid() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(51);
+        var page = await bed.OpenAsync();
+        var review = page.Review;
+        review.Filter = review.Filters.Single(filter => filter.Kind == PackageMatchKind.LookAlike);
+        await review.LoadAsync();
+        var hold = bed.HoldCount(filter => filter.Kind == PackageMatchKind.LookAlike);
+        var older = review.LoadAsync();
+        await hold.Reached;
+
+        review.Filter = review.Filters.Single(filter => filter.Kind == PackageMatchKind.NameAndMetadata);
+        await TestWait.UntilAsync(() => review.NoMatches.Length > 0, () => "the empty text");
+        hold.Release();
+        await older;
+        await review.SkipAllCommand.ExecuteAsync(null);
+
+        Assert.Equal((1, "Apply 0 decisions"), (review.Pager.PageCount, review.ApplyText));
+        Assert.Empty(review.Rows);
+    });
+
     [Theory]
     [InlineData("98", 2)]
     [InlineData("95", 5)]

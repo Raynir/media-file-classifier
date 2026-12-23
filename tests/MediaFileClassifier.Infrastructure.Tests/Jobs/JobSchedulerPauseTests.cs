@@ -86,7 +86,9 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
         var clock = new ManualClock(LibraryTestBed.Start);
         Start([handler], clock: clock);
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.AiAnalysis, [new WorkItemRequest("analyze", media.Id)]), Token);
-        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Ai) == 1, () => $"scheduler.GetRunningCount(ResourcePool.Ai) == 1; it's {scheduler.GetRunningCount(ResourcePool.Ai)}");
+        // The handler has started. The running count rises before that: a pause in between queues the work again without
+        // calling the handler, so the run after Resume would be the first one, with the long delay.
+        await TestWait.UntilAsync(() => Volatile.Read(ref runs) == 1, () => $"1 run started; {runs} are");
 
         scheduler.Pause();
         await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => $"1 grace delays armed; {clock.ActiveTimerCount} are");

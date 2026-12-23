@@ -6676,4 +6676,214 @@ Destination: {2}</value>
   <data name="Setting_ExportLastFormat" xml:space="preserve">
     <value>Last export format</value>
   </data>
+  <data name="Command_ImportMetadata" xml:space="preserve">
+    <value>Import metadata…</value>
+  </data>
+  <data name="Import_AlreadyRunning" xml:space="preserve">
+    <value>An import is running.</value>
+  </data>
+  <data name="Import_Busy" xml:space="preserve">
+    <value>An import is running, or matches of the last import are being applied.</value>
+  </data>
+  <data name="Import_Title" xml:space="preserve">
+    <value>Import metadata</value>
+  </data>
+  <data name="Import_Checking" xml:space="preserve">
+    <value>Checking the package…</value>
+  </data>
+  <data name="Import_Refused_Title" xml:space="preserve">
+    <value>Can't import this package</value>
+  </data>
+  <data name="Import_Refused_Newer" xml:space="preserve">
+    <value>This package was made by Media File Classifier {0} (format {1}). This app reads format {2}.x. Update the app to import it.</value>
+  </data>
+  <data name="Import_Refused_Old" xml:space="preserve">
+    <value>This package was made by Media File Classifier {0} (format {1}), which this version can no longer read.</value>
+  </data>
+  <data name="Import_Refused_NotPackage" xml:space="preserve">
+    <value>This file isn't a Media File Classifier library package.</value>
+  </data>
+  <data name="Import_Refused_Damaged" xml:space="preserve">
+    <value>This package is damaged, so nothing was imported. {0}</value>
+  </data>
+  <data name="Import_Damaged_Integrity" xml:space="preserve">
+    <value>The file failed its integrity check.</value>
+  </data>
+  <data name="Import_Damaged_Count" xml:space="preserve">
+    <value>The item count doesn't match.</value>
+  </data>
+  <data name="Import_Damaged_Links" xml:space="preserve">
+    <value>Some data points to items that aren't in the file.</value>
+  </data>
+  <data name="Import_Refused_Unreadable" xml:space="preserve">
+    <value>The app can't read this file. Check that it's still there and that no other program has it open.</value>
+  </data>
+  <data name="Import_CheckUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Import_ChooseOther" xml:space="preserve">
+    <value>Choose another file</value>
+  </data>
+  <data name="Import_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Import_Cancel_Button" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Import_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Import_Note_Upgraded" xml:space="preserve">
+    <value>This package is from an older version of the app (format {0}). It was upgraded for this import; the file itself isn't changed.</value>
+  </data>
+  <data name="Import_Note_NewerMinor" xml:space="preserve">
+    <value>This package is from a newer version of the app. Some data the app doesn't know yet will be skipped.</value>
+  </data>
+  <data name="Import_Summary_From" xml:space="preserve">
+    <value>From "{0}" · made {1} · {2} · app {3}</value>
+  </data>
+  <data name="Import_Summary_Has" xml:space="preserve">
+    <value>This package has</value>
+  </data>
+  <data name="Import_Summary_Items" xml:space="preserve">
+    <value>{0} in {1}</value>
+  </data>
+  <data name="Import_Folders_One" xml:space="preserve">
+    <value>{0} folder</value>
+  </data>
+  <data name="Import_Folders_Other" xml:space="preserve">
+    <value>{0} folders</value>
+  </data>
+  <data name="Import_Summary_Embeddings" xml:space="preserve">
+    <value>Embeddings: {0}</value>
+  </data>
+  <data name="Import_Into" xml:space="preserve">
+    <value>Into the library "{0}" ({1})</value>
+  </data>
+  <data name="Import_Into_Help" xml:space="preserve">
+    <value>Items are matched to your files by content, then by similarity. Matches you didn't expect are shown for you to confirm.</value>
+  </data>
+  <data name="Import_Backup_Note" xml:space="preserve">
+    <value>Before the import starts, the app makes a backup of this library (about {0} on {1}). You can undo the import with it.</value>
+  </data>
+  <data name="Import_Edits_Note" xml:space="preserve">
+    <value>Your own edits are never replaced silently: where both sides differ, you choose in the report.</value>
+  </data>
+  <data name="Import_SameLibrary" xml:space="preserve">
+    <value>This package was exported from this library. Matching is by item ID.</value>
+  </data>
+  <data name="Import_EmptyLibrary" xml:space="preserve">
+    <value>This library has no items yet. Add the folders with your media first, so the app can match the files.</value>
+  </data>
+  <data name="Import_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="Import_BackupNoSpace" xml:space="preserve">
+    <value>Not enough free space on {0} for the backup: {1} needed, {2} available.</value>
+  </data>
+  <data name="Import_ModelMissing" xml:space="preserve">
+    <value>Its embeddings are for {0}, which isn't available on this computer. Your items will be queued to get new embeddings instead.</value>
+  </data>
+  <data name="Import_Start" xml:space="preserve">
+    <value>Start import</value>
+  </data>
+  <data name="Import_Running" xml:space="preserve">
+    <value>Importing {0}</value>
+  </data>
+  <data name="Import_Stage_Backup" xml:space="preserve">
+    <value>Backup made</value>
+  </data>
+  <data name="Import_Stage_Reading" xml:space="preserve">
+    <value>Reading the package</value>
+  </data>
+  <data name="Import_Stage_Matching" xml:space="preserve">
+    <value>Matching items</value>
+  </data>
+  <data name="Import_Stage_Merging" xml:space="preserve">
+    <value>Merging metadata</value>
+  </data>
+  <data name="Import_Stage_Finishing" xml:space="preserve">
+    <value>Finishing…</value>
+  </data>
+  <data name="Import_Stage_Done" xml:space="preserve">
+    <value>{0}, done</value>
+  </data>
+  <data name="Import_Stage_Current" xml:space="preserve">
+    <value>{0}, in progress, {1}</value>
+  </data>
+  <data name="Import_Stage_Waiting" xml:space="preserve">
+    <value>{0}, waiting</value>
+  </data>
+  <data name="Import_Stages_Name" xml:space="preserve">
+    <value>Import progress</value>
+  </data>
+  <data name="Import_Progress_Name" xml:space="preserve">
+    <value>Importing, {0} percent</value>
+  </data>
+  <data name="Import_Paused_Note" xml:space="preserve">
+    <value>Searching and analysis are paused until the import is done. You can close this window; the import keeps running.</value>
+  </data>
+  <data name="Import_EditsWait_Note" xml:space="preserve">
+    <value>Edits you make now wait for the import to finish, and Undo import also undoes them.</value>
+  </data>
+  <data name="Import_Cancel" xml:space="preserve">
+    <value>Cancel import</value>
+  </data>
+  <data name="Import_Cancelled" xml:space="preserve">
+    <value>Import cancelled. Your library is as it was.</value>
+  </data>
+  <data name="Import_RunInBackground" xml:space="preserve">
+    <value>Run in background</value>
+  </data>
+  <data name="Import_Done_Title" xml:space="preserve">
+    <value>Import finished</value>
+  </data>
+  <data name="Import_Done_Summary" xml:space="preserve">
+    <value>{0} items matched · {1} need your review</value>
+  </data>
+  <data name="Import_Done_Toast" xml:space="preserve">
+    <value>Metadata imported: {0} items matched.</value>
+  </data>
+  <data name="Import_Done_ToastReview" xml:space="preserve">
+    <value>Metadata imported: {0} items matched. {1} need your review.</value>
+  </data>
+  <data name="Import_OpenReport" xml:space="preserve">
+    <value>Open report</value>
+  </data>
+  <data name="Import_Failed_Title" xml:space="preserve">
+    <value>Couldn't import</value>
+  </data>
+  <data name="Import_Failed_Backup" xml:space="preserve">
+    <value>The app couldn't make a backup, so it didn't start. Details are in the log.</value>
+  </data>
+  <data name="Import_Failed_Changed" xml:space="preserve">
+    <value>The package file changed while it was being read.</value>
+  </data>
+  <data name="Import_Failed_Other" xml:space="preserve">
+    <value>Something went wrong while importing. Details are in the log.</value>
+  </data>
+  <data name="Import_Failed_Unchanged" xml:space="preserve">
+    <value>Your library is unchanged.</value>
+  </data>
+  <data name="Import_Failed_Changed_Library" xml:space="preserve">
+    <value>Your library has the imported metadata. The backup from before the import is at {0}.</value>
+  </data>
+  <data name="Import_ReportNotStored_Title" xml:space="preserve">
+    <value>Imported without a report</value>
+  </data>
+  <data name="Import_ReportNotStored" xml:space="preserve">
+    <value>The metadata was imported, but the report couldn't be saved. Details are in the log.</value>
+  </data>
+  <data name="Import_ReportNotStored_Toast" xml:space="preserve">
+    <value>Metadata imported, but the report couldn't be saved.</value>
+  </data>
+  <data name="Import_Failed_Toast" xml:space="preserve">
+    <value>Couldn't import the metadata.</value>
+  </data>
+  <data name="Import_Failed_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Import_CopyDetails" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
 </root>

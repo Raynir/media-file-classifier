@@ -97,6 +97,7 @@ public static class UiModule
             .Register<Updates.UpdatesStatusSectionViewModel, Views.Settings.UpdatesStatusSectionView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
+            .Register<ViewModels.Import.ImportMetadataViewModel, Views.Import.ImportMetadataView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<SavedSearchNameViewModel, SavedSearchNameView>()
             .Register<DeleteSavedSearchViewModel, DeleteSavedSearchView>()
@@ -319,6 +320,16 @@ public static class UiModule
             provider.GetRequiredService<ViewModels.Export.ExportMetadataViewModel>,
             provider.GetRequiredService<Localizer>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Export.ExportMetadataCommands>());
+
+        // Import metadata (E07-S09): the dialog, and the runner that follows the import job.
+        services.TryAddSingleton<Import.MetadataImportRunner>();
+        services.AddTransient(provider => ActivatorUtilities.CreateInstance<ViewModels.Import.ImportMetadataViewModel>(
+            provider,
+            (Func<Commands.CommandRegistry>)provider.GetRequiredService<Commands.CommandRegistry>));
+        services.TryAddSingleton<Import.IImportMetadataDialog>(provider => new Import.ImportMetadataDialog(
+            provider.GetRequiredService<ViewModels.Import.ImportMetadataViewModel>,
+            provider.GetRequiredService<Localization.Localizer>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Import.ImportMetadataCommands>());
         services.AddSetting(SavedSearchNavigation.ShowCounts);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();

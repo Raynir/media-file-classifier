@@ -1,0 +1,148 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             x:Class="MediaFileClassifier.Ui.Views.Import.ImportMetadataView"
+             x:DataType="vm:ImportMetadataViewModel"
+             Width="{DynamicResource Size.Dialog.Width}">
+  <!-- Import metadata (E07-S09 sections 2 to 4): checking, refused, summary, importing, done, failed and cancelled. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}">
+    <StackPanel x:Name="CheckingPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsChecking}">
+      <TextBlock Classes="Title" Text="{l:Loc Import_Title}" />
+      <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding FileDetail}" TextWrapping="Wrap" Classes="Secondary"/>
+      <TextBlock Text="{l:Loc Import_Checking}" TextWrapping="Wrap" />
+      <ProgressBar IsIndeterminate="{Binding IsChecking}" AutomationProperties.Name="{l:Loc Import_Checking}" />
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="CheckingCancelButton" Content="{l:Loc Import_Cancel_Button}" Command="{Binding CloseCommand}" IsCancel="{Binding IsChecking}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="RefusedPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsRefused}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <PathIcon Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" />
+        <TextBlock Classes="Title" Text="{l:Loc Import_Refused_Title}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding FileDetail}" TextWrapping="Wrap" Classes="Secondary"/>
+      <TextBlock Text="{Binding RefusalText}" TextWrapping="Wrap" x:Name="RefusalText"/>
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="ChooseOtherButton" Content="{l:Loc Import_ChooseOther}" Command="{Binding ChooseOtherCommand}" IsVisible="{Binding CanChooseOther}" />
+          <Button x:Name="CheckUpdatesButton" Content="{l:Loc Import_CheckUpdates}" Command="{Binding CheckForUpdatesCommand}" Classes="accent" IsVisible="{Binding CanCheckForUpdates}" />
+          <Button x:Name="RetryCheckButton" Content="{l:Loc Import_TryAgain}" Command="{Binding TryCheckAgainCommand}" Classes="accent" IsVisible="{Binding CanRetryCheck}" />
+          <Button x:Name="RefusedCloseButton" Content="{l:Loc Import_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsRefused}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="SummaryPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsSummary}">
+      <TextBlock Classes="Title" Text="{l:Loc Import_Title}" />
+      <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding FileDetail}" TextWrapping="Wrap" Classes="Secondary"/>
+      <TextBlock Text="{Binding FromText}" TextWrapping="Wrap" Classes="Secondary"/>
+      <TextBlock Classes="Secondary" Text="{Binding FormatNote}" TextWrapping="Wrap" IsVisible="{Binding FormatNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <TextBlock Text="{l:Loc Import_Summary_Has}" TextWrapping="Wrap" Classes="Label"/>
+        <TextBlock Text="{Binding ItemsText}" TextWrapping="Wrap" x:Name="ItemsText"/>
+        <TextBlock Text="{Binding LibraryDataText}" TextWrapping="Wrap" />
+        <TextBlock Classes="" Text="{Binding EmbeddingsText}" TextWrapping="Wrap" IsVisible="{Binding EmbeddingsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <TextBlock Classes="Secondary" Text="{Binding ModelMissingText}" TextWrapping="Wrap" IsVisible="{Binding ModelMissingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="Secondary" Text="{l:Loc Import_SameLibrary}" TextWrapping="Wrap" IsVisible="{Binding IsSameLibrary}" />
+      <Border BorderThickness="1" BorderBrush="{DynamicResource Brush.Border.Default}" Padding="{DynamicResource Padding.Panel}">
+        <StackPanel Spacing="{DynamicResource Space.S}">
+          <TextBlock Text="{Binding IntoText}" TextWrapping="Wrap" Classes="Label"/>
+          <TextBlock Text="{Binding IntoHelp}" TextWrapping="Wrap" x:Name="IntoHelp"/>
+          <Button x:Name="AddFolderButton" Content="{l:Loc Import_AddFolder}" Command="{Binding AddFolderCommand}" IsVisible="{Binding CanAddFolder}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Text="{Binding BackupText}" TextWrapping="Wrap" Classes="Secondary"/>
+      <TextBlock Text="{l:Loc Import_Edits_Note}" TextWrapping="Wrap" Classes="Secondary"/>
+      <TextBlock Classes="" Text="{Binding NoSpaceText}" TextWrapping="Wrap" IsVisible="{Binding NoSpaceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock Classes="" Text="{Binding StartProblem}" TextWrapping="Wrap" IsVisible="{Binding StartProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="SummaryCancelButton" Content="{l:Loc Import_Cancel_Button}" Command="{Binding CloseCommand}" IsCancel="{Binding IsSummary}" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="StartButton" Content="{l:Loc Import_Start}" Command="{Binding StartImportCommand}" Classes="accent" IsEnabled="{Binding CanStart}" IsDefault="{Binding IsSummary}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="ImportingPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsImporting}">
+      <TextBlock Classes="Title" Text="{l:Loc Import_Title}" />
+      <TextBlock Text="{Binding RunningTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <ItemsControl x:Name="StageList" ItemsSource="{Binding Stages}" AutomationProperties.Name="{l:Loc Import_Stages_Name}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ImportStageRow">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{Binding AccessibleName}">
+              <TextBlock Text="{Binding Glyph}" />
+              <TextBlock Text="{Binding Name}" />
+              <TextBlock Classes="Secondary" Text="{Binding Count}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ProgressBar x:Name="ImportProgress" Minimum="0" Maximum="100" Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="{Binding ProgressAccessibleName}" />
+      <TextBlock Text="{l:Loc Import_Paused_Note}" TextWrapping="Wrap" Classes="Secondary"/>
+      <TextBlock Text="{l:Loc Import_EditsWait_Note}" TextWrapping="Wrap" Classes="Secondary"/>
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="CancelImportButton" Content="{l:Loc Import_Cancel}" Command="{Binding CancelImportCommand}" IsEnabled="{Binding CanCancelImport}" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="RunInBackgroundButton" Content="{l:Loc Import_RunInBackground}" Command="{Binding CloseCommand}" Classes="accent" IsDefault="{Binding IsImporting}" IsCancel="{Binding IsImporting}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="DonePanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsDone}">
+      <TextBlock Classes="Title" Text="{l:Loc Import_Done_Title}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock Text="{Binding DoneSummary}" TextWrapping="Wrap" x:Name="DoneSummaryText"/>
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="OpenReportButton" Content="{l:Loc Import_OpenReport}" Command="{Binding OpenReportCommand}" Classes="accent" IsVisible="{Binding CanOpenReport}" IsDefault="{Binding ShowOpenReport}" />
+          <Button x:Name="DoneCloseButton" Content="{l:Loc Import_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsDone}" IsDefault="{Binding IsDoneWithoutReport}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="FailedPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsFailed}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <PathIcon Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+        <TextBlock Classes="Title" Text="{Binding FailedTitle}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Text="{Binding FailureText}" TextWrapping="Wrap" x:Name="FailureText"/>
+      <TextBlock Text="{Binding FailureLibraryText}" TextWrapping="Wrap" x:Name="FailureLibraryText"/>
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="CopyDetailsButton" Content="{l:Loc Import_CopyDetails}" Command="{Binding CopyDetailsCommand}" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="RetryImportButton" Content="{l:Loc Import_TryAgain}" Command="{Binding TryImportAgainCommand}" Classes="accent" IsVisible="{Binding CanRetryImport}" IsDefault="{Binding CanRetryImport}" />
+          <Button x:Name="FailedCloseButton" Content="{l:Loc Import_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="CancelledPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsCancelled}">
+      <TextBlock Classes="Title" Text="{l:Loc Import_Title}" />
+      <TextBlock Text="{l:Loc Import_Cancelled}" TextWrapping="Wrap" x:Name="CancelledText"/>
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="CancelledCloseButton" Content="{l:Loc Import_Close}" Command="{Binding CloseCommand}" Classes="accent" IsDefault="{Binding IsCancelled}" IsCancel="{Binding IsCancelled}" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

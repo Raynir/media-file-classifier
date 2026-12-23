@@ -7,13 +7,13 @@
              Width="520"
              AutomationProperties.Name="{l:Loc Undo_Title}">
   <UserControl.Styles>
-    <!-- The danger button of the duplicate resolve dialogs (D593): the destructive answer uses the error colours. -->
+    <!-- The danger button of the duplicate resolve dialogs (D593): the destructive answer is filled with the error red, dark enough for white text in both themes. -->
     <Style Selector="Button.danger">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
       <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
       <Setter Property="Foreground" Value="White" />
       <Setter Property="Opacity" Value="0.9" />
     </Style>

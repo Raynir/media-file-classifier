@@ -333,11 +333,10 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         Title = localizer.Format("Report_Title", import.PackageName, Format.DateTime(import.FinishedAt));
         Summary = localizer.Format(
             "Report_Summary",
-            Format.Number(overview.MatchedCount),
-            Format.Number(total),
-            Format.Number(overview.NeedsReviewCount),
+            localizer.Counted("Report_Summary_Matched", total, Format.Number(overview.MatchedCount), Format.Number(total)),
+            localizer.Counted("Report_Summary_Review", overview.NeedsReviewCount),
             Format.Number(overview.UnmatchedCount),
-            Format.Number(overview.OpenConflictCount));
+            localizer.Counted("Report_Summary_Conflicts", overview.OpenConflictCount));
         MatchedShare = new(overview.MatchedCount, GridUnitType.Star);
         ReviewShare = new(overview.NeedsReviewCount, GridUnitType.Star);
         UnmatchedShare = new(overview.UnmatchedCount, GridUnitType.Star);
@@ -361,7 +360,10 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         var searches = data.SavedSearchesAdded + data.SavedSearchesRenamed;
         if (collections + searches > 0)
         {
-            Footer.Add(localizer.Format("Report_Footer_Merged", Format.Number(collections), Format.Number(searches)));
+            Footer.Add(localizer.Format(
+                "Report_Footer_Merged",
+                localizer.Counted("Report_Footer_Collections", collections),
+                localizer.Counted("Report_Footer_Searches", searches)));
         }
 
         Add(data.SavedSearchesKept, "Report_Footer_Kept");
@@ -374,7 +376,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         ShowsOpenModels = false;
         if (summary.EmbeddedCount > 0)
         {
-            Footer.Add(localizer.Format("Embed_Imported", Format.Number(summary.EmbeddedCount)));
+            Footer.Add(localizer.Counted("Embed_Imported", summary.EmbeddedCount));
             var others = summary.ImportedModels.Where(model => summary.SearchModel is { } active && model != active).ToList();
             if (others.Count > 0)
             {
@@ -389,12 +391,12 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         }
         else if (summary.SearchModel is { } model && summary.UnavailableModels.Count > 0)
         {
-            Footer.Add(localizer.Format("Embed_Queued", string.Join(", ", summary.UnavailableModels), Format.Number(queued), model));
+            Footer.Add(localizer.Counted("Embed_Queued", queued, string.Join(", ", summary.UnavailableModels), Format.Number(queued), model));
             ShowsOpenQueue = OpenQueue is not null;
         }
         else if (summary.PackageEmbeddingCount == 0 && queued > 0)
         {
-            Footer.Add(localizer.Format("Embed_NoneInPackage", Format.Number(queued)));
+            Footer.Add(localizer.Counted("Embed_NoneInPackage", queued));
             ShowsOpenQueue = OpenQueue is not null;
         }
 

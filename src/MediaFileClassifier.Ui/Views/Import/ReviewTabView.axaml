@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
@@ -8,7 +8,7 @@
              x:DataType="vm:ReviewTabViewModel">
   <!-- Keys on the list: M merges, S skips, Enter merges, Space opens (design section 9). -->
   <DockPanel x:Name="Root">
-    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}">
+    <StackPanel DockPanel.Dock="Top" IsVisible="{Binding !IsNone}" Spacing="{DynamicResource Space.S}">
       <TextBlock Text="{Binding Header}" Classes="Label" />
       <WrapPanel>
         <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:Loc Report_Filter_Name}" Margin="{DynamicResource Padding.Compact}" />
@@ -30,12 +30,13 @@
         <TextBlock Grid.Column="1" Text="{l:Loc Review_Col_Library}" Classes="Secondary" />
       </Grid>
     </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom" TabIndex="1" Spacing="{DynamicResource Space.S}">
+    <StackPanel DockPanel.Dock="Bottom" TabIndex="1" IsVisible="{Binding !IsNone}" Spacing="{DynamicResource Space.S}">
       <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
       <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Classes="accent" HorizontalAlignment="Right" />
     </StackPanel>
     <Panel>
-      <controls:EmptyStateView IsVisible="{Binding IsEmpty}" Title="{l:Loc Review_Empty}" />
+      <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Review_Empty}" />
+      <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{l:Loc Report_Tab_Review}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ReviewRowViewModel">

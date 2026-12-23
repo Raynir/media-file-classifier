@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
@@ -34,13 +34,13 @@
           <ColumnDefinition Width="{Binding ReviewShare}" />
           <ColumnDefinition Width="{Binding UnmatchedShare}" />
         </Grid.ColumnDefinitions>
-        <Border Background="{DynamicResource Brush.Status.Pending.Foreground}" />
+        <Border Background="{DynamicResource SystemAccentColor}" />
         <Border Grid.Column="1" Background="{DynamicResource Brush.Status.Missing.Foreground}" />
-        <Border Grid.Column="2" Background="{DynamicResource Brush.Status.Offline.Foreground}" />
+        <Border Grid.Column="2" Background="{DynamicResource Brush.Status.Excluded.Foreground}" />
       </Grid>
       <StackPanel x:Name="Legend" Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding HasReport}">
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-          <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Pending.Foreground}" />
+          <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColor}" />
           <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Matched}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
@@ -48,7 +48,7 @@
           <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Review}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-          <Rectangle Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Offline.Foreground}" />
+          <Rectangle Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Excluded.Foreground}" />
           <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Unmatched}" />
         </StackPanel>
       </StackPanel>

@@ -26,6 +26,10 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
     [ObservableProperty]
     public partial bool IsEmpty { get; private set; }
 
+    /// <summary>Gets what shows in place of a list that a filter left without rows, or empty.</summary>
+    [ObservableProperty]
+    public partial string NoMatches { get; private set; } = string.Empty;
+
     /// <summary>
     /// Reads the page shown again.
     /// </summary>
@@ -54,6 +58,7 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
             }
 
             IsEmpty = Rows.Count == 0;
+            NoMatches = IsEmpty && NoMatchesKey() is { } key ? Context.Localizer.Get(key) : string.Empty;
             await LoadThumbnailsAsync(load);
         }
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
@@ -61,6 +66,10 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
             // The library closed.
         }
     }
+
+    /// <summary>Gets the text for a filter that shows nothing of a tab that has something, or <see langword="null"/>.</summary>
+    /// <returns>The text's key.</returns>
+    protected virtual string? NoMatchesKey() => null;
 
     /// <summary>Drops the rows and their thumbnails.</summary>
     public void Clear()

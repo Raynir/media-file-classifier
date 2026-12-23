@@ -23,6 +23,7 @@
     </StackPanel>
     <Panel>
       <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Conflicts_Empty}" />
+      <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ScrollViewer IsVisible="{Binding !IsNone}">
         <ItemsControl x:Name="Cards" ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>

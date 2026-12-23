@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
@@ -104,6 +104,10 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
     private readonly ImportReportViewModel report;
     private int filtered;
 
+    /// <summary>Gets whether no match waits for review at all.</summary>
+    [ObservableProperty]
+    public partial bool IsNone { get; private set; }
+
     /// <summary>Initializes a new instance of the <see cref="ReviewTabViewModel"/> class.</summary>
     /// <param name="context">What the tabs need from the app.</param>
     /// <param name="report">The page, which shows what a decision came to.</param>
@@ -152,11 +156,15 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
     }
 
     /// <inheritdoc />
+    protected override string? NoMatchesKey() => IsNone ? null : "Report_Filter_None";
+
+    /// <inheritdoc />
     protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         var store = library.ImportReport;
         var all = await store.CountItemsAsync(new(PackageImportTab.NeedsReview), cancellationToken);
-        Header = Context.Localizer.Format("Review_Header", Format.Number(all));
+        Header = Context.Localizer.Counted("Review_Header", all);
+        IsNone = all == 0;
         filtered = await store.CountItemsAsync(ItemFilter, cancellationToken);
         Pager.SetCount(filtered);
         var entries = await store.GetItemsAsync(ItemFilter, Pager.Offset, ReportPagerViewModel.PageSize, cancellationToken);
@@ -184,7 +192,7 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 : localizer.Get("Review_NameSize");
             if (candidates.Count > 1)
             {
-                match += " · " + localizer.Format("Review_AlsoMatches", Format.Number(candidates.Count - 1));
+                match += " · " + localizer.Counted("Review_AlsoMatches", candidates.Count - 1);
             }
 
             IReadOnlyList<Id<MediaItem>> ids = [.. candidates.Select(candidate => candidate.ItemId)];

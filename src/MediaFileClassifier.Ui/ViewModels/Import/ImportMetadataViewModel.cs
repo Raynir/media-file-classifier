@@ -303,7 +303,10 @@ public sealed partial class ImportMetadataViewModel(
 
     /// <summary>Gets the counts of a finished import.</summary>
     public string DoneSummary => runner.Outcome?.Result is { } result
-        ? localizer.Format("Import_Done_Summary", Format.Number(result.MatchedCount), Format.Number(result.NeedsReviewCount))
+        ? localizer.Format(
+            "Import_Done_Summary",
+            localizer.Counted("Import_Done_Matched", result.MatchedCount),
+            localizer.Counted("Report_Summary_Review", result.NeedsReviewCount))
         : string.Empty;
 
     /// <summary>Gets whether Open report shows.</summary>

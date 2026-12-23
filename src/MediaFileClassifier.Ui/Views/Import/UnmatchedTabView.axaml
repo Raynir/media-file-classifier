@@ -21,6 +21,7 @@
     </StackPanel>
     <Panel>
       <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Unmatched_Empty}" />
+      <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsNone}" AutomationProperties.Name="{l:Loc Report_Tab_Unmatched}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:UnmatchedRowViewModel">

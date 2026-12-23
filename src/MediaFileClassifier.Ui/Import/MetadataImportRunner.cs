@@ -1,8 +1,9 @@
-using MediaFileClassifier.Domain.Identity;
+﻿using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
@@ -350,8 +351,11 @@ public sealed partial class MetadataImportRunner(
             var review = result.NeedsReviewCount > 0 || result.ConflictCount > 0;
             notifications.Notify(new Notification(
                 result.NeedsReviewCount > 0
-                    ? localizer.Format("Import_Done_ToastReview", Format.Number(result.MatchedCount), Format.Number(result.NeedsReviewCount))
-                    : localizer.Format("Import_Done_Toast", Format.Number(result.MatchedCount)),
+                    ? localizer.Format(
+                        "Import_Done_ToastReview",
+                        localizer.Counted("Import_Done_Matched", result.MatchedCount),
+                        localizer.Counted("Report_Summary_Review", result.NeedsReviewCount))
+                    : localizer.Format("Import_Done_Toast", localizer.Counted("Import_Done_Matched", result.MatchedCount)),
                 review ? NotificationSeverity.Warning : NotificationSeverity.Success,
                 OpenReport is null ? null : new NotificationAction(localizer.Get("Import_OpenReport"), ImportMetadataCommands.OpenReportFromToast),
                 AlwaysShow: true,

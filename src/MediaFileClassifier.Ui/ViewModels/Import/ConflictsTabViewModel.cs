@@ -157,12 +157,15 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
     }
 
     /// <inheritdoc />
+    protected override string? NoMatchesKey() => IsNone ? null : "Report_Filter_None";
+
+    /// <inheritdoc />
     protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         var entries = await Context.Sender.Send(new GetImportConflictsQuery(), cancellationToken);
         open = [.. entries.Where(entry => entry.Conflict.Decision == PackageConflictDecision.None)];
         incoming.IntersectWith(open.Select(entry => entry.Conflict.Id));
-        Header = Context.Localizer.Format("Conflicts_Header", Format.Number(open.Count));
+        Header = Context.Localizer.Counted("Conflicts_Header", open.Count);
         IsNone = open.Count == 0;
 
         var ids = open.Where(entry => entry.Item is not null).Select(entry => entry.Conflict.ItemId).Distinct().ToList();

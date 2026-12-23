@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
@@ -29,34 +29,37 @@
       </WrapPanel>
     </StackPanel>
     <views:ReportPagerView DockPanel.Dock="Bottom" TabIndex="1" DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
-    <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding IsListShown}" AutomationProperties.Name="{l:Loc Report_Tab_Matched}">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:MatchedRowViewModel">
-          <Grid ColumnDefinitions="56,*,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
-            <controls:MediaThumbnail Width="56" Height="42" Source="{Binding Thumbnail}" MediaType="{Binding MediaType}" />
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding Folder}" Classes="Secondary" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <ItemsControl Grid.Column="2" ItemsSource="{Binding Chips}" VerticalAlignment="Center">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <Border Background="{DynamicResource Brush.Surface.Control}" CornerRadius="{DynamicResource Radius.Pill}" Padding="{DynamicResource Padding.Compact}" Margin="{DynamicResource Padding.Compact}">
-                    <TextBlock Classes="Caption" Text="{Binding}" />
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button x:Name="ShowInLibraryButton" Grid.Column="3" Content="{l:Loc Report_ShowInLibrary}" VerticalAlignment="Center" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    Command="{Binding #Root.((vm:MatchedTabViewModel)DataContext).ShowInLibraryCommand}" CommandParameter="{Binding}" />
-          </Grid>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+    <Panel>
+      <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
+      <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding IsListShown}" AutomationProperties.Name="{l:Loc Report_Tab_Matched}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:MatchedRowViewModel">
+            <Grid ColumnDefinitions="56,*,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+              <controls:MediaThumbnail Width="56" Height="42" Source="{Binding Thumbnail}" MediaType="{Binding MediaType}" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Folder}" Classes="Secondary" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <ItemsControl Grid.Column="2" ItemsSource="{Binding Chips}" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Background="{DynamicResource Brush.Surface.Control}" CornerRadius="{DynamicResource Radius.Pill}" Padding="{DynamicResource Padding.Compact}" Margin="{DynamicResource Padding.Compact}">
+                      <TextBlock Classes="Caption" Text="{Binding}" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button x:Name="ShowInLibraryButton" Grid.Column="3" Content="{l:Loc Report_ShowInLibrary}" VerticalAlignment="Center" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      Command="{Binding #Root.((vm:MatchedTabViewModel)DataContext).ShowInLibraryCommand}" CommandParameter="{Binding}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Panel>
   </DockPanel>
 </UserControl>

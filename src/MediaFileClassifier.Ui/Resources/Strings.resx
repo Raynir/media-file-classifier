@@ -6839,13 +6839,19 @@ Destination: {2}</value>
     <value>Import finished</value>
   </data>
   <data name="Import_Done_Summary" xml:space="preserve">
-    <value>{0} items matched · {1} need your review</value>
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Import_Done_Matched" xml:space="preserve">
+    <value>{0} items matched</value>
+  </data>
+  <data name="Import_Done_Matched_One" xml:space="preserve">
+    <value>1 item matched</value>
   </data>
   <data name="Import_Done_Toast" xml:space="preserve">
-    <value>Metadata imported: {0} items matched.</value>
+    <value>Metadata imported: {0}.</value>
   </data>
   <data name="Import_Done_ToastReview" xml:space="preserve">
-    <value>Metadata imported: {0} items matched. {1} need your review.</value>
+    <value>Metadata imported: {0}. {1}.</value>
   </data>
   <data name="Import_OpenReport" xml:space="preserve">
     <value>Open report</value>
@@ -6905,10 +6911,34 @@ Destination: {2}</value>
     <value>Metadata import · {0} · {1}</value>
   </data>
   <data name="Report_Summary" xml:space="preserve">
-    <value>{0} of {1} items matched · {2} need your review · {3} unmatched · {4} conflicts</value>
+    <value>{0} · {1} · {2} unmatched · {3}</value>
+  </data>
+  <data name="Report_Summary_Matched" xml:space="preserve">
+    <value>{0} of {1} items matched</value>
+  </data>
+  <data name="Report_Summary_Matched_One" xml:space="preserve">
+    <value>{0} of 1 item matched</value>
+  </data>
+  <data name="Report_Summary_Review" xml:space="preserve">
+    <value>{0} need your review</value>
+  </data>
+  <data name="Report_Summary_Review_One" xml:space="preserve">
+    <value>1 needs your review</value>
+  </data>
+  <data name="Report_Summary_Conflicts" xml:space="preserve">
+    <value>{0} conflicts</value>
+  </data>
+  <data name="Report_Summary_Conflicts_One" xml:space="preserve">
+    <value>1 conflict</value>
   </data>
   <data name="Report_Tab_Matched" xml:space="preserve">
     <value>Matched</value>
+  </data>
+  <data name="Report_Filter_None" xml:space="preserve">
+    <value>No items match this filter.</value>
+  </data>
+  <data name="Report_Matched_NoneChanged" xml:space="preserve">
+    <value>The import didn't change any matched item.</value>
   </data>
   <data name="Report_Tab_Review" xml:space="preserve">
     <value>Needs review</value>
@@ -7015,6 +7045,9 @@ Destination: {2}</value>
   <data name="Review_Header" xml:space="preserve">
     <value>{0} matches need your review</value>
   </data>
+  <data name="Review_Header_One" xml:space="preserve">
+    <value>1 match needs your review</value>
+  </data>
   <data name="Review_Filter_Lookalike" xml:space="preserve">
     <value>Look-alike</value>
   </data>
@@ -7051,6 +7084,9 @@ Destination: {2}</value>
   <data name="Review_AlsoMatches" xml:space="preserve">
     <value>Also matches {0} other files</value>
   </data>
+  <data name="Review_AlsoMatches_One" xml:space="preserve">
+    <value>Also matches 1 other file</value>
+  </data>
   <data name="Review_Tags" xml:space="preserve">
     <value>Tags: {0}</value>
   </data>
@@ -7080,6 +7116,9 @@ Destination: {2}</value>
   </data>
   <data name="Unmatched_Header" xml:space="preserve">
     <value>{0} items in the package have no file in your library</value>
+  </data>
+  <data name="Unmatched_Header_One" xml:space="preserve">
+    <value>1 item in the package has no file in your library</value>
   </data>
   <data name="Unmatched_NotFound" xml:space="preserve">
     <value>Not found</value>
@@ -7131,6 +7170,9 @@ Destination: {2}</value>
   </data>
   <data name="Conflicts_Header" xml:space="preserve">
     <value>{0} conflicts — your value is kept until you choose</value>
+  </data>
+  <data name="Conflicts_Header_One" xml:space="preserve">
+    <value>1 conflict — your value is kept until you choose</value>
   </data>
   <data name="Conflicts_Yours" xml:space="preserve">
     <value>Yours</value>
@@ -7217,10 +7259,25 @@ Destination: {2}</value>
     <value>Your library changed, but the report couldn't record it.</value>
   </data>
   <data name="Report_Footer_Merged" xml:space="preserve">
-    <value>{0} collections and {1} saved searches merged</value>
+    <value>{0} and {1} merged</value>
+  </data>
+  <data name="Report_Footer_Collections" xml:space="preserve">
+    <value>{0} collections</value>
+  </data>
+  <data name="Report_Footer_Collections_One" xml:space="preserve">
+    <value>1 collection</value>
+  </data>
+  <data name="Report_Footer_Searches" xml:space="preserve">
+    <value>{0} saved searches</value>
+  </data>
+  <data name="Report_Footer_Searches_One" xml:space="preserve">
+    <value>1 saved search</value>
   </data>
   <data name="Report_Footer_Kept" xml:space="preserve">
     <value>{0} saved searches kept your version</value>
+  </data>
+  <data name="Report_Footer_Kept_One" xml:space="preserve">
+    <value>1 saved search kept your version</value>
   </data>
   <data name="Report_Footer_DroppedFilter" xml:space="preserve">
     <value>Saved searches whose folder isn't in this library, so its folder filter was dropped: {0}</value>
@@ -7228,11 +7285,20 @@ Destination: {2}</value>
   <data name="Report_Footer_Skipped" xml:space="preserve">
     <value>{0} rows of a newer kind were skipped. Update the app to import them.</value>
   </data>
+  <data name="Report_Footer_Skipped_One" xml:space="preserve">
+    <value>1 row of a newer kind was skipped. Update the app to import it.</value>
+  </data>
   <data name="Report_Footer_Unreviewed" xml:space="preserve">
     <value>{0} items went back to Unreviewed</value>
   </data>
+  <data name="Report_Footer_Unreviewed_One" xml:space="preserve">
+    <value>1 item went back to Unreviewed</value>
+  </data>
   <data name="Embed_Imported" xml:space="preserve">
     <value>Embeddings imported for {0} items.</value>
+  </data>
+  <data name="Embed_Imported_One" xml:space="preserve">
+    <value>Embeddings imported for 1 item.</value>
   </data>
   <data name="Embed_OtherModel" xml:space="preserve">
     <value>Embeddings of {0} were imported. Search uses {1}.</value>
@@ -7240,11 +7306,17 @@ Destination: {2}</value>
   <data name="Embed_Queued" xml:space="preserve">
     <value>{0} isn't available on this computer. {1} items are queued to get new embeddings with {2}.</value>
   </data>
+  <data name="Embed_Queued_One" xml:space="preserve">
+    <value>{0} isn't available on this computer. 1 item is queued to get new embeddings with {2}.</value>
+  </data>
   <data name="Embed_NoModel" xml:space="preserve">
     <value>No search model is installed, so embeddings can't be made. Install one in Settings › AI &amp; Models; the items will be queued then.</value>
   </data>
   <data name="Embed_NoneInPackage" xml:space="preserve">
     <value>The package has no embeddings. {0} items are queued to get them.</value>
+  </data>
+  <data name="Embed_NoneInPackage_One" xml:space="preserve">
+    <value>The package has no embeddings. 1 item is queued to get them.</value>
   </data>
   <data name="Embed_OpenQueue" xml:space="preserve">
     <value>Open processing queue</value>

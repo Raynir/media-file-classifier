@@ -99,6 +99,10 @@ public sealed partial class MatchedTabViewModel : ReportTabViewModel
     }
 
     /// <inheritdoc />
+    protected override string? NoMatchesKey() =>
+        !IsListShown ? null : ShowsUnchanged ? "Report_Filter_None" : "Report_Matched_NoneChanged";
+
+    /// <inheritdoc />
     protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         if (!IsListShown)

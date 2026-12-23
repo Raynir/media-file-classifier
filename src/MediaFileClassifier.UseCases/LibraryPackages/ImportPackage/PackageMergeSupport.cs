@@ -132,7 +132,7 @@ public sealed class PackageMergeSupport(
         }
     }
 
-    private async Task<IReadOnlyList<ModelIdentity>> GetInstalledModelsAsync(CancellationToken cancellationToken) =>
+    internal async Task<IReadOnlyList<ModelIdentity>> GetInstalledModelsAsync(CancellationToken cancellationToken) =>
         models is not null && await models.IsInstalledAsync(ModelPurpose.Embedding, cancellationToken).ConfigureAwait(false)
             ? [.. registry.GetProviders<IImageEmbeddingProvider>().Select(provider => provider.Model)
                 .Concat(registry.GetProviders<ITextEmbeddingProvider>().Select(provider => provider.Model))

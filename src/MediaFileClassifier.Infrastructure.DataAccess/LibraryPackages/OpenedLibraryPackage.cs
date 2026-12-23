@@ -94,7 +94,10 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
                     (int)Count(connection, T.Folders),
                     (int)Count(connection, T.Collections),
                     (int)Count(connection, T.SavedSearches),
-                    Count(connection, T.Embeddings));
+                    Count(connection, T.Embeddings))
+                {
+                    EmbeddingModels = ReadEmbeddingModels(connection),
+                };
             },
             cancellationToken);
 
@@ -184,6 +187,24 @@ internal sealed class OpenedLibraryPackage : IOpenedLibraryPackage
     }
 
     private static byte[]? Bytes(SqliteDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetFieldValue<byte[]>(ordinal);
+
+    private List<PackageEmbeddingModel> ReadEmbeddingModels(SqliteConnection connection)
+    {
+        var included = Manifest.EmbeddingModels.ToHashSet();
+        var models = new List<PackageEmbeddingModel>();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT id, provider_id, model_name, version FROM {T.ModelRegistrations} ORDER BY model_name, version;";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            if (included.Contains(PackageEncoding.ReadGuid(reader.GetFieldValue<byte[]>(0))))
+            {
+                models.Add(new PackageEmbeddingModel(reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
+            }
+        }
+
+        return models;
+    }
 
     private static long Count(SqliteConnection connection, string table)
     {

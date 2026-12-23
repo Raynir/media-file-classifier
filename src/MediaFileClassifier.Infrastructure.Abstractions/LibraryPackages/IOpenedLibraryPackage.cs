@@ -87,7 +87,21 @@ public sealed record LibraryPackageSummary(
     int FolderCount,
     int CollectionCount,
     int SavedSearchCount,
-    long EmbeddingCount);
+    long EmbeddingCount)
+{
+    /// <summary>
+    /// Gets the models whose embeddings the package holds (the manifest's list).
+    /// </summary>
+    public IReadOnlyList<PackageEmbeddingModel> EmbeddingModels { get; init; } = [];
+}
+
+/// <summary>
+/// A model whose embeddings a package holds.
+/// </summary>
+/// <param name="ProviderId">The provider.</param>
+/// <param name="ModelName">The model's name.</param>
+/// <param name="Version">Its version, if known.</param>
+public sealed record PackageEmbeddingModel(string ProviderId, string ModelName, string? Version);
 
 /// <summary>
 /// A folder of a package.

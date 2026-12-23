@@ -48,6 +48,12 @@ public sealed partial class ConflictFieldViewModel : ViewModelBase
     /// <summary>Gets whether the incoming value can be picked: not for a file that left the library.</summary>
     public required bool CanTakeIncoming { get; init; }
 
+    /// <summary>Gets "Keep yours: {value}".</summary>
+    public required string YoursName { get; init; }
+
+    /// <summary>Gets "Take incoming: {value}".</summary>
+    public required string IncomingName { get; init; }
+
     /// <summary>Gets or sets whether the incoming value is picked.</summary>
     [ObservableProperty]
     public partial bool TakeIncoming { get; set; }
@@ -77,6 +83,9 @@ public sealed class ConflictCardViewModel : ReportRowViewModel
 
     /// <summary>Gets the fields.</summary>
     public required IReadOnlyList<ConflictFieldViewModel> Fields { get; init; }
+
+    /// <summary>Gets "{file}, {n} conflicts".</summary>
+    public required string AccessibleName { get; init; }
 }
 
 /// <summary>A choice of the Conflicts field filter.</summary>
@@ -204,6 +213,11 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
             FileModifiedAt = known ? file.Item.FileModifiedAt : default,
             Title = known ? $"{file.Item.Path.FileName} — {file.Folder}" : Context.Localizer.Get("Report_Gone"),
             Fields = [.. card.Select(Field)],
+            AccessibleName = Context.Localizer.Counted(
+                "Conflicts_Card_Name",
+                card.Count(),
+                known ? file.Item.Path.FileName : Context.Localizer.Get("Report_Gone"),
+                Format.Number(card.Count())),
         };
     }
 
@@ -238,6 +252,8 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
             Label = label,
             Yours = yours,
             Incoming = theirs,
+            YoursName = localizer.Format("Conflicts_YoursName", yours),
+            IncomingName = localizer.Format("Conflicts_IncomingName", theirs),
             IncomingChanged = conflict.IncomingChangedAt is { } at ? localizer.Format("Conflicts_Changed", Format.Date(at)) : string.Empty,
         };
     }

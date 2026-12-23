@@ -13,14 +13,15 @@
       <TextBlock Text="{Binding Header}" Classes="Label" />
       <WrapPanel>
         <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:Loc Report_Filter_Name}" Margin="{DynamicResource Padding.Compact}" />
-        <Button x:Name="MergeAllButton" Content="{l:Loc Review_MergeAll}" Command="{Binding MergeAllCommand}" Margin="{DynamicResource Padding.Compact}" />
-        <Button x:Name="SkipAllButton" Content="{l:Loc Review_SkipAll}" Command="{Binding SkipAllCommand}" Margin="{DynamicResource Padding.Compact}" />
-        <SplitButton x:Name="MergeSimilarButton" Content="{l:Loc Review_MergeSimilar95}" Command="{Binding MergeSimilarCommand}" CommandParameter="95" Margin="{DynamicResource Padding.Compact}">
+        <Button x:Name="MergeAllButton" Content="{l:Loc Review_MergeAll}" Command="{Binding MergeAllCommand}" AutomationProperties.Name="{Binding MergeAllName}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="SkipAllButton" Content="{l:Loc Review_SkipAll}" Command="{Binding SkipAllCommand}" AutomationProperties.Name="{l:Loc Review_SkipAll_Name}" Margin="{DynamicResource Padding.Compact}" />
+        <SplitButton x:Name="MergeSimilarButton" Content="{l:Loc Review_MergeSimilar95}" Command="{Binding MergeSimilarCommand}" CommandParameter="95" Margin="{DynamicResource Padding.Compact}"
+                     AutomationProperties.Name="{l:Loc Review_MergeSimilar95_Name}">
           <SplitButton.Flyout>
             <MenuFlyout>
-              <MenuItem Header="{l:Loc Review_MergeSimilar90}" Command="{Binding MergeSimilarCommand}" CommandParameter="90" />
-              <MenuItem Header="{l:Loc Review_MergeSimilar95}" Command="{Binding MergeSimilarCommand}" CommandParameter="95" />
-              <MenuItem Header="{l:Loc Review_MergeSimilar98}" Command="{Binding MergeSimilarCommand}" CommandParameter="98" />
+              <MenuItem Header="{l:Loc Review_MergeSimilar90}" AutomationProperties.Name="{l:Loc Review_MergeSimilar90_Name}" Command="{Binding MergeSimilarCommand}" CommandParameter="90" />
+              <MenuItem Header="{l:Loc Review_MergeSimilar95}" AutomationProperties.Name="{l:Loc Review_MergeSimilar95_Name}" Command="{Binding MergeSimilarCommand}" CommandParameter="95" />
+              <MenuItem Header="{l:Loc Review_MergeSimilar98}" AutomationProperties.Name="{l:Loc Review_MergeSimilar98_Name}" Command="{Binding MergeSimilarCommand}" CommandParameter="98" />
             </MenuFlyout>
           </SplitButton.Flyout>
         </SplitButton>
@@ -35,6 +36,11 @@
       <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Review_Empty}" />
       <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{l:Loc Report_Tab_Review}">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:ReviewRowViewModel">
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+          </Style>
+        </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ReviewRowViewModel">
             <Grid ColumnDefinitions="*,*,260" ColumnSpacing="{DynamicResource Space.M}">
@@ -52,8 +58,8 @@
               </Grid>
               <StackPanel Grid.Column="2" Spacing="{DynamicResource Space.XS}">
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-                  <ToggleButton x:Name="MergeButton" Content="{l:Loc Review_Merge}" IsChecked="{Binding IsMerge}" />
-                  <ToggleButton Content="{l:Loc Review_Skip}" IsChecked="{Binding IsSkip}" />
+                  <ToggleButton x:Name="MergeButton" Content="{l:Loc Review_Merge}" IsChecked="{Binding IsMerge}" AutomationProperties.Name="{Binding MergeName}" />
+                  <ToggleButton Content="{l:Loc Review_Skip}" IsChecked="{Binding IsSkip}" AutomationProperties.Name="{Binding SkipName}" />
                   <Button x:Name="OpenButton" Content="{l:Loc Review_Open}" IsEnabled="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
                           Command="{Binding #Root.((vm:ReviewTabViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
                 </StackPanel>

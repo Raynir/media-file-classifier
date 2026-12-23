@@ -39,6 +39,15 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
         Assert.StartsWith("photos · ", first.LibraryFacts, StringComparison.Ordinal);
         Assert.Equal("Name and size", ((ReviewRowViewModel)page.Review.Rows[1]).MatchText);
         Assert.Equal("2 matches need your review", page.Review.Header);
+        Assert.Equal("IMG_0001.jpg, matches i000.jpg, look-alike 98 percent, not decided", first.AccessibleName);
+        Assert.Equal(("Merge IMG_0001.jpg into i000.jpg", "Skip IMG_0001.jpg"), (first.MergeName, first.SkipName));
+        Assert.Equal("Merge all 2 shown matches", page.Review.MergeAllName);
+        Assert.Equal("Needs review, 2", page.ReviewName);
+
+        first.IsMerge = true;
+        Assert.EndsWith("percent, merge", first.AccessibleName, StringComparison.Ordinal);
+        first.IsSkip = true;
+        Assert.EndsWith("percent, skip", first.AccessibleName, StringComparison.Ordinal);
     });
 
     [Fact]

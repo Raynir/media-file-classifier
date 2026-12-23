@@ -30,6 +30,9 @@ public sealed class UnmatchedRowViewModel : ViewModelBase
 
     /// <summary>Gets whether the user skipped it, so it can be reviewed again.</summary>
     public required bool IsSkipped { get; init; }
+
+    /// <summary>Gets "{file}, {path}, {why it isn't matched}".</summary>
+    public string AccessibleName => $"{Name}, {Folder}, {Reason}";
 }
 
 /// <summary>A choice of the Unmatched filter.</summary>

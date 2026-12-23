@@ -26,7 +26,8 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ConflictCardViewModel">
               <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Divider}" BorderThickness="1"
-                      CornerRadius="{DynamicResource Radius.Control}" Padding="{DynamicResource Padding.Panel}" Margin="{DynamicResource Padding.Compact}">
+                      CornerRadius="{DynamicResource Radius.Control}" Padding="{DynamicResource Padding.Panel}" Margin="{DynamicResource Padding.Compact}"
+                      AutomationProperties.Name="{Binding AccessibleName}">
                 <Grid ColumnDefinitions="56,*" ColumnSpacing="{DynamicResource Space.M}">
                   <controls:MediaThumbnail Width="56" Height="42" VerticalAlignment="Top" Source="{Binding Thumbnail}" MediaType="{Binding MediaType}" />
                   <StackPanel Grid.Column="1" Spacing="{DynamicResource Space.S}">
@@ -40,13 +41,15 @@
                         <DataTemplate x:DataType="vm:ConflictFieldViewModel">
                           <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" Margin="{DynamicResource Padding.Compact}">
                             <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <RadioButton Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding KeepYours}">
+                            <RadioButton Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding KeepYours}"
+                                         AutomationProperties.Name="{Binding YoursName}" AutomationProperties.HelpText="{Binding Label}">
                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                                 <TextBlock Text="{l:Loc Conflicts_Yours}" MinWidth="72" Classes="Secondary" />
                                 <TextBlock Text="{Binding Yours}" TextWrapping="Wrap" MaxWidth="560" />
                               </StackPanel>
                             </RadioButton>
-                            <RadioButton Grid.Row="1" Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding TakeIncoming}" IsEnabled="{Binding CanTakeIncoming}">
+                            <RadioButton Grid.Row="1" Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding TakeIncoming}" IsEnabled="{Binding CanTakeIncoming}"
+                                         AutomationProperties.Name="{Binding IncomingName}" AutomationProperties.HelpText="{Binding Label}">
                               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                                 <TextBlock Text="{l:Loc Conflicts_Incoming}" MinWidth="72" Classes="Secondary" />
                                 <TextBlock Text="{Binding Incoming}" TextWrapping="Wrap" MaxWidth="560" />

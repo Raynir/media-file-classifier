@@ -39,6 +39,8 @@ public sealed class ConflictsTabViewModelTests : IAsyncLifetime
             ],
             card.Fields.Select(field => (field.Label, field.Yours, field.Incoming)).OrderBy(field => field.Label, StringComparer.Ordinal));
         Assert.All(card.Fields, field => Assert.True(field.KeepYours));
+        Assert.Equal("i000.jpg, 4 conflicts", card.AccessibleName);
+        Assert.All(card.Fields, field => Assert.Equal(("Keep yours: " + field.Yours, "Take incoming: " + field.Incoming), (field.YoursName, field.IncomingName)));
     });
 
     // The library's date is the field's edit, the favorite's or the review's change; a tag has none and keeps yours.

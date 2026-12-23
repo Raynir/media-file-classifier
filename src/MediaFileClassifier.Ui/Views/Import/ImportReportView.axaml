@@ -5,7 +5,8 @@
              xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
              x:Class="MediaFileClassifier.Ui.Views.Import.ImportReportView"
-             x:DataType="vm:ImportReportViewModel">
+             x:DataType="vm:ImportReportViewModel"
+             AutomationProperties.Name="{l:Loc Report_Landmark}" AutomationProperties.LandmarkType="Main">
   <!-- The report of the last metadata import (E07-S09 sections 5 to 7), in the place of the item view. -->
   <UserControl.KeyBindings>
     <KeyBinding Gesture="Alt+Left" Command="{Binding BackCommand}" />
@@ -62,16 +63,16 @@
     <Panel Grid.Row="1">
       <controls:EmptyStateView IsVisible="{Binding !HasReport}" Title="{l:Loc Report_None}" />
       <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" IsVisible="{Binding HasReport}" IsEnabled="{Binding !IsBusy}">
-        <TabItem x:Name="MatchedTab" Header="{Binding MatchedHeader}">
+        <TabItem x:Name="MatchedTab" Header="{Binding MatchedHeader}" AutomationProperties.Name="{Binding MatchedName}">
           <views:MatchedTabView DataContext="{Binding Matched}" x:DataType="vm:MatchedTabViewModel" />
         </TabItem>
-        <TabItem x:Name="ReviewTab" Header="{Binding ReviewHeader}">
+        <TabItem x:Name="ReviewTab" Header="{Binding ReviewHeader}" AutomationProperties.Name="{Binding ReviewName}">
           <views:ReviewTabView DataContext="{Binding Review}" x:DataType="vm:ReviewTabViewModel" />
         </TabItem>
-        <TabItem x:Name="UnmatchedTab" Header="{Binding UnmatchedHeader}">
+        <TabItem x:Name="UnmatchedTab" Header="{Binding UnmatchedHeader}" AutomationProperties.Name="{Binding UnmatchedName}">
           <views:UnmatchedTabView DataContext="{Binding Unmatched}" x:DataType="vm:UnmatchedTabViewModel" />
         </TabItem>
-        <TabItem x:Name="ConflictsTab" Header="{Binding ConflictsHeader}">
+        <TabItem x:Name="ConflictsTab" Header="{Binding ConflictsHeader}" AutomationProperties.Name="{Binding ConflictsName}">
           <views:ConflictsTabView DataContext="{Binding Conflicts}" x:DataType="vm:ConflictsTabViewModel" />
         </TabItem>
       </TabControl>

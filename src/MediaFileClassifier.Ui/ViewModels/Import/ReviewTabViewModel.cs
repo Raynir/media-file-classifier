@@ -52,6 +52,21 @@ public sealed partial class ReviewRowViewModel : ReportRowViewModel
     /// <summary>Gets "Look-alike 98%" or "Name and size", and how many other files match.</summary>
     public required string MatchText { get; init; }
 
+    /// <summary>Gets "{package file}, matches {library file}, look-alike 98 percent".</summary>
+    public required string Phrase { get; init; }
+
+    /// <summary>Gets the words for no decision, Merge and Skip.</summary>
+    public required (string None, string Merge, string Skip) DecisionWords { get; init; }
+
+    /// <summary>Gets Merge's screen-reader name.</summary>
+    public required string MergeName { get; init; }
+
+    /// <summary>Gets Skip's screen-reader name.</summary>
+    public required string SkipName { get; init; }
+
+    /// <summary>Gets the row's screen-reader name, which ends with the decision.</summary>
+    public string AccessibleName => $"{Phrase}, {(IsMerge ? DecisionWords.Merge : IsSkip ? DecisionWords.Skip : DecisionWords.None)}";
+
     /// <summary>Gets or sets whether Merge is picked.</summary>
     [ObservableProperty]
     public partial bool IsMerge { get; set; }
@@ -81,6 +96,7 @@ public sealed partial class ReviewRowViewModel : ReportRowViewModel
             quiet = false;
         }
 
+        OnPropertyChanged(nameof(AccessibleName));
         decided(this);
     }
 }
@@ -140,6 +156,10 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
     [ObservableProperty]
     public partial string Header { get; private set; } = string.Empty;
 
+    /// <summary>Gets Merge all's screen-reader name, with how many the filter shows.</summary>
+    [ObservableProperty]
+    public partial string MergeAllName { get; private set; } = string.Empty;
+
     /// <summary>Gets "Apply 3 decisions".</summary>
     public string ApplyText => picks.Count == 1
         ? Context.Localizer.Get("Review_Apply_One")
@@ -192,6 +212,11 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 match += " · " + localizer.Counted("Review_AlsoMatches", candidates.Count - 1);
             }
 
+            var libraryName = first?.Path.FileName ?? localizer.Get("Report_Gone");
+            var kind = item.Kind == PackageMatchKind.LookAlike
+                ? localizer.Format("Review_Row_Lookalike", Format.Number(item.Similarity ?? 0))
+                : localizer.Get("Review_NameSize");
+
             var pick = picks.TryGetValue(item.PackageItemId, out var picked) ? picked.Decision : PackageItemDecision.None;
             rows.Add(new ReviewRowViewModel(pick, Picked)
             {
@@ -203,9 +228,13 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 PackageName = item.FileName,
                 PackageFacts = string.Join(" · ", facts),
                 Description = description,
-                LibraryName = first?.Path.FileName ?? localizer.Get("Report_Gone"),
+                LibraryName = libraryName,
                 LibraryFacts = first is null ? string.Empty : string.Join(" · ", FolderText(locations.GetValueOrDefault(first.Id)), Format.FileSize(first.SizeBytes), Format.Date(first.FileModifiedAt)),
                 MatchText = match,
+                Phrase = localizer.Format("Review_Row_Name", item.FileName, libraryName, kind),
+                DecisionWords = (localizer.Get("Review_Row_Undecided"), localizer.Get("Review_Row_Merge"), localizer.Get("Review_Row_Skip")),
+                MergeName = localizer.Format("Review_MergeName", item.FileName, libraryName),
+                SkipName = localizer.Format("Review_SkipName", item.FileName),
             });
         }
 
@@ -214,6 +243,7 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
             Header = localizer.Counted("Review_Header", all);
             IsNone = all == 0;
             filtered = count;
+            MergeAllName = localizer.Counted("Review_MergeAll_Name", count);
             Pager.SetCount(count);
             report.ShowPackageProblem(details.Outcome);
         });

@@ -7429,4 +7429,58 @@ Destination: {2}</value>
   <data name="Undo_Failed_NotPutBack" xml:space="preserve">
     <value>Your library couldn't be put back. The previous database is in {0}.</value>
   </data>
+  <data name="Report_Landmark" xml:space="preserve">
+    <value>Metadata import report</value>
+  </data>
+  <data name="Review_Row_Name" xml:space="preserve">
+    <value>{0}, matches {1}, {2}</value>
+  </data>
+  <data name="Review_Row_Lookalike" xml:space="preserve">
+    <value>look-alike {0} percent</value>
+  </data>
+  <data name="Review_Row_Undecided" xml:space="preserve">
+    <value>not decided</value>
+  </data>
+  <data name="Review_Row_Merge" xml:space="preserve">
+    <value>merge</value>
+  </data>
+  <data name="Review_Row_Skip" xml:space="preserve">
+    <value>skip</value>
+  </data>
+  <data name="Review_MergeName" xml:space="preserve">
+    <value>Merge {0} into {1}</value>
+  </data>
+  <data name="Review_SkipName" xml:space="preserve">
+    <value>Skip {0}</value>
+  </data>
+  <data name="Review_MergeAll_Name" xml:space="preserve">
+    <value>Merge all {0} shown matches</value>
+  </data>
+  <data name="Review_MergeAll_Name_One" xml:space="preserve">
+    <value>Merge 1 shown match</value>
+  </data>
+  <data name="Review_SkipAll_Name" xml:space="preserve">
+    <value>Skip all shown matches</value>
+  </data>
+  <data name="Review_MergeSimilar90_Name" xml:space="preserve">
+    <value>Merge the matches that are at least 90 percent similar</value>
+  </data>
+  <data name="Review_MergeSimilar95_Name" xml:space="preserve">
+    <value>Merge the matches that are at least 95 percent similar</value>
+  </data>
+  <data name="Review_MergeSimilar98_Name" xml:space="preserve">
+    <value>Merge the matches that are at least 98 percent similar</value>
+  </data>
+  <data name="Conflicts_Card_Name" xml:space="preserve">
+    <value>{0}, {1} conflicts</value>
+  </data>
+  <data name="Conflicts_Card_Name_One" xml:space="preserve">
+    <value>{0}, 1 conflict</value>
+  </data>
+  <data name="Conflicts_YoursName" xml:space="preserve">
+    <value>Keep yours: {0}</value>
+  </data>
+  <data name="Conflicts_IncomingName" xml:space="preserve">
+    <value>Take incoming: {0}</value>
+  </data>
 </root>

@@ -20,6 +20,11 @@
       <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Unmatched_Empty}" />
       <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsNone}" AutomationProperties.Name="{l:Loc Report_Tab_Unmatched}">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:UnmatchedRowViewModel">
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+          </Style>
+        </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:UnmatchedRowViewModel">
             <Grid ColumnDefinitions="*,*,100,180,Auto" ColumnSpacing="{DynamicResource Space.S}" MinHeight="32">

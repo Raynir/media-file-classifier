@@ -120,6 +120,22 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ConflictsHeader { get; private set; } = string.Empty;
 
+    /// <summary>Gets the Matched tab's screen-reader name, "Matched, 46,102".</summary>
+    [ObservableProperty]
+    public partial string MatchedName { get; private set; } = string.Empty;
+
+    /// <summary>Gets the Needs review tab's screen-reader name.</summary>
+    [ObservableProperty]
+    public partial string ReviewName { get; private set; } = string.Empty;
+
+    /// <summary>Gets the Unmatched tab's screen-reader name.</summary>
+    [ObservableProperty]
+    public partial string UnmatchedName { get; private set; } = string.Empty;
+
+    /// <summary>Gets the Conflicts tab's screen-reader name.</summary>
+    [ObservableProperty]
+    public partial string ConflictsName { get; private set; } = string.Empty;
+
     /// <summary>Gets or sets the selected tab's index.</summary>
     [ObservableProperty]
     public partial int SelectedTab { get; set; }
@@ -353,10 +369,15 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         ReviewHeader = Header("Report_Tab_Review", overview.NeedsReviewCount);
         UnmatchedHeader = Header("Report_Tab_Unmatched", overview.UnmatchedCount);
         ConflictsHeader = Header("Report_Tab_Conflicts", overview.OpenConflictCount);
+        MatchedName = Name("Report_Tab_Matched", overview.MatchedCount);
+        ReviewName = Name("Report_Tab_Review", overview.NeedsReviewCount);
+        UnmatchedName = Name("Report_Tab_Unmatched", overview.UnmatchedCount);
+        ConflictsName = Name("Report_Tab_Conflicts", overview.OpenConflictCount);
         Matched.Show(overview);
         ShowFooter(overview);
 
         string Header(string key, int count) => $"{localizer.Get(key)} {Format.Number(count)}";
+        string Name(string key, int count) => $"{localizer.Get(key)}, {Format.Number(count)}";
     }
 
     private void ShowFooter(PackageImportOverview overview)

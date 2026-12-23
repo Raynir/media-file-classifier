@@ -7,8 +7,9 @@
              x:Class="MediaFileClassifier.Ui.Views.Import.ReviewTabView"
              x:DataType="vm:ReviewTabViewModel">
   <!-- Keys on the list: M merges, S skips, Enter merges, Space opens (design section 9). -->
-  <DockPanel x:Name="Root">
-    <StackPanel DockPanel.Dock="Top" IsVisible="{Binding !IsNone}" Spacing="{DynamicResource Space.S}">
+  <!-- Rows, not docking: the bottom part comes after the list in the markup, so Tab reaches it last. -->
+  <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
+    <StackPanel IsVisible="{Binding !IsNone}" Spacing="{DynamicResource Space.S}">
       <TextBlock Text="{Binding Header}" Classes="Label" />
       <WrapPanel>
         <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:Loc Report_Filter_Name}" Margin="{DynamicResource Padding.Compact}" />
@@ -25,16 +26,12 @@
         </SplitButton>
       </WrapPanel>
       <!-- The same columns as a row, inset like a list item. -->
-      <Grid ColumnDefinitions="*,*,260" ColumnSpacing="{DynamicResource Space.M}" Margin="12,0">
+      <Grid ColumnDefinitions="*,*,260" ColumnSpacing="{DynamicResource Space.M}" Margin="{DynamicResource Margin.ReportColumns}">
         <TextBlock Text="{l:Loc Review_Col_Package}" Classes="Secondary" />
         <TextBlock Grid.Column="1" Text="{l:Loc Review_Col_Library}" Classes="Secondary" />
       </Grid>
     </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom" TabIndex="1" IsVisible="{Binding !IsNone}" Spacing="{DynamicResource Space.S}">
-      <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
-      <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Classes="accent" HorizontalAlignment="Right" />
-    </StackPanel>
-    <Panel>
+    <Panel Grid.Row="1">
       <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Review_Empty}" />
       <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{l:Loc Report_Tab_Review}">
@@ -67,5 +64,9 @@
         </ListBox.ItemTemplate>
       </ListBox>
     </Panel>
-  </DockPanel>
+    <StackPanel Grid.Row="2" IsVisible="{Binding !IsNone}" Spacing="{DynamicResource Space.S}">
+      <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+      <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Classes="accent" HorizontalAlignment="Right" />
+    </StackPanel>
+  </Grid>
 </UserControl>

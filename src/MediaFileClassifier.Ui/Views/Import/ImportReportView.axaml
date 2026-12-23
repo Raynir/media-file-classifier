@@ -18,8 +18,9 @@
       <Setter Property="Padding" Value="{DynamicResource Padding.Tab}" />
     </Style>
   </UserControl.Styles>
-  <DockPanel Margin="{DynamicResource Padding.Panel}">
-    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}">
+  <!-- Rows, not docking: the bottom part comes after the list in the markup, so Tab reaches it last. -->
+  <Grid RowDefinitions="Auto,*,Auto" Margin="{DynamicResource Padding.Panel}">
+    <StackPanel Spacing="{DynamicResource Space.S}">
       <Button x:Name="BackButton" Content="{l:Loc Report_Back}" Command="{Binding BackCommand}" />
       <DockPanel IsVisible="{Binding HasReport}">
         <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{l:Loc Report_Undo}" Command="{Binding UndoImportCommand}" IsVisible="{Binding CanUndo}" />
@@ -56,23 +57,7 @@
                  IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
     </StackPanel>
-    <StackPanel x:Name="FooterPanel" DockPanel.Dock="Bottom" TabIndex="1" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasReport}">
-      <ToggleButton x:Name="DetailsButton" Content="{l:Loc Report_Details}" IsChecked="{Binding IsFooterOpen}" />
-      <ScrollViewer MaxHeight="160" IsVisible="{Binding IsFooterOpen}">
-        <StackPanel Spacing="{DynamicResource Space.XS}">
-          <ItemsControl ItemsSource="{Binding Footer}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Button x:Name="OpenQueueButton" Content="{l:Loc Embed_OpenQueue}" Command="{Binding OpenProcessingQueueCommand}" IsVisible="{Binding ShowsOpenQueue}" />
-          <Button x:Name="OpenModelsButton" Content="{l:Loc Embed_OpenModels}" Command="{Binding OpenAiModelsCommand}" IsVisible="{Binding ShowsOpenModels}" />
-        </StackPanel>
-      </ScrollViewer>
-    </StackPanel>
-    <Panel>
+    <Panel Grid.Row="1">
       <controls:EmptyStateView IsVisible="{Binding !HasReport}" Title="{l:Loc Report_None}" />
       <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" IsVisible="{Binding HasReport}" IsEnabled="{Binding !IsBusy}">
         <TabItem x:Name="MatchedTab" Header="{Binding MatchedHeader}">
@@ -89,5 +74,21 @@
         </TabItem>
       </TabControl>
     </Panel>
-  </DockPanel>
+    <StackPanel x:Name="FooterPanel" Grid.Row="2" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasReport}">
+      <ToggleButton x:Name="DetailsButton" Content="{l:Loc Report_Details}" IsChecked="{Binding IsFooterOpen}" />
+      <ScrollViewer MaxHeight="160" IsVisible="{Binding IsFooterOpen}">
+        <StackPanel Spacing="{DynamicResource Space.XS}">
+          <ItemsControl ItemsSource="{Binding Footer}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="OpenQueueButton" Content="{l:Loc Embed_OpenQueue}" Command="{Binding OpenProcessingQueueCommand}" IsVisible="{Binding ShowsOpenQueue}" />
+          <Button x:Name="OpenModelsButton" Content="{l:Loc Embed_OpenModels}" Command="{Binding OpenAiModelsCommand}" IsVisible="{Binding ShowsOpenModels}" />
+        </StackPanel>
+      </ScrollViewer>
+    </StackPanel>
+  </Grid>
 </UserControl>

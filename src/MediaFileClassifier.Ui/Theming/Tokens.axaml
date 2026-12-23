@@ -129,6 +129,7 @@
   <Thickness x:Key="Margin.InfoLabel">0,0,24,0</Thickness>
   <Thickness x:Key="Margin.InfoClose">0,16,0,0</Thickness>
   <Thickness x:Key="Margin.SinglePreview">0,0,16,0</Thickness>
+  <Thickness x:Key="Margin.ReportColumns">12,0</Thickness>
   <Thickness x:Key="Margin.ReviewGridBelow">0,0,0,8</Thickness>
   <Thickness x:Key="Margin.ReviewGridAbove">0,8,0,0</Thickness>
   <Thickness x:Key="Margin.ExportIndent">28,0,0,0</Thickness>

@@ -21,14 +21,14 @@ public sealed class ImportReportLibrary(IServiceProvider services) : IImportRepo
     public async Task<bool> OpenAsync(Id<MediaItem> itemId)
     {
         var results = Get<IMediaResultSource>();
-        var position = await results.PositionOfAsync(itemId, CancellationToken.None);
+        var position = await FindAsync(results, itemId);
         if (position < 0)
         {
             ShowAllMedia();
 
             // Showing All media leaves the report: it comes back.
             Get<BrowserPages>().ShowImportReport();
-            position = await results.PositionOfAsync(itemId, CancellationToken.None);
+            position = await FindAsync(results, itemId);
         }
 
         return await SelectAtAsync(position, SelectionGesture.Replace);
@@ -45,7 +45,7 @@ public sealed class ImportReportLibrary(IServiceProvider services) : IImportRepo
         var results = Get<IMediaResultSource>();
         foreach (var id in itemIds)
         {
-            if (await results.PositionOfAsync(id, CancellationToken.None) < 0)
+            if (await FindAsync(results, id) < 0)
             {
                 ShowAllMedia();
                 break;
@@ -60,7 +60,7 @@ public sealed class ImportReportLibrary(IServiceProvider services) : IImportRepo
         var selection = Get<SelectionModel>();
         foreach (var id in itemIds)
         {
-            var position = await results.PositionOfAsync(id, CancellationToken.None);
+            var position = await FindAsync(results, id);
             if (position < 0)
             {
                 continue;
@@ -85,6 +85,15 @@ public sealed class ImportReportLibrary(IServiceProvider services) : IImportRepo
 
     /// <inheritdoc />
     public void Close() => Get<BrowserPages>().ShowBrowser();
+
+    // Where the item is in the results, or -1 when they don't show it. PositionOfAsync alone doesn't tell: for a hidden
+    // item it gives where it would be.
+    private static async Task<int> FindAsync(IMediaResultSource results, Id<MediaItem> itemId)
+    {
+        var position = await results.PositionOfAsync(itemId, CancellationToken.None);
+        var found = await results.GetPageAsync(position, 1, CancellationToken.None);
+        return found.Count == 1 && found[0].Id == itemId ? position : -1;
+    }
 
     private async Task<bool> SelectAtAsync(int position, SelectionGesture gesture)
     {

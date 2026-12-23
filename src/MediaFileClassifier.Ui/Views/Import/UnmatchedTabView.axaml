@@ -6,8 +6,9 @@
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
              x:Class="MediaFileClassifier.Ui.Views.Import.UnmatchedTabView"
              x:DataType="vm:UnmatchedTabViewModel">
-  <DockPanel x:Name="Root">
-    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+  <!-- Rows, not docking: the bottom part comes after the list in the markup, so Tab reaches it last. -->
+  <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
+    <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
       <TextBlock Text="{Binding Header}" Classes="Label" TextWrapping="Wrap" />
       <WrapPanel>
         <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:Loc Report_Filter_Name}" Margin="{DynamicResource Padding.Compact}" />
@@ -15,11 +16,7 @@
         <Button x:Name="SaveListButton" Content="{l:Loc Unmatched_SaveList}" Command="{Binding SaveListCommand}" Margin="{DynamicResource Padding.Compact}" />
       </WrapPanel>
     </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom" TabIndex="1" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
-      <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
-      <TextBlock Text="{l:Loc Unmatched_Help}" Classes="Secondary" TextWrapping="Wrap" />
-    </StackPanel>
-    <Panel>
+    <Panel Grid.Row="1">
       <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Unmatched_Empty}" />
       <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsNone}" AutomationProperties.Name="{l:Loc Report_Tab_Unmatched}">
@@ -37,5 +34,9 @@
         </ListBox.ItemTemplate>
       </ListBox>
     </Panel>
-  </DockPanel>
+    <StackPanel Grid.Row="2" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+      <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+      <TextBlock Text="{l:Loc Unmatched_Help}" Classes="Secondary" TextWrapping="Wrap" />
+    </StackPanel>
+  </Grid>
 </UserControl>

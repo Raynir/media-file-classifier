@@ -6,8 +6,9 @@
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
              x:Class="MediaFileClassifier.Ui.Views.Import.MatchedTabView"
              x:DataType="vm:MatchedTabViewModel">
-  <DockPanel x:Name="Root">
-    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}">
+  <!-- Rows, not docking: the bottom part comes after the list in the markup, so Tab reaches it last. -->
+  <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
+    <StackPanel Spacing="{DynamicResource Space.S}">
       <ItemsControl ItemsSource="{Binding Summary}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:MatchSummaryRow">
@@ -28,8 +29,7 @@
         </StackPanel>
       </WrapPanel>
     </StackPanel>
-    <views:ReportPagerView DockPanel.Dock="Bottom" TabIndex="1" DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
-    <Panel>
+    <Panel Grid.Row="1">
       <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding IsListShown}" AutomationProperties.Name="{l:Loc Report_Tab_Matched}">
         <ListBox.ItemTemplate>
@@ -61,5 +61,6 @@
         </ListBox.ItemTemplate>
       </ListBox>
     </Panel>
-  </DockPanel>
+    <views:ReportPagerView Grid.Row="2" DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+  </Grid>
 </UserControl>

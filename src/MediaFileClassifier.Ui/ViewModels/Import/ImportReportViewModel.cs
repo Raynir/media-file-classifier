@@ -404,7 +404,8 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         {
             if (count > 0)
             {
-                Footer.Add(localizer.Format(key, Format.Number(count)));
+                // The dropped-filter line reads the same for any count, so it has no singular text.
+                Footer.Add(key == "Report_Footer_DroppedFilter" ? localizer.Format(key, Format.Number(count)) : localizer.Counted(key, count));
             }
         }
     }

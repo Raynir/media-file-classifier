@@ -521,6 +521,29 @@ public sealed class JobProgressTrackerTests
     }
 
     [Fact]
+    public void ACancelledJobsLastWorkEndingBeforeRemoveJob_RaisesJobCancelledOnce()
+    {
+        var finished = new List<JobFinishedEventArgs>();
+        var cancelled = new List<JobFinishedEventArgs>();
+        tracker.JobFinished += (_, e) => finished.Add(e);
+        tracker.JobCancelled += (_, e) => cancelled.Add(e);
+        var job = NewJob();
+        var items = Items(job, "stage", 1);
+        tracker.AddWork(job, items);
+
+        // The cancel is stored, so the work ends with a cancelled job before the scheduler calls RemoveJob (MFC-1194).
+        var stored = job.ChangeState(ProcessingJobState.Cancelled, Start);
+        tracker.Finished(items[0].ChangeState(WorkItemState.Cancelled, Start), stored);
+        tracker.RemoveJob(job.Id);
+
+        Assert.Empty(finished);
+        var report = Assert.Single(cancelled);
+        Assert.Equal(job.Id, report.Progress.JobId);
+        Assert.Equal(ProcessingJobState.Cancelled, report.State);
+        Assert.Empty(tracker.Current.Jobs);
+    }
+
+    [Fact]
     public void Clear_RaisesJobCancelledForEveryTrackedJob_AndNotJobFinished()
     {
         var finished = new List<JobFinishedEventArgs>();

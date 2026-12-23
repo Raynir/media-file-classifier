@@ -1326,17 +1326,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         }
     }
 
-    private Window? Dialog()
-    {
-        // The innermost one, e.g. a confirmation opened from the activity log window (MFC-494).
-        var dialog = window.OwnedWindows.LastOrDefault();
-        while (dialog?.OwnedWindows.LastOrDefault() is { } inner)
-        {
-            dialog = inner;
-        }
-
-        return dialog;
-    }
+    private Window? Dialog() => window.OwnedWindows.LastOrDefault();
 
     /// <summary>
     /// Gets the window of the open popup (a flyout, a context menu or a combo box drop-down), or <see langword="null"/>.

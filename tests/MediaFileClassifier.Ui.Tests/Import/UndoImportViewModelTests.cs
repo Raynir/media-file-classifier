@@ -1,4 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Ui.Editing;
+using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.UseCases.Common.Notifications;
@@ -119,12 +121,53 @@ public sealed class UndoImportViewModelTests : IAsyncLifetime
         Assert.Equal("The library isn't available.", dialog.Failure);
     });
 
+    [Fact]
+    public Task Dialog_WithStagedEdits_AsksFirst_AndStayOpensNothing() => TestApp.RunAsync(async () =>
+    {
+        var asked = 0;
+        var guard = new UnsavedChangesGuard(TestLocalizer.EnUs())
+        {
+            Ask = _ =>
+            {
+                asked++;
+                return Task.FromResult(UnsavedChangesChoice.Stay);
+            },
+        };
+        using var registration = guard.Register(new StagedEditor());
+        var made = 0;
+        var dialog = new UndoImportDialog(
+            () =>
+            {
+                made++;
+                return null!;
+            },
+            TestLocalizer.EnUs(),
+            guard);
+
+        await dialog.ShowAsync();
+
+        Assert.Equal((1, 0), (asked, made));
+    });
+
     private async Task<UndoImportViewModel> OpenAsync()
     {
         var dialog = new UndoImportViewModel(bed.App.Services.GetRequiredService<ILibrarySession>(), bed.Sender, TestLocalizer.EnUs(), folders, notifications);
         dialog.CloseRequested += (_, _) => closed++;
         await dialog.InitializeAsync();
         return dialog;
+    }
+
+    private sealed class StagedEditor : IStagedEditor
+    {
+        public bool HasUnsavedChanges => true;
+
+        public string Description => "A";
+
+        public Task<bool> SaveAsync() => Task.FromResult(true);
+
+        public void Discard()
+        {
+        }
     }
 
     private sealed class Notifications : INotificationService

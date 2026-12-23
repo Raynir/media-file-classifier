@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Import;
 
@@ -19,22 +20,41 @@ public interface IUndoImportDialog
 }
 
 /// <summary>
-/// The Undo dialog as a window over the one in front.
+/// The Undo dialog as a window over the main one.
 /// </summary>
 /// <param name="create">Makes the dialog's view model.</param>
 /// <param name="localizer">UI strings.</param>
-public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer localizer) : IUndoImportDialog
+/// <param name="guard">Asks about staged edits first: undo closes the library.</param>
+public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer localizer, UnsavedChangesGuard? guard = null) : IUndoImportDialog
 {
     private bool shown;
 
     /// <inheritdoc />
     public async Task ShowAsync()
     {
-        if (shown || Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } main } desktop)
+        if (shown)
         {
             return;
         }
 
+        shown = true;
+        try
+        {
+            // Before the changes are counted, so edits saved here are in the counts.
+            if ((guard is null || await guard.ConfirmLeaveAsync())
+                && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
+            {
+                await ShowOverAsync(main);
+            }
+        }
+        finally
+        {
+            shown = false;
+        }
+    }
+
+    private async Task ShowOverAsync(Window main)
+    {
         var viewModel = create();
         var dialog = new Window
         {
@@ -50,16 +70,9 @@ public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer
         // Closing it half-way would leave a closed library with nothing to say why.
         dialog.Closing += (_, e) => e.Cancel = viewModel.IsRestoring;
 
-        shown = true;
-        try
-        {
-            var reading = viewModel.InitializeAsync();
-            await dialog.ShowDialog(desktop.Windows.FirstOrDefault(window => window.IsActive) ?? main);
-            await reading;
-        }
-        finally
-        {
-            shown = false;
-        }
+        // Over the main window even when the activity log asked: the main one must not open another library meanwhile.
+        var reading = viewModel.InitializeAsync();
+        await dialog.ShowDialog(main);
+        await reading;
     }
 }

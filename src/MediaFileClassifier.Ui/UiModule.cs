@@ -342,7 +342,8 @@ public static class UiModule
         services.AddTransient<ViewModels.Import.UndoImportViewModel>();
         services.TryAddSingleton<Import.IUndoImportDialog>(provider => new Import.UndoImportDialog(
             provider.GetRequiredService<ViewModels.Import.UndoImportViewModel>,
-            provider.GetRequiredService<Localization.Localizer>()));
+            provider.GetRequiredService<Localization.Localizer>(),
+            provider.GetService<Editing.UnsavedChangesGuard>()));
         services.TryAddSingleton<Import.IImportMetadataDialog>(provider => new Import.ImportMetadataDialog(
             provider.GetRequiredService<ViewModels.Import.ImportMetadataViewModel>,
             provider.GetRequiredService<Localization.Localizer>()));

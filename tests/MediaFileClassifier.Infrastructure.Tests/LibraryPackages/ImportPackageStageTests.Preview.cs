@@ -3,6 +3,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.Search;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPreview;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
@@ -25,7 +26,6 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal(set.Source.Library.Library.Name, summary.Package.LibraryName);
         Assert.Equal(Library.Library.Name, summary.LibraryName);
         Assert.Equal(await Library.Items.CountAsync(MediaItemFilter.All, Token), summary.LibraryItemCount);
-        Assert.False(summary.SameLibrary);
         Assert.False(summary.WasUpgraded);
         Assert.False(summary.IsNewerMinor);
         Assert.Equal(Layout.BackupsDirectory, summary.BackupsDirectory);
@@ -43,6 +43,22 @@ public sealed partial class ImportPackageStageTests
 
         Assert.True(summary.SameLibrary);
         Assert.Equal(summary.Package.EmbeddingModels, summary.MissingModels);
+    }
+
+    [Fact]
+    public async Task Preview_PackageOfAnotherLibrary_IsNotTheSame()
+    {
+        var path = set.PackagePath + ".other";
+        await Library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, path, cancellationToken: Token);
+        await using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            await connection.OpenAsync(Token);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE manifest SET value = '0191f0a0-0000-7000-8000-000000000001' WHERE key = 'source_library_id';";
+            Assert.Equal(1, await command.ExecuteNonQueryAsync(Token));
+        }
+
+        Assert.False((await PreviewAsync(path)).Summary!.SameLibrary);
     }
 
     [Fact]

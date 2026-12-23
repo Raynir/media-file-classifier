@@ -116,7 +116,7 @@ public sealed class MatchedTabViewModelTests : IAsyncLifetime
     });
 
     [Theory]
-    [InlineData(false, "The import didn't change any matched item.")]
+    [InlineData(false, "The import didn't change any matched item. Values you took on Conflicts aren't listed here.")]
     [InlineData(true, "No items match this filter.")]
     public Task Items_WhenTheFilterShowsNothing_SayWhy(bool unchanged, string text) => TestApp.RunAsync(async () =>
     {

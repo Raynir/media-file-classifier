@@ -83,6 +83,21 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
     });
 
     [Theory]
+    [InlineData(PackageImportTab.Unmatched)]
+    [InlineData(PackageImportTab.NeedsReview)]
+    public Task Open_ReadsNoTabThatIsNotShown(PackageImportTab hidden) => TestApp.RunAsync(async () =>
+    {
+        await bed.ReplaceAsync([ImportReportTestBed.Item(1, PackageMatchOutcome.Unmatched)]);
+        var read = bed.HoldCount(filter => filter.Tab == hidden);
+
+        var page = await bed.OpenAsync();
+
+        // Rows read ahead would be replaced, with the focus on one of them, once the user opens the tab (MFC-1206).
+        Assert.Equal((int)ImportReportTab.Matched, page.SelectedTab);
+        Assert.False(read.Taken);
+    });
+
+    [Theory]
     [InlineData(true, 13, true)]
     [InlineData(true, 15, false)]
     [InlineData(false, 1, false)]

@@ -277,8 +277,14 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
         ApplyCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnFilterChanged(ReviewFilter value)
+    partial void OnFilterChanged(ReviewFilter oldValue, ReviewFilter newValue)
     {
+        if (oldValue is null)
+        {
+            // The constructor's: the page loads a tab when it shows it.
+            return;
+        }
+
         Pager.Reset();
         _ = LoadAsync();
     }

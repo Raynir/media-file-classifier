@@ -157,8 +157,14 @@ public sealed partial class UnmatchedTabViewModel : ReportTabViewModel
         Context.Localizer.Get("Unmatched_Column_Reason"),
     ];
 
-    partial void OnFilterChanged(UnmatchedFilter value)
+    partial void OnFilterChanged(UnmatchedFilter oldValue, UnmatchedFilter newValue)
     {
+        if (oldValue is null)
+        {
+            // The constructor's: the page loads a tab when it shows it.
+            return;
+        }
+
         Pager.Reset();
         _ = LoadAsync();
     }

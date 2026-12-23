@@ -281,8 +281,14 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
         ApplyCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnFilterChanged(ConflictFilter value)
+    partial void OnFilterChanged(ConflictFilter oldValue, ConflictFilter newValue)
     {
+        if (oldValue is null)
+        {
+            // The constructor's: the page loads a tab when it shows it.
+            return;
+        }
+
         Pager.Reset();
         _ = LoadAsync();
     }

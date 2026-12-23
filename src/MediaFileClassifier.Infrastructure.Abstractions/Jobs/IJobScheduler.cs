@@ -65,7 +65,8 @@ public interface IJobScheduler
     /// </summary>
     /// <param name="jobId">The job.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns><see langword="false"/> if the job doesn't exist or was already finished.</returns>
+    /// <returns><see langword="false"/> if the job doesn't exist, was already finished, or runs work that can't be cancelled
+    /// any more (<see cref="WorkItemContext.BeginFinalStep"/>).</returns>
     Task<bool> CancelJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -121,6 +122,23 @@ public interface IJobScheduler
     /// </summary>
     /// <param name="pool">The pool.</param>
     void ResumePool(ResourcePool pool);
+
+    /// <summary>
+    /// Holds a pool while an operation needs its work to wait, e.g. AI analysis during a metadata import (D933). New work
+    /// of the pool waits and running work is settled like <see cref="Pause"/> does. A hold is apart from the user's pause:
+    /// <see cref="IsPoolPaused"/> doesn't include it, <see cref="ResumePool"/> doesn't end it, and it isn't kept after a
+    /// restart. The pool runs again when every hold is released and it isn't paused.
+    /// </summary>
+    /// <param name="pool">The pool.</param>
+    /// <returns>The hold; dispose it to release it.</returns>
+    IDisposable HoldPool(ResourcePool pool);
+
+    /// <summary>
+    /// Gets whether an operation holds a pool with <see cref="HoldPool"/>.
+    /// </summary>
+    /// <param name="pool">The pool.</param>
+    /// <returns><see langword="true"/> while there is a hold.</returns>
+    bool IsPoolHeld(ResourcePool pool);
 
     /// <summary>
     /// Pauses a job (E05-S05): it goes to <see cref="ProcessingJobState.Paused"/>, and its work is settled like

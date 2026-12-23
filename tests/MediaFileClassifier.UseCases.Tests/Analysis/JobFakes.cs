@@ -98,6 +98,24 @@ internal sealed class RecordingScheduler : IJobScheduler
     {
     }
 
+    public IDisposable HoldPool(ResourcePool pool)
+    {
+        Holds.Add(pool);
+        return new Hold(() => Holds.Remove(pool));
+    }
+
+    public bool IsPoolHeld(ResourcePool pool) => Holds.Contains(pool);
+
+    /// <summary>
+    /// Gets the holds that aren't released, one entry each.
+    /// </summary>
+    public List<ResourcePool> Holds { get; } = [];
+
+    private sealed class Hold(Action release) : IDisposable
+    {
+        public void Dispose() => release();
+    }
+
     public Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(PausedJobs.Add(jobId));
 
     public Task<bool> ResumeJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(PausedJobs.Remove(jobId));

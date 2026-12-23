@@ -14,7 +14,28 @@ public interface ILibraryPackageReader
     /// <param name="cancellationToken">Cancellation token. Cancelling deletes an upgrade copy that was being made.</param>
     /// <returns>The opened package, or why it's refused.</returns>
     Task<LibraryPackageOpenResult> OpenAsync(string packagePath, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads what the import report's "Needs review" rows show of some package items (E07-S09-T04), from a package that
+    /// was opened before, such as the report's copy. A package of the current major format isn't validated again, so
+    /// reading a page of rows stays quick for a large package.
+    /// </summary>
+    /// <param name="packagePath">The package file.</param>
+    /// <param name="packageItemIds">The items.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The items found, by ID, or <see langword="null"/> when the package can't be read.</returns>
+    Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(
+        string packagePath,
+        IReadOnlyCollection<Guid> packageItemIds,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// What the package says about one of its items, for the review of its matches.
+/// </summary>
+/// <param name="TagCount">Its tags: the user's, the technical ones and the current analysis results', without the rejected.</param>
+/// <param name="Description">Its description, the user's or else the current analysis result's.</param>
+public sealed record PackageItemDetails(int TagCount, string? Description);
 
 /// <summary>
 /// The result of opening a package: either <see cref="Package"/> or the <see cref="Refusal"/>.

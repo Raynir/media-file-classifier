@@ -88,6 +88,7 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
         && (File.Exists(layout.LockFilePath)
             || Directory.Exists(layout.ThumbnailsDirectory)
             || Directory.Exists(layout.BackupsDirectory)
+            || Directory.Exists(layout.ImportsDirectory)
             || Directory.Exists(layout.CoversDirectory)
             || Directory.Exists(layout.SearchImagesDirectory)
             || LibraryFiles.DatabaseFileNames.Skip(1).Any(name => File.Exists(Path.Combine(layout.RootDirectory, name))));
@@ -145,6 +146,7 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
 
             failed += DeleteThumbnails(layout.ThumbnailsDirectory);
             failed += DeleteMatching(layout.BackupsDirectory, LibraryFiles.IsBackupFile);
+            failed += DeleteMatching(layout.ImportsDirectory, LibraryFiles.IsImportFile);
             failed += DeleteMatching(layout.CoversDirectory, LibraryFiles.IsPictureCopyFile);
             failed += DeleteMatching(layout.SearchImagesDirectory, LibraryFiles.IsPictureCopyFile);
         }

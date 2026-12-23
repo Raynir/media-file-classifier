@@ -254,8 +254,9 @@ public sealed partial class ExportMetadataViewModel : ViewModelBase, IDisposable
         get
         {
             var chosen = Folders.Where(folder => folder.IsChosen).ToList();
+            // With none ticked, why the export can't start says so below.
             return chosen.Count == 0
-                ? localizer.Get("Export_Folders_None")
+                ? string.Empty
                 : localizer.Format(chosen.Count == 1 ? "Export_Folders_Chosen_One" : "Export_Folders_Chosen_Other", Number(chosen.Count), Number(chosen.Sum(folder => folder.ItemCount)));
         }
     }

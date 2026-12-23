@@ -1,6 +1,7 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
+using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -85,6 +86,8 @@ public sealed class OpenLibraryCommandHandler(
 
         if (sender is not null)
         {
+            // It doesn't throw.
+            await sender.Send(new ExpireImportBackupsCommand(), CancellationToken.None).ConfigureAwait(false);
             try
             {
                 await sender.Send(new CheckFolderAvailabilityCommand(), cancellationToken).ConfigureAwait(false);

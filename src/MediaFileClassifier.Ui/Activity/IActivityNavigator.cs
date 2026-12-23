@@ -13,4 +13,14 @@ public interface IActivityNavigator
     /// </summary>
     /// <param name="folderId">The folder.</param>
     void ShowFolder(Id<IndexedFolder> folderId);
+
+    /// <summary>
+    /// Shows the report of the last metadata import and brings the main window to the front.
+    /// </summary>
+    void ShowImportReport();
+
+    /// <summary>
+    /// Asks whether to undo the last metadata import.
+    /// </summary>
+    void UndoImport();
 }

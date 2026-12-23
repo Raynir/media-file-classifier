@@ -44,4 +44,19 @@ public static class ActivityCounts
 
     /// <summary>Items queued for re-analysis from review.</summary>
     public const string Reanalyzed = "reanalyzed";
+
+    /// <summary>
+    /// Items a metadata import matched.
+    /// </summary>
+    public const string Matched = "matched";
+
+    /// <summary>
+    /// Which metadata import a row is about: when it finished, in Unix milliseconds, as the stored report has it.
+    /// </summary>
+    public const string MetadataImport = "metadataImport";
+
+    /// <summary>
+    /// Set to 1 on the row of an undone metadata import.
+    /// </summary>
+    public const string Undone = "undone";
 }

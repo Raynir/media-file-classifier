@@ -111,8 +111,13 @@ public static class UseCasesModule
 
         // Library package export (E07-S08-T01).
         services.TryAddSingleton<LibraryPackages.PackageExports>();
-        services.TryAddSingleton<LibraryPackages.ImportPackage.PackageItemMatcher>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, LibraryPackages.ExportPackage.ExportPackageStage>());
+
+        // Library package import (E07-S09-T03).
+        services.TryAddSingleton<LibraryPackages.PackageImports>();
+        services.TryAddSingleton<LibraryPackages.ImportPackage.PackageItemMatcher>();
+        services.TryAddSingleton<LibraryPackages.ImportPackage.PackageMergeSupport>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, LibraryPackages.ImportPackage.ImportPackageStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoVideos.RedoVideoStage>());
         services.TryAddSingleton<Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();

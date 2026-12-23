@@ -91,7 +91,7 @@ internal sealed class ActivityRepository(LibraryConnectionFactory connections, L
             async (db, token) =>
             {
                 // One read transaction, so a write between the two queries can't show in only one of them.
-                await using var transaction = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+                await using var transaction = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
                 var events = await Filtered(db, filter)
                     .OrderByDescending(row => row.OccurredAt).ThenByDescending(row => row.Id)
                     .Skip(skip)

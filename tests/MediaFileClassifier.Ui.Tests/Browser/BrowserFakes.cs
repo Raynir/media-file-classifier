@@ -199,6 +199,10 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageWriter PackageWriter => throw new NotSupportedException();
 
+        public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageMerger PackageMerger => throw new NotSupportedException();
+
+        public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.IPackageImportReportStore ImportReport => throw new NotSupportedException();
+
         public Task UpdateLibraryAsync(Library library, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task UpdateSettingsAsync(Func<LibrarySettings, LibrarySettings> change, CancellationToken cancellationToken = default)
@@ -275,6 +279,10 @@ internal sealed class FakeJobSystem : IJobSystem
         public void ResumePool(ResourcePool pool)
         {
         }
+
+        public IDisposable HoldPool(ResourcePool pool) => throw new NotSupportedException();
+
+        public bool IsPoolHeld(ResourcePool pool) => false;
 
         public Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 

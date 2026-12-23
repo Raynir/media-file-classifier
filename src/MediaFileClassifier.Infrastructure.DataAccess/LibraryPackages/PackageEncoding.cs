@@ -126,6 +126,17 @@ internal static class PackageEncoding
         value is { } time ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified).ToString("o", CultureInfo.InvariantCulture) : null;
 
     /// <summary>
+    /// Reads a wall-clock time.
+    /// </summary>
+    /// <param name="text">The text written by <see cref="WallClock"/>.</param>
+    /// <returns>The time, without a time zone.</returns>
+    /// <exception cref="InvalidDataException">The text isn't an ISO 8601 time.</exception>
+    public static DateTime ReadWallClock(string text) =>
+        DateTime.TryParseExact(text, "o", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified)
+            : throw new InvalidDataException($"'{text}' isn't an ISO 8601 time.");
+
+    /// <summary>
     /// A duration in whole milliseconds.
     /// </summary>
     /// <param name="value">The duration.</param>

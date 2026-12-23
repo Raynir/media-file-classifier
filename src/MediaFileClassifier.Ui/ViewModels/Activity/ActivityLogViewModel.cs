@@ -41,6 +41,7 @@ public sealed partial class ActivityLogViewModel : ViewModelBase, IDisposable
     private readonly Action<Action> post;
     private readonly ILogger logger;
     private readonly List<ActivityEntry> entries = [];
+    private (long FinishedAt, DateTimeOffset? UndoExpiresAt)? report;
     private readonly SemaphoreSlim loading = new(1, 1);
     private readonly ILibrarySession? session;
     private bool attached;
@@ -223,6 +224,7 @@ public sealed partial class ActivityLogViewModel : ViewModelBase, IDisposable
                 return;
             }
 
+            report = await ReadReportAsync(cancellationToken);
             entries.Clear();
             entries.AddRange(page.Entries);
             Apply(page.Total);
@@ -335,7 +337,8 @@ public sealed partial class ActivityLogViewModel : ViewModelBase, IDisposable
                 presentation.Title(entry.Event),
                 presentation.Detail(entry.Event),
                 local.ToString("t", CultureInfo.CurrentCulture),
-                navigator is null ? null : ShowItems));
+                navigator is null ? null : ShowItems,
+                ImportActions(entry.Event)));
         }
 
         Sync(rows);
@@ -400,6 +403,46 @@ public sealed partial class ActivityLogViewModel : ViewModelBase, IDisposable
         {
             navigator?.ShowFolder(folderId);
         }
+    }
+
+    // The current report's import, for the buttons of its row.
+    private async Task<(long FinishedAt, DateTimeOffset? UndoExpiresAt)?> ReadReportAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return session?.Current is { } library
+                && (await library.ImportReport.GetAsync(cancellationToken))?.Import is { } import
+                    ? (import.FinishedAt.ToUnixTimeMilliseconds(), import.BackupFileName is null ? null : import.UndoExpiresAt)
+                    : null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The rows go without their buttons; the next change tries again.
+            LogRefreshFailed(exception);
+            return null;
+        }
+    }
+
+    private ImportRowActions? ImportActions(ActivityEvent activity)
+    {
+        if (navigator is null
+            || report is not { } current
+            || activity.Type != ActivityEventType.LibraryImport
+            || activity.Count(ActivityCounts.Undone) > 0
+            || activity.Count(ActivityCounts.MetadataImport) != current.FinishedAt)
+        {
+            return null;
+        }
+
+        return new ImportRowActions(
+            () =>
+            {
+                navigator.ShowImportReport();
+
+                // The log is a window over the main one, so it would cover the report.
+                Close();
+            },
+            current.UndoExpiresAt is { } expires && clock.GetUtcNow() < expires ? navigator.UndoImport : null);
     }
 
     [RelayCommand]

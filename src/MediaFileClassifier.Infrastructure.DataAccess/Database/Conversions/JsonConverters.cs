@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -278,6 +279,7 @@ internal sealed record FieldTextJson(string Text, string? Other);
 [JsonSerializable(typeof(LibrarySettingsJson))]
 [JsonSerializable(typeof(FieldTextJson))]
 [JsonSerializable(typeof(Dictionary<string, long>))]
+[JsonSerializable(typeof(PackageImportSummary))]
 internal sealed partial class DataAccessJsonContext : JsonSerializerContext;
 
 /// <summary>

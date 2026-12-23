@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -41,6 +42,62 @@ internal sealed partial class LibraryStore
         }
 
         return [.. backups.OrderByDescending(backup => backup.CreatedAt)];
+    }
+
+    /// <inheritdoc />
+    public Task RemoveUnfinishedJobsAsync(string databasePath, string jobType, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(jobType);
+
+        return Task.Run(
+            async () =>
+            {
+                // Unpooled, so no handle stays on the file; the foreign keys take the jobs' work items with them.
+                var connectionString = new SqliteConnectionStringBuilder
+                {
+                    DataSource = databasePath,
+                    Mode = SqliteOpenMode.ReadWrite,
+                    ForeignKeys = true,
+                    Pooling = false,
+                }.ToString();
+                await using var connection = new SqliteConnection(connectionString);
+                await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                await using var command = connection.CreateCommand();
+                command.CommandText = """DELETE FROM "processing_job" WHERE "type" = $type AND "state" NOT IN ($completed, $failed, $cancelled)""";
+                command.Parameters.AddWithValue("$type", jobType);
+                command.Parameters.AddWithValue("$completed", (int)ProcessingJobState.Completed);
+                command.Parameters.AddWithValue("$failed", (int)ProcessingJobState.Failed);
+                command.Parameters.AddWithValue("$cancelled", (int)ProcessingJobState.Cancelled);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public string KeepAsReplaced(string damagedPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(damagedPath);
+
+        var replaced = Path.Combine(
+            Path.GetDirectoryName(damagedPath)!,
+            LibraryLayout.ReplacedDatabaseName(timeProvider.GetUtcNow()));
+        File.Move(damagedPath, replaced);
+        if (File.Exists(damagedPath + "-wal"))
+        {
+            try
+            {
+                File.Move(damagedPath + "-wal", replaced + "-wal");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The WAL is part of the database: they stay together under the old name.
+                File.Move(replaced, damagedPath);
+                throw;
+            }
+        }
+
+        return replaced;
     }
 
     /// <inheritdoc />

@@ -21,7 +21,7 @@ internal sealed class TranscriptRepository(LibraryConnectionFactory connections)
             async (db, token) =>
             {
                 // One snapshot, so the segments belong to the transcript read.
-                await using var snapshot = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+                await using var snapshot = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
                 var transcript = await db.Transcripts.AsNoTracking().FirstOrDefaultAsync(row => row.ItemId == itemId, token).ConfigureAwait(false);
                 if (transcript is null)
                 {

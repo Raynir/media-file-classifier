@@ -54,6 +54,7 @@ public sealed class LibraryDeleterTests
             Path.Combine(layout.ThumbnailsDirectory, "a7", "019a3b2c-0000-7000-8000-0000000000a7-256.webp.txt"),
             Path.Combine(layout.ThumbnailsDirectory, "custom", "019a3b2c-0000-7000-8000-0000000000a7-256.webp"),
             Path.Combine(layout.BackupsDirectory, "my-backup.db"),
+            Path.Combine(layout.ImportsDirectory, "mine.mfcpkg"),
             Path.Combine(layout.BackupsDirectory, "library-v3.db"),
             Path.Combine(layout.CoversDirectory, "my-cover.png"),
             Path.Combine(layout.CoversDirectory, "0123456789abcdef0123456789abcdef.png"),
@@ -69,7 +70,7 @@ public sealed class LibraryDeleterTests
 
         Assert.False(result.FolderRemoved);
         Assert.All(unknown, file => Assert.True(File.Exists(file), file));
-        Assert.Equal(["backups", "covers", "library.db.bak", "notes.txt", "Photos", "search-images", "thumbnails"], result.KeptEntries);
+        Assert.Equal(["backups", "covers", "imports", "library.db.bak", "notes.txt", "Photos", "search-images", "thumbnails"], result.KeptEntries);
         Assert.False(File.Exists(layout.GetCoverPath(CoverName)));
         Assert.False(File.Exists(layout.GetSearchImagePath(SearchImageName)));
         Assert.Empty(Directory.EnumerateFiles(layout.CoversDirectory, "*.tmp"));
@@ -79,6 +80,7 @@ public sealed class LibraryDeleterTests
         Assert.False(File.Exists(ThumbnailOf(layout, 0xa7)));
         Assert.False(Directory.Exists(Path.Combine(layout.ThumbnailsDirectory, "0f")));
         Assert.Empty(Directory.EnumerateFiles(layout.BackupsDirectory, "library-v1-*"));
+        Assert.Equal([Path.Combine(layout.ImportsDirectory, "mine.mfcpkg")], Directory.EnumerateFiles(layout.ImportsDirectory));
     }
 
     [Fact]
@@ -169,6 +171,18 @@ public sealed class LibraryDeleterTests
         Assert.True(File.Exists(layout.DatabasePath));
         Assert.True(File.Exists(thumbnail));
         Assert.False(File.Exists(layout.LockFilePath));
+    }
+
+    [Fact]
+    public async Task Delete_OnlyTheImportedPackageLeft_IsFinished()
+    {
+        var layout = LibraryLayout.For(Path.GetTempPath(), "import-left-" + Guid.NewGuid().ToString("N"));
+        WriteFile(layout.ImportedPackagePath);
+
+        var result = await NewDeleter().DeleteAsync(layout.RootDirectory, Token);
+
+        Assert.True(result.FolderRemoved);
+        Assert.False(Directory.Exists(layout.RootDirectory));
     }
 
     [Fact]
@@ -296,6 +310,21 @@ public sealed class LibraryDeleterTests
         Assert.Equal(known, LibraryFiles.IsPictureCopyFile(name));
 
     [Theory]
+    [InlineData("last.mfcpkg", true)]
+    [InlineData("last.mfcpkg-journal", true)]
+    [InlineData("last.mfcpkg.partial", true)]
+    [InlineData("LAST.MFCPKG.partial-wal", true)]
+    [InlineData("my.mfcpkg", false)]
+    [InlineData("pending-backups.txt", true)]
+    [InlineData("pending-backups.txt.partial", true)]
+    [InlineData("Pending-Backups.TXT", true)]
+    [InlineData("pending-backups.txt.bak", false)]
+    [InlineData("last.mfcpkg.bak", false)]
+    [InlineData("my last.mfcpkg", false)]
+    public void IsImportFile_MatchesOnlyTheAppsNames(string name, bool known) =>
+        Assert.Equal(known, LibraryFiles.IsImportFile(name));
+
+    [Theory]
     [InlineData("a7", true)]
     [InlineData("0F", true)]
     [InlineData("a", false)]
@@ -324,6 +353,9 @@ public sealed class LibraryDeleterTests
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-v1-20261030-120000-000.db"));
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-damaged-20261030-120000-000.db"));
         WriteFile(Path.Combine(layout.BackupsDirectory, "library-damaged-20261030-120000-000.db-wal"));
+        WriteFile(layout.ImportedPackagePath);
+        WriteFile(layout.PartialImportedPackagePath);
+        WriteFile(layout.PendingImportBackupsPath);
         WriteFile(layout.GetCoverPath(CoverName));
         WriteFile(layout.GetCoverPath(CoverName) + ".tmp");
         WriteFile(layout.GetSearchImagePath(SearchImageName));

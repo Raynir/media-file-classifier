@@ -115,6 +115,12 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
     public partial string? PausedText { get; private set; }
 
     /// <summary>
+    /// Gets whether the line under the header says what's paused: by the user, or by a metadata import.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowPausedBanner { get; private set; }
+
+    /// <summary>
     /// Gets the text of the header's pause button: Pause all, or Resume all while anything is paused.
     /// </summary>
     [ObservableProperty]
@@ -277,7 +283,8 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
             ? localizer.Get("Processing_Paused")
             : pools.Count > 0
                 ? localizer.Format("Processing_PoolsPaused", string.Join(", ", pools.Select(pool => localizer.Get("Processing_Pool_" + pool))))
-                : null;
+                : pause.IsHeldByImport ? localizer.Get("Processing_PausedDuringImport") : null;
+        ShowPausedBanner = PausedText is not null;
     }
 
     // Moves, adds and removes rows, so the rows that stay keep their place and state in the list.

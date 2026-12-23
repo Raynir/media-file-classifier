@@ -186,8 +186,11 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         return applied;
     }
 
-    // A listener's failure must not fail the write that already succeeded.
-    private void RaiseChanged()
+    /// <summary>
+    /// Raises <see cref="Changed"/>, also after a library package merge, which writes the table itself.
+    /// A listener's failure doesn't fail the write that already succeeded.
+    /// </summary>
+    internal void RaiseChanged()
     {
         try
         {
@@ -324,7 +327,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         }
     }
 
-    private static async Task ReplaceAsync(LibraryDbContext db, IReadOnlyCollection<AnalyzerState> states, CancellationToken cancellationToken)
+    internal static async Task ReplaceAsync(LibraryDbContext db, IReadOnlyCollection<AnalyzerState> states, CancellationToken cancellationToken)
     {
         foreach (var state in states)
         {

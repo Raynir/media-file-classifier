@@ -69,14 +69,29 @@
                 <StackPanel Grid.Column="1">
                   <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource FontWeight.Title}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Classes="Secondary" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
-                  <Button Content="{l:Loc Activity_ShowItems}"
-                          Command="{Binding ShowItemsCommand}"
-                          IsVisible="{Binding CanShowItems}"
-                          HorizontalAlignment="Left"
-                          Padding="{DynamicResource Padding.Compact}"
-                          Background="Transparent"
-                          Foreground="{DynamicResource Brush.Text.Secondary}"
-                          BorderThickness="0" />
+                  <StackPanel Orientation="Horizontal">
+                    <Button Content="{l:Loc Activity_ShowItems}"
+                            Command="{Binding ShowItemsCommand}"
+                            IsVisible="{Binding CanShowItems}"
+                            Padding="{DynamicResource Padding.Compact}"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Brush.Text.Secondary}"
+                            BorderThickness="0" />
+                    <Button Content="{l:Loc Import_OpenReport}"
+                            Command="{Binding OpenReportCommand}"
+                            IsVisible="{Binding CanOpenReport}"
+                            Padding="{DynamicResource Padding.Compact}"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Brush.Text.Secondary}"
+                            BorderThickness="0" />
+                    <Button Content="{l:Loc Report_Undo}"
+                            Command="{Binding UndoImportCommand}"
+                            IsVisible="{Binding CanUndoImport}"
+                            Padding="{DynamicResource Padding.Compact}"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Brush.Text.Secondary}"
+                            BorderThickness="0" />
+                  </StackPanel>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Classes="Secondary Caption" Text="{Binding Time}" VerticalAlignment="Top" />
               </Grid>

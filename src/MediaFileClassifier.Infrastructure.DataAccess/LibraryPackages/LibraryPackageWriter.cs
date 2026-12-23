@@ -173,7 +173,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
         await using var db = await connections.CreateContextAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
 
         // One snapshot for the whole export: SQLite's deferred transaction pins it at the first read.
-        await using var snapshot = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using var snapshot = await db.BeginSnapshotAsync(cancellationToken).ConfigureAwait(false);
 
         var package = new SqliteConnection(new SqliteConnectionStringBuilder
         {

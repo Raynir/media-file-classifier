@@ -11,6 +11,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Domain.Transcripts;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using Microsoft.EntityFrameworkCore;
 
@@ -110,6 +111,26 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
     /// Gets the transcripts' timed segments.
     /// </summary>
     public DbSet<TranscriptSegment> TranscriptSegments => Set<TranscriptSegment>();
+
+    /// <summary>
+    /// Gets the last metadata import (E07-S09); at most one row.
+    /// </summary>
+    public DbSet<PackageImport> PackageImports => Set<PackageImport>();
+
+    /// <summary>
+    /// Gets the package items of the last metadata import's report.
+    /// </summary>
+    public DbSet<PackageImportItem> PackageImportItems => Set<PackageImportItem>();
+
+    /// <summary>
+    /// Gets the library items the report's package items matched.
+    /// </summary>
+    public DbSet<PackageImportMatch> PackageImportMatches => Set<PackageImportMatch>();
+
+    /// <summary>
+    /// Gets the conflicts of the last metadata import.
+    /// </summary>
+    public DbSet<PackageImportConflict> PackageImportConflicts => Set<PackageImportConflict>();
 
     /// <summary>
     /// Converts a PascalCase name to snake_case, e.g. <c>AcceptedFrom_RunId</c> to <c>accepted_from_run_id</c>.

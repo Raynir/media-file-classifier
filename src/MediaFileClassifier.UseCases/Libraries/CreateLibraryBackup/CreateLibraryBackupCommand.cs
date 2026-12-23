@@ -12,7 +12,19 @@ namespace MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
 /// makes one before it merges (D931), and the library backup feature (E02-S09) reuses it. Restore it with
 /// <see cref="RestoreLibrary.RestoreLibraryFromBackupCommand"/>.
 /// </summary>
-public sealed record CreateLibraryBackupCommand : IRequest<CreateLibraryBackupResult>;
+public sealed record CreateLibraryBackupCommand : IRequest<CreateLibraryBackupResult>
+{
+    /// <summary>
+    /// Gets the library to back up, for a job, whose library may be closing; <see langword="null"/> for the open one.
+    /// </summary>
+    public IOpenLibrary? Library { get; init; }
+
+    /// <summary>
+    /// Gets a job type whose unfinished jobs the backup leaves out, or <c>null</c>. A backup a job makes of its own
+    /// library holds that job as running, and restoring it would queue the job again.
+    /// </summary>
+    public string? LeaveOutUnfinishedJobs { get; init; }
+}
 
 /// <summary>
 /// Why a backup wasn't made.
@@ -25,9 +37,19 @@ public enum CreateLibraryBackupFailure
     NoLibrary,
 
     /// <summary>
-    /// The backup couldn't be written, e.g. the drive is full or the backups folder isn't writable. Nothing is left behind.
+    /// The backup couldn't be written for another reason, which the log has. Nothing is left behind.
     /// </summary>
     NotWritten,
+
+    /// <summary>
+    /// The drive is full. Nothing is left behind.
+    /// </summary>
+    NoSpace,
+
+    /// <summary>
+    /// The backups folder or its drive can't be written to. Nothing is left behind.
+    /// </summary>
+    NotWritable,
 }
 
 /// <summary>
@@ -62,7 +84,7 @@ public sealed class CreateLibraryBackupCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (session.Current is not { } library)
+        if ((request.Library ?? session.Current) is not { } library)
         {
             return new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NoLibrary);
         }
@@ -74,6 +96,12 @@ public sealed class CreateLibraryBackupCommandHandler(
             var backup = store.CreateBackupPath(directory, Library.CurrentSchemaVersion);
             partial = backup.Path + PartialSuffix;
             await library.Maintenance.BackupAsync(partial, cancellationToken).ConfigureAwait(false);
+            if (request.LeaveOutUnfinishedJobs is { } jobType)
+            {
+                // Before the rename, so a backup never exists with the job in it.
+                await store.RemoveUnfinishedJobsAsync(partial, jobType, cancellationToken).ConfigureAwait(false);
+            }
+
             File.Move(partial, backup.Path);
             logger.LogInformation("Made a backup of {Library} in {BackupPath}", directory, backup.Path);
             return new CreateLibraryBackupResult(backup);
@@ -88,9 +116,15 @@ public sealed class CreateLibraryBackupCommandHandler(
             DeletePartial(partial);
             cancellationToken.ThrowIfCancellationRequested();
 
-            // SQLite's own errors (a full disk) are not IO exceptions, and the layer can't name them here.
+            // SQLite's own errors (a full disk) are not IO exceptions, and only the store can name them.
             logger.LogError(ex, "Couldn't make a backup of {Library}", directory);
-            return new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NotWritten);
+            var failure = store.GetWriteProblem(ex) switch
+            {
+                LibraryWriteProblem.NoSpace => CreateLibraryBackupFailure.NoSpace,
+                LibraryWriteProblem.NotWritable => CreateLibraryBackupFailure.NotWritable,
+                _ => CreateLibraryBackupFailure.NotWritten,
+            };
+            return new CreateLibraryBackupResult(null, failure);
         }
     }
 

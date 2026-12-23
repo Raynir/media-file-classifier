@@ -182,6 +182,7 @@ public sealed class ExportMetadataViewModelTests
 
         Assert.False(dialog.CanExport);
         Assert.Equal("Pick at least one folder", dialog.WhyCannotExport);
+        Assert.Empty(dialog.FoldersDetail);
         await dialog.ExportCommand.ExecuteAsync(null);
         Assert.Empty(bed.Sender.Started);
         Assert.Empty(bed.Dialogs.SaveRequests);

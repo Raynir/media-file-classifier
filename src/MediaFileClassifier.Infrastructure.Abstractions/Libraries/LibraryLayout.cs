@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
@@ -13,13 +15,15 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 ///   library.lock      held open by the app instance that has the library open
 ///   thumbnails/xx/    thumbnail cache, &lt;item-id&gt;-256.webp and -512.webp; xx is the last two hex digits of the item ID
 ///   backups/          database copies, e.g. the one taken before a schema migration
+///   imports/          the last imported metadata package, last.mfcpkg
 /// </code>
 /// </summary>
-public sealed record LibraryLayout
+public sealed partial record LibraryLayout
 {
     /// <summary>
     /// Extension of a library folder.
     /// </summary>
+    private const string ReplacedTimeFormat = "yyyyMMdd-HHmmss-fff";
     public const string Extension = ".mfc";
 
     /// <summary>
@@ -56,6 +60,26 @@ public sealed record LibraryLayout
     /// Name of the folder with the pictures of the image searches in the search history (E09-S08).
     /// </summary>
     public const string SearchImagesFolderName = "search-images";
+
+    /// <summary>
+    /// Name of the folder with the copy of the last imported library package (E07-S09).
+    /// </summary>
+    public const string ImportsFolderName = "imports";
+
+    /// <summary>
+    /// File name of the copy of the last imported library package.
+    /// </summary>
+    public const string ImportedPackageFileName = "last.mfcpkg";
+
+    /// <summary>
+    /// File name of a package copy while its import runs.
+    /// </summary>
+    public const string PartialImportedPackageFileName = ImportedPackageFileName + ".partial";
+
+    /// <summary>
+    /// File name of the record of import backups that no report names, in the imports folder.
+    /// </summary>
+    public const string PendingImportBackupsFileName = "pending-backups.txt";
 
     private const int PictureCopyNameLength = 32;
 
@@ -95,6 +119,35 @@ public sealed record LibraryLayout
     /// Gets the folder with the pictures of the image searches in the search history.
     /// </summary>
     public string SearchImagesDirectory => Path.Combine(RootDirectory, SearchImagesFolderName);
+
+    /// <summary>
+    /// Gets the folder with the copy of the last imported library package.
+    /// </summary>
+    public string ImportsDirectory => Path.Combine(RootDirectory, ImportsFolderName);
+
+    /// <summary>
+    /// Gets the copy of the last imported package, which its "Needs review" matches are merged from later.
+    /// </summary>
+    public string ImportedPackagePath => Path.Combine(ImportsDirectory, ImportedPackageFileName);
+
+    /// <summary>
+    /// Gets the package copy of the running import; it becomes <see cref="ImportedPackagePath"/> once the merge is saved.
+    /// </summary>
+    public string PartialImportedPackagePath => Path.Combine(ImportsDirectory, PartialImportedPackageFileName);
+
+    /// <summary>
+    /// Gets the record of backups made by imports that never stored a report (killed, or the report wasn't stored): one
+    /// file name per line. The next successful import deletes them.
+    /// </summary>
+    public string PendingImportBackupsPath => Path.Combine(ImportsDirectory, PendingImportBackupsFileName);
+
+    /// <summary>
+    /// Checks whether a file name in the backups folder is one the app writes: a schema-migration backup, a kept damaged
+    /// database, or a SQLite side file of either.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns><c>true</c> if the app writes such names.</returns>
+    public static bool IsBackupFileName(string name) => BackupFileName().IsMatch(name);
 
     /// <summary>
     /// Gets the path of a custom cover by its file name, as stored in the collection.
@@ -196,6 +249,43 @@ public sealed record LibraryLayout
     /// <returns>The search pattern.</returns>
     public static string KeyframeThumbnailSearchPattern(Id<MediaItem> itemId) =>
         FormattableString.Invariant($"{itemId.Value}-frame-*");
+
+    /// <summary>
+    /// Gets the file name, in the backups folder, of a database that undoing a metadata import replaced.
+    /// </summary>
+    /// <param name="replacedAt">When it was replaced.</param>
+    /// <returns>The file name.</returns>
+    public static string ReplacedDatabaseName(DateTimeOffset replacedAt) =>
+        string.Create(CultureInfo.InvariantCulture, $"library-replaced-{replacedAt.ToUniversalTime().ToString(ReplacedTimeFormat, CultureInfo.InvariantCulture)}.db");
+
+    /// <summary>
+    /// Reads when a database was replaced from its file name, see <see cref="ReplacedDatabaseName"/>. Its sidecar files
+    /// don't count.
+    /// </summary>
+    /// <param name="name">The file name, without folder.</param>
+    /// <param name="replacedAt">When it was replaced.</param>
+    /// <returns>Whether the name is a replaced database's.</returns>
+    public static bool TryParseReplacedDatabaseName(string name, out DateTimeOffset replacedAt)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        replacedAt = default;
+        var match = ReplacedFileName().Match(name);
+        return match.Success && DateTimeOffset.TryParseExact(
+            match.Groups["time"].Value,
+            ReplacedTimeFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out replacedAt);
+    }
+
+    [GeneratedRegex(@"^library-replaced-(?<time>\d{8}-\d{6}-\d{3})\.db$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ReplacedFileName();
+
+    [GeneratedRegex(
+        @"^library-(v\d{1,9}|damaged|replaced)-\d{8}-\d{6}-\d{3}\.db(-wal|-shm|-journal)?$",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex BackupFileName();
 
     /// <summary>
     /// Checks whether a file name in the covers or search pictures folder is one the app writes: 32 hex digits and

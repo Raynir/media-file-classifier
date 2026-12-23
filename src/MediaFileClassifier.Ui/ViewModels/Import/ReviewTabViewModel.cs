@@ -31,6 +31,9 @@ public sealed partial class ReviewRowViewModel : ReportRowViewModel
     /// <summary>Gets the package item.</summary>
     public required Guid PackageItemId { get; init; }
 
+    /// <inheritdoc />
+    public override object RowKey => PackageItemId;
+
     /// <summary>Gets every library file it matches.</summary>
     public required IReadOnlyList<Id<MediaItem>> Candidates { get; init; }
 
@@ -277,8 +280,14 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
         ApplyCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnFilterChanged(ReviewFilter value)
+    partial void OnFilterChanged(ReviewFilter oldValue, ReviewFilter newValue)
     {
+        if (oldValue is null)
+        {
+            // The constructor's: the page loads a tab when it shows it.
+            return;
+        }
+
         Pager.Reset();
         _ = LoadAsync();
     }

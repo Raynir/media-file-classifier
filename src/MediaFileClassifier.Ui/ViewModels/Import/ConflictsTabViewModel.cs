@@ -78,6 +78,12 @@ public sealed partial class ConflictFieldViewModel : ViewModelBase
 /// <summary>The conflicts of one item.</summary>
 public sealed class ConflictCardViewModel : ReportRowViewModel
 {
+    /// <summary>Gets the library item the conflicts are on, also when it is gone.</summary>
+    public required Id<MediaItem> ConflictItemId { get; init; }
+
+    /// <inheritdoc />
+    public override object RowKey => ConflictItemId;
+
     /// <summary>Gets the file's name and folder.</summary>
     public required string Title { get; init; }
 
@@ -208,6 +214,7 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
         var known = files.TryGetValue(card.Key, out var file);
         return new ConflictCardViewModel
         {
+            ConflictItemId = card.Key,
             ItemId = known ? card.Key : null,
             MediaType = known ? file.Item.MediaType : MediaType.Image,
             FileModifiedAt = known ? file.Item.FileModifiedAt : default,
@@ -281,8 +288,14 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
         ApplyCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnFilterChanged(ConflictFilter value)
+    partial void OnFilterChanged(ConflictFilter oldValue, ConflictFilter newValue)
     {
+        if (oldValue is null)
+        {
+            // The constructor's: the page loads a tab when it shows it.
+            return;
+        }
+
         Pager.Reset();
         _ = LoadAsync();
     }

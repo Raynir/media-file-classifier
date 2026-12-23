@@ -6,5 +6,9 @@ namespace MediaFileClassifier.Ui.Views.Import;
 public partial class ConflictsTabView : UserControl
 {
     /// <summary>Initializes a new instance of the <see cref="ConflictsTabView"/> class.</summary>
-    public ConflictsTabView() => InitializeComponent();
+    public ConflictsTabView()
+    {
+        InitializeComponent();
+        ReportListPlace.Attach(this, Cards);
+    }
 }

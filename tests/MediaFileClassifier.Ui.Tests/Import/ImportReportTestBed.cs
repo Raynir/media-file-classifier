@@ -248,6 +248,8 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
         private readonly TaskCompletionSource released = new();
         private bool taken;
 
+        public bool Taken => taken;
+
         public Task Reached => reached.Task;
 
         public void Release() => released.SetResult();

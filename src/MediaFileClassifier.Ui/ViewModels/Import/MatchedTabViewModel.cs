@@ -16,6 +16,12 @@ public sealed record MatchSummaryRow(string MatchedBy, string Count, string What
 /// <summary>An item the import matched.</summary>
 public sealed class MatchedRowViewModel : ReportRowViewModel
 {
+    /// <summary>Gets the package item.</summary>
+    public required Guid PackageItemId { get; init; }
+
+    /// <inheritdoc />
+    public override object RowKey => PackageItemId;
+
     /// <summary>Gets the file's name.</summary>
     public required string Name { get; init; }
 
@@ -137,6 +143,7 @@ public sealed partial class MatchedTabViewModel : ReportTabViewModel
 
         return new MatchedRowViewModel
         {
+            PackageItemId = entry.Item.PackageItemId,
             ItemId = first?.Id,
             MediaType = first?.MediaType ?? entry.Item.MediaType ?? Domain.Media.MediaType.Image,
             FileModifiedAt = first?.FileModifiedAt ?? default,

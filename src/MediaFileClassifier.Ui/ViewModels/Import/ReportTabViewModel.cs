@@ -30,6 +30,12 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
     /// <summary>Gets or sets what hears that the rows were read.</summary>
     internal Action? ReadDone { get; set; }
 
+    /// <summary>Raised before the rows go, while the list still shows them.</summary>
+    internal event EventHandler? RowsReplacing;
+
+    /// <summary>Raised once a load's rows took the place of the ones before.</summary>
+    internal event EventHandler? RowsReplaced;
+
     /// <summary>Gets what the tabs need from the app.</summary>
     protected ImportReportContext Context { get; } = context;
 
@@ -65,6 +71,8 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
                 return;
             }
 
+            // Before anything of the read shows: it can hide the list.
+            RowsReplacing?.Invoke(this, EventArgs.Empty);
             Release();
             content.Show?.Invoke();
             foreach (var row in content.Rows)
@@ -75,6 +83,7 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
             ReadDone?.Invoke();
             IsEmpty = Rows.Count == 0;
             NoMatches = IsEmpty && NoMatchesKey() is { } key ? Context.Localizer.Get(key) : string.Empty;
+            RowsReplaced?.Invoke(this, EventArgs.Empty);
             await LoadThumbnailsAsync(load);
         }
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
@@ -98,6 +107,7 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
     public void Clear()
     {
         generation++;
+        RowsReplacing?.Invoke(this, EventArgs.Empty);
         Release();
     }
 

@@ -14,6 +14,7 @@ public partial class UnmatchedTabView : UserControl
         InitializeComponent();
         List.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
         ReportRowKeys.Attach(List);
+        ReportListPlace.Attach(this, List);
     }
 
     // Enter on a skipped row reviews it again.

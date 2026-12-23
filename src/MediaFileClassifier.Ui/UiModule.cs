@@ -326,7 +326,14 @@ public static class UiModule
         services.TryAddSingleton<Import.MetadataImportRunner>();
         services.TryAddSingleton<Import.IImportReportLibrary, Import.ImportReportLibrary>();
         services.AddSingleton(provider => ActivatorUtilities.CreateInstance<ViewModels.Import.ImportReportContext>(provider));
-        services.AddSingleton<ViewModels.Import.ImportReportViewModel>();
+        services.AddSingleton(provider =>
+        {
+            // The footer's buttons; both open on demand, so their windows aren't built with the page.
+            var page = ActivatorUtilities.CreateInstance<ViewModels.Import.ImportReportViewModel>(provider);
+            page.OpenQueue = () => provider.GetRequiredService<Processing.ProcessingPanelPresenter>().Show();
+            page.OpenModels = () => provider.GetRequiredService<Settings.SettingsWindowPresenter>().Show(SettingCategories.AiModels);
+            return page;
+        });
         services.AddTransient(provider => ActivatorUtilities.CreateInstance<ViewModels.Import.ImportMetadataViewModel>(
             provider,
             (Func<Commands.CommandRegistry>)provider.GetRequiredService<Commands.CommandRegistry>));

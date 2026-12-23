@@ -151,6 +151,16 @@ public enum PackageImportFailure
     BackupFailed,
 
     /// <summary>
+    /// The drive is full, so the backup couldn't be made and the import didn't start.
+    /// </summary>
+    BackupNoSpace,
+
+    /// <summary>
+    /// The backups folder isn't writable, so the backup couldn't be made and the import didn't start.
+    /// </summary>
+    BackupNotWritable,
+
+    /// <summary>
     /// The package can't be read any more, or changed since it was chosen. <see cref="PackageImportOutcome.Refusal"/>
     /// says why, when the reader refused it.
     /// </summary>
@@ -182,6 +192,11 @@ public sealed record PackageImportOutcome(
     LibraryPackageProblem? Refusal = null,
     string? Error = null)
 {
+    /// <summary>
+    /// Gets the drive of the backups folder, when the import failed because that drive is full.
+    /// </summary>
+    public string? BackupDrive { get; init; }
+
     /// <summary>
     /// Gets whether the import succeeded.
     /// </summary>

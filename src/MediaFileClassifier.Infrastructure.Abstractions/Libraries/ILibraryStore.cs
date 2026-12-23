@@ -83,6 +83,13 @@ public interface ILibraryStore
     LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion);
 
     /// <summary>
+    /// Says why writing a file of a library failed, e.g. a backup.
+    /// </summary>
+    /// <param name="exception">What the write threw.</param>
+    /// <returns>The cause, or <see cref="LibraryWriteProblem.Other"/> when it isn't one the user can fix.</returns>
+    LibraryWriteProblem GetWriteProblem(Exception exception);
+
+    /// <summary>
     /// Runs the integrity check on a backup, read-only, without opening it as a library.
     /// </summary>
     /// <param name="backupPath">The backup.</param>

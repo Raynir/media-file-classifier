@@ -261,16 +261,21 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
         Assert.True(imports.LastOutcome!.Succeeded);
     }
 
-    [Fact]
-    public async Task Handle_BackupFails_DoesNotStart()
+    [Theory]
+    [InlineData(CreateLibraryBackupFailure.NotWritten, PackageImportFailure.BackupFailed, false)]
+    [InlineData(CreateLibraryBackupFailure.NoSpace, PackageImportFailure.BackupNoSpace, true)]
+    [InlineData(CreateLibraryBackupFailure.NotWritable, PackageImportFailure.BackupNotWritable, false)]
+    public async Task Handle_BackupFails_DoesNotStart(CreateLibraryBackupFailure reason, PackageImportFailure failure, bool namesTheDrive)
     {
         await RunAsync();
         var before = await SnapshotAsync();
         sender.Fails = true;
+        sender.FailsWith = reason;
 
         await Assert.ThrowsAsync<PackageImportException>(() => RunAsync());
 
-        Assert.Equal(PackageImportFailure.BackupFailed, imports.LastOutcome!.Failure);
+        Assert.Equal(failure, imports.LastOutcome!.Failure);
+        Assert.Equal(namesTheDrive, imports.LastOutcome.BackupDrive is { Length: > 0 });
         Assert.False(imports.LastOutcome.LibraryChanged);
         await AssertUnchangedAsync(before);
     }
@@ -761,6 +766,8 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
     {
         public bool Fails { get; set; }
 
+        public CreateLibraryBackupFailure FailsWith { get; set; } = CreateLibraryBackupFailure.NotWritten;
+
         public List<AnalyzeItemsCommand> Analyses { get; } = [];
 
         // Backup names have the time in them.
@@ -775,7 +782,7 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
 
             if (Fails)
             {
-                return (TResponse)(object)new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NotWritten);
+                return (TResponse)(object)new CreateLibraryBackupResult(null, FailsWith);
             }
 
             var session = new LibrarySession();

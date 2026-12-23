@@ -79,12 +79,27 @@ public sealed class ImportPackageStage(
                 new PackageImportOutcome(packagePath, null, failure, (exception as PackageImportException)?.Refusal, exception.Message)
                 {
                     BackupPath = run.Merged ? run.BackupPath : null,
+                    BackupDrive = (exception as PackageImportException)?.BackupDrive,
                 });
 
             // Without the inner exception, so the failure isn't classified as transient and retried.
             throw new PackageImportException($"The import failed: {exception.Message}");
         }
     }
+
+    private static PackageImportException BackupFailed(CreateLibraryBackupFailure? failure, LibraryLayout layout) => failure switch
+    {
+        CreateLibraryBackupFailure.NoSpace => new PackageImportException("The backup couldn't be made: the drive is full.")
+        {
+            Failure = PackageImportFailure.BackupNoSpace,
+            BackupDrive = Path.GetPathRoot(layout.BackupsDirectory)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+        },
+        CreateLibraryBackupFailure.NotWritable => new PackageImportException("The backup couldn't be made: the backups folder isn't writable.")
+        {
+            Failure = PackageImportFailure.BackupNotWritable,
+        },
+        _ => new PackageImportException("The backup couldn't be made.") { Failure = PackageImportFailure.BackupFailed },
+    };
 
     private static PackageImportReport CreateReport(
         PackageImport import,
@@ -144,8 +159,7 @@ public sealed class ImportPackageStage(
         var library = run.Library;
         imports.Report(new PackageImportProgress(PackageImportStage.Backup));
         var backup = await sender.Send(new CreateLibraryBackupCommand { Library = library, LeaveOutUnfinishedJobs = PackageImportJobs.Job }, cancellationToken).ConfigureAwait(false);
-        run.BackupPath = backup.Backup?.Path
-            ?? throw new PackageImportException("The backup couldn't be made.") { Failure = PackageImportFailure.BackupFailed };
+        run.BackupPath = backup.Backup?.Path ?? throw BackupFailed(backup.Failure, library.Layout);
 
         // Until this import ends, a kill leaves the backup; the record lets a later import clean it up.
         new PendingImportBackups(library.Layout, logger).Add(run.BackupPath);
@@ -390,4 +404,9 @@ public sealed class PackageImportException : Exception
     /// Gets why the reader refused the package, when it did.
     /// </summary>
     public LibraryPackageProblem? Refusal { get; init; }
+
+    /// <summary>
+    /// Gets the drive that was too full for the backup.
+    /// </summary>
+    public string? BackupDrive { get; init; }
 }

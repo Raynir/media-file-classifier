@@ -149,6 +149,21 @@ public sealed class ImportMetadataViewModelTests
     });
 
     [Theory]
+    [InlineData(PackageImportFailure.BackupNoSpace, "Not enough free space on D:.")]
+    [InlineData(PackageImportFailure.BackupNotWritable, "The backups folder isn't writable.")]
+    [InlineData(PackageImportFailure.BackupFailed, "Details are in the log.")]
+    public Task Failed_Backup_NamesItsReason(PackageImportFailure failure, string reason) => TestApp.RunAsync(async () =>
+    {
+        using var dialog = await bed.StartAsync();
+
+        bed.Finish(new PackageImportOutcome(Package, null, failure) { BackupDrive = "D:" });
+
+        Assert.Equal($"The app couldn't make a backup, so it didn't start. {reason}", dialog.FailureText);
+        Assert.Equal("Your library is unchanged.", dialog.FailureLibraryText);
+        Assert.True(dialog.CanRetryImport);
+    });
+
+    [Theory]
     [InlineData(LibraryPackageProblemKind.NotAPackage, true, false, false)]
     [InlineData(LibraryPackageProblemKind.Unreadable, false, true, false)]
     [InlineData(LibraryPackageProblemKind.Damaged, true, false, false)]

@@ -37,9 +37,19 @@ public enum CreateLibraryBackupFailure
     NoLibrary,
 
     /// <summary>
-    /// The backup couldn't be written, e.g. the drive is full or the backups folder isn't writable. Nothing is left behind.
+    /// The backup couldn't be written for another reason, which the log has. Nothing is left behind.
     /// </summary>
     NotWritten,
+
+    /// <summary>
+    /// The drive is full. Nothing is left behind.
+    /// </summary>
+    NoSpace,
+
+    /// <summary>
+    /// The backups folder or its drive can't be written to. Nothing is left behind.
+    /// </summary>
+    NotWritable,
 }
 
 /// <summary>
@@ -106,9 +116,15 @@ public sealed class CreateLibraryBackupCommandHandler(
             DeletePartial(partial);
             cancellationToken.ThrowIfCancellationRequested();
 
-            // SQLite's own errors (a full disk) are not IO exceptions, and the layer can't name them here.
+            // SQLite's own errors (a full disk) are not IO exceptions, and only the store can name them.
             logger.LogError(ex, "Couldn't make a backup of {Library}", directory);
-            return new CreateLibraryBackupResult(null, CreateLibraryBackupFailure.NotWritten);
+            var failure = store.GetWriteProblem(ex) switch
+            {
+                LibraryWriteProblem.NoSpace => CreateLibraryBackupFailure.NoSpace,
+                LibraryWriteProblem.NotWritable => CreateLibraryBackupFailure.NotWritable,
+                _ => CreateLibraryBackupFailure.NotWritten,
+            };
+            return new CreateLibraryBackupResult(null, failure);
         }
     }
 

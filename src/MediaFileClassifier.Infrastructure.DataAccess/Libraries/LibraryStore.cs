@@ -19,6 +19,35 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 internal sealed partial class LibraryStore(TimeProvider timeProvider, ILogger<LibraryStore> logger, ILoggerFactory loggerFactory) : ILibraryStore
 {
     private const int SqliteNotADatabase = 26;
+    private const int SqlitePermission = 3;
+    private const int SqliteReadOnly = 8;
+    private const int SqliteFull = 13;
+    private const int SqliteCantOpen = 14;
+
+    // Win32 errors in the low word of an IOException's HResult.
+    private const int ErrorWriteProtect = 19;
+    private const int ErrorHandleDiskFull = 39;
+    private const int ErrorDiskFull = 112;
+
+    /// <inheritdoc />
+    public LibraryWriteProblem GetWriteProblem(Exception exception)
+    {
+        for (var error = exception; error is not null; error = error.InnerException)
+        {
+            switch (error)
+            {
+                case SqliteException { SqliteErrorCode: SqliteFull }:
+                case IOException io when (io.HResult & 0xFFFF) is ErrorDiskFull or ErrorHandleDiskFull:
+                    return LibraryWriteProblem.NoSpace;
+                case SqliteException { SqliteErrorCode: SqlitePermission or SqliteReadOnly or SqliteCantOpen }:
+                case UnauthorizedAccessException:
+                case IOException readOnly when (readOnly.HResult & 0xFFFF) is ErrorWriteProtect:
+                    return LibraryWriteProblem.NotWritable;
+            }
+        }
+
+        return LibraryWriteProblem.Other;
+    }
 
     /// <inheritdoc />
     public Task<IOpenLibrary> CreateAsync(string parentDirectory, string name, CancellationToken cancellationToken = default) =>

@@ -317,9 +317,12 @@ public sealed partial class ImportMetadataViewModel(
     public string FailedTitle => localizer.Get(IsReportNotStored ? "Import_ReportNotStored_Title" : "Import_Failed_Title");
 
     /// <summary>Gets why it failed.</summary>
-    public string FailureText => localizer.Get(runner.Outcome?.Failure switch
+    public string FailureText => runner.Outcome?.Failure == PackageImportFailure.BackupNoSpace
+        ? localizer.Format("Import_Failed_Backup_NoSpace", runner.Outcome.BackupDrive ?? string.Empty)
+        : localizer.Get(runner.Outcome?.Failure switch
     {
         PackageImportFailure.BackupFailed => "Import_Failed_Backup",
+        PackageImportFailure.BackupNotWritable => "Import_Failed_Backup_NotWritable",
         PackageImportFailure.PackageUnreadable => "Import_Failed_Changed",
         PackageImportFailure.ReportNotStored => "Import_ReportNotStored",
         _ => "Import_Failed_Other",

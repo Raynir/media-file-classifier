@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Libraries;
@@ -89,6 +90,26 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
         Assert.Equal(CreateLibraryBackupFailure.NotWritten, second.Failure);
         Assert.Equal(size, new FileInfo(first.Path).Length);
     }
+
+    [Theory]
+    [InlineData(13, LibraryWriteProblem.NoSpace)]
+    [InlineData(14, LibraryWriteProblem.NotWritable)]
+    [InlineData(8, LibraryWriteProblem.NotWritable)]
+    [InlineData(1, LibraryWriteProblem.Other)]
+    public void GetWriteProblem_SqliteError_NamesTheCause(int code, LibraryWriteProblem problem) =>
+        Assert.Equal(problem, bed.Store.GetWriteProblem(new InvalidOperationException("wrapped", new SqliteException("write failed", code))));
+
+    [Theory]
+    [InlineData(112, LibraryWriteProblem.NoSpace)]
+    [InlineData(39, LibraryWriteProblem.NoSpace)]
+    [InlineData(19, LibraryWriteProblem.NotWritable)]
+    [InlineData(32, LibraryWriteProblem.Other)]
+    public void GetWriteProblem_FileError_NamesTheCause(int win32, LibraryWriteProblem problem) =>
+        Assert.Equal(problem, bed.Store.GetWriteProblem(new IOException("write failed", unchecked((int)0x80070000) | win32)));
+
+    [Fact]
+    public void GetWriteProblem_AccessDenied_IsNotWritable() =>
+        Assert.Equal(LibraryWriteProblem.NotWritable, bed.Store.GetWriteProblem(new UnauthorizedAccessException()));
 
     [Fact]
     public async Task Backup_Cancelled_ThrowsAndLeavesNoFile()

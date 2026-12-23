@@ -3,6 +3,7 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
@@ -101,6 +102,52 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
             },
             cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<EmbeddingModelRows>> GetModelRowCountsAsync(
+        IReadOnlyCollection<Id<IndexedFolder>>? folderIds,
+        IReadOnlyCollection<Id<MediaItem>>? itemIds,
+        CancellationToken cancellationToken = default) =>
+        connections.ReadAsync<IReadOnlyList<EmbeddingModelRows>>(
+            async (db, token) =>
+            {
+                var totals = new Dictionary<Id<ModelRegistration>, (int Rows, int Dimension)>();
+                void Add(IEnumerable<(Id<ModelRegistration> ModelId, int Rows, int Dimension)> rows)
+                {
+                    foreach (var (modelId, count, dimension) in rows)
+                    {
+                        totals[modelId] = totals.TryGetValue(modelId, out var seen) ? (seen.Rows + count, Math.Max(seen.Dimension, dimension)) : (count, dimension);
+                    }
+                }
+
+                // Chunked, so a big selection stays under SQLite's parameter limit.
+                foreach (var chunk in itemIds is null ? [null] : itemIds.Chunk(500).Select(items => (IReadOnlyCollection<Id<MediaItem>>?)items))
+                {
+                    var rows = from embedding in db.Embeddings.AsNoTracking()
+                               join item in db.MediaItems.AsNoTracking() on embedding.ItemId equals item.Id
+                               where item.Status != MediaItemStatus.Excluded
+                               select new { embedding, item };
+                    if (folderIds is not null)
+                    {
+                        var folders = folderIds.ToList();
+                        rows = rows.Where(row => folders.Contains(row.item.FolderId));
+                    }
+
+                    if (chunk is not null)
+                    {
+                        var items = chunk.ToList();
+                        rows = rows.Where(row => items.Contains(row.item.Id));
+                    }
+
+                    var grouped = await rows.GroupBy(row => row.embedding.ModelId)
+                        .Select(group => new { ModelId = group.Key, Rows = group.Count(), Dimension = group.Max(row => row.embedding.Dimension) })
+                        .ToListAsync(token).ConfigureAwait(false);
+                    Add(grouped.Select(group => (group.ModelId, group.Rows, group.Dimension)));
+                }
+
+                return [.. totals.Select(pair => new EmbeddingModelRows(pair.Key, pair.Value.Rows, pair.Value.Dimension))];
+            },
+            cancellationToken);
 
     /// <inheritdoc />
     public async Task<int> RemoveSupersededAsync(IReadOnlyCollection<Id<ModelRegistration>> keptModelIds, CancellationToken cancellationToken = default)
@@ -206,6 +253,48 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
             cancellationToken);
     }
 
+    /// <summary>
+    /// Raises <see cref="Changed"/> for embeddings that a library package merge wrote and committed. They're read back
+    /// in batches on the writer, so a large merge doesn't keep every vector in memory, and a change made since then is
+    /// announced as it is now, in order.
+    /// </summary>
+    /// <param name="written">The items and models written.</param>
+    /// <returns>A task that completes when every batch was announced.</returns>
+    internal async Task AnnounceAsync(IReadOnlyList<(Id<MediaItem> ItemId, Id<ModelRegistration> ModelId)> written)
+    {
+        foreach (var batch in written.Distinct().Chunk(MediaItemRepository.BatchSize))
+        {
+            await writer.ExecuteAsync((db, token) => ReadCommittedAsync(db, batch, token), RaiseChanged, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<IReadOnlyList<CommittedEmbeddings>> ReadCommittedAsync(
+        LibraryDbContext db,
+        (Id<MediaItem> ItemId, Id<ModelRegistration> ModelId)[] written,
+        CancellationToken cancellationToken)
+    {
+        var itemIds = written.Select(pair => pair.ItemId).Distinct().ToList();
+        var documents = await ReadDocumentIdsAsync(db, itemIds, cancellationToken).ConfigureAwait(false);
+        var embeddings = (await db.Embeddings.AsNoTracking().Where(embedding => itemIds.Contains(embedding.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToLookup(embedding => (embedding.ItemId, embedding.ModelId));
+        var keyframes = await db.Keyframes.AsNoTracking().Where(keyframe => itemIds.Contains(keyframe.ItemId))
+            .ToDictionaryAsync(keyframe => keyframe.Id, cancellationToken).ConfigureAwait(false);
+        return
+        [
+            .. written.Where(pair => documents.ContainsKey(pair.ItemId)).Select(pair =>
+            {
+                var ordered = embeddings[pair]
+                    .OrderBy(embedding => embedding.KeyframeId is { } id && keyframes.TryGetValue(id, out var frame) ? frame.Index : -1)
+                    .ToList();
+                return new CommittedEmbeddings(documents[pair.ItemId], new ItemEmbeddings(pair.ItemId, pair.ModelId, ordered))
+                {
+                    KeyframeTimes = ordered.Select(embedding => embedding.KeyframeId).OfType<Id<Keyframe>>().Distinct()
+                        .Where(keyframes.ContainsKey).ToDictionary(id => id, id => keyframes[id].Timestamp),
+                };
+            }),
+        ];
+    }
+
     private static void Validate(ItemEmbeddings change)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -274,7 +363,7 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
             .Select(pair => new CommittedEmbeddings(documents[pair.ItemId], new ItemEmbeddings(pair.ItemId, pair.ModelId, [])))];
     }
 
-    private static async Task<IReadOnlyList<CommittedEmbeddings>> WriteAsync(
+    internal static async Task<IReadOnlyList<CommittedEmbeddings>> WriteAsync(
         LibraryDbContext db,
         IReadOnlyList<ItemEmbeddings> changes,
         bool removeOtherModels,

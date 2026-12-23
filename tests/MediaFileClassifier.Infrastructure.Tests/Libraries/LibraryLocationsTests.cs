@@ -149,6 +149,12 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public ILibraryMaintenance Maintenance => throw new NotSupportedException();
 
+        public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageWriter PackageWriter => throw new NotSupportedException();
+
+        public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageMerger PackageMerger => throw new NotSupportedException();
+
+        public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.IPackageImportReportStore ImportReport => throw new NotSupportedException();
+
         public Task UpdateLibraryAsync(Domain.Libraries.Library library, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task UpdateSettingsAsync(Func<Domain.Libraries.LibrarySettings, Domain.Libraries.LibrarySettings> change, CancellationToken cancellationToken = default) => throw new NotSupportedException();

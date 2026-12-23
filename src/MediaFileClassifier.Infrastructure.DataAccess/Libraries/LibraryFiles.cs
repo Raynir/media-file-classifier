@@ -12,6 +12,9 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 ///   library.lock
 ///   thumbnails/&lt;2 hex digits&gt;/&lt;item-id&gt;-&lt;size&gt;.webp, &lt;item-id&gt;-frame-&lt;n&gt;.webp, and either with .&lt;32 hex&gt;.tmp
 ///   backups/library-v&lt;n&gt;-&lt;time&gt;.db, library-damaged-&lt;time&gt;.db, and either with -wal, -shm or -journal
+///   imports/last.mfcpkg, last.mfcpkg.partial, and either with -wal, -shm or -journal; pending-backups.txt, pending-backups.txt.partial
+///   covers/&lt;32 hex&gt;.webp, and with .tmp
+///   search-images/&lt;32 hex&gt;.webp, and with .tmp
 /// </code>
 /// Names are compared ignoring case, as Windows does.
 /// </summary>
@@ -53,7 +56,23 @@ internal static partial class LibraryFiles
     /// </summary>
     /// <param name="name">The file name.</param>
     /// <returns><c>true</c> if the app wrote it.</returns>
-    public static bool IsBackupFile(string name) => BackupFileName().IsMatch(name);
+    public static bool IsBackupFile(string name) => LibraryLayout.IsBackupFileName(name);
+
+    /// <summary>
+    /// Checks whether a file in <c>imports/</c> is the copy of the last imported package, the one of an unfinished import,
+    /// a SQLite side file of either, or the record of backups left by killed imports.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns><c>true</c> if the app wrote it.</returns>
+    public static bool IsImportFile(string name) => ImportFileName().IsMatch(name);
+
+    /// <summary>
+    /// Checks whether a file in <c>covers/</c> or <c>search-images/</c> is a picture copy the app stored, or its
+    /// temporary file. Both folders use the same names.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns><c>true</c> if the app wrote it.</returns>
+    public static bool IsPictureCopyFile(string name) => LibraryLayout.IsPictureCopyFileName(name);
 
     [GeneratedRegex(@"^[0-9a-f]{2}$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ThumbnailShardName();
@@ -63,8 +82,6 @@ internal static partial class LibraryFiles
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ThumbnailFileName();
 
-    [GeneratedRegex(
-        @"^library-(v\d{1,9}|damaged)-\d{8}-\d{6}-\d{3}\.db(-wal|-shm|-journal)?$",
-        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex BackupFileName();
+    [GeneratedRegex(@"^(last\.mfcpkg(\.partial)?(-wal|-shm|-journal)?|pending-backups\.txt(\.partial)?)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex ImportFileName();
 }

@@ -75,6 +75,15 @@ internal sealed class FakeLibraryStore : ILibraryStore
 
     public IReadOnlyList<LibraryBackup> GetBackups(string libraryDirectory) => Backups;
 
+    public Task RemoveUnfinishedJobsAsync(string databasePath, string jobType, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public string KeepAsReplaced(string damagedPath) => damagedPath;
+
+    public LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion) =>
+        new(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, $"library-v{schemaVersion}-fake.db"), DateTimeOffset.UnixEpoch, schemaVersion);
+
+    public LibraryWriteProblem GetWriteProblem(Exception exception) => LibraryWriteProblem.Other;
+
     public Task<IntegrityCheckResult> CheckBackupAsync(string backupPath, CancellationToken cancellationToken = default) =>
         Task.FromResult(new IntegrityCheckResult([]));
 
@@ -156,6 +165,18 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
     public ILibraryMaintenance? MaintenanceService { get; set; }
 
     public ILibraryMaintenance Maintenance => MaintenanceService ?? throw new NotSupportedException();
+
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageWriter? PackageWriterService { get; set; }
+
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageWriter PackageWriter => PackageWriterService ?? throw new NotSupportedException();
+
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageMerger? PackageMergerService { get; set; }
+
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.ILibraryPackageMerger PackageMerger => PackageMergerService ?? throw new NotSupportedException();
+
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.IPackageImportReportStore? ImportReportStore { get; set; }
+
+    public MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.IPackageImportReportStore ImportReport => ImportReportStore ?? throw new NotSupportedException();
 
     public bool IsDisposed { get; private set; }
 

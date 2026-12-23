@@ -16,7 +16,9 @@ A library is one self-contained folder, so it can be backed up or moved as a uni
     a7/              last two hex digits of the item ID
       019a3b2c-...-0000000000a7.webp
   backups/
-    library-v1-20261030-120000-000.db   taken before a schema migration
+    library-v1-20261030-120000-000.db   taken before a schema migration or a metadata import
+  imports/
+    last.mfcpkg      copy of the last imported metadata package
 ```
 
 - **Create:** `ILibraryStore.CreateAsync(parent, name)` creates the folder, the database at the latest schema, the library record and `thumbnails/`. It fails with `AlreadyExists` if a non-empty folder of that name exists. If creating fails or is cancelled after the lock is taken, it removes what it made, so the library can be created again.
@@ -33,6 +35,12 @@ Thumbnails are files on disk, not database rows, to keep the database small; at 
   - Its head is a timestamp and would cluster.
 - **Keyed by item:** deleting or regenerating an item's thumbnail touches only its own files. Duplicates get separate thumbnails.
 - **Two sizes:** each item has `<item-id>-256.webp` and `<item-id>-512.webp`, WebP at quality 80, 256 and 512 pixels on the longest edge, never upscaled (E03-S04). `IThumbnailCache` finds, writes and deletes them; see `docs/thumbnails.md`.
+
+### Imported package (E07-S09)
+
+A metadata import copies the package to `imports/last.mfcpkg.partial`, matches and merges from that copy, and renames it to `last.mfcpkg` once the merge is saved. The matches that need review are merged from `last.mfcpkg` later, also after a restart. A cancelled or failed import deletes its unfinished copy and keeps the previous one. The next import overwrites a copy that a crash left.
+
+Every import makes a backup first, and at most one is kept for Undo (D931). A backup that a killed import left, or one whose report couldn't be stored, would stay for good, so the import writes its name into `imports/pending-backups.txt` (one file name per line) as soon as the backup exists, and strikes it out when the import ends with the backup deleted or named by its report. The next successful import deletes the backups still listed, after its own report is stored (DNEW-19, extending DNEW-14). A cancelled or failed import deletes only its own backup and leaves the older ones listed. The record is read as untrusted: only a bare file name of the kind the app writes into `backups/` is deleted, and a damaged or unreadable record deletes nothing and fails no import.
 
 ### Lock file (D077)
 
@@ -55,9 +63,12 @@ Thumbnails are files on disk, not database rows, to keep the database small; at 
   | `<name>.mfc/` | `library.db`, `library.db-wal`, `library.db-shm`, `library.db-journal`, `library.db.restoring`, `library.lock` |
   | `thumbnails/<2 hex digits>/` | `<item-id>-<size>.webp`, `<item-id>-frame-<n>.webp`, and either with `.<32 hex>.tmp` |
   | `backups/` | `library-v<n>-<time>.db`, `library-damaged-<time>.db`, and either with `-wal`, `-shm` or `-journal` |
+  | `imports/` | `last.mfcpkg`, `last.mfcpkg.partial`, and either with `-wal`, `-shm` or `-journal`; `pending-backups.txt` |
+  | `covers/` | `<32 hex>.webp` (a custom collection cover), and with `.tmp` |
+  | `search-images/` | `<32 hex>.webp` (the picture of an image search), and with `.tmp` |
 
 - **Never recursive:** each delete is of one named file, or of a folder that's already empty. A folder that is a link (junction or symbolic link) isn't looked into.
-- **Order:** the database is read first, so a `library.db` that isn't a library gives `NotALibrary` and nothing is deleted. Then the lock is taken, so a library open in another instance gives `InUse`. The database goes next; if it can't be deleted, nothing is (`NotWritable`). Then the side files, thumbnails and backups, then the lock file, and last the library folder if it's empty. Files that can't be deleted after the database are logged and listed as kept.
+- **Order:** the database is read first, so a `library.db` that isn't a library gives `NotALibrary` and nothing is deleted. Then the lock is taken, so a library open in another instance gives `InUse`. The database goes next; if it can't be deleted, nothing is (`NotWritable`). Then the side files, thumbnails, backups, covers and search pictures, then the lock file, and last the library folder if it's empty. Files that can't be deleted after the database are logged and listed as kept.
 - **Cut short:** if the app stops after the database is deleted, the `.mfc` folder keeps some library files and no database. Deleting it again finishes the job: the confirmation says so, and only the known files above go.
 - **Confirmation data:** `InspectAsync` reads a closed library's name and item count with plain SQL while holding the lock, so looking doesn't migrate it.
 - A new file the app writes into the library folder must be added to `LibraryFiles`, or deleting a library leaves it behind.
@@ -153,6 +164,7 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
 - **Review state (E08-S01, schema 23):** `media_item.review_status` (Unreviewed 0, Reviewed 1) and `review_outcome` (Accepted 0, Edited 1, Rejected 2; null exactly while Unreviewed). `review_status_changed_at` is the review date. Items reviewed before schema 23 became Accepted. `ix_media_item_review_queue` on (`review_status`, `status`, `imported_at`, `id`) serves the review queue. The migration's Down uses a plain `ALTER TABLE … DROP COLUMN`, because EF's table rebuild breaks the triggers on `media_item`.
 - **Staged runs (E08-S06-T03, schema 25):** `analysis_run.is_staged` marks a completed run stored for review: neither active nor a previous run, never pruned by retention, and replaced when a newer run of its analyzer is applied. The partial index `ix_analysis_run_staged` (on `item_id`, where staged) serves the New suggestions scope. The Down migration uses a plain `ALTER TABLE … DROP COLUMN`, like schema 23.
 - **Search history (E09-S08, schema 29):** `search_history_entry` has one row per search the user ran: mode (Text 0, Similar 1, Image 2), the trimmed text, the filters as filter-state JSON, the similar items (a JSON array, no foreign key: an entry outlives its items), the name shown (first similar item or picture file name), the stored picture's file name for an image search, the time and `match_key` (mode, upper-cased text, filters, items or the picture's SHA-256), unique. Recording deletes the row with the same key, inserts the new one and trims to the newest 50 in one write. The pictures are 512 px WebP copies in the library's `search-images` folder; copies no row uses are deleted after each change.
+- **Metadata import report (E07-S09, schema 32):** the report of the last import only (D935). `package_import` has at most one row: the package, the times, the pre-import backup's file name (null when Undo is over) and the footer's numbers as JSON. `package_import_item` has one row per package item with how it matched and the user's decision; its `package_import_match` and `package_import_conflict` rows are deleted with it. A tag conflict keeps the incoming tag's other-language form (`incoming_other_form`, `incoming_is_other_form_derived`), so taking it keeps a form the dictionary doesn't know. Library items aren't foreign keys, so the report still lists a match whose item was removed.
 - **Metadata updates:** `IItemMetadataRepository.UpdateAsync` loads the item's rows into an `ItemMetadata`, applies the domain change, and replaces the item's rows, all in one write.
 
 ### Schema versions and migrations
@@ -173,6 +185,10 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
   3. Raise `Library.CurrentSchemaVersion` by one.
   4. Run the tests. `LibraryStoreTests.OpenAsync_LibraryAtEachOlderVersion_BacksUpAndUpgradesKeepingData` rolls a library back to every older version and upgrades it again. It also checks that the upgraded columns match a new library's, and that an item keeps its values and can save new ones.
 - **Generated code:** files in `Migrations/` are marked `generated_code` in `.editorconfig`, so the style analyzers skip them. EF can't index complex-type columns, so the hash indexes are hand-written SQL in the initial migration.
+
+### Reading a consistent snapshot
+
+A read of several queries that must agree (the activity page, a transcript, the search list, a package export, the import report) goes through `ReadSnapshot.BeginSnapshotAsync`, which opens a **deferred** transaction. EF's default `BeginTransactionAsync` is `BEGIN IMMEDIATE` in this app, which takes the write lock, so a read built on it waits for a long write such as a metadata import's merge or fails with "database is locked". A deferred transaction reads one snapshot in WAL mode and never waits for the writer. Use it for every new multi-query read.
 
 ## Integrity check and backup (D073)
 

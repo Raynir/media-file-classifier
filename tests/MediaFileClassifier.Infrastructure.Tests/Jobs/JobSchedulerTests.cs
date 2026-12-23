@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.TestSupport;
 using MediaFileClassifier.Testing.Timing;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Jobs;
@@ -243,6 +244,132 @@ public sealed class JobSchedulerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CancelJobAsync_NotStored_QueuesTheStoppedWorkAgain_AndTheJobFinishes()
+    {
+        var runs = 0;
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) =>
+            Interlocked.Increment(ref runs) == 1 ? Task.Delay(TimeSpan.FromMinutes(1), token) : Task.CompletedTask);
+        Start([handler]);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        await TestWait.UntilAsync(() => runs == 1, () => "the work to start");
+        await ExecuteAsync("CREATE TRIGGER fail_cancel BEFORE UPDATE ON processing_job WHEN NEW.finished_at IS NOT NULL AND EXISTS (SELECT 1 FROM work_item WHERE job_id = NEW.id AND finished_at IS NULL) BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => scheduler.CancelJobAsync(jobId, Token));
+
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+        Assert.Equal(2, runs);
+    }
+
+    [Fact]
+    public async Task CancelJobAsync_GivenUpWhileAWriteBlocksIt_RunsTheStoppedWorkAgain()
+    {
+        var runs = 0;
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) =>
+            Interlocked.Increment(ref runs) == 1 ? Task.Delay(TimeSpan.FromMinutes(1), token) : Task.CompletedTask);
+        Start([handler]);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        await TestWait.UntilAsync(() => runs == 1, () => "the work to start");
+        using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        await using (var connection = new SqliteConnection($"Data Source={bed.Library.Layout.DatabasePath};Pooling=False"))
+        {
+            // Holds the write lock, so neither the cancel nor the stopped work can be stored.
+            await connection.OpenAsync(Token);
+            await using var write = connection.BeginTransaction();
+            var cancel = scheduler.CancelJobAsync(jobId, giveUp.Token);
+            await giveUp.CancelAsync();
+            await write.RollbackAsync(Token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancel);
+        }
+
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+        Assert.Equal(2, runs);
+    }
+
+    [Fact]
+    public async Task CancelJobAsync_ATokenCallbackThrows_StillStopsAllWorkAndStoresTheCancel()
+    {
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, async (_, token) =>
+        {
+            await using var registration = token.Register(() => throw new InvalidOperationException("Simulated failure."));
+            await Task.Delay(TimeSpan.FromMinutes(1), token);
+        });
+        Start([handler], cpu: 2);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, Enumerable.Repeat(new WorkItemRequest("stage"), 2)), Token);
+        await TestWait.UntilAsync(() => handler.Started.Count == 2, () => "both to start");
+
+        Assert.True(await scheduler.CancelJobAsync(jobId, Token));
+
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 0, () => "no running work");
+        Assert.All(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token), item => Assert.Equal(WorkItemState.Cancelled, item.State));
+    }
+
+    [Fact]
+    public async Task CancelJobAsync_StoppedWorkFailsWithATransientError_IsCancelledNotRetried()
+    {
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, async (_, token) =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromMinutes(1), token);
+            }
+            catch (OperationCanceledException)
+            {
+                throw new IOException("The file is in use.", unchecked((int)0x80070020));
+            }
+        });
+        Start([handler]);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        await TestWait.UntilAsync(() => handler.Started.Count == 1, () => "the work to start");
+
+        Assert.True(await scheduler.CancelJobAsync(jobId, Token));
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 0, () => "no running work");
+
+        Assert.Equal(ProcessingJobState.Cancelled, (await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State);
+        Assert.Equal(WorkItemState.Cancelled, Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token)).State);
+    }
+
+    [Fact]
+    public async Task CancelJobAsync_AfterTheFinalStepBegan_IsRefused_AndTheJobCompletes()
+    {
+        using var release = new SemaphoreSlim(0);
+        var final = false;
+        Start([new TestStageHandler("stage", ResourcePool.Cpu, async (context, token) =>
+        {
+            context.BeginFinalStep(token);
+            Volatile.Write(ref final, true);
+            await release.WaitAsync(token);
+        })]);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        await TestWait.UntilAsync(() => Volatile.Read(ref final), () => "the final step");
+
+        Assert.False(await scheduler.CancelJobAsync(jobId, Token));
+        release.Release();
+
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+    }
+
+    [Fact]
+    public async Task BeginFinalStep_OfACancelledJob_Throws()
+    {
+        var made = false;
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, async (context, token) =>
+        {
+            await Task.Delay(TimeSpan.FromMinutes(1), token).ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            context.BeginFinalStep(token);
+            made = true;
+        });
+        Start([handler]);
+        var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        await TestWait.UntilAsync(() => handler.Started.Count == 1, () => "the work to start");
+
+        Assert.True(await scheduler.CancelJobAsync(jobId, Token));
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 0, () => "no running work");
+
+        Assert.False(made);
+        Assert.Equal(ProcessingJobState.Cancelled, (await bed.Library.Jobs.GetJobAsync(jobId, Token))!.State);
+    }
+
+    [Fact]
     public async Task Progress_FollowsTheWorkItems_AndForgetsTheFinishedJob()
     {
         using var gate = new SemaphoreSlim(0);
@@ -282,6 +409,17 @@ public sealed class JobSchedulerTests : IAsyncLifetime
 
     internal static JobRequest Job(JobPriority priority, IEnumerable<WorkItemRequest> workItems) =>
         new("test", "Test job", priority, [.. workItems]);
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={bed.Library.Layout.DatabasePath};Pooling=False");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // SQL written in this file.
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        await command.ExecuteNonQueryAsync(Token);
+    }
 
     private void Start(IEnumerable<IStageHandler> handlers, int io = 4, int cpu = 2, int ai = 1, bool startPaused = false)
     {

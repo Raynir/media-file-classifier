@@ -5,6 +5,7 @@ using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
+using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.Ui.ViewModels.Review;
 
 namespace MediaFileClassifier.Ui.Libraries;
@@ -19,6 +20,7 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="grid">Gets the media browser.</param>
 /// <param name="review">The Review page view model.</param>
 /// <param name="runComparison">Creates a re-analysis comparison, or <see langword="null"/> when it isn't offered.</param>
+/// <param name="importReport">The metadata import's report page, or <see langword="null"/> where there's none.</param>
 /// <param name="singleReview">Single-item review (E08-S02), or <see langword="null"/> when it isn't offered.</param>
 public sealed class BrowserPages(
     ShellRegions regions,
@@ -26,7 +28,8 @@ public sealed class BrowserPages(
     Func<ThumbnailGridViewModel> grid,
     ReviewPageViewModel review,
     Func<RunComparisonViewModel>? runComparison = null,
-    Lazy<SingleReviewViewModel>? singleReview = null)
+    Lazy<SingleReviewViewModel>? singleReview = null,
+    Lazy<ImportReportViewModel>? importReport = null)
     : IRunComparisonHost
 {
     private ViewModelBase? beforeSingleReview;
@@ -61,6 +64,43 @@ public sealed class BrowserPages(
     public event EventHandler? RunComparisonClosed;
 
     /// <summary>
+    /// Gets a value indicating whether the report of the last metadata import is shown.
+    /// </summary>
+    public bool IsImportReportShown => importReport is { IsValueCreated: true } created && ReferenceEquals(regions.Browser, created.Value);
+
+    /// <summary>
+    /// Shows the report of the last metadata import in the place of the item view.
+    /// </summary>
+    public void ShowImportReport()
+    {
+        if (importReport is null || !LeaveRunComparison(ShowImportReport))
+        {
+            return;
+        }
+
+        var page = importReport.Value;
+        if (!IsImportReportShown)
+        {
+            if (IsReviewShown)
+            {
+                review.Deactivate();
+            }
+            else if (IsDuplicatesShown)
+            {
+                duplicates.Deactivate();
+            }
+            else
+            {
+                replaced = regions.Browser;
+            }
+
+            regions.Browser = page;
+        }
+
+        _ = page.ActivateAsync();
+    }
+
+    /// <summary>
     /// Shows the Review page in place of the media browser, and loads it (E08-S01-T04).
     /// </summary>
     public void ShowReview()
@@ -76,6 +116,7 @@ public sealed class BrowserPages(
             return;
         }
 
+        LeaveImportReport();
         if (!IsReviewShown)
         {
             if (IsDuplicatesShown)
@@ -103,6 +144,7 @@ public sealed class BrowserPages(
             return;
         }
 
+        LeaveImportReport();
         if (!IsDuplicatesShown)
         {
             if (IsReviewShown)
@@ -137,6 +179,10 @@ public sealed class BrowserPages(
         else if (IsDuplicatesShown)
         {
             duplicates.Deactivate();
+        }
+        else if (IsImportReportShown)
+        {
+            importReport!.Value.Deactivate();
         }
         else
         {
@@ -246,6 +292,17 @@ public sealed class BrowserPages(
 
         _ = LeaveAsync(page, then);
         return false;
+    }
+
+    // Another page takes the report's place: what the report replaced stays remembered.
+    private void LeaveImportReport()
+    {
+        if (IsImportReportShown)
+        {
+            importReport!.Value.Deactivate();
+            regions.Browser = replaced;
+            replaced = null;
+        }
     }
 
     // Single review fills the window; a command that opens another page leaves it first, asking about staged edits.

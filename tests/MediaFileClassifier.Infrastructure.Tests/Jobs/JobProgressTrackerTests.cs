@@ -501,6 +501,69 @@ public sealed class JobProgressTrackerTests
     }
 
     [Fact]
+    public void RemoveJob_RaisesJobCancelledOnce_WithTheJob_AndNotJobFinished()
+    {
+        var finished = new List<JobFinishedEventArgs>();
+        var cancelled = new List<JobFinishedEventArgs>();
+        tracker.JobFinished += (_, e) => finished.Add(e);
+        tracker.JobCancelled += (_, e) => cancelled.Add(e);
+        var job = NewJob();
+        tracker.AddWork(job, Items(job, "stage", 2));
+
+        tracker.RemoveJob(job.Id);
+        tracker.RemoveJob(job.Id);
+        tracker.RemoveJob(NewJob().Id);
+
+        var report = Assert.Single(cancelled);
+        Assert.Equal(job.Id, report.Progress.JobId);
+        Assert.Equal(ProcessingJobState.Cancelled, report.State);
+        Assert.Empty(finished);
+    }
+
+    [Fact]
+    public void ACancelledJobsLastWorkEndingBeforeRemoveJob_RaisesJobCancelledOnce()
+    {
+        var finished = new List<JobFinishedEventArgs>();
+        var cancelled = new List<JobFinishedEventArgs>();
+        tracker.JobFinished += (_, e) => finished.Add(e);
+        tracker.JobCancelled += (_, e) => cancelled.Add(e);
+        var job = NewJob();
+        var items = Items(job, "stage", 1);
+        tracker.AddWork(job, items);
+
+        // The cancel is stored, so the work ends with a cancelled job before the scheduler calls RemoveJob (MFC-1194).
+        var stored = job.ChangeState(ProcessingJobState.Cancelled, Start);
+        tracker.Finished(items[0].ChangeState(WorkItemState.Cancelled, Start), stored);
+        tracker.RemoveJob(job.Id);
+
+        Assert.Empty(finished);
+        var report = Assert.Single(cancelled);
+        Assert.Equal(job.Id, report.Progress.JobId);
+        Assert.Equal(ProcessingJobState.Cancelled, report.State);
+        Assert.Empty(tracker.Current.Jobs);
+    }
+
+    [Fact]
+    public void Clear_RaisesJobCancelledForEveryTrackedJob_AndNotJobFinished()
+    {
+        var finished = new List<JobFinishedEventArgs>();
+        var cancelled = new List<JobFinishedEventArgs>();
+        tracker.JobFinished += (_, e) => finished.Add(e);
+        tracker.JobCancelled += (_, e) => cancelled.Add(e);
+        var first = NewJob();
+        var second = NewJob();
+        tracker.AddWork(first, Items(first, "stage", 2));
+        tracker.AddWork(second, Items(second, "stage", 1));
+
+        tracker.Clear();
+        tracker.Clear();
+
+        Assert.Equal(new[] { first.Id.Value, second.Id.Value }.Order(), cancelled.Select(e => e.Progress.JobId.Value).Order());
+        Assert.All(cancelled, e => Assert.Equal(ProcessingJobState.Cancelled, e.State));
+        Assert.Empty(finished);
+    }
+
+    [Fact]
     public void Summary_AddsUpTheJobs_AndRemoveJobForgetsOne()
     {
         var first = NewJob();

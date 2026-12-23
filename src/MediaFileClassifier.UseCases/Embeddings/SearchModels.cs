@@ -90,7 +90,7 @@ public static class SearchModels
         SameModel(left.ProviderId, left.ModelName, left.Version, right.ProviderId, right.ModelName, right.Version);
 
     // The one rule: provider and model name equal, the version compared only when both have one.
-    private static bool SameModel(string leftProvider, string leftName, string? leftVersion, string rightProvider, string rightName, string? rightVersion) =>
+    internal static bool SameModel(string leftProvider, string leftName, string? leftVersion, string rightProvider, string rightName, string? rightVersion) =>
         string.Equals(leftProvider, rightProvider, StringComparison.Ordinal)
         && string.Equals(leftName, rightName, StringComparison.Ordinal)
         && (leftVersion is null || rightVersion is null || string.Equals(leftVersion, rightVersion, StringComparison.Ordinal));

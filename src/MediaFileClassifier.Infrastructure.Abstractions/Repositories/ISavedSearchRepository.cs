@@ -98,7 +98,7 @@ public enum SavedSearchWriteOutcome
 /// <param name="SimilarItemIds">The items of a "find similar" search.</param>
 /// <param name="SimilarName">The first item's file name of a "find similar" search.</param>
 /// <param name="ImageName">The reference picture's file name of an image search.</param>
-/// <param name="HasImage">Whether an image search still has its embedding, model and picture, which the list doesn't load.</param>
+/// <param name="HasImage">Whether an image search still has its embedding, model and a non-empty picture, which the list doesn't load.</param>
 public sealed record SavedSearchListing(
     Id<SavedSearch> Id,
     string Name,

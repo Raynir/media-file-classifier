@@ -4,6 +4,28 @@ What's new in each version of Media File Classifier, in plain words. These are t
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-24
+
+### New
+
+- **Export metadata.** Save what the app knows about your files (tags, descriptions, favorites, collections, saved searches and analysis results) to one library package, for the whole library, chosen folders or the selected files. You can also export a spreadsheet (.csv) or a JSON file for other programs. Your media files themselves aren't copied. Find it in Library › Export metadata….
+- **Import metadata.** Bring a library package into the library you have open, for example from another computer. The app finds the same files even if they were moved or renamed, and merges what it's sure about. When your library and the package disagree, your value stays until you decide. Find it in Library › Import metadata….
+- **Import report.** After an import, a report shows which files matched, which matches need your review, which weren't found and where values differ. Confirm or skip matches one by one or all together, and choose which values to keep. Library › Last import report… opens it again.
+- **Undo import.** Every import makes a backup first, so you can take the whole import back within 14 days, or until your next import. The app tells you first what you changed since then, because those changes are undone too.
+
+### Improved
+
+- The rows of the "Why it matched" card can be used from the keyboard.
+- The Transcript tab highlights your search words only when the video was found by what is said in it.
+- The red buttons for actions that delete or replace something are easier to read in the dark theme.
+
+### Fixed
+
+- Deleting a library left its custom collection covers and image search pictures on the disk.
+- Processing that was paused and resumed at just the wrong moment could stay waiting until something else started.
+- A saved image search whose picture is damaged was still listed as an image search.
+- The tooltip of a saved picture search had an empty gap under the picture.
+
 ## 1.7.0 — 2026-12-20
 
 ### New

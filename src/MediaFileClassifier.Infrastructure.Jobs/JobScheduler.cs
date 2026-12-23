@@ -58,8 +58,14 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     private readonly HashSet<Id<ProcessingJob>> cancelledJobs = [];
     private readonly HashSet<ResourcePool> pausedPools = [];
 
+    // How many operations hold each pool (HoldPool), apart from the user's pauses.
+    private readonly Dictionary<ResourcePool, int> poolHolds = [];
+
     // Jobs paused while this scheduler runs, so their running work is settled; the stored job state is the truth.
     private readonly HashSet<Id<ProcessingJob>> pausedJobs = [];
+
+    // Jobs whose cancel or pause is being stored: none of their work starts, and stopped work isn't recorded meanwhile.
+    private readonly Dictionary<Id<ProcessingJob>, JobStop> stoppingJobs = [];
     private readonly Channel<bool> wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly CancellationTokenSource stopping = new();
     private readonly CancellationTokenSource aborting = new();
@@ -277,55 +283,60 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// <inheritdoc />
     public async Task<bool> CancelJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
     {
-        // Mark the job first, so its running work items end as Cancelled, not queued again.
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // The running work is stopped before the state is stored: the write waits for the write ahead of it, which can be
+        // the running work's own (a package merge), and stopping it only after that commits is too late (MFC-491).
         List<CancellationTokenSource> toCancel;
+        bool marked;
         lock (gate)
         {
-            cancelledJobs.Add(jobId);
-        }
-
-        var cancelled = false;
-        try
-        {
-            cancelled = await Library.Jobs.CancelJobAsync(jobId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            if (!cancelled)
+            if (running.Values.Any(work => work.JobId == jobId && work.IsFinal))
             {
-                lock (gate)
-                {
-                    cancelledJobs.Remove(jobId);
-                }
-            }
-        }
-
-        if (!cancelled)
-        {
-            return false;
-        }
-
-        progress.RemoveJob(jobId);
-
-        bool wasPaused;
-        lock (gate)
-        {
-            wasPaused = pausedJobs.Remove(jobId);
-            foreach (var pool in pools.Values)
-            {
-                pool.Buffer.RemoveAll(item => item.JobId == jobId);
+                return false;
             }
 
+            marked = cancelledJobs.Add(jobId);
+            BeginStop(jobId);
             toCancel = [.. running.Values.Where(work => work.JobId == jobId).Select(work => work.Cancellation)];
         }
 
-        await CancelAllAsync(toCancel).ConfigureAwait(false);
+        var cancelled = false;
+        var wasPaused = false;
+        try
+        {
+            await CancelAllAsync(toCancel).ConfigureAwait(false);
+            cancelled = await Library.Jobs.CancelJobAsync(jobId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            if (cancelled)
+            {
+                progress.RemoveJob(jobId);
+            }
+        }
+        finally
+        {
+            lock (gate)
+            {
+                if (cancelled)
+                {
+                    cancelledJobs.Add(jobId);
+                    wasPaused = pausedJobs.Remove(jobId);
+                }
+                else if (marked)
+                {
+                    // Work stopped for a cancel that wasn't stored goes back in the queue.
+                    cancelledJobs.Remove(jobId);
+                }
+            }
+
+            EndStop(jobId);
+        }
+
         if (wasPaused)
         {
             OnPauseChanged();
         }
 
-        return true;
+        return cancelled;
     }
 
     /// <inheritdoc />
@@ -454,27 +465,93 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public async Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
+    public IDisposable HoldPool(ResourcePool pool)
     {
-        // Stored first: from then on the job's queued work can't start (JobRepository.StartAsync checks it), so the
-        // running work found below is all there is to settle.
-        if (!await Library.Jobs.PauseJobAsync(jobId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
-        {
-            return false;
-        }
-
         lock (gate)
         {
-            pausedJobs.Add(jobId);
-            foreach (var pool in pools.Values)
+            poolHolds[pool] = poolHolds.GetValueOrDefault(pool) + 1;
+        }
+
+        LogHeld(pool);
+        OnPauseChanged();
+        Settle(new HoldScope(pool), work => work.Pool == pool);
+        return new PoolHold(this, pool);
+    }
+
+    /// <inheritdoc />
+    public bool IsPoolHeld(ResourcePool pool)
+    {
+        lock (gate)
+        {
+            return poolHolds.ContainsKey(pool);
+        }
+    }
+
+    private void ReleasePool(ResourcePool pool)
+    {
+        lock (gate)
+        {
+            if (poolHolds[pool] > 1)
             {
-                pool.Buffer.RemoveAll(item => item.JobId == jobId);
+                poolHolds[pool]--;
+                return;
             }
+
+            poolHolds.Remove(pool);
+            pools[pool].Exhausted = false;
+            pools[pool].Stale = true;
+        }
+
+        LogReleased(pool);
+        OnPauseChanged();
+        Wake();
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // The grace period starts before the state is stored, because the write can wait for the running work's own write,
+        // see CancelJobAsync. BeginStop keeps the job's queued work from starting, so what runs now is all there is to
+        // settle; once stored, JobRepository.StartAsync refuses it.
+        bool alreadyPaused;
+        lock (gate)
+        {
+            alreadyPaused = pausedJobs.Contains(jobId);
+            BeginStop(jobId);
+        }
+
+        try
+        {
+            if (!alreadyPaused)
+            {
+                Settle(jobId, work => work.JobId == jobId);
+            }
+
+            if (!await Library.Jobs.PauseJobAsync(jobId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            lock (gate)
+            {
+                pausedJobs.Add(jobId);
+            }
+
+            if (alreadyPaused)
+            {
+                // The entry was left from a pause the job finished in: the work that runs since isn't settled yet.
+                Settle(jobId, work => work.JobId == jobId);
+            }
+        }
+        finally
+        {
+            EndStop(jobId);
         }
 
         LogPaused(jobId.ToString());
         OnPauseChanged();
-        Settle(jobId, work => work.JobId == jobId);
         return true;
     }
 
@@ -614,7 +691,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         Wake();
     }
 
-    private static async Task CancelAllAsync(IEnumerable<CancellationTokenSource> cancellations)
+    private async Task CancelAllAsync(IEnumerable<CancellationTokenSource> cancellations)
     {
         foreach (var cancellation in cancellations)
         {
@@ -626,10 +703,102 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             {
                 // The work item finished in the meantime.
             }
+            catch (AggregateException exception)
+            {
+                // A callback of one handler's token failed: the other work must still stop, and the cancel be stored.
+                LogCancelCallbackFailed(exception);
+            }
         }
     }
 
     private void Wake() => wake.Writer.TryWrite(true);
+
+    /// <summary>
+    /// Keeps a job's work from starting while its cancel or pause is stored. Called under the lock; every call needs an
+    /// <see cref="EndStop"/>.
+    /// </summary>
+    private void BeginStop(Id<ProcessingJob> jobId)
+    {
+        if (!stoppingJobs.TryGetValue(jobId, out var stop))
+        {
+            stoppingJobs[jobId] = stop = new JobStop();
+        }
+
+        stop.Count++;
+        foreach (var pool in pools.Values)
+        {
+            pool.Buffer.RemoveAll(item => item.JobId == jobId);
+        }
+    }
+
+    private void EndStop(Id<ProcessingJob> jobId)
+    {
+        JobStop stop;
+        lock (gate)
+        {
+            stop = stoppingJobs[jobId];
+            if (--stop.Count > 0)
+            {
+                return;
+            }
+
+            stoppingJobs.Remove(jobId);
+
+            // Work was left out of the buffers meanwhile, and it runs if the stop wasn't stored.
+            MarkAllPoolsStale();
+        }
+
+        stop.Ended.SetResult();
+        Wake();
+    }
+
+    /// <summary>
+    /// Waits until a cancel or pause of the job is stored (or failed) before stopped work is recorded, so it's recorded
+    /// as what the job became: recorded earlier, a job without other work would count as completed.
+    /// </summary>
+    private async Task<WorkItem> SettleStoppedAsync(WorkItem workItem, WorkItem finished)
+    {
+        while (true)
+        {
+            Task ended;
+            lock (gate)
+            {
+                if (!stoppingJobs.TryGetValue(workItem.JobId, out var stop))
+                {
+                    // A cancelled job's work isn't queued again, also not for a retry.
+                    return finished.State == WorkItemState.Queued && cancelledJobs.Contains(workItem.JobId)
+                        ? workItem.ChangeState(WorkItemState.Cancelled, clock.GetUtcNow())
+                        : finished;
+                }
+
+                ended = stop.Ended.Task;
+            }
+
+            await ended.ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Marks running work as past the point where it can be cancelled, or cancels it if its job is being cancelled.
+    /// </summary>
+    private bool TryBeginFinalStep(Id<WorkItem> workItemId)
+    {
+        CancellationTokenSource cancellation;
+        lock (gate)
+        {
+            var work = running[workItemId];
+            if (!cancelledJobs.Contains(work.JobId))
+            {
+                work.IsFinal = true;
+                return true;
+            }
+
+            cancellation = work.Cancellation;
+        }
+
+        cancellation.Cancel();
+        return false;
+    }
 
     private void OnPauseChanged() => PauseChanged?.Invoke(this, EventArgs.Empty);
 
@@ -646,13 +815,14 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets whether a pause scope (<see cref="AllScope"/>, a <see cref="ResourcePool"/> or a job ID) is paused. Called
+    /// Gets whether a pause scope (<see cref="AllScope"/>, a <see cref="ResourcePool"/>, a hold or a job ID) is paused. Called
     /// under the lock.
     /// </summary>
     private bool IsScopePaused(object scope) => scope switch
     {
         ResourcePool pool => pausedPools.Contains(pool),
-        Id<ProcessingJob> jobId => pausedJobs.Contains(jobId),
+        HoldScope hold => poolHolds.ContainsKey(hold.Pool),
+        Id<ProcessingJob> jobId => pausedJobs.Contains(jobId) || stoppingJobs.ContainsKey(jobId),
         _ => paused,
     };
 
@@ -931,7 +1101,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             foreach (var workItem in queued.Where(workItem => workItem.RetryAt is null || workItem.RetryAt <= now))
             {
                 var pool = pools[workItem.Pool];
-                if (!running.ContainsKey(workItem.Id) && !waitingStages.Contains(workItem.Stage) && !pool.Buffer.Any(buffered => buffered.Id == workItem.Id))
+                if (!running.ContainsKey(workItem.Id) && !stoppingJobs.ContainsKey(workItem.JobId) && !waitingStages.Contains(workItem.Stage) && !pool.Buffer.Any(buffered => buffered.Id == workItem.Id))
                 {
                     pool.Buffer.Add(workItem);
                 }
@@ -969,7 +1139,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                 lock (gate)
                 {
                     // Checked under the lock, so work can't start after Pause has taken its snapshot of the running work.
-                    if (pool.Running >= pool.Limit || paused || pausedPools.Contains(resource))
+                    if (pool.Running >= pool.Limit || paused || pausedPools.Contains(resource) || poolHolds.ContainsKey(resource))
                     {
                         break;
                     }
@@ -997,8 +1167,10 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                 {
                     // The page replaces the read-ahead, so it stays small; boosted work read by LoadBoostedAsync stays.
                     pool.Buffer.RemoveAll(item => Rank(item) != 1);
-                    pool.Buffer.AddRange(page.Where(item => !running.ContainsKey(item.Id) && !pool.Buffer.Any(buffered => buffered.Id == item.Id)));
-                    pool.Exhausted = page.Count == 0;
+                    pool.Buffer.AddRange(page.Where(item => !running.ContainsKey(item.Id) && !stoppingJobs.ContainsKey(item.JobId) && !pool.Buffer.Any(buffered => buffered.Id == item.Id)));
+
+                    // A page with only work of jobs being stopped counts as empty; EndStop makes the pool read again.
+                    pool.Exhausted = page.All(item => stoppingJobs.ContainsKey(item.JobId));
                 }
 
                 // A boost that came during the read is loaded too; the read cleared Stale, so this can't loop.
@@ -1058,11 +1230,14 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
     private async Task RunWorkItemAsync(WorkItem queued, PoolState pool, CancellationTokenSource cancellation)
     {
+        var maybeQueued = false;
         try
         {
             var workItem = await Library.Jobs.StartAsync(queued, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
             if (workItem is null)
             {
+                // Not started, e.g. its job was paused first: then it's still queued.
+                maybeQueued = true;
                 return;
             }
 
@@ -1073,7 +1248,13 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             }
 
             var (finished, parkedFor) = await HandleAsync(workItem, cancellation.Token).ConfigureAwait(false);
+            if (finished.State != WorkItemState.Completed)
+            {
+                finished = await SettleStoppedAsync(workItem, finished).ConfigureAwait(false);
+            }
+
             var job = await Library.Jobs.FinishAsync(finished, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+            maybeQueued = finished.State == WorkItemState.Queued;
             progress.Finished(finished, job);
             if (ProcessingJobStateTransitions.IsFinished(job.State))
             {
@@ -1126,6 +1307,12 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             {
                 running.Remove(queued.Id);
                 pool.Running--;
+                if (maybeQueued)
+                {
+                    // The pool may have been read while the work counted as running, e.g. after a resume: that read left it out.
+                    pool.Exhausted = false;
+                    pool.Stale = true;
+                }
             }
 
             cancellation.Dispose();
@@ -1147,20 +1334,17 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
         try
         {
-            await handler.HandleAsync(new WorkItemContext(workItem, this), token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var context = new WorkItemContext(workItem, this) { TryBeginFinalStep = () => TryBeginFinalStep(workItem.Id) };
+            await handler.HandleAsync(context, token).ConfigureAwait(false);
             RecordProviderSuccess(workItem.Stage);
             return (workItem.ChangeState(WorkItemState.Completed, clock.GetUtcNow()), null);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            // Cancelled with its job, or stopped because the library is closing: then it runs again next time.
-            bool jobCancelled;
-            lock (gate)
-            {
-                jobCancelled = cancelledJobs.Contains(workItem.JobId);
-            }
-
-            return (workItem.ChangeState(jobCancelled ? WorkItemState.Cancelled : WorkItemState.Queued, clock.GetUtcNow()), null);
+            // Paused, or stopped because the library is closing: then it runs again next time. SettleStoppedAsync makes it
+            // Cancelled if its job was cancelled.
+            return (workItem.ChangeState(WorkItemState.Queued, clock.GetUtcNow()), null);
         }
         catch (Exception exception)
         {
@@ -1374,6 +1558,9 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Error, Message = "The state of work item {WorkItemId} ({Stage}) couldn't be recorded")]
     private partial void LogWorkItemNotRecorded(Exception exception, string workItemId, string stage);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "A running work item's cancellation callback failed")]
+    private partial void LogCancelCallbackFailed(Exception exception);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Processing paused ({Scope})")]
     private partial void LogPaused(string scope);
 
@@ -1382,6 +1569,28 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Count} running work items were stopped by a pause and are queued again")]
     private partial void LogPausedWorkRequeued(int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The {Pool} pool is held by a running operation")]
+    private partial void LogHeld(ResourcePool pool);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The {Pool} pool is no longer held")]
+    private partial void LogReleased(ResourcePool pool);
+
+    // The pause scope of a pool's holds, apart from the pool itself, which is the scope of the user's pause.
+    private sealed record HoldScope(ResourcePool Pool);
+
+    private sealed class PoolHold(JobScheduler scheduler, ResourcePool pool) : IDisposable
+    {
+        private int released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref released, 1) == 0)
+            {
+                scheduler.ReleasePool(pool);
+            }
+        }
+    }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The job dispatcher failed, and retries in a second")]
     private partial void LogDispatcherFailed(Exception exception);
@@ -1393,7 +1602,26 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// <param name="Cancellation">Cancels the handler.</param>
     /// <param name="JobId">The work item's job.</param>
     /// <param name="Pool">The work item's pool.</param>
-    private sealed record RunningWork(Task Task, CancellationTokenSource Cancellation, Id<ProcessingJob> JobId, ResourcePool Pool);
+    private sealed record RunningWork(Task Task, CancellationTokenSource Cancellation, Id<ProcessingJob> JobId, ResourcePool Pool)
+    {
+        /// <summary>
+        /// Gets or sets whether the work passed the point where it can be cancelled (<see cref="WorkItemContext.BeginFinalStep"/>).
+        /// </summary>
+        public bool IsFinal { get; set; }
+    }
+
+    /// <summary>
+    /// A job whose cancel or pause is being stored.
+    /// </summary>
+    private sealed class JobStop
+    {
+        /// <summary>
+        /// Gets or sets how many cancels and pauses of the job are being stored.
+        /// </summary>
+        public int Count { get; set; }
+
+        public TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 
     /// <summary>
     /// A resource pool: its limit, its running count, and its read-ahead buffer.

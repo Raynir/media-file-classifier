@@ -51,6 +51,7 @@ Files Skia can't decode, e.g. truncated JPEGs, get no perceptual hash. HEIC deco
 - **Missing hashes** skip their tier, so a file seen during discovery, with only a fingerprint, starts at tier 2.
 - **Several items** match when the library holds duplicates. The result lists them all, best first; a perceptual match gives each one's distance.
 - **D076:** a package merge applies `Certain` and `High` matches automatically, and asks the user to confirm `Medium` and `Low` ones.
+- **Removed items:** by default every item is a candidate, so move detection can pair with an item the user removed (D443). `CreateAsync(items, new FileMatcherOptions(SkipExcluded: true))` leaves them out of every tier, as the metadata import does.
 
 ## Robustness test set
 

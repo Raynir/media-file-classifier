@@ -1,7 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using Microsoft.Extensions.Logging;
-using SkiaSharp;
 
 namespace MediaFileClassifier.Infrastructure.Media.Thumbnails;
 
@@ -9,23 +8,21 @@ namespace MediaFileClassifier.Infrastructure.Media.Thumbnails;
 /// Stores the pictures of the image searches in the search history (E09-S08) as WebP files in the library's
 /// <c>search-images</c> folder. Each copy gets a new random name, so a file is never rewritten while it is read.
 /// </summary>
+/// <param name="copier">Makes the small copy of a picture (MFC-1147).</param>
 /// <param name="logger">Logger.</param>
-public sealed partial class SearchImageStore(ILogger<SearchImageStore> logger) : ISearchImageStore
+public sealed partial class SearchImageStore(ISearchImageCopier copier, ILogger<SearchImageStore> logger) : ISearchImageStore
 {
     private const string Extension = ".webp";
-
-    // The search accepts at most 64 MiB of file (LoadReferenceImageQuery.MaxBytes); the pixels get the covers' limit.
-    private const long MaxPixels = 64 * 1_000_000L;
 
     /// <inheritdoc />
     public async Task<string?> SaveAsync(LibraryLayout library, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(library);
 
-        // Decoding is CPU work, so it runs on the thread pool, not the caller's.
-        var image = await Task.Run(() => Encode(content), cancellationToken).ConfigureAwait(false);
+        var image = await copier.CopyAsync(content, cancellationToken).ConfigureAwait(false);
         if (image is null)
         {
+            LogUnusable();
             return null;
         }
 
@@ -81,7 +78,7 @@ public sealed partial class SearchImageStore(ILogger<SearchImageStore> logger) :
         }
 
         var deleted = 0;
-        foreach (var file in files.Where(file => !keep.Contains(Path.GetFileName(file))))
+        foreach (var file in files.Where(file => !keep.Contains(Path.GetFileName(file)) && LibraryLayout.IsPictureCopyFileName(Path.GetFileName(file))))
         {
             try
             {
@@ -111,32 +108,11 @@ public sealed partial class SearchImageStore(ILogger<SearchImageStore> logger) :
         }
     }
 
-    private byte[]? Encode(ReadOnlyMemory<byte> content)
-    {
-        try
-        {
-            using var data = SKData.CreateCopy(content.Span);
-            using var codec = SKCodec.Create(data);
-            if (codec is null || (long)codec.Info.Width * codec.Info.Height > MaxPixels)
-            {
-                LogUnusable();
-                return null;
-            }
-
-            return SmallImageCopy.Encode(codec, ISearchImageStore.LongestEdge);
-        }
-        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or NotSupportedException or OutOfMemoryException)
-        {
-            LogUnusable(ex);
-            return null;
-        }
-    }
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't store the picture of an image search")]
     private partial void LogSaveFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The picture of an image search can't be copied for the history")]
-    private partial void LogUnusable(Exception? exception = null);
+    private partial void LogUnusable();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't delete the search picture {Path}")]
     private partial void LogDeleteFailed(string path, Exception exception);

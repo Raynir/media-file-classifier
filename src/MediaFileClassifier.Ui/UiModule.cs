@@ -96,6 +96,10 @@ public static class UiModule
             .Register<Updates.UpdatesVersionSectionViewModel, Views.Settings.UpdatesVersionSectionView>()
             .Register<Updates.UpdatesStatusSectionViewModel, Views.Settings.UpdatesStatusSectionView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
+            .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
+            .Register<ViewModels.Import.ImportMetadataViewModel, Views.Import.ImportMetadataView>()
+            .Register<ViewModels.Import.ImportReportViewModel, Views.Import.ImportReportView>()
+            .Register<ViewModels.Import.UndoImportViewModel, Views.Import.UndoImportView>()
             .Register<CollectionNameViewModel, CollectionNameView>()
             .Register<SavedSearchNameViewModel, SavedSearchNameView>()
             .Register<DeleteSavedSearchViewModel, DeleteSavedSearchView>()
@@ -309,6 +313,41 @@ public static class UiModule
         services.TryAddSingleton<IRemoveItemsDialog, RemoveItemsDialog>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RemoveItemsCommands>());
         services.AddSetting(RemoveItemsCommands.AskBeforeRemoving);
+
+        // Export metadata (E07-S08-T02): one dialog behind four doors, and one runner that follows the export job.
+        services.TryAddSingleton<Export.IDriveSpace, Export.DriveInfoSpace>();
+        services.TryAddSingleton<Export.MetadataExportRunner>();
+        services.AddTransient<ViewModels.Export.ExportMetadataViewModel>();
+        services.TryAddSingleton<Export.IExportMetadataDialog>(provider => new Export.ExportMetadataDialog(
+            provider.GetRequiredService<ViewModels.Export.ExportMetadataViewModel>,
+            provider.GetRequiredService<Localizer>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Export.ExportMetadataCommands>());
+
+        // Import metadata (E07-S09): the dialog, and the runner that follows the import job.
+        services.TryAddSingleton<Import.MetadataImportRunner>();
+        services.TryAddSingleton<Import.IImportReportLibrary, Import.ImportReportLibrary>();
+        services.AddSingleton(provider => ActivatorUtilities.CreateInstance<ViewModels.Import.ImportReportContext>(provider));
+        services.AddSingleton(provider =>
+        {
+            // The footer's buttons; both open on demand, so their windows aren't built with the page.
+            var page = ActivatorUtilities.CreateInstance<ViewModels.Import.ImportReportViewModel>(provider);
+            page.Undo = () => _ = provider.GetRequiredService<Import.IUndoImportDialog>().ShowAsync();
+            page.OpenQueue = () => provider.GetRequiredService<Processing.ProcessingPanelPresenter>().Show();
+            page.OpenModels = () => provider.GetRequiredService<Settings.SettingsWindowPresenter>().Show(SettingCategories.AiModels);
+            return page;
+        });
+        services.AddTransient(provider => ActivatorUtilities.CreateInstance<ViewModels.Import.ImportMetadataViewModel>(
+            provider,
+            (Func<Commands.CommandRegistry>)provider.GetRequiredService<Commands.CommandRegistry>));
+        services.AddTransient<ViewModels.Import.UndoImportViewModel>();
+        services.TryAddSingleton<Import.IUndoImportDialog>(provider => new Import.UndoImportDialog(
+            provider.GetRequiredService<ViewModels.Import.UndoImportViewModel>,
+            provider.GetRequiredService<Localization.Localizer>(),
+            provider.GetService<Editing.UnsavedChangesGuard>()));
+        services.TryAddSingleton<Import.IImportMetadataDialog>(provider => new Import.ImportMetadataDialog(
+            provider.GetRequiredService<ViewModels.Import.ImportMetadataViewModel>,
+            provider.GetRequiredService<Localization.Localizer>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Import.ImportMetadataCommands>());
         services.AddSetting(SavedSearchNavigation.ShowCounts);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();
@@ -468,6 +507,8 @@ public static class UiModule
         services.AddSingleton<SingleReviewViewModel>();
         services.AddSingleton(provider => new Lazy<SingleReviewViewModel>(provider.GetRequiredService<SingleReviewViewModel>));
         services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<Lazy<SingleReviewViewModel>>(), provider.GetService<ReviewGridViewModel>()));
+        services.AddSingleton(provider => new Lazy<BrowserPages>(provider.GetRequiredService<BrowserPages>));
+        services.AddSingleton(provider => new Lazy<ViewModels.Import.ImportReportViewModel>(provider.GetRequiredService<ViewModels.Import.ImportReportViewModel>));
         services.AddSingleton<BrowserPages>();
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 

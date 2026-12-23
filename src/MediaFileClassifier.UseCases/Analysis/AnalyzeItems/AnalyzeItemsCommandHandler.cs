@@ -33,7 +33,7 @@ public sealed partial class AnalyzeItemsCommandHandler(IJobSystem jobs, ILogger<
             return null;
         }
 
-        if (jobs.Current is not { } scheduler)
+        if ((request.Scheduler ?? jobs.Current) is not { } scheduler)
         {
             LogNotRunning(itemIds.Count);
             return null;

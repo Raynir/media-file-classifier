@@ -70,6 +70,14 @@ public sealed class ActivityPresentation(Localizer localizer)
             return localizer.Get("Activity_Title_ReviewUndone");
         }
 
+        // A metadata import's row (E07-S09): how many items matched, or that it was undone.
+        if (activity.Type == ActivityEventType.LibraryImport && activity.Count(ActivityCounts.MetadataImport) > 0)
+        {
+            return activity.Count(ActivityCounts.Undone) > 0
+                ? localizer.Get("Activity_ImportMetadata_Undone")
+                : localizer.Format("Activity_ImportMetadata", Format.Number(activity.Count(ActivityCounts.Matched)));
+        }
+
         return localizer.Find($"Activity_Title_{activity.Type}") ?? localizer.Get("Activity_Title_Other");
     }
 

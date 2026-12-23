@@ -54,6 +54,42 @@ public interface ILibraryStore
     IReadOnlyList<LibraryBackup> GetBackups(string libraryDirectory);
 
     /// <summary>
+    /// Removes the unfinished jobs of a type, with their work, from a database file that isn't open: a backup made while
+    /// such a job runs must not bring the job back when it is restored.
+    /// </summary>
+    /// <param name="databasePath">The database file.</param>
+    /// <param name="jobType">The job type.</param>
+    /// <param name="cancellationToken">Cancels the removal.</param>
+    /// <returns>A task that completes when the jobs are removed.</returns>
+    Task RemoveUnfinishedJobsAsync(string databasePath, string jobType, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Renames the database an undone import replaced, which a restore keeps as a damaged one, so it is told apart from
+    /// those and can be deleted after a while.
+    /// </summary>
+    /// <param name="damagedPath">The kept database, from <see cref="ReplaceDamagedDatabaseAsync"/>.</param>
+    /// <returns>Its new path.</returns>
+    string KeepAsReplaced(string damagedPath);
+
+    /// <summary>
+    /// Makes the path for a new backup of a library's database in its <c>backups/</c> folder, named like the backups
+    /// taken before a migration (<c>library-v&lt;N&gt;-&lt;time&gt;.db</c>), so <see cref="GetBackups"/> lists it. Creates the
+    /// folder; the file isn't made.
+    /// </summary>
+    /// <param name="libraryDirectory">The library folder.</param>
+    /// <param name="schemaVersion">The schema version of the database to back up.</param>
+    /// <returns>The backup to make: its path, which doesn't exist yet, and the time in its name.</returns>
+    /// <exception cref="IOException">The folder couldn't be made, or a backup of this name exists.</exception>
+    LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion);
+
+    /// <summary>
+    /// Says why writing a file of a library failed, e.g. a backup.
+    /// </summary>
+    /// <param name="exception">What the write threw.</param>
+    /// <returns>The cause, or <see cref="LibraryWriteProblem.Other"/> when it isn't one the user can fix.</returns>
+    LibraryWriteProblem GetWriteProblem(Exception exception);
+
+    /// <summary>
     /// Runs the integrity check on a backup, read-only, without opening it as a library.
     /// </summary>
     /// <param name="backupPath">The backup.</param>

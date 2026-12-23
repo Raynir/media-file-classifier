@@ -8,11 +8,11 @@
   <UserControl.Styles>
     <!-- The same danger button as the resolve dialog (D593). -->
     <Style Selector="Button.danger">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
       <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
       <Setter Property="Foreground" Value="White" />
       <Setter Property="Opacity" Value="0.9" />
     </Style>

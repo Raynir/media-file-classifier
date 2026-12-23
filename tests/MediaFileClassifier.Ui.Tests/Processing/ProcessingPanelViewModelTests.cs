@@ -104,6 +104,24 @@ public sealed class ProcessingPanelViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ImportHold_SaysPausedDuringImport_WithoutOfferingResume()
+    {
+        var jobs = new PausedJobSystem();
+        jobs.Resume();
+        var held = new ProcessingPanelViewModel(sender, feed, Localizer.Current, platform, jobs: jobs);
+
+        jobs.SetHeld(true);
+
+        Assert.Equal("Paused during import", held.PausedText);
+        Assert.True(held.ShowPausedBanner);
+        Assert.False(held.IsAnythingPaused);
+
+        jobs.SetHeld(false);
+
+        Assert.False(held.ShowPausedBanner);
+    }
+
+    [Fact]
     public async Task TogglePool_PausesOnlyThatPool_AndResumeClearsEveryPool()
     {
         var jobs = new PausedJobSystem();

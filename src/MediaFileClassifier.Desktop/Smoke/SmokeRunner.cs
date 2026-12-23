@@ -18,6 +18,8 @@ using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
+using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
@@ -155,6 +157,23 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedKeyframesAsync(step.Argument);
             case "seed-match":
                 return await SeedMatchAsync(step.Argument);
+            case "describe":
+                return await DescribeAsync(step.Argument);
+            case "exclude":
+                return await ExcludeAsync(step.Argument);
+            case "add-copy":
+                return await AddCopyAsync(step);
+            case "activate-search-model":
+                // Makes the model with stored vectors the library's active search model, as the first analysis does (MFC-476).
+                var activeLibrary = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+                var withVectors = (await activeLibrary.Embeddings.GetModelsInUseAsync(CancellationToken.None)).FirstOrDefault();
+                if (withVectors == default)
+                {
+                    throw new SmokeStepException("no model has vectors: run seed-match first");
+                }
+
+                await activeLibrary.UpdateSettingsAsync(settings => settings with { ActiveSearchModelId = withVectors }, CancellationToken.None);
+                return withVectors.ToString();
             case "details-tab":
                 return await Dispatcher.UIThread.InvokeAsync(() => ShowDetailsTab(step.Argument));
             case "seed-transcript":
@@ -205,6 +224,38 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             case "setting":
                 SetSetting(step.Argument);
                 return null;
+            case "save-as":
+                // Answers the next Save dialogs with a file in <data folder>\exports, or with the system dialog again for "off" (MFC-476).
+                if (step.Argument == "off")
+                {
+                    WindowsFileDialogs.SmokeSavePath = null;
+                    return null;
+                }
+
+                var exports = Path.Combine(options.DataDirectory, "exports");
+                Directory.CreateDirectory(exports);
+                WindowsFileDialogs.SmokeSavePath = Path.Combine(exports, step.Argument);
+                return WindowsFileDialogs.SmokeSavePath;
+            case "open-file":
+                // Answers the next Open dialogs with a file in <data folder>\exports, or with the system dialog again for "off" (MFC-494).
+                if (step.Argument == "off")
+                {
+                    WindowsFileDialogs.SmokeOpenPath = null;
+                    return null;
+                }
+
+                WindowsFileDialogs.SmokeOpenPath = Path.Combine(options.DataDirectory, "exports", step.Argument);
+                return WindowsFileDialogs.SmokeOpenPath;
+            case "block-backups":
+                // Puts a file where the open library's backups folder belongs, so making a backup fails (MFC-494).
+                var backups = (services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open")).Layout.BackupsDirectory;
+                if (Directory.Exists(backups))
+                {
+                    Directory.Move(backups, backups + ".moved");
+                }
+
+                File.WriteAllText(backups, string.Empty);
+                return backups;
             case "command":
                 var command = services.GetRequiredService<CommandRegistry>()[step.Argument];
                 command.Refresh();
@@ -754,6 +805,55 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
     // The sample files are all different. This gives the first four items two shared content hashes and groups them, so
     // the library has two Open duplicate groups (E12-S05).
+    private async Task<Infrastructure.Abstractions.Repositories.MediaItemSummary> FindItemAsync(string name)
+    {
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        return page.FirstOrDefault(item => string.Equals(item.FileName, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{name}'");
+    }
+
+    // A user's description of an item, so that two sides of a metadata import can differ (MFC-494).
+    private async Task<string> DescribeAsync(string argument)
+    {
+        var words = argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length != 2)
+        {
+            throw new SmokeStepException("expected a file name and a description");
+        }
+
+        var item = await FindItemAsync(words[0]);
+        var result = await services.GetRequiredService<ISender>().Send(new EditMetadataCommand(
+            [item.Id],
+            [new MetadataEdit.SetField(DescriptiveField.Description, FieldValue.FromText(words[1]))]));
+        return result.Error is null ? words[0] : throw new SmokeStepException($"the description was refused: {result.Error}");
+    }
+
+    private async Task<string> ExcludeAsync(string name)
+    {
+        var item = await FindItemAsync(name);
+        await services.GetRequiredService<ISender>().Send(new ExcludeItemsCommand([item.Id]));
+        return name;
+    }
+
+    // A sample with one byte more, under another name in the library's media folder: the same picture, other contents.
+    private async Task<string> AddCopyAsync(SmokeStep step)
+    {
+        var words = step.Argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length != 2)
+        {
+            throw new SmokeStepException("expected a sample file name and a new name");
+        }
+
+        var samples = options.SampleMediaDirectory ?? throw new SmokeStepException("tests/SampleMedia wasn't found");
+        var target = Path.Combine(options.DataDirectory, "media", words[1]);
+        var grid = services.GetRequiredService<ThumbnailGridViewModel>();
+        var before = grid.Count;
+        await File.WriteAllBytesAsync(target, [.. await File.ReadAllBytesAsync(Path.Combine(samples, words[0])), 0]);
+        await PollAsync(async () => grid.Count > before && await IsIdleAsync(), step.Timeout, $"'{words[1]}' scanned and idle");
+        return target;
+    }
+
     private async Task<string> SeedDuplicatesAsync()
     {
         var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");

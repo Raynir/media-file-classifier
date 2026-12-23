@@ -388,6 +388,10 @@ public sealed class ActivityLogViewModelTests
         public List<Id<IndexedFolder>> Shown { get; } = [];
 
         public void ShowFolder(Id<IndexedFolder> folderId) => Shown.Add(folderId);
+
+        public void ShowImportReport() => Assert.Fail("No import rows here.");
+
+        public void UndoImport() => Assert.Fail("No import rows here.");
     }
 
     private sealed class SwitchableSession : ILibrarySession

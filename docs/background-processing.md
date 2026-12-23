@@ -51,6 +51,8 @@ The job system (E05-S01) runs every long operation: import stages, AI analysis, 
 
 3. **Cancel** with `CancelJobAsync(jobId)`: queued work items are cancelled, running ones get their token cancelled, and finished ones keep their results.
 
+   **Stop order.** `CancelJobAsync` and `PauseJobAsync` stop the running work first (a pause starts its 2 s grace first) and then store the job's state. While that write waits (`BeginStop`/`EndStop`), none of the job's work starts, and stopped work isn't recorded before the outcome is known (`SettleStoppedAsync`); if the write fails, or its caller gives up, the stopped work is queued and runs again. A job that has passed its point of no return can't be cancelled: the handler calls `WorkItemContext.BeginFinalStep(token)` right before it commits something that can't be rolled back, and from then on `CancelJobAsync` returns false and the job ends Completed (the metadata import does this right before its merge commits, see `docs/library-package-format.md`). A pause that late is stored and the job still ends Completed. Work that completes in the moment before a cancel is stored ends the job as Completed, not Cancelled.
+
 4. **Boost** what's on screen with `Boost(itemIds)`. The media browser (E14) calls it with the visible items whenever the view scrolls; each call replaces the previous set.
 
 ## Scheduling

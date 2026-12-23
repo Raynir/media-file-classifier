@@ -1,0 +1,66 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Import.MatchedTabView"
+             x:DataType="vm:MatchedTabViewModel">
+  <!-- Rows, not docking: the bottom part comes after the list in the markup, so Tab reaches it last. -->
+  <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
+    <StackPanel Spacing="{DynamicResource Space.S}">
+      <ItemsControl ItemsSource="{Binding Summary}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MatchSummaryRow">
+            <Grid ColumnDefinitions="220,100,*" ColumnSpacing="{DynamicResource Space.M}" AutomationProperties.Name="{Binding MatchedBy}">
+              <TextBlock Text="{Binding MatchedBy}" />
+              <TextBlock Grid.Column="1" Text="{Binding Count}" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding What}" Classes="Secondary" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <WrapPanel Orientation="Horizontal">
+        <ToggleButton x:Name="ShowItemsButton" Content="{Binding ShowItemsText}" IsChecked="{Binding IsListShown}" Margin="{DynamicResource Padding.Compact}" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsListShown}">
+          <RadioButton x:Name="ChangedRadio" Content="{l:Loc Report_Filter_Changed}" IsChecked="{Binding ShowsChanged}" GroupName="matched-filter" />
+          <RadioButton x:Name="NothingRadio" Content="{l:Loc Report_Filter_Nothing}" IsChecked="{Binding ShowsUnchanged}" GroupName="matched-filter" />
+          <Button x:Name="SelectInLibraryButton" Content="{l:Loc Report_SelectInLibrary}" Command="{Binding SelectInLibraryCommand}" />
+        </StackPanel>
+      </WrapPanel>
+    </StackPanel>
+    <Panel Grid.Row="1">
+      <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
+      <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding IsListShown}" AutomationProperties.Name="{l:Loc Report_Tab_Matched}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:MatchedRowViewModel">
+            <Grid ColumnDefinitions="56,*,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+              <controls:MediaThumbnail Width="56" Height="42" Source="{Binding Thumbnail}" MediaType="{Binding MediaType}" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Folder}" Classes="Secondary" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <ItemsControl Grid.Column="2" ItemsSource="{Binding Chips}" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Background="{DynamicResource Brush.Surface.Control}" CornerRadius="{DynamicResource Radius.Pill}" Padding="{DynamicResource Padding.Compact}" Margin="{DynamicResource Padding.Compact}">
+                      <TextBlock Classes="Caption" Text="{Binding}" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button x:Name="ShowInLibraryButton" Grid.Column="3" Content="{l:Loc Report_ShowInLibrary}" VerticalAlignment="Center" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      Command="{Binding #Root.((vm:MatchedTabViewModel)DataContext).ShowInLibraryCommand}" CommandParameter="{Binding}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Panel>
+    <views:ReportPagerView Grid.Row="2" DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+  </Grid>
+</UserControl>

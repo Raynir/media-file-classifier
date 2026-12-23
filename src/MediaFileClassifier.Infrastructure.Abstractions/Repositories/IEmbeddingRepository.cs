@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -111,6 +112,19 @@ public interface IEmbeddingRepository
     Task<IReadOnlyList<Embedding>> GetAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Counts the stored vectors of each model for the items an export would hold (E07-S08-T02): the items that aren't
+    /// excluded, narrowed to folders or to chosen items. It sizes the export's embeddings.
+    /// </summary>
+    /// <param name="folderIds">Only items of these folders, or <see langword="null"/> for any folder.</param>
+    /// <param name="itemIds">Only these items, or <see langword="null"/> for any item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>One entry per model that has vectors there.</returns>
+    Task<IReadOnlyList<EmbeddingModelRows>> GetModelRowCountsAsync(
+        IReadOnlyCollection<Id<IndexedFolder>>? folderIds,
+        IReadOnlyCollection<Id<MediaItem>>? itemIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Reads every stored vector, for the in-memory index to load, in one consistent snapshot. Vectors come grouped by
     /// model and then by item, each item's whole-item vector first and then its keyframes in order. Vectors of
     /// Excluded items are read too; search filters them out.
@@ -120,6 +134,14 @@ public interface IEmbeddingRepository
     /// <returns>A task that completes when every vector was read.</returns>
     Task ReadAllVectorsAsync(StoredVectorVisitor visitor, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// How many vectors a model has, and how long they are.
+/// </summary>
+/// <param name="ModelId">The model.</param>
+/// <param name="Rows">Number of stored vectors (an item has one per keyframe).</param>
+/// <param name="Dimension">Length of the model's vectors.</param>
+public sealed record EmbeddingModelRows(Id<ModelRegistration> ModelId, int Rows, int Dimension);
 
 /// <summary>
 /// Receives one stored vector.

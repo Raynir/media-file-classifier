@@ -1,0 +1,97 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Import.ImportReportView"
+             x:DataType="vm:ImportReportViewModel"
+             AutomationProperties.Name="{l:Loc Report_Landmark}" AutomationProperties.LandmarkType="Main">
+  <!-- The report of the last metadata import (E07-S09 sections 5 to 7), in the place of the item view. -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Alt+Left" Command="{Binding BackCommand}" />
+  </UserControl.KeyBindings>
+  <UserControl.Styles>
+    <!-- The tabs look like the details panel's; the theme's default header is far larger. -->
+    <Style Selector="TabControl#Tabs > TabItem">
+      <Setter Property="MinHeight" Value="{DynamicResource Size.Details.Tab}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Subtitle}" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Tab}" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Rows, not docking: the bottom part comes after the list in the markup, so Tab reaches it last. -->
+  <Grid RowDefinitions="Auto,*,Auto" Margin="{DynamicResource Padding.Panel}">
+    <StackPanel Spacing="{DynamicResource Space.S}">
+      <Button x:Name="BackButton" Content="{l:Loc Report_Back}" Command="{Binding BackCommand}" />
+      <DockPanel IsVisible="{Binding HasReport}">
+        <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{l:Loc Report_Undo}" Command="{Binding UndoImportCommand}" IsVisible="{Binding CanUndo}"
+                IsEnabled="{Binding IsUndoAvailable}" ToolTip.Tip="{Binding UndoUnavailableReason}" ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding UndoUnavailableReason}" />
+        <TextBlock Classes="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+      <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding HasReport}" />
+      <!-- The counts are in the line above; the bar shows their shares. The legend's shapes tell the parts apart
+           without colour. -->
+      <Grid Height="8" ColumnSpacing="2" IsVisible="{Binding HasReport}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="{Binding MatchedShare}" />
+          <ColumnDefinition Width="{Binding ReviewShare}" />
+          <ColumnDefinition Width="{Binding UnmatchedShare}" />
+        </Grid.ColumnDefinitions>
+        <Border Background="{DynamicResource SystemAccentColor}" />
+        <Border Grid.Column="1" Background="{DynamicResource Brush.Status.Missing.Foreground}" />
+        <Border Grid.Column="2" Background="{DynamicResource Brush.Status.Excluded.Foreground}" />
+      </Grid>
+      <StackPanel x:Name="Legend" Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding HasReport}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+          <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColor}" />
+          <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Matched}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+          <Path Data="M5,0 L10,10 L0,10 Z" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Missing.Foreground}" />
+          <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Review}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+          <Rectangle Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Excluded.Foreground}" />
+          <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Unmatched}" />
+        </StackPanel>
+      </StackPanel>
+      <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+    </StackPanel>
+    <Panel Grid.Row="1">
+      <controls:EmptyStateView IsVisible="{Binding !HasReport}" Title="{l:Loc Report_None}" />
+      <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" IsVisible="{Binding HasReport}" IsEnabled="{Binding !IsBusy}">
+        <TabItem x:Name="MatchedTab" Header="{Binding MatchedHeader}" AutomationProperties.Name="{Binding MatchedName}">
+          <views:MatchedTabView DataContext="{Binding Matched}" x:DataType="vm:MatchedTabViewModel" />
+        </TabItem>
+        <TabItem x:Name="ReviewTab" Header="{Binding ReviewHeader}" AutomationProperties.Name="{Binding ReviewName}">
+          <views:ReviewTabView DataContext="{Binding Review}" x:DataType="vm:ReviewTabViewModel" />
+        </TabItem>
+        <TabItem x:Name="UnmatchedTab" Header="{Binding UnmatchedHeader}" AutomationProperties.Name="{Binding UnmatchedName}">
+          <views:UnmatchedTabView DataContext="{Binding Unmatched}" x:DataType="vm:UnmatchedTabViewModel" />
+        </TabItem>
+        <TabItem x:Name="ConflictsTab" Header="{Binding ConflictsHeader}" AutomationProperties.Name="{Binding ConflictsName}">
+          <views:ConflictsTabView DataContext="{Binding Conflicts}" x:DataType="vm:ConflictsTabViewModel" />
+        </TabItem>
+      </TabControl>
+    </Panel>
+    <StackPanel x:Name="FooterPanel" Grid.Row="2" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasReport}">
+      <ToggleButton x:Name="DetailsButton" Content="{l:Loc Report_Details}" IsChecked="{Binding IsFooterOpen}" />
+      <ScrollViewer MaxHeight="160" IsVisible="{Binding IsFooterOpen}">
+        <StackPanel Spacing="{DynamicResource Space.XS}">
+          <ItemsControl ItemsSource="{Binding Footer}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="OpenQueueButton" Content="{l:Loc Embed_OpenQueue}" Command="{Binding OpenProcessingQueueCommand}" IsVisible="{Binding ShowsOpenQueue}" />
+          <Button x:Name="OpenModelsButton" Content="{l:Loc Embed_OpenModels}" Command="{Binding OpenAiModelsCommand}" IsVisible="{Binding ShowsOpenModels}" />
+        </StackPanel>
+      </ScrollViewer>
+    </StackPanel>
+  </Grid>
+</UserControl>

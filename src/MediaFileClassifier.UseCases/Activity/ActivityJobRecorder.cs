@@ -8,6 +8,7 @@ using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Maintenance;
 using MediaFileClassifier.UseCases.Monitoring;
 using MediaFileClassifier.UseCases.Rescan;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -55,6 +56,12 @@ public sealed partial class ActivityJobRecorder(
         ArgumentNullException.ThrowIfNull(finished);
 
         var job = finished.Progress;
+        if (job.Type == PackageImportJobs.Job)
+        {
+            await RecordMetadataImportAsync(finished.State, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         var type = job.Type switch
         {
             ImportStages.ImportJob => ActivityEventType.Import,
@@ -142,6 +149,23 @@ public sealed partial class ActivityJobRecorder(
         }
 
         await sender.Send(new RecordActivityCommand(type.Value, severity, subject, counts, folder?.Id), cancellationToken).ConfigureAwait(false);
+    }
+
+    // Only a finished import makes a row (E07-S09): a failed or cancelled one leaves no report to open or undo.
+    private async Task RecordMetadataImportAsync(ProcessingJobState state, CancellationToken cancellationToken)
+    {
+        if (state != ProcessingJobState.Completed || session.Current is not { } library
+            || await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false) is not { } report)
+        {
+            return;
+        }
+
+        var counts = new Dictionary<string, long>
+        {
+            [ActivityCounts.Matched] = report.MatchedCount,
+            [ActivityCounts.MetadataImport] = report.Import.FinishedAt.ToUnixTimeMilliseconds(),
+        };
+        await sender.Send(new RecordActivityCommand(ActivityEventType.LibraryImport, Counts: counts), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task RecordSafelyAsync(JobFinishedEventArgs finished)

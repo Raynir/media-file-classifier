@@ -1230,12 +1230,14 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
     private async Task RunWorkItemAsync(WorkItem queued, PoolState pool, CancellationTokenSource cancellation)
     {
-        var requeued = false;
+        var maybeQueued = false;
         try
         {
             var workItem = await Library.Jobs.StartAsync(queued, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
             if (workItem is null)
             {
+                // Not started, e.g. its job was paused first: then it's still queued.
+                maybeQueued = true;
                 return;
             }
 
@@ -1252,7 +1254,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             }
 
             var job = await Library.Jobs.FinishAsync(finished, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
-            requeued = finished.State == WorkItemState.Queued;
+            maybeQueued = finished.State == WorkItemState.Queued;
             progress.Finished(finished, job);
             if (ProcessingJobStateTransitions.IsFinished(job.State))
             {
@@ -1305,9 +1307,9 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             {
                 running.Remove(queued.Id);
                 pool.Running--;
-                if (requeued)
+                if (maybeQueued)
                 {
-                    // The pool may have been read since the work was stopped and before it was stored as queued again.
+                    // The pool may have been read while the work counted as running, e.g. after a resume: that read left it out.
                     pool.Exhausted = false;
                     pool.Stale = true;
                 }

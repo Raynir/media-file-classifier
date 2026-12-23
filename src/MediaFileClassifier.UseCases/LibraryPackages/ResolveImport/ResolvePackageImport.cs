@@ -14,7 +14,9 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 /// pair is a package item and the library item it merges into. The items merge from the package copy kept in the library
 /// (<c>imports/last.mfcpkg</c>), without the package's collections and saved searches, which the import merged already.
 /// Items that are merged already are left alone (and counted in <see cref="PackageResolveResult.IgnoredCount"/>), so
-/// repeating a choice changes nothing.
+/// repeating a choice changes nothing. All the pairs given are merged in one write transaction, with the copy opened
+/// once: a cancel or a failure leaves the library as it was. Pairs whose library item is gone are left out, and the
+/// others are merged.
 /// </summary>
 /// <param name="Pairs">The confirmed pairs; a package item may come with several library items.</param>
 public sealed record MergePackageMatchesCommand(IReadOnlyList<PackageMergePair> Pairs) : IRequest<PackageResolveResult>;
@@ -89,7 +91,8 @@ public enum PackageResolveOutcome
 
     /// <summary>
     /// A library item of a pair or conflict is gone, or was removed since the matching; see
-    /// <see cref="PackageResolveResult.GoneItemIds"/>. Nothing was merged: the view refreshes and the user chooses again.
+    /// <see cref="PackageResolveResult.GoneItemIds"/>. The view refreshes. Of merges, the pairs with a library item still
+    /// there were merged and stored (<see cref="PackageResolveResult.MergedCount"/>); of conflicts, nothing was taken.
     /// </summary>
     ItemGone,
 
@@ -250,10 +253,15 @@ public sealed class ResolvePackageImportHandler(
             return new(PackageResolveOutcome.PackageCopyChanged);
         }
 
+        // A removed file takes no merge, and doesn't hold back the others. A package item none of whose files is left
+        // stays open.
         var gone = await FindGoneAsync(library, pairs.Select(pair => pair.TargetItemId), cancellationToken).ConfigureAwait(false);
-        if (gone.Count > 0)
+        pairs.RemoveAll(pair => gone.Contains(pair.TargetItemId));
+        var goneIds = gone.Count > 0 ? gone : null;
+        var outcome = gone.Count > 0 ? PackageResolveOutcome.ItemGone : PackageResolveOutcome.Done;
+        if (pairs.Count == 0)
         {
-            return new(PackageResolveOutcome.ItemGone, GoneItemIds: gone);
+            return new(outcome, GoneItemIds: goneIds, IgnoredCount: ignored);
         }
 
         var opened = await reader!.OpenAsync(copy, cancellationToken).ConfigureAwait(false);
@@ -279,14 +287,14 @@ public sealed class ResolvePackageImportHandler(
                 clock.GetUtcNow(),
                 merge,
                 CancellationToken.None).ConfigureAwait(false);
-            return new(PackageResolveOutcome.Done, merge.MergedCount, IgnoredCount: ignored);
+            return new(outcome, merge.MergedCount, goneIds, ignored);
         }
 #pragma warning disable CA1031
         catch (Exception exception) when (exception is not OutOfMemoryException)
 #pragma warning restore CA1031
         {
             logger.LogError(exception, "Merged {Count} confirmed matches, but couldn't store the decision", merge.MergedCount);
-            return new(PackageResolveOutcome.DecisionNotStored, merge.MergedCount, IgnoredCount: ignored);
+            return new(PackageResolveOutcome.DecisionNotStored, merge.MergedCount, goneIds, ignored);
         }
         finally
         {

@@ -321,31 +321,25 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 applied += skips.Count;
             }
 
-            // One call for each package item, with all the library files it matches (D076). A row that fails for its own
-            // reason doesn't stop the later ones, and its message stays.
-            var failed = false;
-            foreach (var (packageItemId, pick) in merges)
+            // One call for all of them, so the package copy is opened once; each comes with all the files it matches (D076).
+            if (merges.Count > 0)
             {
-                var result = await Context.Sender.Send(new MergePackageMatchesCommand([.. pick.Candidates.Select(id => new PackageMergePair(packageItemId, id))]));
-                if (report.ShowResult(result))
+                var result = await Context.Sender.Send(new MergePackageMatchesCommand(
+                    [.. merges.SelectMany(merge => merge.Value.Candidates.Select(id => new PackageMergePair(merge.Key, id)))]));
+                var done = report.ShowResult(result);
+
+                // With files gone the others were merged all the same, so no pick is left to apply.
+                if (done || result.Outcome == PackageResolveOutcome.ItemGone)
                 {
-                    picks.Remove(packageItemId);
-                    applied++;
-                    continue;
+                    merges.ForEach(merge => picks.Remove(merge.Key));
                 }
 
-                if (result.Outcome is not (PackageResolveOutcome.ItemGone or PackageResolveOutcome.UnknownChoice))
+                if (!done)
                 {
                     return;
                 }
 
-                failed = true;
-                DropGone(packageItemId, result.GoneItemIds ?? []);
-            }
-
-            if (failed)
-            {
-                return;
+                applied += merges.Count;
             }
 
             report.ShowMessage(applied == 1
@@ -353,21 +347,6 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 : Context.Localizer.Format("Review_Applied", Format.Number(applied)), isProblem: false);
         });
         PicksChanged();
-    }
-
-    // Takes the removed files out of a pick; a pick with none left goes.
-    private void DropGone(Guid packageItemId, IReadOnlyList<Id<MediaItem>> gone)
-    {
-        var pick = picks[packageItemId];
-        IReadOnlyList<Id<MediaItem>> left = [.. pick.Candidates.Where(id => !gone.Contains(id))];
-        if (left.Count == 0)
-        {
-            picks.Remove(packageItemId);
-        }
-        else
-        {
-            picks[packageItemId] = (pick.Decision, left);
-        }
     }
 
     [RelayCommand]

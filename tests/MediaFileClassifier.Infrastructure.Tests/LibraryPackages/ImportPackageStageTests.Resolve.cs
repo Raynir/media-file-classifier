@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -175,30 +176,113 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal(PackageResolveOutcome.PackageCopyChanged, (await MergeAsync(("name.jpg", "name"))).Outcome);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Resolve_LibraryItemGone_MergesNothing(bool conflict)
+    [Fact]
+    public async Task Resolve_ConflictOfAGoneLibraryItem_TakesNothing()
+    {
+        await ConflictOnFavoriteInPackageAsync("beach.jpg");
+        await RunAsync();
+        var gone = await RemoveAsync("beach");
+        var open = (await Library.ImportReport.GetConflictsAsync(Token)).Select(entry => entry.Id).ToList();
+
+        var result = await Resolver().Handle(new ResolvePackageConflictsCommand(open, PackageConflictDecision.TakeIncoming), Token);
+
+        Assert.Equal(PackageResolveOutcome.ItemGone, result.Outcome);
+        Assert.Equal([gone], result.GoneItemIds);
+        Assert.False(result.LibraryChanged);
+        Assert.All(await Library.ImportReport.GetConflictsAsync(Token), entry => Assert.Equal(PackageConflictDecision.None, entry.Decision));
+    }
+
+    [Fact]
+    public async Task Resolve_PairOfAGoneLibraryItem_LetsTheOthersMerge()
     {
         await FavoriteInPackageAsync("album/name.jpg");
         await FavoriteInPackageAsync("album/look.jpg");
-        await ConflictOnFavoriteInPackageAsync("beach.jpg");
         await RunAsync();
-        var gone = await Library.Items.GetAsync(conflict ? Target("beach").Id : Target("name").Id, Token);
-        gone!.ChangeStatus(MediaItemStatus.Excluded, set.Target.Clock.GetUtcNow(), "Removed by the user");
-        await Library.Items.UpdateAsync(gone, Token);
-        var open = (await Library.ImportReport.GetConflictsAsync(Token)).Select(entry => entry.Id).ToList();
+        var gone = await RemoveAsync("name");
 
-        var result = conflict
-            ? await Resolver().Handle(new ResolvePackageConflictsCommand(open, PackageConflictDecision.TakeIncoming), Token)
-            : await MergeAsync(("name.jpg", "name"), ("look.jpg", "look"));
+        var result = await MergeAsync(("name.jpg", "name"), ("look.jpg", "look"));
 
-        Assert.Equal(PackageResolveOutcome.ItemGone, result.Outcome);
-        Assert.Equal([gone.Id], result.GoneItemIds);
-        Assert.False(result.LibraryChanged);
-        Assert.False(await IsFavoriteAsync("look"));
-        Assert.All(await Library.ImportReport.GetConflictsAsync(Token), entry => Assert.Equal(PackageConflictDecision.None, entry.Decision));
-        Assert.Equal(PackageItemDecision.None, Assert.Single(await Library.ImportReport.GetItemsAsync([Package("look.jpg")], Token)).Item.Decision);
+        Assert.Equal((PackageResolveOutcome.ItemGone, 1), (result.Outcome, result.MergedCount));
+        Assert.Equal([gone], result.GoneItemIds);
+        Assert.True(await IsFavoriteAsync("look"));
+        Assert.Equal(PackageItemDecision.None, await DecisionAsync("name.jpg"));
+        Assert.Equal(PackageItemDecision.Merge, await DecisionAsync("look.jpg"));
+    }
+
+    [Fact]
+    public async Task Resolve_EveryPairsLibraryItemGone_ChangesNothing()
+    {
+        await RunAsync();
+        var gone = await RemoveAsync("name");
+
+        var result = await MergeAsync(("name.jpg", "name"));
+
+        Assert.Equal((PackageResolveOutcome.ItemGone, false), (result.Outcome, result.LibraryChanged));
+        Assert.Equal([gone], result.GoneItemIds);
+        Assert.Equal(PackageItemDecision.None, await DecisionAsync("name.jpg"));
+    }
+
+    [Fact]
+    public async Task Resolve_SeveralPackageItems_MergeWithTheCopyOpenedOnce()
+    {
+        await FavoriteInPackageAsync("album/name.jpg");
+        await FavoriteInPackageAsync("album/look.jpg");
+        await RunAsync();
+        var reader = new CountingReader(set.Reader());
+        var handler = new ResolvePackageImportHandler(CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(scheduler), reader);
+
+        var result = await handler.Handle(
+            new MergePackageMatchesCommand([new(Package("name.jpg"), Target("name").Id), new(Package("look.jpg"), Target("look").Id)]),
+            Token);
+
+        Assert.Equal((PackageResolveOutcome.Done, 2, 1), (result.Outcome, result.MergedCount, reader.Opened));
+        Assert.True(await IsFavoriteAsync("name"));
+        Assert.True(await IsFavoriteAsync("look"));
+        Assert.Equal(PackageItemDecision.Merge, await DecisionAsync("name.jpg"));
+        Assert.Equal(PackageItemDecision.Merge, await DecisionAsync("look.jpg"));
+    }
+
+    [Fact]
+    public async Task Resolve_MergeThatFailsPartWay_AppliesNoneOfThePairs()
+    {
+        await FavoriteInPackageAsync("album/name.jpg");
+        await FavoriteInPackageAsync("album/look.jpg");
+        await RunAsync();
+        await ExecuteAsync(FormattableString.Invariant(
+            $"CREATE TRIGGER fail_second BEFORE UPDATE ON media_item WHEN upper(OLD.id) = upper('{Target("look").Id.Value}') BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END"));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => MergeAsync(("name.jpg", "name"), ("look.jpg", "look")));
+
+        Assert.False(await IsFavoriteAsync("name"));
+        Assert.Equal(PackageItemDecision.None, await DecisionAsync("name.jpg"));
+        Assert.Equal(PackageItemDecision.None, await DecisionAsync("look.jpg"));
+    }
+
+    private async Task<PackageItemDecision> DecisionAsync(string path) =>
+        Assert.Single(await Library.ImportReport.GetItemsAsync([Package(path)], Token)).Item.Decision;
+
+    private async Task<Id<MediaItem>> RemoveAsync(string name)
+    {
+        var item = (await Library.Items.GetAsync(Target(name).Id, Token))!;
+        item.ChangeStatus(MediaItemStatus.Excluded, set.Target.Clock.GetUtcNow(), "Removed by the user");
+        await Library.Items.UpdateAsync(item, Token);
+        return item.Id;
+    }
+
+    private sealed class CountingReader(ILibraryPackageReader inner) : ILibraryPackageReader
+    {
+        public int Opened { get; private set; }
+
+        public Task<LibraryPackageOpenResult> OpenAsync(string packagePath, CancellationToken cancellationToken = default)
+        {
+            Opened++;
+            return inner.OpenAsync(packagePath, cancellationToken);
+        }
+
+        public Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(
+            string packagePath,
+            IReadOnlyCollection<Guid> packageItemIds,
+            CancellationToken cancellationToken = default) => inner.ReadItemDetailsAsync(packagePath, packageItemIds, cancellationToken);
     }
 
     [Fact]

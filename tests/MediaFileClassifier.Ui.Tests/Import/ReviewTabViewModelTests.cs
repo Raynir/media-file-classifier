@@ -194,7 +194,7 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
     });
 
     [Fact]
-    public Task Apply_SendsSkipsOnce_AndOneMergePerPackageItemWithAllItsFiles() => TestApp.RunAsync(async () =>
+    public Task Apply_SendsSkipsOnce_AndOneMergeOfAllPicksWithAllTheirFiles() => TestApp.RunAsync(async () =>
     {
         var targets = await bed.AddItemsAsync(3);
         var two = ImportReportTestBed.Item(1, Outcome.NeedsReview, PackageMatchKind.LookAlike, 99);
@@ -219,10 +219,11 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
 
         var skip = Assert.IsType<DecidePackageMatchesCommand>(bed.Sender.Commands[0]);
         Assert.Equal((PackageItemDecision.Skip, skipped.PackageItemId), (skip.Decision, Assert.Single(skip.PackageItemIds)));
-        var merges = bed.Sender.Commands.Skip(1).Cast<MergePackageMatchesCommand>().ToDictionary(command => command.Pairs[0].PackageItemId);
+        Assert.Equal(2, bed.Sender.Commands.Count);
+        var merges = Assert.IsType<MergePackageMatchesCommand>(bed.Sender.Commands[1]).Pairs.ToLookup(pair => pair.PackageItemId, pair => pair.TargetItemId);
         Assert.Equal(2, merges.Count);
-        Assert.Equal([new PackageMergePair(two.PackageItemId, targets[0].Id), new PackageMergePair(two.PackageItemId, targets[1].Id)], merges[two.PackageItemId].Pairs);
-        Assert.Equal([new PackageMergePair(one.PackageItemId, targets[2].Id)], merges[one.PackageItemId].Pairs);
+        Assert.Equal([targets[0].Id, targets[1].Id], merges[two.PackageItemId]);
+        Assert.Equal([targets[2].Id], merges[one.PackageItemId]);
         Assert.Equal(("Applied 3 decisions.", false), (page.Message, page.IsProblem));
         Assert.False(page.Review.ApplyCommand.CanExecute(null));
     });
@@ -308,23 +309,20 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
     });
 
     [Theory]
-    [InlineData(PackageResolveOutcome.ItemGone, "Some files are no longer in the library. The list was refreshed.")]
-    [InlineData(PackageResolveOutcome.UnknownChoice, "The list changed. It was refreshed.")]
-    public Task Apply_WhenOneRowFails_GoesOnWithTheOthers(PackageResolveOutcome outcome, string message) => TestApp.RunAsync(async () =>
+    [InlineData(PackageResolveOutcome.ItemGone, "Some files are no longer in the library. The list was refreshed.", "Apply 0 decisions")]
+    [InlineData(PackageResolveOutcome.UnknownChoice, "The list changed. It was refreshed.", "Apply 3 decisions")]
+    public Task Apply_WhenTheMergeSaysAProblem_KeepsOnlyThePicksNotMerged(PackageResolveOutcome outcome, string message, string applyText) => TestApp.RunAsync(async () =>
     {
-        var (package, targets) = await bed.ReviewReportAsync(3);
-        bed.Sender.Resolve = command => ((MergePackageMatchesCommand)command).Pairs[0].PackageItemId == package[0].PackageItemId
-            ? new PackageResolveResult(outcome, GoneItemIds: outcome == PackageResolveOutcome.ItemGone ? [targets[0].Id] : null)
-            : new PackageResolveResult(PackageResolveOutcome.Done);
+        await bed.ReviewReportAsync(3);
+        bed.Sender.Resolve = _ => new PackageResolveResult(outcome);
         var page = await bed.OpenAsync();
         await ImportReportTestBed.WaitForRowsAsync(page.Review, 3);
         await page.Review.MergeAllCommand.ExecuteAsync(null);
 
         await page.Review.ApplyCommand.ExecuteAsync(null);
 
-        Assert.Equal(3, bed.Sender.Commands.Count);
-        Assert.Equal((message, true), (page.Message, page.IsProblem));
-        Assert.Equal(outcome == PackageResolveOutcome.ItemGone ? "Apply 0 decisions" : "Apply 1 decision", page.Review.ApplyText);
+        Assert.Single(bed.Sender.Commands);
+        Assert.Equal((message, true, applyText), (page.Message, page.IsProblem, page.Review.ApplyText));
     });
 
     [Fact]

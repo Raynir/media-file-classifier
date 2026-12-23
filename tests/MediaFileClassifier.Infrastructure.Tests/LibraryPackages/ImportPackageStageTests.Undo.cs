@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Collections;
@@ -16,6 +17,7 @@ using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Activity;
+using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportChanges;
@@ -23,6 +25,7 @@ using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
 using MediatR;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -267,6 +270,93 @@ public sealed partial class ImportPackageStageTests
     }
 
     [Fact]
+    public async Task Undo_DatabaseThatCannotBeMoved_LeavesTheImportedLibraryOpen()
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var id = (await ImportAsync()).Id;
+        await using var app = await OpenInAppAsync();
+
+        // SQLite can still open it, but nothing can rename it.
+        await using var held = new FileStream(app.Layout.DatabasePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var result = await app.UndoAsync(id);
+
+        Assert.Equal(UndoImportOutcome.NotReplaced, result.Outcome);
+        Assert.True(await app.IsFavoriteAsync(Target("beach").Id));
+        Assert.Equal(id, (await app.Library.ImportReport.GetAsync(Token))!.Import.Id);
+        Assert.Single(Backups());
+    }
+
+    [Fact]
+    public async Task Undo_BackupThatDoesNotOpen_PutsTheImportedLibraryBack()
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var id = (await ImportAsync()).Id;
+        await ReplaceWithOtherDatabaseAsync(Path.Combine(Layout.BackupsDirectory, Assert.Single(Backups())!));
+        await using var app = await OpenInAppAsync();
+
+        var result = await app.UndoAsync(id);
+
+        Assert.Equal(UndoImportOutcome.OpenFailed, result.Outcome);
+        Assert.True(await app.IsFavoriteAsync(Target("beach").Id));
+        Assert.Equal(id, (await app.Library.ImportReport.GetAsync(Token))!.Import.Id);
+    }
+
+    [Fact]
+    public async Task Undo_NeitherBackupNorTheLibraryCanBePutInPlace_NamesTheKeptDatabase()
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var id = (await ImportAsync()).Id;
+        await ReplaceWithOtherDatabaseAsync(Path.Combine(Layout.BackupsDirectory, Assert.Single(Backups())!));
+        var backups = Layout.BackupsDirectory;
+        FileStream? held = null;
+
+        // Once the restored file fails to open, the database that was moved aside is held, so it can't be moved back.
+        await using var app = await OpenInAppAsync(() =>
+            held ??= new FileStream(Assert.Single(Directory.GetFiles(backups, "library-damaged-*.db")), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        try
+        {
+            var result = await app.UndoAsync(id);
+
+            Assert.Equal(UndoImportOutcome.NotPutBack, result.Outcome);
+            Assert.Equal(held!.Name, result.DatabasePath);
+            Assert.True(File.Exists(result.DatabasePath));
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task OpeningALibrary_AfterTheUndoPeriod_DeletesTheImportsBackup()
+    {
+        await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        set.Target.Clock.Advance(PackageImport.UndoPeriod);
+        var opener = new OpenLibraryCommandHandler(
+            set.Target.Store, app.Session, new ImportTestSettings(), set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance, app.Sender);
+        var directory = app.Layout.RootDirectory;
+        await app.Session.SetCurrentAsync(null);
+
+        var opened = await opener.Handle(new OpenLibraryCommand(directory), Token);
+
+        Assert.True(opened.Succeeded);
+        Assert.Empty(Backups());
+        Assert.Null((await app.Library.ImportReport.GetAsync(Token))!.Import.BackupFileName);
+    }
+
+    // A valid SQLite database that isn't a library: it passes the backup check but doesn't open.
+    private static async Task ReplaceWithOtherDatabaseAsync(string path)
+    {
+        File.Delete(path);
+        await using var other = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+        await other.OpenAsync(Token);
+        await using var command = other.CreateCommand();
+        command.CommandText = "CREATE TABLE notes (text TEXT)";
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    [Fact]
     public async Task Changes_ItemsAddedWhileTheImportRan_CountAsAdded()
     {
         var import = await ImportAsync();
@@ -319,7 +409,7 @@ public sealed partial class ImportPackageStageTests
     }
 
     // Hands the library to a session and the real restore, as in the app. The test's scheduler stops first.
-    private async Task<App> OpenInAppAsync()
+    private async Task<App> OpenInAppAsync(Action? afterFailedOpen = null)
     {
         await scheduler.DisposeAsync();
         reopened = true;
@@ -336,19 +426,41 @@ public sealed partial class ImportPackageStageTests
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.
-            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(_ => new OpenLibraryCommandHandler(
-                set.Target.Store,
-                session,
-                settings,
-                set.Target.Clock,
-                NullLogger<OpenLibraryCommandHandler>.Instance))
+            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(_ => new HookedOpen(
+                new OpenLibraryCommandHandler(set.Target.Store, session, settings, set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance),
+                afterFailedOpen))
+            .AddTransient<IRequestHandler<CheckFolderAvailabilityCommand, IReadOnlyList<IndexedFolder>>, NoFolderCheck>()
             .BuildServiceProvider();
         return new App(session, services);
+    }
+
+    private sealed class HookedOpen(OpenLibraryCommandHandler inner, Action? afterFailure) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
+    {
+        public async Task<OpenLibraryResult> Handle(OpenLibraryCommand request, CancellationToken cancellationToken)
+        {
+            var result = await inner.Handle(request, cancellationToken);
+            if (!result.Succeeded)
+            {
+                afterFailure?.Invoke();
+            }
+
+            return result;
+        }
+    }
+
+    private sealed class NoFolderCheck : IRequestHandler<CheckFolderAvailabilityCommand, IReadOnlyList<IndexedFolder>>
+    {
+        public Task<IReadOnlyList<IndexedFolder>> Handle(CheckFolderAvailabilityCommand request, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<IndexedFolder>>([]);
     }
 
     private sealed class App(LibrarySession session, ServiceProvider services) : IAsyncDisposable
     {
         public IOpenLibrary Library => session.Current!;
+
+        public ILibrarySession Session => session;
+
+        public ISender Sender => services.GetRequiredService<ISender>();
 
         public LibraryLayout Layout => Library.Layout;
 

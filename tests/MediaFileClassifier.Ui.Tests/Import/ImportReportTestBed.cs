@@ -204,6 +204,8 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
         /// <summary>Gets or sets what the undo command answers.</summary>
         public Func<UndoPackageImportResult> Undo { get; set; } = () => new UndoPackageImportResult(UndoImportOutcome.Done);
 
+        public Exception? DetailsFailure { get; set; }
+
         public PackageResolveOutcome DetailsOutcome { get; set; } = PackageResolveOutcome.Done;
 
         public Dictionary<Guid, Infrastructure.Abstractions.LibraryPackages.PackageItemDetails> Details { get; } = [];
@@ -226,6 +228,9 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
                 case UndoPackageImportCommand:
                     Commands.Add(request);
                     return Task.FromResult((TResponse)(object)Undo());
+
+                case GetPackageReviewDetailsQuery when DetailsFailure is { } failure:
+                    return Task.FromException<TResponse>(failure);
 
                 case GetPackageReviewDetailsQuery:
                     return Task.FromResult((TResponse)(object)new PackageReviewDetails(DetailsOutcome, Details));

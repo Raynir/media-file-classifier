@@ -33,6 +33,19 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task Rows_TheLibraryDatabaseCantGive_SaySo() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReplaceAsync([ImportReportTestBed.Item(1, Outcome.NeedsReview, PackageMatchKind.NameAndMetadata)]);
+        bed.Sender.DetailsFailure = new RefusedByDatabase();
+
+        var page = await bed.OpenAsync();
+        await TestWait.UntilAsync(() => page.Message.Length > 0, () => "the message");
+
+        Assert.Equal("The library isn't available.", page.Message);
+        Assert.Empty(page.Review.Rows);
+    });
+
+    [Fact]
     public Task Activate_WithoutAReport_ShowsNone() => TestApp.RunAsync(async () =>
     {
         var page = await bed.OpenAsync();

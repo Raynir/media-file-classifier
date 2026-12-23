@@ -24,6 +24,9 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
     // Counts the loads, so a slower, older one shows nothing.
     private int generation;
 
+    /// <summary>Gets or sets what tells the user that the database refused to give the rows.</summary>
+    internal Action<Exception>? ReadFailed { get; set; }
+
     /// <summary>Gets what the tabs need from the app.</summary>
     protected ImportReportContext Context { get; } = context;
 
@@ -73,6 +76,13 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
         {
             // The library closed.
+        }
+        catch (Exception exception) when (ImportReportViewModel.IsDatabaseFailure(exception))
+        {
+            if (load == generation)
+            {
+                ReadFailed?.Invoke(exception);
+            }
         }
     }
 

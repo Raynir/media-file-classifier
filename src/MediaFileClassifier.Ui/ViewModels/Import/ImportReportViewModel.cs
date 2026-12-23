@@ -32,6 +32,7 @@ public enum ImportReportTab
 public sealed partial class ImportReportViewModel : ViewModelBase
 {
     private readonly ImportReportContext context;
+    private IPackageImportReportStore? shownStore;
     private IPackageImportReportStore? watched;
     private Guid? shownImport;
     private bool busyHere;
@@ -45,6 +46,10 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         Review = new ReviewTabViewModel(context, this);
         Unmatched = new UnmatchedTabViewModel(context, this);
         Conflicts = new ConflictsTabViewModel(context, this);
+        foreach (var tab in Tabs())
+        {
+            tab.ReadFailed = ShowReadFailure;
+        }
     }
 
     /// <summary>Gets or sets what Undo import does; while <see langword="null"/> the button is hidden.</summary>
@@ -310,11 +315,12 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     private async Task RefreshAsync()
     {
         PackageImportOverview? overview = null;
+        var store = context.Session.Current?.ImportReport;
         try
         {
-            if (context.Session.Current is { } library)
+            if (store is not null)
             {
-                overview = await library.ImportReport.GetAsync();
+                overview = await store.GetAsync();
             }
         }
         catch (ObjectDisposedException)
@@ -323,10 +329,13 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         }
         catch (Exception exception) when (IsDatabaseFailure(exception))
         {
-            // The database can't be read now: the page keeps what it showed.
-            LogDatabaseFailure(exception);
+            // The database can't be read now: the page keeps what it showed, unless that was another library's.
+            HasReport &= ReferenceEquals(store, shownStore);
+            ShowReadFailure(exception);
             return;
         }
+
+        shownStore = store;
 
         HasReport = overview is not null;
         if (overview is null)
@@ -477,10 +486,16 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     private void OpenAiModels() => OpenModels?.Invoke();
 
     // The writes go through EF, which wraps the database's own error.
-    private static bool IsDatabaseFailure(Exception exception) => exception is DbException || exception.InnerException is DbException;
+    internal static bool IsDatabaseFailure(Exception exception) => exception is DbException || exception.InnerException is DbException;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The library database refused to read or change the import report")]
     private static partial void LogFailed(ILogger logger, Exception exception);
+
+    private void ShowReadFailure(Exception exception)
+    {
+        LogDatabaseFailure(exception);
+        ShowMessage(context.Localizer.Get("Resolve_Unavailable"), isProblem: true);
+    }
 
     private void LogDatabaseFailure(Exception exception)
     {

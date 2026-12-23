@@ -266,8 +266,9 @@ public sealed partial class MetadataImportRunner(
                 // The job of a library opened again runs without having been started here.
                 // Read before the lookup: the job can end during it, and its outcome must not count as an earlier one.
                 var prior = imports.LastOutcome;
+                var asked = runs;
                 if (State == ImportRunState.Idle && !starting && imports.Progress is not null && await FindJobAsync() is { } found
-                    && State == ImportRunState.Idle)
+                    && asked == runs && State == ImportRunState.Idle)
                 {
                     before = prior;
                     Begin(string.Empty, found);

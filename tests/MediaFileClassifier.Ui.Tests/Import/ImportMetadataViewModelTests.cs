@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
@@ -212,6 +213,23 @@ public sealed class ImportMetadataViewModelTests
         Assert.Equal(canStart, dialog.CanStart);
     });
 
+    [Fact]
+    public Task LibrarySwitchedDuringTheLookup_LeavesTheOtherLibraryIdle() => TestApp.RunAsync(() =>
+    {
+        bed.Runner.Start();
+        bed.Unfinished.Add((Id<ProcessingJob>.New(), PackageImportJobs.Job));
+        bed.OnLookup = () =>
+        {
+            bed.OnLookup = null;
+            bed.Unfinished.Clear();
+            _ = bed.Session.SetCurrentAsync(null);
+        };
+
+        bed.Imports.Report(new PackageImportProgress(PackageImportStage.Backup));
+        Assert.Equal(1, bed.Session.Switches);
+        Assert.Equal(ImportRunState.Idle, bed.Runner.State);
+    });
+
     private sealed class Bed : FakeSender
     {
         public Bed()
@@ -225,6 +243,7 @@ public sealed class ImportMetadataViewModelTests
                 Localizer.Current,
                 Jobs,
                 JobSystem,
+                Session,
                 post: action => action(),
                 unfinished: () =>
                 {
@@ -241,6 +260,8 @@ public sealed class ImportMetadataViewModelTests
         public FakeJobProgress Jobs { get; } = new();
 
         public ExportJobSystem JobSystem { get; } = new();
+
+        public SwitchingSession Session { get; } = new();
 
         public RecordingNotifications Notifications { get; } = new();
 
@@ -301,6 +322,22 @@ public sealed class ImportMetadataViewModelTests
             JobIds.Add(id);
             Unfinished.Add((id, PackageImportJobs.Job));
             return new ImportPackageResult(ImportPackageOutcome.Started, id);
+        }
+    }
+
+    private sealed class SwitchingSession : ILibrarySession
+    {
+        public event EventHandler? CurrentChanged;
+
+        public IOpenLibrary? Current => null;
+
+        public int Switches { get; private set; }
+
+        public Task SetCurrentAsync(IOpenLibrary? library)
+        {
+            Switches++;
+            CurrentChanged?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
         }
     }
 }

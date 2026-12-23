@@ -27,6 +27,9 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
     /// <summary>Gets or sets what tells the user that the database refused to give the rows.</summary>
     internal Action<Exception>? ReadFailed { get; set; }
 
+    /// <summary>Gets or sets what hears that the rows were read.</summary>
+    internal Action? ReadDone { get; set; }
+
     /// <summary>Gets what the tabs need from the app.</summary>
     protected ImportReportContext Context { get; } = context;
 
@@ -69,6 +72,7 @@ public abstract partial class ReportTabViewModel(ImportReportContext context) : 
                 Rows.Add(row);
             }
 
+            ReadDone?.Invoke();
             IsEmpty = Rows.Count == 0;
             NoMatches = IsEmpty && NoMatchesKey() is { } key ? Context.Localizer.Get(key) : string.Empty;
             await LoadThumbnailsAsync(load);

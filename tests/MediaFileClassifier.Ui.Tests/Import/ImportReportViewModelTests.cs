@@ -43,6 +43,13 @@ public sealed class ImportReportViewModelTests : IAsyncLifetime
 
         Assert.Equal("The library isn't available.", page.Message);
         Assert.Empty(page.Review.Rows);
+
+        // The next read that works takes the message away.
+        bed.Sender.DetailsFailure = null;
+        await page.Review.LoadAsync();
+
+        Assert.Single(page.Review.Rows);
+        Assert.Equal(string.Empty, page.Message);
     });
 
     [Fact]

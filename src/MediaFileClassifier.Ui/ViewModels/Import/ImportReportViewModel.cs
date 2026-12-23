@@ -33,6 +33,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
 {
     private readonly ImportReportContext context;
     private IPackageImportReportStore? shownStore;
+    private bool showsReadFailure;
     private IPackageImportReportStore? watched;
     private Guid? shownImport;
     private bool busyHere;
@@ -49,6 +50,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         foreach (var tab in Tabs())
         {
             tab.ReadFailed = ShowReadFailure;
+            tab.ReadDone = ForgetReadFailure;
         }
     }
 
@@ -198,6 +200,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     /// <param name="isProblem">Whether something went wrong.</param>
     public void ShowMessage(string text, bool isProblem)
     {
+        showsReadFailure = false;
         Message = text;
         IsProblem = isProblem;
     }
@@ -336,6 +339,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         }
 
         shownStore = store;
+        ForgetReadFailure();
 
         HasReport = overview is not null;
         if (overview is null)
@@ -495,6 +499,16 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     {
         LogDatabaseFailure(exception);
         ShowMessage(context.Localizer.Get("Resolve_Unavailable"), isProblem: true);
+        showsReadFailure = true;
+    }
+
+    // Only a failed read's message goes away by itself: what an action came to stays until the next one.
+    private void ForgetReadFailure()
+    {
+        if (showsReadFailure)
+        {
+            ShowMessage(string.Empty, isProblem: false);
+        }
     }
 
     private void LogDatabaseFailure(Exception exception)

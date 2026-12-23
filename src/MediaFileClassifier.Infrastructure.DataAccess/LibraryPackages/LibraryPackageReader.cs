@@ -136,7 +136,8 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
                 return await Task.Run(() => PackageItemDetailsReader.Read(package.ReadPath, packageItemIds, cancellationToken), cancellationToken).ConfigureAwait(false);
             }
         }
-        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException or InvalidCastException or FormatException or JsonException)
+        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException or InvalidCastException or FormatException or JsonException
+            or InvalidDataException or ArgumentException or InvalidOperationException)
         {
             // Gone, locked, or changed since the import into something that isn't this package.
             LogDetailsNotRead(exception, path);

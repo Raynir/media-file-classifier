@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
@@ -38,9 +39,29 @@ public sealed class GetPackageReviewDetailsQueryHandler(ILibrarySession session,
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // No import starts while the copy is open: a finishing import couldn't replace it.
+        await ResolveImport.PackageResolveLock.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ReadAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ResolveImport.PackageResolveLock.Gate.Release();
+        }
+    }
+
+    private async Task<PackageReviewDetails> ReadAsync(GetPackageReviewDetailsQuery request, CancellationToken cancellationToken)
+    {
         if (session.Current is not { } library || reader is null)
         {
             return PackageReviewDetails.Failed(ResolveImport.PackageResolveOutcome.Unavailable);
+        }
+
+        var unfinished = await library.Jobs.GetUnfinishedJobsAsync(cancellationToken).ConfigureAwait(false);
+        if (unfinished.Any(job => job.Type == PackageImportJobs.Job))
+        {
+            return PackageReviewDetails.Failed(ResolveImport.PackageResolveOutcome.ImportRunning);
         }
 
         if (await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false) is not { } overview)

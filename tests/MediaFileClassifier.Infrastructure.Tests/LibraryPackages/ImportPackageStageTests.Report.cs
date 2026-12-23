@@ -15,7 +15,7 @@ public sealed partial class ImportPackageStageTests
     private const string Later = "2026-11-02T00:00:00.0000000Z";
 
     private Task<PackageReviewDetails> DetailsAsync(params Guid[] ids) =>
-        new GetPackageReviewDetailsQueryHandler(new TestSession(Library), set.Reader()).Handle(new GetPackageReviewDetailsQuery(ids), Token);
+        new GetPackageReviewDetailsQueryHandler(new TestSession(Library), reader: set.Reader()).Handle(new GetPackageReviewDetailsQuery(ids), Token);
 
     private Task<IReadOnlyList<ImportConflictEntry>> ConflictsAsync() =>
         new GetImportConflictsQueryHandler(new TestSession(Library)).Handle(new GetImportConflictsQuery(), Token);
@@ -67,6 +67,34 @@ public sealed partial class ImportPackageStageTests
     [Fact]
     public async Task ReviewDetails_WithoutAReport_SayNoReport() =>
         Assert.Equal(PackageResolveOutcome.NoReport, (await DetailsAsync(Package("name.jpg"))).Outcome);
+
+    [Fact]
+    public async Task ReviewDetails_UnreadableValueInTheCopy_SaysTheCopyChanged()
+    {
+        await DescribeInPackageAsync("name.jpg", userDescription: true);
+        await RunAsync();
+        var copy = Layout.ImportedPackagePath;
+        var size = new FileInfo(copy).Length;
+
+        // The same length, so only reading it shows the damage.
+        await ExecuteAsync(copy, $"UPDATE analysis_runs SET completed_at = '{new string('x', Later.Length)}' WHERE completed_at = '{Later}'");
+        Assert.Equal(size, new FileInfo(copy).Length);
+
+        Assert.Equal(PackageResolveOutcome.PackageCopyChanged, (await DetailsAsync(Package("name.jpg"))).Outcome);
+    }
+
+    [Fact]
+    public async Task ReviewDetails_WhileAnImportIsUnfinished_DoNotOpenTheCopy()
+    {
+        await RunAsync();
+        await StartWithStageAsync();
+        await EnqueueImportAsync();
+
+        var details = await new GetPackageReviewDetailsQueryHandler(new TestSession(Library), set.Reader())
+            .Handle(new GetPackageReviewDetailsQuery([Package("name.jpg")]), Token);
+
+        Assert.Equal(PackageResolveOutcome.ImportRunning, details.Outcome);
+    }
 
     [Fact]
     public async Task Conflicts_ShowTheLibrarysValueAsItIsNow()

@@ -300,7 +300,7 @@ internal sealed partial class PackageImportReportStore(
                 // import itself adds none.
                 var started = import.StartedAt;
                 var addedDuringIds = await db.MediaItems
-                    .Where(item => item.ImportedAt > started && item.ImportedAt <= since)
+                    .Where(item => item.ImportedAt > started && item.ImportedAt <= since && item.Status != MediaItemStatus.Excluded)
                     .Select(item => item.Id)
                     .ToListAsync(token)
                     .ConfigureAwait(false);
@@ -312,7 +312,7 @@ internal sealed partial class PackageImportReportStore(
                 var removed = Math.Max(0, (import.Summary.ItemCount ?? 0) - (total - addedIds.Count));
                 // "Remove from library" keeps the row, marked as excluded.
                 removed += await db.MediaItems
-                    .CountAsync(item => item.Status == MediaItemStatus.Excluded && item.StatusChangedAt > since && item.ImportedAt <= since, token)
+                    .CountAsync(item => item.Status == MediaItemStatus.Excluded && item.StatusChangedAt > since && item.ImportedAt <= started, token)
                     .ConfigureAwait(false);
                 return new PackageImportItemChanges(edited.Count, analyses, addedIds.Count + addedDuringIds.Count, removed);
             },

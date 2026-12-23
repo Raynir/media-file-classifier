@@ -371,6 +371,24 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal((1, 0, 0), (changes!.ItemsAdded, changes.ItemsRemoved, changes.EditedItems));
     }
 
+    [Fact]
+    public async Task Changes_ItemAddedDuringTheImportAndRemovedSince_IsNeitherAddedNorRemoved()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var finished = import.FinishedAt.ToUnixTimeMilliseconds();
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE package_import SET started_at = {finished - 60_000}"));
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE media_item SET imported_at = {finished - 120_000}"));
+        await ExecuteAsync(FormattableString.Invariant($"UPDATE media_item SET imported_at = {finished - 1_000} WHERE id = '{Target("name").Id.Value}'"));
+        var item = await app.Library.Items.GetAsync(Target("name").Id, Token);
+        item!.ChangeStatus(MediaItemStatus.Excluded, import.FinishedAt + TimeSpan.FromMinutes(1), "Removed by the user");
+        await app.Library.Items.UpdateAsync(item, Token);
+
+        var changes = await app.ChangesAsync(import.Id);
+
+        Assert.Equal((0, 0), (changes!.ItemsAdded, changes.ItemsRemoved));
+    }
+
     [Theory]
     [InlineData(ProcessingJobState.Completed, 1)]
     [InlineData(ProcessingJobState.Failed, 0)]

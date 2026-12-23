@@ -141,15 +141,10 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
     [ObservableProperty]
     public partial bool IsNone { get; private set; }
 
-    /// <summary>Gets "Apply 2 changes": the items with a picked incoming value.</summary>
-    public string ApplyText
-    {
-        get
-        {
-            var count = open.Where(entry => incoming.Contains(entry.Conflict.Id)).Select(entry => entry.Conflict.ItemId).Distinct().Count();
-            return count == 1 ? Context.Localizer.Get("Conflicts_Apply_One") : Context.Localizer.Format("Conflicts_Apply", Format.Number(count));
-        }
-    }
+    /// <summary>Gets "Apply 2 changes": the fields with a picked incoming value.</summary>
+    public string ApplyText => incoming.Count == 1
+        ? Context.Localizer.Get("Conflicts_Apply_One")
+        : Context.Localizer.Format("Conflicts_Apply", Format.Number(incoming.Count));
 
     /// <summary>Forgets every pick, e.g. for another report.</summary>
     public void Forget()
@@ -325,9 +320,7 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
             if (report.ShowResult(result))
             {
                 incoming.Clear();
-                report.ShowMessage(ids.Count == 1
-                    ? Context.Localizer.Get("Review_Applied_One")
-                    : Context.Localizer.Format("Review_Applied", Format.Number(ids.Count)), isProblem: false);
+                report.ShowMessage(Context.Localizer.Counted("Conflicts_Applied", ids.Count), isProblem: false);
             }
         });
         PicksChanged();

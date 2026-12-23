@@ -68,27 +68,40 @@ public sealed class ConflictsTabViewModelTests : IAsyncLifetime
     });
 
     [Fact]
-    public Task Picks_ApplyCountsItems_AndApplySendsTheConflictsToTakeIncoming() => TestApp.RunAsync(async () =>
+    public Task Picks_ApplyAndItsMessageCountFields_AndApplySendsTheConflictsToTakeIncoming() => TestApp.RunAsync(async () =>
     {
         var page = await OpenAllKindsAsync(Mine);
         var tab = page.Conflicts;
 
         await tab.TakeIncomingCommand.ExecuteAsync(null);
-        Assert.Equal("Apply 1 change", tab.ApplyText);
+        Assert.Equal("Apply 4 changes", tab.ApplyText);
         await tab.KeepMineCommand.ExecuteAsync(null);
         Assert.False(tab.ApplyCommand.CanExecute(null));
         await TestWait.UntilAsync(() => tab.Rows.Count == 1, () => "the card");
         var fields = Fields(page).Take(2).ToList();
         fields[0].TakeIncoming = true;
         fields[1].TakeIncoming = true;
+        Assert.Equal("Apply 2 changes", tab.ApplyText);
 
         await tab.ApplyCommand.ExecuteAsync(null);
 
         var command = Assert.IsType<ResolvePackageConflictsCommand>(Assert.Single(bed.Sender.Commands));
         Assert.Equal(PackageConflictDecision.TakeIncoming, command.Decision);
         Assert.Equal(fields.Select(field => field.ConflictId).Order(), command.ConflictIds.Order());
-        Assert.Equal("Applied 2 decisions.", page.Message);
+        Assert.Equal("Applied 2 changes.", page.Message);
         Assert.False(tab.ApplyCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task Apply_OfOneField_SaysChangeInTheSingular() => TestApp.RunAsync(async () =>
+    {
+        var page = await OpenAllKindsAsync(Mine);
+        Fields(page)[0].TakeIncoming = true;
+        var button = page.Conflicts.ApplyText;
+
+        await page.Conflicts.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal(("Apply 1 change", "Applied 1 change."), (button, page.Message));
     });
 
     [Fact]

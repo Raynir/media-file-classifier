@@ -7201,6 +7201,12 @@ Destination: {2}</value>
   <data name="Conflicts_Apply_One" xml:space="preserve">
     <value>Apply 1 change</value>
   </data>
+  <data name="Conflicts_Applied" xml:space="preserve">
+    <value>Applied {0} changes.</value>
+  </data>
+  <data name="Conflicts_Applied_One" xml:space="preserve">
+    <value>Applied 1 change.</value>
+  </data>
   <data name="Conflicts_Empty" xml:space="preserve">
     <value>No conflicts.</value>
   </data>

@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.ViewModels.Import;
@@ -233,6 +234,44 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
         await page.Review.ApplyCommand.ExecuteAsync(null);
 
         Assert.Equal(("The library isn't available.", true, "Apply 1 decision"), (page.Message, page.IsProblem, page.Review.ApplyText));
+    });
+
+    [Fact]
+    public Task MergeAll_WithARemovedLibraryFile_LeavesItOutOfTheMerge() => TestApp.RunAsync(async () =>
+    {
+        var (package, targets) = await bed.ReviewReportAsync(2);
+        targets[0].ChangeStatus(MediaItemStatus.Excluded, ImportReportTestBed.T0, "Removed by the user");
+        await bed.Library.Items.UpdateAsync(targets[0], TestContext.Current.CancellationToken);
+        var page = await bed.OpenAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Review, 2);
+
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+        await page.Review.ApplyCommand.ExecuteAsync(null);
+
+        var gone = (ReviewRowViewModel)page.Review.Rows[0];
+        Assert.Equal(("Not in this library any more", 0), (gone.LibraryName, gone.Candidates.Count));
+        var merge = Assert.IsType<MergePackageMatchesCommand>(Assert.Single(bed.Sender.Commands, command => ((MergePackageMatchesCommand)command).Pairs.Count > 0));
+        Assert.Equal([new PackageMergePair(package[1].PackageItemId, targets[1].Id)], merge.Pairs);
+    });
+
+    [Theory]
+    [InlineData(PackageResolveOutcome.ItemGone, "Some files are no longer in the library. The list was refreshed.")]
+    [InlineData(PackageResolveOutcome.UnknownChoice, "The list changed. It was refreshed.")]
+    public Task Apply_WhenOneRowFails_GoesOnWithTheOthers(PackageResolveOutcome outcome, string message) => TestApp.RunAsync(async () =>
+    {
+        var (package, targets) = await bed.ReviewReportAsync(3);
+        bed.Sender.Resolve = command => ((MergePackageMatchesCommand)command).Pairs[0].PackageItemId == package[0].PackageItemId
+            ? new PackageResolveResult(outcome, GoneItemIds: outcome == PackageResolveOutcome.ItemGone ? [targets[0].Id] : null)
+            : new PackageResolveResult(PackageResolveOutcome.Done);
+        var page = await bed.OpenAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Review, 3);
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+
+        await page.Review.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal(3, bed.Sender.Commands.Count);
+        Assert.Equal((message, true), (page.Message, page.IsProblem));
+        Assert.Equal(outcome == PackageResolveOutcome.ItemGone ? "Apply 0 decisions" : "Apply 1 decision", page.Review.ApplyText);
     });
 
     [Fact]

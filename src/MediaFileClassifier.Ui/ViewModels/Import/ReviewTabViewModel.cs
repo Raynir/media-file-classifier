@@ -177,8 +177,8 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
         foreach (var entry in entries)
         {
             var item = entry.Item;
-            var candidates = entry.Matches.OrderBy(match => match.Rank).Where(match => items.ContainsKey(match.ItemId)).ToList();
-            var first = candidates.Count > 0 ? items[candidates[0].ItemId] : null;
+            var candidates = Present(entry, items);
+            var first = candidates.Count > 0 ? items[candidates[0]] : null;
             var facts = new List<string> { Format.FileSize(item.SizeBytes), Format.Date(item.FileModifiedAt) };
             var description = string.Empty;
             if (details.Items.TryGetValue(item.PackageItemId, out var detail))
@@ -195,12 +195,11 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 match += " · " + localizer.Counted("Review_AlsoMatches", candidates.Count - 1);
             }
 
-            IReadOnlyList<Id<MediaItem>> ids = [.. candidates.Select(candidate => candidate.ItemId)];
             var pick = picks.TryGetValue(item.PackageItemId, out var picked) ? picked.Decision : PackageItemDecision.None;
             rows.Add(new ReviewRowViewModel(pick, Picked)
             {
                 PackageItemId = item.PackageItemId,
-                Candidates = ids,
+                Candidates = candidates,
                 ItemId = first?.Id,
                 MediaType = first?.MediaType ?? item.MediaType ?? MediaType.Image,
                 FileModifiedAt = first?.FileModifiedAt ?? default,
@@ -215,6 +214,14 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
 
         return rows;
     }
+
+    // The matched files still in the library, best first: a removed one can't be merged into.
+    private static List<Id<MediaItem>> Present(PackageImportEntry entry, IReadOnlyDictionary<Id<MediaItem>, MediaItem> items) =>
+    [
+        .. entry.Matches.OrderBy(match => match.Rank)
+            .Select(match => match.ItemId)
+            .Where(id => items.TryGetValue(id, out var item) && item.Status != MediaItemStatus.Excluded),
+    ];
 
     private void Picked(ReviewRowViewModel row)
     {
@@ -272,9 +279,10 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
             return;
         }
 
+        var (items, _) = await ReadItemsAsync(library, [.. chosen.SelectMany(entry => entry.Matches.Select(match => match.ItemId)).Distinct()], CancellationToken.None);
         foreach (var entry in chosen)
         {
-            picks[entry.Item.PackageItemId] = (decision, [.. entry.Matches.OrderBy(match => match.Rank).Select(match => match.ItemId)]);
+            picks[entry.Item.PackageItemId] = (decision, Present(entry, items));
         }
 
         PicksChanged();
@@ -303,17 +311,31 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 applied += skips.Count;
             }
 
-            // One call for each package item, with all the library files it matches (D076).
+            // One call for each package item, with all the library files it matches (D076). A row that fails for its own
+            // reason doesn't stop the later ones, and its message stays.
+            var failed = false;
             foreach (var (packageItemId, pick) in merges)
             {
                 var result = await Context.Sender.Send(new MergePackageMatchesCommand([.. pick.Candidates.Select(id => new PackageMergePair(packageItemId, id))]));
-                if (!report.ShowResult(result))
+                if (report.ShowResult(result))
+                {
+                    picks.Remove(packageItemId);
+                    applied++;
+                    continue;
+                }
+
+                if (result.Outcome is not (PackageResolveOutcome.ItemGone or PackageResolveOutcome.UnknownChoice))
                 {
                     return;
                 }
 
-                picks.Remove(packageItemId);
-                applied++;
+                failed = true;
+                DropGone(packageItemId, result.GoneItemIds ?? []);
+            }
+
+            if (failed)
+            {
+                return;
             }
 
             report.ShowMessage(applied == 1
@@ -321,6 +343,21 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
                 : Context.Localizer.Format("Review_Applied", Format.Number(applied)), isProblem: false);
         });
         PicksChanged();
+    }
+
+    // Takes the removed files out of a pick; a pick with none left goes.
+    private void DropGone(Guid packageItemId, IReadOnlyList<Id<MediaItem>> gone)
+    {
+        var pick = picks[packageItemId];
+        IReadOnlyList<Id<MediaItem>> left = [.. pick.Candidates.Where(id => !gone.Contains(id))];
+        if (left.Count == 0)
+        {
+            picks.Remove(packageItemId);
+        }
+        else
+        {
+            picks[packageItemId] = (pick.Decision, left);
+        }
     }
 
     [RelayCommand]

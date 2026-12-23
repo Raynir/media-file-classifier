@@ -57,7 +57,15 @@ internal sealed class PausedJobSystem : IJobSystem, IJobScheduler
 
     public IDisposable HoldPool(ResourcePool pool) => throw new NotSupportedException();
 
-    public bool IsPoolHeld(ResourcePool pool) => false;
+    public bool IsHeld { get; private set; }
+
+    public bool IsPoolHeld(ResourcePool pool) => IsHeld && pool == ResourcePool.Ai;
+
+    public void SetHeld(bool held)
+    {
+        IsHeld = held;
+        PauseChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
     {

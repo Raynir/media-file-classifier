@@ -117,9 +117,9 @@
     </DockPanel>
 
     <!-- What's paused: by the user, or because the library opened with unfinished work and the settings say to wait. -->
-    <Border Grid.Row="1" Classes="Panel" Padding="{DynamicResource Padding.Control}" IsVisible="{Binding IsAnythingPaused}">
+    <Border Grid.Row="1" Classes="Panel" Padding="{DynamicResource Padding.Control}" IsVisible="{Binding ShowPausedBanner}">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Classes="accent" Content="{l:Loc Processing_Resume}" Command="{Binding ResumeCommand}" VerticalAlignment="Center" />
+        <Button DockPanel.Dock="Right" Classes="accent" Content="{l:Loc Processing_Resume}" Command="{Binding ResumeCommand}" VerticalAlignment="Center" IsVisible="{Binding IsAnythingPaused}" />
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
           <PathIcon Classes="Small" Data="{StaticResource Icon.Pause}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding PausedText}" VerticalAlignment="Center" TextWrapping="Wrap" />

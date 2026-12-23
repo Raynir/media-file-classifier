@@ -1,8 +1,10 @@
+using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Platform;
 using MediaFileClassifier.Testing.UseCases;
+using MediaFileClassifier.Ui.Activity;
 using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Tests.Commands;
@@ -87,6 +89,32 @@ public sealed class ImportMetadataViewModelTests
     });
 
     [Theory]
+    [InlineData(false, ImportRunState.Running)]
+    [InlineData(true, ImportRunState.Done)]
+    public Task ResumedImport_IsFollowed_AlsoWhenItEndsDuringTheLookup(bool endsDuringLookup, ImportRunState expected) => TestApp.RunAsync(() =>
+    {
+        bed.Runner.Start();
+        bed.Unfinished.Add((Id<ProcessingJob>.New(), PackageImportJobs.Job));
+        if (endsDuringLookup)
+        {
+            var once = false;
+            bed.OnLookup = () =>
+            {
+                if (!once)
+                {
+                    once = true;
+                    bed.Imports.End(Guid.NewGuid(), new PackageImportOutcome(Package, new PackageImportResult(Guid.NewGuid(), 1, 0, 0, 0)));
+                }
+            };
+        }
+
+        bed.Imports.Report(new PackageImportProgress(PackageImportStage.Backup));
+
+        Assert.Equal(expected, bed.Runner.State);
+        return Task.CompletedTask;
+    });
+
+    [Theory]
     [InlineData(0, 0, NotificationSeverity.Success, false)]
     [InlineData(2, 0, NotificationSeverity.Warning, true)]
     [InlineData(0, 3, NotificationSeverity.Warning, true)]
@@ -138,6 +166,22 @@ public sealed class ImportMetadataViewModelTests
     });
 
     [Theory]
+    [InlineData(false, "Metadata import: 12 items matched")]
+    [InlineData(true, "Metadata import undone")]
+    public void ActivityTitle_OfAMetadataImport_SaysWhetherItWasUndone(bool undone, string title)
+    {
+        var counts = new Dictionary<string, long>
+        {
+            [ActivityCounts.MetadataImport] = 1,
+            [undone ? ActivityCounts.Undone : ActivityCounts.Matched] = undone ? 1 : 12,
+        };
+
+        var row = ActivityEvent.Create(ActivityEventType.LibraryImport, ActivitySeverity.Info, DateTimeOffset.UnixEpoch, counts: counts);
+
+        Assert.Equal(title, new ActivityPresentation(Localizer.Current).Title(row));
+    }
+
+    [Theory]
     [InlineData(10, 1000, true)]
     [InlineData(0, 1000, false)]
     [InlineData(10, 10, false)]
@@ -167,8 +211,15 @@ public sealed class ImportMetadataViewModelTests
                 Jobs,
                 JobSystem,
                 post: action => action(),
-                unfinished: () => Task.FromResult<IReadOnlyList<(Id<ProcessingJob> Id, string Type)>>([.. Unfinished]));
+                unfinished: () =>
+                {
+                    IReadOnlyList<(Id<ProcessingJob> Id, string Type)> jobs = [.. Unfinished];
+                    OnLookup?.Invoke();
+                    return Task.FromResult(jobs);
+                });
         }
+
+        public Action? OnLookup { get; set; }
 
         public PackageImports Imports { get; } = new();
 

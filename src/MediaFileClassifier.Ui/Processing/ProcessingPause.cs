@@ -43,6 +43,11 @@ public sealed class ProcessingPause : IDisposable
     public bool IsPaused => jobs?.Current?.IsPaused == true;
 
     /// <summary>
+    /// Gets whether a metadata import holds AI work back (E07-S09); resuming isn't possible then.
+    /// </summary>
+    public bool IsHeldByImport => jobs?.Current?.IsPoolHeld(ResourcePool.Ai) == true;
+
+    /// <summary>
     /// Gets the pools paused on their own, in pool order.
     /// </summary>
     public IReadOnlyList<ResourcePool> PausedPools =>

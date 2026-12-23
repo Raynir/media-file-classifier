@@ -6886,4 +6886,13 @@ Destination: {2}</value>
   <data name="Import_CopyDetails" xml:space="preserve">
     <value>Copy details</value>
   </data>
+  <data name="Processing_PausedDuringImport" xml:space="preserve">
+    <value>Paused during import</value>
+  </data>
+  <data name="Activity_ImportMetadata" xml:space="preserve">
+    <value>Metadata import: {0} items matched</value>
+  </data>
+  <data name="Activity_ImportMetadata_Undone" xml:space="preserve">
+    <value>Metadata import undone</value>
+  </data>
 </root>

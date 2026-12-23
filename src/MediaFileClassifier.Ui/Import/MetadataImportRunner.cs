@@ -130,7 +130,12 @@ public sealed partial class MetadataImportRunner(
 
         if (session is not null)
         {
-            session.CurrentChanged += (_, _) => post(Reset);
+            // The library's unfinished import may have reported already, before this event: look again.
+            session.CurrentChanged += (_, _) => post(() =>
+            {
+                Reset();
+                _ = SyncAsync();
+            });
         }
     }
 
@@ -258,11 +263,14 @@ public sealed partial class MetadataImportRunner(
             if (State != ImportRunState.Running)
             {
                 // The job of a library opened again runs without having been started here.
+                // Read before the lookup: the job can end during it, and its outcome must not count as an earlier one.
+                var prior = imports.LastOutcome;
                 if (State == ImportRunState.Idle && !starting && imports.Progress is not null && await FindJobAsync() is { } found
                     && State == ImportRunState.Idle)
                 {
-                    before = imports.LastOutcome;
+                    before = prior;
                     Begin(string.Empty, found);
+                    await SyncAsync();
                 }
 
                 return;

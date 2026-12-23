@@ -63,7 +63,9 @@ public sealed partial class ImportMetadataCommands(
             runner.OpenReport?.Invoke();
             return Task.CompletedTask;
         }));
-        registry.Add(new AppCommand(ShowDetails, CommandGroups.ShortcutOnly, 0, "Import_Failed_Details", () => dialog.ShowAsync(null)));
+        registry.Add(new AppCommand(ShowDetails, CommandGroups.ShortcutOnly, 0, "Import_Failed_Details",
+            // The toast stays when the library changes or the failure was seen: then there's nothing left to show.
+            () => runner.State == ImportRunState.Idle ? Task.CompletedTask : dialog.ShowAsync(null)));
         runner.Changed += (_, _) => import.Refresh();
         exports.Changed += (_, _) => import.Refresh();
         if (session is not null)

@@ -10,5 +10,6 @@ public partial class MatchedTabView : UserControl
     {
         InitializeComponent();
         ReportRowKeys.Attach(List);
+        ReportListPlace.Attach(this, List);
     }
 }

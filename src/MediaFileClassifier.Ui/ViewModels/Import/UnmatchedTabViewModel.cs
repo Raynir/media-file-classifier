@@ -11,10 +11,13 @@ using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 namespace MediaFileClassifier.Ui.ViewModels.Import;
 
 /// <summary>A package item that went to no file.</summary>
-public sealed class UnmatchedRowViewModel : ViewModelBase
+public sealed class UnmatchedRowViewModel : ViewModelBase, IReportRow
 {
     /// <summary>Gets the package item.</summary>
     public required Guid PackageItemId { get; init; }
+
+    /// <inheritdoc />
+    public object RowKey => PackageItemId;
 
     /// <summary>Gets the file's name.</summary>
     public required string Name { get; init; }

@@ -69,15 +69,7 @@ public partial class ImportReportView : UserControl
             return;
         }
 
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (TopLevel.GetTopLevel(this) is { } top && top.FocusManager?.GetFocusedElement() is null)
-                {
-                    (Tabs.SelectedItem as TabItem)?.Focus(NavigationMethod.Tab);
-                }
-            },
-            DispatcherPriority.Background);
+        ReportListPlace.FocusTabIfNothingHasIt(Tabs);
     }
 
     // The TabControl remembers what has the focus, a row of the tab's list too, as the one stop of its tab strip: Tab

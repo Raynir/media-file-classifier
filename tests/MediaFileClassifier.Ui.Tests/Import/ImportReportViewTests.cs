@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -173,6 +174,180 @@ public sealed class ImportReportViewTests : IAsyncLifetime
         var tab = Assert.IsType<TabItem>(window.FocusManager.GetFocusedElement());
         Assert.Equal("ReviewTab", tab.Name);
     });
+
+    [Theory]
+    [InlineData(0, "row 2")]
+    [InlineData(1, "MergeButton")]
+    [InlineData(3, "OpenButton")]
+    public Task Reload_WithTheFocusInARow_KeepsItThere_AndTheNextKeyWorksAtOnce(int right, string expected) => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(4);
+        var page = await ShowAsync();
+        EnterList();
+        Press(PhysicalKey.ArrowDown, times: 2);
+        Press(PhysicalKey.ArrowRight, times: right);
+
+        await page.Review.LoadAsync();
+
+        Assert.Equal((expected, 2), (Focused(), ShownList().SelectedIndex));
+        Press(PhysicalKey.S);
+        Assert.Equal([false, false, true, false], page.Review.Rows.Cast<ReviewRowViewModel>().Select(row => row.IsSkip));
+        Press(PhysicalKey.ArrowLeft, times: right);
+        Press(PhysicalKey.ArrowUp);
+        Assert.Equal("row 1", Focused());
+    });
+
+    [Theory]
+    [InlineData(1, "row 1")]
+    [InlineData(2, "row 1")]
+    public Task Reload_ThatDropsTheFocusedRow_MovesTheFocusToItsNeighbour(int row, string expected) => TestApp.RunAsync(async () =>
+    {
+        var (package, _) = await bed.ReviewReportAsync(3);
+        var page = await ShowAsync();
+        EnterList();
+        Press(PhysicalKey.ArrowDown, times: row);
+        var kept = package.Where((_, index) => index != row).Select(item => item.PackageItemId);
+
+        await SkipAsync(package[row].PackageItemId);
+        await ImportReportTestBed.WaitForRowsAsync(page.Review, 2);
+
+        Assert.Equal((expected, 1), (Focused(), ShownList().SelectedIndex));
+        Assert.Equal(kept, page.Review.Rows.Cast<ReviewRowViewModel>().Select(item => item.PackageItemId));
+    });
+
+    [Fact]
+    public Task Reload_ThatDropsTheLastRow_MovesTheFocusToTheSelectedTab() => TestApp.RunAsync(async () =>
+    {
+        var (package, _) = await bed.ReviewReportAsync(1);
+        var page = await ShowAsync();
+        EnterList();
+
+        await SkipAsync(package[0].PackageItemId);
+        await ImportReportTestBed.WaitForRowsAsync(page.Review, 0);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("ReviewTab", Focused());
+    });
+
+    [Fact]
+    public Task Reload_WithTheFocusOutsideTheList_LeavesIt_AndKeepsTheSelection() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(4);
+        var page = await ShowAsync();
+        EnterList();
+        Press(PhysicalKey.ArrowDown, times: 2);
+        Find<Button>("SkipAllButton").Focus(NavigationMethod.Tab);
+
+        await page.Review.LoadAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(("SkipAllButton", 2), (Focused(), ShownList().SelectedIndex));
+    });
+
+    [Fact]
+    public Task Reload_AfterScrollingAwayFromTheFocusedRow_KeepsTheScrollPosition() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(40);
+        var page = await ShowAsync();
+        EnterList();
+        Press(PhysicalKey.ArrowDown);
+        var scroll = ShownList().GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroll.Offset = new Vector(0, 1500);
+        Dispatcher.UIThread.RunJobs();
+
+        await page.Review.LoadAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(("row 1", 1500), (Focused(), scroll.Offset.Y));
+    });
+
+    [Fact]
+    public Task Reload_OfTheMatchedTab_KeepsTheFocusOnTheRowsButton() => TestApp.RunAsync(async () =>
+    {
+        var targets = await bed.AddItemsAsync(2);
+        var items = targets.Select((_, index) => ImportReportTestBed.Item(index + 1, Outcome.Matched, PackageMatchKind.SameId)).ToList();
+        await bed.ReplaceAsync(items, [.. items.Select((item, index) => ImportReportTestBed.Match(item, targets[index]))]);
+        var page = await ShowAsync();
+        page.Matched.ShowsUnchanged = true;
+        page.Matched.IsListShown = true;
+        await ImportReportTestBed.WaitForRowsAsync(page.Matched, 2);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(ShownList().ContainerFromIndex(1)!.Focus(NavigationMethod.Tab));
+        Press(PhysicalKey.ArrowRight);
+        Assert.Equal("ShowInLibraryButton", Focused());
+
+        await page.Matched.LoadAsync();
+
+        Assert.Equal("ShowInLibraryButton", Focused());
+        Press(PhysicalKey.ArrowLeft);
+        Assert.Equal("row 1", Focused());
+    });
+
+    [Fact]
+    public Task Reload_OfTheConflictsTab_KeepsTheFocusOnTheSameSideOfTheSameCard() => TestApp.RunAsync(async () =>
+    {
+        var targets = await bed.AddItemsAsync(2);
+        var items = targets.Select((_, index) => ImportReportTestBed.Item(index + 1, Outcome.Matched, PackageMatchKind.SameId)).ToList();
+        await bed.ReplaceAsync(
+            items,
+            [.. items.Select((item, index) => ImportReportTestBed.Match(item, targets[index]))],
+            [.. items.Select((item, index) => new PackageImportConflict { PackageItemId = item.PackageItemId, ItemId = targets[index].Id, Kind = PackageConflictKind.Favorite, IncomingFlag = true })]);
+        var page = await ShowAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Conflicts, 2);
+        Dispatcher.UIThread.RunJobs();
+        var cards = Find<ItemsControl>("Cards");
+        Assert.True(Radios(1)[1].Focus(NavigationMethod.Tab));
+
+        await page.Conflicts.LoadAsync();
+
+        Assert.Same(Radios(1)[1], window!.FocusManager!.GetFocusedElement());
+
+        List<RadioButton> Radios(int card) => [.. cards.ContainerFromIndex(card)!.GetVisualDescendants().OfType<RadioButton>()];
+    });
+
+    [Fact]
+    public Task Reload_AfterAnAction_KeepsTheRowTheUserWentToMeanwhile() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(3);
+        var page = await ShowAsync();
+        EnterList();
+        var hold = bed.HoldCount(filter => filter.Tab == PackageImportTab.NeedsReview);
+
+        // The action is over and the page can be used again, while the rows are still being read.
+        var action = page.RunAsync(() => Task.CompletedTask);
+        await hold.Reached;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("ReviewTab", Focused());
+        EnterList();
+        Press(PhysicalKey.ArrowDown);
+        var before = page.Review.Rows[1];
+        hold.Release();
+        await action;
+
+        Assert.NotSame(before, page.Review.Rows[1]);
+        Assert.Equal("row 1", Focused());
+        Press(PhysicalKey.M);
+        Assert.True(((ReviewRowViewModel)page.Review.Rows[1]).IsMerge);
+    });
+
+    [Fact]
+    public Task AnotherImport_ThatShowsAnotherTab_MovesTheFocusFromTheListToThatTab() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(3);
+        var page = await ShowAsync();
+        EnterList();
+
+        await bed.ReplaceAsync([ImportReportTestBed.Item(9, Outcome.Unmatched)]);
+        await TestWait.UntilAsync(() => page.SelectedTab == (int)ImportReportTab.Matched, () => "the Matched tab");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("MatchedTab", Focused());
+    });
+
+    private Task SkipAsync(Guid item) =>
+        bed.Library.ImportReport.DecideItemsAsync([item], PackageItemDecision.Skip, ImportReportTestBed.T0, cancellationToken: TestContext.Current.CancellationToken);
+
+    private ListBox ShownList() => window!.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "List", IsEffectivelyVisible: true });
 
     private async Task<ImportReportViewModel> ShowAsync()
     {

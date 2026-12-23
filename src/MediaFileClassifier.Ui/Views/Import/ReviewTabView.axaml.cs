@@ -14,6 +14,7 @@ public partial class ReviewTabView : UserControl
         InitializeComponent();
         List.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
         ReportRowKeys.Attach(List);
+        ReportListPlace.Attach(this, List);
     }
 
     // M and S decide the row also from one of its buttons; Space and Enter only from the row, as the buttons keep them.

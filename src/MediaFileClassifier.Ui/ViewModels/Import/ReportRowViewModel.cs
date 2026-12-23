@@ -9,10 +9,13 @@ namespace MediaFileClassifier.Ui.ViewModels.Import;
 /// <summary>
 /// A library file as the Report page shows it: its thumbnail and facts.
 /// </summary>
-public abstract partial class ReportRowViewModel : ViewModelBase, IDisposable
+public abstract partial class ReportRowViewModel : ViewModelBase, IReportRow, IDisposable
 {
     private ThumbnailLease? lease;
     private bool disposed;
+
+    /// <inheritdoc />
+    public abstract object RowKey { get; }
 
     /// <summary>Gets the library item, or <see langword="null"/> when the row has none or it is gone.</summary>
     public Id<MediaItem>? ItemId { get; init; }

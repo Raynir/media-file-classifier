@@ -80,6 +80,19 @@ wait-for idle 60s
 wait 1000ms
 shot dark-08-main-finished
 
+# The Report page of that import, with its items, then back to the library.
+command import.open-report
+wait 1500ms
+shot dark-11-report
+focus ShowItemsButton
+key Space
+wait 1500ms
+shot dark-12-report-items
+focus BackButton
+key Space
+wait 500ms
+shot dark-13-back
+
 # A backup that can't be made: the failure page.
 open-file sample.mfcpkg
 start library.import-metadata

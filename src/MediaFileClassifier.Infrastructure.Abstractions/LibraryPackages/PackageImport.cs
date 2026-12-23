@@ -74,6 +74,11 @@ public sealed record PackageImportSummary
     public string? SearchModel { get; init; }
 
     /// <summary>
+    /// Gets the models whose embeddings were imported, so the report can say when search uses another one.
+    /// </summary>
+    public IReadOnlyList<string> ImportedModels { get; init; } = [];
+
+    /// <summary>
     /// Gets how many items the library had when the import ended, so the Undo dialog can count the removed ones. The
     /// report store fills it in.
     /// </summary>

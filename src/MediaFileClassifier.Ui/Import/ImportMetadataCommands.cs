@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Export;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,6 +19,7 @@ namespace MediaFileClassifier.Ui.Import;
 /// <param name="localizer">UI strings.</param>
 /// <param name="files">The Open dialog, or <see langword="null"/> where there's none.</param>
 /// <param name="session">Holds the open library, or <see langword="null"/> where there's none.</param>
+/// <param name="pages">Shows the Report page, or <see langword="null"/> where there's none.</param>
 /// <param name="logger">Logs a failure to open the dialog.</param>
 public sealed partial class ImportMetadataCommands(
     IImportMetadataDialog dialog,
@@ -26,7 +28,8 @@ public sealed partial class ImportMetadataCommands(
     Localizer localizer,
     IFileDialogs? files = null,
     ILibrarySession? session = null,
-    ILogger<ImportMetadataCommands>? logger = null) : ICommandContributor
+    ILogger<ImportMetadataCommands>? logger = null,
+    Lazy<BrowserPages>? pages = null) : ICommandContributor
 {
     /// <summary>Command ID: choose a package and open the import dialog.</summary>
     public const string ImportMetadata = "library.import-metadata";
@@ -51,6 +54,11 @@ public sealed partial class ImportMetadataCommands(
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
+
+        if (pages is not null)
+        {
+            runner.OpenReport = () => pages.Value.ShowImportReport();
+        }
 
         runner.Start();
         var import = registry.Add(new AppCommand(ImportMetadata, CommandGroups.Library, 245, "Command_ImportMetadata", OpenAsync)

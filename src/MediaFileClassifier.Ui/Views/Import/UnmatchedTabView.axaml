@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Import.UnmatchedTabView"
+             x:DataType="vm:UnmatchedTabViewModel">
+  <DockPanel x:Name="Root">
+    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+      <TextBlock Text="{Binding Header}" Classes="Label" TextWrapping="Wrap" />
+      <WrapPanel>
+        <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:Loc Report_Filter_Name}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="CopyListButton" Content="{l:Loc Unmatched_CopyList}" Command="{Binding CopyListCommand}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="SaveListButton" Content="{l:Loc Unmatched_SaveList}" Command="{Binding SaveListCommand}" Margin="{DynamicResource Padding.Compact}" />
+      </WrapPanel>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+      <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+      <TextBlock Text="{l:Loc Unmatched_Help}" Classes="Secondary" TextWrapping="Wrap" />
+    </StackPanel>
+    <Panel>
+      <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Unmatched_Empty}" />
+      <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsNone}" AutomationProperties.Name="{l:Loc Report_Tab_Unmatched}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:UnmatchedRowViewModel">
+            <Grid ColumnDefinitions="*,*,100,180,Auto" ColumnSpacing="{DynamicResource Space.S}" MinHeight="32">
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1" Text="{Binding Folder}" Classes="Secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="2" Text="{Binding Size}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="{Binding Reason}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              <Button Grid.Column="4" Content="{l:Loc Unmatched_ReviewAgain}" IsVisible="{Binding IsSkipped}"
+                      Command="{Binding #Root.((vm:UnmatchedTabViewModel)DataContext).ReviewAgainCommand}" CommandParameter="{Binding}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Panel>
+  </DockPanel>
+</UserControl>

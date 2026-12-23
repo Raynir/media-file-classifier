@@ -1,0 +1,326 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
+using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
+
+namespace MediaFileClassifier.Ui.ViewModels.Import;
+
+/// <summary>A package item whose match the user has to confirm.</summary>
+public sealed partial class ReviewRowViewModel : ReportRowViewModel
+{
+    private readonly Action<ReviewRowViewModel> decided;
+    private bool quiet;
+
+    /// <summary>Initializes a new instance of the <see cref="ReviewRowViewModel"/> class.</summary>
+    /// <param name="decision">What the user picked before, when the page was shown earlier.</param>
+    /// <param name="decided">Told when the user picks.</param>
+    public ReviewRowViewModel(PackageItemDecision decision, Action<ReviewRowViewModel> decided)
+    {
+        this.decided = decided;
+        quiet = true;
+        IsMerge = decision == PackageItemDecision.Merge;
+        IsSkip = decision == PackageItemDecision.Skip;
+        quiet = false;
+    }
+
+    /// <summary>Gets the package item.</summary>
+    public required Guid PackageItemId { get; init; }
+
+    /// <summary>Gets every library file it matches.</summary>
+    public required IReadOnlyList<Id<MediaItem>> Candidates { get; init; }
+
+    /// <summary>Gets the package file's name.</summary>
+    public required string PackageName { get; init; }
+
+    /// <summary>Gets the package file's size, date and tag count.</summary>
+    public required string PackageFacts { get; init; }
+
+    /// <summary>Gets the package's description, or empty.</summary>
+    public required string Description { get; init; }
+
+    /// <summary>Gets the library file's name.</summary>
+    public required string LibraryName { get; init; }
+
+    /// <summary>Gets the library file's folder, size and date.</summary>
+    public required string LibraryFacts { get; init; }
+
+    /// <summary>Gets "Look-alike 98%" or "Name and size", and how many other files match.</summary>
+    public required string MatchText { get; init; }
+
+    /// <summary>Gets or sets whether Merge is picked.</summary>
+    [ObservableProperty]
+    public partial bool IsMerge { get; set; }
+
+    /// <summary>Gets or sets whether Skip is picked.</summary>
+    [ObservableProperty]
+    public partial bool IsSkip { get; set; }
+
+    /// <summary>Gets the pick.</summary>
+    public PackageItemDecision Decision => IsMerge ? PackageItemDecision.Merge : IsSkip ? PackageItemDecision.Skip : PackageItemDecision.None;
+
+    partial void OnIsMergeChanged(bool value) => Picked(value, () => IsSkip = false);
+
+    partial void OnIsSkipChanged(bool value) => Picked(value, () => IsMerge = false);
+
+    private void Picked(bool value, Action clearOther)
+    {
+        if (quiet)
+        {
+            return;
+        }
+
+        if (value)
+        {
+            quiet = true;
+            clearOther();
+            quiet = false;
+        }
+
+        decided(this);
+    }
+}
+
+/// <summary>A choice of the Needs review filter.</summary>
+/// <param name="Kind">The kind of match, or <see langword="null"/> for all.</param>
+/// <param name="Label">Its name.</param>
+public sealed record ReviewFilter(PackageMatchKind? Kind, string Label)
+{
+    /// <inheritdoc />
+    public override string ToString() => Label;
+}
+
+/// <summary>
+/// The Needs review tab (E07-S09 section 5.2): the uncertain matches, a decision for each, and applying them.
+/// </summary>
+public sealed partial class ReviewTabViewModel : ReportTabViewModel
+{
+    // What was picked and not applied yet, over all pages.
+    private readonly Dictionary<Guid, (PackageItemDecision Decision, IReadOnlyList<Id<MediaItem>> Candidates)> picks = [];
+    private readonly ImportReportViewModel report;
+    private int filtered;
+
+    /// <summary>Initializes a new instance of the <see cref="ReviewTabViewModel"/> class.</summary>
+    /// <param name="context">What the tabs need from the app.</param>
+    /// <param name="report">The page, which shows what a decision came to.</param>
+    public ReviewTabViewModel(ImportReportContext context, ImportReportViewModel report)
+        : base(context)
+    {
+        this.report = report;
+        Pager = new ReportPagerViewModel(context.Localizer, LoadAsync);
+        var localizer = context.Localizer;
+        Filters =
+        [
+            new(null, localizer.Get("Report_Filter_All")),
+            new(PackageMatchKind.LookAlike, localizer.Get("Review_Filter_Lookalike")),
+            new(PackageMatchKind.NameAndMetadata, localizer.Get("Review_NameSize")),
+        ];
+        Filter = Filters[0];
+    }
+
+    /// <summary>Gets the pages of the list.</summary>
+    public ReportPagerViewModel Pager { get; }
+
+    /// <summary>Gets the kinds of match to filter by.</summary>
+    public IReadOnlyList<ReviewFilter> Filters { get; }
+
+    /// <summary>Gets or sets the filter.</summary>
+    [ObservableProperty]
+    public partial ReviewFilter Filter { get; set; }
+
+    /// <summary>Gets "218 matches need your review".</summary>
+    [ObservableProperty]
+    public partial string Header { get; private set; } = string.Empty;
+
+    /// <summary>Gets "Apply 3 decisions".</summary>
+    public string ApplyText => picks.Count == 1
+        ? Context.Localizer.Get("Review_Apply_One")
+        : Context.Localizer.Format("Review_Apply", Format.Number(picks.Count));
+
+    private PackageImportItemFilter ItemFilter => new(PackageImportTab.NeedsReview, Filter.Kind);
+
+    /// <summary>Forgets every pick, e.g. for another report.</summary>
+    public void Forget()
+    {
+        picks.Clear();
+        Pager.Reset();
+        PicksChanged();
+    }
+
+    /// <inheritdoc />
+    protected override async Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken)
+    {
+        var store = library.ImportReport;
+        var all = await store.CountItemsAsync(new(PackageImportTab.NeedsReview), cancellationToken);
+        Header = Context.Localizer.Format("Review_Header", Format.Number(all));
+        filtered = await store.CountItemsAsync(ItemFilter, cancellationToken);
+        Pager.SetCount(filtered);
+        var entries = await store.GetItemsAsync(ItemFilter, Pager.Offset, ReportPagerViewModel.PageSize, cancellationToken);
+        var details = await Context.Sender.Send(new GetPackageReviewDetailsQuery([.. entries.Select(entry => entry.Item.PackageItemId)]), cancellationToken);
+        report.ShowPackageProblem(details.Outcome);
+        var (items, locations) = await ReadItemsAsync(library, [.. entries.SelectMany(entry => entry.Matches.Select(match => match.ItemId)).Distinct()], cancellationToken);
+
+        var localizer = Context.Localizer;
+        var rows = new List<ViewModelBase>();
+        foreach (var entry in entries)
+        {
+            var item = entry.Item;
+            var candidates = entry.Matches.OrderBy(match => match.Rank).Where(match => items.ContainsKey(match.ItemId)).ToList();
+            var first = candidates.Count > 0 ? items[candidates[0].ItemId] : null;
+            var facts = new List<string> { Format.FileSize(item.SizeBytes), Format.Date(item.FileModifiedAt) };
+            var description = string.Empty;
+            if (details.Items.TryGetValue(item.PackageItemId, out var detail))
+            {
+                facts.Add(localizer.Format("Review_Tags", Format.Number(detail.TagCount)));
+                description = detail.Description ?? string.Empty;
+            }
+
+            var match = item.Kind == PackageMatchKind.LookAlike
+                ? localizer.Format("Review_Lookalike", Format.Number(item.Similarity ?? 0))
+                : localizer.Get("Review_NameSize");
+            if (candidates.Count > 1)
+            {
+                match += " · " + localizer.Format("Review_AlsoMatches", Format.Number(candidates.Count - 1));
+            }
+
+            IReadOnlyList<Id<MediaItem>> ids = [.. candidates.Select(candidate => candidate.ItemId)];
+            var pick = picks.TryGetValue(item.PackageItemId, out var picked) ? picked.Decision : PackageItemDecision.None;
+            rows.Add(new ReviewRowViewModel(pick, Picked)
+            {
+                PackageItemId = item.PackageItemId,
+                Candidates = ids,
+                ItemId = first?.Id,
+                MediaType = first?.MediaType ?? item.MediaType ?? MediaType.Image,
+                FileModifiedAt = first?.FileModifiedAt ?? default,
+                PackageName = item.FileName,
+                PackageFacts = string.Join(" · ", facts),
+                Description = description,
+                LibraryName = first?.Path.FileName ?? localizer.Get("Report_Gone"),
+                LibraryFacts = first is null ? string.Empty : string.Join(" · ", FolderText(locations.GetValueOrDefault(first.Id)), Format.FileSize(first.SizeBytes), Format.Date(first.FileModifiedAt)),
+                MatchText = match,
+            });
+        }
+
+        return rows;
+    }
+
+    private void Picked(ReviewRowViewModel row)
+    {
+        if (row.Decision == PackageItemDecision.None || (row.Candidates.Count == 0 && row.Decision == PackageItemDecision.Merge))
+        {
+            picks.Remove(row.PackageItemId);
+        }
+        else
+        {
+            picks[row.PackageItemId] = (row.Decision, row.Candidates);
+        }
+
+        PicksChanged();
+    }
+
+    private void PicksChanged()
+    {
+        OnPropertyChanged(nameof(ApplyText));
+        ApplyCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnFilterChanged(ReviewFilter value)
+    {
+        Pager.Reset();
+        _ = LoadAsync();
+    }
+
+    [RelayCommand]
+    private Task MergeAllAsync() => PickAllAsync(PackageItemDecision.Merge, minimum: null);
+
+    [RelayCommand]
+    private Task SkipAllAsync() => PickAllAsync(PackageItemDecision.Skip, minimum: null);
+
+    [RelayCommand]
+    private Task MergeSimilarAsync(string minimum) => PickAllAsync(PackageItemDecision.Merge, int.Parse(minimum, System.Globalization.CultureInfo.InvariantCulture));
+
+    // Picks for every row the filter shows, on all pages; nothing is merged until Apply.
+    private async Task PickAllAsync(PackageItemDecision decision, int? minimum)
+    {
+        if (Context.Session.Current is not { } library || filtered == 0)
+        {
+            return;
+        }
+
+        var entries = await library.ImportReport.GetItemsAsync(ItemFilter, 0, filtered);
+        var chosen = entries
+            .Where(entry => minimum is not { } least || (entry.Item.Kind == PackageMatchKind.LookAlike && entry.Item.Similarity >= least))
+            .ToList();
+        if (decision == PackageItemDecision.Merge && minimum is null && chosen.Count > ReportPagerViewModel.PageSize && Context.Dialogs is { } dialogs
+            && !await dialogs.ConfirmAsync(
+                Context.Localizer.Format("Review_ConfirmMergeAll", Format.Number(chosen.Count)),
+                Context.Localizer.Get("Review_MergeAll"),
+                Context.Localizer.Get("Import_Cancel_Button")))
+        {
+            return;
+        }
+
+        foreach (var entry in chosen)
+        {
+            picks[entry.Item.PackageItemId] = (decision, [.. entry.Matches.OrderBy(match => match.Rank).Select(match => match.ItemId)]);
+        }
+
+        PicksChanged();
+        await LoadAsync();
+    }
+
+    private bool CanApply() => picks.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
+    {
+        var skips = picks.Where(pick => pick.Value.Decision == PackageItemDecision.Skip).Select(pick => pick.Key).ToList();
+        var merges = picks.Where(pick => pick.Value.Decision == PackageItemDecision.Merge).ToList();
+        await report.RunAsync(async () =>
+        {
+            var applied = 0;
+            if (skips.Count > 0)
+            {
+                var result = await Context.Sender.Send(new DecidePackageMatchesCommand(skips, PackageItemDecision.Skip));
+                if (!report.ShowResult(result))
+                {
+                    return;
+                }
+
+                skips.ForEach(id => picks.Remove(id));
+                applied += skips.Count;
+            }
+
+            // One call for each package item, with all the library files it matches (D076).
+            foreach (var (packageItemId, pick) in merges)
+            {
+                var result = await Context.Sender.Send(new MergePackageMatchesCommand([.. pick.Candidates.Select(id => new PackageMergePair(packageItemId, id))]));
+                if (!report.ShowResult(result))
+                {
+                    return;
+                }
+
+                picks.Remove(packageItemId);
+                applied++;
+            }
+
+            report.ShowMessage(applied == 1
+                ? Context.Localizer.Get("Review_Applied_One")
+                : Context.Localizer.Format("Review_Applied", Format.Number(applied)), isProblem: false);
+        });
+        PicksChanged();
+    }
+
+    [RelayCommand]
+    private async Task OpenAsync(ReviewRowViewModel row)
+    {
+        if (row.ItemId is { } id)
+        {
+            await Context.Library.OpenAsync(id);
+        }
+    }
+}

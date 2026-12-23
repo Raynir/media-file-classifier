@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Import.ConflictsTabView"
+             x:DataType="vm:ConflictsTabViewModel">
+  <DockPanel x:Name="Root">
+    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+      <TextBlock Text="{Binding Header}" Classes="Label" TextWrapping="Wrap" />
+      <WrapPanel>
+        <TextBox x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="{l:Loc Conflicts_Search}" AutomationProperties.Name="{l:Loc Conflicts_Search}" MinWidth="200" Margin="{DynamicResource Padding.Compact}" />
+        <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:Loc Report_Filter_Name}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="KeepMineButton" Content="{l:Loc Conflicts_KeepMine}" Command="{Binding KeepMineCommand}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="TakeIncomingButton" Content="{l:Loc Conflicts_TakeIncoming}" Command="{Binding TakeIncomingCommand}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="TakeNewerButton" Content="{l:Loc Conflicts_TakeNewer}" Command="{Binding TakeNewerCommand}" Margin="{DynamicResource Padding.Compact}" />
+      </WrapPanel>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource Space.S}" IsVisible="{Binding !IsNone}">
+      <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+      <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Classes="accent" HorizontalAlignment="Right" />
+    </StackPanel>
+    <Panel>
+      <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Conflicts_Empty}" />
+      <ScrollViewer IsVisible="{Binding !IsNone}">
+        <ItemsControl x:Name="Cards" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ConflictCardViewModel">
+              <Border Background="{DynamicResource Brush.Surface.Panel}" BorderBrush="{DynamicResource Brush.Border.Divider}" BorderThickness="1"
+                      CornerRadius="{DynamicResource Radius.Control}" Padding="{DynamicResource Padding.Panel}" Margin="{DynamicResource Padding.Compact}">
+                <Grid ColumnDefinitions="56,*" ColumnSpacing="{DynamicResource Space.M}">
+                  <controls:MediaThumbnail Width="56" Height="42" VerticalAlignment="Top" Source="{Binding Thumbnail}" MediaType="{Binding MediaType}" />
+                  <StackPanel Grid.Column="1" Spacing="{DynamicResource Space.S}">
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Content="{l:Loc Report_ShowInLibrary}" IsVisible="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              Command="{Binding #Root.((vm:ConflictsTabViewModel)DataContext).ShowInLibraryCommand}" CommandParameter="{Binding}" />
+                      <TextBlock Text="{Binding Title}" Classes="Label" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Fields}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ConflictFieldViewModel">
+                          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" Margin="{DynamicResource Padding.Compact}">
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <RadioButton Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding KeepYours}">
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                                <TextBlock Text="{l:Loc Conflicts_Yours}" MinWidth="72" Classes="Secondary" />
+                                <TextBlock Text="{Binding Yours}" TextWrapping="Wrap" MaxWidth="560" />
+                              </StackPanel>
+                            </RadioButton>
+                            <RadioButton Grid.Row="1" Grid.Column="1" GroupName="{Binding Group}" IsChecked="{Binding TakeIncoming}">
+                              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                                <TextBlock Text="{l:Loc Conflicts_Incoming}" MinWidth="72" Classes="Secondary" />
+                                <TextBlock Text="{Binding Incoming}" TextWrapping="Wrap" MaxWidth="560" />
+                                <TextBlock Text="{Binding IncomingChanged}" Classes="Tertiary" />
+                              </StackPanel>
+                            </RadioButton>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

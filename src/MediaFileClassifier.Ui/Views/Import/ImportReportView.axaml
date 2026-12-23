@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Import.ImportReportView"
+             x:DataType="vm:ImportReportViewModel">
+  <!-- The report of the last metadata import (E07-S09 sections 5 to 7), in the place of the item view. -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Alt+Left" Command="{Binding BackCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel Margin="{DynamicResource Padding.Panel}">
+    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="BackButton" Content="{l:Loc Report_Back}" Command="{Binding BackCommand}" />
+      <DockPanel IsVisible="{Binding HasReport}">
+        <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="{l:Loc Report_Undo}" Command="{Binding UndoImportCommand}" IsVisible="{Binding CanUndo}" />
+        <TextBlock Classes="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+      <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding HasReport}" />
+      <!-- The colours repeat the counts of the line above: matched, needs review, unmatched. -->
+      <Grid Height="8" IsVisible="{Binding HasReport}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="{Binding MatchedShare}" />
+          <ColumnDefinition Width="{Binding ReviewShare}" />
+          <ColumnDefinition Width="{Binding UnmatchedShare}" />
+        </Grid.ColumnDefinitions>
+        <Border Background="{DynamicResource SystemAccentColor}" />
+        <Border Grid.Column="1" Background="{DynamicResource Brush.Status.Missing.Foreground}" />
+        <Border Grid.Column="2" Background="{DynamicResource Brush.Status.Excluded.Foreground}" />
+      </Grid>
+      <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+    </StackPanel>
+    <StackPanel x:Name="FooterPanel" DockPanel.Dock="Bottom" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasReport}">
+      <ToggleButton x:Name="DetailsButton" Content="{l:Loc Report_Details}" IsChecked="{Binding IsFooterOpen}" />
+      <ScrollViewer MaxHeight="160" IsVisible="{Binding IsFooterOpen}">
+        <StackPanel Spacing="{DynamicResource Space.XS}">
+          <ItemsControl ItemsSource="{Binding Footer}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="OpenQueueButton" Content="{l:Loc Embed_OpenQueue}" Command="{Binding OpenProcessingQueueCommand}" IsVisible="{Binding ShowsOpenQueue}" />
+          <Button x:Name="OpenModelsButton" Content="{l:Loc Embed_OpenModels}" Command="{Binding OpenAiModelsCommand}" IsVisible="{Binding ShowsOpenModels}" />
+        </StackPanel>
+      </ScrollViewer>
+    </StackPanel>
+    <Panel>
+      <controls:EmptyStateView IsVisible="{Binding !HasReport}" Title="{l:Loc Report_None}" />
+      <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" IsVisible="{Binding HasReport}" IsEnabled="{Binding !IsBusy}">
+        <TabItem x:Name="MatchedTab" Header="{Binding MatchedHeader}">
+          <views:MatchedTabView DataContext="{Binding Matched}" x:DataType="vm:MatchedTabViewModel" />
+        </TabItem>
+        <TabItem x:Name="ReviewTab" Header="{Binding ReviewHeader}">
+          <views:ReviewTabView DataContext="{Binding Review}" x:DataType="vm:ReviewTabViewModel" />
+        </TabItem>
+        <TabItem x:Name="UnmatchedTab" Header="{Binding UnmatchedHeader}">
+          <views:UnmatchedTabView DataContext="{Binding Unmatched}" x:DataType="vm:UnmatchedTabViewModel" />
+        </TabItem>
+        <TabItem x:Name="ConflictsTab" Header="{Binding ConflictsHeader}">
+          <views:ConflictsTabView DataContext="{Binding Conflicts}" x:DataType="vm:ConflictsTabViewModel" />
+        </TabItem>
+      </TabControl>
+    </Panel>
+  </DockPanel>
+</UserControl>

@@ -1,0 +1,156 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Browsing.ItemLocation;
+
+namespace MediaFileClassifier.Ui.ViewModels.Import;
+
+/// <summary>
+/// What a tab of the Report page shares: its rows of one page, and reading them.
+/// </summary>
+/// <param name="context">What the tabs need from the app.</param>
+public abstract partial class ReportTabViewModel(ImportReportContext context) : ViewModelBase
+{
+    // Counts the loads, so a slower, older one shows nothing.
+    private int generation;
+
+    /// <summary>Gets what the tabs need from the app.</summary>
+    protected ImportReportContext Context { get; } = context;
+
+    /// <summary>Gets the rows of the page shown.</summary>
+    public ObservableCollection<ViewModelBase> Rows { get; } = [];
+
+    /// <summary>Gets whether the tab has nothing to show.</summary>
+    [ObservableProperty]
+    public partial bool IsEmpty { get; private set; }
+
+    /// <summary>
+    /// Reads the page shown again.
+    /// </summary>
+    /// <returns>A task that completes when the rows are shown.</returns>
+    public async Task LoadAsync()
+    {
+        var load = ++generation;
+        if (Context.Session.Current is not { } library)
+        {
+            Clear();
+            return;
+        }
+
+        try
+        {
+            var rows = await ReadAsync(library, CancellationToken.None);
+            if (load != generation)
+            {
+                return;
+            }
+
+            Release();
+            foreach (var row in rows)
+            {
+                Rows.Add(row);
+            }
+
+            IsEmpty = Rows.Count == 0;
+            await LoadThumbnailsAsync(load);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // The library closed.
+        }
+    }
+
+    /// <summary>Drops the rows and their thumbnails.</summary>
+    public void Clear()
+    {
+        generation++;
+        Release();
+    }
+
+    /// <summary>
+    /// Reads the rows of the page shown.
+    /// </summary>
+    /// <param name="library">The open library.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The rows.</returns>
+    protected abstract Task<IReadOnlyList<ViewModelBase>> ReadAsync(IOpenLibrary library, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads the library files of some matches.
+    /// </summary>
+    /// <param name="library">The open library.</param>
+    /// <param name="ids">The items.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The items still there, and where their files are.</returns>
+    protected async Task<(IReadOnlyDictionary<Id<MediaItem>, MediaItem> Items, IReadOnlyDictionary<Id<MediaItem>, ItemLocation> Locations)> ReadItemsAsync(
+        IOpenLibrary library, IReadOnlyCollection<Id<MediaItem>> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+
+        var items = await library.Items.GetByIdsAsync(ids, cancellationToken);
+        var locations = await Context.Sender.Send(new GetItemLocationsQuery([.. ids]), cancellationToken);
+        return (items.ToDictionary(item => item.Id), locations.GroupBy(location => location.ItemId).ToDictionary(group => group.Key, group => group.First()));
+    }
+
+    /// <summary>
+    /// Gets "Folder\sub folder" for a library file.
+    /// </summary>
+    /// <param name="location">Where the file is.</param>
+    /// <returns>The folder's name and the folder within it.</returns>
+    protected static string FolderText(ItemLocation? location)
+    {
+        if (location is null)
+        {
+            return string.Empty;
+        }
+
+        var path = location.Location.RelativePath;
+        var slash = path.LastIndexOf('/');
+        return slash < 0 ? location.FolderName : $"{location.FolderName}\\{path[..slash].Replace('/', '\\')}";
+    }
+
+    private void Release()
+    {
+        foreach (var row in Rows.OfType<IDisposable>())
+        {
+            row.Dispose();
+        }
+
+        Rows.Clear();
+    }
+
+    private async Task LoadThumbnailsAsync(int load)
+    {
+        if (Context.Thumbnails is not { } thumbnails)
+        {
+            return;
+        }
+
+        foreach (var row in Rows.OfType<ReportRowViewModel>().ToList())
+        {
+            if (load != generation)
+            {
+                return;
+            }
+
+            if (row.ItemId is not { } id)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (await thumbnails.LoadAsync(id, row.FileModifiedAt, Infrastructure.Abstractions.Thumbnails.ThumbnailSize.Small, CancellationToken.None) is { } lease)
+                {
+                    row.Show(lease);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                // The row keeps the placeholder.
+            }
+        }
+    }
+}

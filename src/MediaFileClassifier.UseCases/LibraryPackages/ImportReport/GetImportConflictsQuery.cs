@@ -21,12 +21,14 @@ public sealed record GetImportConflictsQuery : IRequest<IReadOnlyList<ImportConf
 /// <param name="CurrentValue">A field conflict's current value; <see langword="null"/> when the field is empty now.</param>
 /// <param name="CurrentFlag">Whether the item has the tag, is a favourite, or is reviewed, for those kinds.</param>
 /// <param name="CurrentOutcome">A review conflict's current outcome.</param>
+/// <param name="CurrentChangedAt">When the library's side last changed, when known.</param>
 public sealed record ImportConflictEntry(
     PackageImportConflict Conflict,
     MediaItem? Item,
     FieldValue? CurrentValue = null,
     bool? CurrentFlag = null,
-    ReviewOutcome? CurrentOutcome = null);
+    ReviewOutcome? CurrentOutcome = null,
+    DateTimeOffset? CurrentChangedAt = null);
 
 /// <summary>
 /// Handles <see cref="GetImportConflictsQuery"/>.
@@ -79,12 +81,12 @@ public sealed class GetImportConflictsQueryHandler(ILibrarySession session)
         return conflict.Kind switch
         {
             PackageConflictKind.UserValue when conflict.Field is { } field =>
-                new(conflict, item, CurrentValue: metadata?.GetEffectiveValue(field)?.Value),
+                new(conflict, item, CurrentValue: metadata?.GetEffectiveValue(field)?.Value, CurrentChangedAt: metadata?.GetUserValue(field)?.UpdatedAt),
             PackageConflictKind.Tag when conflict.Tag is { } tag =>
                 new(conflict, item, CurrentFlag: metadata?.GetEffectiveTags().Any(current => current.Tag == tag) == true),
-            PackageConflictKind.Favorite => new(conflict, item, CurrentFlag: item.IsFavorite),
+            PackageConflictKind.Favorite => new(conflict, item, CurrentFlag: item.IsFavorite, CurrentChangedAt: item.FavoriteChangedAt),
             PackageConflictKind.ReviewStatus =>
-                new(conflict, item, CurrentFlag: item.ReviewStatus == ReviewStatus.Reviewed, CurrentOutcome: item.ReviewOutcome),
+                new(conflict, item, CurrentFlag: item.ReviewStatus == ReviewStatus.Reviewed, CurrentOutcome: item.ReviewOutcome, CurrentChangedAt: item.ReviewStatusChangedAt),
             _ => new(conflict, item),
         };
     }

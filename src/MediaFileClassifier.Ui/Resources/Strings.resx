@@ -6901,4 +6901,355 @@ Destination: {2}</value>
   <data name="Activity_ImportMetadata_Undone" xml:space="preserve">
     <value>Metadata import undone</value>
   </data>
+  <data name="Report_Title" xml:space="preserve">
+    <value>Metadata import · {0} · {1}</value>
+  </data>
+  <data name="Report_Summary" xml:space="preserve">
+    <value>{0} of {1} items matched · {2} need your review · {3} unmatched · {4} conflicts</value>
+  </data>
+  <data name="Report_Tab_Matched" xml:space="preserve">
+    <value>Matched</value>
+  </data>
+  <data name="Report_Tab_Review" xml:space="preserve">
+    <value>Needs review</value>
+  </data>
+  <data name="Report_Tab_Unmatched" xml:space="preserve">
+    <value>Unmatched</value>
+  </data>
+  <data name="Report_Tab_Conflicts" xml:space="preserve">
+    <value>Conflicts</value>
+  </data>
+  <data name="Report_Back" xml:space="preserve">
+    <value>Back to library</value>
+  </data>
+  <data name="Report_Undo" xml:space="preserve">
+    <value>Undo import</value>
+  </data>
+  <data name="Report_None" xml:space="preserve">
+    <value>There is no import report.</value>
+  </data>
+  <data name="Report_Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Report_Gone" xml:space="preserve">
+    <value>Not in this library any more</value>
+  </data>
+  <data name="Report_AndMore" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="Report_Match_Id" xml:space="preserve">
+    <value>Same item ID</value>
+  </data>
+  <data name="Report_Match_Hash" xml:space="preserve">
+    <value>File content</value>
+  </data>
+  <data name="Report_Match_Fingerprint" xml:space="preserve">
+    <value>Fingerprint</value>
+  </data>
+  <data name="Report_Match_Confirmed" xml:space="preserve">
+    <value>Look-alike (confirmed)</value>
+  </data>
+  <data name="Report_Match_Merged" xml:space="preserve">
+    <value>Merged</value>
+  </data>
+  <data name="Report_Match_Confirmed_What" xml:space="preserve">
+    <value>Merged after you confirmed</value>
+  </data>
+  <data name="Report_ShowItems" xml:space="preserve">
+    <value>Show items ({0})</value>
+  </data>
+  <data name="Report_Filter_Changed" xml:space="preserve">
+    <value>Changed something</value>
+  </data>
+  <data name="Report_Filter_Nothing" xml:space="preserve">
+    <value>Nothing to change</value>
+  </data>
+  <data name="Report_Filter_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Report_Filter_Name" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="Report_ShowInLibrary" xml:space="preserve">
+    <value>Show in library</value>
+  </data>
+  <data name="Report_SelectInLibrary" xml:space="preserve">
+    <value>Select these in the library</value>
+  </data>
+  <data name="Report_Chip_Tags" xml:space="preserve">
+    <value>Tags +{0}</value>
+  </data>
+  <data name="Report_Chip_TagsChanged" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Report_Chip_Favorite" xml:space="preserve">
+    <value>Favorite</value>
+  </data>
+  <data name="Report_Chip_Collections" xml:space="preserve">
+    <value>Collections +{0}</value>
+  </data>
+  <data name="Report_Chip_Ai" xml:space="preserve">
+    <value>AI results</value>
+  </data>
+  <data name="Report_Chip_Review" xml:space="preserve">
+    <value>Review status</value>
+  </data>
+  <data name="Report_Chip_Other" xml:space="preserve">
+    <value>Other details</value>
+  </data>
+  <data name="Report_Page" xml:space="preserve">
+    <value>Page</value>
+  </data>
+  <data name="Report_Page_Of" xml:space="preserve">
+    <value>of {0}</value>
+  </data>
+  <data name="Report_Page_Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Report_Page_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Report_Page_Box" xml:space="preserve">
+    <value>Page number</value>
+  </data>
+  <data name="Review_Header" xml:space="preserve">
+    <value>{0} matches need your review</value>
+  </data>
+  <data name="Review_Filter_Lookalike" xml:space="preserve">
+    <value>Look-alike</value>
+  </data>
+  <data name="Review_NameSize" xml:space="preserve">
+    <value>Name and size</value>
+  </data>
+  <data name="Review_MergeAll" xml:space="preserve">
+    <value>Merge all</value>
+  </data>
+  <data name="Review_SkipAll" xml:space="preserve">
+    <value>Skip all</value>
+  </data>
+  <data name="Review_MergeSimilar90" xml:space="preserve">
+    <value>Merge those ≥ 90% similar</value>
+  </data>
+  <data name="Review_MergeSimilar95" xml:space="preserve">
+    <value>Merge those ≥ 95% similar</value>
+  </data>
+  <data name="Review_MergeSimilar98" xml:space="preserve">
+    <value>Merge those ≥ 98% similar</value>
+  </data>
+  <data name="Review_ConfirmMergeAll" xml:space="preserve">
+    <value>Merge {0} look-alike matches?</value>
+  </data>
+  <data name="Review_Col_Package" xml:space="preserve">
+    <value>In the package</value>
+  </data>
+  <data name="Review_Col_Library" xml:space="preserve">
+    <value>In your library</value>
+  </data>
+  <data name="Review_Lookalike" xml:space="preserve">
+    <value>Look-alike {0}%</value>
+  </data>
+  <data name="Review_AlsoMatches" xml:space="preserve">
+    <value>Also matches {0} other files</value>
+  </data>
+  <data name="Review_Tags" xml:space="preserve">
+    <value>Tags: {0}</value>
+  </data>
+  <data name="Review_Merge" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="Review_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Review_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Review_Apply" xml:space="preserve">
+    <value>Apply {0} decisions</value>
+  </data>
+  <data name="Review_Apply_One" xml:space="preserve">
+    <value>Apply 1 decision</value>
+  </data>
+  <data name="Review_Applied" xml:space="preserve">
+    <value>Applied {0} decisions.</value>
+  </data>
+  <data name="Review_Applied_One" xml:space="preserve">
+    <value>Applied 1 decision.</value>
+  </data>
+  <data name="Review_Empty" xml:space="preserve">
+    <value>Nothing to review.</value>
+  </data>
+  <data name="Unmatched_Header" xml:space="preserve">
+    <value>{0} items in the package have no file in your library</value>
+  </data>
+  <data name="Unmatched_NotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="Unmatched_Skipped" xml:space="preserve">
+    <value>You skipped it</value>
+  </data>
+  <data name="Unmatched_NoFolder" xml:space="preserve">
+    <value>Its folder isn't in this library</value>
+  </data>
+  <data name="Unmatched_ReviewAgain" xml:space="preserve">
+    <value>Review again</value>
+  </data>
+  <data name="Unmatched_CopyList" xml:space="preserve">
+    <value>Copy list</value>
+  </data>
+  <data name="Unmatched_Copied" xml:space="preserve">
+    <value>List copied.</value>
+  </data>
+  <data name="Unmatched_SaveList" xml:space="preserve">
+    <value>Save list…</value>
+  </data>
+  <data name="Unmatched_SaveList_Title" xml:space="preserve">
+    <value>Save the list of unmatched items</value>
+  </data>
+  <data name="Unmatched_SaveList_FileName" xml:space="preserve">
+    <value>Unmatched items.csv</value>
+  </data>
+  <data name="Unmatched_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the list.</value>
+  </data>
+  <data name="Unmatched_Column_Name" xml:space="preserve">
+    <value>File name</value>
+  </data>
+  <data name="Unmatched_Column_Folder" xml:space="preserve">
+    <value>Folder in the package</value>
+  </data>
+  <data name="Unmatched_Column_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Unmatched_Column_Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="Unmatched_Help" xml:space="preserve">
+    <value>Their metadata isn't imported. If the files are on another drive, add that folder to the library and import the package again: matching starts over, and nothing is duplicated.</value>
+  </data>
+  <data name="Unmatched_Empty" xml:space="preserve">
+    <value>Every item was matched.</value>
+  </data>
+  <data name="Conflicts_Header" xml:space="preserve">
+    <value>{0} conflicts — your value is kept until you choose</value>
+  </data>
+  <data name="Conflicts_Yours" xml:space="preserve">
+    <value>Yours</value>
+  </data>
+  <data name="Conflicts_Incoming" xml:space="preserve">
+    <value>Incoming</value>
+  </data>
+  <data name="Conflicts_Changed" xml:space="preserve">
+    <value>· changed {0}</value>
+  </data>
+  <data name="Conflicts_KeepMine" xml:space="preserve">
+    <value>Keep all mine</value>
+  </data>
+  <data name="Conflicts_TakeIncoming" xml:space="preserve">
+    <value>Take all incoming</value>
+  </data>
+  <data name="Conflicts_TakeNewer" xml:space="preserve">
+    <value>Take the newer</value>
+  </data>
+  <data name="Conflicts_Apply" xml:space="preserve">
+    <value>Apply {0} changes</value>
+  </data>
+  <data name="Conflicts_Apply_One" xml:space="preserve">
+    <value>Apply 1 change</value>
+  </data>
+  <data name="Conflicts_Empty" xml:space="preserve">
+    <value>No conflicts.</value>
+  </data>
+  <data name="Conflicts_Search" xml:space="preserve">
+    <value>Find by file name</value>
+  </data>
+  <data name="Conflicts_Filter_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Conflicts_Filter_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Conflicts_Tag" xml:space="preserve">
+    <value>Tag "{0}"</value>
+  </data>
+  <data name="Conflicts_HasTag" xml:space="preserve">
+    <value>Has the tag</value>
+  </data>
+  <data name="Conflicts_NoTag" xml:space="preserve">
+    <value>Tag removed</value>
+  </data>
+  <data name="Conflicts_Favorite" xml:space="preserve">
+    <value>Favorite</value>
+  </data>
+  <data name="Conflicts_NotFavorite" xml:space="preserve">
+    <value>Not favorite</value>
+  </data>
+  <data name="Conflicts_Unreviewed" xml:space="preserve">
+    <value>Unreviewed</value>
+  </data>
+  <data name="Conflicts_Reviewed" xml:space="preserve">
+    <value>Reviewed</value>
+  </data>
+  <data name="Conflicts_Reviewed_Edited" xml:space="preserve">
+    <value>Reviewed with edits</value>
+  </data>
+  <data name="Resolve_Unavailable" xml:space="preserve">
+    <value>The library isn't available.</value>
+  </data>
+  <data name="Resolve_ImportRunning" xml:space="preserve">
+    <value>An import is running. Try again when it is done.</value>
+  </data>
+  <data name="Resolve_NoReport" xml:space="preserve">
+    <value>This report was replaced or removed.</value>
+  </data>
+  <data name="Resolve_CopyMissing" xml:space="preserve">
+    <value>The copy of the package is missing. Import the package again. Skip still works.</value>
+  </data>
+  <data name="Resolve_CopyChanged" xml:space="preserve">
+    <value>The copy of the package changed. Import the package again. Skip still works.</value>
+  </data>
+  <data name="Resolve_ItemGone" xml:space="preserve">
+    <value>Some files are no longer in the library. The list was refreshed.</value>
+  </data>
+  <data name="Resolve_UnknownChoice" xml:space="preserve">
+    <value>The list changed. It was refreshed.</value>
+  </data>
+  <data name="Resolve_NotStored" xml:space="preserve">
+    <value>Your library changed, but the report couldn't record it.</value>
+  </data>
+  <data name="Report_Footer_Merged" xml:space="preserve">
+    <value>{0} collections and {1} saved searches merged</value>
+  </data>
+  <data name="Report_Footer_Kept" xml:space="preserve">
+    <value>{0} saved searches kept your version</value>
+  </data>
+  <data name="Report_Footer_DroppedFilter" xml:space="preserve">
+    <value>Saved searches whose folder isn't in this library, so its folder filter was dropped: {0}</value>
+  </data>
+  <data name="Report_Footer_Skipped" xml:space="preserve">
+    <value>{0} rows of a newer kind were skipped. Update the app to import them.</value>
+  </data>
+  <data name="Report_Footer_Unreviewed" xml:space="preserve">
+    <value>{0} items went back to Unreviewed</value>
+  </data>
+  <data name="Embed_Imported" xml:space="preserve">
+    <value>Embeddings imported for {0} items.</value>
+  </data>
+  <data name="Embed_OtherModel" xml:space="preserve">
+    <value>Embeddings of {0} were imported. Search uses {1}.</value>
+  </data>
+  <data name="Embed_Queued" xml:space="preserve">
+    <value>{0} isn't available on this computer. {1} items are queued to get new embeddings with {2}.</value>
+  </data>
+  <data name="Embed_NoModel" xml:space="preserve">
+    <value>No search model is installed, so embeddings can't be made. Install one in Settings › AI &amp; Models; the items will be queued then.</value>
+  </data>
+  <data name="Embed_NoneInPackage" xml:space="preserve">
+    <value>The package has no embeddings. {0} items are queued to get them.</value>
+  </data>
+  <data name="Embed_OpenQueue" xml:space="preserve">
+    <value>Open processing queue</value>
+  </data>
+  <data name="Embed_OpenModels" xml:space="preserve">
+    <value>Open AI &amp; Models</value>
+  </data>
 </root>

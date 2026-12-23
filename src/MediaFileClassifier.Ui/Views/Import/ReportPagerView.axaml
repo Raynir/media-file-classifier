@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Import.ReportPagerView"
+             x:DataType="vm:ReportPagerViewModel">
+  <!-- Previous, Next and going to a page (DNEW-31). -->
+  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Center" IsVisible="{Binding HasPages}">
+    <Button x:Name="PreviousButton" Content="{l:Loc Report_Page_Previous}" Command="{Binding PreviousCommand}" />
+    <TextBlock Text="{l:Loc Report_Page}" VerticalAlignment="Center" />
+    <TextBox x:Name="PageBox" Text="{Binding PageInput}" MinWidth="64" AutomationProperties.Name="{l:Loc Report_Page_Box}">
+      <TextBox.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{Binding GoToCommand}" />
+      </TextBox.KeyBindings>
+    </TextBox>
+    <TextBlock Text="{Binding OfText}" VerticalAlignment="Center" />
+    <Button x:Name="NextButton" Content="{l:Loc Report_Page_Next}" Command="{Binding NextCommand}" />
+  </StackPanel>
+</UserControl>

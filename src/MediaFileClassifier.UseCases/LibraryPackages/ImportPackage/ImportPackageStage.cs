@@ -234,6 +234,9 @@ public sealed class ImportPackageStage(
                     UnavailableModels = merge.UnavailableModels,
                     QueuedToEmbed = merge.ItemsToEmbed.Count,
                     SearchModel = searchModel?.ModelName,
+                    ImportedModels = merge.EmbeddedCount == 0
+                        ? []
+                        : [.. summary.EmbeddingModels.Select(model => model.ModelName).Distinct().Where(name => !merge.UnavailableModels.Contains(name))],
                     Collections = await CollectionFingerprints.ReadAsync(library.Collections, CancellationToken.None).ConfigureAwait(false),
                 },
             };

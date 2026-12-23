@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Import"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
+             xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             x:Class="MediaFileClassifier.Ui.Views.Import.ReviewTabView"
+             x:DataType="vm:ReviewTabViewModel">
+  <!-- Keys on the list: M merges, S skips, Enter merges, Space opens (design section 9). -->
+  <DockPanel x:Name="Root">
+    <StackPanel DockPanel.Dock="Top" Spacing="{DynamicResource Space.S}">
+      <TextBlock Text="{Binding Header}" Classes="Label" />
+      <WrapPanel>
+        <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="{l:Loc Report_Filter_Name}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="MergeAllButton" Content="{l:Loc Review_MergeAll}" Command="{Binding MergeAllCommand}" Margin="{DynamicResource Padding.Compact}" />
+        <Button x:Name="SkipAllButton" Content="{l:Loc Review_SkipAll}" Command="{Binding SkipAllCommand}" Margin="{DynamicResource Padding.Compact}" />
+        <SplitButton x:Name="MergeSimilarButton" Content="{l:Loc Review_MergeSimilar95}" Command="{Binding MergeSimilarCommand}" CommandParameter="95" Margin="{DynamicResource Padding.Compact}">
+          <SplitButton.Flyout>
+            <MenuFlyout>
+              <MenuItem Header="{l:Loc Review_MergeSimilar90}" Command="{Binding MergeSimilarCommand}" CommandParameter="90" />
+              <MenuItem Header="{l:Loc Review_MergeSimilar95}" Command="{Binding MergeSimilarCommand}" CommandParameter="95" />
+              <MenuItem Header="{l:Loc Review_MergeSimilar98}" Command="{Binding MergeSimilarCommand}" CommandParameter="98" />
+            </MenuFlyout>
+          </SplitButton.Flyout>
+        </SplitButton>
+      </WrapPanel>
+      <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="{DynamicResource Space.M}">
+        <TextBlock Text="{l:Loc Review_Col_Package}" Classes="Secondary" />
+        <TextBlock Grid.Column="1" Text="{l:Loc Review_Col_Library}" Classes="Secondary" />
+      </Grid>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Spacing="{DynamicResource Space.S}">
+      <views:ReportPagerView DataContext="{Binding Pager}" x:DataType="vm:ReportPagerViewModel" />
+      <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Classes="accent" HorizontalAlignment="Right" />
+    </StackPanel>
+    <Panel>
+      <controls:EmptyStateView IsVisible="{Binding IsEmpty}" Title="{l:Loc Review_Empty}" />
+      <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{l:Loc Report_Tab_Review}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ReviewRowViewModel">
+            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="{DynamicResource Space.M}">
+              <StackPanel>
+                <TextBlock Text="{Binding PackageName}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding PackageFacts}" Classes="Secondary" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxLines="3" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <Grid Grid.Column="1" ColumnDefinitions="96,*" ColumnSpacing="{DynamicResource Space.S}">
+                <controls:MediaThumbnail Width="96" Height="72" VerticalAlignment="Top" Source="{Binding Thumbnail}" MediaType="{Binding MediaType}" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{Binding LibraryName}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding LibraryFacts}" Classes="Secondary" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+              <StackPanel Grid.Column="2" Spacing="{DynamicResource Space.XS}" MinWidth="220">
+                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+                  <ToggleButton Content="{l:Loc Review_Merge}" IsChecked="{Binding IsMerge}" />
+                  <ToggleButton Content="{l:Loc Review_Skip}" IsChecked="{Binding IsSkip}" />
+                  <Button Content="{l:Loc Review_Open}" IsEnabled="{Binding ItemId, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Command="{Binding #Root.((vm:ReviewTabViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                </StackPanel>
+                <TextBlock Text="{Binding MatchText}" Classes="Secondary" TextWrapping="Wrap" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Panel>
+  </DockPanel>
+</UserControl>

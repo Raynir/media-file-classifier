@@ -306,6 +306,35 @@ public sealed class ImportReportViewTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task Reload_ThatDropsAConflictOfTheFocusedCard_DoesNotMoveTheFocusToAnotherField() => TestApp.RunAsync(async () =>
+    {
+        var target = (await bed.AddItemsAsync(1))[0];
+        var item = ImportReportTestBed.Item(1, Outcome.Matched, PackageMatchKind.SameId);
+        await bed.ReplaceAsync(
+            [item],
+            [ImportReportTestBed.Match(item, target)],
+            [
+                new PackageImportConflict { PackageItemId = item.PackageItemId, ItemId = target.Id, Kind = PackageConflictKind.Favorite, IncomingFlag = true },
+                new PackageImportConflict { PackageItemId = item.PackageItemId, ItemId = target.Id, Kind = PackageConflictKind.ReviewStatus, IncomingFlag = true },
+            ]);
+        var page = await ShowAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Conflicts, 1);
+        Dispatcher.UIThread.RunJobs();
+        var incoming = Radios()[1];
+        Assert.True(incoming.Focus(NavigationMethod.Tab));
+
+        var gone = ((ConflictFieldViewModel)incoming.DataContext!).ConflictId;
+        await bed.Library.ImportReport.DecideConflictsAsync([gone], PackageConflictDecision.KeepLibrary, ImportReportTestBed.T0, cancellationToken: TestContext.Current.CancellationToken);
+        await TestWait.UntilAsync(() => ((ConflictCardViewModel)page.Conflicts.Rows[0]).Fields.Count == 1, () => "the card with one conflict");
+
+        // The card's first control: not the second side of the field that is left.
+        Assert.Contains(window!.FocusManager!.GetFocusedElement(), Find<ItemsControl>("Cards").GetVisualDescendants().OfType<Button>());
+        Assert.NotSame(Radios()[1], window.FocusManager.GetFocusedElement());
+
+        List<RadioButton> Radios() => [.. Find<ItemsControl>("Cards").GetVisualDescendants().OfType<RadioButton>()];
+    });
+
+    [Fact]
     public Task Reload_AfterAnAction_KeepsTheRowTheUserWentToMeanwhile() => TestApp.RunAsync(async () =>
     {
         await bed.ReviewReportAsync(3);

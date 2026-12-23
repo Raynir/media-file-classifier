@@ -84,15 +84,17 @@ internal sealed class ReportListPlace
             : focused.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(control => list.IndexFromContainer(control) >= 0);
         if (focused is null || row is null)
         {
-            place = new Place(Keys(), selected, -1, -1, NavigationMethod.Unspecified, default);
+            place = new Place(Keys(), selected, -1, -1, 0, NavigationMethod.Unspecified, default);
             return;
         }
 
+        var buttons = Buttons(row);
         place = new Place(
             Keys(),
             selected,
             list.IndexFromContainer(row),
-            focused is Button button ? Buttons(row).IndexOf(button) : -1,
+            focused is Button button ? buttons.IndexOf(button) : -1,
+            buttons.Count,
             focused.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Unspecified,
             row.FindAncestorOfType<ScrollViewer>()?.Offset ?? default);
 
@@ -141,7 +143,9 @@ internal sealed class ReportListPlace
         }
 
         var buttons = Buttons(row);
-        var button = isSame && before.Button >= 0 && before.Button < buttons.Count ? buttons[before.Button] : null;
+
+        // With another number of buttons, a conflict of the card is gone and the same place may be another field's.
+        var button = isSame && before.Button >= 0 && before.ButtonCount == buttons.Count ? buttons[before.Button] : null;
         if (button?.Focus(before.Method) != true && !row.Focus(before.Method))
         {
             // A card takes no focus itself.
@@ -165,5 +169,5 @@ internal sealed class ReportListPlace
         .Select(key => now.IndexOf(key))
         .FirstOrDefault(index => index >= 0, -1);
 
-    private sealed record Place(List<object> Keys, int Selected, int Row, int Button, NavigationMethod Method, Vector Offset);
+    private sealed record Place(List<object> Keys, int Selected, int Row, int Button, int ButtonCount, NavigationMethod Method, Vector Offset);
 }

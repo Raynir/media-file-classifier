@@ -273,6 +273,8 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 |---|---|
 | `library sample [timeout]` | Copies a few files from `tests/SampleMedia` (still images, `gif-animated.gif`, `webp-animated.webp`, two videos) into the data folder, creates a library and adds the folder through the app's own commands, then waits until all items are in and no jobs are pending (default 2 min). |
 | `library open <folder>` | Opens an existing library folder. |
+| `library import <n> [timeout]` | Adds a folder with n copies of a sample image and goes on while its import runs; fails if the import has ended already. |
+| `library switch <name>` | Opens the library of that name in the run's own folder (`Smoke sample` after `library sample`), or creates it, whatever is running. |
 | `window <w>x<h>` | Sizes the main window, e.g. `window 1400x900`. |
 | `select <file name>` | Selects the item with that file name, as a click does. |
 | `command <id>` | Runs an app command by ID, e.g. `view.details-expanded`, `view.theme-dark`, `item.open` (see `CommandRegistry` and the `*Commands` classes). Fails if it's disabled. |

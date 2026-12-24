@@ -125,9 +125,10 @@ internal static class SmokeScript
             case "library":
                 var library = SplitTimeout(step.Argument, out var libraryTimeout);
                 step = step with { Timeout = libraryTimeout ?? step.Timeout };
-                error = library is ["sample"] || (library.Length >= 2 && library[0] == "open")
+                error = library is ["sample"] || (library.Length >= 2 && library[0] is ("open" or "switch"))
+                    || (library is ["import", var files] && int.TryParse(files, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                     ? null
-                    : "expected 'library sample' or 'library open <folder>'";
+                    : "expected 'library sample', 'library open <folder>', 'library import <n>' or 'library switch <name>'";
                 break;
             case "window":
             case "dialog-size":

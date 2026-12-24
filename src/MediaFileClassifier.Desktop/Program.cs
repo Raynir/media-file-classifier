@@ -136,8 +136,8 @@ internal static partial class Program
             // Finished imports, rescans and analysis jobs are recorded in the activity log (E15-S04).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Activity.ActivityJobRecorder>().Start();
 
-            // Videos imported while FFmpeg was missing are redone once it is available (MFC-1157).
-            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>().Start();
+            // Videos and pictures imported while their decoder was missing are redone once it is available (MFC-1157, E03-S08).
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Maintenance.RedoOnDecoderAvailable>().Start();
 
             // Exact duplicate groups follow the items as they are imported, changed and removed (E12-S01-T02).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Duplicates.DuplicateGroupMaintainer>().Start();

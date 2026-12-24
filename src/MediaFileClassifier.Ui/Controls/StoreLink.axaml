@@ -1,0 +1,10 @@
+<HyperlinkButton xmlns="https://github.com/avaloniaui"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:c="using:MediaFileClassifier.Ui.Controls"
+                 x:Class="MediaFileClassifier.Ui.Controls.StoreLink"
+                 x:DataType="c:StoreLink">
+  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+    <TextBlock Text="{Binding $parent[c:StoreLink].ExtensionName}" VerticalAlignment="Center" />
+    <PathIcon Classes="Small" Data="{StaticResource Icon.OpenExternal}" AutomationProperties.AccessibilityView="Raw" />
+  </StackPanel>
+</HyperlinkButton>

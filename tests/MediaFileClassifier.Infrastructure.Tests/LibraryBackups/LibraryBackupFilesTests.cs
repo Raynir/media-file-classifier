@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.DataAccess.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -21,6 +22,8 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
     private const string SearchPicture = "fedcba9876543210fedcba9876543210.webp";
     private const string Thumbnail = "0192f0c1-2345-7000-8000-0000000000a7-256.webp";
 
+    // Not the time zone of the machine, which is UTC on CI.
+    private readonly ManualClock clock = new(LibraryTestBed.Start, TimeZoneInfo.CreateCustomTimeZone("test", TimeSpan.FromHours(7), "test", "test"));
     private readonly TemporaryFolder temporary = new();
     private LibraryTestBed bed = null!;
     private LibraryBackupFiles files = null!;
@@ -34,7 +37,7 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         bed = await LibraryTestBed.CreateAsync();
-        files = new LibraryBackupFiles(bed.Store, bed.Clock, NullLogger<LibraryBackupFiles>.Instance);
+        files = new LibraryBackupFiles(bed.Store, clock, NullLogger<LibraryBackupFiles>.Instance);
     }
 
     public async ValueTask DisposeAsync()
@@ -47,16 +50,16 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
     public async Task Write_MakesOneNamedFile_WhoseInfoDescribesTheLibrary()
     {
         await AddItemsAsync(1, 7);
-        var createdAt = bed.Clock.GetLocalNow();
 
         var backup = await WriteAsync();
 
         Assert.Equal([backup.Path], Directory.EnumerateFileSystemEntries(Folder));
-        Assert.Equal(LibraryBackupNames.FileName("test", createdAt, isAutomatic: false, attempt: 1), Path.GetFileName(backup.Path));
+        Assert.Equal("test 2026-10-30 1900.mfcbackup", Path.GetFileName(backup.Path));
         Assert.Equal(new FileInfo(backup.Path).Length, backup.SizeBytes);
         Assert.Equal(bed.Library.Library.Id, backup.Info.LibraryId);
         Assert.Equal("test", backup.Info.LibraryName);
-        Assert.Equal(createdAt, backup.Info.CreatedAt);
+        Assert.Equal(LibraryTestBed.Start, backup.Info.CreatedAt);
+        Assert.Equal(TimeSpan.FromHours(7), backup.Info.CreatedAt.Offset);
         Assert.Equal(Library.CurrentSchemaVersion, backup.Info.SchemaVersion);
         Assert.Equal(7, backup.Info.ItemCount);
         Assert.False(backup.Info.IsAutomatic);
@@ -78,6 +81,8 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
         WriteLibraryFile(Layout.CoversDirectory, "mine.webp", "not the app's");
         WriteLibraryFile(Layout.SearchImagesDirectory, SearchPicture, "search");
         WriteLibraryFile(Path.Combine(Layout.ThumbnailsDirectory, "a7"), Thumbnail, "thumbnail");
+        var madeAt = new DateTime(2025, 7, 1, 10, 20, 30, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(Layout.ThumbnailsDirectory, "a7", Thumbnail), madeAt);
 
         var backup = await WriteAsync(includeThumbnails: thumbnails);
         var library = temporary.Combine("restored.mfc");
@@ -94,6 +99,11 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
         Assert.Equal(expected, Directory.EnumerateFiles(library, "*", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(library, path)).Order(StringComparer.Ordinal));
         Assert.Equal("cover", await File.ReadAllTextAsync(Path.Combine(library, "covers", Cover), Token));
         Assert.Equal(thumbnails, backup.Info.HasThumbnails);
+        if (thumbnails)
+        {
+            Assert.Equal(madeAt, File.GetLastWriteTimeUtc(Path.Combine(library, "thumbnails", "a7", Thumbnail)));
+        }
+
         Assert.Equal(5, await OpenAndCountAsync(library));
     }
 
@@ -172,6 +182,51 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
         Assert.NotEqual(1, progress.Steps[^1].Fraction);
         Assert.True((await bed.Library.Maintenance.CheckIntegrityAsync(Token)).IsOk);
         await WriteAsync();
+    }
+
+    [Fact]
+    public async Task Write_LibraryClosedDuringTheCopy_IsCancelled_AndLetsGoOfTheDatabase()
+    {
+        await FillDatabaseAsync();
+        Task? closing = null;
+        var progress = new Recorder(step =>
+        {
+            if (step is { Stage: LibraryBackupStage.CopyingDatabase, Fraction: > 0 })
+            {
+                closing ??= bed.Library.DisposeAsync().AsTask();
+            }
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WriteAsync(progress: progress));
+        await closing!;
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Folder));
+
+        // Nothing holds the database any more: it can be opened by one owner only.
+        await using var exclusive = new FileStream(Layout.DatabasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public async Task Write_PictureThatCantBeRead_IsLeftOut()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            // Other systems only advise against reading a locked range.
+            return;
+        }
+
+        WriteLibraryFile(Layout.CoversDirectory, Cover, "locked part");
+        WriteLibraryFile(Layout.SearchImagesDirectory, SearchPicture, "search");
+
+        // It opens, but a read of the locked range fails.
+        await using var locked = new FileStream(Path.Combine(Layout.CoversDirectory, Cover), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        locked.Lock(0, locked.Length);
+
+        var backup = await WriteAsync();
+
+        using var archive = ZipFile.OpenRead(backup.Path);
+        Assert.Null(archive.GetEntry("covers/" + Cover));
+        Assert.NotNull(archive.GetEntry("search-images/" + SearchPicture));
     }
 
     [Fact]
@@ -333,12 +388,12 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
     public async Task List_ShowsReadableBackups_NewestFirst_OfOneLibraryOrAll()
     {
         var old = await WriteAsync();
-        bed.Clock.Advance(TimeSpan.FromDays(1));
+        clock.Advance(TimeSpan.FromDays(1));
         var automatic = await files.WriteAsync(bed.Library, Options() with { IsAutomatic = true }, null, Token);
-        bed.Clock.Advance(TimeSpan.FromDays(1));
+        clock.Advance(TimeSpan.FromDays(1));
         var otherId = Id<Library>.New();
         var other = Path.Combine(Folder, "other.mfcbackup");
-        WriteArchive(other, old.Info with { LibraryId = otherId, CreatedAt = bed.Clock.GetLocalNow() });
+        WriteArchive(other, old.Info with { LibraryId = otherId, CreatedAt = clock.GetLocalNow() });
         WriteArchive(Path.Combine(Folder, "newer.mfcbackup"), old.Info with { FormatVersion = 2, CreatedAt = old.Info.CreatedAt.AddDays(-1) });
         await File.WriteAllTextAsync(Path.Combine(Folder, "text.mfcbackup"), "not a backup, but long enough to have a header", Token);
         await File.WriteAllBytesAsync(Path.Combine(Folder, "cut.mfcbackup"), (await File.ReadAllBytesAsync(old.Path, Token))[..5000], Token);
@@ -447,7 +502,7 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
     [Fact]
     public void FileName_LongName_IsCutBetweenCharacters()
     {
-        var name = LibraryBackupNames.FileName(new string('a', 99) + "😀😀", bed.Clock.GetUtcNow(), isAutomatic: true, attempt: 2);
+        var name = LibraryBackupNames.FileName(new string('a', 99) + "😀😀", clock.GetUtcNow(), isAutomatic: true, attempt: 2);
 
         Assert.Equal(new string('a', 99) + " 2026-10-30 1200 auto (2).mfcbackup", name);
     }

@@ -15,11 +15,34 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 /// Times the waits between the WAL truncate's tries; real time by default. It paces disk work, so it doesn't follow the
 /// library's clock, which tests replace with a fake one (MFC-1130).
 /// </param>
+#pragma warning disable CA1001 // The token source has no timer and no wait handle, and a late backup may still read it.
 internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, LibraryWriter writer, TimeProvider? pacing = null) : ILibraryMaintenance
+#pragma warning restore CA1001
 {
     private const int TruncateAttempts = 30;
     private static readonly TimeSpan TruncateRetryDelay = TimeSpan.FromMilliseconds(100);
     private readonly TimeProvider pacing = pacing ?? TimeProvider.System;
+    private readonly Lock syncRoot = new();
+    private readonly HashSet<Task> backups = [];
+    private readonly CancellationTokenSource closing = new();
+
+    /// <summary>
+    /// Cancels the running backups and waits until they let go of the database, so the library's files can be deleted or
+    /// replaced once it's closed. A backup isn't a job, so nothing else stops it.
+    /// </summary>
+    /// <returns>A task that completes when no backup runs.</returns>
+    public async Task StopBackupsAsync()
+    {
+        Task[] running;
+        lock (syncRoot)
+        {
+            closing.Cancel();
+            running = [.. backups];
+        }
+
+        // Their callers get the failures.
+        await Task.WhenAll(running).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
 
     /// <inheritdoc />
     public Task<IntegrityCheckResult> CheckIntegrityAsync(CancellationToken cancellationToken = default) =>
@@ -36,6 +59,10 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
                     // A database too damaged to check is the worst result of the check, not a failure of it.
                     return new IntegrityCheckResult([exception.Message]);
                 }
+                finally
+                {
+                    ReleaseIfClosed();
+                }
             },
             cancellationToken);
 
@@ -48,13 +75,37 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
-        return Task.Run(
-            async () =>
-            {
-                await using var connection = await connections.OpenAsync(cancellationToken).ConfigureAwait(false);
-                await SqliteBackup.VacuumIntoAsync(connection, destinationPath, cancellationToken, progress).ConfigureAwait(false);
-            },
-            cancellationToken);
+        lock (syncRoot)
+        {
+            var backup = Task.Run(() => BackUpUntilClosedAsync(destinationPath, progress, cancellationToken), cancellationToken);
+            backups.RemoveWhere(task => task.IsCompleted);
+            backups.Add(backup);
+            return backup;
+        }
+    }
+
+    private async Task BackUpUntilClosedAsync(string destinationPath, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, closing.Token);
+        try
+        {
+            stop.Token.ThrowIfCancellationRequested();
+            await using var connection = await connections.OpenAsync(stop.Token).ConfigureAwait(false);
+            await SqliteBackup.VacuumIntoAsync(connection, destinationPath, stop.Token, progress).ConfigureAwait(false);
+        }
+        finally
+        {
+            ReleaseIfClosed();
+        }
+    }
+
+    // A read still running when the library closed returned its connection to the pool afterwards, which keeps the file open.
+    private void ReleaseIfClosed()
+    {
+        if (connections.IsClosed)
+        {
+            connections.Close();
+        }
     }
 
     /// <inheritdoc />
@@ -155,8 +206,9 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
     {
         try
         {
-            var root = Path.GetPathRoot(Path.GetFullPath(path));
-            return root is null ? null : new DriveInfo(root).AvailableFreeSpace;
+            // Other systems have one root, and find the drive from any folder.
+            var folder = OperatingSystem.IsWindows() ? Path.GetPathRoot(Path.GetFullPath(path)) : Path.GetFullPath(path);
+            return string.IsNullOrEmpty(folder) ? null : new DriveInfo(folder).AvailableFreeSpace;
         }
         catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
         {

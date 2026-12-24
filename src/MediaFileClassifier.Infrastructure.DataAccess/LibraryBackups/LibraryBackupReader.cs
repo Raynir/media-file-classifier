@@ -93,6 +93,15 @@ internal static class LibraryBackupReader
         }
     }
 
+    /// <summary>
+    /// Makes the time of an entry. ZIP times have no time zone; this format writes them in UTC. They are kept because a
+    /// thumbnail older than its picture is out of date.
+    /// </summary>
+    /// <param name="writtenAt">When the file was written, in UTC.</param>
+    /// <returns>The time, in the years ZIP can hold.</returns>
+    public static DateTimeOffset ToEntryTime(DateTime writtenAt) =>
+        new(DateTime.SpecifyKind(writtenAt.Year is < 1980 or > 2107 ? new DateTime(1980, 1, 1) : writtenAt, DateTimeKind.Unspecified), TimeSpan.Zero);
+
     private static string? FindProblem(ZipArchive archive, Func<string, Stream?> open, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         if (archive.GetEntry(LibraryBackupFormat.ChecksumsEntry) is not { } checksumsEntry)
@@ -130,6 +139,12 @@ internal static class LibraryBackupReader
             if (Copy(source, target, buffer, percent, cancellationToken) != expected)
             {
                 return $"{entry.FullName} is damaged.";
+            }
+
+            if (target is FileStream file)
+            {
+                file.Flush();
+                File.SetLastWriteTimeUtc(file.SafeFileHandle, DateTime.SpecifyKind(entry.LastWriteTime.DateTime, DateTimeKind.Utc));
             }
         }
 

@@ -31,7 +31,7 @@ internal static class SqliteBackup
     /// <param name="destinationPath">Path of the copy, which must not exist yet. Its folder is created.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <param name="progress">Receives the part done, 0 to 1, estimated from the size of the copy; or <c>null</c>.</param>
-    /// <returns>A task that completes when the copy is written.</returns>
+    /// <returns>A task that completes when the copy is written. An unfinished copy is deleted.</returns>
     /// <exception cref="IOException">The destination exists.</exception>
     public static async Task VacuumIntoAsync(
         SqliteConnection connection,
@@ -51,11 +51,20 @@ internal static class SqliteBackup
         await using var command = connection.CreateCommand();
         command.CommandText = "VACUUM INTO $destination";
         command.Parameters.AddWithValue("$destination", fullPath);
-        await RunStoppableAsync(
-            connection,
-            async () => await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false),
-            ReportProgress,
-            cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await RunStoppableAsync(
+                connection,
+                async () => await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false),
+                ReportProgress,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            DeleteUnfinished(fullPath);
+            throw;
+        }
+
         progress?.Report(1);
 
         void ReportProgress()
@@ -148,6 +157,19 @@ internal static class SqliteBackup
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT (page_count - freelist_count) * page_size FROM pragma_page_count, pragma_page_size, pragma_freelist_count";
         return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
+    // The copy before an update is written under its final name, where half a copy would be listed as a backup.
+    private static void DeleteUnfinished(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The failure of the copy is what the caller has to know.
+        }
     }
 
     private static long FileLength(string path)

@@ -90,10 +90,13 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
     {
         files.Listed = found ? [] : null;
 
-        var list = await new GetLibraryBackupFilesQueryHandler(files).Handle(new GetLibraryBackupFilesQuery("folder"), Token);
+        var id = Id<Library>.New();
+
+        var list = await new GetLibraryBackupFilesQueryHandler(files).Handle(new GetLibraryBackupFilesQuery("folder", id), Token);
 
         Assert.Equal(found, list.FolderFound);
         Assert.Empty(list.Backups);
+        Assert.Equal(("folder", id), files.ListedFor);
     }
 
     private Task<BackUpLibraryResult> BackUpAsync(BackUpLibraryCommand command) =>
@@ -108,6 +111,8 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
         public Exception? Failure { get; set; }
 
         public IReadOnlyList<LibraryBackupFile>? Listed { get; set; }
+
+        public (string Folder, Id<Library>? LibraryId) ListedFor { get; private set; }
 
         public async Task<LibraryBackupFile> WriteAsync(
             IOpenLibrary library,
@@ -126,8 +131,11 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
                 : new LibraryBackupFile("path", 1, new LibraryBackupInfo(1, library.Library.Id, "backup", DateTimeOffset.UnixEpoch, "1", 1, 0, 0, options.IsAutomatic, options.IncludeThumbnails));
         }
 
-        public Task<IReadOnlyList<LibraryBackupFile>?> ListAsync(string folder, Id<Library>? libraryId = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Listed);
+        public Task<IReadOnlyList<LibraryBackupFile>?> ListAsync(string folder, Id<Library>? libraryId = null, CancellationToken cancellationToken = default)
+        {
+            ListedFor = (folder, libraryId);
+            return Task.FromResult(Listed);
+        }
 
         public Task<LibraryBackupReading> ReadInfoAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

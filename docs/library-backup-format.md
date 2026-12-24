@@ -15,6 +15,8 @@ The file is a ZIP archive (ZIP64 when it's large). Every entry is stored without
 | `thumbnails/<2 hex>/…` | Thumbnails and keyframe pictures, when chosen. |
 | `checksums.sha256` | One `<sha-256>  <entry>` line for every other entry, as `sha256sum` writes them. Always the last entry. |
 
+Entry times are in UTC. Unpacked files get them back, because a thumbnail older than its picture is out of date.
+
 The paths are those of a library folder, so the unpacked files are one. Not included: the user's photos and videos, API keys, AI models, app settings, the copy of the last imported package (`imports/`), the app's own copies (`backups/`) and temporary files.
 
 ### Info part
@@ -57,8 +59,8 @@ Readers ignore keys and entries they don't know. A change that older versions ca
 `BackUpLibraryCommand` runs in the caller's task, not as a processing job, so pausing the processing doesn't stop it. One backup of a library runs at a time.
 
 1. The folder is created, and temporary files a killed backup of the same library left there are deleted.
-2. The free space is checked. A backup needs room for two copies of the database, because the copy is packed from a file next to the backup, plus the pictures.
-3. The covers and search pictures are opened, then the database is copied. A cover the user replaces meanwhile stays readable, so the backup has every picture its database names.
+2. The covers and search pictures are opened. One the user replaces while the database is copied stays readable, so the backup has the pictures its database names.
+3. The free space is checked, then the database is copied. A backup needs room for two copies of the database, because the copy is packed from a file next to the backup, plus the pictures.
 4. The parts are packed into the temporary file.
 5. The database copy gets an integrity check, and the packed parts are read back and compared with their checksums.
 6. The file is written to disk and renamed to `<library name> <yyyy-MM-dd HHmm>[ auto].mfcbackup`, with ` (2)` and so on when the name is taken.
@@ -66,6 +68,8 @@ Readers ignore keys and entries they don't know. A change that older versions ca
 The temporary files are `mfcbackup-<library id>-<32 hex>.partial` and `….db.partial`. A failed or cancelled backup deletes them, and no `.mfcbackup` file exists before the last step.
 
 **Progress:** SQLite doesn't report any for `VACUUM INTO`, so it's estimated from the size of the growing copy. Packing counts bytes. Checking has no fraction.
+
+**Closing the library** while its database is copied cancels the backup, and waits until the copy has let go of the database.
 
 **Failures:** a full drive (with the missing bytes when they are known), a folder that isn't there (also when its drive is removed during the backup), a folder the app can't write to, and a failed check. A thumbnail or picture that can't be read is left out and logged.
 

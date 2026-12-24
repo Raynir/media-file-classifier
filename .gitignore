@@ -498,6 +498,4 @@ models/
 TestResults/
 
 # The Visual Studio "Backup*/" rule above also hides source folders such as BackUpLibrary.
-!src/**/Backup*/
-!src/**/BackUp*/
-!tests/**/Backup*/
+!src/**/BackUpLibrary/

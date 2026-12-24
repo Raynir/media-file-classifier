@@ -49,7 +49,9 @@ internal sealed partial class LibraryBackupFiles
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var failure = exception as LibraryBackupException ?? new LibraryBackupException(FindProblem(exception, folder), exception.Message, exception);
+            var failure = exception is LibraryBackupException known && (known.Problem != LibraryBackupProblem.CheckFailed || Directory.Exists(folder))
+                ? known
+                : new LibraryBackupException(FindProblem(exception, folder), exception.Message, exception);
             LogFailed(failure, library.Layout.RootDirectory, folder, failure.Problem);
             throw failure;
         }
@@ -74,13 +76,14 @@ internal sealed partial class LibraryBackupFiles
         await using var output = new FileStream(partialPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BufferSize);
         progress?.Report(new LibraryBackupProgress(LibraryBackupStage.CopyingDatabase, null));
 
-        // A picture the user replaces while the database is copied is deleted, but the copy still names it. An open file
-        // stays readable, so the pictures are opened before the copy, and those added meanwhile after it.
         using var pictures = new OpenPictures(this);
-        pictures.Open(library.Layout);
         var thumbnails = options.IncludeThumbnails ? FindThumbnails(library.Layout, cancellationToken) : [];
         var thumbnailBytes = thumbnails.Sum(thumbnail => thumbnail.Length);
         var space = await library.Maintenance.GetSpaceAsync(cancellationToken).ConfigureAwait(false);
+
+        // A picture the user replaces while the database is copied is deleted, but the copy still names it. An open file
+        // stays readable, so the pictures are opened right before the copy, and those added meanwhile after it.
+        pictures.Open(library.Layout);
         CheckSpace(Path.GetDirectoryName(partialPath)!, ((space.FileBytes - space.FreeBytes) * 2) + pictures.Bytes + thumbnailBytes);
 
         var copyProgress = progress is null
@@ -138,31 +141,28 @@ internal sealed partial class LibraryBackupFiles
         using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
         using (var json = new MemoryStream(infoPart))
         {
-            AddEntry(LibraryBackupFormat.InfoEntry, json);
+            AddEntry(LibraryBackupFormat.InfoEntry, json, DateTime.UtcNow);
         }
 
         using (var database = new FileStream(databasePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0))
         {
-            AddEntry(LibraryLayout.DatabaseFileName, database);
+            AddEntry(LibraryLayout.DatabaseFileName, database, DateTime.UtcNow);
         }
 
         foreach (var (entry, stream) in pictures.Files)
         {
-            AddEntry(entry, stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            AddPicture(entry, stream.Name, stream.Length, () => stream);
         }
 
         foreach (var thumbnail in thumbnails)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var content = ReadThumbnail(thumbnail.Path);
-            if (content is null)
-            {
-                percent.Add(thumbnail.Length);
-            }
-            else
-            {
-                AddEntry(thumbnail.Entry, content);
-            }
+            AddPicture(
+                thumbnail.Entry,
+                thumbnail.Path,
+                thumbnail.Length,
+                () => new FileStream(thumbnail.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0));
         }
 
         // Last and without a line of its own: a file without it isn't complete.
@@ -170,10 +170,26 @@ internal sealed partial class LibraryBackupFiles
         using var writer = new StreamWriter(target, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         writer.Write(checksums);
 
-        void AddEntry(string name, Stream source)
+        void AddPicture(string name, string path, long length, Func<FileStream> open)
+        {
+            if (ReadPicture(path, open) is not var (content, writtenAt))
+            {
+                percent.Add(length);
+                return;
+            }
+
+            using (content)
+            {
+                AddEntry(name, content, writtenAt);
+            }
+        }
+
+        void AddEntry(string name, Stream source, DateTime writtenAt)
         {
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            using (var entry = archive.CreateEntry(name, CompressionLevel.NoCompression).Open())
+            var added = archive.CreateEntry(name, CompressionLevel.NoCompression);
+            added.LastWriteTime = LibraryBackupReader.ToEntryTime(writtenAt);
+            using (var entry = added.Open())
             {
                 int read;
                 while ((read = source.Read(buffer)) > 0)
@@ -189,17 +205,17 @@ internal sealed partial class LibraryBackupFiles
         }
     }
 
-    // Read whole and closed at once, so the app can replace the file. One that is gone or can't be read is left out: the
-    // app makes it again.
-    private MemoryStream? ReadThumbnail(string path)
+    // Read whole before its entry is started, so one that can't be read is left out and doesn't stop the backup of
+    // everything else, and closed at once, so the app can replace the file.
+    private (MemoryStream Content, DateTime WrittenAt)? ReadPicture(string path, Func<FileStream> open)
     {
         try
         {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
-            var content = new MemoryStream((int)Math.Min(file.Length, int.MaxValue));
+            using var file = open();
+            var content = new MemoryStream((int)Math.Min(file.Length, Array.MaxLength));
             file.CopyTo(content);
             content.Position = 0;
-            return content;
+            return (content, File.GetLastWriteTimeUtc(file.SafeFileHandle));
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -212,36 +228,64 @@ internal sealed partial class LibraryBackupFiles
         }
     }
 
-    private static List<BackupPart> FindThumbnails(LibraryLayout layout, CancellationToken cancellationToken)
+    private List<BackupPart> FindThumbnails(LibraryLayout layout, CancellationToken cancellationToken)
     {
         var parts = new List<BackupPart>();
-        var root = new DirectoryInfo(layout.ThumbnailsDirectory);
-        if (!root.Exists)
-        {
-            return parts;
-        }
-
-        foreach (var shard in root.EnumerateDirectories().Where(shard => LibraryFiles.IsThumbnailShard(shard.Name)))
+        foreach (var shard in ListFolder(layout.ThumbnailsDirectory, folder => folder.EnumerateDirectories().Where(shard => LibraryFiles.IsThumbnailShard(shard.Name))))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var file in shard.EnumerateFiles().Where(file => LibraryBackupNames.IsThumbnail(file.Name)))
-            {
-                parts.Add(new BackupPart($"{LibraryLayout.ThumbnailsFolderName}/{shard.Name}/{file.Name}", file.FullName, file.Length));
-            }
+            parts.AddRange(ListFolder(
+                shard.FullName,
+                folder => folder.EnumerateFiles()
+                    .Where(file => LibraryBackupNames.IsThumbnail(file.Name))
+                    .Select(file => new BackupPart($"{LibraryLayout.ThumbnailsFolderName}/{shard.Name}/{file.Name}", file.FullName, file.Length))));
         }
 
         return parts;
     }
 
+    // A picture folder of the library that can't be read is left out like a picture, and isn't mistaken for a problem with
+    // the backup folder.
+    private List<T> ListFolder<T>(string path, Func<DirectoryInfo, IEnumerable<T>> list)
+    {
+        try
+        {
+            return [.. list(new DirectoryInfo(path))];
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return [];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogPictureSkipped(exception, path);
+            return [];
+        }
+    }
+
     private void CheckSpace(string folder, long neededBytes)
     {
-        if (FreeSpace(folder) is { } free && free < neededBytes)
+        // A drive connected as a folder has its own free space, which .NET doesn't tell: there the writing itself finds out.
+        if (FreeSpace(folder) is { } free && free < neededBytes && !IsBehindLink(folder))
         {
             throw new LibraryBackupException(LibraryBackupProblem.NoSpace, $"The backup needs {neededBytes} bytes, and {free} are free.")
             {
                 MissingBytes = neededBytes - free,
             };
         }
+    }
+
+    private static bool IsBehindLink(string folder)
+    {
+        for (var directory = new DirectoryInfo(folder); directory?.Parent is not null; directory = directory.Parent)
+        {
+            if (directory.Exists && directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // From the copy, not the open library, so the info part describes what the backup holds.
@@ -396,14 +440,10 @@ internal sealed partial class LibraryBackupFiles
 
         private void Open(string directory, string folderName)
         {
-            if (!Directory.Exists(directory))
+            foreach (var file in owner.ListFolder(directory, folder => folder.EnumerateFiles().Where(file => LibraryBackupNames.IsPicture(file.Name))))
             {
-                return;
-            }
-
-            foreach (var path in Directory.EnumerateFiles(directory).Where(path => LibraryBackupNames.IsPicture(Path.GetFileName(path))))
-            {
-                var entry = $"{folderName}/{Path.GetFileName(path)}";
+                var path = file.FullName;
+                var entry = $"{folderName}/{file.Name}";
                 if (files.ContainsKey(entry))
                 {
                     continue;

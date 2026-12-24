@@ -201,7 +201,7 @@ Backups the user or the schedule makes are `.mfcbackup` files: see [library-back
   - It reads one consistent snapshot, so writes can continue.
   - The copy is compacted and self-contained, in rollback-journal mode with no `-wal` file. Put it in a `<name>.mfc` folder and it opens as a library.
   - A test takes a backup during a 10,000-item import and opens it.
-  - It can report progress, estimated from the size of the copy. Cancelling stops the copy, and also the integrity check, in the middle.
+  - It can report progress, estimated from the size of the copy. Cancelling stops the copy, and also the integrity check, in the middle. An unfinished copy is deleted. Closing the library cancels a running copy.
 - **`OptimizeAsync(vacuum)`:** runs `ANALYZE`, and optionally `VACUUM` first. It's queued on the writer.
 
 ## Android notes (D004)

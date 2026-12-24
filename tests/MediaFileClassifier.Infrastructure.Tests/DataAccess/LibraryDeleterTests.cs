@@ -293,6 +293,8 @@ public sealed class LibraryDeleterTests
     [InlineData("library.db", false)]
     [InlineData("library-v3-20261030-120000-000.db.bak", false)]
     [InlineData("my-backup.db", false)]
+    [InlineData("Family photos 2026-12-24 1405.mfcbackup", false)]
+    [InlineData("Family photos 2026-12-24 1405 auto.mfcbackup", false)]
     public void IsBackupFile_MatchesOnlyTheAppsNames(string name, bool known) =>
         Assert.Equal(known, LibraryFiles.IsBackupFile(name));
 

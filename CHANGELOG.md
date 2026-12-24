@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- Library backups as one `.mfcbackup` file, without windows yet (MFC-362, E02-S09-T01, D1013): `BackUpLibraryCommand` writes the database, custom covers, search pictures and optional thumbnails to a folder while the library is in use, checks the result, and leaves nothing behind when it's cancelled or fails. `GetLibraryBackupFilesQuery` lists the backups in a folder. The format is in `docs/library-backup-format.md`.
 - TIFF and BMP pictures (MFC-671, E03-S08-T04): `.tif`, `.tiff`, `.bmp` and `.dib` files are imported, thumbnailed, analyzed and searchable, also as a search picture or a collection cover. Only the first page of a TIFF is indexed. TIFFs over 200 megapixels are imported without a thumbnail or analysis. LibTiff.NET decodes TIFF behind a shared converter (`IImageConverter`) that later formats reuse, and each such decoder reports a capability flag.
 - Resource-aware processing levels, without a settings page yet (MFC-200, E05-S06-T01, T02 and T04). On battery and while you use the computer, processing runs at Full speed, Slow down (a quarter of the file and thumbnail jobs, and AI rests between items) or Pause AI analysis. On battery it now slows down by default; using the computer changes nothing by default. Using the computer is input, an app in full screen, or both. Levels change while jobs run. Metadata export and import and searching are never slowed.
 

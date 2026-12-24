@@ -50,6 +50,16 @@ internal sealed class FakeLibraryStore : ILibraryStore
 
     public List<(string Library, string Backup)> Restored { get; } = [];
 
+    /// <summary>
+    /// Gets the libraries that folders hold; other folders aren't libraries.
+    /// </summary>
+    public Dictionary<string, LibraryIdentity> Identities { get; } = [];
+
+    public Task<LibraryIdentity> ReadIdentityAsync(string libraryDirectory, CancellationToken cancellationToken = default) =>
+        Identities.TryGetValue(libraryDirectory, out var identity)
+            ? Task.FromResult(identity)
+            : Task.FromException<LibraryIdentity>(new LibraryOpenException(LibraryOpenError.NotALibrary, libraryDirectory));
+
     public Task<IOpenLibrary> OpenAsync(string libraryDirectory, CancellationToken cancellationToken = default)
         => OpenAsync(libraryDirectory, progress: null, cancellationToken);
 
@@ -530,7 +540,7 @@ internal sealed class FakeJobRepository : IJobRepository
 
     public Task<int> ResumeAllJobsAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<int> RequeueRunningAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<int> RequeueRunningAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => Task.FromResult(0);
 
     public Task<int> PruneFinishedJobsAsync(int keepLast, DateTimeOffset olderThan, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

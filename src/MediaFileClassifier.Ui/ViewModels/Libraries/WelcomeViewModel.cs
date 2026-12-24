@@ -84,7 +84,7 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     /// <returns>A task that completes when the list is loaded.</returns>
     public async Task RefreshAsync()
     {
-        var items = await sender.Send(new GetRecentLibrariesQuery());
+        var items = await sender.Send(new ListRecentLibrariesQuery());
         Recent.Clear();
         foreach (var item in items)
         {
@@ -92,7 +92,13 @@ public sealed partial class WelcomeViewModel : ViewModelBase
         }
 
         ShowFinishSetup = setup is { HasUnfinishedRun: true, Current: null };
+        Checking = Task.WhenAll(Recent.Select(CheckAsync));
     }
+
+    /// <summary>
+    /// Gets the availability checks of the rows: each row changes when its own drive has answered.
+    /// </summary>
+    internal Task Checking { get; private set; } = Task.CompletedTask;
 
     [RelayCommand]
     private void ContinueSetup()
@@ -115,6 +121,9 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     private Task OpenLibraryAsync() => opener.PickAndOpenAsync();
 
     private Task OpenRecentAsync(RecentLibraryViewModel library) => opener.OpenAsync(library.Path);
+
+    private async Task CheckAsync(RecentLibraryViewModel library) =>
+        library.IsAvailable = await sender.Send(new CheckRecentLibraryCommand(library.Path));
 
     private async Task DeleteRecentAsync(RecentLibraryViewModel library)
     {

@@ -18,6 +18,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 /// <param name="loggerFactory">Creates the open libraries' loggers.</param>
 internal sealed partial class LibraryStore(TimeProvider timeProvider, ILogger<LibraryStore> logger, ILoggerFactory loggerFactory) : ILibraryStore
 {
+    private const int SqliteGenericError = 1;
     private const int SqliteNotADatabase = 26;
     private const int SqlitePermission = 3;
     private const int SqliteReadOnly = 8;

@@ -26,7 +26,8 @@ public sealed class CoreFilterCorpusTests(CoreFilterCorpusTests.Corpus corpus) :
         ["gif-animated.gif", "gif-blank-first-frame.gif", "gif-three-frames.gif", "gif-variable-delays.gif", "webp-animated.webp"];
 
     private static readonly string[] StillImages =
-        ["corrupt.jpg", "gif-static.gif", "jpeg-exif.jpg", "jpeg-icc-offset.jpg", "ocr-text.png", "png-alpha.png", "webp.webp", "фото с пробелом.jpg"];
+        ["avif.avif", "corrupt.jpg", "gif-static.gif", "heic-rotated.heic", "heic.heic", "jpeg-exif.jpg", "jpeg-icc-offset.jpg", "ocr-text.png", "png-alpha.png", "webp.webp",
+        "фото с пробелом.jpg"];
 
     private static MediaTypeFilter Types { get; } = new();
 
@@ -50,6 +51,8 @@ public sealed class CoreFilterCorpusTests(CoreFilterCorpusTests.Corpus corpus) :
         { ["webp"], ["webp.webp", "webp-animated.webp"] },
         { ["gif"], ["gif-animated.gif", "gif-blank-first-frame.gif", "gif-static.gif", "gif-three-frames.gif", "gif-variable-delays.gif"] },
         { ["mp4"], Videos },
+        { ["heic"], ["heic-rotated.heic", "heic.heic"] },
+        { ["avif"], ["avif.avif"] },
         { ["gif", "webp"], ["gif-animated.gif", "gif-blank-first-frame.gif", "gif-static.gif", "gif-three-frames.gif", "gif-variable-delays.gif", "webp.webp", "webp-animated.webp"] },
     };
 

@@ -61,7 +61,12 @@ public sealed class ImportPipelineTests : IAsyncLifetime
             Assert.NotNull(item.Hashes.ContentHash);
             var metadata = await bed.Library.Items.GetTechnicalMetadataAsync(item.Id, Token);
             Assert.NotNull(metadata);
-            if (item.MediaType != MediaType.Video || ThumbnailTestSupport.HasFfmpeg)
+            if (Path.GetExtension(item.Path.Value) is ".heic" or ".avif")
+            {
+                // These tests have no platform codec.
+                Assert.Contains(metadata.Warnings, warning => warning.Code == ThumbnailWarnings.ThumbnailDecoderUnavailable);
+            }
+            else if (item.MediaType != MediaType.Video || ThumbnailTestSupport.HasFfmpeg)
             {
                 Assert.True(File.Exists(bed.Library.Layout.GetThumbnailPath(item.Id, ThumbnailSize.Small)), $"{item.Path} has no thumbnail");
             }
@@ -334,7 +339,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
 
     private int CountMediaFiles() =>
         Directory.EnumerateFiles(bed.Root, "*", SearchOption.AllDirectories)
-            .Count(file => Path.GetExtension(file).ToUpperInvariant() is ".JPG" or ".PNG" or ".WEBP" or ".GIF" or ".MP4");
+            .Count(file => Path.GetExtension(file).ToUpperInvariant() is ".JPG" or ".PNG" or ".WEBP" or ".GIF" or ".MP4" or ".HEIC" or ".AVIF");
 
     private async Task RecreateAsync(int cpu)
     {

@@ -112,7 +112,7 @@ public sealed class SkiaPerceptualHasher(IImageConverter converter) : IPerceptua
                 seekable = new MemoryStream(converted, writable: false);
             }
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (ex is InvalidDataException or ImageDecoderUnavailableException)
         {
             return null;
         }

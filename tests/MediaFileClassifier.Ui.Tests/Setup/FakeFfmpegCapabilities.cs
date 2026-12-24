@@ -9,6 +9,9 @@ internal sealed class FakeFfmpegCapabilities : ICapabilityService
 {
     private readonly CapabilityFlag flag = new(KnownCapabilities.VideoAnalysis);
 
+    // Other capabilities that a test has set; one it hasn't set reads as FFmpeg's.
+    private readonly Dictionary<string, CapabilityFlag> others = [];
+
     public FakeFfmpegCapabilities(bool available)
     {
         if (available)
@@ -29,11 +32,26 @@ internal sealed class FakeFfmpegCapabilities : ICapabilityService
 
     public IReadOnlyList<CapabilityFlag> Flags => [flag];
 
-    public CapabilityFlag Get(CapabilityDefinition capability) => flag;
+    public CapabilityFlag Get(CapabilityDefinition capability) => others.GetValueOrDefault(capability.Id, flag);
 
-    public void SetAvailable(CapabilityDefinition capability) => flag.MarkAvailable();
+    public void SetAvailable(CapabilityDefinition capability) => ForChange(capability).MarkAvailable();
 
-    public void SetUnavailable(CapabilityDefinition capability, CapabilityReason reason) => flag.MarkUnavailable(reason);
+    public void SetUnavailable(CapabilityDefinition capability, CapabilityReason reason) => ForChange(capability).MarkUnavailable(reason);
 
     public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    private CapabilityFlag ForChange(CapabilityDefinition capability)
+    {
+        if (capability.Id == KnownCapabilities.VideoAnalysis.Id)
+        {
+            return flag;
+        }
+
+        if (!others.TryGetValue(capability.Id, out var other))
+        {
+            others[capability.Id] = other = new CapabilityFlag(capability);
+        }
+
+        return other;
+    }
 }

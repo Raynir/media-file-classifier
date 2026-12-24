@@ -56,3 +56,21 @@ The preview's keyframe strip (E14-S13, D227) shows a picture for each keyframe o
 To add a format, implement `IImageFormatDecoder` and register it in `AddMedia`, with its `IMediaFormatHandler`. Its `UnavailableReason` says why it can't be decoded on this device, and `ImageFormatCapabilityContributor` reports that as a capability flag.
 
 `TiffImageDecoder` uses LibTiff.NET, which is managed code. It checks the sizes a file claims before reserving memory, refuses pages over 200 megapixels, and converts pages over 50 megapixels one at a time: a 200-megapixel page took up to 2.9 GB at its peak.
+
+### HEIC and AVIF
+
+The operating system decodes these (D1030), so the app ships no HEVC decoder. `HeicImageDecoder` and `AvifImageDecoder` are shared code: they check the limits (200 and 100 megapixels) and build the BMP. The pixels come from `IPlatformImageCodec`, which each head registers before `AddMedia`: `WindowsImageCodec` in `Desktop` uses the Windows Imaging Component. Android has none yet, so `NoPlatformImageCodec` reports both formats as unavailable there.
+
+- **Telling the formats apart:** `HeifBrands` reads the brands in the `ftyp` box. A general HEIF brand (`mif1`, `msf1`) counts as AVIF when a compatible brand says so, otherwise as HEIC.
+- **Orientation:** Windows always turns and crops the picture the way the container says. The EXIF orientation repeats that, so it is ignored and the item's orientation is Normal. `HeifStructure` reads the upright size from the container, so it is known without a codec.
+- **Main picture only:** other pictures and image sequences in the file are ignored. A sequence without a still picture can't be decoded.
+- **Colors:** Windows converts wide-gamut and 10-bit pictures to 8-bit sRGB, and drops transparency: transparent areas show the color stored under them, often black.
+- **Memory on Windows:** HEIC took 0.5 GB for 48 megapixels and 1.3 GB for 200; AVIF took 1.4 GB for 48, hence its lower limit.
+- **Damaged files:** WIC is native code in the app's process. About 19,600 randomly damaged files (2026-12-24) gave only errors: no crash, at most 0.2 s and 350 MB. All errors become `InvalidDataException`.
+
+**A missing codec.** Windows lists one HEIF decoder, which says nothing about the HEVC and AV1 extensions, so `WindowsImageCodec` decodes a tiny picture of each format at startup to find out. Without the codec:
+
+1. The converter throws `ImageDecoderUnavailableException`. The file is imported with its metadata and the warning `ThumbnailDecoderUnavailable`, whose detail is the capability's ID.
+2. Analysis leaves the item Pending (`DecoderUnavailable`), like a video without FFmpeg.
+3. Settings › General › App data names the missing extensions, with links to the Microsoft Store.
+4. Once the capability is available, after a restart, `RedoOnDecoderAvailable` sends `RedoPicturesCommand`. Its job redoes the metadata, thumbnail and perceptual hash and hands the item to automatic analysis.

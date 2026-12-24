@@ -17,16 +17,11 @@ public sealed class TiffImageDecoder : IImageFormatDecoder
     /// </summary>
     public const long MaxPixels = 200_000_000;
 
-    // Converting a picture of the largest size takes up to 2.9 GB, so those above this size are converted one at a time.
-    private const long LargePixels = 50_000_000;
-
     // Samples of up to 16 bits in up to 4 channels, for a picture of the largest size stored in one piece.
     private const long MaxBlockBytes = MaxPixels * 8;
 
     // How much larger than the picture the tiles may be together: small pictures are often padded to a whole tile.
     private const long MaxTilePixels = 4096 * 4096;
-
-    private static readonly SemaphoreSlim LargePictures = new(1, 1);
 
     static TiffImageDecoder() => Tiff.SetErrorHandler(new SilentErrorHandler());
 
@@ -85,20 +80,7 @@ public sealed class TiffImageDecoder : IImageFormatDecoder
             throw new InvalidDataException($"This kind of TIFF isn't supported: {problem}");
         }
 
-        if ((long)width * height <= LargePixels)
-        {
-            return ReadPicture(tiff, width, height, upright, cancellationToken);
-        }
-
-        LargePictures.Wait(cancellationToken);
-        try
-        {
-            return ReadPicture(tiff, width, height, upright, cancellationToken);
-        }
-        finally
-        {
-            LargePictures.Release();
-        }
+        return LargePictures.Convert((long)width * height, () => ReadPicture(tiff, width, height, upright, cancellationToken), cancellationToken);
     }
 
     private static byte[] ReadPicture(Tiff tiff, int width, int height, bool upright, CancellationToken cancellationToken)

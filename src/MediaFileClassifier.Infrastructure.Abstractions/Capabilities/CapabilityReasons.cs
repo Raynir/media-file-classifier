@@ -47,6 +47,21 @@ public static class CapabilityReasons
     public const string DependencyFailedToLoad = "DependencyFailedToLoad";
 
     /// <summary>
+    /// Windows can't decode HEIC: the HEIF Image Extensions or the HEVC Video Extensions aren't installed (D1030).
+    /// </summary>
+    public const string HeicExtensionsNotFound = "HeicExtensionsNotFound";
+
+    /// <summary>
+    /// Windows can't decode AVIF: the HEIF Image Extensions or the AV1 Video Extension aren't installed (D1030).
+    /// </summary>
+    public const string AvifExtensionsNotFound = "AvifExtensionsNotFound";
+
+    /// <summary>
+    /// The app has no decoder for the format on this platform yet.
+    /// </summary>
+    public const string NoImageCodec = "NoImageCodec";
+
+    /// <summary>
     /// Creates a <see cref="NotChecked"/> reason.
     /// </summary>
     /// <returns>The reason.</returns>
@@ -69,6 +84,24 @@ public static class CapabilityReasons
     /// </summary>
     /// <returns>The reason.</returns>
     public static CapabilityReason FfmpegMissing() => new(FfmpegNotFound, []);
+
+    /// <summary>
+    /// Creates a <see cref="HeicExtensionsNotFound"/> reason.
+    /// </summary>
+    /// <returns>The reason.</returns>
+    public static CapabilityReason HeicExtensionsMissing() => new(HeicExtensionsNotFound, []);
+
+    /// <summary>
+    /// Creates an <see cref="AvifExtensionsNotFound"/> reason.
+    /// </summary>
+    /// <returns>The reason.</returns>
+    public static CapabilityReason AvifExtensionsMissing() => new(AvifExtensionsNotFound, []);
+
+    /// <summary>
+    /// Creates a <see cref="NoImageCodec"/> reason.
+    /// </summary>
+    /// <returns>The reason.</returns>
+    public static CapabilityReason NoImageCodecOnPlatform() => new(NoImageCodec, []);
 
     /// <summary>
     /// Creates a <see cref="FfprobeNotFound"/> reason.

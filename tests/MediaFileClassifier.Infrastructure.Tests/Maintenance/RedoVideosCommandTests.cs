@@ -129,7 +129,7 @@ public sealed class RedoVideosCommandTests : IAsyncLifetime
     [Fact]
     public async Task OnFfmpegAvailable_TheLibraryOpen_QueuesTheRedoWithoutACommand()
     {
-        using var trigger = bed.Get<RedoVideosOnFfmpegAvailable>();
+        using var trigger = bed.Get<RedoOnDecoderAvailable>();
         trigger.Start();
 
         Capabilities.SetAvailable(KnownCapabilities.VideoAnalysis);

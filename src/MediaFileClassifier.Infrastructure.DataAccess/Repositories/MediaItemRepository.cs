@@ -202,22 +202,22 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     public Task<TechnicalMetadata?> GetTechnicalMetadataAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>
         connections.ReadAsync((db, token) => db.TechnicalMetadata.SingleOrDefaultAsync(metadata => metadata.ItemId == itemId, token), cancellationToken);
 
-    public Task<IReadOnlyList<Id<MediaItem>>> GetVideoIdsWithWarningsAsync(IReadOnlyCollection<string> warningCodes, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsWithWarningsAsync(MediaType mediaType, Func<ExtractionWarning, bool> isWanted, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(warningCodes);
+        ArgumentNullException.ThrowIfNull(isWanted);
 
         return connections.ReadAsync<IReadOnlyList<Id<MediaItem>>>(
             async (db, token) =>
             {
-                // The warnings are a stored list, so they're filtered here; only videos are read.
+                // The warnings are a stored list, so they're filtered here; only items of the kind are read.
                 var rows = await (
                     from item in db.MediaItems.AsNoTracking()
-                    where item.MediaType == MediaType.Video
+                    where item.MediaType == mediaType
                         && (item.Status == MediaItemStatus.Pending || item.Status == MediaItemStatus.Indexed || item.Status == MediaItemStatus.Error)
                     join metadata in db.TechnicalMetadata.AsNoTracking() on item.Id equals metadata.ItemId
                     orderby item.Id
                     select new { item.Id, metadata.Warnings }).ToListAsync(token).ConfigureAwait(false);
-                return [.. rows.Where(row => row.Warnings?.Any(warning => warningCodes.Contains(warning.Code)) ?? false).Select(row => row.Id)];
+                return [.. rows.Where(row => row.Warnings?.Any(isWanted) ?? false).Select(row => row.Id)];
             },
             cancellationToken);
     }
@@ -359,7 +359,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             row.Status,
             row.StatusReason,
             row.Duration,
-            row.Warnings?.Any(warning => warning.Code is ThumbnailWarnings.ThumbnailFailed or ThumbnailWarnings.ThumbnailFfmpegUnavailable) ?? false,
+            row.Warnings?.Any(warning => warning.Code is ThumbnailWarnings.ThumbnailFailed or ThumbnailWarnings.ThumbnailFfmpegUnavailable or ThumbnailWarnings.ThumbnailDecoderUnavailable) ?? false,
             row.IsFavorite,
             row.DateTaken,
             row.Orientation >= ImageOrientation.Transpose ? row.Height : row.Width,

@@ -157,9 +157,9 @@ internal static class SmokeScript
                     : "expected the keyframe's number in the strip, from 1";
                 break;
             case "capability":
-                error = step.Argument is "video-playback on" or "video-playback off"
+                error = step.Argument is "video-playback on" or "video-playback off" or "heic on" or "heic off" or "avif on" or "avif off"
                     ? null
-                    : "expected 'video-playback on' or 'video-playback off'";
+                    : "expected 'video-playback', 'heic' or 'avif', then 'on' or 'off'";
                 break;
             case "setting":
                 error = step.Argument.Contains(' ', StringComparison.Ordinal) ? null : "expected a setting key and a value, e.g. 'appearance.showFileNames false'";

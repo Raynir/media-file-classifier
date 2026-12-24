@@ -204,6 +204,24 @@ public sealed class AppDataSectionViewModelTests
     public void IsFfmpegMissing_WithoutCapabilityInfo_IsFalse() => Assert.False(Create().IsFfmpegMissing);
 
     [Fact]
+    public void MissingExtensions_FollowTheReason_AndRefreshReadsItAgain()
+    {
+        var capabilities = new FakeFfmpegCapabilities(available: true);
+        capabilities.SetUnavailable(KnownCapabilities.HeicImages, CapabilityReasons.HeicExtensionsMissing());
+        capabilities.SetUnavailable(KnownCapabilities.AvifImages, CapabilityReasons.NoImageCodecOnPlatform());
+        var section = new AppDataSectionViewModel(paths, usage, launcher, new RecentLibrariesSender(), session, dialog, exit, TestLocalizer.EnUs(), remover, capabilities);
+        Assert.True(section.IsHeicExtensionMissing);
+
+        // Nothing to install where the app has no decoder for the platform.
+        Assert.False(section.IsAvifExtensionMissing);
+
+        capabilities.SetAvailable(KnownCapabilities.HeicImages);
+        section.Refresh();
+
+        Assert.False(section.IsHeicExtensionMissing);
+    }
+
+    [Fact]
     public void WithoutARemover_RemoveIsNotOffered()
     {
         var section = new AppDataSectionViewModel(paths, usage, launcher, new RecentLibrariesSender(), session, dialog, exit, TestLocalizer.EnUs());

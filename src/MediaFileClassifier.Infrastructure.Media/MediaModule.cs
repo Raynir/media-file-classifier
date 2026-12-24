@@ -55,8 +55,15 @@ public static class MediaModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, GifFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, TiffFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, BmpFormatHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, HeicFormatHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, AvifFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, Mp4FormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IImageFormatDecoder, TiffImageDecoder>());
+
+        // The platform's head registers its codec first (D1030).
+        services.TryAddSingleton<IPlatformImageCodec, NoPlatformImageCodec>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IImageFormatDecoder, HeicImageDecoder>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IImageFormatDecoder, AvifImageDecoder>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICapabilityContributor, ImageFormatCapabilityContributor>());
         services.TryAddSingleton<IImageConverter, ImageConverter>();
         services.TryAddSingleton<IMediaFormatRegistry, MediaFormatRegistry>();

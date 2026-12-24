@@ -94,6 +94,24 @@ internal sealed class BmpImage
     }
 
     /// <summary>
+    /// Writes the whole picture.
+    /// </summary>
+    /// <param name="bgra">Opaque sRGB BGRA pixels, top row first.</param>
+    public void WritePicture(ReadOnlySpan<byte> bgra)
+    {
+        var stride = width * 4;
+        if (bgra.Length != (long)stride * height)
+        {
+            throw new InvalidDataException("The picture's pixels don't match its size.");
+        }
+
+        for (var row = 0; row < height; row++)
+        {
+            bgra.Slice(row * stride, stride).CopyTo(file.AsSpan(PixelOffset + ((height - 1 - row) * stride)));
+        }
+    }
+
+    /// <summary>
     /// Gets the file.
     /// </summary>
     /// <param name="orientation">The orientation to apply, <see cref="ImageOrientation.Normal"/> to keep the pixels as they are.</param>

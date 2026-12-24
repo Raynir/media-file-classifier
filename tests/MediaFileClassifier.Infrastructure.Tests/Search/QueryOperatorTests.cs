@@ -218,7 +218,7 @@ public sealed class QueryOperatorTests(QueryOperatorTests.Library library) : ICl
                 ("format:jpg", QueryFilterIds.FileFormat, new MultiSelectValue(["jpeg"])),
                 ("ext:.PNG format:gif", QueryFilterIds.FileFormat, new MultiSelectValue(["png", "gif"])),
                 ("format:tif ext:dib format:jpg", QueryFilterIds.FileFormat, new MultiSelectValue(["tiff", "bmp", "jpeg"])),
-                ("-format:jpeg", QueryFilterIds.FileFormat, new MultiSelectValue(["png", "gif", "webp", "tiff", "bmp", "mp4"])),
+                ("-format:jpeg", QueryFilterIds.FileFormat, new MultiSelectValue(["png", "gif", "webp", "tiff", "bmp", "heic", "avif", "mp4"])),
                 ("favorite:yes", QueryFilterIds.Favorite, new BooleanValue(true)),
                 ("fav:no", QueryFilterIds.Favorite, new BooleanValue(false)),
                 ("-favorite:yes", QueryFilterIds.Favorite, new BooleanValue(false)),

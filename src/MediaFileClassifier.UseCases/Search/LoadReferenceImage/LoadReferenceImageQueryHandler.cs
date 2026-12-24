@@ -46,6 +46,10 @@ public sealed class LoadReferenceImageQueryHandler(IMediaFormatRegistry formats,
             var image = await Task.Run(() => converter.ConvertIfNeeded(bytes, MaxConvertedEdge, cancellationToken), cancellationToken).ConfigureAwait(false);
             return new ReferenceImageLoad(new ReferenceImage(new AiImage(image, handler.MimeType, name), name), ReferenceImageProblem.None);
         }
+        catch (ImageDecoderUnavailableException)
+        {
+            return new ReferenceImageLoad(null, ReferenceImageProblem.UnsupportedFormat);
+        }
         catch (InvalidDataException)
         {
             return new ReferenceImageLoad(null, ReferenceImageProblem.Unreadable);

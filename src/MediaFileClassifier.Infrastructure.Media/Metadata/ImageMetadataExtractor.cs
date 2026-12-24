@@ -54,7 +54,8 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
 
         var ifd0 = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
         var subIfd = directories.OfType<ExifSubIfdDirectory>().FirstOrDefault();
-        var (width, height) = ReadDimensions(directories, format);
+        var isHeif = format.Handler is HeicFormatHandler or AvifFormatHandler;
+        var (width, height) = isHeif ? await ReadHeifSizeAsync(content, cancellationToken) : ReadDimensions(directories, format);
         var (dateTaken, dateTakenOffset) = ReadDateTaken(subIfd, warnings);
         var animation = format.MediaType == MediaType.AnimatedImage
             ? await ReadAnimationAsync(content, format, warnings, cancellationToken)
@@ -64,7 +65,10 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
         {
             Width = width,
             Height = height,
-            Orientation = ReadOrientation(ifd0),
+
+            // HEIC and AVIF say in their own structure how to turn the picture, and the decoder does it. Their EXIF
+            // orientation repeats that, so applying it too would turn the picture twice.
+            Orientation = isHeif ? ImageOrientation.Normal : ReadOrientation(ifd0),
             FrameCount = animation?.FrameCount,
             Duration = animation?.Duration,
             LoopCount = animation?.LoopCount,
@@ -149,6 +153,28 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
         }
 
         return (null, null);
+    }
+
+    private static async Task<(int? Width, int? Height)> ReadHeifSizeAsync(MediaContent content, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = await content.OpenReadAsync(cancellationToken);
+            if (stream.CanSeek)
+            {
+                return HeifStructure.ReadSize(stream) ?? ((int?)null, (int?)null);
+            }
+
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken);
+            buffer.Position = 0;
+            return HeifStructure.ReadSize(buffer) ?? ((int?)null, (int?)null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Unreadable: the metadata warning says so already.
+            return (null, null);
+        }
     }
 
     private static ImageOrientation ReadOrientation(ExifIfd0Directory? ifd0)

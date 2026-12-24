@@ -57,6 +57,12 @@ public static class AnalyzerReasons
     public const string FfmpegUnavailable = "FfmpegUnavailable";
 
     /// <summary>
+    /// This device can't decode the picture's format yet, e.g. because a Windows extension isn't installed (E03-S08):
+    /// the item waits until it can.
+    /// </summary>
+    public const string DecoderUnavailable = "DecoderUnavailable";
+
+    /// <summary>
     /// FFmpeg couldn't read the video's audio, e.g. a damaged stream.
     /// </summary>
     public const string AudioFailed = "AudioFailed";

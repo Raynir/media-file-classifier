@@ -14,14 +14,14 @@
     <c:FfmpegDownloadLink x:Name="AppDataFfmpegDownload" HorizontalAlignment="Left" IsVisible="{Binding IsFfmpegMissing}" />
     <StackPanel x:Name="AppDataHeicNotice" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding IsHeicExtensionMissing}">
       <TextBlock Text="{l:Loc AppData_HeicNote}" TextWrapping="Wrap" />
-      <WrapPanel>
+      <WrapPanel ItemSpacing="{DynamicResource Space.M}" LineSpacing="{DynamicResource Space.XS}">
         <c:StoreLink ExtensionName="{l:Loc AppData_HeifExtension}" ProductId="9pmmsr1cgpwg" />
         <c:StoreLink ExtensionName="{l:Loc AppData_HevcExtension}" ProductId="9nmzlz57r3t7" />
       </WrapPanel>
     </StackPanel>
     <StackPanel x:Name="AppDataAvifNotice" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding IsAvifExtensionMissing}">
       <TextBlock Text="{l:Loc AppData_AvifNote}" TextWrapping="Wrap" />
-      <WrapPanel>
+      <WrapPanel ItemSpacing="{DynamicResource Space.M}" LineSpacing="{DynamicResource Space.XS}">
         <c:StoreLink ExtensionName="{l:Loc AppData_HeifExtension}" ProductId="9pmmsr1cgpwg" />
         <c:StoreLink ExtensionName="{l:Loc AppData_Av1Extension}" ProductId="9mvzqvxjbq9v" />
       </WrapPanel>

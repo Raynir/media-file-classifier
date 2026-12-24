@@ -315,7 +315,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `force-busy create\|open on\|off` | Shows or clears the busy state of the open create-library dialog (`create`) or of opening a library (`open`, on the welcome screen), which are over in milliseconds on a fast machine (MFC-1161, MFC-1162). |
 | `drop <items>` | Copies those sample files, and a folder with two files for `folder:<name>`, to `<data folder>\dropped` and runs the drop path with them, as dropping from File Explorer does; not awaited, since a folder opens the folders dialog (MFC-125). |
 | `import-files <files>` | Copies those files from `tests/SampleMedia` to `<data folder>\picked` and imports them as picked files, without waiting for the result message (MFC-124). |
-| `capability video-playback on\|off` | Turns the VideoPlayback capability on or off, to see the default-app fallback (D026). |
+| `capability <name> on\|off` | Turns a capability on or off: `video-playback`, to see the default-app fallback (D026), or `heic` or `avif`, to see the notice about missing Windows extensions (E03-S08; only the flag changes, pictures are still decoded). |
 | `damage-library` | Backs up the open library's database as a migration backup, then writes garbage over an index page and opens the library again, so the integrity check finds damage (MFC-121). |
 | `unplug-folder` | Moves the sample library's folder (`<data folder>\media`) away, as unplugging its drive does, and checks the folders, so its items show Offline (E14-S07). |
 | `plug-folder` | Moves it back and raises a volume event, as plugging the drive in does; the live check brings the items back about 1 s later (E14-S07-T04). |

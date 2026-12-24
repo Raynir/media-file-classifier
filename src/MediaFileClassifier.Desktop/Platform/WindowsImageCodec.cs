@@ -26,7 +26,7 @@ public sealed partial class WindowsImageCodec : IPlatformImageCodec
     {
         this.logger = logger;
 
-        // Decoding a tiny picture is the only sure check: Windows lists its HEIF decoder without the extensions too.
+        // Decoding a tiny picture is the only sure check: Windows lists one HEIF decoder, whatever it can decode.
         canDecodeHeic = Task.Run(() => CanDecode(PlatformImageFormat.Heic, CodecProbePictures.Heic));
         canDecodeAvif = Task.Run(() => CanDecode(PlatformImageFormat.Avif, CodecProbePictures.Avif));
     }

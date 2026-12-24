@@ -31,7 +31,7 @@ The interfaces are in `Infrastructure.Abstractions/Hashing` and `Infrastructure.
 5. Take the 2-D DCT, and keep the 8×8 lowest frequencies without the DC row and column.
 6. Each coefficient above their median is a 1 bit, row-major from the most significant bit.
 
-Files Skia can't decode, e.g. truncated JPEGs, get no perceptual hash. HEIC decodes on Android only.
+Files Skia can't decode, e.g. truncated JPEGs, get no perceptual hash. Neither do HEIC and AVIF while the device has no codec for them; the redo job adds it later (docs/thumbnails.md).
 
 **Threshold:** two images are the same picture when their hashes are at most `PerceptualHash.SamePictureThreshold` = 8 bits apart. On the robustness test set, copies are 0 to 2 bits from their original, and unrelated images at least 10 (median 34). E12 can add a looser setting for visual duplicates.
 

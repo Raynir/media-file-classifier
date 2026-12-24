@@ -210,14 +210,20 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     await contributor.BackgroundProbes;
                 }
 
-                var playback = services.GetRequiredService<ICapabilityService>();
+                var (capability, missing) = step.Argument.Split(' ')[0] switch
+                {
+                    "heic" => (KnownCapabilities.HeicImages, CapabilityReasons.HeicExtensionsMissing()),
+                    "avif" => (KnownCapabilities.AvifImages, CapabilityReasons.AvifExtensionsMissing()),
+                    _ => (KnownCapabilities.VideoPlayback, CapabilityReasons.FailedToLoad("LibVLC")),
+                };
+                var capabilities = services.GetRequiredService<ICapabilityService>();
                 if (step.Argument.EndsWith("on", StringComparison.Ordinal))
                 {
-                    playback.SetAvailable(KnownCapabilities.VideoPlayback);
+                    capabilities.SetAvailable(capability);
                 }
                 else
                 {
-                    playback.SetUnavailable(KnownCapabilities.VideoPlayback, new CapabilityReason(CapabilityReasons.DependencyFailedToLoad, ["LibVLC"]));
+                    capabilities.SetUnavailable(capability, missing);
                 }
 
                 return null;

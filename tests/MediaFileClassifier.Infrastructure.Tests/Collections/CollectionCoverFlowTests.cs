@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Infrastructure.Tests.Search;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.UseCases;
@@ -47,6 +48,7 @@ public sealed class CollectionCoverFlowTests : IAsyncLifetime
             .AddSingleton<ILibrarySession>(new TestSession(bed.Library))
             .AddSingleton<TimeProvider>(bed.Clock)
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
+            .AddSingleton(TestImages.Converter)
             .AddSingleton<ICollectionCoverStore, CollectionCoverStore>()
             .AddUseCases()
             .AddSingleton<INotificationHandler<CollectionsChanged>>(new Recorder(published))

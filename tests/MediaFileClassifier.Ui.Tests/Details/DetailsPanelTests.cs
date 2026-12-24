@@ -19,6 +19,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
@@ -1365,7 +1366,7 @@ public sealed class DetailsPanelTests : IDisposable
     /// </summary>
     private sealed class CountingDecoder : IPreviewDecoder
     {
-        private readonly SkiaPreviewDecoder inner = new();
+        private readonly SkiaPreviewDecoder inner = new(new ImageConverter([new TiffImageDecoder()]));
 
         public int Decodes { get; private set; }
 

@@ -8,6 +8,11 @@ namespace MediaFileClassifier.Infrastructure.Jobs;
 public interface IProcessingLimiter : IProcessingLimits
 {
     /// <summary>
+    /// Raised, on any thread, when the computer woke from sleep while a library is open.
+    /// </summary>
+    event EventHandler? Resumed;
+
+    /// <summary>
     /// Starts watching, when a library opens. The state is right when it returns.
     /// </summary>
     void Start();

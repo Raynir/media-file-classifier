@@ -15,6 +15,13 @@ internal sealed class NoPowerStatus : IPowerStatus
     }
 
     /// <inheritdoc />
+    public event EventHandler? Resumed
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
     public bool IsAvailable => false;
 
     /// <inheritdoc />

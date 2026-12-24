@@ -30,6 +30,9 @@ internal sealed class WindowsPowerStatus : IPowerStatus
     public event EventHandler? Changed;
 
     /// <inheritdoc />
+    public event EventHandler? Resumed;
+
+    /// <inheritdoc />
     public bool IsAvailable => true;
 
     /// <inheritdoc />
@@ -74,6 +77,11 @@ internal sealed class WindowsPowerStatus : IPowerStatus
     /// <param name="wParam">The power event, for <c>WM_POWERBROADCAST</c>.</param>
     internal void OnMessage(uint message, nint wParam)
     {
+        if (message == PowerBroadcastMessage && wParam == ResumeAutomatic)
+        {
+            Resumed?.Invoke(this, EventArgs.Empty);
+        }
+
         if (message == PowerBroadcastMessage && (wParam == PowerStatusChange || wParam == ResumeAutomatic))
         {
             Changed?.Invoke(this, EventArgs.Empty);

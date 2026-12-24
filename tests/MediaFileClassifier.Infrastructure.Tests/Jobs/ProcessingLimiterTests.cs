@@ -244,6 +244,19 @@ public sealed class ProcessingLimiterTests : IDisposable
     }
 
     [Fact]
+    public void WakeUp_IsForwarded_WhileALibraryIsOpen()
+    {
+        var resumed = 0;
+        limiter.Resumed += (_, _) => resumed++;
+        limiter.Start();
+        power.Wake();
+        limiter.Stop();
+        power.Wake();
+
+        Assert.Equal(1, resumed);
+    }
+
+    [Fact]
     public void Stop_StopsWatching_AndTheLimitsAreNoLongerIgnored()
     {
         settings.SetValue(ThrottlingSettings.WhileInUse, ProcessingLevel.SlowDown);

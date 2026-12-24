@@ -426,6 +426,12 @@ public sealed class JobSystemTests : IAsyncLifetime
 
         public event EventHandler? Changed;
 
+        public event EventHandler? Resumed
+        {
+            add { }
+            remove { }
+        }
+
         public ProcessingLimitState Current => current;
 
         public bool IsStarted { get; private set; }

@@ -133,6 +133,28 @@ public sealed class JobSchedulerLevelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TimeAsleep_IsNeitherWorkToRestFrom_NorLessThanARest()
+    {
+        var ai = Handler("ai", ResourcePool.Ai);
+        Start([ai], ProcessingLevel.SlowDown);
+        await EnqueueAsync("ai", 3);
+        await StartedAsync(ai, 1);
+
+        // Asleep for 8 hours during the item, which then takes one more minute.
+        clock.Advance(TimeSpan.FromHours(8));
+        scheduler.OnResumed();
+        await FinishFirstAsync(ai, TimeSpan.FromMinutes(1));
+        await AdvanceUntilStartedAsync(ai, 2, TimeSpan.FromMinutes(2));
+
+        // Asleep during a rest.
+        clock.Advance(TimeSpan.FromHours(1));
+        release.Release(1);
+        await TestWait.UntilAsync(() => clock.ActiveTimerCount == 1, () => "the rest is armed");
+        scheduler.OnResumed();
+        await StartedAsync(ai, 3);
+    }
+
+    [Fact]
     public async Task PauseAi_GivesTheRunningItemTheGracePeriod_ThenQueuesItAgain()
     {
         var ai = Handler("ai", ResourcePool.Ai);
@@ -212,8 +234,43 @@ public sealed class JobSchedulerLevelTests : IAsyncLifetime
         await CompletedAsync(chosen);
 
         Assert.Equal(3, ai.Started.Count);
-        clock.Advance(TimeSpan.FromHours(1));
-        await StartedAsync(ai, 4);
+        await AdvanceUntilStartedAsync(ai, 4, TimeSpan.FromHours(2));
+    }
+
+    [Fact]
+    public async Task RunNow_AtSlowDown_GoesBeforeOlderWork_WhenARestIsOver()
+    {
+        var ai = Handler("ai", ResourcePool.Ai);
+        Start([ai], ProcessingLevel.SlowDown);
+
+        // More than one read of the queue, so the chosen job's work isn't in it.
+        var older = await EnqueueAsync("ai", 70);
+        await StartedAsync(ai, 1);
+        var chosen = await EnqueueAsync("ai", 3);
+        await scheduler.RunNowAsync(chosen, Token);
+
+        release.Release(4);
+        await CompletedAsync(chosen);
+
+        // The first item took no time, so no rest held the older job back.
+        Assert.All(ai.Started.Skip(1).Take(3), item => Assert.Equal(chosen, item.JobId));
+        await StartedAsync(ai, 5);
+        Assert.Equal(older, ai.Started.Last().JobId);
+    }
+
+    [Fact]
+    public async Task RunNow_SecondCallThatFails_KeepsTheFirst()
+    {
+        Start([new TestStageHandler("ai", ResourcePool.Ai)], ProcessingLevel.PauseAi);
+        scheduler.PausePool(ResourcePool.Ai);
+        var chosen = await EnqueueAsync("ai", 1);
+        Assert.True(await scheduler.RunNowAsync(chosen, Token));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scheduler.RunNowAsync(chosen, cancelled.Token));
+
+        Assert.True(scheduler.IsRunNow(chosen));
     }
 
     [Fact]
@@ -297,8 +354,13 @@ public sealed class JobSchedulerLevelTests : IAsyncLifetime
         Volatile.Write(ref queueEmpty, 0);
         release.Release(1);
         await CompletedAsync(files);
-        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Cpu) == 0, () => "nothing running");
+
+        // The second job needs later passes of the dispatcher, which would have reported the first one's end.
+        var more = await EnqueueAsync("cpu", 1);
+        await StartedAsync(cpu, 2);
         Assert.Equal(0, Volatile.Read(ref queueEmpty));
+        release.Release(1);
+        await CompletedAsync(more);
 
         // Work the user paused can't run.
         await scheduler.PauseJobAsync(held, Token);
@@ -324,6 +386,25 @@ public sealed class JobSchedulerLevelTests : IAsyncLifetime
 
     private static Task StartedAsync(TestStageHandler handler, int count) =>
         TestWait.UntilAsync(() => handler.Started.Count == count, () => $"{count} started items, saw {handler.Started.Count}");
+
+    // In steps, because the clock may move just before the dispatcher arms its timer.
+    private Task AdvanceUntilStartedAsync(TestStageHandler handler, int count, TimeSpan limit)
+    {
+        var step = limit / 100;
+        var advanced = TimeSpan.Zero;
+        return TestWait.UntilAsync(
+            () =>
+            {
+                if (handler.Started.Count < count && advanced < limit)
+                {
+                    clock.Advance(step);
+                    advanced += step;
+                }
+
+                return handler.Started.Count == count;
+            },
+            () => $"{count} started items, saw {handler.Started.Count}");
+    }
 
     // Runs the first item for a time on the clock, and waits until the pool rests.
     private async Task FinishFirstAsync(TestStageHandler handler, TimeSpan duration)

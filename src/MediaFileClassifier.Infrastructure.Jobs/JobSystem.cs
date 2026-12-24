@@ -89,6 +89,7 @@ public sealed partial class JobSystem(
                 if (limiter is not null)
                 {
                     limiter.Changed += OnLevelChanged;
+                    limiter.Resumed += OnResumed;
                 }
             }
 
@@ -181,6 +182,7 @@ public sealed partial class JobSystem(
             if (limiter is not null)
             {
                 limiter.Changed -= OnLevelChanged;
+                limiter.Resumed -= OnResumed;
             }
         }
 
@@ -197,6 +199,8 @@ public sealed partial class JobSystem(
     }
 
     private void OnLevelChanged(object? sender, EventArgs e) => ApplyLimits();
+
+    private void OnResumed(object? sender, EventArgs e) => current?.OnResumed();
 
     // "Ignore the limits" lasts until no work is left that can run (D1025).
     private void OnQueueEmpty(object? sender, EventArgs e)

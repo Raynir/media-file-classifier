@@ -11,15 +11,27 @@ public sealed class FakePowerStatus : IPowerStatus
     public event EventHandler? Changed;
 
     /// <inheritdoc />
+    public event EventHandler? Resumed;
+
+    /// <inheritdoc />
     public bool IsAvailable { get; set; } = true;
 
     /// <inheritdoc />
     public PowerSource Source { get; private set; } = PowerSource.Mains;
 
     /// <summary>
-    /// Gets whether anything listens to <see cref="Changed"/>.
+    /// Gets whether anything listens to the events.
     /// </summary>
-    public bool HasListeners => Changed is not null;
+    public bool HasListeners => Changed is not null || Resumed is not null;
+
+    /// <summary>
+    /// Wakes the computer from sleep.
+    /// </summary>
+    public void Wake()
+    {
+        Resumed?.Invoke(this, EventArgs.Empty);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Changes the power source and tells the listeners.

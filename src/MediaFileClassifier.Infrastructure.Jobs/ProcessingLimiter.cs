@@ -56,6 +56,9 @@ internal sealed partial class ProcessingLimiter(
     public event EventHandler? Changed;
 
     /// <inheritdoc />
+    public event EventHandler? Resumed;
+
+    /// <inheritdoc />
     public ProcessingLimitState Current => current;
 
     /// <inheritdoc />
@@ -78,6 +81,7 @@ internal sealed partial class ProcessingLimiter(
             timer = clock.CreateTimer(_ => Update(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             settings.Changed += OnSettingChanged;
             power.Changed += OnConditionsChanged;
+            power.Resumed += OnResumed;
             activity.Changed += OnConditionsChanged;
         }
 
@@ -96,6 +100,7 @@ internal sealed partial class ProcessingLimiter(
 
             settings.Changed -= OnSettingChanged;
             power.Changed -= OnConditionsChanged;
+            power.Resumed -= OnResumed;
             activity.Changed -= OnConditionsChanged;
             timer?.Dispose();
             timer = null;
@@ -132,6 +137,8 @@ internal sealed partial class ProcessingLimiter(
     }
 
     private void OnConditionsChanged(object? sender, EventArgs e) => Update();
+
+    private void OnResumed(object? sender, EventArgs e) => Resumed?.Invoke(this, EventArgs.Empty);
 
     private void SetIgnored(bool value)
     {

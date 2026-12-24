@@ -437,30 +437,52 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         Wake();
     }
 
+    /// <summary>
+    /// Handles the computer's wake-up. The clock counts the time asleep, which was neither work to rest from nor
+    /// less than a rest.
+    /// </summary>
+    internal void OnResumed()
+    {
+        lock (gate)
+        {
+            rest = null;
+            foreach (var work in running.Values)
+            {
+                work.StartedAt = work.StartedAt is null ? null : clock.GetTimestamp();
+            }
+        }
+
+        Wake();
+    }
+
     /// <inheritdoc />
     public async Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         // Added before the job is read, so a job that ends meanwhile removes the entry itself.
+        bool added;
         lock (gate)
         {
-            runNowJobs.Add(jobId);
+            added = runNowJobs.Add(jobId);
             foreach (var pool in pools.Values)
             {
                 pool.ExemptExhausted = false;
             }
         }
 
-        var active = false;
+        var remove = added;
+        bool active;
         try
         {
             active = await Library.Jobs.GetJobAsync(jobId, cancellationToken).ConfigureAwait(false) is { } job
                 && !ProcessingJobStateTransitions.IsFinished(job.State);
+            remove = !active;
         }
         finally
         {
-            if (!active)
+            // A failed read doesn't end an earlier Run now of the job.
+            if (remove)
             {
                 lock (gate)
                 {
@@ -835,7 +857,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// </summary>
     private bool IsQueueEmpty() =>
         running.Count == 0
-        && (paused || (nextRetryAt is null && !retriesChanged && pools.All(pair =>
+        && (paused || (nextRetryAt is null && !retriesChanged && !releaseParked && !modelsChanged && pools.All(pair =>
             pausedPools.Contains(pair.Key)
             || poolHolds.ContainsKey(pair.Key)
             || (pair.Value.Exhausted && !pair.Value.Stale && pair.Value.Buffer.Count == 0))));
@@ -1309,7 +1331,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             var boostLoaded = false;
             while (!token.IsCancellationRequested && !paused)
             {
-                bool onlyExempt;
+                bool readExempt;
 
                 // A boost that came after this pass loaded the boosted work (the view scrolled while a slot was
                 // freeing up) decides what runs next, so its work is read in before the next start (MFC-1025).
@@ -1337,21 +1359,26 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                     }
 
                     // Work the level doesn't limit may still start, up to the pool's own limit.
-                    onlyExempt = !LevelAllowsStart(resource);
-                    if (onlyExempt)
+                    // A job the user runs now goes before limited work, also when the level allows a start.
+                    var onlyExempt = !LevelAllowsStart(resource);
+                    readExempt = onlyExempt || (level != ProcessingLevel.FullSpeed && runNowJobs.Count > 0 && !pool.ExemptExhausted);
+                    if (level != ProcessingLevel.FullSpeed)
                     {
-                        if (TakeNext(pool, item => IsExempt(item.JobId, item.Stage)) is { } exempt)
+                        if (TakeNext(pool, item => onlyExempt ? IsExempt(item.JobId, item.Stage) : runNowJobs.Contains(item.JobId)) is { } exempt)
                         {
                             StartWorkItem(exempt, pool);
                             boostLoaded = false;
                             continue;
                         }
 
-                        if (pool.ExemptExhausted || (runNowJobs.Count == 0 && !exemptStagePools.Contains(resource)))
+                        if (onlyExempt && (pool.ExemptExhausted || (runNowJobs.Count == 0 && !exemptStagePools.Contains(resource))))
                         {
                             break;
                         }
+                    }
 
+                    if (readExempt)
+                    {
                         // New work during the read clears it again.
                         pool.ExemptExhausted = true;
                     }
@@ -1368,13 +1395,13 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                         continue;
                     }
 
-                    pool.Stale &= onlyExempt;
+                    pool.Stale &= readExempt;
                     excluding = [.. running.Keys];
                     excludingStages = [.. waitingStages];
                     exemptJobs = [.. runNowJobs];
                 }
 
-                if (onlyExempt)
+                if (readExempt)
                 {
                     await LoadExemptAsync(resource, pool, excluding, excludingStages, exemptJobs, token).ConfigureAwait(false);
                     boostLoaded = false;
@@ -1385,8 +1412,10 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                 lock (gate)
                 {
                     // The page replaces the read-ahead, so it stays small; boosted work read by LoadBoostedAsync stays.
-                    pool.Buffer.RemoveAll(item => Rank(item) != 1);
-                    pool.ExemptExhausted = false;
+                    // So does work the level doesn't limit, or it would be read again and again; at full speed that isn't used.
+                    var isLimited = level != ProcessingLevel.FullSpeed;
+                    pool.Buffer.RemoveAll(item => Rank(item) != 1 && !(isLimited && IsExempt(item.JobId, item.Stage)));
+                    pool.ExemptExhausted &= isLimited;
                     pool.Buffer.AddRange(page.Where(item => !running.ContainsKey(item.Id) && !stoppingJobs.ContainsKey(item.JobId) && !pool.Buffer.Any(buffered => buffered.Id == item.Id)));
 
                     // A page with only work of jobs being stopped counts as empty; EndStop makes the pool read again.
@@ -1477,7 +1506,6 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     {
         var maybeQueued = false;
         var jobEnded = false;
-        long? started = null;
         try
         {
             var workItem = await Library.Jobs.StartAsync(queued, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
@@ -1488,10 +1516,10 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                 return;
             }
 
-            started = clock.GetTimestamp();
             int releasesBefore;
             lock (gate)
             {
+                running[queued.Id].StartedAt = clock.GetTimestamp();
                 releasesBefore = releaseRequests;
             }
 
@@ -1556,7 +1584,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             lock (gate)
             {
                 // Work that was stopped rather than done needs no rest.
-                if (started is { } since && queued.Pool == ResourcePool.Ai && level == ProcessingLevel.SlowDown
+                if (running[queued.Id].StartedAt is { } since && queued.Pool == ResourcePool.Ai && level == ProcessingLevel.SlowDown
                     && !IsExempt(queued.JobId, queued.Stage) && !cancellation.IsCancellationRequested)
                 {
                     // Several items may still run from before the level: the longest rest counts.
@@ -1901,6 +1929,11 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         /// Gets or sets whether the work passed the point where it can be cancelled (<see cref="WorkItemContext.BeginFinalStep"/>).
         /// </summary>
         public bool IsFinal { get; set; }
+
+        /// <summary>
+        /// Gets or sets when the handler started, or the computer woke since, as a timestamp of the clock.
+        /// </summary>
+        public long? StartedAt { get; set; }
     }
 
     /// <summary>

@@ -12,6 +12,11 @@ public interface IPowerStatus
     event EventHandler? Changed;
 
     /// <summary>
+    /// Raised, on any thread, when the computer woke from sleep, before <see cref="Changed"/>.
+    /// </summary>
+    event EventHandler? Resumed;
+
+    /// <summary>
     /// Gets a value indicating whether the platform reports its power source.
     /// </summary>
     bool IsAvailable { get; }

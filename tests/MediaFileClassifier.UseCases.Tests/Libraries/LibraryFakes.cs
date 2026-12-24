@@ -488,6 +488,16 @@ internal sealed class FakeJobRepository : IJobRepository
 
     public Task<IReadOnlyList<WorkItem>> GetFailedWorkItemsAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<WorkItem>>([.. FailedWork.Where(item => item.JobId == jobId)]);
 
+    public Task<IReadOnlyList<WorkItem>> GetQueuedOfAsync(
+        ResourcePool pool,
+        int limit,
+        IReadOnlyCollection<Id<ProcessingJob>> jobIds,
+        IReadOnlyCollection<string> stages,
+        IReadOnlyCollection<Id<WorkItem>> excluding,
+        IReadOnlyCollection<string> excludingStages,
+        DateTimeOffset dueBy,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task<IReadOnlyList<WorkItem>> GetQueuedAsync(ResourcePool pool, int limit, IReadOnlyCollection<Id<WorkItem>> excluding, IReadOnlyCollection<string>? excludingStages = null, DateTimeOffset? dueBy = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<DateTimeOffset?> GetNextRetryAtAsync(DateTimeOffset after, CancellationToken cancellationToken = default) => throw new NotSupportedException();

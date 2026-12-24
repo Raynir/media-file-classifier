@@ -30,7 +30,7 @@ public sealed class ImportPackageStage(
     TimeProvider clock,
     ILogger<ImportPackageStage> logger,
     ILibraryPackageReader? reader = null,
-    IFileMatcherFactory? matchers = null) : IStageHandler
+    IFileMatcherFactory? matchers = null) : ILimitExemptStage
 {
     private const int CopyBufferSize = 1 << 20;
 

@@ -33,20 +33,22 @@ public sealed class PlatformCapabilityContributorTests
     }
 
     [Fact]
-    public async Task PowerAndUserActivity_HeadThatReportsThem_AreAvailable()
+    public async Task PowerActivityAndFullScreen_HeadThatReportsThem_AreAvailable()
     {
         var services = new ServiceCollection()
             .AddSingleton<IPowerStatus>(new FakePowerStatus())
-            .AddSingleton<IUserActivityMonitor>(new FakeUserActivityMonitor(new ManualClock()));
+            .AddSingleton<IUserActivityMonitor>(new FakeUserActivityMonitor(new ManualClock()))
+            .AddSingleton<IFullScreenMonitor>(new FakeFullScreenMonitor());
 
         Assert.True((await RefreshAsync(new FakePlatformServices(), KnownCapabilities.PowerStatus, services)).IsAvailable);
         Assert.True((await RefreshAsync(new FakePlatformServices(), KnownCapabilities.UserActivity, services)).IsAvailable);
+        Assert.True((await RefreshAsync(new FakePlatformServices(), KnownCapabilities.FullScreen, services)).IsAvailable);
     }
 
     [Fact]
-    public async Task PowerAndUserActivity_HeadWithoutThem_AreUnavailableWithReason()
+    public async Task PowerActivityAndFullScreen_HeadWithoutThem_AreUnavailableWithReason()
     {
-        foreach (var capability in new[] { KnownCapabilities.PowerStatus, KnownCapabilities.UserActivity })
+        foreach (var capability in new[] { KnownCapabilities.PowerStatus, KnownCapabilities.UserActivity, KnownCapabilities.FullScreen })
         {
             var flag = await RefreshAsync(new FakePlatformServices(), capability);
 

@@ -284,6 +284,10 @@ internal sealed class FakeJobSystem : IJobSystem
 
         public bool IsPoolHeld(ResourcePool pool) => false;
 
+        public Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public bool IsRunNow(Id<ProcessingJob> jobId) => false;
+
         public Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
         public Task<bool> ResumeJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);

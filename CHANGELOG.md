@@ -7,7 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Added
 
 - TIFF and BMP pictures (MFC-671, E03-S08-T04): `.tif`, `.tiff`, `.bmp` and `.dib` files are imported, thumbnailed, analyzed and searchable, also as a search picture or a collection cover. Only the first page of a TIFF is indexed. TIFFs over 200 megapixels are imported without a thumbnail or analysis. LibTiff.NET decodes TIFF behind a shared converter (`IImageConverter`) that later formats reuse, and each such decoder reports a capability flag.
-- Resource-aware processing limits, without a settings page yet (MFC-200, E05-S06-T01 and T02): processing can slow down on battery (no new AI work, one item at a time in the other pools) and while you use the computer (half the limits, one AI item). Limits change while jobs run, and running work finishes. Both are off by default; until the settings page comes, they're `processing.slowDownOnBattery`, `processing.slowDownWhileActive` and `processing.idleAfterMinutes` (default 2) in `settings.json`. A locked computer is idle at once, and full speed returns after 30 seconds back on mains power. Battery and idle detection work on Windows only.
+- Resource-aware processing levels, without a settings page yet (MFC-200, E05-S06-T01, T02 and T04). On battery and while you use the computer, processing runs at Full speed, Slow down (a quarter of the file and thumbnail jobs, and AI rests between items) or Pause AI analysis. On battery it now slows down by default; using the computer changes nothing by default. Using the computer is input, an app in full screen, or both. Levels change while jobs run. Metadata export and import and searching are never slowed.
 
 ## 1.8.0 — 2026-12-24
 

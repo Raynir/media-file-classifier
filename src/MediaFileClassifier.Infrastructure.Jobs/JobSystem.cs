@@ -26,7 +26,7 @@ namespace MediaFileClassifier.Infrastructure.Jobs;
 /// <param name="retryPolicy">When transient failures are retried, or <see langword="null"/> for the default.</param>
 /// <param name="breaker">Pauses unavailable AI providers (E05-S04-T03).</param>
 /// <param name="retention">How long finished jobs are kept, or <see langword="null"/> for the default (E05-S03-T04).</param>
-/// <param name="limitRules">What lowers the pools' limits for now, or <see langword="null"/> for nothing (E05-S06).</param>
+/// <param name="limiter">Chooses the processing level, or <see langword="null"/> for always full speed (E05-S06).</param>
 public sealed partial class JobSystem(
     IEnumerable<IStageHandler> handlers,
     Func<ISettingsStore> settingsStore,
@@ -39,7 +39,7 @@ public sealed partial class JobSystem(
     RetryPolicy? retryPolicy = null,
     IProviderCircuitBreaker? breaker = null,
     JobRetention? retention = null,
-    IEnumerable<IPoolLimitRule>? limitRules = null) : IJobSystem, IDisposable
+    IProcessingLimiter? limiter = null) : IJobSystem, IDisposable
 {
     /// <summary>
     /// Default concurrency limit of the I/O pool.
@@ -53,7 +53,6 @@ public sealed partial class JobSystem(
 
     private readonly SemaphoreSlim lifecycle = new(1, 1);
     private readonly HashSet<Task> pendingSaves = [];
-    private readonly IReadOnlyList<IPoolLimitRule> limitRules = [.. limitRules ?? []];
     private readonly Lock limitsLock = new();
     private ISettingsStore? subscribedTo;
     [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Stopped by StopAsync, before the library closes; Dispose can't wait for it.")]
@@ -63,14 +62,14 @@ public sealed partial class JobSystem(
     public IJobScheduler? Current => current;
 
     /// <summary>
-    /// Gets the concurrency limit of each pool: the settings, lowered by the limit rules.
+    /// Gets the concurrency limit of each pool: the user's settings, without the processing level.
     /// </summary>
     /// <returns>The limit of each pool.</returns>
     public IReadOnlyDictionary<ResourcePool, int> GetPoolLimits() => new Dictionary<ResourcePool, int>
     {
-        [ResourcePool.Io] = ApplyRules(ResourcePool.Io, settingsStore().Get(processing.IoConcurrency)),
-        [ResourcePool.Cpu] = ApplyRules(ResourcePool.Cpu, settingsStore().Get(processing.CpuConcurrency)),
-        [ResourcePool.Ai] = ApplyRules(ResourcePool.Ai, settingsStore().Get(processing.AiConcurrency)),
+        [ResourcePool.Io] = settingsStore().Get(processing.IoConcurrency),
+        [ResourcePool.Cpu] = settingsStore().Get(processing.CpuConcurrency),
+        [ResourcePool.Ai] = settingsStore().Get(processing.AiConcurrency),
     };
 
     /// <inheritdoc />
@@ -87,9 +86,10 @@ public sealed partial class JobSystem(
             {
                 subscribedTo = settingsStore();
                 subscribedTo.Changed += OnSettingChanged;
-                foreach (var rule in limitRules)
+                if (limiter is not null)
                 {
-                    rule.Changed += OnLimitRuleChanged;
+                    limiter.Changed += OnLevelChanged;
+                    limiter.Resumed += OnResumed;
                 }
             }
 
@@ -122,12 +122,8 @@ public sealed partial class JobSystem(
                 progress.Reset(unfinished, counts);
             }
 
-            foreach (var rule in limitRules)
-            {
-                rule.Start();
-            }
-
-            var scheduler = new JobScheduler(library, handlers, GetPoolLimits(), progress, clock, logger, models, classifier, retryPolicy, breaker, retention);
+            limiter?.Start();
+            var scheduler = new JobScheduler(library, handlers, GetPoolLimits(), progress, clock, logger, models, classifier, retryPolicy, breaker, retention, CurrentLevel);
             if (keepPaused)
             {
                 foreach (var pool in saved.PausedPools)
@@ -137,6 +133,7 @@ public sealed partial class JobSystem(
             }
 
             scheduler.PauseChanged += OnPauseChanged;
+            scheduler.QueueEmpty += OnQueueEmpty;
             scheduler.Start(startPaused, pausedByUser: restorePaused);
             current = scheduler;
             if (startPaused)
@@ -145,8 +142,8 @@ public sealed partial class JobSystem(
                 progress.Reset(unfinished, counts);
             }
 
-            // A limit changed after it was read above and before the scheduler was current is applied now.
-            ApplyPoolLimits();
+            // A limit or level changed after it was read above and before the scheduler was current is applied now.
+            ApplyLimits();
             LogStarted(library.Layout.RootDirectory, pending, requeued, startPaused);
             return scheduler;
         }
@@ -182,9 +179,10 @@ public sealed partial class JobSystem(
         if (subscribedTo is not null)
         {
             subscribedTo.Changed -= OnSettingChanged;
-            foreach (var rule in limitRules)
+            if (limiter is not null)
             {
-                rule.Changed -= OnLimitRuleChanged;
+                limiter.Changed -= OnLevelChanged;
+                limiter.Resumed -= OnResumed;
             }
         }
 
@@ -196,15 +194,26 @@ public sealed partial class JobSystem(
     {
         if (e.Setting == processing.IoConcurrency || e.Setting == processing.CpuConcurrency || e.Setting == processing.AiConcurrency)
         {
-            ApplyPoolLimits();
+            ApplyLimits();
         }
     }
 
-    private void OnLimitRuleChanged(object? sender, EventArgs e) => ApplyPoolLimits();
+    private void OnLevelChanged(object? sender, EventArgs e) => ApplyLimits();
+
+    private void OnResumed(object? sender, EventArgs e) => current?.OnResumed();
+
+    // "Ignore the limits" lasts until no work is left that can run (D1025).
+    private void OnQueueEmpty(object? sender, EventArgs e)
+    {
+        if (limiter is not null && sender == current && limiter.Current.IsIgnored)
+        {
+            limiter.UseLimitsAgain();
+        }
+    }
 
     // Settings, power and timer events come on different threads. The limits are read and set in one step, so an
     // earlier change can't overwrite a later one.
-    private void ApplyPoolLimits()
+    private void ApplyLimits()
     {
         lock (limitsLock)
         {
@@ -217,11 +226,12 @@ public sealed partial class JobSystem(
             {
                 scheduler.SetPoolLimit(pool, limit);
             }
+
+            scheduler.SetLevel(CurrentLevel);
         }
     }
 
-    private int ApplyRules(ResourcePool pool, int configured) =>
-        limitRules.Aggregate(configured, (limit, rule) => Math.Min(limit, rule.GetLimit(pool, configured)));
+    private ProcessingLevel CurrentLevel => limiter?.Current.Level ?? ProcessingLevel.FullSpeed;
 
     /// <summary>
     /// Opens a library with nothing paused: resumes its paused jobs, and clears the stored pause.
@@ -303,17 +313,15 @@ public sealed partial class JobSystem(
         if (current is { } scheduler)
         {
             scheduler.PauseChanged -= OnPauseChanged;
+            scheduler.QueueEmpty -= OnQueueEmpty;
 
-            // Not while limits are being applied: the stopped rules would lift them for the closing library.
+            // Not while limits are being applied: the stopped limiter would lift them for the closing library.
             lock (limitsLock)
             {
                 current = null;
             }
 
-            foreach (var rule in limitRules)
-            {
-                rule.Stop();
-            }
+            limiter?.Stop();
 
             await scheduler.DisposeAsync().ConfigureAwait(false);
 

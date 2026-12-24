@@ -517,6 +517,9 @@
   <data name="Capability_UserActivity" xml:space="preserve">
     <value>Idle detection</value>
   </data>
+  <data name="Capability_FullScreen" xml:space="preserve">
+    <value>Full-screen detection</value>
+  </data>
   <data name="CapabilityReason_NotChecked" xml:space="preserve">
     <value>not checked yet.</value>
   </data>

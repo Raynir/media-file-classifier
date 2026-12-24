@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.AI.Embeddings;
 using MediaFileClassifier.Infrastructure.AI.Onnx;
 using MediaFileClassifier.Infrastructure.Hashing;
 using MediaFileClassifier.Infrastructure.Tests.AI.Embeddings;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Media;
 using SkiaSharp;
 
@@ -81,7 +82,7 @@ public sealed class NearDuplicateVectorCapture
         Assert.SkipWhen(string.IsNullOrEmpty(corpus) || string.IsNullOrEmpty(output), "Set MFC_NEAR_DUPLICATE_CORPUS and MFC_WRITE_NEAR_DUPLICATE_FEATURES to capture features.");
         using var model = new Siglip2OnnxModel(
             Siglip2TestModel.CreateInstalled(Siglip2TestModel.RequireDirectory()), new OnnxSessionFactory(), ExecutionProvider.Cpu, 4);
-        var hasher = new SkiaPerceptualHasher();
+        var hasher = new SkiaPerceptualHasher(TestImages.Converter);
         var token = TestContext.Current.CancellationToken;
 
         var items = new List<NearDuplicateFeature>();
@@ -150,7 +151,7 @@ public sealed class NearDuplicateVectorCapture
         Assert.SkipWhen(string.IsNullOrEmpty(corpus) || string.IsNullOrEmpty(output), "Set MFC_NEAR_DUPLICATE_CORPUS and MFC_NEAR_DUPLICATE_MEASURE to measure.");
         using var model = new Siglip2OnnxModel(
             Siglip2TestModel.CreateInstalled(Siglip2TestModel.RequireDirectory()), new OnnxSessionFactory(), ExecutionProvider.Cpu, 8);
-        var hasher = new SkiaPerceptualHasher();
+        var hasher = new SkiaPerceptualHasher(TestImages.Converter);
         var token = TestContext.Current.CancellationToken;
         var folder = Environment.GetEnvironmentVariable("MFC_NEAR_DUPLICATE_FOLDER") is { Length: > 0 } named ? named : "photos";
         var photos = System.IO.Directory.GetFiles(Path.Combine(corpus!, folder))

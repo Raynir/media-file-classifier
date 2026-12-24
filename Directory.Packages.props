@@ -32,6 +32,7 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14" />
     <!-- Media metadata (E03-S03). FFMpegCore calls the local ffprobe (D068). -->
     <PackageVersion Include="FFMpegCore" Version="5.5.0" />
+    <PackageVersion Include="BitMiracle.LibTiff.NET" Version="2.4.660" />
     <PackageVersion Include="MetadataExtractor" Version="2.9.3" />
     <!-- Vector search spike (MFC-17): benchmarks only until D067 is settled. -->
     <PackageVersion Include="sqlite-vec" Version="0.1.7-alpha.2.1" />

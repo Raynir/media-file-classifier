@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.Jobs;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
@@ -85,6 +86,31 @@ public sealed class ImportPipelineTests : IAsyncLifetime
             .Order(StringComparer.Ordinal);
         Assert.Contains("robustness/moved/deeper/renamed-photo-a.jpg|robustness/photo-a.jpg", groups);
         Assert.Equal(expected, groups);
+    }
+
+    [Fact]
+    public async Task Import_TiffAndBmp_AreIndexedOncePerFile()
+    {
+        using var first = TiffSamples.Pattern(320, 200);
+        using var second = TiffSamples.Pattern(90, 140);
+        await File.WriteAllBytesAsync(Path.Combine(bed.Root, "pages.tif"), TiffSamples.Tiff([first, second, second]), Token);
+        await File.WriteAllBytesAsync(Path.Combine(bed.Root, "drawing.bmp"), TiffSamples.Bmp(second), Token);
+
+        await bed.ImportAsync();
+        await bed.WaitUntilIdleAsync();
+
+        var items = (await bed.ItemsAsync()).ToDictionary(item => item.Path.Value, StringComparer.Ordinal);
+        Assert.Equal(["drawing.bmp", "pages.tif"], items.Keys.Order(StringComparer.Ordinal));
+        foreach (var (name, size) in new[] { ("pages.tif", (320, 200)), ("drawing.bmp", (90, 140)) })
+        {
+            var item = items[name];
+            Assert.True(item.Status == MediaItemStatus.Pending, $"{name} is {item.Status}: {item.StatusReason}");
+            Assert.Equal(MediaType.Image, item.MediaType);
+            Assert.NotNull(item.Hashes.PerceptualHash);
+            Assert.True(File.Exists(bed.Library.Layout.GetThumbnailPath(item.Id, ThumbnailSize.Large)));
+            var metadata = await bed.Library.Items.GetTechnicalMetadataAsync(item.Id, Token);
+            Assert.Equal(size, (metadata!.Width!.Value, metadata.Height!.Value));
+        }
     }
 
     [Fact]

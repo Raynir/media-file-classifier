@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- TIFF and BMP pictures (MFC-671, E03-S08-T04): `.tif`, `.tiff`, `.bmp` and `.dib` files are imported, thumbnailed, analyzed and searchable, also as a search picture or a collection cover. Only the first page of a TIFF is indexed. TIFFs over 200 megapixels are imported without a thumbnail or analysis. LibTiff.NET decodes TIFF behind a shared converter (`IImageConverter`) that later formats reuse, and each such decoder reports a capability flag.
+
 ## 1.8.0 — 2026-12-24
 
 ### Added

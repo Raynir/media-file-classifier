@@ -128,7 +128,7 @@ public sealed partial class CollectionCoverStore(IImageConverter converter, ILog
                 ? SkiaDecoding.Wrap(converted)
                 : SKData.Create(sourcePath)) ?? throw new CoverImageException(CoverImageProblem.Unreadable);
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (ex is InvalidDataException or ImageDecoderUnavailableException)
         {
             throw new CoverImageException(CoverImageProblem.Unsupported, ex);
         }

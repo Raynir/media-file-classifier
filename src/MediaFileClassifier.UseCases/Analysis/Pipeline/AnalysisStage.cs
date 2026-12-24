@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
@@ -217,6 +218,16 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
                 {
                     failures.Add((key, Tag(exception, key), false));
                 }
+            }
+            catch (ImageDecoderUnavailableException exception)
+            {
+                // The file may be fine, so this isn't a failure of the item: it stays Pending, like a video without
+                // FFmpeg, and is analyzed once it's redone with the codec (E03-S08).
+                LogDecoderUnavailable(key, item.Path.Value, exception.Capability.Id);
+                states[key] = await SetAsync(
+                    library,
+                    AnalyzerState.Failed(itemId, key, AnalyzerReasons.DecoderUnavailable, exception.Message, null, isRetryable: true, clock.GetUtcNow()),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception)
             {
@@ -475,6 +486,9 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Running analyzer {Analyzer} on {Path}")]
     private partial void LogAnalyzerStarting(string analyzer, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Analyzer {Analyzer} waits for {Path}: {Capability} isn't available")]
+    private partial void LogDecoderUnavailable(string analyzer, string path, string capability);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Analyzer {Analyzer} skipped {Path}: its model isn't installed ({Message})")]
     private partial void LogModelMissing(string analyzer, string path, string message);

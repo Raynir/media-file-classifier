@@ -93,7 +93,7 @@ public sealed class TiffAndBmpFormatTests : IDisposable
 
         Assert.True(capabilities.Get(KnownCapabilities.TiffImages).IsAvailable);
         Assert.False(capabilities.Get(missing.Capability).IsAvailable);
-        Assert.Throws<InvalidDataException>(() => new ImageConverter([missing]).TryConvert(new MemoryStream([1, 2, 3]), upright: true, maxLongestEdge: null, Token));
+        Assert.Throws<ImageDecoderUnavailableException>(() => new ImageConverter([missing]).TryConvert(new MemoryStream([1, 2, 3]), upright: true, maxLongestEdge: null, Token));
     }
 
     private static byte[] Sample(string kind)

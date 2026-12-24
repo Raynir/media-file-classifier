@@ -67,7 +67,7 @@ public sealed partial class ActivityJobRecorder(
             ImportStages.ImportJob => ActivityEventType.Import,
             RescanStages.RescanJob or RescanStages.QuickSyncJob => ActivityEventType.Rescan,
             AnalysisStages.AnalysisJob => ActivityEventType.Analysis,
-            MaintenanceJobs.ThumbnailsJob or MaintenanceJobs.VideoRedoJob => ActivityEventType.Maintenance,
+            MaintenanceJobs.ThumbnailsJob or MaintenanceJobs.VideoRedoJob or MaintenanceJobs.PictureRedoJob => ActivityEventType.Maintenance,
             _ => (ActivityEventType?)null,
         };
         if (type is null || session.Current is not { } library)

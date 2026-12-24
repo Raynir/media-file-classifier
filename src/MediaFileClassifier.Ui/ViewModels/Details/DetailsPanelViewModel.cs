@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Ui.Browser;
@@ -1151,7 +1152,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         {
             // Another item's preview took over.
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ImageDecoderUnavailableException)
         {
             LogOriginalFailed(logger, item.FileName, ex);
             if (load == previewLoads)

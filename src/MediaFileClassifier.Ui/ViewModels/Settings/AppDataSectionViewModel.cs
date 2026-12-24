@@ -43,7 +43,7 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     /// <param name="exit">Closes the app after the removal is scheduled.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="remover">Removes the data folder after the app exits, or <see langword="null"/> where the platform can't.</param>
-    /// <param name="capabilities">Tells whether FFmpeg was found, so the section can link to where to get it (MFC-1170), or <see langword="null"/> for no link.</param>
+    /// <param name="capabilities">Tells whether FFmpeg and the Windows extensions were found, so the section can link to where to get them (MFC-1170, E03-S08), or <see langword="null"/> for no link.</param>
     public AppDataSectionViewModel(
         IAppPaths paths,
         IAppDataUsage usage,
@@ -69,7 +69,7 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
         Folder = paths.DataDirectory;
         FfmpegNote = localizer.Format("AppData_FfmpegNote", paths.FfmpegDirectory);
         Size = localizer.Get("AppData_SizeUnknown");
-        UpdateFfmpegState();
+        UpdateMissingDecoders();
         Measuring = MeasureAsync();
     }
 
@@ -88,6 +88,18 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial bool IsFfmpegMissing { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Windows lacks the extensions for HEIC pictures, so the section links to them.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsHeicExtensionMissing { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether Windows lacks the extensions for AVIF pictures, so the section links to them.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsAvifExtensionMissing { get; private set; }
 
     /// <summary>
     /// Gets the data folder's size, formatted, or a placeholder until it's measured.
@@ -123,14 +135,19 @@ public sealed partial class AppDataSectionViewModel : ViewModelBase
     public void Refresh()
     {
         Status = string.Empty;
-        UpdateFfmpegState();
+        UpdateMissingDecoders();
         if (Measuring.IsCompleted)
         {
             Measuring = MeasureAsync();
         }
     }
 
-    private void UpdateFfmpegState() => IsFfmpegMissing = capabilities?.Get(KnownCapabilities.VideoAnalysis).IsAvailable == false;
+    private void UpdateMissingDecoders()
+    {
+        IsFfmpegMissing = capabilities?.Get(KnownCapabilities.VideoAnalysis).IsAvailable == false;
+        IsHeicExtensionMissing = capabilities?.Get(KnownCapabilities.HeicImages).Reason?.Code == CapabilityReasons.HeicExtensionsNotFound;
+        IsAvifExtensionMissing = capabilities?.Get(KnownCapabilities.AvifImages).Reason?.Code == CapabilityReasons.AvifExtensionsNotFound;
+    }
 
     [RelayCommand]
     private Task OpenFolderAsync() => folderLauncher.OpenFolderAsync(Folder);

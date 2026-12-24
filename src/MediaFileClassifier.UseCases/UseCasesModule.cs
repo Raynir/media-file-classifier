@@ -122,7 +122,8 @@ public static class UseCasesModule
         services.TryAddSingleton<LibraryPackages.ImportPackage.PackageMergeSupport>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, LibraryPackages.ImportPackage.ImportPackageStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoVideos.RedoVideoStage>());
-        services.TryAddSingleton<Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoPictures.RedoPictureStage>());
+        services.TryAddSingleton<Maintenance.RedoOnDecoderAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Analysis.Pipeline.AnalysisStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExceptionClassifier, ImportExceptionClassifier>());

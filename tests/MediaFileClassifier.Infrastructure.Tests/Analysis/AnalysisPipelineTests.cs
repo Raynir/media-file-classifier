@@ -12,8 +12,11 @@ using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Media.Frames;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
@@ -25,6 +28,7 @@ using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Analysis.UpdateAnalysisProfile;
 using MediaFileClassifier.UseCases.Import.RetryFailedItems;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
+using MediaFileClassifier.UseCases.Maintenance.RedoPictures;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Review.ReanalyzeItems;
 using MediaFileClassifier.UseCases.Review.ReviewItems;
@@ -463,6 +467,59 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
 
         Assert.Equal(MediaItemStatus.Indexed, (await bed.Library.Items.GetAsync(items[0].Id, Token))!.Status);
         Assert.Equal(WorkItemState.Completed, Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token)).State);
+    }
+
+    [Fact]
+    public async Task HeicWithoutTheCodec_StaysPending_AndIsIndexedOnceTheCodecIsThere()
+    {
+        var codec = new FakePlatformCodec();
+        codec.Missing.Add(PlatformImageFormat.Heic);
+        var items = await ImportAsync(
+            [new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider()],
+            services => services.AddSingleton<IPlatformImageCodec>(codec),
+            SampleMedia.Heic);
+        var item = Assert.Single(items);
+
+        await AnalyzeAsync(items);
+
+        Assert.Equal(MediaItemStatus.Pending, (await bed!.Library.Items.GetAsync(item.Id, Token))!.Status);
+        var state = await StateAsync(item, AnalyzerKeys.Embedding);
+        Assert.Equal((AnalyzerStatus.Failed, AnalyzerReasons.DecoderUnavailable, true), (state.Status, state.ReasonCode, state.IsRetryable));
+
+        codec.Missing.Clear();
+        await AnalyzeAsync(items);
+
+        Assert.Equal(MediaItemStatus.Indexed, (await bed.Library.Items.GetAsync(item.Id, Token))!.Status);
+        Assert.Equal(AnalyzerStatus.Done, (await StateAsync(item, AnalyzerKeys.Embedding)).Status);
+    }
+
+    [Fact]
+    public async Task HeicRedoneWithTheCodec_WithoutTheEmbedding_IsAnalyzedAgain()
+    {
+        var codec = new FakePlatformCodec();
+        codec.Missing.Add(PlatformImageFormat.Heic);
+        var items = await ImportAsync(
+            [new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider()],
+            services => services.AddSingleton<IPlatformImageCodec>(codec),
+            SampleMedia.Heic);
+        var item = Assert.Single(items);
+        var profile = AnalysisProfile.Default.With(new AnalyzerSettings(AnalyzerKeys.Embedding) { Enabled = false });
+        await bed!.Sender.Send(new UpdateAnalysisProfileCommand(profile), Token);
+        await AnalyzeAsync(items);
+
+        // Without the embedding to wait for, the item is Indexed although it has no description.
+        Assert.Equal(MediaItemStatus.Indexed, (await bed.Library.Items.GetAsync(item.Id, Token))!.Status);
+        Assert.Equal(AnalyzerReasons.DecoderUnavailable, (await StateAsync(item, AnalyzerKeys.Describer)).ReasonCode);
+
+        codec.Missing.Clear();
+        bed.Get<ICapabilityService>().SetAvailable(KnownCapabilities.HeicImages);
+        await bed.Library.UpdateSettingsAsync(current => current with { AnalyzeAutomatically = true }, Token);
+        Assert.Equal(1, await bed.Sender.Send(new RedoPicturesCommand(), Token));
+
+        await TestWait.UntilAsync(
+            _ => StateAsync(item, AnalyzerKeys.Describer),
+            state => state.Status == AnalyzerStatus.Done,
+            state => $"the describer is {state.Status} ({state.ReasonCode})");
     }
 
     [Fact]

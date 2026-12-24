@@ -10,7 +10,7 @@ public static class KeeperRules
         // Raw and camera-native formats, then the usual camera output, then lossless exports, then the web formats
         // that conversions produce.
         "dng", "raw", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf",
-        "heic", "heif",
+        "heic", "heif", "hif",
         "jpg", "jpeg",
         "tif", "tiff",
         "png", "bmp", "gif",

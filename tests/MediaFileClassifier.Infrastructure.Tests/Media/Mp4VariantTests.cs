@@ -91,8 +91,7 @@ public sealed class Mp4VariantTests
     [Theory]
     [InlineData("qt  ", "qt")]
     [InlineData("3gp4", "3gp4")]
-    [InlineData("heic", "heic")]
-    [InlineData("avif", "avif")]
+    [InlineData("crx ", "crx")]
     public async Task DetectAsync_RelatedContainer_IsRejected(string brand, string detail)
     {
         var bytes = Concat(FileType(brand), Movie(Track("vide", "avc1")));

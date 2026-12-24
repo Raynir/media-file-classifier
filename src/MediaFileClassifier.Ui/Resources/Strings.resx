@@ -505,6 +505,12 @@
   <data name="Capability_TiffImages" xml:space="preserve">
     <value>TIFF pictures</value>
   </data>
+  <data name="Capability_HeicImages" xml:space="preserve">
+    <value>HEIC pictures</value>
+  </data>
+  <data name="Capability_AvifImages" xml:space="preserve">
+    <value>AVIF pictures</value>
+  </data>
   <data name="Capability_VideoPlayback" xml:space="preserve">
     <value>Video playback</value>
   </data>
@@ -528,6 +534,15 @@
   </data>
   <data name="CapabilityReason_NotOnPlatform" xml:space="preserve">
     <value>this platform doesn't report it.</value>
+  </data>
+  <data name="CapabilityReason_HeicExtensionsNotFound" xml:space="preserve">
+    <value>Windows needs "HEIF Image Extension" and "HEVC Video Extensions" from the Microsoft Store. Install them, then restart.</value>
+  </data>
+  <data name="CapabilityReason_AvifExtensionsNotFound" xml:space="preserve">
+    <value>Windows needs "HEIF Image Extension" and "AV1 Video Extension" from the Microsoft Store. Install them, then restart.</value>
+  </data>
+  <data name="CapabilityReason_NoImageCodec" xml:space="preserve">
+    <value>the app can't decode this format on this platform yet.</value>
   </data>
   <data name="CapabilityReason_FfmpegNotFound" xml:space="preserve">
     <value>FFmpeg not found. Install it with "winget install --id Gyan.FFmpeg.Essentials", or put ffmpeg and ffprobe in the ffmpeg folder in the app data folder (Settings › General › App data › Open folder), then restart.</value>
@@ -3570,6 +3585,9 @@
   <data name="Stage_video.redo.item" xml:space="preserve">
     <value>Redoing videos after FFmpeg install</value>
   </data>
+  <data name="Stage_picture.redo.item" xml:space="preserve">
+    <value>Redoing pictures after codec install</value>
+  </data>
   <data name="Stage_thumbnails.regenerate" xml:space="preserve">
     <value>Regenerating thumbnails</value>
   </data>
@@ -5626,6 +5644,24 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="AppData_LibrariesNote" xml:space="preserve">
     <value>Libraries are stored where you created them and are never removed.</value>
+  </data>
+  <data name="AppData_HeicNote" xml:space="preserve">
+    <value>Windows can't read HEIC pictures, such as iPhone photos, on this PC. They are imported and wait. Install both extensions from the Microsoft Store (HEVC Video Extensions costs a small fee), then restart the app.</value>
+  </data>
+  <data name="AppData_AvifNote" xml:space="preserve">
+    <value>Windows can't read AVIF pictures on this PC. They are imported and wait. Install both extensions from the Microsoft Store, then restart the app.</value>
+  </data>
+  <data name="AppData_HeifExtension" xml:space="preserve">
+    <value>HEIF Image Extension</value>
+    <comment>Name of a Microsoft Store extension</comment>
+  </data>
+  <data name="AppData_HevcExtension" xml:space="preserve">
+    <value>HEVC Video Extensions</value>
+    <comment>Name of a Microsoft Store extension</comment>
+  </data>
+  <data name="AppData_Av1Extension" xml:space="preserve">
+    <value>AV1 Video Extension</value>
+    <comment>Name of a Microsoft Store extension</comment>
   </data>
   <data name="AppData_OpenFolder" xml:space="preserve">
     <value>Open folder</value>

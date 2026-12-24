@@ -2,6 +2,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Capabilities;
 using MediaFileClassifier.Infrastructure.Tests.TestSupport;
+using MediaFileClassifier.Testing.Platform;
+using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,9 +32,35 @@ public sealed class PlatformCapabilityContributorTests
         Assert.Equal(CapabilityReasons.NoFileExplorerOnPlatform(), flag.Reason);
     }
 
-    private static async Task<CapabilityFlag> RefreshAsync(IPlatformServices platform)
+    [Fact]
+    public async Task PowerAndUserActivity_HeadThatReportsThem_AreAvailable()
     {
-        await using var provider = new ServiceCollection()
+        var services = new ServiceCollection()
+            .AddSingleton<IPowerStatus>(new FakePowerStatus())
+            .AddSingleton<IUserActivityMonitor>(new FakeUserActivityMonitor(new ManualClock()));
+
+        Assert.True((await RefreshAsync(new FakePlatformServices(), KnownCapabilities.PowerStatus, services)).IsAvailable);
+        Assert.True((await RefreshAsync(new FakePlatformServices(), KnownCapabilities.UserActivity, services)).IsAvailable);
+    }
+
+    [Fact]
+    public async Task PowerAndUserActivity_HeadWithoutThem_AreUnavailableWithReason()
+    {
+        foreach (var capability in new[] { KnownCapabilities.PowerStatus, KnownCapabilities.UserActivity })
+        {
+            var flag = await RefreshAsync(new FakePlatformServices(), capability);
+
+            Assert.False(flag.IsAvailable);
+            Assert.Equal(CapabilityReasons.NotReportedByPlatform(), flag.Reason);
+        }
+    }
+
+    private static Task<CapabilityFlag> RefreshAsync(IPlatformServices platform) =>
+        RefreshAsync(platform, KnownCapabilities.RevealInFileExplorer);
+
+    private static async Task<CapabilityFlag> RefreshAsync(IPlatformServices platform, CapabilityDefinition capability, IServiceCollection? services = null)
+    {
+        await using var provider = (services ?? new ServiceCollection())
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddSingleton(platform)
             .AddInfrastructure()
@@ -41,6 +69,6 @@ public sealed class PlatformCapabilityContributorTests
 
         await capabilities.RefreshAsync(TestContext.Current.CancellationToken);
 
-        return capabilities.Get(KnownCapabilities.RevealInFileExplorer);
+        return capabilities.Get(capability);
     }
 }

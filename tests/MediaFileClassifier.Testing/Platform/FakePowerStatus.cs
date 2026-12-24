@@ -1,0 +1,33 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+
+namespace MediaFileClassifier.Testing.Platform;
+
+/// <summary>
+/// A power status that tests set.
+/// </summary>
+public sealed class FakePowerStatus : IPowerStatus
+{
+    /// <inheritdoc />
+    public event EventHandler? Changed;
+
+    /// <inheritdoc />
+    public bool IsAvailable { get; set; } = true;
+
+    /// <inheritdoc />
+    public PowerSource Source { get; private set; } = PowerSource.Mains;
+
+    /// <summary>
+    /// Gets whether anything listens to <see cref="Changed"/>.
+    /// </summary>
+    public bool HasListeners => Changed is not null;
+
+    /// <summary>
+    /// Changes the power source and tells the listeners.
+    /// </summary>
+    /// <param name="source">The new power source.</param>
+    public void Set(PowerSource source)
+    {
+        Source = source;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+}

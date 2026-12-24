@@ -17,6 +17,11 @@ public static class CapabilityReasons
     public const string NoFileExplorer = "NoFileExplorer";
 
     /// <summary>
+    /// The platform doesn't report it.
+    /// </summary>
+    public const string NotOnPlatform = "NotOnPlatform";
+
+    /// <summary>
     /// FFmpeg isn't installed where the app looks for it.
     /// </summary>
     public const string FfmpegNotFound = "FfmpegNotFound";
@@ -52,6 +57,12 @@ public static class CapabilityReasons
     /// </summary>
     /// <returns>The reason.</returns>
     public static CapabilityReason NoFileExplorerOnPlatform() => new(NoFileExplorer, []);
+
+    /// <summary>
+    /// Creates a <see cref="NotOnPlatform"/> reason.
+    /// </summary>
+    /// <returns>The reason.</returns>
+    public static CapabilityReason NotReportedByPlatform() => new(NotOnPlatform, []);
 
     /// <summary>
     /// Creates a <see cref="FfmpegNotFound"/> reason.

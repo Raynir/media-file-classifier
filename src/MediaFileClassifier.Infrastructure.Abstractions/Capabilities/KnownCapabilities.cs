@@ -22,4 +22,14 @@ public static class KnownCapabilities
     /// default app (D026).
     /// </summary>
     public static readonly CapabilityDefinition VideoPlayback = new("media.video-playback", "VideoPlayback");
+
+    /// <summary>
+    /// Telling whether the computer runs on battery (E05-S06-T01).
+    /// </summary>
+    public static readonly CapabilityDefinition PowerStatus = new("platform.power-status", "PowerStatus");
+
+    /// <summary>
+    /// Telling how long the user hasn't used the computer (E05-S06-T01).
+    /// </summary>
+    public static readonly CapabilityDefinition UserActivity = new("platform.user-activity", "UserActivity");
 }

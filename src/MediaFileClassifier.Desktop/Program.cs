@@ -175,6 +175,8 @@ internal static partial class Program
                     SimulateCrashIfRequested(lifetime, args);
                     host.Services.GetRequiredService<WindowsVolumeWatcher>().Attach(lifetime);
                     host.Services.GetRequiredService<WindowsEjectNotifications>().Attach(lifetime);
+                    host.Services.GetRequiredService<WindowsPowerStatus>().Attach(lifetime);
+                    host.Services.GetRequiredService<WindowsUserActivityMonitor>().Attach(lifetime);
                     AttachSmoke(lifetime, host.Services);
                 });
             host.StopAsync().GetAwaiter().GetResult();

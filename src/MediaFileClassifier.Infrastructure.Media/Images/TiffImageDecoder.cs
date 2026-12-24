@@ -59,7 +59,7 @@ public sealed class TiffImageDecoder : IImageFormatDecoder
                 ?? throw new InvalidDataException("The TIFF can't be read.");
             return Decode(tiff, upright, cancellationToken);
         }
-        catch (Exception ex) when (ex is not (OperationCanceledException or InvalidDataException or IOException))
+        catch (Exception ex) when (ex is not (OperationCanceledException or InvalidDataException or IOException or OutOfMemoryException))
         {
             // LibTiff.NET reports damage with whatever exception it runs into, e.g. an index out of range.
             throw new InvalidDataException("The TIFF is damaged or uses an unsupported variant.", ex);
@@ -107,6 +107,13 @@ public sealed class TiffImageDecoder : IImageFormatDecoder
 
         // LibTiff mirrors some orientations itself, but never rotates. Reading as if upright gives the pixels as stored.
         tiff.SetField(TiffTag.ORIENTATION, Orientation.TOPLEFT);
+        if (tiff.GetField(TiffTag.PHOTOMETRIC)?[0].ToInt() is (int)Photometric.MINISBLACK or (int)Photometric.MINISWHITE
+            && HasAlpha(tiff))
+        {
+            // LibTiff.NET returns black for gray pictures with transparency, so theirs is ignored.
+            tiff.SetField(TiffTag.EXTRASAMPLES, 1, new[] { (short)ExtraSample.UNSPECIFIED });
+        }
+
         var image = new BmpImage(width, height, HasAlpha(tiff));
         using var profile = ReadColorSpace(tiff);
         using var srgb = SKColorSpace.CreateSrgb();
@@ -201,8 +208,21 @@ public sealed class TiffImageDecoder : IImageFormatDecoder
         => tiff.GetField(TiffTag.PHOTOMETRIC)?[0].ToInt() is (int)Photometric.RGB or (int)Photometric.YCBCR or (int)Photometric.PALETTE
             && tiff.GetField(TiffTag.ICCPROFILE) is { Length: > 1 } profile
             && profile[1].GetBytes() is { Length: > 0 } bytes
-                ? SKColorSpace.CreateIcc(bytes)
+                ? ParseProfile(bytes)
                 : null;
+
+    private static SKColorSpace? ParseProfile(byte[] profile)
+    {
+        try
+        {
+            return SKColorSpace.CreateIcc(profile);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // A broken profile must not cost the picture: it is read as sRGB.
+            return null;
+        }
+    }
 
     // The caller owns the stream; by default LibTiff closes it with the file.
     private sealed class KeepOpenStream : TiffStream

@@ -43,7 +43,7 @@ public sealed class LoadReferenceImageQueryHandler(IMediaFormatRegistry formats,
         try
         {
             // The picture stays in memory as long as the search, so one that has to be converted is also scaled down.
-            var image = converter.ConvertIfNeeded(bytes, MaxConvertedEdge, cancellationToken);
+            var image = await Task.Run(() => converter.ConvertIfNeeded(bytes, MaxConvertedEdge, cancellationToken), cancellationToken).ConfigureAwait(false);
             return new ReferenceImageLoad(new ReferenceImage(new AiImage(image, handler.MimeType, name), name), ReferenceImageProblem.None);
         }
         catch (InvalidDataException)

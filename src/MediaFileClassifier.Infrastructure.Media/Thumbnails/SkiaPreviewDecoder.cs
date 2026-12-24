@@ -16,9 +16,16 @@ public sealed class SkiaPreviewDecoder(IImageConverter converter) : IPreviewDeco
     public async Task<DecodedImage> DecodeAsync(MediaContent content, int? maxLongestEdge, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
-        using var data = await SkiaDecoding.ReadAsync(content, converter, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() => Decode(data, maxLongestEdge), cancellationToken).ConfigureAwait(false);
+
+        // Reading includes converting, which takes seconds for a large TIFF, so it leaves the caller's thread too.
+        return await Task.Run(
+            async () =>
+            {
+                using var data = await SkiaDecoding.ReadAsync(content, converter, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return Decode(data, maxLongestEdge);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static DecodedImage Decode(SKData data, int? maxLongestEdge)

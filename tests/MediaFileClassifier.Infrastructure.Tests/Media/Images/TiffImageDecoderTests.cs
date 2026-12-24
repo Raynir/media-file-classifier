@@ -112,6 +112,41 @@ public sealed class TiffImageDecoderTests
     }
 
     [Fact]
+    public void TryConvert_BrokenColorProfile_IsReadAsSrgb()
+    {
+        using var picture = TiffSamples.Pattern(16, 16);
+
+        using var decoded = Convert(TiffSamples.Tiff(picture, new TiffOptions { IccProfile = new byte[200] }));
+
+        AssertSame(picture, decoded);
+    }
+
+    [Theory]
+    [InlineData(ExtraSample.ASSOCALPHA)]
+    [InlineData(ExtraSample.UNASSALPHA)]
+    public void TryConvert_GrayWithTransparency_KeepsTheGray(ExtraSample kind)
+    {
+        using var stream = new MemoryStream();
+        using (var tiff = Tiff.ClientOpen("test", "w", stream, new TiffStream()))
+        {
+            tiff.SetField(TiffTag.IMAGEWIDTH, 8);
+            tiff.SetField(TiffTag.IMAGELENGTH, 8);
+            tiff.SetField(TiffTag.SAMPLESPERPIXEL, 2);
+            tiff.SetField(TiffTag.BITSPERSAMPLE, 8);
+            tiff.SetField(TiffTag.PHOTOMETRIC, Photometric.MINISBLACK);
+            tiff.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG);
+            tiff.SetField(TiffTag.EXTRASAMPLES, 1, new[] { (short)kind });
+            tiff.SetField(TiffTag.ROWSPERSTRIP, 8);
+            var samples = Enumerable.Range(0, 128).Select(i => (byte)(i % 2 == 0 ? 120 : 255)).ToArray();
+            tiff.WriteEncodedStrip(0, samples, samples.Length);
+        }
+
+        using var decoded = Convert(stream.ToArray());
+
+        Assert.Equal(new SKColor(120, 120, 120), decoded.GetPixel(4, 4));
+    }
+
+    [Fact]
     public void TryConvert_MaxLongestEdge_ScalesDown()
     {
         using var picture = TiffSamples.Pattern(400, 200);
@@ -202,6 +237,11 @@ public sealed class TiffImageDecoderTests
         Assert.NotNull(expected);
         Assert.Equal(expected, hasher.Compute(new MemoryStream(TiffSamples.Tiff(picture))));
         Assert.Equal(expected, hasher.Compute(new NonSeekableStream(new MemoryStream(TiffSamples.Tiff(picture)))));
+
+        // A picture stored on its side hashes like the upright one, as a JPEG does.
+        using var upright = OrientationTransform.Apply(picture.Copy(), ImageOrientation.Rotate90);
+        using var uprightPng = upright.Encode(SKEncodedImageFormat.Png, 100);
+        Assert.Equal(hasher.Compute(new MemoryStream(uprightPng.ToArray())), hasher.Compute(new MemoryStream(TiffSamples.Tiff(picture, new TiffOptions { Orientation = 6 }))));
         Assert.Null(hasher.Compute(new MemoryStream("II*\0garbage"u8.ToArray())));
     }
 

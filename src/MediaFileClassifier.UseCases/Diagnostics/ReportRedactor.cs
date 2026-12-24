@@ -44,7 +44,7 @@ public sealed partial class ReportRedactor
     // host name ("appearance.theme", "10.0.26300", "www.example.dev") is no file. Paths are redacted whatever they end in.
     private static readonly HashSet<string> FileExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif", ".jxl", ".ico", ".svg",
+        ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".gif", ".bmp", ".dib", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif", ".jxl", ".ico", ".svg",
         ".psd", ".dng", ".raw", ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".srf", ".sr2", ".orf", ".rw2", ".raf", ".pef", ".srw", ".x3f", ".3fr",
         ".mp4", ".m4v", ".mov", ".qt", ".avi", ".wmv", ".asf", ".mkv", ".webm", ".flv", ".mpg", ".mpeg", ".m2ts", ".mts", ".ts", ".3gp", ".3g2",
         ".vob", ".ogv", ".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac", ".wma", ".xmp", ".aae", ".thm", ".lrv", ".txt", ".pdf",

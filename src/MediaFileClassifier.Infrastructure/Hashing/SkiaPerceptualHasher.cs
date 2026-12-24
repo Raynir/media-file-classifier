@@ -107,7 +107,7 @@ public sealed class SkiaPerceptualHasher(IImageConverter converter) : IPerceptua
         var seekable = content.CanSeek ? content : CopyToMemory(content);
         try
         {
-            if (converter.TryConvert(seekable, upright: false, maxLongestEdge: null, CancellationToken.None) is { } converted)
+            if (converter.TryConvert(seekable, upright: true, maxLongestEdge: null, CancellationToken.None) is { } converted)
             {
                 seekable = new MemoryStream(converted, writable: false);
             }

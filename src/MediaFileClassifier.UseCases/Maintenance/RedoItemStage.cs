@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
@@ -97,8 +98,10 @@ public abstract class RedoItemStage(IMediaFileSource files, IMediaFormatRegistry
         await library.Items.ReplaceTechnicalMetadataAsync(metadata, cancellationToken).ConfigureAwait(false);
 
         // A Pending item waited for the decoder to be analyzed; the batcher queues it unless automatic analysis is off, in
-        // which case "Analyze pending items" picks it up.
-        if (item.Status == MediaItemStatus.Pending)
+        // which case "Analyze pending items" picks it up. With the embedding turned off, the item is Indexed already
+        // although its other analyzers still wait.
+        var states = await library.AnalyzerStates.GetForItemAsync(itemId, cancellationToken).ConfigureAwait(false);
+        if (item.Status == MediaItemStatus.Pending || states.Any(state => state.ReasonCode == AnalyzerReasons.DecoderUnavailable))
         {
             ((AutoAnalyzeBatcher)services.GetService(typeof(AutoAnalyzeBatcher))!).Add(item.Id);
         }

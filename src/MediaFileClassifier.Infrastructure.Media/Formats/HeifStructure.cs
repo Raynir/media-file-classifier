@@ -135,6 +135,12 @@ internal static class HeifStructure
                     indexes.Add(index);
                 }
             }
+
+            // An item has one entry. Stopping here keeps a crafted file from listing millions of properties.
+            if (id == item)
+            {
+                break;
+            }
         }
 
         return indexes;

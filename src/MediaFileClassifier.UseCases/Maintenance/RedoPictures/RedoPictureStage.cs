@@ -51,7 +51,14 @@ public sealed class RedoPictureStage(
             return;
         }
 
-        item.SetHashes(await hasher.ComputeMissingAsync(location, item.SizeBytes, item.MediaType, item.Hashes, cancellationToken).ConfigureAwait(false));
-        await library.Items.UpdateAsync(item, cancellationToken).ConfigureAwait(false);
+        var hashes = await hasher.ComputeMissingAsync(location, item.SizeBytes, item.MediaType, item.Hashes, cancellationToken).ConfigureAwait(false);
+
+        // Decoding takes a while: the item is loaded again, so a status that changed meanwhile isn't written back.
+        if (await library.Items.GetAsync(item.Id, cancellationToken).ConfigureAwait(false) is { } current
+            && current.Hashes.ContentHash == hashes.ContentHash)
+        {
+            current.SetHashes(hashes);
+            await library.Items.UpdateAsync(current, cancellationToken).ConfigureAwait(false);
+        }
     }
 }

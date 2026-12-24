@@ -170,7 +170,7 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
             buffer.Position = 0;
             return HeifStructure.ReadSize(buffer) ?? ((int?)null, (int?)null);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Unreadable: the metadata warning says so already.
             return (null, null);

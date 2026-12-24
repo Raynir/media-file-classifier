@@ -67,6 +67,16 @@ public sealed class HeicAndAvifFormatTests
     }
 
     [Fact]
+    public void ReadSize_MainPictureListedTwice_UsesTheFirstEntry()
+    {
+        // A crafted file could repeat the entry millions of times to make reading slow. Applied twice, the picture would
+        // be turned twice.
+        var file = HeifSamples.RepeatedEntry(2, HeifSamples.Rotation(1), HeifSamples.Size(400, 300), HeifSamples.Rotation(1));
+
+        Assert.Equal((300, 400), HeifStructure.ReadSize(new MemoryStream(file)));
+    }
+
+    [Fact]
     public void ReadSize_AppliesTheCropAndTheRotationOfTheMainPicture()
     {
         Assert.Equal((400, 300), Read(HeifSamples.Size(400, 300)));

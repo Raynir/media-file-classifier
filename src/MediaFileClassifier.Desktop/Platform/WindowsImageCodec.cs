@@ -49,7 +49,7 @@ public sealed partial class WindowsImageCodec : IPlatformImageCodec
         var stream = content.AsRandomAccessStream();
         try
         {
-            return new WindowsImage(stream, Run(() => BitmapDecoder.CreateAsync(stream).AsTask(cancellationToken)));
+            return Run(async () => new WindowsImage(stream, await BitmapDecoder.CreateAsync(stream).AsTask(cancellationToken).ConfigureAwait(false)));
         }
         catch
         {

@@ -40,7 +40,11 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
             cancellationToken);
 
     /// <inheritdoc />
-    public Task BackupAsync(string destinationPath, CancellationToken cancellationToken = default)
+    public Task BackupAsync(string destinationPath, CancellationToken cancellationToken = default) =>
+        BackupAsync(destinationPath, progress: null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task BackupAsync(string destinationPath, IProgress<double>? progress, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
@@ -48,7 +52,7 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
             async () =>
             {
                 await using var connection = await connections.OpenAsync(cancellationToken).ConfigureAwait(false);
-                await SqliteBackup.VacuumIntoAsync(connection, destinationPath, cancellationToken).ConfigureAwait(false);
+                await SqliteBackup.VacuumIntoAsync(connection, destinationPath, cancellationToken, progress).ConfigureAwait(false);
             },
             cancellationToken);
     }
@@ -142,11 +146,16 @@ internal sealed class LibraryMaintenance(LibraryConnectionFactory connections, L
         return false;
     }
 
-    private static long? AvailableDiskBytes(string databasePath)
+    /// <summary>
+    /// Reads how much room the drive of a path has.
+    /// </summary>
+    /// <param name="path">A path on the drive.</param>
+    /// <returns>The free bytes, or <c>null</c> when they can't be read, e.g. on a network share.</returns>
+    internal static long? AvailableDiskBytes(string path)
     {
         try
         {
-            var root = Path.GetPathRoot(Path.GetFullPath(databasePath));
+            var root = Path.GetPathRoot(Path.GetFullPath(path));
             return root is null ? null : new DriveInfo(root).AvailableFreeSpace;
         }
         catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)

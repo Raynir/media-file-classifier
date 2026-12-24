@@ -152,7 +152,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         this.progress = progress;
         this.clock = clock;
         this.logger = logger;
-        pools = Enum.GetValues<ResourcePool>().ToDictionary(pool => pool, pool => new PoolState(Math.Max(1, limits.GetValueOrDefault(pool, 1))));
+        pools = Enum.GetValues<ResourcePool>().ToDictionary(pool => pool, pool => new PoolState(Math.Max(0, limits.GetValueOrDefault(pool, 1))));
     }
 
     /// <summary>
@@ -365,7 +365,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// <inheritdoc />
     public void SetPoolLimit(ResourcePool pool, int limit)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
 
         lock (gate)
         {

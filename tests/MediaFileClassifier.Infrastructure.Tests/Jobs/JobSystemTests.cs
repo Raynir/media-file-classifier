@@ -353,6 +353,59 @@ public sealed class JobSystemTests : IAsyncLifetime
         Assert.Equal(2, scheduler.GetPoolLimit(ResourcePool.Ai));
     }
 
+    [Fact]
+    public async Task LimitRules_LowestLimitWins_AndChangesLetRunningWorkFinish()
+    {
+        var first = new FakeLimitRule();
+        var second = new FakeLimitRule();
+        using var release = new SemaphoreSlim(0);
+        var handler = new TestStageHandler("stage", ResourcePool.Ai, (_, token) => release.WaitAsync(token));
+        settings.SetValue(processing.AiConcurrency, 3);
+        system = new JobSystem([handler], () => settings, processing, Progress, TimeProvider.System, NullLogger<JobSystem>.Instance, limitRules: [first, second]);
+        var scheduler = (JobScheduler)await system.StartAsync(bed.Library, Token);
+        Assert.True(first.IsStarted);
+        var jobId = await scheduler.EnqueueJobAsync(
+            new JobRequest("t", "t", JobPriority.Import, [.. Enumerable.Repeat(new WorkItemRequest("stage"), 6)]), Token);
+        await TestWait.UntilAsync(() => handler.Started.Count == 3, () => $"3 started items, saw {handler.Started.Count}");
+
+        // Lowered to 0 while 3 run: they finish normally, and nothing new starts.
+        first.Set(0);
+        second.Set(2);
+        Assert.Equal(0, scheduler.GetPoolLimit(ResourcePool.Ai));
+        release.Release(3);
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Ai) == 0, () => $"no running items, saw {scheduler.GetRunningCount(ResourcePool.Ai)}");
+        Assert.Equal(3, handler.Started.Count);
+        Assert.False(scheduler.IsPaused);
+        Assert.False(scheduler.IsPoolPaused(ResourcePool.Ai));
+
+        // Raised again: the waiting work starts, up to the lowest limit.
+        first.Set(int.MaxValue);
+        await TestWait.UntilAsync(() => handler.Started.Count == 5, () => $"5 started items, saw {handler.Started.Count}");
+        Assert.Equal(2, scheduler.GetPoolLimit(ResourcePool.Ai));
+        release.Release(3);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+
+        // Each item ran once: none was cancelled and started again.
+        Assert.Equal(6, handler.Started.Count);
+        await system.StopAsync();
+        Assert.False(first.IsStarted);
+    }
+
+    [Fact]
+    public async Task LimitRule_InForceWhenTheLibraryOpens_AppliesFromTheStart()
+    {
+        var rule = new FakeLimitRule();
+        rule.Set(0);
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu);
+        system = new JobSystem([handler], () => settings, processing, Progress, TimeProvider.System, NullLogger<JobSystem>.Instance, limitRules: [rule]);
+        await AddJobAsync();
+        var scheduler = await system.StartAsync(bed.Library, Token);
+
+        Assert.Equal(0, scheduler.GetPoolLimit(ResourcePool.Cpu));
+        rule.Set(1);
+        await TestWait.UntilAsync(() => handler.Started.Count == 1, () => $"1 started item, saw {handler.Started.Count}");
+    }
+
     private JobSystem CreateSystem(params IStageHandler[] handlers) => CreateSystem(processing, handlers);
 
     private async Task<Id<ProcessingJob>> AddJobAsync()
@@ -367,4 +420,25 @@ public sealed class JobSystemTests : IAsyncLifetime
 
     private JobSystem CreateSystem(ProcessingSettings definitions, TimeProvider clock, params IStageHandler[] handlers) =>
         new(handlers, () => settings, definitions, Progress, clock, NullLogger<JobSystem>.Instance);
+
+    private sealed class FakeLimitRule : IPoolLimitRule
+    {
+        private int limit = int.MaxValue;
+
+        public event EventHandler? Changed;
+
+        public bool IsStarted { get; private set; }
+
+        public void Start() => IsStarted = true;
+
+        public void Stop() => IsStarted = false;
+
+        public int GetLimit(ResourcePool pool, int configured) => Math.Min(limit, configured);
+
+        public void Set(int value)
+        {
+            limit = value;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
 }

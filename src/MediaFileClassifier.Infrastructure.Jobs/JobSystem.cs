@@ -303,7 +303,13 @@ public sealed partial class JobSystem(
         if (current is { } scheduler)
         {
             scheduler.PauseChanged -= OnPauseChanged;
-            current = null;
+
+            // Not while limits are being applied: the stopped rules would lift them for the closing library.
+            lock (limitsLock)
+            {
+                current = null;
+            }
+
             foreach (var rule in limitRules)
             {
                 rule.Stop();

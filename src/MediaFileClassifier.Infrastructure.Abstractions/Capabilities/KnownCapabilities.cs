@@ -18,6 +18,16 @@ public static class KnownCapabilities
     public static readonly CapabilityDefinition TiffImages = new("media.format.tiff", "TiffImages");
 
     /// <summary>
+    /// Decoding HEIC and HEIF pictures (E03-S08-T01). Needs the operating system's codec (D1030).
+    /// </summary>
+    public static readonly CapabilityDefinition HeicImages = new("media.format.heic", "HeicImages");
+
+    /// <summary>
+    /// Decoding AVIF pictures (E03-S08-T02). Needs the operating system's codec (D1030).
+    /// </summary>
+    public static readonly CapabilityDefinition AvifImages = new("media.format.avif", "AvifImages");
+
+    /// <summary>
     /// Reading video metadata and frames, and extracting audio for transcription. Needs FFmpeg.
     /// </summary>
     public static readonly CapabilityDefinition VideoAnalysis = new("media.video-analysis", "VideoAnalysis");

@@ -25,5 +25,6 @@ public interface IImageConverter
     /// then back at the start.
     /// </returns>
     /// <exception cref="InvalidDataException">The picture is damaged, too large, or uses an unsupported variant.</exception>
+    /// <exception cref="ImageDecoderUnavailableException">This device can't decode the format.</exception>
     byte[]? TryConvert(Stream content, bool upright, int? maxLongestEdge, CancellationToken cancellationToken);
 }

@@ -29,7 +29,7 @@ public sealed class ImageConverter(IEnumerable<IImageFormatDecoder> decoders) : 
 
             if (decoder.UnavailableReason is not null)
             {
-                throw new InvalidDataException($"{decoder.Capability.Name} aren't supported on this device.");
+                throw new ImageDecoderUnavailableException(decoder.Capability);
             }
 
             cancellationToken.ThrowIfCancellationRequested();

@@ -26,6 +26,12 @@ public sealed partial class ImageThumbnailer(IImageConverter converter, ILogger<
             using var upright = OrientationTransform.Apply(SkiaDecoding.DecodeStill(codec, ThumbnailEncoder.SourceLongestEdge, (int)ThumbnailSize.Large), metadata.Orientation);
             return new() { Images = ThumbnailEncoder.Encode(upright) };
         }
+        catch (ImageDecoderUnavailableException ex)
+        {
+            // The file waits for the codec (E03-S08): it's redone once the codec is there.
+            LogNoDecoder(logger, content.ItemId.Value, ex.Capability.Id);
+            return ThumbnailImages.Failed(new(ThumbnailWarnings.ThumbnailDecoderUnavailable, ex.Capability.Id));
+        }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // A file that can't be decoded must not fail the item (E03-S04): it gets a placeholder and a warning.
@@ -33,6 +39,9 @@ public sealed partial class ImageThumbnailer(IImageConverter converter, ILogger<
             return ThumbnailImages.Failed(new(ThumbnailWarnings.ThumbnailFailed, ex.Message));
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Item {ItemId} has no thumbnail yet: {Capability} isn't available")]
+    private static partial void LogNoDecoder(ILogger logger, Guid itemId, string capability);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't make the thumbnail of item {ItemId}")]
     private static partial void LogFailed(ILogger logger, Guid itemId, Exception exception);

@@ -17,6 +17,21 @@ public static class SampleMedia
     public static string JpegWithExif => Combine("jpeg-exif.jpg");
 
     /// <summary>
+    /// Gets a 128x96 HEIC with a red checker pattern over a gradient.
+    /// </summary>
+    public static string Heic => Combine("heic.heic");
+
+    /// <summary>
+    /// Gets <see cref="Heic"/> with a quarter turn clockwise, in the container and again in the EXIF, as iPhones write it.
+    /// </summary>
+    public static string RotatedHeic => Combine("heic-rotated.heic");
+
+    /// <summary>
+    /// Gets the picture of <see cref="Heic"/> as an AVIF.
+    /// </summary>
+    public static string Avif => Combine("avif.avif");
+
+    /// <summary>
     /// Gets a 200×100 JPEG with an sRGB ICC profile, and EXIF with a lens, a time zone offset and subseconds.
     /// </summary>
     public static string JpegWithIccAndOffset => Combine("jpeg-icc-offset.jpg");

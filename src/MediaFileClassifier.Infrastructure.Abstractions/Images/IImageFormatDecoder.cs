@@ -38,5 +38,5 @@ public interface IImageFormatDecoder
     /// <summary>
     /// The number of leading bytes <see cref="Matches"/> gets.
     /// </summary>
-    public const int HeaderLength = 32;
+    public const int HeaderLength = 64;
 }

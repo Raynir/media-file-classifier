@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.NativeDependencies;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
@@ -31,6 +32,7 @@ internal static class DesktopPlatformModule
         // Watchers let go of a folder whose drive is being ejected (E04-S04-T01).
         services.TryAddSingleton<IFolderWatcherFactory>(provider =>
             new EjectAwareFolderWatcherFactory(new FileSystemFolderWatcherFactory(), provider.GetRequiredService<IEjectNotifications>()));
+        services.TryAddSingleton<IPlatformImageCodec, WindowsImageCodec>();
         services.TryAddSingleton<IHardwareDetector, WindowsHardwareDetector>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INativeDependencyProbe, SkiaSharpProbe>());
         services.TryAddSingleton<IKeyboardLayout, WindowsKeyboardLayout>();

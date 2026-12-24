@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.AI.Imaging;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
@@ -209,7 +210,7 @@ public sealed class TranscriptItemAnalyzerTests : IAsyncLifetime
         var analyzer = new TranscriptItemAnalyzer(registry, audio, bed.Clock);
         var content = new MediaContent(item.Id, DateTimeOffset.UnixEpoch, _ => throw new InvalidOperationException("The scripted extractor reads no file."));
         var inputs = new AnalysisInputs(
-            new SkiaAnalysisImageDecoder(),
+            new SkiaAnalysisImageDecoder(TestImages.Converter),
             new ItemKeyframeSampler(new NoFrameSampler()),
             bed.Library,
             content,

@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
@@ -9,8 +10,9 @@ namespace MediaFileClassifier.Infrastructure.Media.Thumbnails;
 /// Stores custom collection covers as WebP files in the library's <c>covers</c> folder (E11-S03-T03, D705). Decoding
 /// and scaling reuse the thumbnail code; each cover gets a new random name, so a changed cover never serves a stale file.
 /// </summary>
+/// <param name="converter">Converts the formats SkiaSharp can't read.</param>
 /// <param name="logger">Logger.</param>
-public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> logger) : ICollectionCoverStore
+public sealed partial class CollectionCoverStore(IImageConverter converter, ILogger<CollectionCoverStore> logger) : ICollectionCoverStore
 {
     private const string Extension = ".webp";
 
@@ -110,7 +112,7 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
         }
     }
 
-    private static byte[] Encode(string sourcePath, CancellationToken cancellationToken)
+    private byte[] Encode(string sourcePath, CancellationToken cancellationToken)
     {
         SKData data;
         try
@@ -121,7 +123,14 @@ public sealed partial class CollectionCoverStore(ILogger<CollectionCoverStore> l
                 throw new CoverImageException(CoverImageProblem.TooLarge);
             }
 
-            data = SKData.Create(sourcePath) ?? throw new CoverImageException(CoverImageProblem.Unreadable);
+            using var stream = File.OpenRead(sourcePath);
+            data = (converter.TryConvert(stream, upright: true, maxLongestEdge: null, cancellationToken) is { } converted
+                ? SkiaDecoding.Wrap(converted)
+                : SKData.Create(sourcePath)) ?? throw new CoverImageException(CoverImageProblem.Unreadable);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new CoverImageException(CoverImageProblem.Unsupported, ex);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using SkiaSharp;
 
@@ -8,6 +10,52 @@ namespace MediaFileClassifier.Infrastructure.Media.Thumbnails;
 /// </summary>
 internal static class SkiaDecoding
 {
+    /// <summary>
+    /// Reads a picture for the decoder like <see cref="ReadAsync(MediaContent, CancellationToken)"/>. A format SkiaSharp
+    /// can't read is converted, with the pixels as stored, not yet upright.
+    /// </summary>
+    /// <param name="content">The file.</param>
+    /// <param name="converter">Converts the formats SkiaSharp can't read.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The bytes to decode.</returns>
+    /// <exception cref="InvalidDataException">The picture can't be read or converted.</exception>
+    public static async Task<SKData> ReadAsync(MediaContent content, IImageConverter converter, CancellationToken cancellationToken)
+    {
+        var data = await ReadAsync(content, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            byte[]? converted;
+            using (var stream = data.AsStream())
+            {
+                converted = converter.TryConvert(stream, upright: false, maxLongestEdge: null, cancellationToken);
+            }
+
+            if (converted is null)
+            {
+                return data;
+            }
+
+            data.Dispose();
+            return Wrap(converted);
+        }
+        catch
+        {
+            data.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Hands bytes to SkiaSharp without copying them: a converted picture can take hundreds of megabytes.
+    /// </summary>
+    /// <param name="bytes">The bytes. They must not change while the result is in use.</param>
+    /// <returns>The bytes, pinned until the result is disposed.</returns>
+    public static SKData Wrap(byte[] bytes)
+    {
+        var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        return SKData.Create(handle.AddrOfPinnedObject(), bytes.Length, (_, _) => handle.Free());
+    }
+
     /// <summary>
     /// Reads a file for the decoder, which needs to seek: straight from disk when it has a local path, otherwise into
     /// memory, since content streams, as on Android, may not seek.

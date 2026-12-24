@@ -14,11 +14,11 @@ namespace MediaFileClassifier.Infrastructure.Tests.Media;
 public sealed class MediaFormatRegistryTests
 {
     [Fact]
-    public void AddMedia_RegistersTheMvpFormats()
+    public void AddMedia_RegistersTheFormats()
     {
         var registry = CreateRegistry();
 
-        Assert.Equal(["jpeg", "png", "webp", "gif", "mp4"], registry.Handlers.Select(handler => handler.FormatId));
+        Assert.Equal(["jpeg", "png", "webp", "gif", "tiff", "bmp", "mp4"], registry.Handlers.Select(handler => handler.FormatId));
         Assert.Equal("image/jpeg", registry.FindByFormatId("jpeg")?.MimeType);
         Assert.Equal("video/mp4", registry.FindByFormatId("MP4")?.MimeType);
         Assert.Null(registry.FindByFormatId("heic"));
@@ -29,6 +29,10 @@ public sealed class MediaFormatRegistryTests
     [InlineData("photo.JPEG", true)]
     [InlineData("dir/sub/clip.m4v", true)]
     [InlineData("anim.webp", true)]
+    [InlineData("scan.TIF", true)]
+    [InlineData("scan.tiff", true)]
+    [InlineData("drawing.bmp", true)]
+    [InlineData("drawing.dib", true)]
     [InlineData("notes.txt", false)]
     [InlineData("photo.heic", false)]
     [InlineData("clip.mov", false)]

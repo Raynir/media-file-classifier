@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Files;
 using MediaFileClassifier.Infrastructure.Hashing;
 using MediaFileClassifier.Infrastructure.Matching;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Media;
 using SkiaSharp;
 
@@ -15,7 +16,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Matching;
 /// </summary>
 public sealed class FileMatcherTests : IAsyncLifetime
 {
-    private readonly MediaHasher hasher = new(new FileSystemMediaFileSource(), new XxHashFileHasher(), new SkiaPerceptualHasher());
+    private readonly MediaHasher hasher = new(new FileSystemMediaFileSource(), new XxHashFileHasher(), new SkiaPerceptualHasher(TestImages.Converter));
     private readonly Dictionary<string, MediaItem> library = [];
     private LibraryTestBed bed = null!;
     private IFileMatcher matcher = null!;

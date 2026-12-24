@@ -19,7 +19,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 public sealed class SkiaPreviewDecoderTests : IDisposable
 {
     private readonly string folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "mfc-tests", Guid.NewGuid().ToString("N"))).FullName;
-    private readonly SkiaPreviewDecoder decoder = new();
+    private readonly SkiaPreviewDecoder decoder = new(TestImages.Converter);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

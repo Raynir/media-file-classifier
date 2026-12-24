@@ -14,7 +14,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 public sealed class CollectionCoverStoreTests : IDisposable
 {
     private readonly string folder = Path.Combine(Path.GetTempPath(), "mfc-cover-" + Guid.NewGuid().ToString("N"));
-    private readonly CollectionCoverStore store = new(NullLogger<CollectionCoverStore>.Instance);
+    private readonly CollectionCoverStore store = new(TestImages.Converter, NullLogger<CollectionCoverStore>.Instance);
     private readonly LibraryLayout library;
 
     public CollectionCoverStoreTests()

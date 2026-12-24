@@ -1,0 +1,23 @@
+namespace MediaFileClassifier.Infrastructure.Abstractions.Platform;
+
+/// <summary>
+/// Tells whether the computer runs on battery (E05-S06-T01). Platforms that can't tell register nothing and get an
+/// implementation that isn't available.
+/// </summary>
+public interface IPowerStatus
+{
+    /// <summary>
+    /// Raised, on any thread, when the power source may have changed, also after the computer wakes from sleep.
+    /// </summary>
+    event EventHandler? Changed;
+
+    /// <summary>
+    /// Gets a value indicating whether the platform reports its power source.
+    /// </summary>
+    bool IsAvailable { get; }
+
+    /// <summary>
+    /// Gets the current power source.
+    /// </summary>
+    PowerSource Source { get; }
+}

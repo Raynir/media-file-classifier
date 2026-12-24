@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Resource-aware processing limits, without a settings page yet (MFC-200, E05-S06-T01 and T02): processing can slow down on battery (no new AI work, one item at a time in the other pools) and while you use the computer (half the limits, one AI item). Limits change while jobs run, and running work finishes. Both are off by default; until the settings page comes, they're `processing.slowDownOnBattery`, `processing.slowDownWhileActive` and `processing.idleAfterMinutes` (default 2) in `settings.json`. A locked computer is idle at once, and full speed returns after 30 seconds back on mains power. Battery and idle detection work on Windows only.
+
 ## 1.8.0 — 2026-12-24
 
 ### Added

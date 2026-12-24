@@ -508,11 +508,20 @@
   <data name="Capability_VideoAnalysis" xml:space="preserve">
     <value>Video analysis</value>
   </data>
+  <data name="Capability_PowerStatus" xml:space="preserve">
+    <value>Battery detection</value>
+  </data>
+  <data name="Capability_UserActivity" xml:space="preserve">
+    <value>Idle detection</value>
+  </data>
   <data name="CapabilityReason_NotChecked" xml:space="preserve">
     <value>not checked yet.</value>
   </data>
   <data name="CapabilityReason_NoFileExplorer" xml:space="preserve">
     <value>this platform has no file explorer.</value>
+  </data>
+  <data name="CapabilityReason_NotOnPlatform" xml:space="preserve">
+    <value>this platform doesn't report it.</value>
   </data>
   <data name="CapabilityReason_FfmpegNotFound" xml:space="preserve">
     <value>FFmpeg not found. Install it with "winget install --id Gyan.FFmpeg.Essentials", or put ffmpeg and ffprobe in the ffmpeg folder in the app data folder (Settings › General › App data › Open folder), then restart.</value>

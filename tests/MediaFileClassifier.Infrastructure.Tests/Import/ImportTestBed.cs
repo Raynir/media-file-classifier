@@ -15,6 +15,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Hashing;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.AI;
@@ -31,6 +32,7 @@ using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Hardware;
+using MediaFileClassifier.Testing.Platform;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases;
@@ -143,6 +145,8 @@ internal sealed class ImportTestBed : IAsyncDisposable
 
             // Retries of transient failures (E05-S04) don't wait in tests.
             .AddSingleton(new RetryPolicy(5, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40)))
+            .AddSingleton<IPowerStatus>(new FakePowerStatus())
+            .AddSingleton<IUserActivityMonitor>(new FakeUserActivityMonitor(new ManualClock()))
             .AddJobs()
             .AddMedia()
             .AddUseCases()

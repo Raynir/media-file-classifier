@@ -3,7 +3,8 @@ using System.Runtime.InteropServices;
 namespace MediaFileClassifier.Desktop.Platform;
 
 /// <summary>
-/// Windows functions used by <see cref="WindowsKeyboardLayout"/> and the <c>--benchmark</c> console output.
+/// Windows functions used by <see cref="WindowsKeyboardLayout"/>, <see cref="WindowsPowerStatus"/>,
+/// <see cref="WindowsUserActivityMonitor"/> and the <c>--benchmark</c> console output.
 /// </summary>
 internal static unsafe partial class NativeMethods
 {
@@ -53,4 +54,55 @@ internal static unsafe partial class NativeMethods
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool AttachConsole(uint processId);
+
+    /// <summary>
+    /// Gets the power source and the battery's state.
+    /// </summary>
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetSystemPowerStatus(out SystemPowerStatus status);
+
+    /// <summary>
+    /// Gets when the session last had input, as a tick count.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetLastInputInfo(ref LastInputInfo info);
+
+    /// <summary>
+    /// Gets the clock <see cref="GetLastInputInfo"/> uses: milliseconds since Windows started, including sleep.
+    /// </summary>
+    [LibraryImport("kernel32.dll")]
+    internal static partial uint GetTickCount();
+
+    /// <summary>
+    /// Sends <c>WM_WTSSESSION_CHANGE</c> to a window; flags 0 is for the window's own session only.
+    /// </summary>
+    [LibraryImport("wtsapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool WTSRegisterSessionNotification(nint window, uint flags);
+
+    /// <summary>
+    /// <c>SYSTEM_POWER_STATUS</c>.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SystemPowerStatus
+    {
+        public byte AcLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public uint BatteryLifeTime;
+        public uint BatteryFullLifeTime;
+    }
+
+    /// <summary>
+    /// <c>LASTINPUTINFO</c>.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LastInputInfo
+    {
+        public uint Size;
+        public uint Time;
+    }
 }

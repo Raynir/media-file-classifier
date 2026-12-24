@@ -7,20 +7,28 @@ namespace MediaFileClassifier.Infrastructure.Capabilities;
 /// Sets the flags that depend only on the platform.
 /// </summary>
 /// <param name="platform">The platform services.</param>
-public sealed class PlatformCapabilityContributor(IPlatformServices platform) : ICapabilityContributor
+/// <param name="power">The power status.</param>
+/// <param name="activity">The user activity.</param>
+public sealed class PlatformCapabilityContributor(IPlatformServices platform, IPowerStatus power, IUserActivityMonitor activity) : ICapabilityContributor
 {
     /// <inheritdoc />
     public Task ContributeAsync(ICapabilityService capabilities, CancellationToken cancellationToken)
     {
-        if (platform.CanRevealInFileExplorer)
-        {
-            capabilities.SetAvailable(KnownCapabilities.RevealInFileExplorer);
-        }
-        else
-        {
-            capabilities.SetUnavailable(KnownCapabilities.RevealInFileExplorer, CapabilityReasons.NoFileExplorerOnPlatform());
-        }
-
+        Set(KnownCapabilities.RevealInFileExplorer, platform.CanRevealInFileExplorer, CapabilityReasons.NoFileExplorerOnPlatform());
+        Set(KnownCapabilities.PowerStatus, power.IsAvailable, CapabilityReasons.NotReportedByPlatform());
+        Set(KnownCapabilities.UserActivity, activity.IsAvailable, CapabilityReasons.NotReportedByPlatform());
         return Task.CompletedTask;
+
+        void Set(CapabilityDefinition capability, bool available, CapabilityReason reason)
+        {
+            if (available)
+            {
+                capabilities.SetAvailable(capability);
+            }
+            else
+            {
+                capabilities.SetUnavailable(capability, reason);
+            }
+        }
     }
 }

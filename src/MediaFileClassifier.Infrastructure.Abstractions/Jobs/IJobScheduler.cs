@@ -85,11 +85,11 @@ public interface IJobScheduler
     int GetPoolLimit(ResourcePool pool);
 
     /// <summary>
-    /// Changes the concurrency limit of a pool, e.g. when the settings change. Running work isn't interrupted; a
-    /// lower limit takes effect as work items finish.
+    /// Changes the concurrency limit of a pool, e.g. when the settings change or the computer runs on battery. Running
+    /// work isn't interrupted; a lower limit takes effect as work items finish.
     /// </summary>
     /// <param name="pool">The pool.</param>
-    /// <param name="limit">The most work items that run at once, at least 1.</param>
+    /// <param name="limit">The most work items that run at once; 0 starts nothing new, without pausing the pool.</param>
     void SetPoolLimit(ResourcePool pool, int limit);
 
     /// <summary>

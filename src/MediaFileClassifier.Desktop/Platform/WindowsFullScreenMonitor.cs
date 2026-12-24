@@ -21,6 +21,7 @@ internal sealed unsafe class WindowsFullScreenMonitor : IFullScreenMonitor
     internal const int ExclusiveFullScreen = 3;
 
     private const uint Maximized = 0x01000000;
+    private const uint Caption = 0x00C00000;
 
     // WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW and WS_EX_NOACTIVATE: overlays and the desktop itself, which aren't apps in
     // full screen.
@@ -88,8 +89,15 @@ internal sealed unsafe class WindowsFullScreenMonitor : IFullScreenMonitor
         return readWindows()
             .Where(window => (window.ExtendedStyle & NotAnApp) == 0 && window.Bounds.Cover(window.Monitor.WorkArea))
             .DistinctBy(window => window.Monitor)
-            .Any(window => (window.Style & Maximized) == 0 && window.Bounds.Cover(window.Monitor.Bounds));
+            .Any(FillsItsMonitor);
     }
+
+    // A browser that was maximized keeps that style in full screen, but it loses its caption and fits the monitor. A
+    // window that is only maximized has a caption or sticks out by its hidden border, also where the taskbar hides.
+    private static bool FillsItsMonitor(WindowInfo window) =>
+        (window.Style & Maximized) == 0
+            ? window.Bounds.Cover(window.Monitor.Bounds)
+            : (window.Style & Caption) != Caption && window.Bounds == window.Monitor.Bounds;
 
     /// <summary>
     /// Reads the visible windows, front to back.

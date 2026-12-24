@@ -37,6 +37,16 @@ public sealed class WindowsFullScreenMonitorTests
     }
 
     [Fact]
+    public void WindowThatWasMaximizedFirst_IsFullScreen_OnceItFitsTheMonitorWithoutACaption()
+    {
+        const uint withoutCaption = 0x170B0000;
+        var hiddenTaskbar = Main with { WorkArea = Main.Bounds };
+
+        Assert.True(Check(new WindowInfo(Main, Main.Bounds, withoutCaption, 0)));
+        Assert.False(Check(new WindowInfo(hiddenTaskbar, new PixelBounds(-8, -8, 2568, 1448), withoutCaption, 0)));
+    }
+
+    [Fact]
     public void FullScreenWindowBehindAMaximizedOne_DoesntCount()
     {
         Assert.False(Check(

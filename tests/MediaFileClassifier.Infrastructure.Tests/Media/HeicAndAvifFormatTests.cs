@@ -52,7 +52,6 @@ public sealed class HeicAndAvifFormatTests
     [InlineData("isom")]
     [InlineData("mp42")]
     [InlineData("qt  ")]
-    [InlineData("crx ")]
     [InlineData("heiz")]
     public async Task DetectAsync_OtherBrand_IsNeither(string major)
         => Assert.False((await DetectBytesAsync(HeifSamples.FileType(major, "avif"), "a.heic")).IsSupported);

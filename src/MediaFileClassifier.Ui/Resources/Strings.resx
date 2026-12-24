@@ -505,6 +505,9 @@
   <data name="Capability_TiffImages" xml:space="preserve">
     <value>TIFF pictures</value>
   </data>
+  <data name="Capability_RawImages" xml:space="preserve">
+    <value>RAW pictures</value>
+  </data>
   <data name="Capability_HeicImages" xml:space="preserve">
     <value>HEIC pictures</value>
   </data>

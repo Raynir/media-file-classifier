@@ -18,7 +18,7 @@ public sealed class MediaFormatRegistryTests
     {
         var registry = CreateRegistry();
 
-        Assert.Equal(["jpeg", "png", "webp", "gif", "tiff", "bmp", "heic", "avif", "mp4"], registry.Handlers.Select(handler => handler.FormatId));
+        Assert.Equal(["jpeg", "png", "webp", "gif", "tiff", "raw", "bmp", "heic", "avif", "mp4"], registry.Handlers.Select(handler => handler.FormatId));
         Assert.Equal("image/jpeg", registry.FindByFormatId("jpeg")?.MimeType);
         Assert.Equal("video/mp4", registry.FindByFormatId("MP4")?.MimeType);
         Assert.Null(registry.FindByFormatId("mov"));

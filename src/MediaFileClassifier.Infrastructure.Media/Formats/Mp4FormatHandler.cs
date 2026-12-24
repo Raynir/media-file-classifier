@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Infrastructure.Media.Metadata;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 
@@ -10,7 +11,8 @@ namespace MediaFileClassifier.Infrastructure.Media.Formats;
 /// <summary>
 /// MP4 video. Any video track makes a file a video, whatever its codec: H.264, HEVC and AV1 are the common ones, and
 /// whether FFmpeg can decode a file shows later, when its metadata and frames are read. Audio-only files and the
-/// relatives that share the container (QuickTime, 3GPP) are skipped (D010); HEIC and AVIF have their own handlers.
+/// relatives that share the container (QuickTime, 3GPP) are skipped (D010); HEIC, AVIF and Canon's CR3 have their own
+/// handlers.
 /// </summary>
 /// <param name="metadataExtractor">Reads the metadata.</param>
 /// <param name="thumbnailGenerator">Makes the thumbnails.</param>
@@ -24,7 +26,6 @@ public sealed class Mp4FormatHandler(VideoMetadataExtractor metadataExtractor, V
         "qt",   // QuickTime
         "3gp",  // 3GPP
         "3g2",  // 3GPP2
-        "crx",  // Canon raw
     ];
 
     /// <inheritdoc />
@@ -47,7 +48,7 @@ public sealed class Mp4FormatHandler(VideoMetadataExtractor metadataExtractor, V
 
     /// <inheritdoc />
     public bool MatchesSignature(ReadOnlySpan<byte> header)
-        => header.Length >= 8 && header[4..8].SequenceEqual("ftyp"u8) && HeifBrands.Detect(header) is null;
+        => header.Length >= 8 && header[4..8].SequenceEqual("ftyp"u8) && HeifBrands.Detect(header) is null && !RawFile.IsCr3(header);
 
     /// <inheritdoc />
     public async ValueTask<FormatInspection> InspectAsync(Stream content, CancellationToken cancellationToken)

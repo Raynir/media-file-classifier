@@ -26,6 +26,14 @@ public interface IImageFormatDecoder
     bool Matches(ReadOnlySpan<byte> header);
 
     /// <summary>
+    /// Checks the rest of the file, for a format that shares its signature with another one: many RAW files start like
+    /// any TIFF. Called only when <see cref="Matches"/> is <see langword="true"/>.
+    /// </summary>
+    /// <param name="content">The seekable file, positioned at the start. Its position may change.</param>
+    /// <returns><see langword="true"/> when the content is this format.</returns>
+    bool MatchesContent(Stream content) => true;
+
+    /// <summary>
     /// Decodes the picture, the first page of a file with several, into a file format SkiaSharp reads.
     /// </summary>
     /// <param name="content">The seekable file, positioned at the start.</param>

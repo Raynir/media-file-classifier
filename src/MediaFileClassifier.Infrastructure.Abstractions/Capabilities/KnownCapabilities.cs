@@ -18,6 +18,11 @@ public static class KnownCapabilities
     public static readonly CapabilityDefinition TiffImages = new("media.format.tiff", "TiffImages");
 
     /// <summary>
+    /// Reading the embedded pictures of RAW camera files (E03-S08-T05).
+    /// </summary>
+    public static readonly CapabilityDefinition RawImages = new("media.format.raw", "RawImages");
+
+    /// <summary>
     /// Decoding HEIC and HEIF pictures (E03-S08-T01). Needs the operating system's codec (D1030).
     /// </summary>
     public static readonly CapabilityDefinition HeicImages = new("media.format.heic", "HeicImages");

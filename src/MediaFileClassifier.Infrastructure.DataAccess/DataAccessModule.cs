@@ -23,6 +23,7 @@ public static class DataAccessModule
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ILibraryStore, LibraryStore>();
         services.TryAddSingleton<ILibraryDeleter, LibraryDeleter>();
+        services.TryAddSingleton<Abstractions.LibraryBackups.ILibraryBackupFiles, LibraryBackups.LibraryBackupFiles>();
         services.TryAddSingleton<Abstractions.LibraryPackages.ILibraryPackageValidator, LibraryPackages.LibraryPackageValidator>();
         services.TryAddSingleton<Abstractions.LibraryPackages.ILibraryPackageReader, LibraryPackages.LibraryPackageReader>();
 

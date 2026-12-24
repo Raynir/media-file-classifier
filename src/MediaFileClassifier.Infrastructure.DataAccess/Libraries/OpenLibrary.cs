@@ -23,6 +23,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
     Justification = "A settings change may still wait on or release the gate while the library closes; the semaphore holds no handle that needs disposing.")]
 internal sealed class OpenLibrary : IOpenLibrary
 {
+    private readonly LibraryMaintenance maintenance;
     private readonly LibraryConnectionFactory connections;
     private readonly LibraryWriter writer;
     private readonly LibraryLock heldLock;
@@ -70,7 +71,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         var embeddings = new EmbeddingRepository(connections, writer);
         Embeddings = embeddings;
         Search = new SearchStore(connections, writer);
-        Maintenance = new LibraryMaintenance(connections, writer);
+        maintenance = new LibraryMaintenance(connections, writer);
         PackageWriter = new LibraryPackageWriter(connections, timeProvider);
         ImportReport = new PackageImportReportStore(connections, writer, loggerFactory.CreateLogger<PackageImportReportStore>());
         PackageMerger = new LibraryPackageMerger(
@@ -174,7 +175,7 @@ internal sealed class OpenLibrary : IOpenLibrary
     public ISearchStore Search { get; }
 
     /// <inheritdoc />
-    public ILibraryMaintenance Maintenance { get; }
+    public ILibraryMaintenance Maintenance => maintenance;
 
     /// <summary>
     /// Starts the writer of a library whose lock is held and whose schema is current.
@@ -254,6 +255,7 @@ internal sealed class OpenLibrary : IOpenLibrary
             return;
         }
 
+        await maintenance.StopBackupsAsync().ConfigureAwait(false);
         await writer.DisposeAsync().ConfigureAwait(false);
         connections.Close();
         heldLock.Dispose();

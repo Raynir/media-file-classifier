@@ -32,4 +32,9 @@ public static class KnownCapabilities
     /// Telling how long the user hasn't used the computer (E05-S06-T01).
     /// </summary>
     public static readonly CapabilityDefinition UserActivity = new("platform.user-activity", "UserActivity");
+
+    /// <summary>
+    /// Telling whether an app is in full screen (E05-S06-T04).
+    /// </summary>
+    public static readonly CapabilityDefinition FullScreen = new("platform.full-screen", "FullScreen");
 }

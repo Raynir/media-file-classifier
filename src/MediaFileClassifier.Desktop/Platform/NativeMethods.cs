@@ -4,10 +4,30 @@ namespace MediaFileClassifier.Desktop.Platform;
 
 /// <summary>
 /// Windows functions used by <see cref="WindowsKeyboardLayout"/>, <see cref="WindowsPowerStatus"/>,
-/// <see cref="WindowsUserActivityMonitor"/> and the <c>--benchmark</c> console output.
+/// <see cref="WindowsUserActivityMonitor"/>, <see cref="WindowsFullScreenMonitor"/> and the <c>--benchmark</c> console output.
 /// </summary>
 internal static unsafe partial class NativeMethods
 {
+    /// <summary>
+    /// <c>DWMWA_CLOAKED</c>.
+    /// </summary>
+    internal const uint DwmCloaked = 14;
+
+    /// <summary>
+    /// <c>MONITOR_DEFAULTTONEAREST</c>.
+    /// </summary>
+    internal const uint NearestMonitor = 2;
+
+    /// <summary>
+    /// <c>GWL_STYLE</c>.
+    /// </summary>
+    internal const int WindowStyle = -16;
+
+    /// <summary>
+    /// <c>GWL_EXSTYLE</c>.
+    /// </summary>
+    internal const int WindowExtendedStyle = -20;
+
     /// <summary>
     /// Gets the keyboard layout of a thread; 0 is the calling thread.
     /// </summary>
@@ -81,6 +101,77 @@ internal static unsafe partial class NativeMethods
     [LibraryImport("wtsapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool WTSRegisterSessionNotification(nint window, uint flags);
+
+    /// <summary>
+    /// Gets whether notifications may show, e.g. not over a game; a negative result is an error.
+    /// </summary>
+    [LibraryImport("shell32.dll")]
+    internal static partial int SHQueryUserNotificationState(out int state);
+
+    /// <summary>
+    /// Calls back for each top-level window, front to back.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EnumWindows(delegate* unmanaged<nint, nint, int> callback, nint parameter);
+
+    /// <summary>
+    /// Gets whether a window is shown, even if others cover it.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsWindowVisible(nint window);
+
+    /// <summary>
+    /// Gets whether a window is minimized.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsIconic(nint window);
+
+    /// <summary>
+    /// Gets a window's bounds.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetWindowRect(nint window, out WindowsFullScreenMonitor.PixelBounds bounds);
+
+    /// <summary>
+    /// Gets a window's style.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    internal static partial int GetWindowLongW(nint window, int index);
+
+    /// <summary>
+    /// Gets the monitor a window is on.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    internal static partial nint MonitorFromWindow(nint window, uint flags);
+
+    /// <summary>
+    /// Gets a monitor's bounds.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetMonitorInfoW(nint monitor, ref MonitorInfoData info);
+
+    /// <summary>
+    /// Gets a window attribute of the desktop compositor; a negative result is an error.
+    /// </summary>
+    [LibraryImport("dwmapi.dll")]
+    internal static partial int DwmGetWindowAttribute(nint window, uint attribute, out int value, uint size);
+
+    /// <summary>
+    /// <c>MONITORINFO</c>.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MonitorInfoData
+    {
+        public uint Size;
+        public WindowsFullScreenMonitor.PixelBounds Monitor;
+        public WindowsFullScreenMonitor.PixelBounds WorkArea;
+        public uint Flags;
+    }
 
     /// <summary>
     /// <c>SYSTEM_POWER_STATUS</c>.

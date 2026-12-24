@@ -146,6 +146,7 @@ internal sealed class ImportTestBed : IAsyncDisposable
             // Retries of transient failures (E05-S04) don't wait in tests.
             .AddSingleton(new RetryPolicy(5, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40)))
             .AddSingleton<IPowerStatus>(new FakePowerStatus())
+            .AddSingleton<IFullScreenMonitor>(new FakeFullScreenMonitor())
             .AddSingleton<IUserActivityMonitor>(new FakeUserActivityMonitor(new ManualClock()))
             .AddJobs()
             .AddMedia()

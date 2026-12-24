@@ -9,7 +9,12 @@ namespace MediaFileClassifier.Infrastructure.Capabilities;
 /// <param name="platform">The platform services.</param>
 /// <param name="power">The power status.</param>
 /// <param name="activity">The user activity.</param>
-public sealed class PlatformCapabilityContributor(IPlatformServices platform, IPowerStatus power, IUserActivityMonitor activity) : ICapabilityContributor
+/// <param name="fullScreen">The full-screen detection.</param>
+public sealed class PlatformCapabilityContributor(
+    IPlatformServices platform,
+    IPowerStatus power,
+    IUserActivityMonitor activity,
+    IFullScreenMonitor fullScreen) : ICapabilityContributor
 {
     /// <inheritdoc />
     public Task ContributeAsync(ICapabilityService capabilities, CancellationToken cancellationToken)
@@ -17,6 +22,7 @@ public sealed class PlatformCapabilityContributor(IPlatformServices platform, IP
         Set(KnownCapabilities.RevealInFileExplorer, platform.CanRevealInFileExplorer, CapabilityReasons.NoFileExplorerOnPlatform());
         Set(KnownCapabilities.PowerStatus, power.IsAvailable, CapabilityReasons.NotReportedByPlatform());
         Set(KnownCapabilities.UserActivity, activity.IsAvailable, CapabilityReasons.NotReportedByPlatform());
+        Set(KnownCapabilities.FullScreen, fullScreen.IsAvailable, CapabilityReasons.NotReportedByPlatform());
         return Task.CompletedTask;
 
         void Set(CapabilityDefinition capability, bool available, CapabilityReason reason)

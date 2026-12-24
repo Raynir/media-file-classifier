@@ -39,6 +39,10 @@ internal static class DesktopPlatformModule
         services.TryAddSingleton<IFileTrash, WindowsFileTrash>();
         services.TryAddSingleton<WindowsVolumeWatcher>();
         services.TryAddSingleton<IVolumeWatcher>(provider => provider.GetRequiredService<WindowsVolumeWatcher>());
+        services.TryAddSingleton<WindowsPowerStatus>();
+        services.TryAddSingleton<IPowerStatus>(provider => provider.GetRequiredService<WindowsPowerStatus>());
+        services.TryAddSingleton<WindowsUserActivityMonitor>();
+        services.TryAddSingleton<IUserActivityMonitor>(provider => provider.GetRequiredService<WindowsUserActivityMonitor>());
         return services;
     }
 }

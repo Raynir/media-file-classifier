@@ -26,6 +26,11 @@ public static class JobsModule
         services.TryAddSingleton<Func<ISettingsStore>>(provider => () => provider.GetRequiredService<ISettingsStore>());
         services.TryAddSingleton<IJobSystem, JobSystem>();
 
+        // The slowdowns on battery and while the user is active, which the user can override (E05-S06-T02).
+        services.TryAddSingleton<ThrottlingRule>();
+        services.TryAddSingleton<IProcessingSpeedOverride>(provider => provider.GetRequiredService<ThrottlingRule>());
+        services.AddSingleton<IPoolLimitRule>(provider => provider.GetRequiredService<ThrottlingRule>());
+
         // The CPU pool's default limit comes from the hardware; AddInfrastructure registers the settings for the window.
         services.TryAddSingleton(provider => new ProcessingSettings(provider.GetRequiredService<IHardwareInfo>().DefaultParallelism));
         services.TryAddSingleton<JobProgressTracker>();

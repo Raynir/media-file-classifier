@@ -58,6 +58,11 @@ The job system (E05-S01) runs every long operation: import stages, AI analysis, 
 ## Scheduling
 
 - **Pools:** I/O, CPU and AI, each with its own concurrency limit. The defaults are 4 for I/O, `IHardwareInfo.DefaultParallelism` for the CPU, and 1 for AI. `AppSettings.Processing` overrides them, and `SetPoolLimit` changes them at runtime (E17).
+- **Lower limits for now (E05-S06):** each `IPoolLimitRule` can lower the pools' limits while something holds, down to 0 (nothing new starts, running work finishes, and the pool isn't paused). `JobSystem` uses the lowest answer and applies it whenever a rule changes. A new reason, such as the time windows of MFC-618, is one more registered rule.
+  - `ThrottlingRule` slows down on battery (AI 0, the others 1) and while the user is active (half the limits, AI 1). Both are off by default (`ThrottlingSettings`). The user is idle after 2 minutes without input, or at once when the session is locked.
+  - Slowing down is immediate. Speeding up needs 30 seconds of steady mains power, or the idle time.
+  - `IProcessingSpeedOverride.IsFullSpeed` ignores both slowdowns until it's switched off or the app closes.
+  - `IPowerStatus` and `IUserActivityMonitor` come from the platform head. Without them the capabilities `platform.power-status` and `platform.user-activity` are off, and nothing slows down.
 - **Order:** user-initiated actions first, then boosted items, then by `JobPriority` (import, AI analysis, full hashing, maintenance), then oldest first.
 - **Dispatcher:** one loop per open library, on the thread pool, never on the UI thread. It reads ahead up to 64 queued work items per pool from the database, in run order, and reads again when new work arrives. Handlers run on thread-pool threads.
 

@@ -1,6 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
-using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediatR;
@@ -14,10 +14,11 @@ namespace MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
 /// <see cref="MaxBatch"/>) and queued as one job, so an import of thousands of files doesn't create thousands of jobs.
 /// </summary>
 /// <remarks>
-/// Items still waiting when the library closes, or when the setting is switched off, are dropped. They stay Pending,
-/// so "analyze pending items" and the prompt when the setting is switched on pick them up.
+/// Items still waiting when the library closes are queued before it does, so they are analyzed when it's opened again.
+/// Items still waiting when the setting is switched off are dropped. They stay Pending, so "analyze pending items" and
+/// the prompt when the setting is switched on pick them up.
 /// </remarks>
-public sealed partial class AutoAnalyzeBatcher : IDisposable
+public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDisposable
 {
     /// <summary>
     /// The most items one batch holds before it is queued without waiting.
@@ -30,32 +31,28 @@ public sealed partial class AutoAnalyzeBatcher : IDisposable
     public static readonly TimeSpan Delay = TimeSpan.FromSeconds(2);
 
     private readonly ISettingsStore settings;
-    private readonly ILibrarySession session;
     private readonly ISender sender;
     private readonly TimeProvider clock;
     private readonly ILogger<AutoAnalyzeBatcher> logger;
     private readonly Lock gate = new();
-    private List<Id<MediaItem>> buffer = [];
-    private IOpenLibrary? bufferLibrary;
+    private readonly HashSet<Batch> sending = [];
+    private Batch? collecting;
     private ITimer? timer;
     private bool disposed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AutoAnalyzeBatcher"/> class.
     /// </summary>
-    /// <param name="settings">The setting values.</param>
-    /// <param name="session">The open library.</param>
+    /// <param name="settings">Tells when the setting is switched off.</param>
     /// <param name="sender">Sends <see cref="AnalyzeItemsCommand"/>.</param>
     /// <param name="clock">The clock the delay runs on.</param>
     /// <param name="logger">Logger.</param>
-    public AutoAnalyzeBatcher(ISettingsStore settings, ILibrarySession session, ISender sender, TimeProvider clock, ILogger<AutoAnalyzeBatcher> logger)
+    public AutoAnalyzeBatcher(ISettingsStore settings, ISender sender, TimeProvider clock, ILogger<AutoAnalyzeBatcher> logger)
     {
         this.settings = settings;
-        this.session = session;
         this.sender = sender;
         this.clock = clock;
         this.logger = logger;
-        session.CurrentChanged += OnLibraryChanged;
         settings.Changed += OnSettingChanged;
     }
 
@@ -68,23 +65,26 @@ public sealed partial class AutoAnalyzeBatcher : IDisposable
         {
             lock (gate)
             {
-                return buffer.Count;
+                return collecting?.Items.Count ?? 0;
             }
         }
     }
 
     /// <summary>
-    /// Adds a registered item, unless automatic analysis is off.
+    /// Adds a registered item, unless automatic analysis is off in its library.
     /// </summary>
+    /// <param name="scheduler">The scheduler of the item's library. That library may be closing while the next one is already the open one.</param>
     /// <param name="itemId">The item.</param>
-    public void Add(Id<MediaItem> itemId)
+    public void Add(IJobScheduler scheduler, Id<MediaItem> itemId)
     {
-        if (!IsOn() || session.Current is not { } library)
+        ArgumentNullException.ThrowIfNull(scheduler);
+        if (!IsOn(scheduler))
         {
             return;
         }
 
-        List<Id<MediaItem>>? full = null;
+        Batch? other = null;
+        Batch? full = null;
         lock (gate)
         {
             if (disposed)
@@ -92,16 +92,16 @@ public sealed partial class AutoAnalyzeBatcher : IDisposable
                 return;
             }
 
-            if (!ReferenceEquals(bufferLibrary, library))
+            if (collecting is not null && !ReferenceEquals(collecting.Scheduler, scheduler))
             {
-                buffer = [];
-                bufferLibrary = library;
+                other = TakeLocked();
             }
 
-            buffer.Add(itemId);
-            if (buffer.Count >= MaxBatch)
+            collecting ??= new Batch(scheduler);
+            collecting.Items.Add(itemId);
+            if (collecting.Items.Count >= MaxBatch)
             {
-                full = TakeLocked(out _);
+                full = TakeLocked();
             }
             else
             {
@@ -109,10 +109,8 @@ public sealed partial class AutoAnalyzeBatcher : IDisposable
             }
         }
 
-        if (full is not null)
-        {
-            _ = SendAsync(library, full);
-        }
+        _ = SendAsync(other);
+        _ = SendAsync(full);
     }
 
     /// <summary>
@@ -121,85 +119,124 @@ public sealed partial class AutoAnalyzeBatcher : IDisposable
     /// <returns>A task that completes when the batch is queued.</returns>
     public Task FlushAsync()
     {
-        List<Id<MediaItem>> items;
-        IOpenLibrary? library;
+        Batch? batch;
         lock (gate)
         {
-            items = TakeLocked(out library);
+            batch = TakeLocked();
         }
 
-        return library is null ? Task.CompletedTask : SendAsync(library, items);
+        return SendAsync(batch);
+    }
+
+    /// <inheritdoc />
+    public async Task OnStoppedAsync(IJobScheduler scheduler)
+    {
+        Batch? waiting = null;
+        Task[] underway;
+        lock (gate)
+        {
+            // Batches whose time ended just now are still being stored.
+            underway = [.. sending.Where(batch => ReferenceEquals(batch.Scheduler, scheduler)).Select(batch => batch.Sent.Task)];
+            if (ReferenceEquals(collecting?.Scheduler, scheduler))
+            {
+                waiting = TakeLocked();
+            }
+        }
+
+        await SendAsync(waiting).ConfigureAwait(false);
+        await Task.WhenAll(underway).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        session.CurrentChanged -= OnLibraryChanged;
         settings.Changed -= OnSettingChanged;
         lock (gate)
         {
             disposed = true;
-            Discard();
+            DiscardLocked();
         }
     }
 
-    private bool IsOn() => settings.IsAvailable(SettingScope.Library) && settings.Get(KnownSettings.AnalyzeAutomatically);
+    // The library's own value: the settings store has the open library's, which may be the next one already.
+    private static bool IsOn(IJobScheduler scheduler) => scheduler.Library.Library.Settings.AnalyzeAutomatically;
 
-    private List<Id<MediaItem>> TakeLocked(out IOpenLibrary? library)
+    // The batch counts as being sent from here on, so a library that closes now waits for it.
+    private Batch? TakeLocked()
     {
-        var items = buffer;
-        library = bufferLibrary;
-        buffer = [];
-        timer?.Dispose();
-        timer = null;
-        return items;
-    }
-
-    private void Discard()
-    {
-        buffer = [];
-        bufferLibrary = null;
-        timer?.Dispose();
-        timer = null;
-    }
-
-    private void OnLibraryChanged(object? sender, EventArgs e)
-    {
-        lock (gate)
+        var batch = collecting;
+        if (batch is not null)
         {
-            Discard();
+            sending.Add(batch);
         }
+
+        DiscardLocked();
+        return batch;
+    }
+
+    private void DiscardLocked()
+    {
+        collecting = null;
+        timer?.Dispose();
+        timer = null;
     }
 
     private void OnSettingChanged(object? sender, SettingChangedEventArgs e)
     {
-        if (e.Setting.Key == KnownSettings.AnalyzeAutomatically.Key && !IsOn())
-        {
-            lock (gate)
-            {
-                Discard();
-            }
-        }
-    }
-
-    private async Task SendAsync(IOpenLibrary library, List<Id<MediaItem>> items)
-    {
-        // The setting or the library may have changed while the batch collected.
-        if (items.Count == 0 || !IsOn() || !ReferenceEquals(session.Current, library))
+        if (e.Setting.Key != KnownSettings.AnalyzeAutomatically.Key)
         {
             return;
         }
 
+        lock (gate)
+        {
+            if (collecting is not null && !IsOn(collecting.Scheduler))
+            {
+                DiscardLocked();
+            }
+        }
+    }
+
+    private async Task SendAsync(Batch? batch)
+    {
+        if (batch is null)
+        {
+            return;
+        }
+
+        var items = batch.Items;
         try
         {
-            await sender.Send(new AnalyzeItemsCommand(items, Description: items.Count == 1 ? "Analyze 1 new item" : $"Analyze {items.Count} new items")).ConfigureAwait(false);
+            // The setting may have changed while the batch collected.
+            if (IsOn(batch.Scheduler))
+            {
+                await sender.Send(new AnalyzeItemsCommand(items, Description: items.Count == 1 ? "Analyze 1 new item" : $"Analyze {items.Count} new items") { Scheduler = batch.Scheduler }).ConfigureAwait(false);
+            }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             LogFailed(ex, items.Count);
+        }
+        finally
+        {
+            lock (gate)
+            {
+                sending.Remove(batch);
+            }
+
+            batch.Sent.SetResult();
         }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't queue the automatic analysis of {Count} new items")]
     private partial void LogFailed(Exception exception, int count);
+
+    private sealed class Batch(IJobScheduler scheduler)
+    {
+        public IJobScheduler Scheduler { get; } = scheduler;
+
+        public List<Id<MediaItem>> Items { get; } = [];
+
+        public TaskCompletionSource Sent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 }

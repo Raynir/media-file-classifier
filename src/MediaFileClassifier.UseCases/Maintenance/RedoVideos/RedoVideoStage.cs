@@ -98,7 +98,7 @@ public sealed class RedoVideoStage(IMediaFileSource files, IMediaFormatRegistry 
         // which case "Analyze pending items" picks it up.
         if (item.Status == MediaItemStatus.Pending)
         {
-            ((AutoAnalyzeBatcher)services.GetService(typeof(AutoAnalyzeBatcher))!).Add(item.Id);
+            ((AutoAnalyzeBatcher)services.GetService(typeof(AutoAnalyzeBatcher))!).Add(context.Scheduler, item.Id);
         }
     }
 }

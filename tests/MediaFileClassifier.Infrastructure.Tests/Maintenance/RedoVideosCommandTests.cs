@@ -2,7 +2,6 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
-using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
@@ -90,7 +89,7 @@ public sealed class RedoVideosCommandTests : IAsyncLifetime
         var before = await bed.Library.Items.GetTechnicalMetadataAsync(video.Id, Token);
         Assert.Contains(before!.Warnings, warning => warning.Code == ThumbnailWarnings.ThumbnailFfmpegUnavailable);
         Assert.False(File.Exists(bed.Library.Layout.GetThumbnailPath(video.Id, ThumbnailSize.Small)));
-        bed.Store.SetValue(KnownSettings.AnalyzeAutomatically, true);
+        await bed.Library.UpdateSettingsAsync(current => current with { AnalyzeAutomatically = true }, Token);
         Capabilities.SetAvailable(KnownCapabilities.VideoAnalysis);
 
         var result = await bed.Sender.Send(new RedoVideosCommand(), Token);

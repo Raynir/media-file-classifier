@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Hashing;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using SkiaSharp;
 
 namespace MediaFileClassifier.Infrastructure.Hashing;
@@ -12,7 +13,8 @@ namespace MediaFileClassifier.Infrastructure.Hashing;
 /// it is a 1 bit, in row-major order from the most significant bit. Resampling is done here rather than by Skia, so
 /// the hash doesn't depend on Skia's filtering.
 /// </remarks>
-public sealed class SkiaPerceptualHasher : IPerceptualHasher
+/// <param name="converter">Converts the formats SkiaSharp can't read.</param>
+public sealed class SkiaPerceptualHasher(IImageConverter converter) : IPerceptualHasher
 {
     private const int SampleSize = 32;
     private const int HashSize = 8;
@@ -100,9 +102,21 @@ public sealed class SkiaPerceptualHasher : IPerceptualHasher
         return hash;
     }
 
-    private static double[]? Decode(Stream content)
+    private double[]? Decode(Stream content)
     {
         var seekable = content.CanSeek ? content : CopyToMemory(content);
+        try
+        {
+            if (converter.TryConvert(seekable, upright: true, maxLongestEdge: null, CancellationToken.None) is { } converted)
+            {
+                seekable = new MemoryStream(converted, writable: false);
+            }
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+
         using var codec = SKCodec.Create(new SKManagedStream(seekable, disposeManagedStream: !ReferenceEquals(seekable, content)));
         if (codec is null || codec.Info.Width <= 0 || codec.Info.Height <= 0)
         {

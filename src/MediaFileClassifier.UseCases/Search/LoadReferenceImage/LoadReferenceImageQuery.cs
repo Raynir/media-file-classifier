@@ -52,7 +52,7 @@ public enum ReferenceImageProblem
     None,
 
     /// <summary>
-    /// It isn't one of the MVP image formats (D010): JPEG, PNG, WebP or GIF. Videos are rejected too.
+    /// It isn't one of the image formats the app reads: JPEG, PNG, WebP, GIF, TIFF or BMP. Videos are rejected too.
     /// </summary>
     UnsupportedFormat,
 

@@ -13,6 +13,11 @@ public static class KnownCapabilities
     public static readonly CapabilityDefinition RevealInFileExplorer = new("platform.reveal-in-file-explorer", "RevealInFileExplorer");
 
     /// <summary>
+    /// Decoding TIFF pictures (E03-S08-T04).
+    /// </summary>
+    public static readonly CapabilityDefinition TiffImages = new("media.format.tiff", "TiffImages");
+
+    /// <summary>
     /// Reading video metadata and frames, and extracting audio for transcription. Needs FFmpeg.
     /// </summary>
     public static readonly CapabilityDefinition VideoAnalysis = new("media.video-analysis", "VideoAnalysis");

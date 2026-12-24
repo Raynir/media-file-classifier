@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Search.LoadReferenceImage;
@@ -10,8 +11,11 @@ namespace MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 /// any still or animated MVP image is accepted. The embedding model uses an animation's first frame.
 /// </summary>
 /// <param name="formats">The supported formats.</param>
-public sealed class LoadReferenceImageQueryHandler(IMediaFormatRegistry formats) : IRequestHandler<LoadReferenceImageQuery, ReferenceImageLoad>
+/// <param name="converter">Converts the formats the models and the app can't show directly.</param>
+public sealed class LoadReferenceImageQueryHandler(IMediaFormatRegistry formats, IImageConverter converter) : IRequestHandler<LoadReferenceImageQuery, ReferenceImageLoad>
 {
+    private const int MaxConvertedEdge = 2048;
+
     /// <inheritdoc />
     public async Task<ReferenceImageLoad> Handle(LoadReferenceImageQuery request, CancellationToken cancellationToken)
     {
@@ -36,7 +40,16 @@ public sealed class LoadReferenceImageQueryHandler(IMediaFormatRegistry formats)
             return new ReferenceImageLoad(null, ReferenceImageProblem.UnsupportedFormat);
         }
 
-        return new ReferenceImageLoad(new ReferenceImage(new AiImage(bytes, handler.MimeType, name), name), ReferenceImageProblem.None);
+        try
+        {
+            // The picture stays in memory as long as the search, so one that has to be converted is also scaled down.
+            var image = await Task.Run(() => converter.ConvertIfNeeded(bytes, MaxConvertedEdge, cancellationToken), cancellationToken).ConfigureAwait(false);
+            return new ReferenceImageLoad(new ReferenceImage(new AiImage(image, handler.MimeType, name), name), ReferenceImageProblem.None);
+        }
+        catch (InvalidDataException)
+        {
+            return new ReferenceImageLoad(null, ReferenceImageProblem.Unreadable);
+        }
     }
 
     // Unlike an import, the content alone decides: a picture from a browser may be called "image.jfif" or have no

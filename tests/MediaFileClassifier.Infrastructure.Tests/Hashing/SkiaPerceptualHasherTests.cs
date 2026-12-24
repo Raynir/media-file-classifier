@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Hashing;
 using MediaFileClassifier.Infrastructure.Hashing;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Media;
 using SkiaSharp;
 
@@ -11,7 +12,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Hashing;
 /// </summary>
 public sealed class SkiaPerceptualHasherTests
 {
-    private readonly SkiaPerceptualHasher hasher = new();
+    private readonly SkiaPerceptualHasher hasher = new(TestImages.Converter);
 
     public static TheoryData<string> DecodableImages =>
     [

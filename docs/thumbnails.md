@@ -48,3 +48,11 @@ The preview's keyframe strip (E14-S13, D227) shows a picture for each keyframe o
 ## Placeholders
 
 `MediaThumbnail` in `Ui/Controls` is the thumbnail cell. It shows the thumbnail when there is one. Otherwise it shows a placeholder: the media type's icon (image, animated image or video) on a tile, with an error badge when generation failed. The placeholder is drawn rather than stored, so it follows the theme and stays sharp at any grid size, and the media browser never shows an empty cell. The look is provisional until the media browser design (E14).
+
+## Formats SkiaSharp can't read
+
+`IImageConverter` (E03-S08) is the one place that knows them. Everything that decodes a picture file (thumbnails, preview, perceptual hash, AI analysis, image search and collection covers) passes it through the converter first. JPEG, PNG, GIF, WebP and BMP come back untouched. A TIFF becomes an in-memory 32-bit sRGB BMP of its first page.
+
+To add a format, implement `IImageFormatDecoder` and register it in `AddMedia`, with its `IMediaFormatHandler`. Its `UnavailableReason` says why it can't be decoded on this device, and `ImageFormatCapabilityContributor` reports that as a capability flag.
+
+`TiffImageDecoder` uses LibTiff.NET, which is managed code. It checks the sizes a file claims before reserving memory, refuses pages over 200 megapixels, and converts pages over 50 megapixels one at a time: a 200-megapixel page took up to 2.9 GB at its peak.

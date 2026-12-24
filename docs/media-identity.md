@@ -22,7 +22,7 @@ The interfaces are in `Infrastructure.Abstractions/Hashing` and `Infrastructure.
 
 ### Perceptual hash
 
-`SkiaPerceptualHasher` decodes with SkiaSharp, the version Avalonia ships, so it needs no other native library and works on Android.
+`SkiaPerceptualHasher` decodes with SkiaSharp, the version Avalonia ships, so it needs no other native library and works on Android. Formats SkiaSharp can't read, such as TIFF, go through `IImageConverter` first (see `docs/thumbnails.md`).
 
 1. Decode the first frame. Animated GIFs and WebPs are hashed by their first frame. JPEGs are decoded at reduced scale, to at least 128 px on the shorter side.
 2. Composite over white, and convert to luma (Rec. 601).

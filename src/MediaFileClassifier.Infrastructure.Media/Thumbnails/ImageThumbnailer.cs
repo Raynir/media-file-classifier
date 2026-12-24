@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using Microsoft.Extensions.Logging;
@@ -10,15 +11,16 @@ namespace MediaFileClassifier.Infrastructure.Media.Thumbnails;
 /// Makes the thumbnails of still images (E03-S04-T01): decodes with SkiaSharp, turns the picture upright by its EXIF
 /// orientation, scales it with high-quality resampling and encodes WebP.
 /// </summary>
+/// <param name="converter">Converts the formats SkiaSharp can't read.</param>
 /// <param name="logger">Logger.</param>
-public sealed partial class ImageThumbnailer(ILogger<ImageThumbnailer> logger) : IThumbnailGenerator
+public sealed partial class ImageThumbnailer(IImageConverter converter, ILogger<ImageThumbnailer> logger) : IThumbnailGenerator
 {
     /// <inheritdoc />
     public async Task<ThumbnailImages> GenerateAsync(MediaContent content, MediaFormatDetection format, TechnicalMetadata metadata, CancellationToken cancellationToken)
     {
         try
         {
-            using var data = await SkiaDecoding.ReadAsync(content, cancellationToken).ConfigureAwait(false);
+            using var data = await SkiaDecoding.ReadAsync(content, converter, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             using var codec = SkiaDecoding.OpenCodec(data);
             using var upright = OrientationTransform.Apply(SkiaDecoding.DecodeStill(codec, ThumbnailEncoder.SourceLongestEdge, (int)ThumbnailSize.Large), metadata.Orientation);

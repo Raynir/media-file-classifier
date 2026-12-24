@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
 using SkiaSharp;
@@ -8,15 +9,23 @@ namespace MediaFileClassifier.Infrastructure.Media.Thumbnails;
 /// Decodes preview images with Skia (E14-S05-T02). A JPEG is decoded straight at a reduced scale, which is what
 /// makes a 50-megapixel photo quick to preview; other formats are decoded whole and then scaled down.
 /// </summary>
-public sealed class SkiaPreviewDecoder : IPreviewDecoder
+/// <param name="converter">Converts the formats SkiaSharp can't read.</param>
+public sealed class SkiaPreviewDecoder(IImageConverter converter) : IPreviewDecoder
 {
     /// <inheritdoc />
     public async Task<DecodedImage> DecodeAsync(MediaContent content, int? maxLongestEdge, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
-        using var data = await SkiaDecoding.ReadAsync(content, cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        return await Task.Run(() => Decode(data, maxLongestEdge), cancellationToken).ConfigureAwait(false);
+
+        // Reading includes converting, which takes seconds for a large TIFF, so it leaves the caller's thread too.
+        return await Task.Run(
+            async () =>
+            {
+                using var data = await SkiaDecoding.ReadAsync(content, converter, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return Decode(data, maxLongestEdge);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static DecodedImage Decode(SKData data, int? maxLongestEdge)

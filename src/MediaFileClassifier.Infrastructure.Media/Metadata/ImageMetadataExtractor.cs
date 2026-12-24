@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Media.Formats;
 using MetadataExtractor;
+using MetadataExtractor.Formats.Bmp;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.Gif;
 using MetadataExtractor.Formats.Icc;
@@ -53,7 +54,7 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
 
         var ifd0 = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
         var subIfd = directories.OfType<ExifSubIfdDirectory>().FirstOrDefault();
-        var (width, height) = ReadDimensions(directories);
+        var (width, height) = ReadDimensions(directories, format);
         var (dateTaken, dateTakenOffset) = ReadDateTaken(subIfd, warnings);
         var animation = format.MediaType == MediaType.AnimatedImage
             ? await ReadAnimationAsync(content, format, warnings, cancellationToken)
@@ -120,7 +121,7 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
         }
     }
 
-    private static (int? Width, int? Height) ReadDimensions(IReadOnlyList<MetadataDirectory> directories)
+    private static (int? Width, int? Height) ReadDimensions(IReadOnlyList<MetadataDirectory> directories, MediaFormatDetection format)
     {
         foreach (var directory in directories)
         {
@@ -130,15 +131,20 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
                 PngDirectory => (PngDirectory.TagImageWidth, PngDirectory.TagImageHeight),
                 WebPDirectory => (WebPDirectory.TagImageWidth, WebPDirectory.TagImageHeight),
                 GifHeaderDirectory => (GifHeaderDirectory.TagImageWidth, GifHeaderDirectory.TagImageHeight),
+                BmpHeaderDirectory => (BmpHeaderDirectory.TagImageWidth, BmpHeaderDirectory.TagImageHeight),
+
+                // The EXIF of other formats has these tags too, but there they may be out of date.
+                ExifIfd0Directory when format.Handler?.FormatId == "tiff" => (ExifDirectoryBase.TagImageWidth, ExifDirectoryBase.TagImageHeight),
                 _ => ((int, int)?)null,
             };
             if (tags is var (widthTag, heightTag)
                 && directory.TryGetInt32(widthTag, out var width)
                 && directory.TryGetInt32(heightTag, out var height)
                 && width > 0
-                && height > 0)
+                && height is not (0 or int.MinValue))
             {
-                return (width, height);
+                // The height of a BMP stored from top to bottom is negative.
+                return (width, Math.Abs(height));
             }
         }
 

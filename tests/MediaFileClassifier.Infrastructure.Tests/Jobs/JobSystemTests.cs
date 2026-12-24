@@ -419,7 +419,7 @@ public sealed class JobSystemTests : IAsyncLifetime
     private JobSystem CreateSystem(IProcessingLimiter limiter, params IStageHandler[] handlers) =>
         new(handlers, () => settings, processing, Progress, TimeProvider.System, NullLogger<JobSystem>.Instance, limiter: limiter);
 
-    private sealed class FakeLimiter(ProcessingLevel level) : IProcessingLimiter
+    internal sealed class FakeLimiter(ProcessingLevel level) : IProcessingLimiter
     {
         private readonly ProcessingLimitState limited = new(level, ProcessingLimitReason.Battery);
         private volatile ProcessingLimitState current = new(level, ProcessingLimitReason.Battery);

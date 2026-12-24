@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ExportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediatR;
@@ -14,7 +15,8 @@ namespace MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 /// </summary>
 /// <param name="session">Holds the open library.</param>
 /// <param name="files">Writes the backup.</param>
-public sealed class BackUpLibraryCommandHandler(ILibrarySession session, ILibraryBackupFiles files) : IRequestHandler<BackUpLibraryCommand, BackUpLibraryResult>
+/// <param name="work">Told about the backup, which ends when the library closes.</param>
+public sealed class BackUpLibraryCommandHandler(ILibrarySession session, ILibraryBackupFiles files, LibraryWorkRegistry work) : IRequestHandler<BackUpLibraryCommand, BackUpLibraryResult>
 {
     /// <summary>
     /// The libraries being backed up: a second backup would remove the first one's temporary files.
@@ -42,10 +44,11 @@ public sealed class BackUpLibraryCommandHandler(ILibrarySession session, ILibrar
             return new BackUpLibraryResult(null, BackUpLibraryFailure.AlreadyRunning);
         }
 
+        using var running = work.Begin(library, LibraryWorkKind.Backup, cancellationToken);
         try
         {
             var options = new LibraryBackupOptions(request.Folder, request.IncludeThumbnails, request.IsAutomatic, LeftOutJobs);
-            return new BackUpLibraryResult(await files.WriteAsync(library, options, request.Progress, cancellationToken).ConfigureAwait(false));
+            return new BackUpLibraryResult(await files.WriteAsync(library, options, request.Progress, running.Token).ConfigureAwait(false));
         }
         catch (LibraryBackupException exception)
         {

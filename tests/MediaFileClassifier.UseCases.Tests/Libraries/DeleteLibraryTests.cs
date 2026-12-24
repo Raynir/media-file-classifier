@@ -26,6 +26,7 @@ public sealed class DeleteLibraryTests : IDisposable
             .AddUseCases()
             .AddSingleton<ILibrarySession>(session)
             .AddSingleton<ISettingsService>(settings)
+            .AddSingleton<ILibraryStore>(new FakeLibraryStore())
             .AddSingleton<ILibraryDeleter>(deleter)
             .BuildServiceProvider();
         settings.Save(new AppSettings

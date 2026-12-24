@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -30,11 +31,13 @@ public sealed record DeleteLibraryResult(LibraryOpenError? Error, bool FolderRem
 /// Handles <see cref="DeleteLibraryCommand"/>.
 /// </summary>
 /// <param name="session">Holds the open library, which is closed first.</param>
+/// <param name="switcher">Closes the open library.</param>
 /// <param name="deleter">Deletes the library's files.</param>
 /// <param name="settings">App settings, with the recent list.</param>
 /// <param name="logger">Logger.</param>
 public sealed class DeleteLibraryCommandHandler(
     ILibrarySession session,
+    LibrarySwitcher switcher,
     ILibraryDeleter deleter,
     ISettingsService settings,
     ILogger<DeleteLibraryCommandHandler> logger) : IRequestHandler<DeleteLibraryCommand, DeleteLibraryResult>
@@ -44,10 +47,10 @@ public sealed class DeleteLibraryCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (IsOpen(session, request.LibraryDirectory) is not null)
+        if (IsOpen(session, request.LibraryDirectory) is { } open)
         {
             // Stops background work and releases the lock; the deleter takes the lock again.
-            await session.SetCurrentAsync(null).ConfigureAwait(false);
+            await switcher.CloseAsync(open).ConfigureAwait(false);
         }
 
         LibraryDeletionResult result;

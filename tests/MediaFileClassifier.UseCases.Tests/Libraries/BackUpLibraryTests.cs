@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 
 namespace MediaFileClassifier.UseCases.Tests.Libraries;
 
@@ -13,6 +14,7 @@ namespace MediaFileClassifier.UseCases.Tests.Libraries;
 public sealed class BackUpLibraryTests : IAsyncLifetime
 {
     private readonly FakeLibrarySession session = new();
+    private readonly LibraryWorkRegistry work = new();
     private readonly FakeBackupFiles files = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -99,8 +101,22 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
         Assert.Equal(("folder", id), files.ListedFor);
     }
 
+    [Fact]
+    public async Task BackUp_RegistersItself_AndEndsWhenTheLibraryIsAboutToClose()
+    {
+        files.Gate = new TaskCompletionSource();
+        var library = session.Current!;
+        var backup = BackUpAsync(new BackUpLibraryCommand("folder"));
+        Assert.Equal([LibraryWorkKind.Backup], work.GetRunning(library));
+
+        using var stopped = await work.StopAsync(library);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => backup);
+        Assert.Empty(work.GetRunning(library));
+    }
+
     private Task<BackUpLibraryResult> BackUpAsync(BackUpLibraryCommand command) =>
-        new BackUpLibraryCommandHandler(session, files).Handle(command, Token);
+        new BackUpLibraryCommandHandler(session, files, work).Handle(command, Token);
 
     private sealed class FakeBackupFiles : ILibraryBackupFiles
     {

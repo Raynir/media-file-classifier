@@ -4,7 +4,9 @@ using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
+using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.Maintenance.RestoreBackup;
@@ -42,14 +44,18 @@ public sealed class IntegrityRestoreTests : IAsyncLifetime
         var settings = new ImportTestSettings();
         services = new ServiceCollection()
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
+            .AddSingleton<TimeProvider>(bed.Clock)
             .AddSingleton<ILibraryStore>(bed.Store)
             .AddSingleton<ILibrarySession>(session)
+            .AddSingleton<LibraryWorkRegistry>()
+            .AddSingleton<PackageExports>()
+            .AddSingleton<LibrarySwitcher>()
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.
-            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(_ => new OpenLibraryCommandHandler(
+            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(provider => new OpenLibraryCommandHandler(
                 bed.Store,
-                session,
+                provider.GetRequiredService<LibrarySwitcher>(),
                 settings,
                 bed.Clock,
                 NullLogger<OpenLibraryCommandHandler>.Instance))

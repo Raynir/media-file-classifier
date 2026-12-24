@@ -159,6 +159,6 @@ public sealed class CreateLibraryTests
         => new(session, new FakeFolderSource(), TimeProvider.System, NullLogger<AddLibraryFoldersCommandHandler>.Instance);
 
     private Task<CreateLibraryResult> CreateAsync(string name)
-        => new CreateLibraryCommandHandler(store, locations, session, settings, TimeProvider.System, NullLogger<CreateLibraryCommandHandler>.Instance)
+        => new CreateLibraryCommandHandler(store, locations, Switchers.For(session, store), settings, TimeProvider.System, NullLogger<CreateLibraryCommandHandler>.Instance)
             .Handle(new CreateLibraryCommand(name, Parent), CancellationToken.None);
 }

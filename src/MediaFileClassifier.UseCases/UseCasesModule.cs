@@ -49,6 +49,8 @@ public static class UseCasesModule
         services.TryAddSingleton<Models.DownloadModel.ModelDownloadActivity>();
         services.AddSetting(Updates.UpdateSettings.CheckAutomatically);
         services.AddSetting(Updates.UpdateSettings.Channel);
+        services.TryAddSingleton<Libraries.LeaveLibrary.LibraryWorkRegistry>();
+        services.TryAddSingleton<Libraries.LeaveLibrary.LibrarySwitcher>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderAvailabilityMonitor>();
         services.TryAddSingleton<Monitoring.MonitoringPause>();

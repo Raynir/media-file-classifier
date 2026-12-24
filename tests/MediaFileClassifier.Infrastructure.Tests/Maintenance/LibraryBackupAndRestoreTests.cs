@@ -1,3 +1,5 @@
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.LibraryPackages;
 using Microsoft.Data.Sqlite;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -41,12 +43,15 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
             .AddSingleton<TimeProvider>(bed.Clock)
             .AddSingleton<ILibraryStore>(bed.Store)
             .AddSingleton<ILibrarySession>(session)
+            .AddSingleton<LibraryWorkRegistry>()
+            .AddSingleton<PackageExports>()
+            .AddSingleton<LibrarySwitcher>()
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.
-            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(_ => new OpenLibraryCommandHandler(
+            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(provider => new OpenLibraryCommandHandler(
                 bed.Store,
-                session,
+                provider.GetRequiredService<LibrarySwitcher>(),
                 settings,
                 bed.Clock,
                 NullLogger<OpenLibraryCommandHandler>.Instance))

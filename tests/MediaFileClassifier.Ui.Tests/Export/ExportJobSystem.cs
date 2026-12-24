@@ -58,6 +58,10 @@ internal sealed class ExportJobSystem : IJobSystem, IJobScheduler
 
     public bool IsPoolHeld(ResourcePool pool) => false;
 
+    public Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+    public bool IsRunNow(Id<ProcessingJob> jobId) => false;
+
     public Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
     {
         PausedJobs.Add(jobId);

@@ -58,6 +58,13 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     private readonly HashSet<Id<ProcessingJob>> cancelledJobs = [];
     private readonly HashSet<ResourcePool> pausedPools = [];
 
+    // The stages the processing levels never slow down, and the pools they run in.
+    private readonly HashSet<string> exemptStages;
+    private readonly HashSet<ResourcePool> exemptStagePools;
+
+    // The jobs the user chose to run now, whatever the level.
+    private readonly HashSet<Id<ProcessingJob>> runNowJobs = [];
+
     // How many operations hold each pool (HoldPool), apart from the user's pauses.
     private readonly Dictionary<ResourcePool, int> poolHolds = [];
 
@@ -77,6 +84,10 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     private HashSet<string> waitingStages = new(StringComparer.Ordinal);
     private bool modelsChanged = true;
     private int releaseRequests;
+    private ProcessingLevel level;
+
+    // The rest of the AI pool after an item (ProcessingLevel.SlowDown).
+    private Rest? rest;
     private DateTimeOffset? nextRetryAt;
     private bool retriesChanged = true;
 
@@ -112,6 +123,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// <param name="retryPolicy">When transient failures are retried, or <see langword="null"/> for <see cref="RetryPolicy.Default"/>.</param>
     /// <param name="breaker">Pauses unavailable AI providers, or <see langword="null"/> to retry their failures like any other.</param>
     /// <param name="retention">How long finished jobs are kept, or <see langword="null"/> for <see cref="JobRetention.Default"/>.</param>
+    /// <param name="level">The processing level to start with.</param>
     public JobScheduler(
         IOpenLibrary library,
         IEnumerable<IStageHandler> handlers,
@@ -123,9 +135,11 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         IErrorClassifier? classifier = null,
         RetryPolicy? retryPolicy = null,
         IProviderCircuitBreaker? breaker = null,
-        JobRetention? retention = null)
+        JobRetention? retention = null,
+        ProcessingLevel level = ProcessingLevel.FullSpeed)
     {
         Library = library;
+        this.level = level;
         this.retention = retention ?? JobRetention.Default;
         this.breaker = breaker;
 
@@ -140,6 +154,9 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         this.classifier = classifier ?? new ErrorClassifier([]);
         this.retryPolicy = retryPolicy ?? RetryPolicy.Default;
         this.handlers = handlers.ToDictionary(handler => handler.Stage, StringComparer.Ordinal);
+        var exempt = this.handlers.Values.OfType<ILimitExemptStage>().ToList();
+        exemptStages = exempt.Select(stage => stage.Stage).ToHashSet(StringComparer.Ordinal);
+        exemptStagePools = [.. exempt.Select(stage => stage.Pool)];
         this.models = models;
         modelStages = models is null
             ? new Dictionary<string, ModelPurpose>()
@@ -159,6 +176,17 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// The pause scope of all processing, for <see cref="Settle"/>.
     /// </summary>
     private static readonly object AllScope = new();
+
+    /// <summary>
+    /// The pause scope of AI work held by <see cref="ProcessingLevel.PauseAi"/>, for <see cref="Settle"/>.
+    /// </summary>
+    private static readonly object LevelScope = new();
+
+    /// <summary>
+    /// Raised by the dispatcher, without holding a lock, each time it finds that nothing runs and nothing can start:
+    /// what's left, if anything, is paused or waits for a model, a folder or a provider.
+    /// </summary>
+    internal event EventHandler? QueueEmpty;
 
     /// <inheritdoc />
     public event EventHandler? PauseChanged;
@@ -320,6 +348,11 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                 {
                     cancelledJobs.Add(jobId);
                     wasPaused = pausedJobs.Remove(jobId);
+                    runNowJobs.Remove(jobId);
+                    if (rest?.JobId == jobId)
+                    {
+                        rest = null;
+                    }
                 }
                 else if (marked)
                 {
@@ -358,7 +391,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     {
         lock (gate)
         {
-            return pools[pool].Limit;
+            return EffectiveLimit(pool);
         }
     }
 
@@ -373,6 +406,108 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         }
 
         Wake();
+    }
+
+    /// <summary>
+    /// Changes the processing level (E05-S06). Running file and thumbnail work finishes. When AI analysis is held, its
+    /// running work is settled like a pause does, and any other change ends no work.
+    /// </summary>
+    /// <param name="value">The level.</param>
+    internal void SetLevel(ProcessingLevel value)
+    {
+        lock (gate)
+        {
+            if (level == value)
+            {
+                return;
+            }
+
+            level = value;
+            if (value == ProcessingLevel.FullSpeed)
+            {
+                rest = null;
+            }
+        }
+
+        if (value == ProcessingLevel.PauseAi)
+        {
+            Settle(LevelScope, work => work.Pool == ResourcePool.Ai && !IsExempt(work.JobId, work.Stage));
+        }
+
+        Wake();
+    }
+
+    /// <summary>
+    /// Handles the computer's wake-up. The clock counts the time asleep, which was neither work to rest from nor
+    /// less than a rest.
+    /// </summary>
+    internal void OnResumed()
+    {
+        lock (gate)
+        {
+            rest = null;
+            foreach (var work in running.Values)
+            {
+                work.StartedAt = work.StartedAt is null ? null : clock.GetTimestamp();
+            }
+        }
+
+        Wake();
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Added before the job is read, so a job that ends meanwhile removes the entry itself.
+        bool added;
+        lock (gate)
+        {
+            added = runNowJobs.Add(jobId);
+            foreach (var pool in pools.Values)
+            {
+                pool.ExemptExhausted = false;
+            }
+        }
+
+        var remove = added;
+        bool active;
+        try
+        {
+            active = await Library.Jobs.GetJobAsync(jobId, cancellationToken).ConfigureAwait(false) is { } job
+                && !ProcessingJobStateTransitions.IsFinished(job.State);
+            remove = !active;
+        }
+        finally
+        {
+            // A failed read doesn't end an earlier Run now of the job.
+            if (remove)
+            {
+                lock (gate)
+                {
+                    runNowJobs.Remove(jobId);
+                }
+            }
+        }
+
+        if (active)
+        {
+            LogRunNow(jobId.ToString());
+            OnPauseChanged();
+            Wake();
+        }
+
+        return active;
+    }
+
+    /// <inheritdoc />
+    public bool IsRunNow(Id<ProcessingJob> jobId)
+    {
+        lock (gate)
+        {
+            return runNowJobs.Contains(jobId);
+        }
     }
 
     /// <inheritdoc />
@@ -455,8 +590,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                 return;
             }
 
-            pools[pool].Exhausted = false;
-            pools[pool].Stale = true;
+            pools[pool].Invalidate();
         }
 
         LogResumed(pool.ToString());
@@ -498,8 +632,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             }
 
             poolHolds.Remove(pool);
-            pools[pool].Exhausted = false;
-            pools[pool].Stale = true;
+            pools[pool].Invalidate();
         }
 
         LogReleased(pool);
@@ -661,6 +794,88 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                     : string.CompareOrdinal(candidate.Id.ToString(), best.Id.ToString()) < 0;
     }
 
+    /// <summary>
+    /// Gets whether work isn't limited by the processing level. Called under the lock.
+    /// </summary>
+    private bool IsExempt(Id<ProcessingJob> jobId, string stage) => runNowJobs.Contains(jobId) || exemptStages.Contains(stage);
+
+    /// <summary>
+    /// Gets a pool's limit at the current level: the user's limit, or a quarter of it when processing is slowed. Called
+    /// under the lock.
+    /// </summary>
+    private int EffectiveLimit(ResourcePool resource)
+    {
+        var limit = pools[resource].Limit;
+        return level == ProcessingLevel.FullSpeed ? limit
+            : resource != ResourcePool.Ai ? Math.Min(limit, Math.Max(1, limit / 4))
+            : level == ProcessingLevel.PauseAi ? 0
+            : Math.Min(limit, 1);
+    }
+
+    /// <summary>
+    /// Gets whether the level lets a pool start work that isn't exempt. Called under the lock.
+    /// </summary>
+    private bool LevelAllowsStart(ResourcePool resource)
+    {
+        if (level == ProcessingLevel.FullSpeed)
+        {
+            return true;
+        }
+
+        if (resource == ResourcePool.Ai && RestLeft() > TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        return running.Values.Count(work => work.Pool == resource && !IsExempt(work.JobId, work.Stage)) < EffectiveLimit(resource);
+    }
+
+    /// <summary>
+    /// Gets how long the AI pool still rests, and forgets a rest that's over. Called under the lock.
+    /// </summary>
+    private TimeSpan RestLeft()
+    {
+        if (rest is not { } current)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var left = current.Duration - clock.GetElapsedTime(current.Since);
+        if (left <= TimeSpan.Zero)
+        {
+            rest = null;
+            return TimeSpan.Zero;
+        }
+
+        // Timers count whole milliseconds.
+        return TimeSpan.FromMilliseconds(Math.Ceiling(left.TotalMilliseconds));
+    }
+
+    /// <summary>
+    /// Gets whether nothing runs and nothing can start. Work the level holds back isn't read, so its pool isn't
+    /// exhausted. Called under the lock.
+    /// </summary>
+    private bool IsQueueEmpty() =>
+        running.Count == 0
+        && (paused || (nextRetryAt is null && !retriesChanged && !releaseParked && !modelsChanged && pools.All(pair =>
+            pausedPools.Contains(pair.Key)
+            || poolHolds.ContainsKey(pair.Key)
+            || (pair.Value.Exhausted && !pair.Value.Stale && pair.Value.Buffer.Count == 0))));
+
+    private void ReportQueueEmpty()
+    {
+        bool empty;
+        lock (gate)
+        {
+            empty = IsQueueEmpty();
+        }
+
+        if (empty)
+        {
+            QueueEmpty?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     private int Rank(WorkItem workItem) =>
         workItem.Priority >= (int)JobPriority.UserAction ? 2
             : workItem.ItemId is { } itemId && boosted.Contains(itemId) ? 1
@@ -683,8 +898,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         {
             foreach (var pool in pools.Values)
             {
-                pool.Exhausted = false;
-                pool.Stale = true;
+                pool.Invalidate();
             }
         }
 
@@ -809,8 +1023,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     {
         foreach (var pool in pools.Values)
         {
-            pool.Exhausted = false;
-            pool.Stale = true;
+            pool.Invalidate();
         }
     }
 
@@ -822,6 +1035,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     {
         ResourcePool pool => pausedPools.Contains(pool),
         HoldScope hold => poolHolds.ContainsKey(hold.Pool),
+        _ when scope == LevelScope => level == ProcessingLevel.PauseAi,
         Id<ProcessingJob> jobId => pausedJobs.Contains(jobId) || stoppingJobs.ContainsKey(jobId),
         _ => paused,
     };
@@ -861,7 +1075,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             {
                 // Resumed since (and maybe paused again, with a settle of its own): this pause no longer holds the work.
                 toCancel = IsScopePaused(scope) && pauseGenerations[scope] == generation
-                    ? [.. works.Where(work => !work.Task.IsCompleted).Select(work => work.Cancellation)]
+                    ? [.. works.Where(work => !work.Task.IsCompleted && (scope != LevelScope || !IsExempt(work.JobId, work.Stage))).Select(work => work.Cancellation)]
                     : [];
             }
 
@@ -916,8 +1130,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                         retriesChanged = true;
                         foreach (var pool in pools.Values)
                         {
-                            pool.Exhausted = false;
-                            pool.Stale = true;
+                            pool.Invalidate();
                         }
                     }
 
@@ -962,8 +1175,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             foreach (var pool in pools.Values)
             {
                 pool.Buffer.RemoveAll(workItem => missing.Contains(workItem.Stage));
-                pool.Exhausted = false;
-                pool.Stale = true;
+                pool.Invalidate();
             }
         }
 
@@ -1036,8 +1248,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             {
                 foreach (var pool in pools.Values)
                 {
-                    pool.Exhausted = false;
-                    pool.Stale = true;
+                    pool.Invalidate();
                 }
             }
         }
@@ -1120,6 +1331,8 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             var boostLoaded = false;
             while (!token.IsCancellationRequested && !paused)
             {
+                bool readExempt;
+
                 // A boost that came after this pass loaded the boosted work (the view scrolled while a slot was
                 // freeing up) decides what runs next, so its work is read in before the next start (MFC-1025).
                 bool loadBoost;
@@ -1136,6 +1349,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
 
                 List<Id<WorkItem>> excluding;
                 List<string> excludingStages;
+                List<Id<ProcessingJob>> exemptJobs;
                 lock (gate)
                 {
                     // Checked under the lock, so work can't start after Pause has taken its snapshot of the running work.
@@ -1144,7 +1358,31 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                         break;
                     }
 
-                    if (!pool.Stale && (pool.Buffer.Count > 0 || pool.Exhausted))
+                    // Work the level doesn't limit may still start, up to the pool's own limit.
+                    // A job the user runs now goes before limited work, also when the level allows a start.
+                    var onlyExempt = !LevelAllowsStart(resource);
+                    readExempt = onlyExempt || (level != ProcessingLevel.FullSpeed && runNowJobs.Count > 0 && !pool.ExemptExhausted);
+                    if (level != ProcessingLevel.FullSpeed)
+                    {
+                        if (TakeNext(pool, item => onlyExempt ? IsExempt(item.JobId, item.Stage) : runNowJobs.Contains(item.JobId)) is { } exempt)
+                        {
+                            StartWorkItem(exempt, pool);
+                            boostLoaded = false;
+                            continue;
+                        }
+
+                        if (onlyExempt && (pool.ExemptExhausted || (runNowJobs.Count == 0 && !exemptStagePools.Contains(resource))))
+                        {
+                            break;
+                        }
+                    }
+
+                    if (readExempt)
+                    {
+                        // New work during the read clears it again.
+                        pool.ExemptExhausted = true;
+                    }
+                    else if (!pool.Stale && (pool.Buffer.Count > 0 || pool.Exhausted))
                     {
                         var next = TakeNext(pool);
                         if (next is null)
@@ -1157,16 +1395,27 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                         continue;
                     }
 
-                    pool.Stale = false;
+                    pool.Stale &= readExempt;
                     excluding = [.. running.Keys];
                     excludingStages = [.. waitingStages];
+                    exemptJobs = [.. runNowJobs];
+                }
+
+                if (readExempt)
+                {
+                    await LoadExemptAsync(resource, pool, excluding, excludingStages, exemptJobs, token).ConfigureAwait(false);
+                    boostLoaded = false;
+                    continue;
                 }
 
                 var page = await Library.Jobs.GetQueuedAsync(resource, PageSize, excluding, excludingStages, clock.GetUtcNow(), token).ConfigureAwait(false);
                 lock (gate)
                 {
                     // The page replaces the read-ahead, so it stays small; boosted work read by LoadBoostedAsync stays.
-                    pool.Buffer.RemoveAll(item => Rank(item) != 1);
+                    // So does work the level doesn't limit, or it would be read again and again; at full speed that isn't used.
+                    var isLimited = level != ProcessingLevel.FullSpeed;
+                    pool.Buffer.RemoveAll(item => Rank(item) != 1 && !(isLimited && IsExempt(item.JobId, item.Stage)));
+                    pool.ExemptExhausted &= isLimited;
                     pool.Buffer.AddRange(page.Where(item => !running.ContainsKey(item.Id) && !stoppingJobs.ContainsKey(item.JobId) && !pool.Buffer.Any(buffered => buffered.Id == item.Id)));
 
                     // A page with only work of jobs being stopped counts as empty; EndStop makes the pool read again.
@@ -1180,22 +1429,47 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     }
 
     /// <summary>
+    /// Reads queued work the level doesn't limit into a pool's buffer, because it may be far down the queue.
+    /// </summary>
+    private async Task LoadExemptAsync(
+        ResourcePool resource,
+        PoolState pool,
+        List<Id<WorkItem>> excluding,
+        List<string> excludingStages,
+        List<Id<ProcessingJob>> exemptJobs,
+        CancellationToken token)
+    {
+        var page = await Library.Jobs.GetQueuedOfAsync(resource, PageSize, exemptJobs, exemptStages, excluding, excludingStages, clock.GetUtcNow(), token).ConfigureAwait(false);
+        lock (gate)
+        {
+            var found = page.Where(item => !running.ContainsKey(item.Id) && !stoppingJobs.ContainsKey(item.JobId) && !pool.Buffer.Any(buffered => buffered.Id == item.Id)).ToList();
+            if (found.Count > 0)
+            {
+                // There may be more, and the buffer no longer starts with the work that comes first in the queue.
+                pool.Buffer.AddRange(found);
+                pool.ExemptExhausted = false;
+                pool.Stale = true;
+            }
+        }
+    }
+
+    /// <summary>
     /// Takes the work item that should run next out of a pool's buffer. Called under the lock.
     /// </summary>
-    private WorkItem? TakeNext(PoolState pool)
+    private WorkItem? TakeNext(PoolState pool, Func<WorkItem, bool>? filter = null)
     {
-        if (pool.Buffer.Count == 0)
+        var bestIndex = -1;
+        for (var i = 0; i < pool.Buffer.Count; i++)
         {
-            return null;
-        }
-
-        var bestIndex = 0;
-        for (var i = 1; i < pool.Buffer.Count; i++)
-        {
-            if (RunsBefore(pool.Buffer[i], pool.Buffer[bestIndex]))
+            if (filter?.Invoke(pool.Buffer[i]) != false && (bestIndex < 0 || RunsBefore(pool.Buffer[i], pool.Buffer[bestIndex])))
             {
                 bestIndex = i;
             }
+        }
+
+        if (bestIndex < 0)
+        {
+            return null;
         }
 
         var best = pool.Buffer[bestIndex];
@@ -1225,12 +1499,13 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         pool.Running++;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(aborting.Token);
         var task = Task.Run(() => RunWorkItemAsync(workItem, pool, cancellation));
-        running[workItem.Id] = new RunningWork(task, cancellation, workItem.JobId, workItem.Pool);
+        running[workItem.Id] = new RunningWork(task, cancellation, workItem.JobId, workItem.Pool, workItem.Stage);
     }
 
     private async Task RunWorkItemAsync(WorkItem queued, PoolState pool, CancellationTokenSource cancellation)
     {
         var maybeQueued = false;
+        var jobEnded = false;
         try
         {
             var workItem = await Library.Jobs.StartAsync(queued, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
@@ -1244,6 +1519,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             int releasesBefore;
             lock (gate)
             {
+                running[queued.Id].StartedAt = clock.GetTimestamp();
                 releasesBefore = releaseRequests;
             }
 
@@ -1263,6 +1539,8 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
                     // A job paused while its last work ran finished: it's no longer paused.
                     pausedJobs.Remove(job.Id);
                 }
+
+                jobEnded = true;
 
                 await PruneJobsAsync().ConfigureAwait(false);
             }
@@ -1305,13 +1583,29 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         {
             lock (gate)
             {
+                // Work that was stopped rather than done needs no rest.
+                if (running[queued.Id].StartedAt is { } since && queued.Pool == ResourcePool.Ai && level == ProcessingLevel.SlowDown
+                    && !IsExempt(queued.JobId, queued.Stage) && !cancellation.IsCancellationRequested)
+                {
+                    // Several items may still run from before the level: the longest rest counts.
+                    var duration = clock.GetElapsedTime(since);
+                    if (duration > RestLeft())
+                    {
+                        rest = new Rest(clock.GetTimestamp(), duration, queued.JobId);
+                    }
+                }
+
+                if (jobEnded)
+                {
+                    runNowJobs.Remove(queued.JobId);
+                }
+
                 running.Remove(queued.Id);
                 pool.Running--;
                 if (maybeQueued)
                 {
                     // The pool may have been read while the work counted as running, e.g. after a resume: that read left it out.
-                    pool.Exhausted = false;
-                    pool.Stale = true;
+                    pool.Invalidate();
                 }
             }
 
@@ -1477,10 +1771,20 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             }
         }
 
+        ReportQueueEmpty();
+
         DateTimeOffset? due;
+        TimeSpan restLeft;
         lock (gate)
         {
             due = paused ? null : nextRetryAt;
+            var resting = rest is not null && !paused;
+            restLeft = resting ? RestLeft() : Timeout.InfiniteTimeSpan;
+            if (resting && restLeft == TimeSpan.Zero)
+            {
+                // It ended after the dispatcher looked.
+                return;
+            }
         }
 
         var delay = due is { } at ? at - clock.GetUtcNow() : Timeout.InfiniteTimeSpan;
@@ -1488,6 +1792,12 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         {
             OnRetriesDue();
             return;
+        }
+
+        var restEndsFirst = restLeft != Timeout.InfiniteTimeSpan && (due is null || restLeft < delay);
+        if (restEndsFirst)
+        {
+            delay = restLeft;
         }
 
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -1500,7 +1810,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         {
             wake.Reader.TryRead(out _);
         }
-        else
+        else if (!restEndsFirst)
         {
             OnRetriesDue();
         }
@@ -1519,8 +1829,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
             retriesChanged = true;
             foreach (var pool in pools.Values)
             {
-                pool.Exhausted = false;
-                pool.Stale = true;
+                pool.Invalidate();
             }
         }
     }
@@ -1573,11 +1882,22 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Information, Message = "The {Pool} pool is held by a running operation")]
     private partial void LogHeld(ResourcePool pool);
 
+    [LoggerMessage(LogLevel.Information, "Job {JobId} runs now, whatever the processing level")]
+    private partial void LogRunNow(string jobId);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "The {Pool} pool is no longer held")]
     private partial void LogReleased(ResourcePool pool);
 
     // The pause scope of a pool's holds, apart from the pool itself, which is the scope of the user's pause.
     private sealed record HoldScope(ResourcePool Pool);
+
+    /// <summary>
+    /// A rest of the AI pool.
+    /// </summary>
+    /// <param name="Since">When it started, as a timestamp of the clock.</param>
+    /// <param name="Duration">How long it lasts.</param>
+    /// <param name="JobId">The job whose item it follows.</param>
+    private sealed record Rest(long Since, TimeSpan Duration, Id<ProcessingJob> JobId);
 
     private sealed class PoolHold(JobScheduler scheduler, ResourcePool pool) : IDisposable
     {
@@ -1602,12 +1922,18 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// <param name="Cancellation">Cancels the handler.</param>
     /// <param name="JobId">The work item's job.</param>
     /// <param name="Pool">The work item's pool.</param>
-    private sealed record RunningWork(Task Task, CancellationTokenSource Cancellation, Id<ProcessingJob> JobId, ResourcePool Pool)
+    /// <param name="Stage">The work item's stage.</param>
+    private sealed record RunningWork(Task Task, CancellationTokenSource Cancellation, Id<ProcessingJob> JobId, ResourcePool Pool, string Stage)
     {
         /// <summary>
         /// Gets or sets whether the work passed the point where it can be cancelled (<see cref="WorkItemContext.BeginFinalStep"/>).
         /// </summary>
         public bool IsFinal { get; set; }
+
+        /// <summary>
+        /// Gets or sets when the handler started, or the computer woke since, as a timestamp of the clock.
+        /// </summary>
+        public long? StartedAt { get; set; }
     }
 
     /// <summary>
@@ -1644,5 +1970,20 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         /// Gets or sets whether work was added since the last read, so the buffer may miss work that should run first.
         /// </summary>
         public bool Stale { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets whether the last read for work the level doesn't limit found nothing outside the buffer.
+        /// </summary>
+        public bool ExemptExhausted { get; set; }
+
+        /// <summary>
+        /// Makes the pool read the queue again.
+        /// </summary>
+        public void Invalidate()
+        {
+            Exhausted = false;
+            ExemptExhausted = false;
+            Stale = true;
+        }
     }
 }

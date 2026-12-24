@@ -144,6 +144,28 @@ public interface IJobRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets queued work items of a pool that belong to some jobs or stages, in the order of <see cref="GetQueuedAsync"/>.
+    /// </summary>
+    /// <param name="pool">The pool.</param>
+    /// <param name="limit">Maximum number of items.</param>
+    /// <param name="jobIds">The jobs whose work is included.</param>
+    /// <param name="stages">The stages whose work is included, whatever its job.</param>
+    /// <param name="excluding">Work items to leave out, e.g. those the caller already holds.</param>
+    /// <param name="excludingStages">Stages to leave out, e.g. those waiting for a model.</param>
+    /// <param name="dueBy">Leaves out retries due after this time.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The work items.</returns>
+    Task<IReadOnlyList<WorkItem>> GetQueuedOfAsync(
+        ResourcePool pool,
+        int limit,
+        IReadOnlyCollection<Id<ProcessingJob>> jobIds,
+        IReadOnlyCollection<string> stages,
+        IReadOnlyCollection<Id<WorkItem>> excluding,
+        IReadOnlyCollection<string> excludingStages,
+        DateTimeOffset dueBy,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets when the next queued retry is due (E05-S04-T02).
     /// </summary>
     /// <param name="after">Only retries due after this time count.</param>

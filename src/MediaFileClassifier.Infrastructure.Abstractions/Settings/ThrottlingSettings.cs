@@ -1,3 +1,5 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+
 namespace MediaFileClassifier.Infrastructure.Abstractions.Settings;
 
 /// <summary>
@@ -10,32 +12,50 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Settings;
 public static class ThrottlingSettings
 {
     /// <summary>
-    /// Slow down on battery: no new AI work, and one item at a time in the other pools.
+    /// The level on battery (D1022).
     /// </summary>
-    public static readonly BooleanSetting SlowDownOnBattery = new(
-        "processing.slowDownOnBattery", SettingScope.App, SettingCategories.Processing, "Setting_SlowDownOnBattery", defaultValue: false)
+    public static readonly ChoiceSetting<ProcessingLevel> OnBattery = new(
+        "processing.levelOnBattery", SettingScope.App, SettingCategories.Processing, "Setting_LevelOnBattery", ProcessingLevel.SlowDown)
     {
-        HelpKey = "Setting_SlowDownOnBattery_Help",
+        HelpKey = "Setting_LevelOnBattery_Help",
         Order = 130,
     };
 
     /// <summary>
-    /// Slow down while the user uses the computer: half the limits, and one AI item at a time.
+    /// The level while the user uses the computer (D1022).
     /// </summary>
-    public static readonly BooleanSetting SlowDownWhileActive = new(
-        "processing.slowDownWhileActive", SettingScope.App, SettingCategories.Processing, "Setting_SlowDownWhileActive", defaultValue: false)
+    public static readonly ChoiceSetting<ProcessingLevel> WhileInUse = new(
+        "processing.levelWhileInUse", SettingScope.App, SettingCategories.Processing, "Setting_LevelWhileInUse", ProcessingLevel.FullSpeed)
     {
-        HelpKey = "Setting_SlowDownWhileActive_Help",
+        HelpKey = "Setting_LevelWhileInUse_Help",
         Order = 140,
     };
 
     /// <summary>
-    /// How many minutes without input make the computer idle.
+    /// Whether mouse or keyboard input counts as using the computer (D1023). At least one of this and
+    /// <see cref="FullScreenCounts"/> must stay on; if both are off anyway, both count.
     /// </summary>
-    public static readonly IntegerSetting IdleAfterMinutes = new(
-        "processing.idleAfterMinutes", SettingScope.App, SettingCategories.Processing, "Setting_IdleAfterMinutes", defaultValue: 2, minimum: 1, maximum: 60)
+    public static readonly BooleanSetting InputCounts = new(
+        "processing.inputCountsAsInUse", SettingScope.App, SettingCategories.Processing, "Setting_InputCounts", defaultValue: true)
     {
-        HelpKey = "Setting_IdleAfterMinutes_Help",
-        Order = 150,
+        Order = 142,
+    };
+
+    /// <summary>
+    /// Whether an app in full screen counts as using the computer (D1023).
+    /// </summary>
+    public static readonly BooleanSetting FullScreenCounts = new(
+        "processing.fullScreenCountsAsInUse", SettingScope.App, SettingCategories.Processing, "Setting_FullScreenCounts", defaultValue: true)
+    {
+        Order = 144,
+    };
+
+    /// <summary>
+    /// How long the computer must be unused before processing runs at full speed again (D1023).
+    /// </summary>
+    public static readonly ChoiceSetting<FullSpeedDelay> FullSpeedAfter = new(
+        "processing.fullSpeedAfter", SettingScope.App, SettingCategories.Processing, "Setting_FullSpeedAfter", FullSpeedDelay.FiveMinutes)
+    {
+        Order = 146,
     };
 }

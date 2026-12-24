@@ -78,14 +78,14 @@ public interface IJobScheduler
     void Boost(IReadOnlyCollection<Id<MediaItem>> itemIds);
 
     /// <summary>
-    /// Gets the concurrency limit of a pool.
+    /// Gets the concurrency limit of a pool now: the user's limit, lowered by the processing level (E05-S06).
     /// </summary>
     /// <param name="pool">The pool.</param>
     /// <returns>The most work items that run at once in the pool.</returns>
     int GetPoolLimit(ResourcePool pool);
 
     /// <summary>
-    /// Changes the concurrency limit of a pool, e.g. when the settings change or the computer runs on battery. Running
+    /// Changes the concurrency limit of a pool, e.g. when the settings change. Running
     /// work isn't interrupted; a lower limit takes effect as work items finish.
     /// </summary>
     /// <param name="pool">The pool.</param>
@@ -156,6 +156,23 @@ public interface IJobScheduler
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns><see langword="false"/> if the job doesn't exist or isn't paused.</returns>
     Task<bool> ResumeJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs one job at full speed whatever the processing level (D1026), until it ends or the library closes; the limits
+    /// stay for everything else. It isn't saved. It doesn't lift the user's own pause or a hold.
+    /// </summary>
+    /// <param name="jobId">The job.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><see langword="false"/> if the job doesn't exist or has ended.</returns>
+    Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets whether a job runs whatever the processing level, after <see cref="RunNowAsync"/>. <see cref="PauseChanged"/>
+    /// is raised when that starts.
+    /// </summary>
+    /// <param name="jobId">The job.</param>
+    /// <returns><see langword="true"/> until the job ends.</returns>
+    bool IsRunNow(Id<ProcessingJob> jobId);
 
     /// <summary>
     /// Queues the parked work again, e.g. after a folder came back Online (D188). Work whose folder or AI provider is

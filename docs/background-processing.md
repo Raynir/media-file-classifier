@@ -58,11 +58,15 @@ The job system (E05-S01) runs every long operation: import stages, AI analysis, 
 ## Scheduling
 
 - **Pools:** I/O, CPU and AI, each with its own concurrency limit. The defaults are 4 for I/O, `IHardwareInfo.DefaultParallelism` for the CPU, and 1 for AI. `AppSettings.Processing` overrides them, and `SetPoolLimit` changes them at runtime (E17).
-- **Lower limits for now (E05-S06):** each `IPoolLimitRule` can lower the pools' limits while something holds, down to 0 (nothing new starts, running work finishes, and the pool isn't paused). `JobSystem` uses the lowest answer and applies it whenever a rule changes. A new reason, such as the time windows of MFC-618, is one more registered rule.
-  - `ThrottlingRule` slows down on battery (AI 0, the others 1) and while the user is active (half the limits, AI 1). Both are off by default (`ThrottlingSettings`). The user is idle after 2 minutes without input, or at once when the session is locked.
-  - Slowing down is immediate. Speeding up needs 30 seconds of steady mains power, or the idle time.
-  - `IProcessingSpeedOverride.IsFullSpeed` ignores both slowdowns until it's switched off or the app closes.
-  - `IPowerStatus` and `IUserActivityMonitor` come from the platform head. Without them the capabilities `platform.power-status` and `platform.user-activity` are off, and nothing slows down.
+- **Processing levels (E05-S06, D1021 to D1028):** `ProcessingLimiter` picks a level from the settings (`ThrottlingSettings`), the power source and whether the computer is in use. `JobSystem` hands it to the scheduler, which changes without restarting jobs.
+  - **Slow down:** a quarter of the file and thumbnail jobs (at least 1), and one AI item at a time. The AI pool rests after each item for as long as it took. A rest ends at once at full speed, when its job is cancelled, or when the library closes. Time the computer sleeps isn't work: waking ends a rest and starts the running item's time again.
+  - **Pause AI analysis:** the AI pool is held, and its running item gets the usual 2 seconds and goes back to the queue. The other pools run as in Slow down. It's neither the user's pause nor `HoldPool`, so `IsPoolPaused` and `IsPoolHeld` stay false.
+  - On battery the default is Slow down, and while the computer is in use Full speed. The strictest wins. The reason shown for equal ones follows the order of `ProcessingLimitReason`.
+  - In use means input, a full-screen app, or both. Slowing down is immediate. Speeding up needs 30 seconds of steady mains power, or the chosen time (1, 5, 10 or 30 minutes) without either. A locked session is idle at once.
+  - `IProcessingLimits` has the state for the UI (level, reason, ignored, until when) and `IgnoreLimits()`, which lasts until nothing is left that can run, the library closes or the app quits. Work that's paused, or waits for a model, a folder or a provider, doesn't count.
+  - `IJobScheduler.RunNowAsync` runs one job at full speed until it ends or the library closes. Stages that are never limited, such as the metadata export and import, implement `ILimitExemptStage`.
+  - `IPowerStatus`, `IUserActivityMonitor` and `IFullScreenMonitor` come from the platform head. Without them the capabilities `platform.power-status`, `platform.user-activity` and `platform.full-screen` are off, and they don't slow anything down.
+  - The schedule (MFC-618) is one more limit in `ProcessingLimiter.GetState`, checked first, with `Until` set.
 - **Order:** user-initiated actions first, then boosted items, then by `JobPriority` (import, AI analysis, full hashing, maintenance), then oldest first.
 - **Dispatcher:** one loop per open library, on the thread pool, never on the UI thread. It reads ahead up to 64 queued work items per pool from the database, in run order, and reads again when new work arrives. Handlers run on thread-pool threads.
 

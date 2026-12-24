@@ -33,10 +33,13 @@ public sealed class WindowsPowerStatusTests
     {
         var status = new WindowsPowerStatus();
         var raised = 0;
+        var resumed = 0;
         status.Changed += (_, _) => raised++;
+        status.Resumed += (_, _) => resumed++;
 
         status.OnMessage(message, wParam);
 
         Assert.Equal(expected, raised);
+        Assert.Equal(wParam == WindowsPowerStatus.ResumeAutomatic ? 1 : 0, resumed);
     }
 }

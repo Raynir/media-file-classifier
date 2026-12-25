@@ -8,8 +8,10 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.DataAccess.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
@@ -20,6 +22,7 @@ using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
+using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportChanges;
@@ -314,7 +317,7 @@ public sealed partial class ImportPackageStageTests
 
         // Once the restored file fails to open, the database that was moved aside is held, so it can't be moved back.
         await using var app = await OpenInAppAsync(() =>
-            held ??= new FileStream(Assert.Single(Directory.GetFiles(backups, "library-damaged-*.db")), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            held ??= new FileStream(Assert.Single(Directory.GetFiles(backups, "library-replaced-*.db")), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
         try
         {
             var result = await app.UndoAsync(id);
@@ -446,6 +449,8 @@ public sealed partial class ImportPackageStageTests
             .AddSingleton<LibrarySwitcher>()
             .AddSingleton(imports)
             .AddSingleton<ActivityChanges>()
+            .AddSingleton<ILibraryRestoreFiles>(CreateRestoreFiles())
+            .AddSingleton<KeptLibraryCleanup>()
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.
@@ -456,6 +461,12 @@ public sealed partial class ImportPackageStageTests
             .BuildServiceProvider();
         return new App(session, services);
     }
+
+    private LibraryRestoreFiles CreateRestoreFiles() => new(
+        new LibraryBackupFiles(set.Target.Store, set.Target.Clock, NullLogger<LibraryBackupFiles>.Instance),
+        set.Target.Store,
+        set.Target.Clock,
+        NullLogger<LibraryRestoreFiles>.Instance);
 
     private sealed class HookedOpen(OpenLibraryCommandHandler inner, Action? afterFailure) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
     {
@@ -502,7 +513,14 @@ public sealed partial class ImportPackageStageTests
             new ActivityJobRecorder(new JobProgressTracker(services.GetRequiredService<TimeProvider>()), session, services.GetRequiredService<ISender>(), NullLogger<ActivityJobRecorder>.Instance)
                 .RecordAsync(new JobFinishedEventArgs(new JobProgress(Id<ProcessingJob>.New(), type, "Import", [], null), state), Token);
 
-        public Task ExpireAsync() => services.GetRequiredService<ISender>().Send(new ExpireImportBackupsCommand(), Token);
+        // What opening the library does.
+        public async Task ExpireAsync()
+        {
+            await services.GetRequiredService<ISender>().Send(new ExpireImportBackupsCommand(), Token);
+            var cleanup = services.GetRequiredService<KeptLibraryCleanup>();
+            cleanup.Start(Library);
+            await cleanup.Running;
+        }
 
         public async Task<bool> IsFavoriteAsync(Id<Domain.Media.MediaItem> id) => (await Library.Items.GetAsync(id, Token))!.IsFavorite;
 

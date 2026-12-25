@@ -38,6 +38,9 @@ internal sealed class WindowsPowerStatus : IPowerStatus
     /// <inheritdoc />
     public PowerSource Source => NativeMethods.GetSystemPowerStatus(out var status) ? ToSource(status.AcLineStatus) : PowerSource.Unknown;
 
+    /// <inheritdoc />
+    public bool HasBattery => NativeMethods.GetSystemPowerStatus(out var status) && ToHasBattery(status.BatteryFlag);
+
     /// <summary>
     /// Hooks the main window once the app has started.
     /// </summary>
@@ -69,6 +72,13 @@ internal sealed class WindowsPowerStatus : IPowerStatus
         1 => PowerSource.Mains,
         _ => PowerSource.Unknown,
     };
+
+    /// <summary>
+    /// Translates <c>SYSTEM_POWER_STATUS.BatteryFlag</c>.
+    /// </summary>
+    /// <param name="batteryFlag">Bits for the charge; 128 is no battery, 255 is unknown.</param>
+    /// <returns>Whether there's a battery; <see langword="false"/> when that's unknown.</returns>
+    internal static bool ToHasBattery(byte batteryFlag) => (batteryFlag & 128) == 0;
 
     /// <summary>
     /// Handles a message of the main window.

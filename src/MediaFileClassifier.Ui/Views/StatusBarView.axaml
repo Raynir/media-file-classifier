@@ -25,13 +25,29 @@
                       Data="{Binding Icon}"
                       IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+            <TextBlock Classes="Extra"
+                       Text="{Binding Extra}"
+                       IsVisible="{Binding Extra, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </Panel>
     </DataTemplate>
   </UserControl.DataTemplates>
 
-  <Border Classes="Panel" Height="{DynamicResource Size.StatusBar}" BorderThickness="0,1,0,0">
+  <UserControl.Styles>
+    <ContainerQuery Name="StatusBar" Query="max-width:1000">
+      <Style Selector="TextBlock.Extra">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+
+  <Border Classes="Panel"
+          Container.Name="StatusBar"
+          Container.Sizing="Width"
+          Height="{DynamicResource Size.StatusBar}"
+          BorderThickness="0,1,0,0">
     <DockPanel>
       <ItemsControl x:Name="RightSegments" DockPanel.Dock="Right" ItemsSource="{Binding Right}">
         <ItemsControl.ItemsPanel>

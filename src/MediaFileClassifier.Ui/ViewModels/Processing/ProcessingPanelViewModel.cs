@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
@@ -12,6 +13,9 @@ using MediaFileClassifier.UseCases.Import.RetryFailedItems;
 using MediaFileClassifier.UseCases.Processing.CancelJob;
 using MediaFileClassifier.UseCases.Processing.GetJobFailures;
 using MediaFileClassifier.UseCases.Processing.GetProcessingQueue;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Ui.Settings;
+using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Processing.SetJobPaused;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -23,6 +27,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Processing;
 /// The processing panel (E05-S03-T01): the library's jobs in three lists, Active, Queued and Recent, with live
 /// progress. The panel only looks at jobs: opening and closing it never changes them.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A singleton whose one-shot announcement timer lives as long as the app.")]
 public sealed partial class ProcessingPanelViewModel : ViewModelBase
 {
     private readonly ISender sender;
@@ -30,6 +35,10 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
     private readonly Localizer localizer;
     private readonly IPlatformServices? platform;
     private readonly ProcessingPause pause;
+    private readonly IJobSystem? jobs;
+    private readonly ProcessingLimitStatus? limits;
+    private readonly SettingsWindowPresenter? settings;
+    private readonly ThrottledAnnouncement? announcement;
     private readonly ILogger logger;
     private readonly Dictionary<Id<ProcessingJob>, ProcessingJobViewModel> rows = [];
     private int version;
@@ -44,6 +53,9 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
     /// <param name="logger">Logger, or <see langword="null"/> for none.</param>
     /// <param name="jobs">The job system, for Resume when the library opened with processing paused, or <see langword="null"/> for none.</param>
     /// <param name="pause">Pauses and resumes processing and pools (E05-S05), or <see langword="null"/> for one of the panel's own over <paramref name="jobs"/>.</param>
+    /// <param name="limits">The processing level, shown in the banner and the held rows.</param>
+    /// <param name="settings">Opens the settings from the banner.</param>
+    /// <param name="post">Runs an action on the UI thread.</param>
     public ProcessingPanelViewModel(
         ISender sender,
         ProgressFeed feed,
@@ -51,7 +63,10 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
         IPlatformServices? platform = null,
         ILogger<ProcessingPanelViewModel>? logger = null,
         IJobSystem? jobs = null,
-        ProcessingPause? pause = null)
+        ProcessingPause? pause = null,
+        ProcessingLimitStatus? limits = null,
+        SettingsWindowPresenter? settings = null,
+        Action<Action>? post = null)
     {
         this.pause = pause ?? new ProcessingPause(feed, jobs, action => action());
         this.pause.Changed += (_, _) => UpdatePause();
@@ -61,6 +76,19 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
         this.localizer = localizer;
         this.platform = platform;
         this.logger = logger ?? NullLogger<ProcessingPanelViewModel>.Instance;
+        this.jobs = jobs;
+        this.limits = limits;
+        this.settings = settings;
+        if (limits is not null)
+        {
+            announcement = new ThrottledAnnouncement(
+                limits.Clock,
+                post ?? (action => Avalonia.Threading.Dispatcher.UIThread.Post(action)),
+                said => LimitAnnouncement = said);
+            limits.Changed += (_, _) => UpdateLimits();
+            localizer.Changed += (_, _) => UpdateLimits();
+        }
+
         UpdatePause();
     }
 
@@ -147,6 +175,41 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
     /// <summary>
     /// Starts following the job progress; call it when the panel opens.
     /// </summary>
+    /// <summary>
+    /// Gets a value indicating whether the banner about a processing limit shows.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowLimitBanner { get; private set; }
+
+    /// <summary>
+    /// Gets the sentence of that banner.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? LimitSentence { get; private set; }
+
+    /// <summary>
+    /// Gets the text of the banner's button.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? LimitButtonText { get; private set; }
+
+    /// <summary>
+    /// Gets the accessible name of the banner's button.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? LimitButtonName { get; private set; }
+
+    /// <summary>
+    /// Gets what a screen reader is told about the banner.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? LimitAnnouncement { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the settings can be opened from the banner.
+    /// </summary>
+    public bool CanOpenSettings => settings is not null && SettingsWindowPresenter.IsSupported;
+
     public void Attach() => feed.Updated += OnProgress;
 
     /// <summary>
@@ -211,6 +274,7 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
         Reconcile(Queued, queued);
         Reconcile(Recent, recent);
         IsEmpty = rows.Count == 0;
+        UpdateLimits();
 
         foreach (var row in rows.Values.Where(row => row.IsShowingFailures).ToList())
         {
@@ -285,6 +349,68 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
                 ? localizer.Format("Processing_PoolsPaused", string.Join(", ", pools.Select(pool => localizer.Get("Processing_Pool_" + pool))))
                 : pause.IsHeldByImport ? localizer.Get("Processing_PausedDuringImport") : null;
         ShowPausedBanner = PausedText is not null;
+        UpdateLimits();
+    }
+
+    [RelayCommand]
+    private void ToggleLimits()
+    {
+        if (limits is null)
+        {
+            return;
+        }
+
+        if (limits.State.IsIgnored)
+        {
+            limits.UseLimitsAgain();
+        }
+        else
+        {
+            limits.IgnoreLimits();
+        }
+    }
+
+    [RelayCommand]
+    private void OpenProcessingSettings() => settings?.Show(SettingCategories.Processing);
+
+    // The banner and the held rows follow the processing level (E05-S06). The user's own pause comes first.
+    private void UpdateLimits()
+    {
+        if (limits is null)
+        {
+            return;
+        }
+
+        var state = limits.State;
+        var words = new LimitText(localizer, limits.Clock);
+        var live = feed.Current.Jobs.ToDictionary(job => job.JobId);
+        foreach (var row in rows.Values)
+        {
+            var progress = live.GetValueOrDefault(row.Id);
+            var onlyAi = progress is null ? row.Type == AnalysisStages.AnalysisJob : ProcessingWork.IsOnlyAi(progress);
+            var waits = limits.IsAiHeld && onlyAi && !row.IsFinished && !row.IsJobPaused && !ShowPausedBanner
+                && jobs?.Current?.IsRunNow(row.Id) != true;
+            row.SetWait(waits ? words.JobState(state) : null);
+        }
+
+        string? sentence = null;
+        var hasWork = Active.Count + Queued.Count > 0;
+        if (!ShowPausedBanner)
+        {
+            var aiHeld = limits.IsAiHeld && feed.Current.Jobs.Sum(ProcessingWork.AiPending) > 0;
+            var slowed = limits.IsLimited && state.Reason != ProcessingLimitReason.Schedule;
+            if (state.IsIgnored || (hasWork && (aiHeld || slowed)))
+            {
+                sentence = words.Sentence(state, aiHeld);
+                var key = state.IsIgnored ? "Limit_UseAgain" : aiHeld ? "Limit_RunNow" : "Limit_FullSpeed";
+                LimitButtonText = localizer.Get(key);
+                LimitButtonName = localizer.Get(state.IsIgnored ? key : key + "_Name");
+            }
+        }
+
+        LimitSentence = sentence;
+        ShowLimitBanner = sentence is not null;
+        announcement?.Set(sentence);
     }
 
     // Moves, adds and removes rows, so the rows that stay keep their place and state in the list.
@@ -435,6 +561,8 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
         {
             rows[progress.JobId].Update(progress);
         }
+
+        UpdateLimits();
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A processing panel action couldn't run")]

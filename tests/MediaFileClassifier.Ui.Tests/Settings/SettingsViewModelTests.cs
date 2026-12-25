@@ -36,7 +36,9 @@ public sealed class SettingsViewModelTests : IDisposable
         var registry = services.GetRequiredService<SettingRegistry>();
 
         Assert.NotEmpty(registry.All);
-        foreach (var setting in registry.All)
+        // Some settings are drawn by a section of their own, such as "Power and schedule".
+        var drawnBySections = services.GetServices<CustomSettingsSection>().SelectMany(section => section.Settings).ToHashSet();
+        foreach (var setting in registry.All.Where(setting => !drawnBySections.Contains(setting)))
         {
             var category = viewModel.Categories.Single(category => category.Category == setting.Category);
             var item = Assert.Single(category.Entries.OfType<SettingItemViewModel>(), item => item.Definition == setting);
@@ -72,7 +74,8 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(SettingCategories.All, viewModel.Categories.Select(category => category.Category));
         Assert.Same(viewModel.Categories[0], viewModel.SelectedCategory);
         Assert.Equal("General", viewModel.Heading);
-        Assert.True(viewModel.Categories.Single(category => category.Category == SettingCategories.Processing).Entries.Count == 0);
+        var processing = viewModel.Categories.Single(category => category.Category == SettingCategories.Processing);
+        Assert.IsType<CustomSettingsSectionViewModel>(Assert.Single(processing.Entries));
     }
 
     [Fact]

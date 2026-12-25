@@ -369,7 +369,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 dialogBox.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = step.Argument, Source = dialogBox });
                 return null;
             case "focus":
-                var control = FindVisible(step.Argument) ?? throw new SmokeStepException($"no visible control '{step.Argument}'");
+                var control = FindVisible(step.Argument)
+                    ?? Dialog()?.GetVisualDescendants().OfType<Control>().FirstOrDefault(candidate => candidate.IsEffectivelyVisible && candidate.Name == step.Argument)
+                    ?? throw new SmokeStepException($"no visible control '{step.Argument}'");
                 if (!control.Focus())
                 {
                     throw new SmokeStepException($"'{step.Argument}' can't take the focus");

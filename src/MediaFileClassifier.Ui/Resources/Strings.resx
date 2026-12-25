@@ -683,6 +683,9 @@
     <value>Enter a whole number from {0} to {1}.</value>
     <comment>{0} and {1} are the smallest and largest allowed numbers.</comment>
   </data>
+  <data name="SettingError_WholeMinutes" xml:space="preserve">
+    <value>Enter a time in hours and minutes.</value>
+  </data>
   <data name="SettingError_HttpUrl" xml:space="preserve">
     <value>Enter a URL that starts with http:// or https://, or leave it empty.</value>
   </data>

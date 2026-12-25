@@ -58,4 +58,33 @@ public static class ThrottlingSettings
     {
         Order = 146,
     };
+
+    /// <summary>
+    /// Whether AI analysis runs only between <see cref="ScheduleFrom"/> and <see cref="ScheduleTo"/> (D1024). Imports and
+    /// thumbnails always run.
+    /// </summary>
+    public static readonly BooleanSetting ScheduleOn = new(
+        "processing.scheduleOn", SettingScope.App, SettingCategories.Processing, "Setting_ScheduleOn", defaultValue: false)
+    {
+        Order = 150,
+    };
+
+    /// <summary>
+    /// When AI analysis starts each day, in local time.
+    /// </summary>
+    public static readonly TimeSetting ScheduleFrom = new(
+        "processing.scheduleFrom", SettingScope.App, SettingCategories.Processing, "Setting_ScheduleFrom", new TimeOnly(22, 0))
+    {
+        Order = 152,
+    };
+
+    /// <summary>
+    /// When AI analysis stops, in local time: the next day if it's earlier than <see cref="ScheduleFrom"/>. Equal times
+    /// limit nothing; the settings page doesn't accept them.
+    /// </summary>
+    public static readonly TimeSetting ScheduleTo = new(
+        "processing.scheduleTo", SettingScope.App, SettingCategories.Processing, "Setting_ScheduleTo", new TimeOnly(7, 0))
+    {
+        Order = 154,
+    };
 }

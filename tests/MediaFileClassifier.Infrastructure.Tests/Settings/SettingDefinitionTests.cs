@@ -10,6 +10,33 @@ public sealed class SettingDefinitionTests
 {
     private static readonly ChoiceSetting<DayOfWeek> Day = new("test.day", SettingScope.App, SettingCategories.General, "Setting_Day", DayOfWeek.Monday);
     private static readonly IntegerSetting Count = new("test.count", SettingScope.App, SettingCategories.General, "Setting_Count", 2, minimum: 0, maximum: 5);
+    private static readonly TimeSetting Time = new("test.time", SettingScope.App, SettingCategories.General, "Setting_Time", new TimeOnly(22, 0));
+
+    [Fact]
+    public void Time_IsStoredAsHoursAndMinutes()
+    {
+        var json = Time.Serialize(new TimeOnly(7, 5));
+
+        Assert.Equal("07:05", json.GetString());
+        Assert.True(Time.TryDeserialize(json, out var value));
+        Assert.Equal(new TimeOnly(7, 5), value);
+    }
+
+    [Theory]
+    [InlineData("\"24:00\"")]
+    [InlineData("\"7:05\"")]
+    [InlineData("\"07:05:30\"")]
+    [InlineData("\"\"")]
+    [InlineData("705")]
+    [InlineData("null")]
+    public void Time_RejectsStoredValuesOfAnotherForm(string json) => Assert.False(Time.TryDeserialize(Parse(json), out _));
+
+    [Fact]
+    public void Time_RejectsSeconds()
+    {
+        Assert.Null(Time.Validate(new TimeOnly(23, 59)));
+        Assert.Equal("SettingError_WholeMinutes", Time.Validate(new TimeOnly(23, 59, 1))?.MessageKey);
+    }
 
     [Fact]
     public void Choice_IsStoredAsCamelCaseName()

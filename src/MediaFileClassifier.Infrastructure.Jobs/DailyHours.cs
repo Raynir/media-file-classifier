@@ -5,7 +5,9 @@ namespace MediaFileClassifier.Infrastructure.Jobs;
 /// forward or back: an hour that comes twice counts twice, and one that's skipped doesn't count.
 /// </summary>
 /// <param name="From">The first minute.</param>
-/// <param name="To">The minute after the last one: on the next day if earlier than <paramref name="From"/>, and the whole day if equal.</param>
+/// <param name="To">
+/// The minute after the last one: on the next day if earlier than <paramref name="From"/>, and the whole day if equal.
+/// </param>
 internal readonly record struct DailyHours(TimeOnly From, TimeOnly To)
 {
     // Two days and a bit: a clock change can skip the hours of one day.

@@ -196,7 +196,7 @@ internal sealed partial class ProcessingLimiter(
             current = state;
         }
 
-        LogState(state.Level, state.Reason, state.IsIgnored);
+        LogState(state.Level, state.Reason, state.Until, state.FilesAtFullSpeed, state.IsIgnored);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -330,6 +330,6 @@ internal sealed partial class ProcessingLimiter(
     private static TimeSpan? Earliest(TimeSpan? first, TimeSpan? second) =>
         first is { } a && second is { } b ? (a < b ? a : b) : first ?? second;
 
-    [LoggerMessage(LogLevel.Information, "Processing level: {Level}, reason {Reason}, limits ignored {Ignored}")]
-    private partial void LogState(ProcessingLevel level, ProcessingLimitReason reason, bool ignored);
+    [LoggerMessage(LogLevel.Information, "Processing level: {Level}, reason {Reason}, until {Until}, files at full speed {FilesAtFullSpeed}, limits ignored {Ignored}")]
+    private partial void LogState(ProcessingLevel level, ProcessingLimitReason reason, DateTimeOffset? until, bool filesAtFullSpeed, bool ignored);
 }

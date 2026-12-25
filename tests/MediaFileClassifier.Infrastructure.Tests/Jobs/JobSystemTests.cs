@@ -436,6 +436,7 @@ public sealed class JobSystemTests : IAsyncLifetime
     public async Task Schedule_RunNowRunsOneJob_AndTheUsersPauseOutlastsTheStart()
     {
         // The hours start at 13:00, and it's 12:00.
+        settings.SetValue(processing.IoConcurrency, 8);
         var clock = new ManualClock(LibraryTestBed.Start, TimeZoneInfo.Utc);
         using var limiter = CreateScheduleLimiter(clock, new TimeOnly(13, 0), new TimeOnly(14, 0));
         using var release = new SemaphoreSlim(0);
@@ -444,6 +445,10 @@ public sealed class JobSystemTests : IAsyncLifetime
         var scheduler = await system.StartAsync(bed.Library, Token);
         var waiting = await scheduler.EnqueueJobAsync(new JobRequest("t", "t", JobPriority.Import, [new WorkItemRequest("stage")]), Token);
         var now = await scheduler.EnqueueJobAsync(new JobRequest("t", "t", JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+
+        // Only AI work waits. A quarter of 8 would be 2.
+        Assert.Equal(0, scheduler.GetPoolLimit(ResourcePool.Ai));
+        Assert.Equal(8, scheduler.GetPoolLimit(ResourcePool.Io));
 
         Assert.True(await scheduler.RunNowAsync(now, Token));
         release.Release(1);

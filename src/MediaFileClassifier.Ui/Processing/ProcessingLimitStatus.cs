@@ -1,5 +1,7 @@
 using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 
 namespace MediaFileClassifier.Ui.Processing;
 
@@ -16,6 +18,8 @@ public sealed class ProcessingLimitStatus : IDisposable
     private readonly IJobSystem? jobs;
     private readonly ProgressFeed? feed;
     private readonly Action<Action> post;
+    private readonly IPowerStatus? power;
+    private readonly ISettingsStore? settings;
     private ITimer? timer;
     private DateTimeOffset? heldSince;
 
@@ -27,13 +31,19 @@ public sealed class ProcessingLimitStatus : IDisposable
     /// <param name="feed">Progress updates, which also come when a library opens.</param>
     /// <param name="clock">Time, for the wait during a switch and for showing times.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
+    /// <param name="power">Whether the computer runs on battery.</param>
+    /// <param name="settings">The levels, to name what else slows the files during the schedule.</param>
     public ProcessingLimitStatus(
         IProcessingLimits? limits = null,
         IJobSystem? jobs = null,
         ProgressFeed? feed = null,
         TimeProvider? clock = null,
-        Action<Action>? post = null)
+        Action<Action>? post = null,
+        IPowerStatus? power = null,
+        ISettingsStore? settings = null)
     {
+        this.power = power;
+        this.settings = settings;
         this.limits = limits;
         this.jobs = jobs;
         this.feed = feed;
@@ -75,6 +85,26 @@ public sealed class ProcessingLimitStatus : IDisposable
     /// Gets a value indicating whether a limit slows or holds the work.
     /// </summary>
     public bool IsLimited => State.Level != ProcessingLevel.FullSpeed && !State.IsIgnored;
+
+    /// <summary>
+    /// Gets the state as it affects the file and thumbnail work. It differs from <see cref="State"/> when the schedule
+    /// is the reason but the battery or the user's input slows the files too: that other limit is the reason then.
+    /// </summary>
+    public ProcessingLimitState FilesState
+    {
+        get
+        {
+            if (State is not { Reason: ProcessingLimitReason.Schedule, FilesAtFullSpeed: false })
+            {
+                return State;
+            }
+
+            var onBattery = power?.Source == PowerSource.Battery
+                && settings?.Get(ThrottlingSettings.OnBattery) != ProcessingLevel.FullSpeed;
+            var reason = onBattery ? ProcessingLimitReason.Battery : ProcessingLimitReason.InUse;
+            return new ProcessingLimitState(ProcessingLevel.SlowDown, reason);
+        }
+    }
 
     /// <summary>
     /// Runs at full speed until the queue is empty.

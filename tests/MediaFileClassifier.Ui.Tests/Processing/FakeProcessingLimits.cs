@@ -11,9 +11,10 @@ internal sealed class FakeProcessingLimits : IProcessingLimits
 
     public ProcessingLimitState Current { get; private set; } = ProcessingLimitState.FullSpeed;
 
-    public void Set(ProcessingLevel level, ProcessingLimitReason reason = ProcessingLimitReason.None, DateTimeOffset? until = null)
+    public void Set(ProcessingLevel level, ProcessingLimitReason reason = ProcessingLimitReason.None, DateTimeOffset? until = null, bool? filesAtFullSpeed = null)
     {
-        Current = new ProcessingLimitState(level, reason, false, until);
+        // As the limiter does: the schedule alone leaves the files at full speed.
+        Current = new ProcessingLimitState(level, reason, false, until, filesAtFullSpeed ?? reason == ProcessingLimitReason.Schedule);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

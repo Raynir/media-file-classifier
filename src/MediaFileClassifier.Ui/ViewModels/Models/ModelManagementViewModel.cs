@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Models;
 using MediaFileClassifier.Ui.Platform;
+using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.UseCases.Models.GetModels;
 using MediaFileClassifier.UseCases.Models.Speech;
 using MediaFileClassifier.UseCases.Settings.SetSettingValue;
@@ -32,6 +33,7 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
     private readonly IFolderLauncher? folderLauncher;
     private readonly ISettingsStore? settings;
     private readonly ILogger logger;
+    private readonly HeldAnalysisNotifier? held;
     private int refreshes;
     private int speechRefreshes;
 
@@ -46,6 +48,7 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
     /// <param name="folderLauncher">Opens folders in the file manager, or <see langword="null"/> if the platform can't.</param>
     /// <param name="settings">The settings store, whose speech model setting the section follows, or <see langword="null"/>.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="held">Tells when the videos queued to be transcribed again have to wait for a limit.</param>
     public ModelManagementViewModel(
         ISender sender,
         IModelDialogs dialogs,
@@ -54,8 +57,10 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
         IModelStore? store = null,
         IFolderLauncher? folderLauncher = null,
         ILogger<ModelManagementViewModel>? logger = null,
-        ISettingsStore? settings = null)
+        ISettingsStore? settings = null,
+        HeldAnalysisNotifier? held = null)
     {
+        this.held = held;
         this.sender = sender;
         this.dialogs = dialogs;
         this.localizer = localizer;
@@ -262,7 +267,11 @@ public sealed partial class ModelManagementViewModel : ViewModelBase, IDisposabl
         OtherModelText = string.Empty;
         try
         {
-            await sender.Send(new RetranscribeVideosCommand());
+            var result = await sender.Send(new RetranscribeVideosCommand());
+            if (result.JobId is { } jobId)
+            {
+                held?.Queued(jobId, result.ItemCount);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or DbException)
         {

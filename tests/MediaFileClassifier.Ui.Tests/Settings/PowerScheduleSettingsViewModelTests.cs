@@ -5,6 +5,7 @@ using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
+using MediaFileClassifier.Ui.Theming;
 using MediaFileClassifier.Ui.Tests.Processing;
 using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.UseCases.Settings.SetSettingValue;
@@ -91,6 +92,24 @@ public sealed class PowerScheduleSettingsViewModelTests : IDisposable
         Assert.Equal(new TimeOnly(7, 0), store.Get(ThrottlingSettings.ScheduleFrom));
         Assert.Equal(new TimeOnly(9, 30), store.Get(ThrottlingSettings.ScheduleTo));
         Assert.False(viewModel.ShowsNextDay);
+    }
+
+    [Fact]
+    public void Times_EqualOnes_SurviveOtherChanges_UntilAReset()
+    {
+        using var viewModel = Create();
+        viewModel.From = new TimeOnly(7, 0);
+
+        viewModel.ScheduleOn = true;
+        store.SetValue(ThemeService.ThemeSetting, ThemeMode.Dark);
+
+        Assert.Equal(new TimeOnly(7, 0), viewModel.From);
+        Assert.NotNull(viewModel.TimeError);
+
+        store.Reset([ThrottlingSettings.ScheduleOn]);
+
+        Assert.Equal(new TimeOnly(22, 0), viewModel.From);
+        Assert.Null(viewModel.TimeError);
     }
 
     [Fact]

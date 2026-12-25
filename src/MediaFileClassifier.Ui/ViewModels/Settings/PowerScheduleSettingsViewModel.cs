@@ -269,7 +269,7 @@ public sealed partial class PowerScheduleSettingsViewModel : ViewModelBase, IDis
     private string Help(ChoiceOptionViewModel? option) =>
         option is null ? string.Empty : localizer.Get("PowerSchedule_Help_" + option.Value);
 
-    private void Load()
+    private void Load(bool keepTimes = false)
     {
         isLoading = true;
         try
@@ -284,9 +284,12 @@ public sealed partial class PowerScheduleSettingsViewModel : ViewModelBase, IDis
             InputCounts = input || !fullScreen;
             FullScreenCounts = fullScreen || !input;
             ScheduleOn = store.Get(ThrottlingSettings.ScheduleOn);
-            From = store.Get(ThrottlingSettings.ScheduleFrom);
-            To = store.Get(ThrottlingSettings.ScheduleTo);
-            TimeError = null;
+            if (!keepTimes)
+            {
+                From = store.Get(ThrottlingSettings.ScheduleFrom);
+                To = store.Get(ThrottlingSettings.ScheduleTo);
+                TimeError = null;
+            }
         }
         finally
         {
@@ -333,7 +336,31 @@ public sealed partial class PowerScheduleSettingsViewModel : ViewModelBase, IDis
         announcement.Set(NowText);
     }
 
-    private void OnSettingChanged(object? sender, SettingChangedEventArgs e) => post(Load);
+    // Times refused as equal are only on the page, so they stay when this page saved another of its settings. A
+    // change the page doesn't show yet, as after Reset, reloads everything.
+    private void OnSettingChanged(object? sender, SettingChangedEventArgs e)
+    {
+        var setting = e.Setting;
+        if (setting == ThrottlingSettings.ScheduleFrom || setting == ThrottlingSettings.ScheduleTo)
+        {
+            post(() => Load());
+            return;
+        }
+
+        object? shown =
+            setting == ThrottlingSettings.OnBattery ? Battery?.Value
+            : setting == ThrottlingSettings.WhileInUse ? InUse?.Value
+            : setting == ThrottlingSettings.FullSpeedAfter ? Delay?.Value
+            : setting == ThrottlingSettings.InputCounts ? InputCounts
+            : setting == ThrottlingSettings.FullScreenCounts ? FullScreenCounts
+            : setting == ThrottlingSettings.ScheduleOn ? ScheduleOn
+            : null;
+        if (shown is not null)
+        {
+            var isOwn = Equals(store.GetValue(setting), shown);
+            post(() => Load(keepTimes: isOwn && TimeError is not null));
+        }
+    }
 
     private void OnStatusChanged(object? sender, EventArgs e) => ShowNow();
 

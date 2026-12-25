@@ -173,9 +173,6 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
     public partial bool IsAiPaused { get; private set; }
 
     /// <summary>
-    /// Starts following the job progress; call it when the panel opens.
-    /// </summary>
-    /// <summary>
     /// Gets a value indicating whether the banner about a processing limit shows.
     /// </summary>
     [ObservableProperty]
@@ -210,6 +207,9 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
     /// </summary>
     public bool CanOpenSettings => settings is not null && SettingsWindowPresenter.IsSupported;
 
+    /// <summary>
+    /// Starts following the job progress; call it when the panel opens.
+    /// </summary>
     public void Attach() => feed.Updated += OnProgress;
 
     /// <summary>
@@ -397,11 +397,13 @@ public sealed partial class ProcessingPanelViewModel : ViewModelBase
         var hasWork = Active.Count + Queued.Count > 0;
         if (!ShowPausedBanner)
         {
-            var aiHeld = limits.IsAiHeld && feed.Current.Jobs.Sum(ProcessingWork.AiPending) > 0;
-            var slowed = limits.IsLimited && state.Reason != ProcessingLimitReason.Schedule;
+            var aiHeld = limits.IsAiHeld
+                && feed.Current.Jobs.Where(job => jobs?.Current?.IsRunNow(job.JobId) != true).Sum(ProcessingWork.AiPending) > 0;
+            var files = limits.FilesState;
+            var slowed = limits.IsLimited && files.Reason != ProcessingLimitReason.Schedule;
             if (state.IsIgnored || (hasWork && (aiHeld || slowed)))
             {
-                sentence = words.Sentence(state, aiHeld);
+                sentence = words.Sentence(aiHeld ? state : files, aiHeld);
                 var key = state.IsIgnored ? "Limit_UseAgain" : aiHeld ? "Limit_RunNow" : "Limit_FullSpeed";
                 LimitButtonText = localizer.Get(key);
                 LimitButtonName = localizer.Get(state.IsIgnored ? key : key + "_Name");

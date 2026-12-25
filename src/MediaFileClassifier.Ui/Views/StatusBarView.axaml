@@ -25,10 +25,10 @@
                       Data="{Binding Icon}"
                       IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
-            <TextBlock Classes="Extra"
-                       Text="{Binding Extra}"
-                       IsVisible="{Binding Extra, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       VerticalAlignment="Center" />
+            <!-- The binding hides the panel and the narrow-window query the text: a local value beats a setter. -->
+            <Panel IsVisible="{Binding Extra, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="Extra" Text="{Binding Extra}" VerticalAlignment="Center" />
+            </Panel>
           </StackPanel>
         </Button>
       </Panel>

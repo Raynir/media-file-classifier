@@ -65,6 +65,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -178,7 +179,9 @@ public static class UiModule
             provider.GetService<IProcessingLimits>(),
             provider.GetService<IJobSystem>(),
             provider.GetService<IJobProgress>() is null ? null : provider.GetService<ProgressFeed>(),
-            provider.GetService<TimeProvider>()));
+            provider.GetService<TimeProvider>(),
+            power: provider.GetService<IPowerStatus>(),
+            settings: provider.GetService<ISettingsStore>()));
         services.AddSingleton<HeldAnalysisNotifier>();
         SettingDefinition[] throttling =
         [

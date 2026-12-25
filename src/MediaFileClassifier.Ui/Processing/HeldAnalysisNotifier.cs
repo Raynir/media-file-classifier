@@ -30,13 +30,18 @@ public sealed class HeldAnalysisNotifier(
         // The limit may be newer than what was last shown: it's read again.
         limits.Refresh();
         var scheduler = jobs?.Current;
-        if (!limits.IsAiHeld || count <= 0 || scheduler is null || scheduler.IsPaused || scheduler.IsPoolPaused(ResourcePool.Ai))
+        if (!limits.IsAiHeld || count <= 0 || scheduler is null || scheduler.IsPaused
+            || scheduler.IsPoolPaused(ResourcePool.Ai) || scheduler.IsPoolHeld(ResourcePool.Ai))
         {
             return;
         }
 
         var message = new LimitText(localizer, limits.Clock).Toast(limits.State, count);
-        var runNow = new NotificationAction(localizer.Get("Limit_RunNow"), () => scheduler.RunNowAsync(jobId));
+        var runNow = new NotificationAction(localizer.Get("Limit_RunNow"), () => RunNowAsync(scheduler, jobId));
         notifications.Notify(new Notification(message, NotificationSeverity.Info, runNow, AlwaysShow: true));
     }
+
+    // The toast can outlive the library: the job is run only while the scheduler it was queued on is still the one.
+    private Task RunNowAsync(IJobScheduler queuedOn, Id<ProcessingJob> jobId) =>
+        jobs?.Current is { } current && ReferenceEquals(current, queuedOn) ? current.RunNowAsync(jobId) : Task.CompletedTask;
 }

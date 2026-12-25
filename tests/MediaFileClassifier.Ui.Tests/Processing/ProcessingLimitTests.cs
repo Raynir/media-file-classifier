@@ -1,13 +1,19 @@
 using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Testing.Platform;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.StatusBar;
 using MediaFileClassifier.Ui.ViewModels.Processing;
+using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Processing.GetProcessingQueue;
@@ -25,6 +31,7 @@ public sealed class ProcessingLimitTests : IDisposable
 
     private readonly ManualClock clock = new(Start, TimeZoneInfo.Utc);
     private readonly FakeProcessingLimits limits = new();
+    private readonly FakePowerStatus power = new();
     private readonly PausedJobSystem jobs = new();
     private readonly FakeJobProgress progress = new();
     private readonly ProgressFeed feed;
@@ -36,7 +43,7 @@ public sealed class ProcessingLimitTests : IDisposable
         jobs.Resume();
         feed = new ProgressFeed(progress, clock, action => action());
         pause = new ProcessingPause(feed, jobs, action => action());
-        status = new ProcessingLimitStatus(limits, jobs, feed, clock, action => action());
+        status = new ProcessingLimitStatus(limits, jobs, feed, clock, action => action(), power);
     }
 
     private static string TenPmText => TenPm.ToString("t", CultureInfo.CurrentCulture);
@@ -167,6 +174,103 @@ public sealed class ProcessingLimitTests : IDisposable
         Assert.Equal("Processing is slower while you use the computer.", panel.LimitSentence);
         Assert.Equal("Full speed now", panel.LimitButtonText);
     }
+
+    [Fact]
+    public async Task RunNowJob_IsNotCountedAsHeld()
+    {
+        var segment = Segment();
+        var panel = Panel();
+        var analysis = Analysis(5);
+        limits.Set(ProcessingLevel.PauseAi, ProcessingLimitReason.Schedule, TenPm);
+        Open(panel, analysis);
+
+        await jobs.RunNowAsync(analysis.JobId, TestContext.Current.CancellationToken);
+
+        Assert.False(panel.ShowLimitBanner);
+        Assert.DoesNotContain("waits", segment.Text, StringComparison.Ordinal);
+        Assert.Null(segment.Extra);
+    }
+
+    [Theory]
+    [InlineData(PowerSource.Battery, "· slower on battery", "Processing is slower on battery.")]
+    [InlineData(PowerSource.Mains, "· slower while you work", "Processing is slower while you use the computer.")]
+    public void ScheduleAlsoSlowingFiles_SaysTheOtherLimit(PowerSource source, string extra, string sentence)
+    {
+        power.Set(source);
+        var segment = Segment();
+        var panel = Panel();
+        limits.Set(ProcessingLevel.PauseAi, ProcessingLimitReason.Schedule, TenPm, filesAtFullSpeed: false);
+
+        Open(panel, Import());
+        clock.Advance(ProcessingStatusSegment.InUseDelay);
+
+        Assert.Equal(extra, segment.Extra);
+        Assert.Equal(sentence, panel.LimitSentence);
+        Assert.Equal("Full speed now", panel.LimitButtonText);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AiPausedOrHeldByImport_DoesNotSayItWaitsForALimit(bool heldByImport)
+    {
+        var segment = Segment();
+        limits.Set(ProcessingLevel.PauseAi, ProcessingLimitReason.Schedule, TenPm);
+        if (heldByImport)
+        {
+            jobs.SetHeld(true);
+        }
+        else
+        {
+            jobs.PausePool(ResourcePool.Ai);
+        }
+
+        Show(Analysis(5));
+        var notifications = new Recorded();
+        new HeldAnalysisNotifier(status, notifications, Localizer.Current, jobs).Queued(Id<ProcessingJob>.New(), 3);
+
+        Assert.DoesNotContain("waits", segment.Text, StringComparison.Ordinal);
+        Assert.Null(segment.Extra);
+        Assert.Empty(notifications.All);
+    }
+
+    [Fact]
+    public async Task Toast_RunNowAfterTheLibrarySwitched_DoesNothing()
+    {
+        var switching = new SwitchingJobSystem { Current = jobs };
+        var notifications = new Recorded();
+        limits.Set(ProcessingLevel.PauseAi, ProcessingLimitReason.Battery);
+        new HeldAnalysisNotifier(status, notifications, Localizer.Current, switching).Queued(Id<ProcessingJob>.New(), 3);
+
+        switching.Current = new PausedJobSystem();
+        await Assert.Single(notifications.All).Action!.Run!();
+        switching.Current = null;
+        await Assert.Single(notifications.All).Action!.Run!();
+
+        Assert.Empty(jobs.RunNowJobs);
+    }
+
+    [Theory]
+    [InlineData(1200, true)]
+    [InlineData(900, false)]
+    public Task StatusBar_DropsTheReasonWhenNarrow(double width, bool shown) => TestApp.RunAsync(() =>
+    {
+        var bar = new StatusBarViewModel([]);
+        var segment = bar.Add(new StatusBarSegment("test", StatusBarSide.Right, 0));
+        segment.Text = "Analyzing";
+        segment.Extra = "· slower on battery";
+        segment.IsVisible = true;
+        var window = new Window { Width = width, Height = 100, Content = new StatusBarView { DataContext = bar } };
+        window.Show();
+        for (var pass = 0; pass < 5; pass++)
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var extra = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("Extra"));
+        Assert.Equal(shown, extra.IsEffectivelyVisible);
+        window.Close();
+    });
 
     [Fact]
     public void Panel_PausedByTheUser_ShowsOnlyThePausedBanner()

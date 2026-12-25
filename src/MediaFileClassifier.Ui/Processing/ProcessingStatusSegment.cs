@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.StatusBar;
@@ -101,13 +102,24 @@ public sealed class ProcessingStatusSegment(
 
         var state = limits.State;
         var words = new LimitText(localizer, limits.Clock);
-        var aiPending = summary.Jobs.Sum(ProcessingWork.AiPending);
-        if (limits.IsAiHeld && aiPending > 0)
+        var scheduler = jobs?.Current;
+        bool RunsNow(JobProgress job) => scheduler?.IsRunNow(job.JobId) == true;
+
+        // AI analysis the user or an import holds back doesn't wait for a limit.
+        var blocked = scheduler is not null && (scheduler.IsPoolPaused(ResourcePool.Ai) || scheduler.IsPoolHeld(ResourcePool.Ai));
+        if (blocked && summary.Jobs.All(ProcessingWork.IsOnlyAi))
+        {
+            ForgetInUse();
+            return (all, null, null);
+        }
+
+        var aiPending = summary.Jobs.Where(job => !RunsNow(job)).Sum(ProcessingWork.AiPending);
+        if (limits.IsAiHeld && !blocked && aiPending > 0)
         {
             ForgetInUse();
             var held = words.HeldStatus(state);
             var sentence = words.Sentence(state, aiHeld: true);
-            var others = summary.Jobs.Where(job => !ProcessingWork.IsOnlyAi(job)).ToList();
+            var others = summary.Jobs.Where(job => RunsNow(job) || !ProcessingWork.IsOnlyAi(job)).ToList();
             if (others.Count == 0)
             {
                 var items = localizer.Format(aiPending == 1 ? "Limit_Status_Items_One" : "Limit_Status_Items_Other", Format.Number(aiPending));
@@ -120,11 +132,12 @@ public sealed class ProcessingStatusSegment(
         }
 
         // With nothing for AI to do, the schedule changes nothing that runs.
-        var slowed = limits.IsLimited && state.Reason != ProcessingLimitReason.Schedule;
-        if (slowed && state.Reason != ProcessingLimitReason.InUse)
+        var files = limits.FilesState;
+        var slowed = limits.IsLimited && files.Reason != ProcessingLimitReason.Schedule;
+        if (slowed && files.Reason != ProcessingLimitReason.InUse)
         {
             ForgetInUse();
-            return (all, Suffix(words.SlowStatus(state)), words.Sentence(state, aiHeld: false));
+            return (all, Suffix(words.SlowStatus(files)), words.Sentence(files, aiHeld: false));
         }
 
         if (!ShowsInUse(slowed))

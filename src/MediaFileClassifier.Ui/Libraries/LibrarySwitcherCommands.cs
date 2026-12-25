@@ -20,6 +20,9 @@ public sealed class LibrarySwitcherCommands(
     /// <summary>Goes back to the library that was left.</summary>
     public const string SwitchBack = "library.switch-back";
 
+    /// <summary>Lets the waiting metadata import run.</summary>
+    public const string ResumeImport = "library.resume-import";
+
     /// <summary>Puts the removed library back in the list.</summary>
     public const string UndoRemove = "library.undo-remove";
 
@@ -36,6 +39,7 @@ public sealed class LibrarySwitcherCommands(
 
         // Only the toasts run these.
         registry.Add(new AppCommand(SwitchBack, CommandGroups.Library, 1000, "LibrarySwitch_SwitchBack", SwitchBackAsync) { IsVisible = false });
+        registry.Add(new AppCommand(ResumeImport, CommandGroups.Library, 1001, "LibrarySwitch_Resume", () => notices.Value.ResumeImportAsync()) { IsVisible = false });
         registry.Add(new AppCommand(UndoRemove, CommandGroups.Library, 1002, "Switcher_Undo", () => notices.Value.UndoRemoveAsync()) { IsVisible = false });
     }
 

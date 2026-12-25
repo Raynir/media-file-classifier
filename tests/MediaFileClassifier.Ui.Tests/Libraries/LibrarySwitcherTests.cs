@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -15,6 +16,7 @@ using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.LibraryPackages.WaitingImport;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -169,6 +171,40 @@ public sealed class LibrarySwitcherTests
     });
 
     [Fact]
+    public Task AWaitingImport_StaysInAToast_AndResumeLetsProcessingRun() => RunAsync(async context =>
+    {
+        var scheduler = context.App.Services.GetRequiredService<IJobSystem>().Current!;
+        scheduler.Pause();
+        scheduler.PausePool(ResourcePool.Io);
+
+        context.Notices.Opened(left: null, new WaitingMetadataImport(Id<ProcessingJob>.New(), "package.zip", IsJobPaused: false));
+
+        var toast = Assert.Single(context.Toasts, toast => toast.Action?.CommandId == LibrarySwitcherCommands.ResumeImport);
+        Assert.True(toast.Sticky);
+        Assert.Equal(NotificationSeverity.Warning, toast.Severity);
+
+        await context.Notices.ResumeImportAsync();
+
+        Assert.False(scheduler.IsPaused);
+        Assert.False(scheduler.IsPoolPaused(ResourcePool.Io));
+        Assert.Contains("library.waiting-import", context.Dismissed);
+    });
+
+    [Fact]
+    public Task AWaitingImport_ResumedElsewhere_TakesItsToastBack() => RunAsync(async context =>
+    {
+        var scheduler = context.App.Services.GetRequiredService<IJobSystem>().Current!;
+        scheduler.Pause();
+        context.Notices.Opened(left: null, new WaitingMetadataImport(Id<ProcessingJob>.New(), "package.zip", IsJobPaused: false));
+        context.Dismissed.Clear();
+
+        scheduler.Resume();
+        Dispatcher.UIThread.RunJobs();
+
+        await TestWait.UntilAsync(() => context.Dismissed.Contains("library.waiting-import"), () => "the toast to be taken back");
+    });
+
+    [Fact]
     public void SwitchDialog_HasOneLineForEachKindOfLostWork() => Assert.Equal(
         string.Join(
             Environment.NewLine,
@@ -214,6 +250,7 @@ public sealed class LibrarySwitcherTests
             Platform = platform;
             var notifications = app.Services.GetRequiredService<NotificationService>();
             notifications.Raised += (_, notification) => Toasts.Add(notification);
+            notifications.Dismissed += (_, key) => Dismissed.Add(key);
         }
 
         public TestServices App { get; }
@@ -221,6 +258,8 @@ public sealed class LibrarySwitcherTests
         public FakePlatformServices Platform { get; }
 
         public List<Notification> Toasts { get; } = [];
+
+        public List<string> Dismissed { get; } = [];
 
         public ISender Sender => App.Services.GetRequiredService<ISender>();
 

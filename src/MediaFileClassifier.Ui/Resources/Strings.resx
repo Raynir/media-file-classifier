@@ -7702,4 +7702,10 @@ Destination: {2}</value>
   <data name="LibrarySwitch_SwitchBack" xml:space="preserve">
     <value>Switch back</value>
   </data>
+  <data name="LibrarySwitch_ImportWaiting" xml:space="preserve">
+    <value>A metadata import is waiting because processing is paused.</value>
+  </data>
+  <data name="LibrarySwitch_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
 </root>

@@ -18,7 +18,7 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="platform">Folder picker.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="guard">Asks before another library replaces the open one (E07-S12-T01, E02-S08-T02).</param>
-/// <param name="notices">Says what continues later after a switch, or <see langword="null"/> for no toasts.</param>
+/// <param name="notices">Says what continues later and what waits after a switch, or <see langword="null"/> for no toasts.</param>
 public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Localizer localizer, LeaveLibraryGuard? guard = null, LibrarySwitchNotices? notices = null)
 {
     /// <summary>
@@ -137,7 +137,7 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     {
         if (result.Succeeded)
         {
-            notices?.Opened(result.Left);
+            notices?.Opened(result.Left, result.WaitingImport);
             return;
         }
 

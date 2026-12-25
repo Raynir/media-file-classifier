@@ -112,7 +112,7 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
 
         if (result.Succeeded)
         {
-            notices?.Opened(result.Left);
+            notices?.Opened(result.Left, import: null);
             IsFoldersStep = true;
             Fields.Error = null;
         }

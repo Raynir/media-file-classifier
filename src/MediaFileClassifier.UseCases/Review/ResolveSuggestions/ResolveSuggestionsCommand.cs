@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -55,11 +56,13 @@ public sealed record ResolveSuggestionsCommand(
 /// <param name="sender">Sends the metadata edit.</param>
 /// <param name="clock">The clock, for the review change time.</param>
 /// <param name="logger">Logs items that couldn't go back to review after a stopped approval, or <see langword="null"/>.</param>
+/// <param name="work">Told about the action, which stops when the library closes, or <see langword="null"/>.</param>
 public sealed partial class ResolveSuggestionsCommandHandler(
     ILibrarySession session,
     ISender sender,
     TimeProvider clock,
-    ILogger<ResolveSuggestionsCommandHandler>? logger = null)
+    ILogger<ResolveSuggestionsCommandHandler>? logger = null,
+    LibraryWorkRegistry? work = null)
     : IRequestHandler<ResolveSuggestionsCommand, EditMetadataResult>
 {
     /// <inheritdoc />
@@ -70,6 +73,10 @@ public sealed partial class ResolveSuggestionsCommandHandler(
         {
             return new EditMetadataResult([]);
         }
+
+        // Held to the end, so a stopped approval still puts its items back to review before the library closes.
+        using var running = work?.Begin(library, LibraryWorkKind.BulkAction, cancellationToken);
+        var token = running?.Token ?? cancellationToken;
 
         // The callback runs on the writer's thread as each item is applied; a batch that fails rolls back, so only the
         // items really written go back to review.
@@ -94,7 +101,7 @@ public sealed partial class ResolveSuggestionsCommandHandler(
         EditMetadataResult result;
         try
         {
-            result = await sender.Send(new EditMetadataCommand(request.ItemIds, [edit], Progress: request.Progress), cancellationToken).ConfigureAwait(false);
+            result = await sender.Send(new EditMetadataCommand(request.ItemIds, [edit], Progress: request.Progress), token).ConfigureAwait(false);
         }
         catch (Exception) when (Snapshot(valuesChanged, null) is { Count: > 0 } touched)
         {

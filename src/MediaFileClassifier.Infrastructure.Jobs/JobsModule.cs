@@ -24,6 +24,7 @@ public static class JobsModule
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<Func<ISettingsStore>>(provider => () => provider.GetRequiredService<ISettingsStore>());
+        services.TryAddSingleton<Func<IEnumerable<IProcessingStopHandler>>>(provider => () => provider.GetServices<IProcessingStopHandler>());
         services.TryAddSingleton<IJobSystem, JobSystem>();
 
         // The limits on battery and while the computer is in use, which the user can ignore for now (E05-S06).

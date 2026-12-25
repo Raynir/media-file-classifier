@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
 using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
@@ -59,13 +60,15 @@ public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItem
 /// <param name="undoStore">Keeps what a bulk edit changed, for Undo.</param>
 /// <param name="sender">Records the event in the activity log, or <see langword="null"/> for none.</param>
 /// <param name="reviewUndo">Keeps review actions for their undo (E08-S03-T04), or <see langword="null"/> for none.</param>
+/// <param name="work">The running work a library switch stops, or <see langword="null"/> for none.</param>
 public sealed class EditMetadataCommandHandler(
     ILibrarySession session,
     TimeProvider clock,
     IPublisher publisher,
     BulkUndoStore? undoStore = null,
     ISender? sender = null,
-    ReviewUndoStack? reviewUndo = null)
+    ReviewUndoStack? reviewUndo = null,
+    LibraryWorkRegistry? work = null)
     : IRequestHandler<EditMetadataCommand, EditMetadataResult>
 {
     private const int TagCheckBatchSize = 100;
@@ -78,10 +81,15 @@ public sealed class EditMetadataCommandHandler(
             return new EditMetadataResult([]);
         }
 
+        // A bulk action, which a library switch stops: held until the end, so its last notification and activity entry
+        // are stored before the library closes.
+        using var running = request.ItemIds.Count > 1 ? work?.Begin(library, LibraryWorkKind.BulkAction, cancellationToken) : null;
+        var token = running?.Token ?? cancellationToken;
+
         var (edits, error) = MetadataValidator.Validate(request.Edits);
         if (error is null)
         {
-            error = await CheckTagLimitAsync(library, request.ItemIds, edits, cancellationToken).ConfigureAwait(false);
+            error = await CheckTagLimitAsync(library, request.ItemIds, edits, token).ConfigureAwait(false);
         }
 
         if (error is not null)
@@ -160,11 +168,11 @@ public sealed class EditMetadataCommandHandler(
                             reviewStates[id] = state;
                         }
                     },
-                    cancellationToken).ConfigureAwait(false);
+                    token).ConfigureAwait(false);
             }
             else
             {
-                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, cancellationToken).ConfigureAwait(false);
+                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, token).ConfigureAwait(false);
             }
 
             completed = true;
@@ -180,7 +188,7 @@ public sealed class EditMetadataCommandHandler(
 
             if (request.Review is { } done && reviewStates.Count > 0)
             {
-                await RecordReviewAsync(request, done, reviewLayers, reviewStates).ConfigureAwait(false);
+                await RecordReviewAsync(library, request, done, reviewLayers, reviewStates).ConfigureAwait(false);
             }
 
             if (written.Count > 0)
@@ -201,7 +209,7 @@ public sealed class EditMetadataCommandHandler(
                     await sender.Send(
                         new RecordActivityCommand(
                             ActivityEventType.BulkEdit,
-                            Counts: new Dictionary<string, long> { [ActivityCounts.Edited] = written.Count }),
+                            Counts: new Dictionary<string, long> { [ActivityCounts.Edited] = written.Count }) { Library = library },
                         CancellationToken.None).ConfigureAwait(false);
                 }
             }
@@ -220,6 +228,7 @@ public sealed class EditMetadataCommandHandler(
     // E08-S03-T04 (D630): the review action goes on the undo stack as one entry, also a bulk one stopped half way, and
     // into the activity log under Review.
     private async Task RecordReviewAsync(
+        IOpenLibrary library,
         EditMetadataCommand request,
         ReviewOutcome outcome,
         Dictionary<Id<MediaItem>, ReviewLayerSnapshot> layers,
@@ -242,7 +251,7 @@ public sealed class EditMetadataCommandHandler(
                 new RecordActivityCommand(
                     ActivityEventType.Review,
                     Counts: new Dictionary<string, long> { [count] = itemIds.Count },
-                    ItemId: itemIds.Count == 1 ? itemIds[0] : null),
+                    ItemId: itemIds.Count == 1 ? itemIds[0] : null) { Library = library },
                 CancellationToken.None).ConfigureAwait(false);
         }
     }

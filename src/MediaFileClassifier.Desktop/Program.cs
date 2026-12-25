@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.DataAccess;
@@ -181,6 +182,10 @@ internal static partial class Program
                     host.Services.GetRequiredService<WindowsPowerStatus>().Attach(lifetime);
                     AttachSmoke(lifetime, host.Services);
                 });
+
+            // Before the services are disposed: new items that still wait to be analyzed are queued with them. Quitting has
+            // stopped the jobs already, but a shutdown that skips its confirmation hasn't. Not on this thread, which would wait for itself.
+            Task.Run(() => host.Services.GetRequiredService<IJobSystem>().StopAsync()).GetAwaiter().GetResult();
             host.StopAsync().GetAwaiter().GetResult();
 
             // A clean exit: the next start offers no crash report. The update restart (E19-S05) is one too (D851). A

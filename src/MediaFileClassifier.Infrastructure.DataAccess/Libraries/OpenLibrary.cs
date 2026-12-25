@@ -255,9 +255,16 @@ internal sealed class OpenLibrary : IOpenLibrary
             return;
         }
 
-        await maintenance.StopBackupsAsync().ConfigureAwait(false);
-        await writer.DisposeAsync().ConfigureAwait(false);
-        connections.Close();
-        heldLock.Dispose();
+        try
+        {
+            await maintenance.StopBackupsAsync().ConfigureAwait(false);
+            await writer.DisposeAsync().ConfigureAwait(false);
+            connections.Close();
+        }
+        finally
+        {
+            // Also when something above fails, or the library couldn't be opened again until the app restarts.
+            heldLock.Dispose();
+        }
     }
 }

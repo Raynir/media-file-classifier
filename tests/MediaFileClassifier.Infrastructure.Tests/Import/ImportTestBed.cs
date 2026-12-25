@@ -122,9 +122,7 @@ internal sealed class ImportTestBed : IAsyncDisposable
         collection.TryAddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], library.Clock));
         collection.TryAddSingleton<IAnalysisImageDecoder, SkiaAnalysisImageDecoder>();
         collection.TryAddSingleton<IModelStore>(new Siglip2StubStore(null));
-        // Automatic analysis (E06-S06) would queue analysis jobs after every import; these tests only look at the import.
         var analysisSettings = new InMemorySettingsStore { IsLibraryOpen = true };
-        analysisSettings.SetValue(KnownSettings.AnalyzeAutomatically, false);
         collection.TryAddSingleton<ISettingsStore>(analysisSettings);
         collection.TryAddSingleton(processing);
         collection.TryAddSingleton(TimeProvider.System);
@@ -153,6 +151,9 @@ internal sealed class ImportTestBed : IAsyncDisposable
             .AddUseCases()
             .BuildServiceProvider();
         var bed = new ImportTestBed(library, root, folder, services, settings) { ownedRoot = ownedRoot, Store = analysisSettings, Processing = processing };
+
+        // Automatic analysis (E06-S06) would queue analysis jobs after every import; these tests only look at the import.
+        await library.Library.UpdateSettingsAsync(current => current with { AnalyzeAutomatically = false }, Token);
         await bed.Jobs.StartAsync(library.Library, Token);
         return bed;
     }

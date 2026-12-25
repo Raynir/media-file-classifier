@@ -80,7 +80,7 @@ public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndo
                     await sender.Send(
                         new RecordActivityCommand(
                             ActivityEventType.BulkEdit,
-                            Counts: new Dictionary<string, long> { [ActivityCounts.Restored] = written.Count }),
+                            Counts: new Dictionary<string, long> { [ActivityCounts.Restored] = written.Count }) { Library = library },
                         CancellationToken.None).ConfigureAwait(false);
                 }
             }

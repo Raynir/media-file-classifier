@@ -18,7 +18,9 @@ using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
+using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportChanges;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
@@ -334,7 +336,7 @@ public sealed partial class ImportPackageStageTests
         await using var app = await OpenInAppAsync();
         set.Target.Clock.Advance(PackageImport.UndoPeriod);
         var opener = new OpenLibraryCommandHandler(
-            set.Target.Store, app.Session, new ImportTestSettings(), set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance, app.Sender);
+            set.Target.Store, app.Switcher, new ImportTestSettings(), set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance, app.Sender);
         var directory = app.Layout.RootDirectory;
         await app.Session.SetCurrentAsync(null);
 
@@ -439,13 +441,16 @@ public sealed partial class ImportPackageStageTests
             .AddSingleton<TimeProvider>(set.Target.Clock)
             .AddSingleton<ILibraryStore>(set.Target.Store)
             .AddSingleton<ILibrarySession>(session)
+            .AddSingleton<LibraryWorkRegistry>()
+            .AddSingleton<PackageExports>()
+            .AddSingleton<LibrarySwitcher>()
             .AddSingleton(imports)
             .AddSingleton<ActivityChanges>()
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.
-            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(_ => new HookedOpen(
-                new OpenLibraryCommandHandler(set.Target.Store, session, settings, set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance),
+            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(provider => new HookedOpen(
+                new OpenLibraryCommandHandler(set.Target.Store, provider.GetRequiredService<LibrarySwitcher>(), settings, set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance),
                 afterFailedOpen))
             .AddTransient<IRequestHandler<CheckFolderAvailabilityCommand, IReadOnlyList<IndexedFolder>>, NoFolderCheck>()
             .BuildServiceProvider();
@@ -477,6 +482,8 @@ public sealed partial class ImportPackageStageTests
         public IOpenLibrary Library => session.Current!;
 
         public ILibrarySession Session => session;
+
+        public LibrarySwitcher Switcher => services.GetRequiredService<LibrarySwitcher>();
 
         public ISender Sender => services.GetRequiredService<ISender>();
 

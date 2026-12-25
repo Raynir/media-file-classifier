@@ -11,7 +11,6 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
-using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
@@ -514,7 +513,7 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
 
         codec.Missing.Clear();
         bed.Get<ICapabilityService>().SetAvailable(KnownCapabilities.HeicImages);
-        bed.Store.SetValue(KnownSettings.AnalyzeAutomatically, true);
+        await bed.Library.UpdateSettingsAsync(current => current with { AnalyzeAutomatically = true }, Token);
         Assert.Equal(1, await bed.Sender.Send(new RedoPicturesCommand(), Token));
 
         await TestWait.UntilAsync(

@@ -139,7 +139,7 @@ public sealed class UseThisDriveCommandHandler(
         if (sender is not null)
         {
             await sender.Send(
-                new RecordActivityCommand(ActivityEventType.FolderDriveReplaced, Subject: folder.DisplayPath, FolderId: folder.Id),
+                new RecordActivityCommand(ActivityEventType.FolderDriveReplaced, Subject: folder.DisplayPath, FolderId: folder.Id) { Library = library },
                 CancellationToken.None).ConfigureAwait(false);
         }
 

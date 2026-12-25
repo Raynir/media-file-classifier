@@ -1,0 +1,51 @@
+# Switching libraries with a paused metadata import (E02-S08-T02, D1010): it waits in its library, and runs after Resume
+# when that library is opened again.
+window 1400x900
+# The first-run wizard shows on a fresh app-data folder; skip it so the import isn't refused.
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+wait 1500ms
+save-as sample.mfcpkg
+start library.export-metadata
+wait-for dialog
+dialog-click ExportButton
+wait-for dialog-visible DonePanel 60s
+dialog-click DoneCloseButton
+wait-for no-dialog
+
+# The import starts while everything is paused, so it's held.
+start view.processing-queue
+wait-for dialog
+dialog-click Pause all processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+open-file sample.mfcpkg
+start library.import-metadata
+wait-for dialog-visible SummaryPanel 30s
+dialog-click StartButton
+wait-for dialog-visible ImportingPanel 30s
+dialog-click RunInBackgroundButton
+wait-for no-dialog
+
+library switch Second
+wait-for idle
+shot 01-second-library
+library switch Smoke sample
+wait 1000ms
+shot 02-import-waits
+start view.processing-queue
+wait-for dialog
+dialog-shot 03-queue-paused
+dialog-click Resume processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+wait-for idle 60s
+
+# Its report exists, so the import ran to its end.
+command import.open-report
+wait 1500ms
+shot 04-report

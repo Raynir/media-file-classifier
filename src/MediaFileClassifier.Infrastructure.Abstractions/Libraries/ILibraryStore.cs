@@ -36,6 +36,18 @@ public interface ILibraryStore
     Task<IOpenLibrary> OpenAsync(string libraryDirectory, IProgress<LibraryOpenStage>? progress, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads which library a folder holds, without opening it: no lock is taken and nothing is migrated, so it works for
+    /// an open library and for one of a newer version too. Runs in the background; cancelling stops the wait at once,
+    /// also while an unreachable drive doesn't answer.
+    /// </summary>
+    /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The library's ID and name.</returns>
+    /// <exception cref="LibraryOpenException">The folder is missing or isn't a library.</exception>
+    /// <exception cref="IOException">The database couldn't be read.</exception>
+    Task<LibraryIdentity> ReadIdentityAsync(string libraryDirectory, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Puts a database backup back in place of a library's database, after a failed migration.
     /// </summary>
     /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>

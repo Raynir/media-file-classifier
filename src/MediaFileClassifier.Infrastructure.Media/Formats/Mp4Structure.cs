@@ -5,8 +5,8 @@ using static MediaFileClassifier.Infrastructure.Media.Formats.StreamReading;
 namespace MediaFileClassifier.Infrastructure.Media.Formats;
 
 /// <summary>
-/// Reads the brand and the tracks of an ISO base media file (MP4) from its <c>ftyp</c> and <c>moov</c> boxes, skipping
-/// the media data (ISO/IEC 14496-12).
+/// Reads the brand and the tracks of an ISO base media file (MP4) or a QuickTime movie from its <c>ftyp</c> and
+/// <c>moov</c> boxes, skipping the media data (ISO/IEC 14496-12, QuickTime File Format).
 /// </summary>
 internal static class Mp4Structure
 {
@@ -59,6 +59,12 @@ internal static class Mp4Structure
                     return new(majorBrand, null, $"{FourCc(type)} box too large");
                 }
 
+                if (content.CanSeek && payloadSize > content.Length - content.Position)
+                {
+                    // A cut file, or a damaged size: don't allocate what can't be read.
+                    break;
+                }
+
                 var isMovie = type.SequenceEqual("moov"u8);
                 var payload = new byte[payloadSize];
                 if (!await TryReadExactlyAsync(content, payload, cancellationToken))
@@ -68,7 +74,7 @@ internal static class Mp4Structure
 
                 if (isMovie)
                 {
-                    return new(majorBrand, ReadTracks(payload), null);
+                    return new(majorBrand, ReadTracks(payload), null) { HasContentIdentifier = HasMetadataKey(payload, "com.apple.quicktime.content.identifier"u8) };
                 }
 
                 majorBrand = payload.Length >= 4 ? FourCc(payload.AsSpan(0, 4)) : null;
@@ -109,6 +115,39 @@ internal static class Mp4Structure
         }
 
         return tracks;
+    }
+
+    /// <summary>
+    /// Looks for a key in the movie's metadata: the <c>keys</c> box of its <c>meta</c> box, which Apple writes in the
+    /// movie box and FFmpeg in the user data box.
+    /// </summary>
+    private static bool HasMetadataKey(ReadOnlySpan<byte> movie, ReadOnlySpan<byte> wanted)
+    {
+        if (!TryFindChild(movie, "meta"u8, out var metadata)
+            && (!TryFindChild(movie, "udta"u8, out var userData) || !TryFindChild(userData, "meta"u8, out metadata)))
+        {
+            return false;
+        }
+
+        // QuickTime's meta box holds boxes from its start; the ISO one has a version and flags (4 bytes) before them.
+        if (!TryFindChild(metadata, "keys"u8, out var keys)
+            && (metadata.Length < 4 || !TryFindChild(metadata[4..], "keys"u8, out keys)))
+        {
+            return false;
+        }
+
+        // keys: version and flags (4 bytes), entry_count (4 bytes), then entries laid out like boxes, with the
+        // namespace as the type and the key's name as the payload.
+        var offset = 8;
+        while (keys.Length > offset && TryReadBox(keys, ref offset, out _, out var name))
+        {
+            if (name.SequenceEqual(wanted))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryFindChild(ReadOnlySpan<byte> container, ReadOnlySpan<byte> wanted, out ReadOnlySpan<byte> payload)
@@ -177,7 +216,14 @@ internal static class Mp4Structure
 /// <param name="MajorBrand">The <c>ftyp</c> major brand, such as <c>isom</c>, or <c>null</c> without one.</param>
 /// <param name="Tracks">The tracks, or <c>null</c> when the <c>moov</c> box is missing or unreadable.</param>
 /// <param name="Problem">What is wrong when <paramref name="Tracks"/> is <c>null</c>.</param>
-internal sealed record Mp4Summary(string? MajorBrand, IReadOnlyList<Mp4Track>? Tracks, string? Problem);
+internal sealed record Mp4Summary(string? MajorBrand, IReadOnlyList<Mp4Track>? Tracks, string? Problem)
+{
+    /// <summary>
+    /// Gets a value indicating whether the movie's metadata has Apple's content identifier, which links the video of a
+    /// Live Photo to its picture.
+    /// </summary>
+    public bool HasContentIdentifier { get; init; }
+}
 
 /// <summary>
 /// One track of an MP4 file.

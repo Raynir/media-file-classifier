@@ -22,6 +22,10 @@
 *.gif  binary
 *.webp binary
 *.mp4  binary
+*.mov  binary
+*.mkv  binary
+*.webm binary
+*.avi  binary
 *.ico  binary
 *.onnx binary
 *.bin  binary

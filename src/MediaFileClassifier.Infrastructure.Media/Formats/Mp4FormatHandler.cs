@@ -11,7 +11,7 @@ namespace MediaFileClassifier.Infrastructure.Media.Formats;
 /// <summary>
 /// MP4 video. Any video track makes a file a video, whatever its codec: H.264, HEVC and AV1 are the common ones, and
 /// whether FFmpeg can decode a file shows later, when its metadata and frames are read. Audio-only files and the
-/// relatives that share the container (QuickTime, 3GPP) are skipped (D010); HEIC, AVIF and Canon's CR3 have their own
+/// 3GPP relatives that share the container are skipped (D010); QuickTime, HEIC, AVIF and Canon's CR3 have their own
 /// handlers.
 /// </summary>
 /// <param name="metadataExtractor">Reads the metadata.</param>
@@ -23,7 +23,6 @@ public sealed class Mp4FormatHandler(VideoMetadataExtractor metadataExtractor, V
     /// </summary>
     private static readonly string[] UnsupportedBrandPrefixes =
     [
-        "qt",   // QuickTime
         "3gp",  // 3GPP
         "3g2",  // 3GPP2
     ];
@@ -48,7 +47,10 @@ public sealed class Mp4FormatHandler(VideoMetadataExtractor metadataExtractor, V
 
     /// <inheritdoc />
     public bool MatchesSignature(ReadOnlySpan<byte> header)
-        => header.Length >= 8 && header[4..8].SequenceEqual("ftyp"u8) && HeifBrands.Detect(header) is null && !RawFile.IsCr3(header);
+        => header.Length >= 8 && header[4..8].SequenceEqual("ftyp"u8)
+            && HeifBrands.Detect(header) is null
+            && !RawFile.IsCr3(header)
+            && !MovFormatHandler.HasQuickTimeBrand(header);
 
     /// <inheritdoc />
     public async ValueTask<FormatInspection> InspectAsync(Stream content, CancellationToken cancellationToken)

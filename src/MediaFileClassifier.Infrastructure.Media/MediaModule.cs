@@ -59,6 +59,10 @@ public static class MediaModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, HeicFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, AvifFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, Mp4FormatHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, MovFormatHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, MkvFormatHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, WebMFormatHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, AviFormatHandler>());
 
         // Before TIFF, whose signature most RAW files share.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IImageFormatDecoder, RawImageDecoder>());

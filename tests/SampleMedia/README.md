@@ -18,6 +18,11 @@ All files are synthetic, so they hold no personal data. The larger labelled corp
 | `video-hevc.mp4` | `HevcVideo` | 1 s, 160×120, 10 fps HEVC (`hvc1`), no audio. |
 | `video-av1.mp4` | `Av1Video` | 1 s, 160×120, 10 fps AV1 (`av01`), no audio. |
 | `video-portrait.mp4` | `PortraitVideo` | 1 s, 160×90 H.264 stored landscape with a display matrix rotation of −90° (shown portrait, 90×160, like a phone held upright); container `creation_time` `2026-07-01T10:20:30Z`. |
+| `video-mov.mov` | `MovVideo` | 3 s, 192×108, 10 fps H.264 with a 440 Hz AAC tone, QuickTime (`qt  `); `creation_time` `2026-07-02T10:20:30Z`. The left half is red for the first 1.5 s and blue after that. |
+| `video-live-photo.mov` | `LivePhotoMov` | The same without a creation time, with the metadata key `com.apple.quicktime.content.identifier`, like the video of a Live Photo. Import leaves it out. |
+| `video-mkv.mkv` | `MkvVideo` | 3 s, 176×144, 10 fps H.264 with an Opus tone, Matroska. Same pictures as `video-mov.mov`. |
+| `video-webm.webm` | `WebMVideo` | 3 s, 160×90, 10 fps VP9 with an Opus tone, WebM. Same pictures. |
+| `video-avi.avi` | `AviVideo` | 3 s, 128×96, 10 fps MPEG-4 Part 2 with an MP3 tone, AVI. Same pictures. |
 | `video-black-intro.mp4` | `BlackIntroVideo` | 4 s, 160×120, 10 fps H.264, no audio: 1.5 s of black, then a test pattern. The frames at 10% and 25% of the duration are black. |
 | `video-static-camera.mp4` | `StaticCameraVideo` | 80 s, 160×120, 2 fps H.264, no audio: one photo-like scene with light per-frame noise and a small dark dot crossing it, like a tripod shot. Frame sampling keeps few of its 16 positions. |
 | `video-action.mp4` | `ActionVideo` | 80 s, 160×120, 2 fps H.264, no audio: cuts to a new, unrelated scene of coloured rectangles every 5 s, so all 16 sampled positions differ. |

@@ -17,6 +17,12 @@ A library is one self-contained folder, so it can be backed up or moved as a uni
       019a3b2c-...-0000000000a7.webp
   backups/
     library-v1-20261030-120000-000.db   taken before a schema migration or a metadata import
+    library-damaged-<time>.db           a damaged database, never deleted by the app
+    library-replaced-<time>.db          what Undo import replaced, kept for 14 days
+    before-restore-<time>/              what a restore or Undo restore replaced, kept for 14 days
+      library.db, covers/, search-images/, restore.json
+    restoring-<32 hex>/                 an unpacked backup, only while a restore runs
+    restoring.json                      the journal, only while files are swapped
   imports/
     last.mfcpkg      copy of the last imported metadata package
 ```
@@ -62,7 +68,8 @@ Every import makes a backup first, and at most one is kept for Undo (D931). A ba
   |---|---|
   | `<name>.mfc/` | `library.db`, `library.db-wal`, `library.db-shm`, `library.db-journal`, `library.db.restoring`, `library.lock` |
   | `thumbnails/<2 hex digits>/` | `<item-id>-<size>.webp`, `<item-id>-frame-<n>.webp`, and either with `.<32 hex>.tmp` |
-  | `backups/` | `library-v<n>-<time>.db`, `library-damaged-<time>.db`, and either with `-wal`, `-shm` or `-journal` |
+  | `backups/` | `library-v<n>-<time>.db`, `library-damaged-<time>.db`, `library-replaced-<time>.db`, and each with `-wal`, `-shm` or `-journal`; `restoring.json`, `restoring.json.tmp` |
+  | `backups/before-restore-<time>/`, `backups/restoring-<32 hex>/` | `restore.json`, and the files of `<name>.mfc/`, `covers/`, `search-images/` and `thumbnails/` as in this table |
   | `imports/` | `last.mfcpkg`, `last.mfcpkg.partial`, and either with `-wal`, `-shm` or `-journal`; `pending-backups.txt` |
   | `covers/` | `<32 hex>.webp` (a custom collection cover), and with `.tmp` |
   | `search-images/` | `<32 hex>.webp` (the picture of an image search), and with `.tmp` |
@@ -203,6 +210,41 @@ Backups the user or the schedule makes are `.mfcbackup` files: see [library-back
   - A test takes a backup during a 10,000-item import and opens it.
   - It can report progress, estimated from the size of the copy. Cancelling stops the copy, and also the integrity check, in the middle. An unfinished copy is deleted. Closing the library cancels a running copy.
 - **`OptimizeAsync(vacuum)`:** runs `ANALYZE`, and optionally `VACUUM` first. It's queued on the writer.
+
+## Restoring a library (MFC-365)
+
+`RestoreLibraryFromBackupCommand` replaces the data of the open library with a backup of it: a `.mfcbackup` file, one of the app's own `.db` copies, or data an earlier restore replaced. `UndoLibraryRestoreCommand` takes the last restore back.
+
+1. **Unpack and check**, while the library is open: the backup goes to `backups/restoring-<32 hex>/`, on the library's own drive, and its database is checked. A cancel, a full drive or a bad file ends here and changes nothing.
+2. **Close** the library through `LibrarySwitcher`. From here nothing cancels the restore.
+3. **Swap** (`LibraryReplacement`): the library's database, WAL, covers and search pictures are moved to `backups/before-restore-<time>/`, and the unpacked ones into the library. Only renames on one volume. Thumbnails the library lacks are added.
+4. **Open** the library, which updates an older schema. If it doesn't open, the old data is put back.
+
+**The journal:** `backups/restoring.json` is written and flushed to the disk before the first rename and deleted after the last. It names both places and which files each side had, so every step can be repeated.
+
+| What happens | Result |
+|---|---|
+| A rename fails | Everything is moved back, and the old library opens |
+| Moving back fails too | The journal stays, and the next open moves the files back |
+| The app is killed during the swap | The next open gives the old library back |
+| The app is killed while old data is put back | The next open finishes putting it back |
+| The app is killed during that recovery | The open after it goes on |
+| The journal can't be deleted | The old files are in place. The library doesn't open (`NotWritable`) until the journal can be deleted |
+
+While a journal is there, no other swap starts, the clean-up deletes nothing, and `FindDatabase` names the database that the next open puts in place, also when the backup's one is still in the library folder. Failures say which case it was; with `NotPutBack`, `DataPath` is the old database.
+
+**Another library opened meanwhile** stays open. The restored data is in place, and the result has `OtherIsOpen`.
+
+**Undo** swaps the kept data back, and keeps what it replaces for 14 days too. It's offered for the last restore only. After an undo, the restore before it is the last one.
+
+**Clean-up** (`KeptLibraryCleanup`) runs in the background after a library opens:
+- It deletes `restoring-*` folders that a killed restore left, and `before-restore-*` folders and `library-replaced-*` files that are 14 days old, by known file names only.
+- Each expired database is checked first. A damaged one is renamed to `library-damaged-<time>.db` and stays for good. One that can't be read at the moment stays as it is until the next clean-up.
+- A restore or undo stops it, and it starts again when the library is opened again.
+
+**FAT32** can't hold a database of 4 GB or more. A restore to such a drive is refused before unpacking (`FileTooLarge`).
+
+**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
 
 ## Android notes (D004)
 

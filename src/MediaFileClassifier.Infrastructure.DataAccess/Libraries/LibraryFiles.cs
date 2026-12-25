@@ -12,6 +12,9 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 ///   library.lock
 ///   thumbnails/&lt;2 hex digits&gt;/&lt;item-id&gt;-&lt;size&gt;.webp, &lt;item-id&gt;-frame-&lt;n&gt;.webp, and either with .&lt;32 hex&gt;.tmp
 ///   backups/library-v&lt;n&gt;-&lt;time&gt;.db, library-damaged-&lt;time&gt;.db, and either with -wal, -shm or -journal
+///   backups/library-replaced-&lt;time&gt;.db, with the same side files; restoring.json, restoring.json.tmp
+///   backups/before-restore-&lt;time&gt;/ and backups/restoring-&lt;32 hex&gt;/: restore.json, library.db and its side files, and
+///     covers/, search-images/ and thumbnails/ as here
 ///   imports/last.mfcpkg, last.mfcpkg.partial, and either with -wal, -shm or -journal; pending-backups.txt, pending-backups.txt.partial
 ///   covers/&lt;32 hex&gt;.webp, and with .tmp
 ///   search-images/&lt;32 hex&gt;.webp, and with .tmp
@@ -31,7 +34,7 @@ internal static partial class LibraryFiles
         LibraryLayout.DatabaseFileName + "-shm",
         LibraryLayout.DatabaseFileName + "-journal",
 
-        // The copy a backup restore puts next to the database before renaming it (E02-S06-T03); a crash can leave it.
+        // The copy that restores up to 1.8.0 put next to the database; a crash could leave it.
         LibraryLayout.DatabaseFileName + ".restoring",
     ];
 
@@ -56,7 +59,9 @@ internal static partial class LibraryFiles
     /// </summary>
     /// <param name="name">The file name.</param>
     /// <returns><c>true</c> if the app wrote it.</returns>
-    public static bool IsBackupFile(string name) => LibraryLayout.IsBackupFileName(name);
+    public static bool IsBackupFile(string name) => LibraryLayout.IsBackupFileName(name)
+        || name.Equals(LibraryReplacement.JournalFileName, StringComparison.OrdinalIgnoreCase)
+        || name.Equals(LibraryReplacement.JournalTemporaryFileName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Checks whether a file in <c>imports/</c> is the copy of the last imported package, the one of an unfinished import,

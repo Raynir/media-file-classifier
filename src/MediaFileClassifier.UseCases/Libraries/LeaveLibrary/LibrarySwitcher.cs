@@ -36,15 +36,20 @@ public sealed partial class LibrarySwitcher(
 
     private readonly SemaphoreSlim gate = new(1, 1);
 
+    /// <inheritdoc cref="SwitchAsync(string?, Func{CancellationToken, Task{IOpenLibrary}}, bool, CancellationToken)" />
+    public Task<LibrarySwitch> SwitchAsync(string? directory, Func<CancellationToken, Task<IOpenLibrary>> open, CancellationToken cancellationToken) =>
+        SwitchAsync(directory, open, keepOther: false, cancellationToken);
+
     /// <summary>
     /// Opens a library and makes it the open one.
     /// </summary>
     /// <param name="directory">The library's folder when it exists already, so nothing happens if it's the open one; <see langword="null"/> for a new library.</param>
     /// <param name="open">Opens or creates the library. What it throws goes to the caller, and the open library stays open.</param>
+    /// <param name="keepOther">Whether another library that is open stays open; then nothing happens.</param>
     /// <param name="cancellationToken">Cancels the opening. Once the library is open, the switch runs to its end.</param>
     /// <returns>The open library, and the one it replaced.</returns>
     /// <exception cref="LibraryOpenException">The library opened, but can't be used. The one open before is open again.</exception>
-    public async Task<LibrarySwitch> SwitchAsync(string? directory, Func<CancellationToken, Task<IOpenLibrary>> open, CancellationToken cancellationToken)
+    public async Task<LibrarySwitch> SwitchAsync(string? directory, Func<CancellationToken, Task<IOpenLibrary>> open, bool keepOther, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(open);
 
@@ -52,7 +57,7 @@ public sealed partial class LibrarySwitcher(
         try
         {
             var previous = session.Current;
-            if (previous is not null && directory is not null && RecentLibraries.SamePath(previous.Layout.RootDirectory, directory))
+            if (previous is not null && (keepOther || (directory is not null && RecentLibraries.SamePath(previous.Layout.RootDirectory, directory))))
             {
                 return new LibrarySwitch(previous, Left: null, Changed: false);
             }
@@ -306,7 +311,7 @@ public sealed partial class LibrarySwitcher(
 }
 
 /// <summary>
-/// Outcome of <see cref="LibrarySwitcher.SwitchAsync"/>.
+/// Outcome of <see cref="LibrarySwitcher.SwitchAsync(string?, Func{CancellationToken, Task{IOpenLibrary}}, bool, CancellationToken)"/>.
 /// </summary>
 /// <param name="Library">The open library.</param>
 /// <param name="Left">The library it replaced, or <see langword="null"/> if none was open.</param>

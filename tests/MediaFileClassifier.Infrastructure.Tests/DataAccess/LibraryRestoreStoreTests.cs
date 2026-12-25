@@ -75,7 +75,7 @@ public sealed class LibraryRestoreStoreTests : IAsyncLifetime
     {
         var backup = await BackUpAsync();
 
-        var failure = await Assert.ThrowsAsync<LibraryOpenException>(() => bed.Store.ReplaceDamagedDatabaseAsync(directory, backup, Token));
+        var failure = await Assert.ThrowsAsync<LibraryOpenException>(() => bed.Store.ReplaceDatabaseAsync(directory, backup, isDamaged: true, Token));
 
         Assert.Equal(LibraryOpenError.InUse, failure.Error);
         Assert.False(File.Exists(Database + ".restoring"));
@@ -92,7 +92,7 @@ public sealed class LibraryRestoreStoreTests : IAsyncLifetime
         await File.WriteAllBytesAsync(Database + "-wal", [1, 2, 3], Token);
         await File.WriteAllBytesAsync(Database + "-shm", [4], Token);
 
-        var damaged = await bed.Store.ReplaceDamagedDatabaseAsync(directory, backup, Token);
+        var damaged = await bed.Store.ReplaceDatabaseAsync(directory, backup, isDamaged: true, Token);
 
         Assert.Equal(Path.Combine(Backups, "library-damaged-20261030-120000-000.db"), damaged);
         Assert.Equal(original, await File.ReadAllBytesAsync(damaged, Token));
@@ -102,7 +102,7 @@ public sealed class LibraryRestoreStoreTests : IAsyncLifetime
         Assert.False(File.Exists(Database + "-shm"));
         Assert.False(File.Exists(Database + ".restoring"));
 
-        await bed.Store.PutBackDamagedDatabaseAsync(directory, damaged, Token);
+        await bed.Store.PutBackDatabaseAsync(directory, damaged, Token);
 
         Assert.Equal(original, await File.ReadAllBytesAsync(Database, Token));
         Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(Database + "-wal", Token));
@@ -122,7 +122,7 @@ public sealed class LibraryRestoreStoreTests : IAsyncLifetime
         var original = await File.ReadAllBytesAsync(Database, Token);
         await File.WriteAllTextAsync(Path.Combine(Backups, "library-damaged-20261030-120000-000.db"), "taken", Token);
 
-        await Assert.ThrowsAsync<IOException>(() => bed.Store.ReplaceDamagedDatabaseAsync(directory, backup, Token));
+        await Assert.ThrowsAsync<IOException>(() => bed.Store.ReplaceDatabaseAsync(directory, backup, isDamaged: true, Token));
 
         Assert.Equal(original, await File.ReadAllBytesAsync(Database, Token));
         Assert.False(File.Exists(Database + ".restoring"));

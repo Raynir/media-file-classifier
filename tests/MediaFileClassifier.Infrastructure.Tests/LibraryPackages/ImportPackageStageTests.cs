@@ -31,6 +31,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 /// Tests for <see cref="ImportPackageStage"/> on the import test set: real package, reader, matcher, merger, report
 /// store, backup and scheduler.
 /// </summary>
+[Collection(PackageResolveLockCollection.Name)]
 public sealed partial class ImportPackageStageTests : IAsyncLifetime
 {
     private readonly PackageImports imports = new();

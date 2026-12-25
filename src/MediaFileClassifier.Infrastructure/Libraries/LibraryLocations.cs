@@ -48,7 +48,10 @@ public sealed class LibraryLocations : ILibraryLocations
 
     /// <inheritdoc />
     public bool IsAvailable(string libraryDirectory)
-        => File.Exists(Path.Combine(libraryDirectory, LibraryLayout.DatabaseFileName));
+        => File.Exists(Path.Combine(libraryDirectory, LibraryLayout.DatabaseFileName))
+
+            // The app stopped while a restore swapped the database; opening the library puts it back.
+            || File.Exists(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, LibraryLayout.RestoreJournalFileName));
 
     private static string? NearestExisting(string path)
     {

@@ -15,6 +15,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Fixed
 
 - Files imported in the last seconds before a library closed, by a switch or by quitting, were never analyzed on their own and stayed Pending (MFC-356). They are now queued in their own library before it closes, and analyzed when it is opened again.
+- The activity log entry of a job that ended while its library was closing went to the next library or was lost (MFC-356). It is now stored in the job's own library before that closes.
 - A metadata import that was paused when its library closed is found again when that library is opened (MFC-1204), and runs after Resume. Showing it comes with the library switcher.
 
 ## 1.8.0 — 2026-12-24

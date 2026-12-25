@@ -136,7 +136,7 @@ public sealed class UndoReviewActionCommandHandler(
                     new RecordActivityCommand(
                         ActivityEventType.Review,
                         Counts: new Dictionary<string, long> { [ActivityCounts.Restored] = count },
-                        ItemId: entry.ItemIds.Count == 1 ? entry.ItemIds[0] : null),
+                        ItemId: entry.ItemIds.Count == 1 ? entry.ItemIds[0] : null) { Library = library },
                     CancellationToken.None).ConfigureAwait(false);
             }
         }

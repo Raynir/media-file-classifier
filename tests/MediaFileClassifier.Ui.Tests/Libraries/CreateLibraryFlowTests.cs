@@ -111,6 +111,7 @@ public sealed class CreateLibraryFlowTests : IAsyncDisposable
 
         await app.Services.GetRequiredService<LibraryOpener>().OpenLastAsync();
         await welcome.RefreshAsync();
+        await welcome.Checking;
 
         Assert.Equal("Family couldn't be opened. The library folder or its database is missing.", welcome.Message);
         var recent = Assert.Single(welcome.Recent);

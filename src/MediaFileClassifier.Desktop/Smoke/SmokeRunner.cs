@@ -48,6 +48,8 @@ using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.UseCases.Libraries;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
@@ -601,6 +603,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             return folder;
         }
 
+        var libraries = Path.Combine(options.DataDirectory, "libraries");
+        if (words[0] == "switch")
+        {
+            return await SwitchLibraryAsync(string.Join(' ', words[1..]), libraries);
+        }
+
+        if (words[0] == "import")
+        {
+            return await StartImportAsync(int.Parse(words[1], CultureInfo.InvariantCulture), step.Timeout);
+        }
+
         var samples = options.SampleMediaDirectory ?? throw new SmokeStepException("tests/SampleMedia wasn't found");
         var media = Path.Combine(options.DataDirectory, "media");
         Directory.CreateDirectory(media);
@@ -610,7 +623,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         }
 
         var sender = services.GetRequiredService<ISender>();
-        var created = await sender.Send(new CreateLibraryCommand("Smoke sample", Path.Combine(options.DataDirectory, "libraries")));
+        var created = await sender.Send(new CreateLibraryCommand("Smoke sample", libraries));
         if (!created.Succeeded)
         {
             throw new SmokeStepException($"the library wasn't created: {created.LocationError?.ToString() ?? created.OpenError?.ToString()}");
@@ -620,6 +633,44 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         var grid = services.GetRequiredService<ThumbnailGridViewModel>();
         await PollAsync(async () => grid.Count >= SampleFiles.Count && await IsIdleAsync(), step.Timeout, $"{SampleFiles.Count} items, scanned and idle");
         return $"{grid.Count} items";
+    }
+
+    // Switches as the library list does, and says what the library left behind (E02-S08-T02).
+    private async Task<string> SwitchLibraryAsync(string name, string libraries)
+    {
+        var sender = services.GetRequiredService<ISender>();
+        var folder = Path.Combine(libraries, name + ".mfc");
+        LeftLibrary? left;
+        if (Directory.Exists(folder))
+        {
+            var opened = await sender.Send(new OpenLibraryCommand(folder));
+            left = opened.Succeeded ? opened.Left : throw new SmokeStepException($"the library didn't open: {opened.Error}");
+        }
+        else
+        {
+            var created = await sender.Send(new CreateLibraryCommand(name, libraries));
+            left = created.Succeeded ? created.Left : throw new SmokeStepException($"the library wasn't created: {created.LocationError?.ToString() ?? created.OpenError?.ToString()}");
+        }
+
+        return $"{name}; {left?.ContinuingItems ?? 0} work items of {left?.Name} continue later";
+    }
+
+    // Adds a folder with many copies of a sample image and returns while its import runs.
+    private async Task<string> StartImportAsync(int count, TimeSpan timeout)
+    {
+        var samples = options.SampleMediaDirectory ?? throw new SmokeStepException("tests/SampleMedia wasn't found");
+        var folder = Path.Combine(options.DataDirectory, "many");
+        Directory.CreateDirectory(folder);
+        for (var i = 0; i < count; i++)
+        {
+            File.Copy(Path.Combine(samples, "jpeg-icc-offset.jpg"), Path.Combine(folder, $"copy-{i:D5}.jpg"));
+        }
+
+        var grid = services.GetRequiredService<ThumbnailGridViewModel>();
+        var before = grid.Count;
+        await services.GetRequiredService<ISender>().Send(new AddLibraryFoldersCommand([new FolderHandle(folder, "many")]));
+        await PollAsync(() => Task.FromResult(grid.Count > before), timeout, "the first imported items");
+        return await IsIdleAsync() ? throw new SmokeStepException("the import ended already; use more files") : $"{grid.Count - before} of {count} items so far";
     }
 
     // The file picker is a native dialog, so this copies sample files to a folder of their own and imports them as

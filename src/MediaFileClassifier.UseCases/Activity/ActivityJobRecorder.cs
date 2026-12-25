@@ -30,8 +30,9 @@ public sealed partial class ActivityJobRecorder(
     ILibrarySession session,
     ISender sender,
     ILogger<ActivityJobRecorder> logger,
-    MonitoringTally? tally = null)
+    MonitoringTally? tally = null) : IProcessingStopHandler
 {
+    private readonly HashSet<Task> recording = [];
     private int started;
 
     /// <summary>
@@ -41,7 +42,7 @@ public sealed partial class ActivityJobRecorder(
     {
         if (Interlocked.Exchange(ref started, 1) == 0)
         {
-            progress.JobFinished += (_, finished) => _ = RecordSafelyAsync(finished);
+            progress.JobFinished += (_, finished) => Track(RecordSafelyAsync(finished));
         }
     }
 
@@ -58,7 +59,7 @@ public sealed partial class ActivityJobRecorder(
         var job = finished.Progress;
         if (job.Type == PackageImportJobs.Job)
         {
-            await RecordMetadataImportAsync(finished.State, cancellationToken).ConfigureAwait(false);
+            await RecordMetadataImportAsync(finished, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -70,7 +71,7 @@ public sealed partial class ActivityJobRecorder(
             MaintenanceJobs.ThumbnailsJob or MaintenanceJobs.VideoRedoJob or MaintenanceJobs.PictureRedoJob => ActivityEventType.Maintenance,
             _ => (ActivityEventType?)null,
         };
-        if (type is null || session.Current is not { } library)
+        if (type is null || (finished.Library ?? session.Current) is not { } library)
         {
             return;
         }
@@ -148,13 +149,23 @@ public sealed partial class ActivityJobRecorder(
             severity = ActivitySeverity.Warning;
         }
 
-        await sender.Send(new RecordActivityCommand(type.Value, severity, subject, counts, folder?.Id), cancellationToken).ConfigureAwait(false);
+        await sender.Send(new RecordActivityCommand(type.Value, severity, subject, counts, folder?.Id) { Library = library }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task OnStoppedAsync(IJobScheduler scheduler)
+    {
+        // Jobs that ended just now are still being recorded; no other can end any more.
+        lock (recording)
+        {
+            return Task.WhenAll([.. recording]);
+        }
     }
 
     // Only a finished import makes a row (E07-S09): a failed or cancelled one leaves no report to open or undo.
-    private async Task RecordMetadataImportAsync(ProcessingJobState state, CancellationToken cancellationToken)
+    private async Task RecordMetadataImportAsync(JobFinishedEventArgs finished, CancellationToken cancellationToken)
     {
-        if (state != ProcessingJobState.Completed || session.Current is not { } library
+        if (finished.State != ProcessingJobState.Completed || (finished.Library ?? session.Current) is not { } library
             || await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false) is not { } report)
         {
             return;
@@ -165,7 +176,27 @@ public sealed partial class ActivityJobRecorder(
             [ActivityCounts.Matched] = report.MatchedCount,
             [ActivityCounts.MetadataImport] = report.Import.FinishedAt.ToUnixTimeMilliseconds(),
         };
-        await sender.Send(new RecordActivityCommand(ActivityEventType.LibraryImport, Counts: counts), cancellationToken).ConfigureAwait(false);
+        await sender.Send(new RecordActivityCommand(ActivityEventType.LibraryImport, Counts: counts) { Library = library }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private void Track(Task record)
+    {
+        lock (recording)
+        {
+            recording.Add(record);
+        }
+
+        _ = record.ContinueWith(
+            ended =>
+            {
+                lock (recording)
+                {
+                    recording.Remove(ended);
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
     }
 
     private async Task RecordSafelyAsync(JobFinishedEventArgs finished)

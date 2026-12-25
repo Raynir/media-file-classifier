@@ -27,6 +27,7 @@ namespace MediaFileClassifier.Infrastructure.Jobs;
 /// <param name="breaker">Pauses unavailable AI providers (E05-S04-T03).</param>
 /// <param name="retention">How long finished jobs are kept, or <see langword="null"/> for the default (E05-S03-T04).</param>
 /// <param name="limiter">Chooses the processing level, or <see langword="null"/> for always full speed (E05-S06).</param>
+/// <param name="stopHandlers">Gets who still queues work when the jobs have stopped. It's a function because they depend on the open library too.</param>
 public sealed partial class JobSystem(
     IEnumerable<IStageHandler> handlers,
     Func<ISettingsStore> settingsStore,
@@ -39,7 +40,8 @@ public sealed partial class JobSystem(
     RetryPolicy? retryPolicy = null,
     IProviderCircuitBreaker? breaker = null,
     JobRetention? retention = null,
-    IProcessingLimiter? limiter = null) : IJobSystem, IDisposable
+    IProcessingLimiter? limiter = null,
+    Func<IEnumerable<IProcessingStopHandler>>? stopHandlers = null) : IJobSystem, IDisposable
 {
     /// <summary>
     /// Default concurrency limit of the I/O pool.
@@ -93,6 +95,7 @@ public sealed partial class JobSystem(
                 }
             }
 
+            progress.Library = library;
             var requeued = await library.Jobs.RequeueRunningAsync(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             try
             {
@@ -324,6 +327,7 @@ public sealed partial class JobSystem(
             limiter?.Stop();
 
             await scheduler.DisposeAsync().ConfigureAwait(false);
+            await QueueHeldWorkAsync(scheduler).ConfigureAwait(false);
 
             // A pause made just before the library closes is still stored. SavePauseAsync doesn't throw.
             Task[] saves;
@@ -334,9 +338,28 @@ public sealed partial class JobSystem(
 
             await Task.WhenAll(saves).ConfigureAwait(false);
             progress.Clear();
+            progress.Library = null;
             LogStopped(scheduler.Library.Layout.RootDirectory);
         }
     }
+
+    // Work that isn't in the queue yet goes there now: no job adds more, and the library is still open.
+    private async Task QueueHeldWorkAsync(JobScheduler scheduler)
+    {
+        try
+        {
+            // One that fails doesn't keep the others from storing theirs.
+            await Task.WhenAll([.. (stopHandlers?.Invoke() ?? []).Select(async handler => await handler.OnStoppedAsync(scheduler).ConfigureAwait(false))]).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            // The library still closes.
+            LogHeldWorkNotQueued(exception, scheduler.Library.Layout.RootDirectory);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "What was still held for {Directory} couldn't be stored before it closed")]
+    private partial void LogHeldWorkNotQueued(Exception exception, string directory);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Started processing for {Directory}: {Pending} work items pending, {Requeued} put back after an interruption, paused: {Paused}")]
     private partial void LogStarted(string directory, int pending, int requeued, bool paused);

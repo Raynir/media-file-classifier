@@ -25,7 +25,7 @@ public class FakeSender : ISender
     }
 
     /// <inheritdoc />
-    public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
+    public virtual Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
         where TRequest : IRequest
     {
         try

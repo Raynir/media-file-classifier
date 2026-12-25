@@ -49,6 +49,8 @@ public static class UseCasesModule
         services.TryAddSingleton<Models.DownloadModel.ModelDownloadActivity>();
         services.AddSetting(Updates.UpdateSettings.CheckAutomatically);
         services.AddSetting(Updates.UpdateSettings.Channel);
+        services.TryAddSingleton<Libraries.LeaveLibrary.LibraryWorkRegistry>();
+        services.TryAddSingleton<Libraries.LeaveLibrary.LibrarySwitcher>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderAvailabilityMonitor>();
         services.TryAddSingleton<Monitoring.MonitoringPause>();
@@ -71,6 +73,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Review.UndoReviewAction.ReviewUndoStack>();
         services.TryAddSingleton<Activity.ActivityChanges>();
         services.TryAddSingleton<Activity.ActivityJobRecorder>();
+        services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Activity.ActivityJobRecorder>());
         services.TryAddSingleton<Duplicates.Visual.VisualDuplicateDetector>();
         services.TryAddSingleton<Duplicates.DuplicateGroupMaintainer>();
         services.TryAddSingleton<Embeddings.ItemEmbeddingAnalyzer>();
@@ -85,6 +88,7 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);
         services.TryAddSingleton<Analysis.AutoAnalyze.AutoAnalyzeBatcher>();
+        services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Analysis.AutoAnalyze.AutoAnalyzeBatcher>());
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 

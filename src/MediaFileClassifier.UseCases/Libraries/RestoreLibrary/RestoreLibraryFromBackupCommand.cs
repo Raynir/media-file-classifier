@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
 using MediatR;
@@ -70,11 +71,13 @@ public sealed record RestoreLibraryResult(RestoreLibraryFailure? Failure, Integr
 /// Handles <see cref="RestoreLibraryFromBackupCommand"/>.
 /// </summary>
 /// <param name="session">Holds the open library.</param>
+/// <param name="switcher">Closes the open library.</param>
 /// <param name="store">Checks the backup and swaps the database files.</param>
 /// <param name="sender">Opens the library again and checks it.</param>
 /// <param name="logger">Logger.</param>
 public sealed class RestoreLibraryFromBackupCommandHandler(
     ILibrarySession session,
+    LibrarySwitcher switcher,
     ILibraryStore store,
     ISender sender,
     ILogger<RestoreLibraryFromBackupCommandHandler> logger) : IRequestHandler<RestoreLibraryFromBackupCommand, RestoreLibraryResult>
@@ -109,7 +112,7 @@ public sealed class RestoreLibraryFromBackupCommandHandler(
         }
 
         // From here on the library is closed, so the steps run to the end whatever the token says.
-        await session.SetCurrentAsync(null).ConfigureAwait(false);
+        await switcher.CloseAsync(library).ConfigureAwait(false);
         string damagedPath;
         try
         {

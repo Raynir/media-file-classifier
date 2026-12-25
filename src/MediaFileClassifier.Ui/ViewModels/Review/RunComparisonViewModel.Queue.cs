@@ -289,11 +289,12 @@ public sealed partial class RunComparisonViewModel
                 BulkMessage = localizer.Format("Editor_Error_" + error.Code, error.Limit ?? 0, error.Tag ?? string.Empty);
             }
         }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
+            // Stopped by the user, or because its library closes.
             BulkMessage = localizer.Get("Compare_BulkStopped");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             LogBulkFailed(logger, ex);
             BulkMessage = localizer.Get("Compare_BulkFailed");

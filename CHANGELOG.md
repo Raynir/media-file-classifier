@@ -10,6 +10,13 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Library backups as one `.mfcbackup` file, without windows yet (MFC-362, E02-S09-T01, D1013): `BackUpLibraryCommand` writes the database, custom covers, search pictures and optional thumbnails to a folder while the library is in use, checks the result, and leaves nothing behind when it's cancelled or fails. `GetLibraryBackupFilesQuery` lists the backups in a folder. The format is in `docs/library-backup-format.md`.
 - TIFF and BMP pictures (MFC-671, E03-S08-T04): `.tif`, `.tiff`, `.bmp` and `.dib` files are imported, thumbnailed, analyzed and searchable, also as a search picture or a collection cover. Only the first page of a TIFF is indexed. TIFFs over 200 megapixels are imported without a thumbnail or analysis. LibTiff.NET decodes TIFF behind a shared converter (`IImageConverter`) that later formats reuse, and each such decoder reports a capability flag.
 - Resource-aware processing levels, without a settings page yet (MFC-200, E05-S06-T01, T02 and T04). On battery and while you use the computer, processing runs at Full speed, Slow down (a quarter of the file and thumbnail jobs, and AI rests between items) or Pause AI analysis. On battery it now slows down by default; using the computer changes nothing by default. Using the computer is input, an app in full screen, or both. Levels change while jobs run. Metadata export and import and searching are never slowed.
+- Switching libraries without restarting, groundwork without a screen yet (MFC-356, E02-S08-T02, D1009, D1010): opening another library stops the work that can't continue later (a metadata export, bulk action or backup, cancelled without asking until the switcher is there), stops the open library's jobs, closes it and starts the next one's. An import or analysis goes on when its library is opened again. If the next library can't be opened or used, the open one stays or is opened again. Recent libraries are recognised by their ID, can be removed and put back, and can be pointed at a new folder.
+
+### Fixed
+
+- Files imported in the last seconds before a library closed, by a switch or by quitting, were never analyzed on their own and stayed Pending (MFC-356). They are now queued in their own library before it closes, and analyzed when it is opened again.
+- The activity log entry of a job that ended while its library was closing went to the next library or was lost (MFC-356). It is now stored in the job's own library before that closes.
+- A metadata import that was paused when its library closed is found again when that library is opened (MFC-1204), and runs after Resume. Showing it comes with the library switcher.
 
 ## 1.8.0 — 2026-12-24
 

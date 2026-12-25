@@ -90,7 +90,7 @@ public partial class MediaStage(
         // isn't queued is still found by IMediaItemRepository.GetWithoutContentHashAsync.
         try
         {
-            await publisher.Publish(new MediaItemRegistered(item.Id, item.FolderId, ContentChanged: Stage != ImportStages.Media), CancellationToken.None).ConfigureAwait(false);
+            await publisher.Publish(new MediaItemRegistered(item.Id, item.FolderId, context.Scheduler, ContentChanged: Stage != ImportStages.Media), CancellationToken.None).ConfigureAwait(false);
             await hashJobs.EnqueueAsync(context.Scheduler, folder, [item.Id], CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception)

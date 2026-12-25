@@ -106,7 +106,7 @@ public sealed class RemoveFolderStage(IThumbnailCache thumbnails, ISender? sende
             folderId,
             cancellationToken,
             (deleted, token) => path is null ? Task.CompletedTask : SaveAsync(context, new RemovalProgress(folderId.Value, path, before + deleted), token)).ConfigureAwait(false);
-        await RecordAsync(sender, path, before + removed).ConfigureAwait(false);
+        await RecordAsync(sender, context.Library, path, before + removed).ConfigureAwait(false);
     }
 
     private static Task SaveAsync(WorkItemContext context, RemovalProgress progress, CancellationToken cancellationToken) =>
@@ -116,10 +116,11 @@ public sealed class RemoveFolderStage(IThumbnailCache thumbnails, ISender? sende
     /// Records that a folder was removed in the activity log (E15-S04).
     /// </summary>
     /// <param name="sender">Records the event, or <see langword="null"/> for none.</param>
+    /// <param name="library">The library it was removed from.</param>
     /// <param name="path">The folder's path.</param>
     /// <param name="items">How many items went with it.</param>
     /// <returns>A task that completes when the event is recorded.</returns>
-    internal static async Task RecordAsync(ISender? sender, string? path, int items)
+    internal static async Task RecordAsync(ISender? sender, IOpenLibrary library, string? path, int items)
     {
         if (sender is not null && path is not null)
         {
@@ -127,7 +128,7 @@ public sealed class RemoveFolderStage(IThumbnailCache thumbnails, ISender? sende
                 new RecordActivityCommand(
                     ActivityEventType.FolderRemoved,
                     Subject: path,
-                    Counts: new Dictionary<string, long> { [ActivityCounts.Items] = items }),
+                    Counts: new Dictionary<string, long> { [ActivityCounts.Items] = items }) { Library = library },
                 CancellationToken.None).ConfigureAwait(false);
         }
     }

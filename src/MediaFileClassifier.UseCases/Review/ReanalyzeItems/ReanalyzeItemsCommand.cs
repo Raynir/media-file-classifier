@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Review.UndoReviewAction;
@@ -31,7 +32,8 @@ public sealed record ReanalyzeItemsResult(Id<ProcessingJob>? JobId, IReadOnlyLis
 /// </summary>
 /// <param name="sender">Sends the analysis command and records the activity.</param>
 /// <param name="undo">Keeps the action for its undo, or <see langword="null"/> for none.</param>
-public sealed class ReanalyzeItemsCommandHandler(ISender sender, ReviewUndoStack? undo = null) : IRequestHandler<ReanalyzeItemsCommand, ReanalyzeItemsResult>
+/// <param name="jobs">The jobs of the open library, which the activity is recorded in too.</param>
+public sealed class ReanalyzeItemsCommandHandler(ISender sender, ReviewUndoStack? undo = null, IJobSystem? jobs = null) : IRequestHandler<ReanalyzeItemsCommand, ReanalyzeItemsResult>
 {
     /// <inheritdoc />
     public async Task<ReanalyzeItemsResult> Handle(ReanalyzeItemsCommand request, CancellationToken cancellationToken)
@@ -45,9 +47,11 @@ public sealed class ReanalyzeItemsCommandHandler(ISender sender, ReviewUndoStack
             return new ReanalyzeItemsResult(null, []);
         }
 
+        // Kept, because the library may be replaced while the job is stored.
+        var scheduler = jobs?.Current;
         var description = itemIds.Count == 1 ? "Re-analyze 1 item for review" : $"Re-analyze {itemIds.Count} items for review";
         var jobId = await sender.Send(
-            new AnalyzeItemsCommand(itemIds, Description: description, Priority: JobPriority.UserAction) { ReturnToReview = true },
+            new AnalyzeItemsCommand(itemIds, Description: description, Priority: JobPriority.UserAction) { ReturnToReview = true, Scheduler = scheduler },
             cancellationToken).ConfigureAwait(false);
         if (jobId is null)
         {
@@ -59,7 +63,7 @@ public sealed class ReanalyzeItemsCommandHandler(ISender sender, ReviewUndoStack
             new RecordActivityCommand(
                 ActivityEventType.Review,
                 Counts: new Dictionary<string, long> { [ActivityCounts.Reanalyzed] = itemIds.Count },
-                ItemId: itemIds.Count == 1 ? itemIds[0] : null),
+                ItemId: itemIds.Count == 1 ? itemIds[0] : null) { Library = scheduler?.Library },
             CancellationToken.None).ConfigureAwait(false);
         return new ReanalyzeItemsResult(jobId, itemIds);
     }

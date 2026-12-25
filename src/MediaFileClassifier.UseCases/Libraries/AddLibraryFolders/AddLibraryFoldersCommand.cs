@@ -134,7 +134,7 @@ public sealed class AddLibraryFoldersCommandHandler(
                         ActivityEventType.FolderAdded,
                         Subject: folder.DisplayPath,
                         Counts: overlap.Folders.Count == 0 ? null : new Dictionary<string, long> { [ActivityCounts.Folders] = overlap.Folders.Count },
-                        FolderId: folder.Id),
+                        FolderId: folder.Id) { Library = library },
                     CancellationToken.None).ConfigureAwait(false);
             }
         }

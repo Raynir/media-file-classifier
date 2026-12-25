@@ -103,7 +103,7 @@ public abstract class RedoItemStage(IMediaFileSource files, IMediaFormatRegistry
         var states = await library.AnalyzerStates.GetForItemAsync(itemId, cancellationToken).ConfigureAwait(false);
         if (item.Status == MediaItemStatus.Pending || states.Any(state => state.ReasonCode == AnalyzerReasons.DecoderUnavailable))
         {
-            ((AutoAnalyzeBatcher)services.GetService(typeof(AutoAnalyzeBatcher))!).Add(item.Id);
+            ((AutoAnalyzeBatcher)services.GetService(typeof(AutoAnalyzeBatcher))!).Add(context.Scheduler, item.Id);
         }
     }
 

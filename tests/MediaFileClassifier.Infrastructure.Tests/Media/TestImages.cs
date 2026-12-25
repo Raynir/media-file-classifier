@@ -11,5 +11,5 @@ public static class TestImages
     /// <summary>
     /// Gets the converter with the app's decoders.
     /// </summary>
-    public static IImageConverter Converter { get; } = new ImageConverter([new TiffImageDecoder()]);
+    public static IImageConverter Converter { get; } = new ImageConverter([new RawImageDecoder(), new TiffImageDecoder()]);
 }

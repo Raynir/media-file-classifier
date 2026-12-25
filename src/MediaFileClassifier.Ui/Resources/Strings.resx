@@ -505,6 +505,9 @@
   <data name="Capability_TiffImages" xml:space="preserve">
     <value>TIFF pictures</value>
   </data>
+  <data name="Capability_RawImages" xml:space="preserve">
+    <value>RAW pictures</value>
+  </data>
   <data name="Capability_HeicImages" xml:space="preserve">
     <value>HEIC pictures</value>
   </data>
@@ -1962,7 +1965,7 @@
     <value>Remove the image</value>
   </data>
   <data name="Search_ImageError_Unsupported" xml:space="preserve">
-    <value>This file isn't a supported image. Use a JPEG, PNG, WebP, GIF, TIFF or BMP.</value>
+    <value>This file isn't a supported image. Use a JPEG, PNG, WebP, GIF, TIFF, BMP, HEIC, AVIF or RAW file.</value>
   </data>
   <data name="Search_ImageError_TooLarge" xml:space="preserve">
     <value>This image is too large to search with.</value>

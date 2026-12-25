@@ -46,6 +46,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         // Not media: skipped and counted by discovery, never registered (the next scan looks at them again).
         Assert.DoesNotContain("zero-byte.png", items.Keys);
         Assert.DoesNotContain("audio-only.mp4", items.Keys);
+        Assert.DoesNotContain("video-live-photo.mov", items.Keys);
 
         var corrupt = items["corrupt.jpg"];
         Assert.Equal(MediaItemStatus.Error, corrupt.Status);
@@ -53,7 +54,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         Assert.NotNull(corrupt.StatusReason);
 
         var imported = items.Values.Where(item => item != corrupt).ToList();
-        Assert.Equal(CountMediaFiles() - 3, imported.Count);
+        Assert.Equal(CountMediaFiles() - 4, imported.Count);
         foreach (var item in imported)
         {
             Assert.True(item.Status == MediaItemStatus.Pending, $"{item.Path} is {item.Status}: {item.StatusReason}");
@@ -339,7 +340,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
 
     private int CountMediaFiles() =>
         Directory.EnumerateFiles(bed.Root, "*", SearchOption.AllDirectories)
-            .Count(file => Path.GetExtension(file).ToUpperInvariant() is ".JPG" or ".PNG" or ".WEBP" or ".GIF" or ".MP4" or ".HEIC" or ".AVIF");
+            .Count(file => Path.GetExtension(file).ToUpperInvariant() is ".JPG" or ".PNG" or ".WEBP" or ".GIF" or ".MP4" or ".MOV" or ".MKV" or ".WEBM" or ".AVI" or ".HEIC" or ".AVIF");
 
     private async Task RecreateAsync(int cpu)
     {

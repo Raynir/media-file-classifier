@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
-using System.Text;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Media.Formats;
 using MediaFileClassifier.Testing.Media;
 using static MediaFileClassifier.Infrastructure.Tests.Media.FormatTestSupport;
+using static MediaFileClassifier.Infrastructure.Tests.Media.Mp4Samples;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Media;
 
@@ -89,16 +89,15 @@ public sealed class Mp4VariantTests
     }
 
     [Theory]
-    [InlineData("qt  ", "qt")]
-    [InlineData("3gp4", "3gp4")]
-    [InlineData("crx ", "crx")]
-    public async Task DetectAsync_RelatedContainer_IsRejected(string brand, string detail)
+    [InlineData("3gp4")]
+    [InlineData("3g2a")]
+    public async Task DetectAsync_RelatedContainer_IsRejected(string brand)
     {
         var bytes = Concat(FileType(brand), Movie(Track("vide", "avc1")));
 
         var detection = await DetectBytesAsync(bytes, "clip.mp4");
 
-        Assert.Equal(new MediaFormatIssue(MediaFormatIssues.UnsupportedContainer, detail), detection.Rejection);
+        Assert.Equal(new MediaFormatIssue(MediaFormatIssues.UnsupportedContainer, brand), detection.Rejection);
     }
 
     [Fact]
@@ -133,29 +132,4 @@ public sealed class Mp4VariantTests
 
         Assert.Equal(MediaFormatIssues.NoVideoTrack, detection.Rejection?.Code);
     }
-
-    private static byte[] FileType(string majorBrand)
-        => Box("ftyp", [.. Encoding.ASCII.GetBytes(majorBrand), 0, 0, 2, 0, .. "isommp41"u8]);
-
-    private static byte[] Movie(params byte[][] tracks) => Box("moov", Concat([Box("mvhd", new byte[100]), .. tracks]));
-
-    private static byte[] Track(string handlerType, string sampleFormat)
-    {
-        byte[] handler = [0, 0, 0, 0, 0, 0, 0, 0, .. Encoding.ASCII.GetBytes(handlerType), .. new byte[13]];
-        byte[] sampleDescription = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 16, .. Encoding.ASCII.GetBytes(sampleFormat), 0, 0, 0, 0, 0, 0, 0, 1];
-        var sampleTable = Box("stbl", Box("stsd", sampleDescription));
-        var media = Box("mdia", Concat(Box("mdhd", new byte[24]), Box("hdlr", handler), Box("minf", sampleTable)));
-        return Box("trak", Concat(Box("tkhd", new byte[84]), media));
-    }
-
-    private static byte[] Box(string type, byte[] payload)
-    {
-        var box = new byte[8 + payload.Length];
-        BinaryPrimitives.WriteUInt32BigEndian(box, (uint)box.Length);
-        Encoding.ASCII.GetBytes(type).CopyTo(box, 4);
-        payload.CopyTo(box, 8);
-        return box;
-    }
-
-    private static byte[] Concat(params byte[][] parts) => [.. parts.SelectMany(part => part)];
 }

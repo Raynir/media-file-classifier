@@ -27,6 +27,13 @@ public sealed class ImageConverter(IEnumerable<IImageFormatDecoder> decoders) : 
                 continue;
             }
 
+            var matches = decoder.MatchesContent(content);
+            content.Position = 0;
+            if (!matches)
+            {
+                continue;
+            }
+
             if (decoder.UnavailableReason is not null)
             {
                 throw new ImageDecoderUnavailableException(decoder.Capability);

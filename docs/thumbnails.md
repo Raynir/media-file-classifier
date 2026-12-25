@@ -57,6 +57,18 @@ To add a format, implement `IImageFormatDecoder` and register it in `AddMedia`, 
 
 `TiffImageDecoder` uses LibTiff.NET, which is managed code. It checks the sizes a file claims before reserving memory, refuses pages over 200 megapixels, and converts pages over 50 megapixels one at a time: a 200-megapixel page took up to 2.9 GB at its peak.
 
+### RAW
+
+A RAW file is shown by the largest JPEG the camera embedded in it (D1031); the sensor data isn't developed. CR2, CR3, NEF, ARW, DNG and RAF are one format, `raw`.
+
+- **Finding the JPEG:** `RawFile` reads its place from the file's own structure: TIFF directories, the boxes of a CR3, or Fujifilm's header. All offsets, sizes and counts are untrusted, so whatever lies outside the file counts as missing.
+- **Telling RAW from TIFF:** most RAW files start like any TIFF. `RawImageDecoder.MatchesContent` looks for sensor data, a DNG version or a Canon or Sony mark, and is registered before `TiffImageDecoder`. A plain TIFF with a RAW extension is still decoded as TIFF.
+- **Smallest preview:** 512 pixels on the longest edge, the size of a large thumbnail. A file with only smaller ones is imported with metadata and a placeholder.
+- **DNG without a usable preview:** SkiaSharp renders it, up to 100 megapixels and one at a time above 50. It took 168 MB and 0.5 s for 12 megapixels, 958 MB and 3 s for 101. It isn't tested on Android.
+- **Dimensions** are those of the camera's picture, not of the preview: a Sony A7M3 has 6000 x 4000 with a preview of 1616 x 1080.
+- **Orientation** is the container's. The decoder drops the preview's own EXIF, and for `upright` adds one with that orientation, so the JPEG isn't encoded again.
+- **Damaged files:** about 320,000 randomly damaged files, 70,000 of them DNGs for the renderer (2026-12-24), never crashed the process and took at most 2.6 s and 1.2 GB. Errors become `InvalidDataException`. The renderer gets a copy in memory: it seeks to impossible positions, and an exception from a .NET stream would pass through native code.
+
 ### HEIC and AVIF
 
 The operating system decodes these (D1030), so the app ships no HEVC decoder. `HeicImageDecoder` and `AvifImageDecoder` are shared code: they check the limits (200 and 100 megapixels) and build the BMP. The pixels come from `IPlatformImageCodec`, which each head registers before `AddMedia`: `WindowsImageCodec` in `Desktop` uses the Windows Imaging Component. Android has none yet, so `NoPlatformImageCodec` reports both formats as unavailable there.

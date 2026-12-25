@@ -42,7 +42,11 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     [Theory]
     [InlineData("video-short.mp4", 320, 240, 2.0)]
     [InlineData("video-hevc.mp4", 160, 120, 1.0)]
-    public async Task Open_H264AndH265_PausesOnTheFirstFrame_ThenPlaysToTheEnd_AndPlaysAgainFromTheStart(string file, int width, int height, double seconds)
+    [InlineData("video-mov.mov", 192, 108, 3.0)]
+    [InlineData("video-mkv.mkv", 176, 144, 3.0)]
+    [InlineData("video-webm.webm", 160, 90, 3.0)]
+    [InlineData("video-avi.avi", 128, 96, 3.0)]
+    public async Task Open_EveryContainer_PausesOnTheFirstFrame_ThenPlaysToTheEnd_AndPlaysAgainFromTheStart(string file, int width, int height, double seconds)
     {
         using var player = CreatePlayer();
 

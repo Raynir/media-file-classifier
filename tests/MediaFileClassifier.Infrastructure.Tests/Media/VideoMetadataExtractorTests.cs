@@ -83,6 +83,31 @@ public sealed class VideoMetadataExtractorTests
         Assert.Equal("h264", metadata.VideoCodec);
     }
 
+    [Theory]
+    [InlineData("2026-07-02T01:30:00+0700", "2026-07-01T18:30:00.000000Z", "2026-07-02T01:30:00+07:00")]
+    [InlineData("2026-07-01T23:30:00-04:00", "2026-07-02T03:30:00.000000Z", "2026-07-01T23:30:00-04:00")]
+    [InlineData(null, "2026-07-01T18:30:00.000000Z", "2026-07-01T18:30:00+00:00")]
+    [InlineData("not a date", "2026-07-01T18:30:00.000000Z", "2026-07-01T18:30:00+00:00")]
+    [InlineData("1970-01-01T00:00:00+0000", "1904-01-01T00:00:00.000000Z", null)]
+    [InlineData(null, null, null)]
+    public void ReadCreationTime_PrefersApplesLocalDate(string? apple, string? container, string? expected)
+    {
+        var tags = new Dictionary<string, string>();
+        if (apple is not null)
+        {
+            tags["com.apple.quicktime.creationdate"] = apple;
+        }
+
+        if (container is not null)
+        {
+            tags["creation_time"] = container;
+        }
+
+        var actual = VideoMetadataExtractor.ReadCreationTime(tags);
+
+        Assert.Equal(expected, actual?.ToString("yyyy-MM-ddTHH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     [Fact]
     public async Task ExtractAsync_DamagedVideo_KeepsFileLevelMetadataWithWarning()
     {

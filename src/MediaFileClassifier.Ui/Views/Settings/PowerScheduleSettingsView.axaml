@@ -15,7 +15,7 @@
     </Style>
   </UserControl.Styles>
 
-  <StackPanel Spacing="{DynamicResource Space.L}">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.L}">
     <!-- On battery -->
     <StackPanel x:Name="BatteryRow" IsVisible="{Binding HasBattery}" Spacing="{DynamicResource Space.XS}">
       <DockPanel>

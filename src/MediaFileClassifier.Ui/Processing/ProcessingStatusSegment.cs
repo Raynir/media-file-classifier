@@ -135,7 +135,7 @@ public sealed class ProcessingStatusSegment(
         var inUse = new ProcessingLimitState(ProcessingLevel.SlowDown, ProcessingLimitReason.InUse);
         return (all, Suffix(words.SlowStatus(inUse)), words.Sentence(inUse, aiHeld: false));
 
-        static string Suffix(string reason) => " · " + reason;
+        static string Suffix(string reason) => "Â· " + reason;
     }
 
     // Whether "slower while you work" shows: after it has applied for a while, and then for at least that long.

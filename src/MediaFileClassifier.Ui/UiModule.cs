@@ -282,7 +282,8 @@ public static class UiModule
             provider.GetRequiredService<LibraryDialogs>().AddDroppedFoldersAsync,
             provider.GetRequiredService<INotificationService>(),
             provider.GetRequiredService<Localizer>(),
-            provider.GetService<ILibrarySession>()));
+            provider.GetService<ILibrarySession>(),
+            provider.GetService<LibraryOpener>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ExcludedItemsCommands>());
         services.AddSingleton<PendingReviewCount>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ReviewCommands>());

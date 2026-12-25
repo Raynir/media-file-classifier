@@ -15,6 +15,7 @@ using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.WaitingImport;
 using MediatR;
@@ -67,6 +68,35 @@ public sealed class LibrarySwitcherTests
         Assert.Equal("Family", switcher.ButtonText);
         Assert.Equal(context.Family, context.Session.Current!.Layout.RootDirectory);
         Assert.Equal([(true, "Opening Family…"), (false, "Family")], seen);
+    });
+
+    [Fact]
+    public Task FilesDroppedWhileALibraryOpens_GoIntoNeither() => RunAsync(async context =>
+    {
+        var photo = Path.Combine(Directory.CreateDirectory(Path.Combine(context.App.Root, "source")).FullName, "dropped.jpg");
+        await File.WriteAllBytesAsync(photo, [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 0xFF, 0xD9], Token);
+        var drops = context.App.Services.GetRequiredService<DropImportViewModel>();
+        Task? drop = null;
+        var accepted = true;
+        context.Opener.IsOpeningChanged += (_, _) =>
+        {
+            if (context.Opener.IsOpening && drop is null)
+            {
+                accepted = drops.CanAccept;
+                drop = drops.DropAsync([new DroppedPath(photo, IsFolder: false)]);
+            }
+        };
+        await context.OpenListAsync();
+
+        await context.Switcher.OpenAsync(context.Switcher.Rows.Single(row => row.Name == "Family"));
+        await drop!;
+
+        Assert.False(accepted);
+        Assert.Equal(0, (await context.Sender.Send(new GetLibraryStatisticsQuery(), Token))!.Images);
+        await context.OpenListAsync();
+        await context.Switcher.OpenAsync(context.Switcher.Rows.Single(row => row.Name == "Archive"));
+        Assert.Equal(0, (await context.Sender.Send(new GetLibraryStatisticsQuery(), Token))!.Images);
+        Assert.True(drops.CanAccept);
     });
 
     [Fact]

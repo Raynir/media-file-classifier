@@ -37,6 +37,11 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
 
     private static readonly string[] PictureParts = [LibraryLayout.CoversFolderName, LibraryLayout.SearchImagesFolderName];
 
+    /// <summary>
+    /// Gets what runs before each change to the files, once the journal is written. Tests stop the swap there.
+    /// </summary>
+    internal Action? BeforeStep { get; init; }
+
     private string JournalPath => Path.Combine(layout.BackupsDirectory, JournalFileName);
 
     /// <summary>
@@ -253,8 +258,15 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
         }
     }
 
+    private Task StepAsync(string from, string to)
+    {
+        BeforeStep?.Invoke();
+        return MoveAsync(from, to);
+    }
+
     private async Task DeleteJournalAsync()
     {
+        BeforeStep?.Invoke();
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -313,12 +325,12 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
             var source = PathOf(layout, journal.Source, part.Name);
             if (part.HadLive && Exists(live) && !Exists(keep))
             {
-                await MoveAsync(live, keep).ConfigureAwait(false);
+                await StepAsync(live, keep).ConfigureAwait(false);
             }
 
             if (part.HasSource && Exists(source))
             {
-                await MoveAsync(source, live).ConfigureAwait(false);
+                await StepAsync(source, live).ConfigureAwait(false);
             }
         }
     }
@@ -338,12 +350,12 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
 
             if (Exists(live) && !Exists(source))
             {
-                await MoveAsync(live, source).ConfigureAwait(false);
+                await StepAsync(live, source).ConfigureAwait(false);
             }
 
             if (part.HadLive)
             {
-                await MoveAsync(keep, live).ConfigureAwait(false);
+                await StepAsync(keep, live).ConfigureAwait(false);
             }
         }
     }

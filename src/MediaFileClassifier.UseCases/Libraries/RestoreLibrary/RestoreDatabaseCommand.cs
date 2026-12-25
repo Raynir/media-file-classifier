@@ -117,15 +117,34 @@ public sealed class RestoreDatabaseCommandHandler(
             return new RestoreLibraryResult(RestoreLibraryFailure.BackupDamaged);
         }
 
-        // Its clean-up would take the copy that is put in place for a leftover.
-        using var paused = cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false);
+        RestoreLibraryResult replaced;
+
+        // Its clean-up would take the copy that is put in place for a leftover. It needn't wait for the check below, which
+        // takes long on a large library.
+        using (cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false))
+        {
+            replaced = await ReplaceAsync(library, backup, request.IsDamaged).ConfigureAwait(false);
+        }
+
+        if (replaced.Failure is not null)
+        {
+            return replaced;
+        }
+
+        var report = await sender.Send(new CheckLibraryIntegrityQuery(), CancellationToken.None).ConfigureAwait(false);
+        return replaced with { Report = report };
+    }
+
+    private async Task<RestoreLibraryResult> ReplaceAsync(IOpenLibrary library, string backup, bool isDamaged)
+    {
+        var directory = library.Layout.RootDirectory;
 
         // From here on the library is closed, so the steps run to the end whatever the token says.
         await switcher.CloseAsync(library).ConfigureAwait(false);
         string damagedPath;
         try
         {
-            damagedPath = await store.ReplaceDatabaseAsync(directory, backup, request.IsDamaged, CancellationToken.None).ConfigureAwait(false);
+            damagedPath = await store.ReplaceDatabaseAsync(directory, backup, isDamaged, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is LibraryOpenException or IOException or UnauthorizedAccessException)
         {
@@ -145,15 +164,17 @@ public sealed class RestoreDatabaseCommandHandler(
             catch (Exception ex) when (ex is LibraryOpenException or IOException or UnauthorizedAccessException)
             {
                 logger.LogError(ex, "Couldn't put the damaged database {DamagedPath} back into {Library}", damagedPath, directory);
-                return new RestoreLibraryResult(RestoreLibraryFailure.NotPutBack, DamagedPath: damagedPath);
+
+                // When it stopped halfway, the old database can be in the library folder already.
+                var old = ex is FileNotFoundException || File.Exists(damagedPath) ? damagedPath : library.Layout.DatabasePath;
+                return new RestoreLibraryResult(RestoreLibraryFailure.NotPutBack, DamagedPath: old);
             }
 
             await ReopenAsync(directory).ConfigureAwait(false);
             return new RestoreLibraryResult(RestoreLibraryFailure.OpenFailed);
         }
 
-        var report = await sender.Send(new CheckLibraryIntegrityQuery(), CancellationToken.None).ConfigureAwait(false);
-        return new RestoreLibraryResult(Failure: null, report, damagedPath);
+        return new RestoreLibraryResult(Failure: null, DamagedPath: damagedPath);
     }
 
     // Whatever stops it from opening, the replaced database has to go back.

@@ -101,8 +101,16 @@ internal sealed class FakeLibraryStore : ILibraryStore
         return Task.FromResult(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, "library-damaged.db"));
     }
 
-    public Task PutBackDatabaseAsync(string libraryDirectory, string keptPath, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    /// <summary>
+    /// Gets or sets what putting a kept database back does. It can throw.
+    /// </summary>
+    public Action<string> OnPutBack { get; set; } = _ => { };
+
+    public Task PutBackDatabaseAsync(string libraryDirectory, string keptPath, CancellationToken cancellationToken = default)
+    {
+        OnPutBack(keptPath);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>

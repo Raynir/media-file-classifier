@@ -26,4 +26,7 @@ internal sealed class NoPowerStatus : IPowerStatus
 
     /// <inheritdoc />
     public PowerSource Source => PowerSource.Unknown;
+
+    /// <inheritdoc />
+    public bool HasBattery => false;
 }

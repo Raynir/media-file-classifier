@@ -19,6 +19,9 @@ public sealed class FakePowerStatus : IPowerStatus
     /// <inheritdoc />
     public PowerSource Source { get; private set; } = PowerSource.Mains;
 
+    /// <inheritdoc />
+    public bool HasBattery { get; set; } = true;
+
     /// <summary>
     /// Gets whether anything listens to the events.
     /// </summary>

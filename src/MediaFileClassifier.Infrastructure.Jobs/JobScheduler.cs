@@ -86,6 +86,9 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     private int releaseRequests;
     private ProcessingLevel level;
 
+    // Whether the level holds only AI work (ProcessingLimitState.FilesAtFullSpeed).
+    private bool filesAtFullSpeed;
+
     // The rest of the AI pool after an item (ProcessingLevel.SlowDown).
     private Rest? rest;
     private DateTimeOffset? nextRetryAt;
@@ -124,6 +127,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// <param name="breaker">Pauses unavailable AI providers, or <see langword="null"/> to retry their failures like any other.</param>
     /// <param name="retention">How long finished jobs are kept, or <see langword="null"/> for <see cref="JobRetention.Default"/>.</param>
     /// <param name="level">The processing level to start with.</param>
+    /// <param name="filesAtFullSpeed">Whether that level leaves file and thumbnail work at full speed.</param>
     public JobScheduler(
         IOpenLibrary library,
         IEnumerable<IStageHandler> handlers,
@@ -136,10 +140,12 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
         RetryPolicy? retryPolicy = null,
         IProviderCircuitBreaker? breaker = null,
         JobRetention? retention = null,
-        ProcessingLevel level = ProcessingLevel.FullSpeed)
+        ProcessingLevel level = ProcessingLevel.FullSpeed,
+        bool filesAtFullSpeed = false)
     {
         Library = library;
         this.level = level;
+        this.filesAtFullSpeed = filesAtFullSpeed;
         this.retention = retention ?? JobRetention.Default;
         this.breaker = breaker;
 
@@ -413,23 +419,27 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// running work is settled like a pause does, and any other change ends no work.
     /// </summary>
     /// <param name="value">The level.</param>
-    internal void SetLevel(ProcessingLevel value)
+    /// <param name="keepFilesAtFullSpeed">Whether the level leaves file and thumbnail work at full speed.</param>
+    internal void SetLevel(ProcessingLevel value, bool keepFilesAtFullSpeed = false)
     {
+        bool holdsAi;
         lock (gate)
         {
-            if (level == value)
+            if (level == value && filesAtFullSpeed == keepFilesAtFullSpeed)
             {
                 return;
             }
 
+            holdsAi = value == ProcessingLevel.PauseAi && level != value;
             level = value;
+            filesAtFullSpeed = keepFilesAtFullSpeed;
             if (value == ProcessingLevel.FullSpeed)
             {
                 rest = null;
             }
         }
 
-        if (value == ProcessingLevel.PauseAi)
+        if (holdsAi)
         {
             Settle(LevelScope, work => work.Pool == ResourcePool.Ai && !IsExempt(work.JobId, work.Stage));
         }
@@ -800,13 +810,19 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     private bool IsExempt(Id<ProcessingJob> jobId, string stage) => runNowJobs.Contains(jobId) || exemptStages.Contains(stage);
 
     /// <summary>
+    /// Gets whether the level leaves a pool alone. Called under the lock.
+    /// </summary>
+    private bool IsAtFullSpeed(ResourcePool resource) =>
+        level == ProcessingLevel.FullSpeed || (filesAtFullSpeed && resource != ResourcePool.Ai);
+
+    /// <summary>
     /// Gets a pool's limit at the current level: the user's limit, or a quarter of it when processing is slowed. Called
     /// under the lock.
     /// </summary>
     private int EffectiveLimit(ResourcePool resource)
     {
         var limit = pools[resource].Limit;
-        return level == ProcessingLevel.FullSpeed ? limit
+        return IsAtFullSpeed(resource) ? limit
             : resource != ResourcePool.Ai ? Math.Min(limit, Math.Max(1, limit / 4))
             : level == ProcessingLevel.PauseAi ? 0
             : Math.Min(limit, 1);
@@ -817,7 +833,7 @@ internal sealed partial class JobScheduler : IJobScheduler, IAsyncDisposable
     /// </summary>
     private bool LevelAllowsStart(ResourcePool resource)
     {
-        if (level == ProcessingLevel.FullSpeed)
+        if (IsAtFullSpeed(resource))
         {
             return true;
         }

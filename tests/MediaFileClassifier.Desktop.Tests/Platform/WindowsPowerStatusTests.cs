@@ -15,6 +15,15 @@ public sealed class WindowsPowerStatusTests
     public void ToSource_TranslatesTheLineStatus(byte lineStatus, PowerSource expected) =>
         Assert.Equal(expected, WindowsPowerStatus.ToSource(lineStatus));
 
+    [Theory]
+    [InlineData(0, true)] // Between low and high, not charging.
+    [InlineData(1, true)] // High.
+    [InlineData(4 | 8, true)] // Critical and charging.
+    [InlineData(128, false)]
+    [InlineData(255, false)] // Unknown.
+    public void ToHasBattery_TranslatesTheBatteryFlag(byte batteryFlag, bool expected) =>
+        Assert.Equal(expected, WindowsPowerStatus.ToHasBattery(batteryFlag));
+
     [Fact]
     public void Source_ReadsWindows()
     {

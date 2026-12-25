@@ -126,7 +126,8 @@ public sealed partial class JobSystem(
             }
 
             limiter?.Start();
-            var scheduler = new JobScheduler(library, handlers, GetPoolLimits(), progress, clock, logger, models, classifier, retryPolicy, breaker, retention, CurrentLevel);
+            var state = CurrentLimit;
+            var scheduler = new JobScheduler(library, handlers, GetPoolLimits(), progress, clock, logger, models, classifier, retryPolicy, breaker, retention, state.Level, state.FilesAtFullSpeed);
             if (keepPaused)
             {
                 foreach (var pool in saved.PausedPools)
@@ -230,11 +231,12 @@ public sealed partial class JobSystem(
                 scheduler.SetPoolLimit(pool, limit);
             }
 
-            scheduler.SetLevel(CurrentLevel);
+            var state = CurrentLimit;
+            scheduler.SetLevel(state.Level, state.FilesAtFullSpeed);
         }
     }
 
-    private ProcessingLevel CurrentLevel => limiter?.Current.Level ?? ProcessingLevel.FullSpeed;
+    private ProcessingLimitState CurrentLimit => limiter?.Current ?? ProcessingLimitState.FullSpeed;
 
     /// <summary>
     /// Opens a library with nothing paused: resumes its paused jobs, and clears the stored pause.

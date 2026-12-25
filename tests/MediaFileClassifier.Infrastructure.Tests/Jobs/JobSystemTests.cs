@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.TestSupport;
+using MediaFileClassifier.Testing.Platform;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -401,6 +402,113 @@ public sealed class JobSystemTests : IAsyncLifetime
         await TestWait.UntilAsync(() => scheduler.GetPoolLimit(ResourcePool.Ai) == 0, () => "AI is held again");
     }
 
+    [Fact]
+    public async Task Schedule_EndsAndStartsAiWorkOnTime()
+    {
+        // The hours are 11:00 to 13:00, and it's 12:00.
+        var clock = new ManualClock(LibraryTestBed.Start, TimeZoneInfo.Utc);
+        using var limiter = CreateScheduleLimiter(clock, new TimeOnly(11, 0), new TimeOnly(13, 0));
+        using var release = new SemaphoreSlim(0);
+        var handler = new TestStageHandler("stage", ResourcePool.Ai, (_, token) => release.WaitAsync(token));
+        system = CreateSystem(limiter, clock, handler);
+        var scheduler = Assert.IsType<JobScheduler>(await system.StartAsync(bed.Library, Token));
+        var jobId = await scheduler.EnqueueJobAsync(new JobRequest("t", "t", JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        await TestWait.UntilAsync(() => handler.Started.Count == 1, () => "1 started item");
+
+        // The running item gets the grace period, then goes back to the queue.
+        clock.Advance(TimeSpan.FromHours(1));
+        await TestWait.UntilAsync(() => clock.ActiveTimerCount == 2, () => "the grace period is armed beside the limiter's timer");
+        Assert.Equal(1, scheduler.GetRunningCount(ResourcePool.Ai));
+        clock.Advance(JobScheduler.StopGracePeriod);
+        await TestWait.UntilAsync(() => scheduler.GetRunningCount(ResourcePool.Ai) == 0, () => "nothing running");
+
+        clock.Advance(TimeSpan.FromHours(22) - JobScheduler.StopGracePeriod - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(0, scheduler.GetPoolLimit(ResourcePool.Ai));
+        Assert.Single(handler.Started);
+
+        clock.Advance(1);
+        await TestWait.UntilAsync(() => handler.Started.Count == 2, () => "the item runs again");
+        release.Release(1);
+        await bed.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+    }
+
+    [Fact]
+    public async Task Schedule_RunNowRunsOneJob_AndTheUsersPauseOutlastsTheStart()
+    {
+        // The hours start at 13:00, and it's 12:00.
+        settings.SetValue(processing.IoConcurrency, 8);
+        var clock = new ManualClock(LibraryTestBed.Start, TimeZoneInfo.Utc);
+        using var limiter = CreateScheduleLimiter(clock, new TimeOnly(13, 0), new TimeOnly(14, 0));
+        using var release = new SemaphoreSlim(0);
+        var handler = new TestStageHandler("stage", ResourcePool.Ai, (_, token) => release.WaitAsync(token));
+        system = CreateSystem(limiter, clock, handler);
+        var scheduler = await system.StartAsync(bed.Library, Token);
+        var waiting = await scheduler.EnqueueJobAsync(new JobRequest("t", "t", JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+        var now = await scheduler.EnqueueJobAsync(new JobRequest("t", "t", JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+
+        // Only AI work waits. A quarter of 8 would be 2.
+        Assert.Equal(0, scheduler.GetPoolLimit(ResourcePool.Ai));
+        Assert.Equal(8, scheduler.GetPoolLimit(ResourcePool.Io));
+
+        Assert.True(await scheduler.RunNowAsync(now, Token));
+        release.Release(1);
+        await bed.Library.Jobs.UntilStateAsync(now, ProcessingJobState.Completed);
+        Assert.Single(handler.Started);
+
+        scheduler.Pause();
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(ProcessingLimitState.FullSpeed, limiter.Current);
+        Assert.True(scheduler.IsPaused);
+        Assert.Single(handler.Started);
+
+        scheduler.Resume();
+        release.Release(1);
+        await bed.Library.Jobs.UntilStateAsync(waiting, ProcessingJobState.Completed);
+    }
+
+    [Fact]
+    public async Task Schedule_AfterALibrarySwitch_HoldsOnlyAiInTheNextLibrary_UntilTheHoursStart()
+    {
+        // The hours start at 13:00, and it's 12:00.
+        settings.SetValue(processing.IoConcurrency, 8);
+        var clock = new ManualClock(LibraryTestBed.Start, TimeZoneInfo.Utc);
+        using var limiter = CreateScheduleLimiter(clock, new TimeOnly(13, 0), new TimeOnly(14, 0));
+        var handler = new TestStageHandler("stage", ResourcePool.Ai);
+        system = CreateSystem(limiter, clock, handler);
+        await using var next = await LibraryTestBed.CreateAsync();
+        await system.StartAsync(bed.Library, Token);
+
+        // "Ignore the limits" isn't carried over.
+        limiter.IgnoreLimits();
+        var scheduler = await system.StartAsync(next.Library, Token);
+        try
+        {
+            Assert.Equal((ProcessingLimitReason.Schedule, true, false), (limiter.Current.Reason, limiter.Current.FilesAtFullSpeed, limiter.Current.IsIgnored));
+            Assert.Equal(0, scheduler.GetPoolLimit(ResourcePool.Ai));
+            Assert.Equal(8, scheduler.GetPoolLimit(ResourcePool.Io));
+            var jobId = await scheduler.EnqueueJobAsync(new JobRequest("t", "t", JobPriority.Import, [new WorkItemRequest("stage")]), Token);
+            clock.Advance(TimeSpan.FromHours(1) - TimeSpan.FromMilliseconds(1));
+            Assert.Empty(handler.Started);
+
+            clock.Advance(1);
+            await next.Library.Jobs.UntilStateAsync(jobId, ProcessingJobState.Completed);
+        }
+        finally
+        {
+            // Before its library closes.
+            await system.StopAsync();
+        }
+    }
+
+    private ProcessingLimiter CreateScheduleLimiter(ManualClock clock, TimeOnly from, TimeOnly to)
+    {
+        settings.SetValue(ThrottlingSettings.ScheduleOn, true);
+        settings.SetValue(ThrottlingSettings.ScheduleFrom, from);
+        settings.SetValue(ThrottlingSettings.ScheduleTo, to);
+        return new ProcessingLimiter(
+            new FakePowerStatus(), new FakeUserActivityMonitor(clock), new FakeFullScreenMonitor(), () => settings, clock, NullLogger<ProcessingLimiter>.Instance);
+    }
+
     private JobSystem CreateSystem(params IStageHandler[] handlers) => CreateSystem(processing, handlers);
 
     private async Task<Id<ProcessingJob>> AddJobAsync()
@@ -417,7 +525,10 @@ public sealed class JobSystemTests : IAsyncLifetime
         new(handlers, () => settings, definitions, Progress, clock, NullLogger<JobSystem>.Instance);
 
     private JobSystem CreateSystem(IProcessingLimiter limiter, params IStageHandler[] handlers) =>
-        new(handlers, () => settings, processing, Progress, TimeProvider.System, NullLogger<JobSystem>.Instance, limiter: limiter);
+        CreateSystem(limiter, TimeProvider.System, handlers);
+
+    private JobSystem CreateSystem(IProcessingLimiter limiter, TimeProvider clock, params IStageHandler[] handlers) =>
+        new(handlers, () => settings, processing, Progress, clock, NullLogger<JobSystem>.Instance, limiter: limiter);
 
     internal sealed class FakeLimiter(ProcessingLevel level) : IProcessingLimiter
     {

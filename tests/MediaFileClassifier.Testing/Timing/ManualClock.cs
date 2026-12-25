@@ -25,8 +25,8 @@ public sealed class ManualClock : TimeProvider
 {
     private readonly List<ManualTimer> timers = [];
     private readonly Lock syncRoot = new();
-    private readonly DateTimeOffset start;
-    private readonly TimeZoneInfo? localTimeZone;
+    private DateTimeOffset start;
+    private TimeZoneInfo? localTimeZone;
     private TimeSpan now;
 
     /// <summary>
@@ -92,6 +92,25 @@ public sealed class ManualClock : TimeProvider
 
         return timer;
     }
+
+    /// <summary>
+    /// Sets the clock on the wall forward or back, as a user or a time server does. No timer fires, and
+    /// <see cref="TimeProvider.GetTimestamp"/> doesn't change.
+    /// </summary>
+    /// <param name="change">How far; negative to set it back.</param>
+    public void ShiftWallClock(TimeSpan change)
+    {
+        lock (syncRoot)
+        {
+            start += change;
+        }
+    }
+
+    /// <summary>
+    /// Changes the local time zone.
+    /// </summary>
+    /// <param name="zone">The new zone.</param>
+    public void SetLocalTimeZone(TimeZoneInfo zone) => localTimeZone = zone;
 
     /// <summary>
     /// Moves the time on, firing every timer that comes due on the way.

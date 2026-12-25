@@ -16,7 +16,8 @@ public enum ProcessingLevel
     SlowDown,
 
     /// <summary>
-    /// AI analysis waits; file and thumbnail jobs run as in <see cref="SlowDown"/>.
+    /// AI analysis waits; file and thumbnail jobs run as in <see cref="SlowDown"/>, unless only the schedule
+    /// holds AI analysis (<see cref="ProcessingLimitState.FilesAtFullSpeed"/>).
     /// </summary>
     PauseAi,
 }

@@ -25,4 +25,10 @@ public interface IPowerStatus
     /// Gets the current power source.
     /// </summary>
     PowerSource Source { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the computer has a battery. It's <see langword="false"/> when the platform can't
+    /// tell. A battery may come and go, so read it again on <see cref="Changed"/>.
+    /// </summary>
+    bool HasBattery { get; }
 }

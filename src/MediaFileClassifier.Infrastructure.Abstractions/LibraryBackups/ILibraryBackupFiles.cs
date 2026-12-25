@@ -66,6 +66,7 @@ public interface ILibraryBackupFiles
     /// <param name="path">The file.</param>
     /// <param name="destinationDirectory">The folder, which is created. Existing files aren't replaced.</param>
     /// <param name="progress">Receives the part done, 0 to 1, or <c>null</c>.</param>
+    /// <param name="skip">Names files that are checked but not unpacked, by their path in the library folder with <c>/</c>, or <c>null</c>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The result.</returns>
     /// <exception cref="IOException">A file can't be read or written, or exists.</exception>
@@ -74,7 +75,19 @@ public interface ILibraryBackupFiles
         string path,
         string destinationDirectory,
         IProgress<double>? progress = null,
+        Func<string, bool>? skip = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds up what <see cref="ExtractAsync"/> would write.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="skip">The files that aren't unpacked, as for <see cref="ExtractAsync"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The bytes; 0 for a file that isn't a whole archive, which the check says.</returns>
+    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be read.</exception>
+    Task<long> MeasureAsync(string path, Func<string, bool>? skip = null, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

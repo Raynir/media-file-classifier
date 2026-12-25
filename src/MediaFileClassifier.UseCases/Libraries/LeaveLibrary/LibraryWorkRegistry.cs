@@ -48,7 +48,7 @@ public sealed class LibraryWorkRegistry
     {
         lock (gate)
         {
-            return [.. running.Where(work => ReferenceEquals(work.Library, library)).Select(work => work.Kind).Distinct().Order()];
+            return [.. running.Where(work => ReferenceEquals(work.Library, library) && work.Kind != LibraryWorkKind.CleanUp).Select(work => work.Kind).Distinct().Order()];
         }
     }
 

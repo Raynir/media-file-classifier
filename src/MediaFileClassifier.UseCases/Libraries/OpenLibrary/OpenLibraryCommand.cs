@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.WaitingImport;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediatR;
@@ -53,13 +54,15 @@ public sealed record OpenLibraryResult(string LibraryDirectory, LibraryOpenError
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="sender">Checks the folders, or <c>null</c> to skip that.</param>
+/// <param name="cleanup">Deletes expired data that restores replaced, or <c>null</c> to skip that.</param>
 public sealed class OpenLibraryCommandHandler(
     ILibraryStore store,
     LibrarySwitcher switcher,
     ISettingsService settings,
     TimeProvider timeProvider,
     ILogger<OpenLibraryCommandHandler> logger,
-    ISender? sender = null) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
+    ISender? sender = null,
+    KeptLibraryCleanup? cleanup = null) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
 {
     /// <inheritdoc />
     public async Task<OpenLibraryResult> Handle(OpenLibraryCommand request, CancellationToken cancellationToken)
@@ -120,6 +123,7 @@ public sealed class OpenLibraryCommandHandler(
             }
         }
 
+        cleanup?.Start(library);
         return new OpenLibraryResult(library.Layout.RootDirectory, Error: null) { Left = opened.Left, WaitingImport = waitingImport };
     }
 

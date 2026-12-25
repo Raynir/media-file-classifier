@@ -19,4 +19,10 @@ public enum LibraryWorkKind
     /// A library backup.
     /// </summary>
     Backup,
+
+    /// <summary>
+    /// The app's own clean-up. It stops with the library and starts again at the next open, so nothing is lost and nobody
+    /// is asked.
+    /// </summary>
+    CleanUp,
 }

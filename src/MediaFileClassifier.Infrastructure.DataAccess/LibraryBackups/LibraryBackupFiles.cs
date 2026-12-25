@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -78,6 +79,7 @@ internal sealed partial class LibraryBackupFiles(ILibraryStore store, TimeProvid
         string path,
         string destinationDirectory,
         IProgress<double>? progress = null,
+        Func<string, bool>? skip = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -89,7 +91,31 @@ internal sealed partial class LibraryBackupFiles(ILibraryStore store, TimeProvid
                 var destination = Path.GetFullPath(destinationDirectory);
                 using var stream = OpenBackup(path);
                 Directory.CreateDirectory(destination);
-                return LibraryBackupReader.ReadAll(stream, entry => CreateLibraryFile(destination, entry), progress, cancellationToken);
+                return LibraryBackupReader.ReadAll(stream, entry => skip?.Invoke(entry) == true ? null : CreateLibraryFile(destination, entry), progress, cancellationToken);
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<long> MeasureAsync(string path, Func<string, bool>? skip = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        return Task.Run(
+            () =>
+            {
+                using var stream = OpenBackup(path);
+                try
+                {
+                    using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+                    return archive.Entries
+                        .Where(entry => LibraryBackupNames.IsLibraryFile(entry.FullName) && skip?.Invoke(entry.FullName) != true)
+                        .Sum(entry => entry.Length);
+                }
+                catch (InvalidDataException)
+                {
+                    return 0;
+                }
             },
             cancellationToken);
     }

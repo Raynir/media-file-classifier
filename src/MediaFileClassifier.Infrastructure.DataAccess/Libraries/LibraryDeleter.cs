@@ -24,14 +24,14 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
     public Task<LibraryDeletionPreview> InspectAsync(string libraryDirectory, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(libraryDirectory);
-        return Task.Run(() => Inspect(LibraryLayout.FromDirectory(libraryDirectory)), cancellationToken);
+        return Task.Run(() => InspectCoreAsync(LibraryLayout.FromDirectory(libraryDirectory)), cancellationToken);
     }
 
     /// <inheritdoc />
     public Task<LibraryDeletionResult> DeleteAsync(string libraryDirectory, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(libraryDirectory);
-        return Task.Run(() => Delete(LibraryLayout.FromDirectory(libraryDirectory)), cancellationToken);
+        return Task.Run(() => DeleteCoreAsync(LibraryLayout.FromDirectory(libraryDirectory)), cancellationToken);
     }
 
     /// <summary>
@@ -93,8 +93,9 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
             || Directory.Exists(layout.SearchImagesDirectory)
             || LibraryFiles.DatabaseFileNames.Skip(1).Any(name => File.Exists(Path.Combine(layout.RootDirectory, name))));
 
-    private LibraryDeletionPreview Inspect(LibraryLayout layout)
+    private async Task<LibraryDeletionPreview> InspectCoreAsync(LibraryLayout layout)
     {
+        await EndReplacementAsync(layout).ConfigureAwait(false);
         if (IsPartlyDeleted(layout))
         {
             using (LibraryLock.Acquire(layout, timeProvider.GetUtcNow()))
@@ -109,8 +110,19 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
         return preview;
     }
 
-    private LibraryDeletionResult Delete(LibraryLayout layout)
+    // Files a cut short restore moved don't make it look like a library whose deletion was cut short.
+    private async Task EndReplacementAsync(LibraryLayout layout)
     {
+        if (LibraryReplacement.IsPending(layout))
+        {
+            using var heldLock = LibraryLock.Acquire(layout, timeProvider.GetUtcNow());
+            await new LibraryReplacement(layout, logger).RecoverAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<LibraryDeletionResult> DeleteCoreAsync(LibraryLayout layout)
+    {
+        await EndReplacementAsync(layout).ConfigureAwait(false);
         var partial = IsPartlyDeleted(layout);
         if (!partial)
         {
@@ -145,6 +157,7 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
             }
 
             failed += DeleteThumbnails(layout.ThumbnailsDirectory);
+            failed += RestoreFolders.DeleteAll(layout, logger);
             failed += DeleteMatching(layout.BackupsDirectory, LibraryFiles.IsBackupFile);
             failed += DeleteMatching(layout.ImportsDirectory, LibraryFiles.IsImportFile);
             failed += DeleteMatching(layout.CoversDirectory, LibraryFiles.IsPictureCopyFile);

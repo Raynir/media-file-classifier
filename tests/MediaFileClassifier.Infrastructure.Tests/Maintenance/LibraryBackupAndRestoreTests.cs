@@ -145,7 +145,7 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
         await AddItemsAsync(31, 5);
         bed.Clock.Tick();
 
-        var result = await Sender.Send(new RestoreLibraryFromBackupCommand(backup.Path), Token);
+        var result = await Sender.Send(new RestoreDatabaseCommand(backup.Path, IsDamaged: true), Token);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Report!.IsOk);
@@ -170,7 +170,7 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
             await AddItemsAsync(11, 5);
             bed.Clock.Tick();
 
-            var result = await Sender.Send(new RestoreLibraryFromBackupCommand(elsewhere), Token);
+            var result = await Sender.Send(new RestoreDatabaseCommand(elsewhere, IsDamaged: true), Token);
 
             Assert.True(result.Succeeded);
             var reopened = Assert.IsAssignableFrom<IOpenLibrary>(session.Current);
@@ -188,7 +188,7 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
     {
         await AddItemsAsync(1, 5);
 
-        var result = await Sender.Send(new RestoreLibraryFromBackupCommand(Path.Combine(directory, "backups", "nothing.db")), Token);
+        var result = await Sender.Send(new RestoreDatabaseCommand(Path.Combine(directory, "backups", "nothing.db"), IsDamaged: true), Token);
 
         Assert.Equal(RestoreLibraryFailure.BackupMissing, result.Failure);
         Assert.Same(bed.Library, session.Current);
@@ -200,7 +200,7 @@ public sealed class LibraryBackupAndRestoreTests : IAsyncLifetime
     {
         await session.SetCurrentAsync(null);
 
-        var result = await Sender.Send(new RestoreLibraryFromBackupCommand("x.db"), Token);
+        var result = await Sender.Send(new RestoreDatabaseCommand("x.db", IsDamaged: true), Token);
 
         Assert.Equal(RestoreLibraryFailure.NoLibrary, result.Failure);
     }

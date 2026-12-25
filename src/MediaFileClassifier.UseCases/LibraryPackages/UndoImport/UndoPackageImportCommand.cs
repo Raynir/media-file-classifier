@@ -67,14 +67,12 @@ public sealed record UndoPackageImportResult(UndoImportOutcome Outcome, string? 
 /// Handles <see cref="UndoPackageImportCommand"/>.
 /// </summary>
 /// <param name="session">Holds the open library.</param>
-/// <param name="store">Keeps the replaced database.</param>
 /// <param name="sender">Restores the backup.</param>
 /// <param name="imports">The state of the imports.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
 public sealed class UndoPackageImportCommandHandler(
     ILibrarySession session,
-    ILibraryStore store,
     ISender sender,
     PackageImports imports,
     TimeProvider clock,
@@ -129,7 +127,7 @@ public sealed class UndoPackageImportCommandHandler(
 
         // From the restore on, this backup has served: the record has the next import delete it if this run can't.
         new PendingImportBackups(layout, logger).Add(backup);
-        var restored = await sender.Send(new RestoreLibraryFromBackupCommand(backup), cancellationToken).ConfigureAwait(false);
+        var restored = await sender.Send(new RestoreDatabaseCommand(backup, IsDamaged: false), cancellationToken).ConfigureAwait(false);
         if (restored.Failure is { } failure)
         {
             return failure switch
@@ -144,7 +142,6 @@ public sealed class UndoPackageImportCommandHandler(
         }
 
         logger.LogInformation("Undid a metadata import into {Library}", layout.RootDirectory);
-        var kept = KeepReplaced(restored.DamagedPath);
         await ForgetUndoneImportAsync(layout, backup).ConfigureAwait(false);
 
         // Into the restored library, which has no row of the import: the backup is older than it.
@@ -154,26 +151,7 @@ public sealed class UndoPackageImportCommandHandler(
             [ActivityCounts.MetadataImport] = import.FinishedAt.ToUnixTimeMilliseconds(),
         };
         await sender.Send(new RecordActivityCommand(ActivityEventType.LibraryImport, Counts: counts), CancellationToken.None).ConfigureAwait(false);
-        return new(UndoImportOutcome.Done, kept);
-    }
-
-    private string? KeepReplaced(string? damagedPath)
-    {
-        if (damagedPath is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return store.KeepAsReplaced(damagedPath);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // It stays under the damaged name, which is never deleted by itself.
-            logger.LogWarning(exception, "Couldn't rename the replaced database {Path}", damagedPath);
-            return damagedPath;
-        }
+        return new(UndoImportOutcome.Done, restored.DamagedPath);
     }
 
     // The library is restored; what follows only clears files and the report's claim to an undo, so it isn't cancelled.

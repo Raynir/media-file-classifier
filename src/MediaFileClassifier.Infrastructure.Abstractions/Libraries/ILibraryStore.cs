@@ -59,7 +59,7 @@ public interface ILibraryStore
 
     /// <summary>
     /// Lists the schema-migration backups of a library, newest first (E02-S06-T03). The damaged databases kept by
-    /// <see cref="ReplaceDamagedDatabaseAsync"/> aren't listed.
+    /// <see cref="ReplaceDatabaseAsync"/> aren't listed.
     /// </summary>
     /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
     /// <returns>The backups; empty when there are none.</returns>
@@ -74,14 +74,6 @@ public interface ILibraryStore
     /// <param name="cancellationToken">Cancels the removal.</param>
     /// <returns>A task that completes when the jobs are removed.</returns>
     Task RemoveUnfinishedJobsAsync(string databasePath, string jobType, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Renames the database an undone import replaced, which a restore keeps as a damaged one, so it is told apart from
-    /// those and can be deleted after a while.
-    /// </summary>
-    /// <param name="damagedPath">The kept database, from <see cref="ReplaceDamagedDatabaseAsync"/>.</param>
-    /// <returns>Its new path.</returns>
-    string KeepAsReplaced(string damagedPath);
 
     /// <summary>
     /// Makes the path for a new backup of a library's database in its <c>backups/</c> folder, named like the backups
@@ -110,27 +102,29 @@ public interface ILibraryStore
     Task<IntegrityCheckResult> CheckBackupAsync(string backupPath, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Puts a backup in place of a damaged database and keeps the damaged one (with its WAL file) in
-    /// <c>backups/library-damaged-&lt;time&gt;.db</c> (E02-S06-T03). The library must be closed. When a step fails,
-    /// the files are put back as they were.
+    /// Puts one of the app's own copies in place of a library's database and keeps the replaced one, with its WAL file, in
+    /// the backups folder: as <c>library-damaged-&lt;time&gt;.db</c>, which is never deleted (D449), or as
+    /// <c>library-replaced-&lt;time&gt;.db</c>, which is deleted after a while (D979). The library must be closed. When a step
+    /// fails, or the app stops in the middle, the files go back as they were, at the latest when the library is opened.
     /// </summary>
     /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
     /// <param name="backupPath">The backup, from <see cref="GetBackups"/>.</param>
-    /// <param name="cancellationToken">Cancellation token; it's only checked before any file is touched.</param>
-    /// <returns>The path the damaged database was moved to.</returns>
+    /// <param name="isDamaged">Whether the present database is damaged.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The path the replaced database was moved to.</returns>
     /// <exception cref="LibraryOpenException">The library is in use.</exception>
-    Task<string> ReplaceDamagedDatabaseAsync(string libraryDirectory, string backupPath, CancellationToken cancellationToken = default);
+    Task<string> ReplaceDatabaseAsync(string libraryDirectory, string backupPath, bool isDamaged, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Undoes <see cref="ReplaceDamagedDatabaseAsync"/> when the restored library couldn't be opened: the kept database
-    /// (and its WAL file) goes back in place. The library must be closed.
+    /// Undoes <see cref="ReplaceDatabaseAsync"/> when the restored library couldn't be opened: the kept database (and its
+    /// WAL file) goes back in place. The library must be closed.
     /// </summary>
     /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
-    /// <param name="damagedPath">The path <see cref="ReplaceDamagedDatabaseAsync"/> returned.</param>
+    /// <param name="keptPath">The path <see cref="ReplaceDatabaseAsync"/> returned.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when the database is back.</returns>
     /// <exception cref="LibraryOpenException">The library is in use.</exception>
-    Task PutBackDamagedDatabaseAsync(string libraryDirectory, string damagedPath, CancellationToken cancellationToken = default);
+    Task PutBackDatabaseAsync(string libraryDirectory, string keptPath, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

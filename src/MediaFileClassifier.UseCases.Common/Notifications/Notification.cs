@@ -20,11 +20,29 @@ public enum NotificationSeverity
 }
 
 /// <summary>
-/// The button of a notification: it runs an application command, e.g. opens a view.
+/// The button of a notification: it runs an application command, e.g. opens a view, or its own action when
+/// that depends on what the notification is about.
 /// </summary>
 /// <param name="Label">The button's text, already localized.</param>
 /// <param name="CommandId">The ID of the application command to run.</param>
-public sealed record NotificationAction(string Label, string CommandId);
+public sealed record NotificationAction(string Label, string CommandId)
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NotificationAction"/> class for an action of its own.
+    /// </summary>
+    /// <param name="label">The button's text, already localized.</param>
+    /// <param name="run">What the button does.</param>
+    public NotificationAction(string label, Func<Task> run)
+        : this(label, string.Empty)
+    {
+        Run = run;
+    }
+
+    /// <summary>
+    /// Gets the action run instead of a command, or <see langword="null"/> to run <see cref="CommandId"/>.
+    /// </summary>
+    public Func<Task>? Run { get; }
+}
 
 /// <summary>
 /// One message for the user, shown as a toast (E15-S01).

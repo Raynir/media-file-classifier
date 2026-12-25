@@ -111,7 +111,16 @@ public sealed class ToastHostViewModel : ViewModelBase
 
     private async Task RunActionAsync(ToastViewModel toast)
     {
-        if (toast.Notification.Action is { } action && commands.TryGet(action.CommandId, out var command))
+        if (toast.Notification.Action is not { } action)
+        {
+            return;
+        }
+
+        if (action.Run is { } run)
+        {
+            await run();
+        }
+        else if (commands.TryGet(action.CommandId, out var command))
         {
             await command.ExecuteAsync();
         }

@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.UseCases.Common.Notifications;
@@ -19,12 +20,14 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="notifications">Shows the toasts.</param>
 /// <param name="toasts">Takes toasts back that no longer apply.</param>
 /// <param name="jobs">The open library's jobs, or <see langword="null"/> for none.</param>
+/// <param name="session">Tells when the open library goes, which takes its toast with it.</param>
 public sealed class LibrarySwitchNotices(
     ISender sender,
     Localizer localizer,
     INotificationService notifications,
     NotificationService toasts,
-    IJobSystem? jobs = null)
+    IJobSystem? jobs = null,
+    ILibrarySession? session = null)
 {
     private const string ContinuingKey = "library.continuing";
     private const string WaitingKey = "library.waiting-import";
@@ -75,6 +78,12 @@ public sealed class LibrarySwitchNotices(
 
         waiting = import;
         watched = jobs?.Current;
+        if (session is not null)
+        {
+            session.CurrentChanged -= OnCurrentChanged;
+            session.CurrentChanged += OnCurrentChanged;
+        }
+
         if (watched is not null)
         {
             watched.PauseChanged += OnPauseChanged;
@@ -149,9 +158,36 @@ public sealed class LibrarySwitchNotices(
     }
 
     // Resumed some other way, e.g. from the processing panel: the toast would be wrong.
-    private void OnPauseChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
+    private void OnPauseChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = CheckStillWaitingAsync());
+
+    // Asked again: the job itself may have been resumed, which the answer at opening time can't say.
+    private async Task CheckStillWaitingAsync()
     {
-        if (waiting is { } import && watched is { } scheduler && !scheduler.IsPaused && !scheduler.IsPoolPaused(ResourcePool.Io) && !import.IsJobPaused)
+        if (waiting is not { } import)
+        {
+            return;
+        }
+
+        var still = await sender.Send(new GetWaitingMetadataImportQuery());
+        if (!ReferenceEquals(waiting, import))
+        {
+            return;
+        }
+
+        if (still is null)
+        {
+            ForgetWaiting();
+        }
+        else
+        {
+            waiting = still;
+        }
+    }
+
+    // The open library was deleted or replaced: its import can't be resumed from here.
+    private void OnCurrentChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
+    {
+        if (watched is not null && !ReferenceEquals(jobs?.Current, watched))
         {
             ForgetWaiting();
         }

@@ -153,12 +153,12 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
         Failed?.Invoke(this, localizer.Format("OpenLibrary_Failed", name, localizer.Get("LibraryOpenError_" + result.Error)));
     }
 
-    /// <summary>
-    /// Shows the modal "Updating library" window from the first migration report until disposed.
-    /// </summary>
     private static string NameOf(string libraryDirectory) =>
         Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(libraryDirectory));
 
+    /// <summary>
+    /// Shows the modal "Updating library" window from the first migration report until disposed.
+    /// </summary>
     private sealed class MigrationProgress : IProgress<LibraryOpenStage>, IDisposable
     {
         private Window? window;

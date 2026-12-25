@@ -63,8 +63,6 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
     [NotifyCanExecuteChangedFor(nameof(JustRemoveCommand))]
     public partial bool IsBusy { get; private set; }
 
-    /// <summary>Gets a value indicating whether the name can be typed: the library was read, can be deleted, and isn't
-    /// being deleted.</summary>
     /// <summary>
     /// Gets a value indicating whether the user chose to only take the library off the list (E02-S08).
     /// </summary>
@@ -75,6 +73,8 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
     /// </summary>
     public bool CanJustRemove => !IsOpen && !IsBusy;
 
+    /// <summary>Gets a value indicating whether the name can be typed: the library was read, can be deleted, and isn't
+    /// being deleted.</summary>
     public bool CanConfirm => !IsBusy && !loadFailed && directory is not null && Name.Length > 0;
 
     /// <summary>Gets what deleting did, or <c>null</c> if the library wasn't deleted.</summary>

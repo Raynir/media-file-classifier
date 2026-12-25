@@ -12,6 +12,16 @@ namespace MediaFileClassifier.Ui.ViewModels;
 public sealed class MainWindowViewModel : ViewModelBase
 {
     /// <summary>
+    /// Gets the library switcher above the navigation tree (E02-S08), or <see langword="null"/> where there's none.
+    /// </summary>
+    public Libraries.LibrarySwitcherViewModel? Switcher { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether a library is opening: the menus, tree, toolbar and details are disabled.
+    /// </summary>
+    public bool IsSwitching => Switcher?.IsOpening == true;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="MainWindowViewModel"/> class.
     /// </summary>
     /// <param name="layout">Which panels are shown, and how wide.</param>
@@ -87,16 +97,6 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <summary>
     /// Gets the "no model" banner (E06-S12-T04).
     /// </summary>
-    /// <summary>
-    /// Gets the library switcher above the navigation tree (E02-S08), or <see langword="null"/> where there's none.
-    /// </summary>
-    public Libraries.LibrarySwitcherViewModel? Switcher { get; }
-
-    /// <summary>
-    /// Gets a value indicating whether a library is opening: the menus, tree, toolbar and details are disabled.
-    /// </summary>
-    public bool IsSwitching => Switcher?.IsOpening == true;
-
     public Models.ModelBannerViewModel ModelBanner { get; }
 
     /// <summary>

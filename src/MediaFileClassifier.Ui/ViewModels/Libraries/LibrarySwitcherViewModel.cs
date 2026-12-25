@@ -258,13 +258,13 @@ public sealed partial class LibrarySwitcherViewModel : ViewModelBase, IDisposabl
 
         // The picker closed the list on some systems; show what was found either way.
         OpenList();
-        await Loading;
+        Loading = await ListAsync();
         var shown = Rows.FirstOrDefault(other => RecentLibraries.SamePath(other.Path, row.Path));
         row.OtherName = null;
         switch (result.Outcome)
         {
             case ChangeRecentLibraryPathOutcome.Changed:
-                await RefreshAsync();
+                Loading = await ListAsync();
                 if (Rows.FirstOrDefault(other => RecentLibraries.SamePath(other.Path, folder.Id)) is { } found)
                 {
                     await OpenAsync(found);
@@ -347,7 +347,10 @@ public sealed partial class LibrarySwitcherViewModel : ViewModelBase, IDisposabl
     }
 
     // Rows show at once; each one is checked on its own, so a drive that doesn't answer holds up only its row.
-    private async Task RefreshAsync()
+    private async Task RefreshAsync() => await await ListAsync();
+
+    // Returns once the rows are there, with the task of their checks: a drive that doesn't answer holds up only its row.
+    private async Task<Task> ListAsync()
     {
         checks?.Cancel();
         checks?.Dispose();
@@ -357,7 +360,7 @@ public sealed partial class LibrarySwitcherViewModel : ViewModelBase, IDisposabl
         var items = await sender.Send(new ListRecentLibrariesQuery(), CancellationToken.None);
         if (token.IsCancellationRequested || !IsListOpen)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         var current = session?.Current;
@@ -385,7 +388,7 @@ public sealed partial class LibrarySwitcherViewModel : ViewModelBase, IDisposabl
         }
 
         IsEmpty = Rows.Count == 0;
-        await Task.WhenAll(Rows.Select(row => CheckAsync(row, token)).ToArray());
+        return Task.WhenAll(Rows.Select(row => CheckAsync(row, token)).ToArray());
     }
 
     private async Task CheckAsync(LibrarySwitcherRowViewModel row, CancellationToken token)

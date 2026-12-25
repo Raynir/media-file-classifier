@@ -274,6 +274,24 @@ public sealed class LibrarySwitcherTests
     });
 
     [Fact]
+    public Task AWaitingImport_WhoseLibraryIsClosed_TakesItsToastBack() => RunAsync(async context =>
+    {
+        context.App.Services.GetRequiredService<IJobSystem>().Current!.Pause();
+        context.Notices.Opened(left: null, new WaitingMetadataImport(Id<ProcessingJob>.New(), "package.zip", IsJobPaused: false));
+        context.Dismissed.Clear();
+
+        await context.Session.SetCurrentAsync(null);
+
+        await TestWait.UntilAsync(
+            () =>
+            {
+                Dispatcher.UIThread.RunJobs();
+                return context.Dismissed.Contains("library.waiting-import");
+            },
+            () => "the toast to be taken back");
+    });
+
+    [Fact]
     public void SwitchDialog_HasOneLineForEachKindOfLostWork() => Assert.Equal(
         string.Join(
             Environment.NewLine,

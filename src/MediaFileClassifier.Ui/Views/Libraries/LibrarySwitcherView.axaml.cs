@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -163,6 +164,27 @@ public partial class LibrarySwitcherView : UserControl
         {
             flyout.ShowAt(button);
         }
+    }
+
+    // A closed menu doesn't always give the focus back, and without it Esc and the arrows do nothing.
+    private void OnRowMenuClosed(object? sender, EventArgs e)
+    {
+        var item = (sender as FlyoutBase)?.Target?.FindAncestorOfType<ListBoxItem>();
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (viewModel is not { IsListOpen: true })
+                {
+                    return;
+                }
+
+                // The row may be gone, such as after Remove from list.
+                var row = item is { IsEffectivelyVisible: true }
+                    ? item
+                    : Libraries.ContainerFromIndex(Math.Max(Libraries.SelectedIndex, 0));
+                row?.Focus(NavigationMethod.Directional);
+            },
+            DispatcherPriority.Background);
     }
 
     private void OnListKeyDown(object? sender, KeyEventArgs e)

@@ -1,8 +1,10 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.Ui.Views.Libraries;
@@ -60,6 +62,75 @@ public sealed class LibrarySwitcherViewTests
         await TestWait.UntilAsync(() => Focused(view)?.DataContext is LibrarySwitcherRowViewModel, () => "no row took the focus again");
         window.Close();
     });
+
+    [Fact]
+    public Task RowMenu_ClosedWithEsc_GivesTheFocusBackToItsRow_SoTheNextEscClosesTheList() => TestApp.RunAsync(async () =>
+    {
+        await using var app = TestServices.Build(fullStack: true);
+        var sender = app.Services.GetRequiredService<ISender>();
+        await sender.Send(new CreateLibraryCommand("Family", app.Root), Token);
+        await sender.Send(new CreateLibraryCommand("Archive", app.Root), Token);
+        Dispatcher.UIThread.RunJobs();
+        using var switcher = app.Services.GetRequiredService<LibrarySwitcherViewModel>();
+        var view = new LibrarySwitcherView { DataContext = switcher };
+        var window = new Window { Width = 800, Height = 600, Content = view };
+        window.Show();
+        view.FindControl<Button>("SwitcherButton")!.Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+        await switcher.Loading;
+        await TestWait.UntilAsync(() => Focused(view) is ListBoxItem, () => "no row took the focus");
+        var row = (ListBoxItem)Focused(view)!;
+        var more = row.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("RowMenu"));
+        var menu = (MenuFlyout)more.Flyout!;
+        var opened = false;
+        menu.Opened += (_, _) => opened = true;
+
+        TopLevel.GetTopLevel(row)!.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+        await TestWait.UntilAsync(() => Dispatched(() => opened && menu.IsOpen), () => "the row menu didn't open");
+        var inMenu = (Control)Focused(view)!;
+        inMenu.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = inMenu });
+        await TestWait.UntilAsync(() => Dispatched(() => !menu.IsOpen), () => "the row menu didn't close");
+
+        Assert.True(switcher.IsListOpen);
+        await TestWait.UntilAsync(() => ReferenceEquals(Focused(view), row), () => $"the focus is on {Focused(view)?.GetType().Name ?? "nothing"}");
+        TopLevel.GetTopLevel(row)!.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(switcher.IsListOpen);
+        window.Close();
+    });
+
+    [Fact]
+    public Task ControlsWithoutTheirOwnText_HaveAccessibleNames() => TestApp.RunAsync(async () =>
+    {
+        await using var app = TestServices.Build(fullStack: true);
+        await app.Services.GetRequiredService<ISender>().Send(new CreateLibraryCommand("Family", app.Root), Token);
+        Dispatcher.UIThread.RunJobs();
+        using var switcher = app.Services.GetRequiredService<LibrarySwitcherViewModel>();
+        var view = new LibrarySwitcherView { DataContext = switcher };
+        var window = new Window { Width = 800, Height = 600, Content = view };
+        window.Show();
+        view.FindControl<Button>("SwitcherButton")!.Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+        await switcher.Loading;
+        await TestWait.UntilAsync(() => Focused(view) is ListBoxItem, () => "no row took the focus");
+        var row = (ListBoxItem)Focused(view)!;
+
+        Assert.Contains("Family", AutomationProperties.GetName(view.FindControl<Button>("SwitcherButton")!), StringComparison.Ordinal);
+        Assert.Contains("Family", AutomationProperties.GetName(view.FindControl<Button>("RailButton")!), StringComparison.Ordinal);
+        Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(view.FindControl<ListBox>("Libraries")!)));
+        Assert.Contains("Family", AutomationProperties.GetName(row), StringComparison.Ordinal);
+        var more = row.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("RowMenu"));
+        Assert.Contains("Family", AutomationProperties.GetName(more), StringComparison.Ordinal);
+        var delete = ((MenuFlyout)more.Flyout!).Items.OfType<MenuItem>().Single(item => item.Classes.Contains("Destructive"));
+        Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(delete)));
+        window.Close();
+    });
+
+    private static bool Dispatched(Func<bool> condition)
+    {
+        Dispatcher.UIThread.RunJobs();
+        return condition();
+    }
 
     // The focused control of the list, which is in a popup.
     private static Control? Focused(LibrarySwitcherView view)

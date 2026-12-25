@@ -125,7 +125,7 @@
                               AutomationProperties.Name="{Binding MoreActionsName}">
                         <PathIcon Classes="Small" Data="{StaticResource Icon.More}" />
                         <Button.Flyout>
-                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                          <MenuFlyout Placement="BottomEdgeAlignedRight" Closed="OnRowMenuClosed">
                             <MenuItem Header="{l:Loc Switcher_MenuOpen}"
                                       Command="{Binding OpenCommand}"
                                       ToolTip.Tip="{Binding OpenWhy}"

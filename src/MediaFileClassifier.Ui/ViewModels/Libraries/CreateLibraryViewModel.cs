@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
@@ -16,6 +17,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Libraries;
 /// </summary>
 public sealed partial class CreateLibraryViewModel : ViewModelBase
 {
+    private readonly LibrarySwitchNotices? notices;
     private readonly ISender sender;
     private readonly IPlatformServices platform;
     private readonly Localizer localizer;
@@ -27,8 +29,10 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
     /// <param name="platform">Folder pickers.</param>
     /// <param name="locations">The default location.</param>
     /// <param name="localizer">UI strings.</param>
-    public CreateLibraryViewModel(ISender sender, IPlatformServices platform, ILibraryLocations locations, Localizer localizer)
+    /// <param name="notices">Says what continues in the library that was left, or <see langword="null"/>.</param>
+    public CreateLibraryViewModel(ISender sender, IPlatformServices platform, ILibraryLocations locations, Localizer localizer, LibrarySwitchNotices? notices = null)
     {
+        this.notices = notices;
         this.sender = sender;
         this.platform = platform;
         this.localizer = localizer;
@@ -108,6 +112,7 @@ public sealed partial class CreateLibraryViewModel : ViewModelBase
 
         if (result.Succeeded)
         {
+            notices?.Opened(result.Left, import: null);
             IsFoldersStep = true;
             Fields.Error = null;
         }

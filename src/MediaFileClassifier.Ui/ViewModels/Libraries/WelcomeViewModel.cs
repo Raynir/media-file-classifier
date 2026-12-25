@@ -30,7 +30,8 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     /// <param name="sender">Sends the recent-list requests.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="setup">Shows the setup wizard, for the "Finish setting up" banner (E19-S07), or <see langword="null"/>.</param>
-    public WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer, SetupWizardHost? setup = null)
+    /// <param name="notices">Tells when the recent libraries changed, or <see langword="null"/>.</param>
+    public WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer, SetupWizardHost? setup = null, LibrarySwitchNotices? notices = null)
     {
         this.setup = setup;
         this.dialogs = dialogs;
@@ -38,6 +39,12 @@ public sealed partial class WelcomeViewModel : ViewModelBase
         this.sender = sender;
         this.localizer = localizer;
         IsOpening = opener.IsOpening;
+        if (notices is not null)
+        {
+            // A library removed or put back from a toast or the delete dialog.
+            notices.ListChanged += async (_, _) => await RefreshAsync();
+        }
+
         opener.IsOpeningChanged += (_, _) =>
         {
             IsOpening = opener.IsOpening;

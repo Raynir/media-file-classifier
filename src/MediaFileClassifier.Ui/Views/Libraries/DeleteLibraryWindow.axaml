@@ -38,9 +38,16 @@
       <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
     </Border>
 
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+    <DockPanel>
+      <Button x:Name="JustRemoveButton"
+              DockPanel.Dock="Left"
+              Content="{l:Loc DeleteLibrary_JustRemove}"
+              Command="{Binding JustRemoveCommand}"
+              IsVisible="{Binding !IsOpen}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
       <Button x:Name="DeleteButton" Content="{l:Loc DeleteLibrary_Delete}" Command="{Binding DeleteCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc DeleteLibrary_Cancel}" IsCancel="True" Command="{Binding CancelCommand}" />
-    </StackPanel>
+      </StackPanel>
+    </DockPanel>
   </StackPanel>
 </Window>

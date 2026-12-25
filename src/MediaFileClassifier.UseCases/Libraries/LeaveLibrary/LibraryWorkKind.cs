@@ -21,6 +21,12 @@ public enum LibraryWorkKind
     Backup,
 
     /// <summary>
+    /// The undo of a bulk edit, review action or duplicate resolution. A switch waits for it and doesn't ask: it can't
+    /// be stopped half way, so nothing is lost (MFC-1213).
+    /// </summary>
+    Undo,
+
+    /// <summary>
     /// The app's own clean-up. It stops with the library and starts again at the next open, so nothing is lost and nobody
     /// is asked.
     /// </summary>

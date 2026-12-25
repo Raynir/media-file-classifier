@@ -88,6 +88,8 @@ internal sealed class ImportTestBed : IAsyncDisposable
 
     public ISender Sender => services.GetRequiredService<ISender>();
 
+    public IServiceProvider Services => services;
+
     public RegisteredRecorder Registered => services.GetRequiredService<RegisteredRecorder>();
 
     public T Get<T>()

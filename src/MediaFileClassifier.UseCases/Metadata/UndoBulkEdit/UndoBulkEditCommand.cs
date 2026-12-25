@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
@@ -27,13 +28,21 @@ public sealed record UndoBulkEditResult(IReadOnlyList<Id<MediaItem>> RestoredIte
 /// <param name="store">The stored operation.</param>
 /// <param name="publisher">Publishes the change.</param>
 /// <param name="sender">Records the event in the activity log, or <see langword="null"/> for none.</param>
-public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndoStore store, IPublisher publisher, ISender? sender = null)
+/// <param name="work">The running work a library switch waits for, or <see langword="null"/> for none.</param>
+public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndoStore store, IPublisher publisher, ISender? sender = null, LibraryWorkRegistry? work = null)
     : IRequestHandler<UndoBulkEditCommand, UndoBulkEditResult>
 {
     /// <inheritdoc />
     public async Task<UndoBulkEditResult> Handle(UndoBulkEditCommand request, CancellationToken cancellationToken)
     {
         if (session.Current is not { } library)
+        {
+            return new UndoBulkEditResult([]);
+        }
+
+        // A library switch waits for the undo; one that is already closing the library leaves the edit to be undone later.
+        using var running = work?.Begin(library, LibraryWorkKind.Undo, cancellationToken);
+        if (running?.Token.IsCancellationRequested == true)
         {
             return new UndoBulkEditResult([]);
         }

@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Exclusions.RestoreExcludedItems;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -52,12 +53,14 @@ public sealed record UndoDuplicateResolutionResult(
 /// <param name="publisher">Publishes the keeper's metadata change.</param>
 /// <param name="clock">Gives the time.</param>
 /// <param name="logger">Logs what was undone.</param>
+/// <param name="work">The running work a library switch waits for, or <see langword="null"/> for none.</param>
 public sealed class UndoDuplicateResolutionCommandHandler(
     ILibrarySession session,
     ISender sender,
     IPublisher publisher,
     TimeProvider clock,
-    ILogger<UndoDuplicateResolutionCommandHandler> logger) : IRequestHandler<UndoDuplicateResolutionCommand, UndoDuplicateResolutionResult>
+    ILogger<UndoDuplicateResolutionCommandHandler> logger,
+    LibraryWorkRegistry? work = null) : IRequestHandler<UndoDuplicateResolutionCommand, UndoDuplicateResolutionResult>
 {
     /// <summary>
     /// Undoes the entry.
@@ -71,6 +74,13 @@ public sealed class UndoDuplicateResolutionCommandHandler(
 
         if (session.Current is not { } library
             || await library.DuplicateResolutions.GetAsync(request.ResolutionId, cancellationToken).ConfigureAwait(false) is not { } entry)
+        {
+            return new UndoDuplicateResolutionResult(UndoDuplicateResolutionStatus.NotFound);
+        }
+
+        // A library switch waits for the undo; one that is already closing the library leaves the entry as it is.
+        using var running = work?.Begin(library, LibraryWorkKind.Undo, cancellationToken);
+        if (running?.Token.IsCancellationRequested == true)
         {
             return new UndoDuplicateResolutionResult(UndoDuplicateResolutionStatus.NotFound);
         }

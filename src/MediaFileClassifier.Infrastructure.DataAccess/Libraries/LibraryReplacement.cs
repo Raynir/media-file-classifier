@@ -332,6 +332,11 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
             {
                 await StepAsync(source, live).ConfigureAwait(false);
             }
+            else if (part.Name == LibraryLayout.DatabaseFileName && !Exists(live))
+            {
+                // Gone since the swap began. The library must not be left without one.
+                throw new FileNotFoundException("The database to put in place is gone.", source);
+            }
         }
     }
 

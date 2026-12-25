@@ -79,12 +79,14 @@ public sealed record RestoreLibraryResult(RestoreLibraryFailure? Failure, Integr
 /// <param name="store">Checks the backup and swaps the database files.</param>
 /// <param name="sender">Opens the library again and checks it.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="cleanup">Paused meanwhile, or <c>null</c> when there is none.</param>
 public sealed class RestoreDatabaseCommandHandler(
     ILibrarySession session,
     LibrarySwitcher switcher,
     ILibraryStore store,
     ISender sender,
-    ILogger<RestoreDatabaseCommandHandler> logger) : IRequestHandler<RestoreDatabaseCommand, RestoreLibraryResult>
+    ILogger<RestoreDatabaseCommandHandler> logger,
+    KeptLibraryCleanup? cleanup = null) : IRequestHandler<RestoreDatabaseCommand, RestoreLibraryResult>
 {
     /// <inheritdoc />
     public async Task<RestoreLibraryResult> Handle(RestoreDatabaseCommand request, CancellationToken cancellationToken)
@@ -115,6 +117,9 @@ public sealed class RestoreDatabaseCommandHandler(
             return new RestoreLibraryResult(RestoreLibraryFailure.BackupDamaged);
         }
 
+        // Its clean-up would take the copy that is put in place for a leftover.
+        using var paused = cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false);
+
         // From here on the library is closed, so the steps run to the end whatever the token says.
         await switcher.CloseAsync(library).ConfigureAwait(false);
         string damagedPath;
@@ -129,7 +134,7 @@ public sealed class RestoreDatabaseCommandHandler(
             return new RestoreLibraryResult(RestoreLibraryFailure.NotReplaced);
         }
 
-        var opened = await sender.Send(new OpenLibraryCommand(directory), CancellationToken.None).ConfigureAwait(false);
+        var opened = await OpenAsync(directory).ConfigureAwait(false);
         if (!opened.Succeeded)
         {
             logger.LogError("The library {Library} didn't open after restoring {BackupPath}: {Error}", directory, backup, opened.Error);
@@ -151,9 +156,25 @@ public sealed class RestoreDatabaseCommandHandler(
         return new RestoreLibraryResult(Failure: null, report, damagedPath);
     }
 
+    // Whatever stops it from opening, the replaced database has to go back.
+    private async Task<OpenLibraryResult> OpenAsync(string directory)
+    {
+        try
+        {
+            return await sender.Send(new OpenLibraryCommand(directory), CancellationToken.None).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // E.g. SQLite's own errors on a damaged database or a full disk.
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+#pragma warning restore CA1031
+        {
+            logger.LogError(ex, "The library {Library} didn't open after its database was replaced", directory);
+            return new OpenLibraryResult(directory, LibraryOpenError.NotWritable);
+        }
+    }
+
     private async Task ReopenAsync(string directory)
     {
-        var reopened = await sender.Send(new OpenLibraryCommand(directory), CancellationToken.None).ConfigureAwait(false);
+        var reopened = await OpenAsync(directory).ConfigureAwait(false);
         if (!reopened.Succeeded)
         {
             logger.LogError("Couldn't open the library {Library} again after a failed restore: {Error}", directory, reopened.Error);

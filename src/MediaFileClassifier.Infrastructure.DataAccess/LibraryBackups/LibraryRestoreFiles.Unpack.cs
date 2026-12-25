@@ -341,7 +341,9 @@ internal sealed partial class LibraryRestoreFiles
 
                 if (await store.CheckBackupAsync(database, cancellationToken).ConfigureAwait(false) is { IsOk: false } check)
                 {
-                    throw new LibraryRestoreException(LibraryRestoreProblem.Damaged, string.Join(" | ", check.Problems.Take(5)));
+                    throw new LibraryRestoreException(
+                        check.CouldNotRun ? LibraryRestoreProblem.NotReadable : LibraryRestoreProblem.Damaged,
+                        string.Join(" | ", check.Problems.Take(5)));
                 }
 
                 await RemoveUnfinishedJobsAsync(database, leaveOutUnfinishedJobs, cancellationToken).ConfigureAwait(false);

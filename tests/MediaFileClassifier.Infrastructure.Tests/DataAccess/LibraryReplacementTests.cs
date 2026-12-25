@@ -210,6 +210,17 @@ public sealed class LibraryReplacementTests : IDisposable
     }
 
     [Fact]
+    public async Task Swap_TheNewDatabaseDisappears_PutsTheOldBack()
+    {
+        var (test, layout) = Create("database only");
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => SwapAsync(layout, test, () => File.Delete(Path.Combine(layout.BackupsDirectory, Restoring, "library.db"))));
+
+        AssertPlace(layout, place: null, test.Live, "live");
+        Assert.False(LibraryReplacement.IsPending(layout));
+    }
+
+    [Fact]
     public async Task Swap_AFileInUse_PutsEverythingBack()
     {
         var (test, layout) = Create("restore over a library with a WAL and pictures");

@@ -163,6 +163,19 @@ public sealed class KeptLibraryCleanupTests : IAsyncLifetime
         Assert.Equal(RestoreTestBed.After, await bed.DescribeAsync());
     }
 
+    [Fact]
+    public async Task CleanUp_OfALibraryThatHasClosed_DoesntStart()
+    {
+        var library = bed.Session.Current!;
+        var prepared = await bed.Files.PrepareAsync(await bed.BackUpAsync(), bed.Layout, bed.Bed.Folder.LibraryId, [], cancellationToken: Token);
+        await bed.Session.SetCurrentAsync(null);
+
+        bed.Cleanup.Start(library);
+        await bed.Cleanup.Running;
+
+        Assert.Equal([prepared.Folder], bed.BackupFolderNames());
+    }
+
     // Data that a restore or an undone import replaced 14 days ago.
     private async Task<string> KeepAsync(bool undoneImport)
     {

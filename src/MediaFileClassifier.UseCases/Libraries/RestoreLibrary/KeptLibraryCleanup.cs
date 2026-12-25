@@ -10,10 +10,11 @@ namespace MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 /// <see cref="LibraryRestorer.UndoPeriod"/>, and what a restore the app didn't survive left. Checking a large database
 /// takes a while; closing the library stops it.
 /// </summary>
+/// <param name="session">Tells whether the library is still open.</param>
 /// <param name="files">Finds and deletes the files.</param>
 /// <param name="work">Stops it before the library closes.</param>
 /// <param name="logger">Logger.</param>
-public sealed class KeptLibraryCleanup(ILibraryRestoreFiles files, LibraryWorkRegistry work, ILogger<KeptLibraryCleanup> logger)
+public sealed class KeptLibraryCleanup(ILibrarySession session, ILibraryRestoreFiles files, LibraryWorkRegistry work, ILogger<KeptLibraryCleanup> logger)
 {
     private volatile LibraryWork? current;
 
@@ -35,6 +36,13 @@ public sealed class KeptLibraryCleanup(ILibraryRestoreFiles files, LibraryWorkRe
 
         // Registered here, not in the task, so a library that closes at once waits for it too.
         var running = work.Begin(library, LibraryWorkKind.CleanUp);
+        if (!ReferenceEquals(session.Current, library))
+        {
+            // It closed before this was registered, so nothing would stop the clean-up.
+            running.Dispose();
+            return;
+        }
+
         current = running;
         Running = Task.Run(() => RunAsync(library.Layout, running));
     }

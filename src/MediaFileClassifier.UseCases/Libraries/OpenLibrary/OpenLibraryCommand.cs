@@ -128,14 +128,16 @@ public sealed class OpenLibraryCommandHandler(
             {
                 await sender.Send(new CheckFolderAvailabilityCommand(), cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                logger.LogWarning(ex, "Couldn't check the folders of {Library}", library.Layout.RootDirectory);
-            }
             catch (ObjectDisposedException)
             {
                 // Another library was opened meanwhile. The folders are checked when this one opens again.
                 logger.LogInformation("The folder check of {Library} ended with the library", library.Layout.RootDirectory);
+            }
+#pragma warning disable CA1031 // The library is open: a caller told otherwise would put another database in place.
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+#pragma warning restore CA1031
+            {
+                logger.LogWarning(ex, "Couldn't check the folders of {Library}", library.Layout.RootDirectory);
             }
         }
 

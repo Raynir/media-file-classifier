@@ -375,6 +375,22 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
         Assert.Equal(RestoreTestBed.After, await bed.DescribeAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestoreDatabase_OpeningThrows_PutsTheOldDatabaseBack(bool isDamaged)
+    {
+        var backup = await bed.BackUpAsync("db");
+        FailToOpen(times: 1);
+
+        var result = await bed.SendAsync(new RestoreDatabaseCommand(backup, isDamaged), Token);
+
+        Assert.Equal(RestoreLibraryFailure.OpenFailed, result.Failure);
+        Assert.Equal(RestoreTestBed.After, await bed.DescribeAsync());
+        await bed.Cleanup.Running;
+        Assert.Equal([Path.GetFileName(backup)], bed.BackupFolderNames());
+    }
+
     [Fact]
     public async Task Undo_IsOfferedFor14Days()
     {

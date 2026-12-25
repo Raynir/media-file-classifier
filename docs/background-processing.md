@@ -66,7 +66,10 @@ The job system (E05-S01) runs every long operation: import stages, AI analysis, 
   - `IProcessingLimits` has the state for the UI (level, reason, ignored, until when) and `IgnoreLimits()`, which lasts until nothing is left that can run, the library closes or the app quits. Work that's paused, or waits for a model, a folder or a provider, doesn't count.
   - `IJobScheduler.RunNowAsync` runs one job at full speed until it ends or the library closes. Stages that are never limited, such as the metadata export and import, implement `ILimitExemptStage`.
   - `IPowerStatus`, `IUserActivityMonitor` and `IFullScreenMonitor` come from the platform head. Without them the capabilities `platform.power-status`, `platform.user-activity` and `platform.full-screen` are off, and they don't slow anything down.
-  - The schedule (MFC-618) is one more limit in `ProcessingLimiter.GetState`, checked first, with `Until` set.
+  - **Schedule (MFC-618):** off by default. When on, the AI pool is held outside its hours (22:00 to 07:00 unless changed), with `Until` set to the next start. A running AI item gets the usual 2 seconds. File and thumbnail jobs stay at full speed (`FilesAtFullSpeed`) unless the battery or in-use limit applies too.
+    - `DailyHours` follows the local clock: hours may cross midnight, a repeated hour counts twice, a skipped one doesn't count, and equal times limit nothing.
+    - A timer is set for the next start or end. The local time and zone are read again at least every minute, and on waking, so a changed clock or time zone is noticed within a minute.
+  - `IPowerStatus.HasBattery` tells whether there's a battery, for the settings page. Unknown counts as none.
 - **Order:** user-initiated actions first, then boosted items, then by `JobPriority` (import, AI analysis, full hashing, maintenance), then oldest first.
 - **Dispatcher:** one loop per open library, on the thread pool, never on the UI thread. It reads ahead up to 64 queued work items per pool from the database, in run order, and reads again when new work arrives. Handlers run on thread-pool threads.
 

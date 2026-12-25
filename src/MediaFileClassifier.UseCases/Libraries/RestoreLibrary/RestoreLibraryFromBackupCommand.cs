@@ -158,6 +158,12 @@ public sealed record RestoreFromBackupResult(RestoreFromBackupFailure? Failure)
     public bool Succeeded => Failure is null;
 
     /// <summary>
+    /// Gets a value indicating whether the library was restored but isn't open, because another one was opened meanwhile
+    /// and stays open.
+    /// </summary>
+    public bool OtherIsOpen { get; init; }
+
+    /// <summary>
     /// Gets the data that was replaced. After a restore, its ID is what <see cref="UndoLibraryRestoreCommand"/> takes, and
     /// it says when the restored backup was made.
     /// </summary>

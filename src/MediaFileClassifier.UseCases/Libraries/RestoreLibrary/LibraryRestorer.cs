@@ -68,15 +68,8 @@ public sealed class LibraryRestorer(
                 return new(RestoreFromBackupFailure.ImportRunning);
             }
 
-            await cleanup.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                return await run(library).ConfigureAwait(false);
-            }
-            finally
-            {
-                cleanup.Gate.Release();
-            }
+            using var paused = await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false);
+            return await run(library).ConfigureAwait(false);
         }
         finally
         {
@@ -134,7 +127,7 @@ public sealed class LibraryRestorer(
         if (opened.Succeeded)
         {
             imports.Forget();
-            return new(Failure: null) { Kept = kept };
+            return new(Failure: null) { Kept = kept, OtherIsOpen = opened.OtherIsOpen };
         }
 
         try
@@ -174,7 +167,7 @@ public sealed class LibraryRestorer(
     {
         try
         {
-            var opened = await sender.Send(new OpenLibraryCommand(directory), CancellationToken.None).ConfigureAwait(false);
+            var opened = await sender.Send(new OpenLibraryCommand(directory) { KeepOther = true }, CancellationToken.None).ConfigureAwait(false);
             if (!opened.Succeeded)
             {
                 logger.LogError("The library {Library} didn't open after its data was replaced: {Error}", directory, opened.Error);

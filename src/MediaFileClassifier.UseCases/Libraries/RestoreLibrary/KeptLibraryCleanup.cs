@@ -15,10 +15,10 @@ namespace MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 /// <param name="logger">Logger.</param>
 public sealed class KeptLibraryCleanup(ILibraryRestoreFiles files, LibraryWorkRegistry work, ILogger<KeptLibraryCleanup> logger)
 {
-    /// <summary>
-    /// Gets held while a restore uses the folder it unpacks into, so the clean-up doesn't take it for a leftover.
-    /// </summary>
-    internal SemaphoreSlim Gate { get; } = new(1, 1);
+    private volatile LibraryWork? current;
+
+    // Never disposed: a clean-up may still release it while the app shuts down.
+    private SemaphoreSlim Gate { get; } = new(1, 1);
 
     /// <summary>
     /// Gets the last clean-up, which never fails.
@@ -35,7 +35,21 @@ public sealed class KeptLibraryCleanup(ILibraryRestoreFiles files, LibraryWorkRe
 
         // Registered here, not in the task, so a library that closes at once waits for it too.
         var running = work.Begin(library, LibraryWorkKind.CleanUp);
+        current = running;
         Running = Task.Run(() => RunAsync(library.Layout, running));
+    }
+
+    /// <summary>
+    /// Stops a clean-up and keeps others waiting while a restore or undo runs: it unpacks into a folder that looks like a
+    /// leftover, and may read data that has expired. A clean-up that starts meanwhile runs after it.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the waiting.</param>
+    /// <returns>Lets clean-ups run again when disposed.</returns>
+    internal async Task<IDisposable> PauseAsync(CancellationToken cancellationToken)
+    {
+        current?.Cancel();
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return new Pause(Gate);
     }
 
     private async Task RunAsync(LibraryLayout layout, LibraryWork running)
@@ -44,23 +58,20 @@ public sealed class KeptLibraryCleanup(ILibraryRestoreFiles files, LibraryWorkRe
         {
             try
             {
-                if (await Gate.WaitAsync(0).ConfigureAwait(false))
+                await Gate.WaitAsync(running.Token).ConfigureAwait(false);
+                try
                 {
-                    try
-                    {
-                        await files.DeleteUnfinishedAsync(layout).ConfigureAwait(false);
-                    }
-                    finally
-                    {
-                        Gate.Release();
-                    }
+                    await files.DeleteUnfinishedAsync(layout).ConfigureAwait(false);
+                    await files.DeleteExpiredAsync(layout, LibraryRestorer.UndoPeriod, running.Token).ConfigureAwait(false);
                 }
-
-                await files.DeleteExpiredAsync(layout, LibraryRestorer.UndoPeriod, running.Token).ConfigureAwait(false);
+                finally
+                {
+                    Gate.Release();
+                }
             }
             catch (OperationCanceledException)
             {
-                // The library closes. The next open starts over.
+                // The library closes or a restore starts. The next open starts over.
             }
 #pragma warning disable CA1031 // Housekeeping: the next open tries again.
             catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -69,5 +80,10 @@ public sealed class KeptLibraryCleanup(ILibraryRestoreFiles files, LibraryWorkRe
                 logger.LogWarning(exception, "Couldn't delete the expired backups of {Library}", layout.RootDirectory);
             }
         }
+    }
+
+    private sealed class Pause(SemaphoreSlim gate) : IDisposable
+    {
+        public void Dispose() => gate.Release();
     }
 }

@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.UseCases.Libraries;
@@ -33,6 +34,7 @@ public sealed class OpenLibraryTests : IDisposable
             .AddSingleton<ILibraryLocations>(locations)
             .AddSingleton<ISettingsStore>(settingValues)
             .AddSingleton<IMediaFileSource>(new FakeFolderSource())
+            .AddSingleton<ILibraryRestoreFiles>(new FakeLibraryRestoreFiles())
             .BuildServiceProvider();
     }
 

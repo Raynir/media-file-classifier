@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
@@ -359,7 +360,15 @@ public sealed partial class LibrarySwitcherViewModel : ViewModelBase, IDisposabl
             return;
         }
 
-        var open = session?.Current?.Layout.RootDirectory;
+        var current = session?.Current;
+        var open = current?.Layout.RootDirectory;
+
+        // A created or opened library is shown before it's recorded as recent, so a read in between doesn't have it.
+        if (current is not null && !items.Any(item => RecentLibraries.SamePath(item.Path, current.Layout.RootDirectory)))
+        {
+            items = [new RecentLibrary(current.Layout.RootDirectory, current.Library.Name, DateTimeOffset.MaxValue), .. items];
+        }
+
         var problems = Rows.Where(row => row.Problem is not null).ToDictionary(row => row.Path, row => row.Problem, StringComparer.OrdinalIgnoreCase);
         Rows.Clear();
         foreach (var item in items

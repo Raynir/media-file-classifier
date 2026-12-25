@@ -18,6 +18,7 @@ using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.WaitingImport;
 using MediatR;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Ui.Tests.Libraries;
@@ -88,6 +89,44 @@ public sealed class LibrarySwitcherTests
 
         Assert.Equal(context.Family, context.Session.Current!.Layout.RootDirectory);
         Assert.False(context.Switcher.IsListOpen);
+    });
+
+    [Theory]
+    [InlineData(LibraryOpenError.NotALibrary, false, true, true, false)]
+    [InlineData(LibraryOpenError.NewerVersion, false, false, false, true)]
+    [InlineData(LibraryOpenError.InUse, true, false, false, false)]
+    public Task ALibraryThatCannotBeOpened_SaysWhy_OnItsRow_WithItsActions(
+        LibraryOpenError error, bool tryAgain, bool findFolder, bool remove, bool checkForUpdates) => RunAsync(async context =>
+    {
+        var database = Path.Combine(context.Family, "library.db");
+        using var lockHeld = error == LibraryOpenError.InUse
+            ? new FileStream(Path.Combine(context.Family, "library.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)
+            : null;
+        if (error == LibraryOpenError.NotALibrary)
+        {
+            await File.WriteAllTextAsync(database, "not a database", Token);
+        }
+        else if (error == LibraryOpenError.NewerVersion)
+        {
+            await using var connection = new SqliteConnection($"Data Source={database};Pooling=False");
+            await connection.OpenAsync(Token);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO schema_version (MigrationId, ProductVersion) VALUES ('99999999999999_Later', '99.0')";
+            await command.ExecuteNonQueryAsync(Token);
+        }
+
+        await context.OpenListAsync();
+        var row = context.Switcher.Rows.Single(row => row.Name == "Family");
+
+        await row.OpenCommand.ExecuteAsync(null);
+
+        Assert.Equal(error, row.Problem);
+        Assert.True(context.Switcher.IsListOpen);
+        Assert.Equal(context.Archive, context.Session.Current!.Layout.RootDirectory);
+        Assert.Equal(
+            (tryAgain, findFolder, remove, checkForUpdates),
+            (row.CanTryAgain, row.CanFindFolder, row.CanRemoveInline, row.CanCheckForUpdates));
+        Assert.Contains(row.Reason!, row.AccessibleName, StringComparison.Ordinal);
     });
 
     [Fact]

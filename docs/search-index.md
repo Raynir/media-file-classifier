@@ -58,7 +58,7 @@ A filter is an `IFilterDefinition` (`Infrastructure.Abstractions/Search/Filters`
 | ID | Order | Kind | Values |
 |---|--:|---|---|
 | `media-type` | 100 | multi-select | `MediaType` names: `Image`, `AnimatedImage`, `Video` |
-| `file-format` | 200 | multi-select | format registry IDs (`jpeg`, `png`, `webp`, `gif`, `mp4`), matched by each format's extensions |
+| `file-format` | 200 | multi-select | the IDs of every format in the registry (`jpeg`, `raw`, `mp4`, …), matched by each format's extensions |
 | `date` | 300 | date range | presets `today`, `last-7-days`, `last-30-days`, `this-year`, `last-year`, or a custom range |
 | `resolution` | 400 | resolution | presets `small`, `hd`, `full-hd`, `4k`, or a minimum displayed width and height |
 | `status` | 500 | multi-select | `pending` (discovered or queued), `indexed`, `error`, `missing` |

@@ -73,7 +73,7 @@ public sealed class RawFormatTests : IDisposable
     [InlineData("dng")]
     public async Task Decode_TurnedPicture_IsTurnedOnce(string kind)
     {
-        // The left edge of the pattern is its darkest part in the DNG; the other formats are checked by size.
+        // The preview keeps its pixels and gets the orientation in EXIF; a rendered DNG is turned itself.
         var bytes = kind switch
         {
             "nef" => RawSamples.Nef(Large, orientation: 6),
@@ -88,6 +88,12 @@ public sealed class RawFormatTests : IDisposable
         var upright = Convert(bytes, upright: true);
         Assert.Equal(kind == "dng" ? SKEncodedOrigin.TopLeft : SKEncodedOrigin.RightTop, Origin(upright));
         Assert.Equal(kind == "dng" ? (stored.Height, stored.Width) : (stored.Width, stored.Height), DecodedSize(upright));
+        if (kind == "dng")
+        {
+            // The stored picture is darkest on the left, which a clockwise quarter turn moves to the top.
+            using var turned = SKBitmap.Decode(upright);
+            Assert.True(turned.GetPixel(turned.Width / 2, 4).Green + 30 < turned.GetPixel(turned.Width / 2, turned.Height - 5).Green);
+        }
 
         var path = Path.Combine(folder.Path, "turned." + kind);
         await File.WriteAllBytesAsync(path, bytes, Token);

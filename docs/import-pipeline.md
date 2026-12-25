@@ -43,6 +43,7 @@ What happens to each problem file in the sample corpus:
 | `corrupt.jpg` (damaged) | Error in `import.media`, permanent |
 | `zero-byte.png` | Not registered: discovery skips it as unsupported (`EmptyFile`) and counts it |
 | `audio-only.mp4` (no video track) | Not registered: skipped as unsupported (`NoVideoTrack`) |
+| `video-live-photo.mov` (the video of a Live Photo) | Not registered: skipped as unsupported (`LivePhotoVideo`) |
 | A file locked when discovery reads it | Not registered: counted as unreadable; the next import finds it again |
 | A file locked later | Error in its stage, transient; a retry succeeds once it's unlocked |
 | A missing folder | Not queued: the folder is marked Offline (a folder that goes missing during its import fails the job and is marked Offline too) |

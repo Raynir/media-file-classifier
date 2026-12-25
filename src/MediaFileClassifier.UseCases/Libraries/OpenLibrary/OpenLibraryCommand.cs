@@ -134,7 +134,7 @@ public sealed class OpenLibraryCommandHandler(
                 logger.LogInformation("The folder check of {Library} ended with the library", library.Layout.RootDirectory);
             }
 #pragma warning disable CA1031 // The library is open: a caller told otherwise would put another database in place.
-            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+            catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
 #pragma warning restore CA1031
             {
                 logger.LogWarning(ex, "Couldn't check the folders of {Library}", library.Layout.RootDirectory);

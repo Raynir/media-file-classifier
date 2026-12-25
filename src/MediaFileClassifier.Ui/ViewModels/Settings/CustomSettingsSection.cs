@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 
 namespace MediaFileClassifier.Ui.ViewModels.Settings;
@@ -16,6 +17,12 @@ public sealed record CustomSettingsSection(string Category, string LabelKey, Fun
     /// Gets the position among the category's entries; lower comes first, and generated settings use their own order.
     /// </summary>
     public int Order { get; init; }
+
+    /// <summary>
+    /// Gets the settings the section draws itself. They get no generated row, and searching for one finds
+    /// the section.
+    /// </summary>
+    public IReadOnlyList<SettingDefinition> Settings { get; init; } = [];
 }
 
 /// <summary>
@@ -24,6 +31,7 @@ public sealed record CustomSettingsSection(string Category, string LabelKey, Fun
 public sealed class CustomSettingsSectionViewModel : SettingsEntryViewModel
 {
     private readonly Lazy<ViewModelBase> content;
+    private readonly IReadOnlyList<SettingDefinition> settings;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CustomSettingsSectionViewModel"/> class.
@@ -34,10 +42,15 @@ public sealed class CustomSettingsSectionViewModel : SettingsEntryViewModel
         : base(section.Category, section.LabelKey, localizer)
     {
         content = new Lazy<ViewModelBase>(section.CreateViewModel);
+        settings = section.Settings;
     }
 
     /// <summary>
     /// Gets the section's own view model.
     /// </summary>
     public ViewModelBase Content => content.Value;
+
+    /// <inheritdoc />
+    public override bool Matches(string search) =>
+        base.Matches(search) || settings.Any(setting => Localizer.Get(setting.LabelKey).Contains(search, StringComparison.CurrentCultureIgnoreCase));
 }

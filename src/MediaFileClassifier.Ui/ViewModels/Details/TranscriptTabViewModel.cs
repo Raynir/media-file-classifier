@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Settings;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
@@ -36,6 +37,7 @@ public sealed record TranscriptRowViewModel(int Index, TimeSpan Start, string Ti
 public sealed partial class TranscriptTabViewModel : ViewModelBase
 {
     private readonly ISender sender;
+    private readonly HeldAnalysisNotifier? held;
     private readonly Localizer localizer;
     private readonly ITextClipboard? clipboard;
     private readonly SettingsWindowPresenter? settings;
@@ -58,6 +60,7 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
     /// <param name="paths">Where FFmpeg's folder is, for "Open FFmpeg folder".</param>
     /// <param name="folderLauncher">Opens that folder.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="held">Says when the analysis will run, when a limit holds it.</param>
     public TranscriptTabViewModel(
         ISender sender,
         Localizer localizer,
@@ -65,8 +68,10 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
         SettingsWindowPresenter? settings = null,
         IAppPaths? paths = null,
         IFolderLauncher? folderLauncher = null,
-        ILogger<TranscriptTabViewModel>? logger = null)
+        ILogger<TranscriptTabViewModel>? logger = null,
+        HeldAnalysisNotifier? held = null)
     {
+        this.held = held;
         this.sender = sender;
         this.localizer = localizer;
         this.clipboard = clipboard;
@@ -314,7 +319,12 @@ public sealed partial class TranscriptTabViewModel : ViewModelBase
         try
         {
             // The video's own analyzer only, at once for the user who waits (E09-S03-T03's priority).
-            await sender.Send(new AnalyzeItemsCommand([id], [AnalyzerKeys.Transcript], Priority: JobPriority.UserAction));
+            var jobId = await sender.Send(new AnalyzeItemsCommand([id], [AnalyzerKeys.Transcript], Priority: JobPriority.UserAction));
+            if (jobId is { } queued)
+            {
+                held?.Queued(queued, 1);
+            }
+
             await LoadAsync(id);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

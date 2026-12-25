@@ -1,0 +1,53 @@
+# Processing limits and schedule (E05-S06, MFC-1212): the settings group, a held and a slowed state in the status
+# bar and the queue, and the toast. The schedule's hours below must not include the time of the run.
+window 1400x900
+command view.theme-dark
+library sample
+setting processing.scheduleOn true
+setting processing.scheduleFrom 03:00
+setting processing.scheduleTo 04:00
+setting processing.levelWhileInUse SlowDown
+
+# Held by the schedule: the toast and the status bar.
+select jpeg-exif.jpg
+start item.analyze
+wait 1s
+shot 01-toast-held-dark
+
+start view.processing-queue
+wait 2s
+dialog-shot 02-queue-held-dark
+dialog-click LimitButton
+wait 1s
+dialog-shot 03-queue-run-now-dark
+dialog-click LimitButton
+wait 1s
+
+command view.theme-light
+wait 1s
+dialog-shot 04-queue-held-light
+shot 05-status-held-light
+
+start tools.settings
+wait 1s
+dialog-select Processing
+dialog-size 1000x1000
+dialog-scroll TimesRow
+wait 500ms
+dialog-shot 06-settings-light
+command view.theme-dark
+wait 500ms
+dialog-shot 07-settings-dark
+focus ToBox
+dialog-key Down
+wait 500ms
+dialog-shot 08-equal-times-dark
+
+# Slowed while the computer is in use. This needs real input in the last minutes: without it the state is full speed.
+setting processing.scheduleOn false
+library import 3000
+wait 7s
+shot 09-status-slowed-dark
+start view.processing-queue
+wait 2s
+dialog-shot 10-queue-slowed-dark

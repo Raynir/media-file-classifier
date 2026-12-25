@@ -278,7 +278,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `window <w>x<h>` | Sizes the main window, e.g. `window 1400x900`. |
 | `select <file name>` | Selects the item with that file name, as a click does. |
 | `command <id>` | Runs an app command by ID, e.g. `view.details-expanded`, `view.theme-dark`, `item.open` (see `CommandRegistry` and the `*Commands` classes). Fails if it's disabled. |
-| `focus <control>` | Focuses a control by `x:Name` or type name, e.g. `focus SearchBox`. |
+| `focus <control>` | Focuses a control by `x:Name` or type name, e.g. `focus SearchBox`; a control of the open dialog or settings window is found by `x:Name`. |
 | `scroll-to <control>` | Scrolls the control with that `x:Name` or type name into view in its scroll viewer, e.g. `scroll-to TagInput` for a panel longer than the window. |
 | `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. |
 | `type <text>` | Types text into the focused control. |

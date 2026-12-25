@@ -7708,4 +7708,247 @@ Destination: {2}</value>
   <data name="LibrarySwitch_Resume" xml:space="preserve">
     <value>Resume</value>
   </data>
+  <data name="Limit_Status_SlowBattery" xml:space="preserve">
+    <value>slower on battery</value>
+  </data>
+  <data name="Limit_Status_SlowInUse" xml:space="preserve">
+    <value>slower while you work</value>
+  </data>
+  <data name="Limit_Status_HeldBattery" xml:space="preserve">
+    <value>AI analysis paused on battery</value>
+  </data>
+  <data name="Limit_Status_HeldInUse" xml:space="preserve">
+    <value>AI analysis paused while you work</value>
+  </data>
+  <data name="Limit_Status_HeldSchedule" xml:space="preserve">
+    <value>AI analysis waits until {0}</value>
+  </data>
+  <data name="Limit_Status_HeldScheduleNoTime" xml:space="preserve">
+    <value>AI analysis waits for the scheduled hours</value>
+  </data>
+  <data name="Limit_Status_Join_Sentences" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Limit_Status_Join" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Limit_Status_Items_One" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="Limit_Status_Items_Other" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Limit_Status_Click" xml:space="preserve">
+    <value>Click for the processing queue.</value>
+  </data>
+  <data name="Limit_Banner_HeldBattery" xml:space="preserve">
+    <value>AI analysis is paused on battery.</value>
+  </data>
+  <data name="Limit_Banner_HeldInUse" xml:space="preserve">
+    <value>AI analysis is paused while you use the computer.</value>
+  </data>
+  <data name="Limit_Banner_HeldSchedule" xml:space="preserve">
+    <value>AI analysis waits until {0}.</value>
+  </data>
+  <data name="Limit_Banner_HeldScheduleNoTime" xml:space="preserve">
+    <value>AI analysis waits for the scheduled hours.</value>
+  </data>
+  <data name="Limit_Banner_SlowBattery" xml:space="preserve">
+    <value>Processing is slower on battery.</value>
+  </data>
+  <data name="Limit_Banner_SlowInUse" xml:space="preserve">
+    <value>Processing is slower while you use the computer.</value>
+  </data>
+  <data name="Limit_Banner_Ignored" xml:space="preserve">
+    <value>Running at full speed until the queue is empty.</value>
+  </data>
+  <data name="Limit_RunNow" xml:space="preserve">
+    <value>Run now</value>
+  </data>
+  <data name="Limit_RunNow_Name" xml:space="preserve">
+    <value>Run AI analysis now</value>
+  </data>
+  <data name="Limit_FullSpeed" xml:space="preserve">
+    <value>Full speed now</value>
+  </data>
+  <data name="Limit_FullSpeed_Name" xml:space="preserve">
+    <value>Process at full speed now</value>
+  </data>
+  <data name="Limit_UseAgain" xml:space="preserve">
+    <value>Use limits again</value>
+  </data>
+  <data name="Limit_Settings" xml:space="preserve">
+    <value>Processing settings</value>
+  </data>
+  <data name="Limit_Job_Battery" xml:space="preserve">
+    <value>Waits: on battery</value>
+  </data>
+  <data name="Limit_Job_InUse" xml:space="preserve">
+    <value>Waits: computer in use</value>
+  </data>
+  <data name="Limit_Job_Schedule" xml:space="preserve">
+    <value>Waits until {0}</value>
+  </data>
+  <data name="Limit_Job_ScheduleNoTime" xml:space="preserve">
+    <value>Waits for the scheduled hours</value>
+  </data>
+  <data name="Limit_Now" xml:space="preserve">
+    <value>Now: {0}</value>
+  </data>
+  <data name="Limit_Now_Full" xml:space="preserve">
+    <value>full speed</value>
+  </data>
+  <data name="Limit_Now_SlowBattery" xml:space="preserve">
+    <value>slowed, on battery</value>
+  </data>
+  <data name="Limit_Now_SlowInUse" xml:space="preserve">
+    <value>slowed, computer in use</value>
+  </data>
+  <data name="Limit_Now_Ignored" xml:space="preserve">
+    <value>ignoring these limits until the queue is empty</value>
+  </data>
+  <data name="Limit_Now_Paused" xml:space="preserve">
+    <value>paused by you</value>
+  </data>
+  <data name="Limit_Toast_Battery_One" xml:space="preserve">
+    <value>Analysis of 1 item will start when you're on mains power.</value>
+  </data>
+  <data name="Limit_Toast_Battery_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start when you're on mains power.</value>
+  </data>
+  <data name="Limit_Toast_InUse_One" xml:space="preserve">
+    <value>Analysis of 1 item will start when you're not using the computer.</value>
+  </data>
+  <data name="Limit_Toast_InUse_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start when you're not using the computer.</value>
+  </data>
+  <data name="Limit_Toast_Schedule_One" xml:space="preserve">
+    <value>Analysis of 1 item will start at {1}.</value>
+  </data>
+  <data name="Limit_Toast_Schedule_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start at {1}.</value>
+  </data>
+  <data name="Limit_Toast_ScheduleNoTime_One" xml:space="preserve">
+    <value>Analysis of 1 item will start in the scheduled hours.</value>
+  </data>
+  <data name="Limit_Toast_ScheduleNoTime_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start in the scheduled hours.</value>
+  </data>
+  <data name="Setting_LevelOnBattery" xml:space="preserve">
+    <value>On battery</value>
+  </data>
+  <data name="Setting_LevelWhileInUse" xml:space="preserve">
+    <value>While I'm using the computer</value>
+  </data>
+  <data name="Setting_LevelOnBattery_FullSpeed" xml:space="preserve">
+    <value>Full speed</value>
+  </data>
+  <data name="Setting_LevelOnBattery_SlowDown" xml:space="preserve">
+    <value>Slow down</value>
+  </data>
+  <data name="Setting_LevelOnBattery_PauseAi" xml:space="preserve">
+    <value>Pause AI analysis</value>
+  </data>
+  <data name="Setting_LevelOnBattery_Help" xml:space="preserve">
+    <value>Slow down: fewer file jobs, and AI rests between items (about half speed)</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_FullSpeed" xml:space="preserve">
+    <value>Full speed</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_SlowDown" xml:space="preserve">
+    <value>Slow down</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_PauseAi" xml:space="preserve">
+    <value>Pause AI analysis</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_Help" xml:space="preserve">
+    <value>Slow down: fewer file jobs, and AI rests between items (about half speed)</value>
+  </data>
+  <data name="Setting_InputCounts" xml:space="preserve">
+    <value>Mouse or keyboard input</value>
+  </data>
+  <data name="Setting_FullScreenCounts" xml:space="preserve">
+    <value>An app in full screen (game, film)</value>
+  </data>
+  <data name="Setting_FullSpeedAfter" xml:space="preserve">
+    <value>Full speed again after</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_OneMinute" xml:space="preserve">
+    <value>1 minute</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_FiveMinutes" xml:space="preserve">
+    <value>5 minutes</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_TenMinutes" xml:space="preserve">
+    <value>10 minutes</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_ThirtyMinutes" xml:space="preserve">
+    <value>30 minutes</value>
+  </data>
+  <data name="Setting_ScheduleOn" xml:space="preserve">
+    <value>Run AI analysis only at certain hours</value>
+  </data>
+  <data name="Setting_ScheduleFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Setting_ScheduleTo" xml:space="preserve">
+    <value>to</value>
+  </data>
+  <data name="PowerSchedule_Heading" xml:space="preserve">
+    <value>Power and schedule</value>
+  </data>
+  <data name="PowerSchedule_Help_FullSpeed" xml:space="preserve">
+    <value>No limits.</value>
+  </data>
+  <data name="PowerSchedule_Help_SlowDown" xml:space="preserve">
+    <value>Slow down: fewer file jobs, and AI rests between items (about half speed)</value>
+  </data>
+  <data name="PowerSchedule_Help_PauseAi" xml:space="preserve">
+    <value>AI waits. Imports and thumbnails go on, slower.</value>
+  </data>
+  <data name="PowerSchedule_CountsAsUsing" xml:space="preserve">
+    <value>Counts as using it:</value>
+  </data>
+  <data name="PowerSchedule_WithoutEither" xml:space="preserve">
+    <value>without either</value>
+  </data>
+  <data name="PowerSchedule_WithoutInput" xml:space="preserve">
+    <value>without input</value>
+  </data>
+  <data name="PowerSchedule_AfterFullScreen" xml:space="preserve">
+    <value>after leaving full screen</value>
+  </data>
+  <data name="PowerSchedule_LastTick" xml:space="preserve">
+    <value>At least one is needed. Choose Full speed to turn this off.</value>
+  </data>
+  <data name="PowerSchedule_NextDay" xml:space="preserve">
+    <value>Ends the next day.</value>
+  </data>
+  <data name="PowerSchedule_ImportsRun" xml:space="preserve">
+    <value>Imports and thumbnails always run.</value>
+  </data>
+  <data name="PowerSchedule_SameTimes" xml:space="preserve">
+    <value>Choose two different times.</value>
+  </data>
+  <data name="PowerSchedule_Name_Battery" xml:space="preserve">
+    <value>Processing speed on battery</value>
+  </data>
+  <data name="PowerSchedule_Name_InUse" xml:space="preserve">
+    <value>Processing speed while I'm using the computer</value>
+  </data>
+  <data name="PowerSchedule_Name_Input" xml:space="preserve">
+    <value>Mouse or keyboard input counts as using the computer</value>
+  </data>
+  <data name="PowerSchedule_Name_FullScreen" xml:space="preserve">
+    <value>An app in full screen counts as using the computer</value>
+  </data>
+  <data name="PowerSchedule_Name_Minutes" xml:space="preserve">
+    <value>Minutes until full speed again</value>
+  </data>
+  <data name="PowerSchedule_Name_Start" xml:space="preserve">
+    <value>Start time</value>
+  </data>
+  <data name="PowerSchedule_Name_End" xml:space="preserve">
+    <value>End time</value>
+  </data>
 </root>

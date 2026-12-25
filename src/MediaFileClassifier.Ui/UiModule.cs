@@ -64,6 +64,8 @@ using MediaFileClassifier.UseCases.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -143,7 +145,8 @@ public static class UiModule
             .Register<LibraryInformationSectionViewModel, LibraryInformationSectionView>()
             .Register<LibraryMaintenanceSectionViewModel, LibraryMaintenanceSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
-            .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>());
+            .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
+            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>());
         services.AddSingleton(Localizer.Current);
         services.AddSingleton<ThemeService>();
         services.AddSetting(ThemeService.ThemeSetting);
@@ -170,6 +173,33 @@ public static class UiModule
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsWindowPresenter>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SettingsCommands>());
+
+        // Power and schedule (E05-S06): the settings draw themselves as one group after the jobs at once.
+        services.AddSingleton(provider => new ProcessingLimitStatus(
+            provider.GetService<IProcessingLimits>(),
+            provider.GetService<IJobSystem>(),
+            provider.GetService<IJobProgress>() is null ? null : provider.GetService<ProgressFeed>(),
+            provider.GetService<TimeProvider>(),
+            power: provider.GetService<IPowerStatus>(),
+            settings: provider.GetService<ISettingsStore>()));
+        services.AddSingleton<HeldAnalysisNotifier>();
+        SettingDefinition[] throttling =
+        [
+            ThrottlingSettings.OnBattery, ThrottlingSettings.WhileInUse, ThrottlingSettings.InputCounts, ThrottlingSettings.FullScreenCounts,
+            ThrottlingSettings.FullSpeedAfter, ThrottlingSettings.ScheduleOn, ThrottlingSettings.ScheduleFrom, ThrottlingSettings.ScheduleTo,
+        ];
+        foreach (var setting in throttling)
+        {
+            services.AddSetting(setting);
+        }
+
+        services.AddSingleton<PowerScheduleSettingsViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Processing, "PowerSchedule_Heading", provider.GetRequiredService<PowerScheduleSettingsViewModel>)
+        {
+            Order = ThrottlingSettings.OnBattery.Order,
+            Settings = throttling,
+        });
 
         // App data (MFC-865, D832): the last section of General, after every generated setting.
         services.TryAddSingleton<IAppExit, AppExit>();

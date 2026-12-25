@@ -52,6 +52,40 @@ public sealed class JobSchedulerLevelTests : IAsyncLifetime
     }
 
     [Fact]
+    public void PauseAi_WithFilesAtFullSpeed_LimitsOnlyAi()
+    {
+        Start([], io: 4, cpu: 9, ai: 2);
+
+        scheduler.SetLevel(ProcessingLevel.PauseAi, keepFilesAtFullSpeed: true);
+        Assert.Equal((4, 9, 0), Limits());
+        scheduler.SetLevel(ProcessingLevel.PauseAi);
+        Assert.Equal((1, 2, 0), Limits());
+        scheduler.SetLevel(ProcessingLevel.PauseAi, keepFilesAtFullSpeed: true);
+        Assert.Equal((4, 9, 0), Limits());
+
+        (int Io, int Cpu, int Ai) Limits() =>
+            (scheduler.GetPoolLimit(ResourcePool.Io), scheduler.GetPoolLimit(ResourcePool.Cpu), scheduler.GetPoolLimit(ResourcePool.Ai));
+    }
+
+    [Fact]
+    public async Task PauseAi_WithFilesAtFullSpeed_RunsAllFileJobs_AndNoAi()
+    {
+        var cpu = Handler("cpu", ResourcePool.Cpu);
+        var ai = Handler("ai", ResourcePool.Ai);
+        Start([cpu, ai], ProcessingLevel.PauseAi, cpu: 4);
+        await EnqueueAsync("ai", 1);
+        var files = await EnqueueAsync("cpu", 5);
+        await StartedAsync(cpu, 1);
+
+        scheduler.SetLevel(ProcessingLevel.PauseAi, keepFilesAtFullSpeed: true);
+        await StartedAsync(cpu, 4);
+
+        release.Release(5);
+        await CompletedAsync(files);
+        Assert.Empty(ai.Started);
+    }
+
+    [Fact]
     public async Task SlowDown_RunningFileWorkFinishes_AndFewerStartAfterIt()
     {
         var cpu = Handler("cpu", ResourcePool.Cpu);

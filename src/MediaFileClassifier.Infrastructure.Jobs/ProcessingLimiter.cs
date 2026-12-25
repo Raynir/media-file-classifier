@@ -6,13 +6,15 @@ using Microsoft.Extensions.Logging;
 namespace MediaFileClassifier.Infrastructure.Jobs;
 
 /// <summary>
-/// Chooses the processing level from the settings, the power source and whether the computer is in use (E05-S06). The
-/// strictest level wins.
+/// Chooses the processing level from the settings, the schedule, the power source and whether the computer is in use
+/// (E05-S06). The strictest level wins.
 /// </summary>
 /// <remarks>
 /// Slowing down is immediate. To avoid flapping, speeding up waits: for <see cref="MainsDelay"/> of steady mains power
 /// (D1028), and for the chosen time without input or a full-screen app (D1023). A locked session is idle at once
-/// (D1027). A power source or activity the platform can't tell never slows processing down.
+/// (D1027). The schedule follows the local clock, which raises no event when it or the time zone is changed, so while the
+/// schedule is on it's read again every <see cref="ClockCheckInterval"/>. A power source or activity the platform can't
+/// tell never slows processing down.
 /// </remarks>
 /// <param name="power">The power source.</param>
 /// <param name="activity">The user's activity.</param>
@@ -38,12 +40,21 @@ internal sealed partial class ProcessingLimiter(
     /// </summary>
     internal static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// How often the local time is read while the schedule is on, to notice a changed clock or time zone.
+    /// </summary>
+    internal static readonly TimeSpan ClockCheckInterval = TimeSpan.FromMinutes(1);
+
     private readonly Lock gate = new();
     private ISettingsStore? settings;
     private ITimer? timer;
     private bool onBattery;
     private bool inUse;
     private bool ignored;
+    private bool outsideHours;
+
+    // When AI analysis may run again, while it's outside its hours.
+    private DateTimeOffset? hoursStart;
     private volatile ProcessingLimitState current = ProcessingLimitState.FullSpeed;
 
     // When mains power came back while processing is still limited for the battery.
@@ -108,6 +119,8 @@ internal sealed partial class ProcessingLimiter(
             onBattery = false;
             inUse = false;
             ignored = false;
+            outsideHours = false;
+            hoursStart = null;
             mainsSince = null;
             lastFullScreen = null;
             if (current == ProcessingLimitState.FullSpeed)
@@ -130,7 +143,10 @@ internal sealed partial class ProcessingLimiter(
             || e.Setting == ThrottlingSettings.WhileInUse
             || e.Setting == ThrottlingSettings.InputCounts
             || e.Setting == ThrottlingSettings.FullScreenCounts
-            || e.Setting == ThrottlingSettings.FullSpeedAfter)
+            || e.Setting == ThrottlingSettings.FullSpeedAfter
+            || e.Setting == ThrottlingSettings.ScheduleOn
+            || e.Setting == ThrottlingSettings.ScheduleFrom
+            || e.Setting == ThrottlingSettings.ScheduleTo)
         {
             Update();
         }
@@ -169,7 +185,7 @@ internal sealed partial class ProcessingLimiter(
                 return;
             }
 
-            var next = Earliest(UpdateBattery(settings), UpdateInUse(settings));
+            var next = Earliest(UpdateSchedule(settings), Earliest(UpdateBattery(settings), UpdateInUse(settings)));
             timer.Change(next ?? Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             state = GetState(settings);
             if (state == current)
@@ -184,8 +200,8 @@ internal sealed partial class ProcessingLimiter(
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // The strictest level; between equal ones, the reasons in the order of ProcessingLimitReason. The schedule of
-    // MFC-618 comes first here, with the time it ends.
+    // The strictest level; between equal ones, the reasons in the order of ProcessingLimitReason. The schedule
+    // holds only AI analysis, so files are slowed just when another limit applies too.
     private ProcessingLimitState GetState(ISettingsStore store)
     {
         if (ignored)
@@ -193,18 +209,47 @@ internal sealed partial class ProcessingLimiter(
             return ProcessingLimitState.FullSpeed with { IsIgnored = true };
         }
 
-        var state = ProcessingLimitState.FullSpeed;
+        var state = outsideHours
+            ? new ProcessingLimitState(ProcessingLevel.PauseAi, ProcessingLimitReason.Schedule, Until: hoursStart, FilesAtFullSpeed: true)
+            : ProcessingLimitState.FullSpeed;
         Limit(onBattery, ThrottlingSettings.OnBattery, ProcessingLimitReason.Battery);
         Limit(inUse, ThrottlingSettings.WhileInUse, ProcessingLimitReason.InUse);
         return state;
 
         void Limit(bool applies, ChoiceSetting<ProcessingLevel> setting, ProcessingLimitReason reason)
         {
-            if (applies && store.Get(setting) is var level && level > state.Level)
+            if (!applies || store.Get(setting) is not (var level and not ProcessingLevel.FullSpeed))
             {
-                state = new ProcessingLimitState(level, reason);
+                return;
             }
+
+            state = level > state.Level ? new ProcessingLimitState(level, reason) : state with { FilesAtFullSpeed = false };
         }
+    }
+
+    // Returns when to check again, or null when an event tells.
+    private TimeSpan? UpdateSchedule(ISettingsStore store)
+    {
+        outsideHours = false;
+        hoursStart = null;
+        if (!store.Get(ThrottlingSettings.ScheduleOn))
+        {
+            return null;
+        }
+
+        // .NET keeps the time zone it read first.
+        TimeZoneInfo.ClearCachedData();
+        var hours = new DailyHours(store.Get(ThrottlingSettings.ScheduleFrom), store.Get(ThrottlingSettings.ScheduleTo));
+        var now = clock.GetUtcNow();
+        var zone = clock.LocalTimeZone;
+        var change = hours.GetNextChange(now, zone);
+        if (!hours.Contains(now, zone))
+        {
+            outsideHours = true;
+            hoursStart = change;
+        }
+
+        return change - now is { } left && left < ClockCheckInterval ? AtLeastAMillisecond(left) : ClockCheckInterval;
     }
 
     // Returns when to check again, or null when an event tells.

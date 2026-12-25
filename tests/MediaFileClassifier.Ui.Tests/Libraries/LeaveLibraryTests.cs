@@ -1,10 +1,13 @@
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Libraries;
+using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
@@ -66,6 +69,31 @@ public sealed class LeaveLibraryTests : IAsyncDisposable
         await opener.OpenAsync(Archive);
         Assert.Equal(2, asked.Count);
         Assert.Equal(Archive, Session.Current!.Layout.RootDirectory);
+    }
+
+    [Fact]
+    public async Task Open_WhenTheOpenLibraryCantBeRead_StillLeavesIt()
+    {
+        await CreateBothAsync();
+
+        // Every read of it fails now, as when its drive is gone.
+        await Session.Current!.DisposeAsync();
+
+        await app.Services.GetRequiredService<LibraryOpener>().OpenAsync(Family);
+
+        Assert.Equal(Family, Session.Current!.Layout.RootDirectory);
+    }
+
+    [Fact]
+    public async Task Open_WithItemsAboutToBeQueuedForAnalysis_CountsThemAsContinuing()
+    {
+        await CreateBothAsync();
+        var scheduler = app.Services.GetRequiredService<IJobSystem>().Current!;
+        app.Services.GetRequiredService<AutoAnalyzeBatcher>().Add(scheduler, Id<MediaItem>.New());
+
+        var opened = await Sender.Send(new OpenLibraryCommand(Family), Token);
+
+        Assert.Equal(1, opened.Left!.ContinuingItems);
     }
 
     [Fact]

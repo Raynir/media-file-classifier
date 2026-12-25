@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediatR;
@@ -67,6 +68,19 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
             {
                 return collecting?.Items.Count ?? 0;
             }
+        }
+    }
+
+    /// <summary>
+    /// Counts the items of a library that aren't in its job queue yet: collected, or just being queued.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <returns>The number of items.</returns>
+    public int CountHeld(IOpenLibrary library)
+    {
+        lock (gate)
+        {
+            return sending.Append(collecting).Sum(batch => ReferenceEquals(batch?.Scheduler.Library, library) ? batch.Items.Count : 0);
         }
     }
 

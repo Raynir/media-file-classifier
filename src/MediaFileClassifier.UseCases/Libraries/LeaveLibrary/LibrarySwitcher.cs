@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
 using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ExportPackage;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,7 @@ namespace MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 /// <param name="clock">The clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="jobs">The job system, or <see langword="null"/> where nothing is processed in the background.</param>
+/// <param name="batcher">Holds new items until they are queued for analysis, or <see langword="null"/> for none.</param>
 public sealed partial class LibrarySwitcher(
     ILibrarySession session,
     ILibraryStore store,
@@ -26,8 +28,12 @@ public sealed partial class LibrarySwitcher(
     PackageExports exports,
     TimeProvider clock,
     ILogger<LibrarySwitcher> logger,
-    IJobSystem? jobs = null) : IDisposable
+    IJobSystem? jobs = null,
+    AutoAnalyzeBatcher? batcher = null) : IDisposable
 {
+    // As long as the scheduler gives its running work.
+    private static readonly TimeSpan StopGracePeriod = TimeSpan.FromSeconds(2);
+
     private readonly SemaphoreSlim gate = new(1, 1);
 
     /// <summary>
@@ -132,12 +138,21 @@ public sealed partial class LibrarySwitcher(
             return null;
         }
 
-        var exporting = await FindExportsAsync(library, cancellationToken).ConfigureAwait(false);
-        return new LeaveLibraryStatus(
-            library.Layout.RootDirectory,
-            library.Library.Name,
-            exporting.Count > 0 ? [LibraryWorkKind.MetadataExport, .. work.GetRunning(library)] : work.GetRunning(library),
-            await CountContinuingAsync(library, exporting, cancellationToken).ConfigureAwait(false));
+        try
+        {
+            var exporting = await FindExportsAsync(library, cancellationToken).ConfigureAwait(false);
+            return new LeaveLibraryStatus(
+                library.Layout.RootDirectory,
+                library.Library.Name,
+                exporting.Count > 0 ? [LibraryWorkKind.MetadataExport, .. work.GetRunning(library)] : work.GetRunning(library),
+                await CountContinuingAsync(library, exporting, cancellationToken).ConfigureAwait(false));
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A library that can't be read, e.g. because its drive is gone, can still be left.
+            LogNotCounted(exception, library.Layout.RootDirectory);
+            return new LeaveLibraryStatus(library.Layout.RootDirectory, library.Library.Name, work.GetRunning(library), ContinuingItems: 0);
+        }
     }
 
     /// <inheritdoc />
@@ -147,6 +162,26 @@ public sealed partial class LibrarySwitcher(
         exception as LibraryOpenException ?? new LibraryOpenException(LibraryOpenError.NotWritable, library.Layout.RootDirectory, exception);
 
     private async Task<IDisposable> StopLostWorkAsync(IOpenLibrary library)
+    {
+        var stopping = CancelLostWorkAsync(library);
+        if (jobs is not null && await Task.WhenAny(stopping, Task.Delay(StopGracePeriod, clock)).ConfigureAwait(false) != stopping)
+        {
+            // What it still writes can wait behind one long write of a job, such as the merge of a metadata import, which
+            // ends only when the jobs stop.
+            try
+            {
+                await jobs.StopAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                LogJobsNotStopped(exception, library.Layout.RootDirectory);
+            }
+        }
+
+        return await stopping.ConfigureAwait(false);
+    }
+
+    private async Task<IDisposable> CancelLostWorkAsync(IOpenLibrary library)
     {
         var stopped = await work.StopAsync(library).ConfigureAwait(false);
         try
@@ -169,7 +204,7 @@ public sealed partial class LibrarySwitcher(
     }
 
     // The number the quit confirmation shows, without the exports, which don't continue.
-    private static async Task<int> CountContinuingAsync(IOpenLibrary library, IReadOnlyList<ProcessingJob> exporting, CancellationToken cancellationToken)
+    private async Task<int> CountContinuingAsync(IOpenLibrary library, IReadOnlyList<ProcessingJob> exporting, CancellationToken cancellationToken)
     {
         var pending = await library.Jobs.CountPendingAsync(cancellationToken).ConfigureAwait(false);
 
@@ -181,7 +216,8 @@ public sealed partial class LibrarySwitcher(
             pending -= counts.Where(count => ids.Contains(count.JobId) && count.State is WorkItemState.Queued or WorkItemState.Running).Sum(count => count.Count);
         }
 
-        return Math.Max(0, pending);
+        // Imported just now, and queued for analysis before the library closes.
+        return Math.Max(0, pending) + (batcher?.CountHeld(library) ?? 0);
     }
 
     private async Task<int> TryCountContinuingAsync(IOpenLibrary library)
@@ -220,8 +256,13 @@ public sealed partial class LibrarySwitcher(
     {
         if (ReferenceEquals(session.Current, previous))
         {
-            // It hasn't closed.
+            // It hasn't closed, but its jobs may have stopped.
             await next.DisposeAsync().ConfigureAwait(false);
+            if (previous is not null && jobs is { Current: null })
+            {
+                await jobs.StartAsync(previous).ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -243,6 +284,9 @@ public sealed partial class LibrarySwitcher(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The metadata export of {Library} couldn't be cancelled before the library closed")]
     private partial void LogExportNotCancelled(Exception exception, string library);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The jobs of {Library} couldn't be stopped before it closed")]
+    private partial void LogJobsNotStopped(Exception exception, string library);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't count the pending work of {Library}")]
     private partial void LogNotCounted(Exception exception, string library);

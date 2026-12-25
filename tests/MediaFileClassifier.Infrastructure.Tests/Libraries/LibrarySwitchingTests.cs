@@ -305,6 +305,44 @@ public sealed class LibrarySwitchingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Switch_WithAnExportBehindAMergeThatHoldsTheWriter_StopsTheMerge()
+    {
+        // A merge is one long write; cancelling the export is a write too, so it's queued behind it.
+        var item = family.NewItem(1);
+        var aborted = false;
+        using var hangGuard = new CancellationTokenSource(TestWait.DefaultTimeout / 2);
+        var merging = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var merge = new TestStageHandler("merge", ResourcePool.Io, async (context, token) =>
+        {
+            await context.Library.Items.AddRangeAsync([item], CancellationToken.None);
+            await context.Library.Metadata.UpdateManyAsync(
+                [item.Id],
+                _ =>
+                {
+                    merging.TrySetResult();
+                    WaitHandle.WaitAny([token.WaitHandle, hangGuard.Token.WaitHandle], TestWait.DefaultTimeout);
+                    aborted = token.IsCancellationRequested;
+                    token.ThrowIfCancellationRequested();
+                    return false;
+                },
+                cancellationToken: CancellationToken.None);
+        });
+        Start(merge, new TestStageHandler(PackageExportJobs.Stage, ResourcePool.Io, (_, token) => TestWait.NeverAsync(token)));
+        await SwitchAsync(Family);
+        var export = exports.Register(new PackageExportRequest(new LibraryPackageOptions(), "family.mfcpack"));
+        var job = await EnqueueAsync(PackageExportJobs.Job, PackageExportJobs.Stage, export.ToString());
+        await EnqueueAsync("merge", 1);
+        await merging.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+
+        await SwitchAsync(Archive);
+
+        Assert.Equal(Archive, session.Current!.Layout.RootDirectory);
+        Assert.True(aborted);
+        var state = await ReadClosedAsync(family, async library => (await library.Jobs.GetJobAsync(job, Token))!.State);
+        Assert.Equal(ProcessingJobState.Cancelled, state);
+    }
+
+    [Fact]
     public async Task Switch_WaitsForStoppedWorkToEnd_BeforeTheLibraryCloses()
     {
         Start();

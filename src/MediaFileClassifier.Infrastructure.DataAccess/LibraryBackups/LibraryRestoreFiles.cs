@@ -22,7 +22,6 @@ internal sealed partial class LibraryRestoreFiles(
     ILogger<LibraryRestoreFiles> logger) : ILibraryRestoreFiles
 {
     private const int BufferSize = 1 << 20;
-    private const long MaxFat32FileBytes = uint.MaxValue;
 
     private static readonly string[] PictureFolders = [LibraryLayout.CoversFolderName, LibraryLayout.SearchImagesFolderName];
 
@@ -35,6 +34,16 @@ internal sealed partial class LibraryRestoreFiles(
     /// Gets or sets how the file system of a folder's drive is read, which tests replace.
     /// </summary>
     internal Func<string, string?> FileSystem { get; set; } = ReadFileSystem;
+
+    /// <summary>
+    /// Gets or sets the largest file FAT32 holds, which tests make smaller.
+    /// </summary>
+    internal long MaxFat32FileBytes { get; set; } = uint.MaxValue;
+
+    /// <summary>
+    /// Gets or sets what runs before each change to the library's files, where tests stop a restore.
+    /// </summary>
+    internal Action? BeforeStep { get; set; }
 
     /// <inheritdoc />
     public Task<RestoreSource> InspectAsync(string path, LibraryLayout? library, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
@@ -161,7 +170,7 @@ internal sealed partial class LibraryRestoreFiles(
         {
             using var heldLock = LibraryLock.Acquire(library, timeProvider.GetUtcNow());
             var target = returnTo?.Id ?? LibraryStore.NewRestoringFolder();
-            await new LibraryReplacement(library, logger).SwapAsync(replaced.Id, target, withPictures: true, finishAfterCrash: true).ConfigureAwait(false);
+            await new LibraryReplacement(library, logger) { BeforeStep = BeforeStep }.SwapAsync(replaced.Id, target, withPictures: true, finishAfterCrash: true).ConfigureAwait(false);
             DeleteEmptied(library, replaced.Id);
             if (returnTo is null)
             {
@@ -320,7 +329,7 @@ internal sealed partial class LibraryRestoreFiles(
         {
             Directory.CreateDirectory(folder);
             info.Write(folder);
-            await new LibraryReplacement(library, logger).SwapAsync(source, name, withPictures: true).ConfigureAwait(false);
+            await new LibraryReplacement(library, logger) { BeforeStep = BeforeStep }.SwapAsync(source, name, withPictures: true).ConfigureAwait(false);
         }
         catch
         {

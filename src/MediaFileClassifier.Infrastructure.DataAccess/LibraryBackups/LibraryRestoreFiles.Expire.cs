@@ -21,7 +21,7 @@ internal sealed partial class LibraryRestoreFiles
 
     private async Task DeleteExpiredCoreAsync(LibraryLayout library, TimeSpan period, CancellationToken cancellationToken)
     {
-        if (!Directory.Exists(library.BackupsDirectory))
+        if (!Directory.Exists(library.BackupsDirectory) || LibraryReplacement.IsPending(library))
         {
             return;
         }
@@ -63,9 +63,17 @@ internal sealed partial class LibraryRestoreFiles
     // A damaged one is renamed, so it's neither offered nor checked again.
     private async Task<bool> IsSoundAsync(LibraryLayout library, string database, DateTimeOffset keptAt, CancellationToken cancellationToken)
     {
-        if ((await store.CheckBackupAsync(database, cancellationToken).ConfigureAwait(false)).IsOk)
+        var check = await store.CheckBackupAsync(database, cancellationToken).ConfigureAwait(false);
+        if (check.IsOk)
         {
             return true;
+        }
+
+        if (check.CouldNotRun)
+        {
+            // It may be sound. The next clean-up looks again.
+            LogNotChecked(database, string.Join(" | ", check.Problems));
+            return false;
         }
 
         try

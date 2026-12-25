@@ -13,6 +13,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 /// </summary>
 internal sealed partial class LibraryStore
 {
+    private const int SqliteCorrupt = 11;
     private const string BackupTimeFormat = "yyyyMMdd-HHmmss-fff";
 
     /// <inheritdoc />
@@ -101,7 +102,7 @@ internal sealed partial class LibraryStore
             {
                 if (!File.Exists(backupPath))
                 {
-                    return new IntegrityCheckResult([$"The backup {backupPath} doesn't exist."]);
+                    return new IntegrityCheckResult([$"The backup {backupPath} doesn't exist."]) { CouldNotRun = true };
                 }
 
                 // Read-only and unpooled: the check never changes the backup and leaves no handle on it.
@@ -119,7 +120,10 @@ internal sealed partial class LibraryStore
                 }
                 catch (SqliteException exception)
                 {
-                    return new IntegrityCheckResult([exception.Message]);
+                    return new IntegrityCheckResult([exception.Message])
+                    {
+                        CouldNotRun = exception.SqliteErrorCode is not (SqliteCorrupt or SqliteNotADatabase),
+                    };
                 }
             },
             cancellationToken);

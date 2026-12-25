@@ -375,6 +375,9 @@ internal sealed partial class LibraryRestoreFiles(
     [LoggerMessage(Level = LogLevel.Information, Message = "Deleted the replaced library data {Path}")]
     private partial void LogExpiredDeleted(string path);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The replaced database {Path} can't be checked and stays: {Problem}")]
+    private partial void LogNotChecked(string path, string problem);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "The replaced database {Path} is damaged and is kept as {Kept}")]
     private partial void LogDamagedKept(string path, string kept);
 

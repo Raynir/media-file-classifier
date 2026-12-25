@@ -1,8 +1,8 @@
 namespace MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 
 /// <summary>
-/// Told when the jobs of a library have stopped and before the library closes, to queue work it still holds in memory
-/// (E02-S08-T02). The work runs when the library is opened again.
+/// Told when the jobs of a library have stopped and before the library closes, to store what it still holds in
+/// memory for that library (E02-S08-T02), such as work to queue, which runs when the library is opened again.
 /// </summary>
 public interface IProcessingStopHandler
 {

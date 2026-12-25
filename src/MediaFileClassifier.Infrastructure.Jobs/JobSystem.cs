@@ -95,6 +95,7 @@ public sealed partial class JobSystem(
                 }
             }
 
+            progress.Library = library;
             var requeued = await library.Jobs.RequeueRunningAsync(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             try
             {
@@ -337,6 +338,7 @@ public sealed partial class JobSystem(
 
             await Task.WhenAll(saves).ConfigureAwait(false);
             progress.Clear();
+            progress.Library = null;
             LogStopped(scheduler.Library.Layout.RootDirectory);
         }
     }
@@ -346,10 +348,8 @@ public sealed partial class JobSystem(
     {
         try
         {
-            foreach (var handler in stopHandlers?.Invoke() ?? [])
-            {
-                await handler.OnStoppedAsync(scheduler).ConfigureAwait(false);
-            }
+            // One that fails doesn't keep the others from storing theirs.
+            await Task.WhenAll([.. (stopHandlers?.Invoke() ?? []).Select(async handler => await handler.OnStoppedAsync(scheduler).ConfigureAwait(false))]).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -358,7 +358,7 @@ public sealed partial class JobSystem(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Work that was about to be queued for {Directory} couldn't be stored before it closed")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "What was still held for {Directory} couldn't be stored before it closed")]
     private partial void LogHeldWorkNotQueued(Exception exception, string directory);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Started processing for {Directory}: {Pending} work items pending, {Requeued} put back after an interruption, paused: {Paused}")]

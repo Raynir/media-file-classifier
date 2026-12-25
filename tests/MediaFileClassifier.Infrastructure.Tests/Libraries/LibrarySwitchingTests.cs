@@ -58,7 +58,10 @@ public sealed class LibrarySwitchingTests : IAsyncLifetime
     {
         if (session is not null)
         {
-            await session.DisposeAsync();
+            // Work a failed test left running gets its grace period, so the failure is reported and nothing hangs.
+            var closing = session.DisposeAsync().AsTask();
+            await PumpAsync(closing.ContinueWith(_ => true, TaskScheduler.Default));
+            await closing;
             switcher.Dispose();
             jobs.Dispose();
         }
@@ -340,6 +343,47 @@ public sealed class LibrarySwitchingTests : IAsyncLifetime
         Assert.True(aborted);
         var state = await ReadClosedAsync(family, async library => (await library.Jobs.GetJobAsync(job, Token))!.State);
         Assert.Equal(ProcessingJobState.Cancelled, state);
+    }
+
+    [Fact]
+    public async Task Switch_WithAnExportAndWorkThatEndsLate_DoesntStartTheExportAgain()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new TestStageHandler(PackageExportJobs.Stage, ResourcePool.Io, async (_, token) =>
+        {
+            started.TrySetResult();
+            await TestWait.NeverAsync(token);
+        });
+        Start(handler);
+        await SwitchAsync(Family);
+        var library = session.Current!;
+        var export = exports.Register(new PackageExportRequest(new LibraryPackageOptions(), "family.mfcpack"));
+        var job = await EnqueueAsync(PackageExportJobs.Job, PackageExportJobs.Stage, export.ToString());
+        await started.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+        var backup = work.Begin(library, LibraryWorkKind.Backup, Token);
+
+        // The backup ends only while the jobs are being stopped because of it.
+        var switching = OpenAsync(Archive);
+        await TestWait.UntilAsync(() => backup.Token.IsCancellationRequested, () => "the backup wasn't stopped");
+        await TestWait.UntilAsync(
+            () =>
+            {
+                if (jobs.Current is not null)
+                {
+                    clock.Advance(JobScheduler.StopGracePeriod);
+                }
+
+                return jobs.Current is null;
+            },
+            () => "the jobs weren't stopped");
+
+        // The export doesn't wait for the backup.
+        await library.Jobs.UntilStateAsync(job, ProcessingJobState.Cancelled);
+        backup.Dispose();
+        await PumpAsync(switching);
+        var states = await ReadClosedAsync(family, async closed => (await closed.Jobs.GetWorkItemsAsync(job, Token)).Select(item => item.State).ToList());
+
+        Assert.Equal([WorkItemState.Cancelled], states);
     }
 
     [Fact]

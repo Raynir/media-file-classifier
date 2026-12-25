@@ -163,8 +163,12 @@ public sealed partial class LibrarySwitcher(
 
     private async Task<IDisposable> StopLostWorkAsync(IOpenLibrary library)
     {
-        var stopping = CancelLostWorkAsync(library);
-        if (jobs is not null && await Task.WhenAny(stopping, Task.Delay(StopGracePeriod, clock)).ConfigureAwait(false) != stopping)
+        var stopped = work.StopAsync(library);
+
+        // Marked as cancelled before the jobs can stop below: an export stopped first would be put back in the queue.
+        var cancelling = await BeginCancelExportsAsync(library).ConfigureAwait(false);
+        var ended = Task.WhenAll(stopped, cancelling);
+        if (jobs is not null && await Task.WhenAny(ended, Task.Delay(StopGracePeriod, clock)).ConfigureAwait(false) != ended)
         {
             // What it still writes can wait behind one long write of a job, such as the merge of a metadata import, which
             // ends only when the jobs stop.
@@ -178,21 +182,9 @@ public sealed partial class LibrarySwitcher(
             }
         }
 
-        return await stopping.ConfigureAwait(false);
-    }
-
-    private async Task<IDisposable> CancelLostWorkAsync(IOpenLibrary library)
-    {
-        var stopped = await work.StopAsync(library).ConfigureAwait(false);
         try
         {
-            foreach (var job in await FindExportsAsync(library, CancellationToken.None).ConfigureAwait(false))
-            {
-                // Cancelled for good, so it doesn't start over when the library is opened again (D1009).
-                _ = jobs?.Current is { } scheduler && ReferenceEquals(scheduler.Library, library)
-                    ? await scheduler.CancelJobAsync(job.Id, CancellationToken.None).ConfigureAwait(false)
-                    : await library.Jobs.CancelJobAsync(job.Id, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
-            }
+            await cancelling.ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -200,7 +192,25 @@ public sealed partial class LibrarySwitcher(
             LogExportNotCancelled(exception, library.Layout.RootDirectory);
         }
 
-        return stopped;
+        return await stopped.ConfigureAwait(false);
+    }
+
+    // Ends when the exports are found and told to stop; the task it gives ends when that is stored.
+    private async Task<Task> BeginCancelExportsAsync(IOpenLibrary library)
+    {
+        var scheduler = jobs?.Current is { } current && ReferenceEquals(current.Library, library) ? current : null;
+        try
+        {
+            // Cancelled for good, so they don't start over when the library is opened again (D1009).
+            var exporting = await FindExportsAsync(library, CancellationToken.None).ConfigureAwait(false);
+            return Task.WhenAll([.. exporting.Select(job => scheduler is not null
+                ? scheduler.CancelJobAsync(job.Id, CancellationToken.None)
+                : library.Jobs.CancelJobAsync(job.Id, clock.GetUtcNow(), CancellationToken.None))]);
+        }
+        catch (Exception exception)
+        {
+            return Task.FromException(exception);
+        }
     }
 
     // The number the quit confirmation shows, without the exports, which don't continue.

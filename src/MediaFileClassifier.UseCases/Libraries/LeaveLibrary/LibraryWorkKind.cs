@@ -19,4 +19,10 @@ public enum LibraryWorkKind
     /// A library backup.
     /// </summary>
     Backup,
+
+    /// <summary>
+    /// The undo of a bulk edit or of a review action. A switch waits for it and doesn't ask: it can't be stopped half
+    /// way, so nothing is lost (MFC-1213).
+    /// </summary>
+    Undo,
 }

@@ -40,7 +40,8 @@ public sealed class LibraryWorkRegistry
     }
 
     /// <summary>
-    /// Gets the kinds of work running on a library, each once.
+    /// Gets the kinds of work running on a library that leaving it would lose, each once: an undo, which is waited for,
+    /// isn't among them.
     /// </summary>
     /// <param name="library">The library.</param>
     /// <returns>The kinds, in their display order.</returns>
@@ -48,7 +49,7 @@ public sealed class LibraryWorkRegistry
     {
         lock (gate)
         {
-            return [.. running.Where(work => ReferenceEquals(work.Library, library)).Select(work => work.Kind).Distinct().Order()];
+            return [.. running.Where(work => ReferenceEquals(work.Library, library) && work.Kind != LibraryWorkKind.Undo).Select(work => work.Kind).Distinct().Order()];
         }
     }
 

@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata;
 using MediatR;
 
@@ -34,18 +35,27 @@ public sealed record UndoReviewActionResult(ReviewUndoAction? Action, IReadOnlyL
 /// <param name="publisher">Publishes the metadata change.</param>
 /// <param name="jobs">Runs the jobs, to cancel a re-analysis, or <see langword="null"/> without background processing.</param>
 /// <param name="sender">Records the event in the activity log, or <see langword="null"/> for none.</param>
+/// <param name="work">The running work a library switch waits for, or <see langword="null"/> for none.</param>
 public sealed class UndoReviewActionCommandHandler(
     ILibrarySession session,
     ReviewUndoStack stack,
     IPublisher publisher,
     IJobSystem? jobs = null,
-    ISender? sender = null)
+    ISender? sender = null,
+    LibraryWorkRegistry? work = null)
     : IRequestHandler<UndoReviewActionCommand, UndoReviewActionResult>
 {
     /// <inheritdoc />
     public async Task<UndoReviewActionResult> Handle(UndoReviewActionCommand request, CancellationToken cancellationToken)
     {
-        if (session.Current is not { } library || stack.Pop() is not { } entry)
+        if (session.Current is not { } library)
+        {
+            return new UndoReviewActionResult(null, []);
+        }
+
+        // A library switch waits for the undo; one that is already closing the library leaves the action to be undone later.
+        using var running = work?.Begin(library, LibraryWorkKind.Undo, cancellationToken);
+        if (running?.Token.IsCancellationRequested == true || stack.Pop() is not { } entry)
         {
             return new UndoReviewActionResult(null, []);
         }

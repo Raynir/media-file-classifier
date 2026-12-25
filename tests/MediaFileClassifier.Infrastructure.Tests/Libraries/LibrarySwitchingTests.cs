@@ -25,7 +25,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Libraries;
 /// <summary>
 /// Tests for switching libraries with real libraries and the real job system (E02-S08-T02).
 /// </summary>
-public sealed class LibrarySwitchingTests : IAsyncLifetime
+public sealed partial class LibrarySwitchingTests : IAsyncLifetime
 {
     private readonly ManualClock clock = new(LibraryTestBed.Start);
     private readonly LibraryWorkRegistry work = new();

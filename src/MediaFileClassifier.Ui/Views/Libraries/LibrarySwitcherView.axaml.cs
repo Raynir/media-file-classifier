@@ -13,8 +13,12 @@ namespace MediaFileClassifier.Ui.Views.Libraries;
 /// </summary>
 public partial class LibrarySwitcherView : UserControl
 {
+    // How often the focus is tried again while the popup's window and its rows aren't ready yet.
+    private const int FocusAttempts = 20;
+
     private LibrarySwitcherViewModel? viewModel;
     private bool focusPending;
+    private int focusAttempts;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LibrarySwitcherView"/> class.
@@ -26,7 +30,7 @@ public partial class LibrarySwitcherView : UserControl
         ListPopup.Closed += (_, _) => viewModel?.IsListOpen = false;
         ListBorder.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
         Libraries.AddHandler(TappedEvent, OnRowTapped);
-        Libraries.AddHandler(ContextRequestedEvent, OnContextRequested);
+        ListBorder.AddHandler(ContextRequestedEvent, OnContextRequested);
         SwitcherButton.AddHandler(KeyDownEvent, OnButtonKeyDown, RoutingStrategies.Tunnel);
         RailButton.AddHandler(KeyDownEvent, OnButtonKeyDown, RoutingStrategies.Tunnel);
     }
@@ -54,7 +58,11 @@ public partial class LibrarySwitcherView : UserControl
         {
             Place();
             focusPending = true;
+            focusAttempts = 0;
             ListPopup.IsOpen = true;
+
+            // The rows may be there already: the first read doesn't wait for anything.
+            Dispatcher.UIThread.Post(FocusStart, DispatcherPriority.Loaded);
         }
         else
         {
@@ -94,7 +102,6 @@ public partial class LibrarySwitcherView : UserControl
         }
     }
 
-    // The row after the open library, or the open one when it's alone.
     private void FocusStart()
     {
         if (!focusPending || viewModel is not { Rows.Count: > 0 } model)
@@ -102,14 +109,18 @@ public partial class LibrarySwitcherView : UserControl
             return;
         }
 
-        focusPending = false;
-        FocusRow(model.Rows.Count > 1 && model.Rows[0].IsOpen ? 1 : 0);
-    }
-
-    private void FocusRow(int index)
-    {
+        // The row after the open library, or the open one when it's alone.
+        var index = model.Rows.Count > 1 && model.Rows[0].IsOpen ? 1 : 0;
+        Libraries.UpdateLayout();
         Libraries.SelectedIndex = index;
-        Libraries.ContainerFromIndex(index)?.Focus(NavigationMethod.Directional);
+        if (Libraries.ContainerFromIndex(index) is { } row && row.Focus(NavigationMethod.Directional))
+        {
+            focusPending = false;
+        }
+        else if (++focusAttempts < FocusAttempts)
+        {
+            Dispatcher.UIThread.Post(FocusStart, DispatcherPriority.Background);
+        }
     }
 
     private void OnButtonKeyDown(object? sender, KeyEventArgs e)
@@ -132,13 +143,15 @@ public partial class LibrarySwitcherView : UserControl
         }
     }
 
+    // Handled for the whole list, so the navigation panel's own context menu never opens over it.
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (e.Source is Control source && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { } item)
         {
             ShowMenu(item);
-            e.Handled = true;
         }
+
+        e.Handled = true;
     }
 
     private static Button? MenuButton(ListBoxItem item) =>

@@ -11,6 +11,10 @@
       <Setter Property="Padding" Value="0" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
+    <!-- The row the keyboard is on: a quiet fill, with the app's focus ring, so it doesn't compete with the open one. -->
+    <Style Selector="ListBox#Libraries ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
     <!-- The open library: the selected fill and border, and a tick (never colour alone). -->
     <Style Selector="Border.LibraryRow">
       <Setter Property="BorderThickness" Value="1" />
@@ -44,14 +48,14 @@
             Margin="{DynamicResource Padding.Header}"
             ToolTip.Tip="{Binding ButtonToolTip}"
             AutomationProperties.Name="{Binding ButtonName}">
-      <DockPanel>
-        <Panel DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center">
-          <PathIcon Data="{StaticResource Icon.Library}" IsVisible="{Binding IsIdle}" />
+      <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
+        <Panel DockPanel.Dock="Left" VerticalAlignment="Center">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Library}" IsVisible="{Binding IsIdle}" />
           <ProgressBar IsIndeterminate="True" Width="16" MinWidth="16" IsVisible="{Binding IsOpening}" />
         </Panel>
-        <Panel DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center">
-          <PathIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !IsListOpen}" />
-          <PathIcon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding IsListOpen}" />
+        <Panel DockPanel.Dock="Right" VerticalAlignment="Center">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !IsListOpen}" />
+          <PathIcon Classes="Small" Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding IsListOpen}" />
         </Panel>
         <TextBlock x:Name="ButtonText" Text="{Binding ButtonText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
       </DockPanel>
@@ -66,7 +70,7 @@
             HorizontalAlignment="Center"
             ToolTip.Tip="{Binding RailToolTip}"
             AutomationProperties.Name="{Binding ButtonName}">
-      <PathIcon Data="{StaticResource Icon.Library}" />
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Library}" />
     </Button>
 
     <TextBlock x:Name="Announcer"
@@ -103,8 +107,8 @@
                         Padding="{DynamicResource Padding.Compact}">
                   <StackPanel Spacing="{DynamicResource Space.XS}">
                     <Grid ColumnDefinitions="24,*,Auto">
-                      <PathIcon Data="{StaticResource Icon.Check}" IsVisible="{Binding IsOpen}" VerticalAlignment="Top" />
-                      <PathIcon Data="{StaticResource Icon.Warning}"
+                      <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsOpen}" VerticalAlignment="Top" />
+                      <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}"
                                 IsVisible="{Binding HasProblem}"
                                 Foreground="{DynamicResource Brush.Status.Missing.Foreground}"
                                 VerticalAlignment="Top" />
@@ -119,7 +123,7 @@
                               Classes="Icon RowMenu"
                               VerticalAlignment="Top"
                               AutomationProperties.Name="{Binding MoreActionsName}">
-                        <PathIcon Data="{StaticResource Icon.More}" />
+                        <PathIcon Classes="Small" Data="{StaticResource Icon.More}" />
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <MenuItem Header="{l:Loc Switcher_MenuOpen}"
@@ -143,7 +147,7 @@
                                       Command="{Binding DeleteCommand}"
                                       AutomationProperties.Name="{l:Loc Switcher_DeleteName}">
                               <MenuItem.Icon>
-                                <PathIcon Data="{StaticResource Icon.Warning}" />
+                                <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" />
                               </MenuItem.Icon>
                               <MenuItem.Header>
                                 <StackPanel>
@@ -157,7 +161,7 @@
                       </Button>
                     </Grid>
 
-                    <StackPanel Margin="24,0,0,0" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasProblem}">
+                    <StackPanel Margin="{DynamicResource Margin.Indent}" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasProblem}">
                       <TextBlock x:Name="ReasonText" Text="{Binding Reason}" TextWrapping="Wrap" />
                       <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.XS}">
                         <Button Content="{l:Loc Switcher_TryAgain}" Command="{Binding TryAgainCommand}" IsVisible="{Binding CanTryAgain}" />
@@ -167,7 +171,7 @@
                       </WrapPanel>
                     </StackPanel>
 
-                    <StackPanel Margin="24,0,0,0" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasOtherLibrary}">
+                    <StackPanel Margin="{DynamicResource Margin.Indent}" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasOtherLibrary}">
                       <TextBlock Text="{Binding OtherLibraryText}" TextWrapping="Wrap" />
                       <Button Content="{l:Loc Switcher_OpenAnyway}" Command="{Binding OpenOtherCommand}" />
                     </StackPanel>

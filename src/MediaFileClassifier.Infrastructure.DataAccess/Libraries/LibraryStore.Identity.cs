@@ -17,14 +17,15 @@ internal sealed partial class LibraryStore
     private static async Task<LibraryIdentity> ReadIdentityCoreAsync(string libraryDirectory, CancellationToken cancellationToken)
     {
         var layout = LibraryLayout.FromDirectory(libraryDirectory);
-        if (!File.Exists(layout.DatabasePath))
+        var database = LibraryReplacement.FindDatabase(layout);
+        if (!File.Exists(database))
         {
             throw new LibraryOpenException(LibraryOpenError.NotFound, layout.RootDirectory);
         }
 
         var connectionString = new SqliteConnectionStringBuilder
         {
-            DataSource = File.Exists(layout.DatabasePath + "-wal") ? layout.DatabasePath : ImmutableUri(layout.DatabasePath),
+            DataSource = File.Exists(database + "-wal") ? database : ImmutableUri(database),
             Mode = SqliteOpenMode.ReadOnly,
             Pooling = false,
         }.ToString();
@@ -49,7 +50,7 @@ internal sealed partial class LibraryStore
         }
         catch (SqliteException exception)
         {
-            throw new IOException($"Couldn't read {layout.DatabasePath}: {exception.Message}", exception);
+            throw new IOException($"Couldn't read {database}: {exception.Message}", exception);
         }
 
         throw new LibraryOpenException(LibraryOpenError.NotALibrary, layout.RootDirectory);
@@ -57,7 +58,7 @@ internal sealed partial class LibraryStore
 
     // A closed library has no WAL file. Read as an immutable file, SQLite makes no WAL files next to it, which a plain
     // read-only connection would leave behind, and a write-protected drive works too.
-    private static string ImmutableUri(string path)
+    internal static string ImmutableUri(string path)
     {
         var escaped = path.Replace('\\', '/').Replace("%", "%25", StringComparison.Ordinal).Replace("?", "%3f", StringComparison.Ordinal).Replace("#", "%23", StringComparison.Ordinal);
 

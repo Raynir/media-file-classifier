@@ -81,6 +81,11 @@ public sealed partial record LibraryLayout
     /// </summary>
     public const string PendingImportBackupsFileName = "pending-backups.txt";
 
+    /// <summary>
+    /// File name, in the backups folder, of the journal that exists while a restore swaps the library's files.
+    /// </summary>
+    public const string RestoreJournalFileName = "restoring.json";
+
     private const int PictureCopyNameLength = 32;
 
     private LibraryLayout(string rootDirectory) => RootDirectory = rootDirectory;
@@ -278,6 +283,48 @@ public sealed partial record LibraryLayout
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
             out replacedAt);
     }
+
+    /// <summary>
+    /// Gets the name of the folder, in the backups folder, with the library data a restore replaced (D1016): its database,
+    /// custom covers and search pictures.
+    /// </summary>
+    /// <param name="keptAt">When it was replaced.</param>
+    /// <returns>The folder name.</returns>
+    public static string BeforeRestoreFolderName(DateTimeOffset keptAt) =>
+        string.Create(CultureInfo.InvariantCulture, $"before-restore-{keptAt.ToUniversalTime().ToString(ReplacedTimeFormat, CultureInfo.InvariantCulture)}");
+
+    /// <summary>
+    /// Reads when library data was replaced from its folder name, see <see cref="BeforeRestoreFolderName"/>.
+    /// </summary>
+    /// <param name="name">The folder name only.</param>
+    /// <param name="keptAt">When it was replaced.</param>
+    /// <returns>Whether the name is such a folder's.</returns>
+    public static bool TryParseBeforeRestoreFolderName(string name, out DateTimeOffset keptAt)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        keptAt = default;
+        var match = BeforeRestoreFolder().Match(name);
+        return match.Success && DateTimeOffset.TryParseExact(
+            match.Groups["time"].Value,
+            ReplacedTimeFormat,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out keptAt);
+    }
+
+    /// <summary>
+    /// Checks whether a folder in the backups folder is one a restore unpacks a backup into.
+    /// </summary>
+    /// <param name="name">The folder name only.</param>
+    /// <returns><c>true</c> if the app makes such folders.</returns>
+    public static bool IsRestoringFolderName(string name) => RestoringFolder().IsMatch(name);
+
+    [GeneratedRegex(@"^before-restore-(?<time>\d{8}-\d{6}-\d{3})$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex BeforeRestoreFolder();
+
+    [GeneratedRegex("^restoring-[0-9a-f]{32}$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex RestoringFolder();
 
     [GeneratedRegex(@"^library-replaced-(?<time>\d{8}-\d{6}-\d{3})\.db$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ReplacedFileName();

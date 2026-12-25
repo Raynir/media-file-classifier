@@ -73,4 +73,6 @@ The temporary files are `mfcbackup-<library id>-<32 hex>.partial` and `….db.pa
 
 **Failures:** a full drive (with the missing bytes when they are known), a folder that isn't there (also when its drive is removed during the backup), a folder the app can't write to, and a failed check. A thumbnail or picture that can't be read is left out and logged.
 
+**Restoring** a backup is in [library-storage.md](library-storage.md#restoring-a-library-mfc-365). Thumbnails that the library still has aren't unpacked.
+
 Deleting a library never deletes `.mfcbackup` files, even those in its own folder: `LibraryFiles` doesn't list them.

@@ -124,6 +124,13 @@ internal sealed partial class LibraryStore(TimeProvider timeProvider, ILogger<Li
     private async Task<IOpenLibrary> OpenCoreAsync(string libraryDirectory, IProgress<LibraryOpenStage>? progress, CancellationToken cancellationToken)
     {
         var layout = LibraryLayout.FromDirectory(libraryDirectory);
+        if (LibraryReplacement.IsPending(layout))
+        {
+            // The app stopped while a restore swapped the files.
+            using var recoveryLock = LibraryLock.Acquire(layout, timeProvider.GetUtcNow());
+            await new LibraryReplacement(layout, logger).RecoverAsync().ConfigureAwait(false);
+        }
+
         if (!File.Exists(layout.DatabasePath))
         {
             throw new LibraryOpenException(LibraryOpenError.NotFound, layout.RootDirectory);

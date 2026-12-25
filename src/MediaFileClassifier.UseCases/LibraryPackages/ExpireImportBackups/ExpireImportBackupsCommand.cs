@@ -6,9 +6,9 @@ using Microsoft.Extensions.Logging;
 namespace MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 
 /// <summary>
-/// Deletes what Undo of a metadata import no longer needs in the open library, sent when a library opens: the import's
-/// backup once <see cref="PackageImport.UndoPeriod"/> has passed (D931), and the databases that undone imports replaced
-/// longer ago than that. It never fails; a file that can't be deleted is tried again at the next open.
+/// Deletes the backup of the last metadata import once <see cref="PackageImport.UndoPeriod"/> has passed (D931), sent when
+/// a library opens. It never fails; a file that can't be deleted is tried again at the next open. The databases that
+/// undone imports replaced are <see cref="Libraries.RestoreLibrary.KeptLibraryCleanup"/>'s.
 /// </summary>
 public sealed record ExpireImportBackupsCommand : IRequest;
 
@@ -43,39 +43,12 @@ public sealed class ExpireImportBackupsCommandHandler(
                     await library.ImportReport.ForgetBackupAsync(cancellationToken).ConfigureAwait(false);
                 }
             }
-
-            DeleteOldReplacedDatabases(library.Layout, now);
         }
 #pragma warning disable CA1031 // Housekeeping: the library opens whatever happens here.
         catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
 #pragma warning restore CA1031
         {
             logger.LogWarning(exception, "Couldn't remove the expired import backups of {Library}", library.Layout.RootDirectory);
-        }
-    }
-
-    private void DeleteOldReplacedDatabases(LibraryLayout layout, DateTimeOffset now)
-    {
-        if (!Directory.Exists(layout.BackupsDirectory))
-        {
-            return;
-        }
-
-        // With the sidecar files, so one that couldn't be deleted after its database is found again.
-        var names = Directory.GetFiles(layout.BackupsDirectory, "library-replaced-*")
-            .Select(path => path.EndsWith("-wal", StringComparison.OrdinalIgnoreCase) || path.EndsWith("-shm", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in names)
-        {
-            if (LibraryLayout.TryParseReplacedDatabaseName(Path.GetFileName(path), out var replacedAt)
-                && now >= replacedAt + PackageImport.UndoPeriod
-                && TryDelete(path))
-            {
-                // The database goes first: its WAL is part of it until then.
-                TryDelete(path + "-wal");
-                TryDelete(path + "-shm");
-                logger.LogInformation("Deleted the database that an undone import replaced, {Path}", path);
-            }
         }
     }
 

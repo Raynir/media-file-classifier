@@ -157,6 +157,8 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
 
         public Task<LibraryBackupReading> CheckAsync(string path, IProgress<double>? progress = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<LibraryBackupReading> ExtractAsync(string path, string destinationDirectory, IProgress<double>? progress = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<LibraryBackupReading> ExtractAsync(string path, string destinationDirectory, IProgress<double>? progress = null, Func<string, bool>? skip = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<long> MeasureAsync(string path, Func<string, bool>? skip = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

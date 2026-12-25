@@ -2,6 +2,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.WaitingImport;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediatR;
@@ -16,7 +17,14 @@ namespace MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 /// </summary>
 /// <param name="LibraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
 /// <param name="Progress">Told when a migration starts, or <c>null</c>.</param>
-public sealed record OpenLibraryCommand(string LibraryDirectory, IProgress<LibraryOpenStage>? Progress = null) : IRequest<OpenLibraryResult>;
+public sealed record OpenLibraryCommand(string LibraryDirectory, IProgress<LibraryOpenStage>? Progress = null) : IRequest<OpenLibraryResult>
+{
+    /// <summary>
+    /// Gets a value indicating whether another library that is open stays open, so this one isn't opened:
+    /// <see cref="OpenLibraryResult.OtherIsOpen"/>. For opening a library again after its data was replaced.
+    /// </summary>
+    public bool KeepOther { get; init; }
+}
 
 /// <summary>
 /// Outcome of opening a library.
@@ -27,9 +35,15 @@ public sealed record OpenLibraryCommand(string LibraryDirectory, IProgress<Libra
 public sealed record OpenLibraryResult(string LibraryDirectory, LibraryOpenError? Error, string? BackupPath = null)
 {
     /// <summary>
-    /// Gets a value indicating whether the library is open.
+    /// Gets a value indicating whether the library is open, or stays closed because <see cref="OtherIsOpen"/>.
     /// </summary>
     public bool Succeeded => Error is null;
+
+    /// <summary>
+    /// Gets a value indicating whether the library wasn't opened because another one is open
+    /// (<see cref="OpenLibraryCommand.KeepOther"/>).
+    /// </summary>
+    public bool OtherIsOpen { get; init; }
 
     /// <summary>
     /// Gets the library that was open before, with the work that continues when it's opened again (D1009), or
@@ -53,13 +67,15 @@ public sealed record OpenLibraryResult(string LibraryDirectory, LibraryOpenError
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="sender">Checks the folders, or <c>null</c> to skip that.</param>
+/// <param name="cleanup">Deletes expired data that restores replaced, or <c>null</c> to skip that.</param>
 public sealed class OpenLibraryCommandHandler(
     ILibraryStore store,
     LibrarySwitcher switcher,
     ISettingsService settings,
     TimeProvider timeProvider,
     ILogger<OpenLibraryCommandHandler> logger,
-    ISender? sender = null) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
+    ISender? sender = null,
+    KeptLibraryCleanup? cleanup = null) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
 {
     /// <inheritdoc />
     public async Task<OpenLibraryResult> Handle(OpenLibraryCommand request, CancellationToken cancellationToken)
@@ -68,7 +84,7 @@ public sealed class OpenLibraryCommandHandler(
         LibrarySwitch opened;
         try
         {
-            opened = await switcher.SwitchAsync(directory, token => store.OpenAsync(directory, request.Progress, token), cancellationToken).ConfigureAwait(false);
+            opened = await switcher.SwitchAsync(directory, token => store.OpenAsync(directory, request.Progress, token), request.KeepOther, cancellationToken).ConfigureAwait(false);
         }
         catch (LibraryOpenException ex)
         {
@@ -83,7 +99,10 @@ public sealed class OpenLibraryCommandHandler(
 
         if (!opened.Changed)
         {
-            return new OpenLibraryResult(directory, Error: null);
+            return new OpenLibraryResult(directory, Error: null)
+            {
+                OtherIsOpen = request.KeepOther && !RecentLibraries.SamePath(opened.Library.Layout.RootDirectory, directory),
+            };
         }
 
         var library = opened.Library;
@@ -109,17 +128,20 @@ public sealed class OpenLibraryCommandHandler(
             {
                 await sender.Send(new CheckFolderAvailabilityCommand(), cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                logger.LogWarning(ex, "Couldn't check the folders of {Library}", library.Layout.RootDirectory);
-            }
             catch (ObjectDisposedException)
             {
                 // Another library was opened meanwhile. The folders are checked when this one opens again.
                 logger.LogInformation("The folder check of {Library} ended with the library", library.Layout.RootDirectory);
             }
+#pragma warning disable CA1031 // The library is open: a caller told otherwise would put another database in place.
+            catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
+#pragma warning restore CA1031
+            {
+                logger.LogWarning(ex, "Couldn't check the folders of {Library}", library.Layout.RootDirectory);
+            }
         }
 
+        cleanup?.Start(library);
         return new OpenLibraryResult(library.Layout.RootDirectory, Error: null) { Left = opened.Left, WaitingImport = waitingImport };
     }
 

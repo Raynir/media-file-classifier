@@ -87,8 +87,6 @@ internal sealed class FakeLibraryStore : ILibraryStore
 
     public Task RemoveUnfinishedJobsAsync(string databasePath, string jobType, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    public string KeepAsReplaced(string damagedPath) => damagedPath;
-
     public LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion) =>
         new(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, $"library-v{schemaVersion}-fake.db"), DateTimeOffset.UnixEpoch, schemaVersion);
 
@@ -97,14 +95,22 @@ internal sealed class FakeLibraryStore : ILibraryStore
     public Task<IntegrityCheckResult> CheckBackupAsync(string backupPath, CancellationToken cancellationToken = default) =>
         Task.FromResult(new IntegrityCheckResult([]));
 
-    public Task<string> ReplaceDamagedDatabaseAsync(string libraryDirectory, string backupPath, CancellationToken cancellationToken = default)
+    public Task<string> ReplaceDatabaseAsync(string libraryDirectory, string backupPath, bool isDamaged, CancellationToken cancellationToken = default)
     {
         Restored.Add((libraryDirectory, backupPath));
         return Task.FromResult(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, "library-damaged.db"));
     }
 
-    public Task PutBackDamagedDatabaseAsync(string libraryDirectory, string damagedPath, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    /// <summary>
+    /// Gets or sets what putting a kept database back does. It can throw.
+    /// </summary>
+    public Action<string> OnPutBack { get; set; } = _ => { };
+
+    public Task PutBackDatabaseAsync(string libraryDirectory, string keptPath, CancellationToken cancellationToken = default)
+    {
+        OnPutBack(keptPath);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>

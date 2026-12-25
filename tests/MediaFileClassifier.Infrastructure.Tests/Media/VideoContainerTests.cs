@@ -288,6 +288,28 @@ public sealed class VideoContainerTests
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1_000_000);
     }
 
+    [Theory]
+    [InlineData("a.mov")]
+    [InlineData("a.avi")]
+    public async Task DetectAsync_EndlessEmptyParts_StopsEarly(string fileName)
+    {
+        // Two million empty parts: only the start is read.
+        byte[] start = fileName == "a.avi" ? [.. "RIFF"u8, 0, 0, 0, 0, .. "AVI "u8] : FileType("qt  ");
+        byte[] part = fileName == "a.avi" ? new byte[8] : Box("free", []);
+        var bytes = new byte[start.Length + (2_000_000 * 8)];
+        start.CopyTo(bytes, 0);
+        for (var offset = start.Length; offset < bytes.Length; offset += 8)
+        {
+            part.CopyTo(bytes, offset);
+        }
+
+        using var content = new MemoryStream(bytes);
+        var detection = await CreateRegistry().DetectAsync(content, fileName, Token);
+
+        Assert.Equal(MediaFormatIssues.DamagedFile, detection.Rejection?.Code);
+        Assert.InRange(content.Position, 0, 1_000_000);
+    }
+
     private static byte[] Keys(params string[] names)
         => Box("keys", Concat([[0, 0, 0, 0, 0, 0, 0, (byte)names.Length], .. names.Select(name => Box("mdta", Encoding.ASCII.GetBytes(name)))]));
 

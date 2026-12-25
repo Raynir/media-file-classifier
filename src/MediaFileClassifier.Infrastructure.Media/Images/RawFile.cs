@@ -15,6 +15,8 @@ internal sealed record RawFile(int Width, int Height, ImageOrientation Orientati
 {
     private const ushort Make = 271;
     private const ushort Orient = 274;
+    private const ushort Compression = 259;
+    private const ushort NikonCompression = 34713;
     private const ushort Photometric = 262;
     private const ushort ColorFilterArray = 32803;
     private const ushort LinearRaw = 34892;
@@ -91,7 +93,7 @@ internal sealed record RawFile(int Width, int Height, ImageOrientation Orientati
         var isDng = main.Has(DngVersion);
         if (!isDng
             && !isCr2
-            && !directories.Any(directory => directory.Number(Photometric) == ColorFilterArray)
+            && !directories.Any(directory => directory.Number(Photometric) is ColorFilterArray or LinearRaw || directory.Number(Compression) == NikonCompression)
 
             // The first Sony cameras describe their sensor data in a block of their own only.
             && !(main.TextStartsWith(Make, "SONY") && main.Has(SonyPrivateData)))
@@ -116,7 +118,9 @@ internal sealed record RawFile(int Width, int Height, ImageOrientation Orientati
 
             largestPixels = Math.Max(largestPixels, ClaimedPixels(directory, 256, 257));
             largestPixels = Math.Max(largestPixels, ClaimedPixels(directory, 322, 323));
-            if (directory.Number(Photometric) is ColorFilterArray or LinearRaw)
+
+            // Only gray, RGB and YCbCr pictures: a phone's DNG can also hold a larger depth map or mask as a JPEG.
+            if (directory.Number(Photometric) is not (null or 1 or 2 or 6))
             {
                 continue;
             }

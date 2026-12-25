@@ -10,6 +10,11 @@ namespace MediaFileClassifier.Infrastructure.Media.Formats;
 internal static class AviStructure
 {
     /// <summary>
+    /// The most chunks read in search of a video stream. Real headers have a few dozen.
+    /// </summary>
+    private const int MaxChunks = 100_000;
+
+    /// <summary>
     /// Looks for a video stream.
     /// </summary>
     /// <param name="content">The file, positioned at the start.</param>
@@ -26,7 +31,7 @@ internal static class AviStructure
             return null;
         }
 
-        while (await TryReadExactlyAsync(content, header.AsMemory(0, 8), cancellationToken))
+        for (var count = 0; count < MaxChunks && await TryReadExactlyAsync(content, header.AsMemory(0, 8), cancellationToken); count++)
         {
             var isList = header.AsSpan(0, 4).SequenceEqual("LIST"u8);
             var isStreamHeader = header.AsSpan(0, 4).SequenceEqual("strh"u8);

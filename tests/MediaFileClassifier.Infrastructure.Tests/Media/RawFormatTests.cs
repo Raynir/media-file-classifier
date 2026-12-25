@@ -114,6 +114,24 @@ public sealed class RawFormatTests : IDisposable
     public void Decode_PreviewOfTheSmallestSize_IsUsed()
         => Assert.Equal((512, 340), DecodedSize(Convert(RawSamples.Dng(96, 64, RawSamples.Jpeg(512, 340)), upright: true)));
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(51177)]
+    [InlineData(52527)]
+    public void Decode_DngWithALargerMask_UsesThePreview(int maskPhotometric)
+        => Assert.Equal((600, 400), DecodedSize(Convert(RawSamples.DngWithMask(RawSamples.Jpeg(600, 400), RawSamples.Jpeg(900, 600), (ushort)maskPhotometric), upright: true)));
+
+    [Theory]
+    [InlineData(262, 34892)]
+    [InlineData(259, 34713)]
+    public void TryRead_NefWithoutAColorFilterArray_IsRaw(int tag, int value)
+    {
+        // Small RAW files of some Nikon cameras aren't mosaic data.
+        using var content = new MemoryStream(RawSamples.Nef(Large, sensorTag: (ushort)tag, sensorValue: (ushort)value));
+
+        Assert.Equal((1200, 800), RawFile.TryRead(content) is { } raw ? (raw.Width, raw.Height) : default);
+    }
+
     [Fact]
     public void Decode_PreviewTooSmall_CantBeDecoded()
         => Assert.Throws<InvalidDataException>(() => Convert(RawSamples.Arw(RawSamples.Jpeg(511, 340)), upright: true));

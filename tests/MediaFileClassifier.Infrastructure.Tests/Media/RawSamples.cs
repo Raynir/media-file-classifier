@@ -25,7 +25,7 @@ internal static class RawSamples
     /// <summary>
     /// Nikon: the pictures are in subdirectories, next to the sensor data, whose size is slightly larger.
     /// </summary>
-    public static byte[] Nef(byte[] preview, ushort orientation = 1) => Tiff(new()
+    public static byte[] Nef(byte[] preview, ushort orientation = 1, ushort sensorTag = 262, ushort sensorValue = 32803) => Tiff(new()
     {
         [262] = Shorts(2),
         [271] = "NIKON CORPORATION",
@@ -34,7 +34,7 @@ internal static class RawSamples
         [330] = new[]
         {
             Preview(Jpeg(160, 120)),
-            new() { [256] = Longs(1208), [257] = Longs(808), [262] = Shorts(32803) },
+            new() { [256] = Longs(1208), [257] = Longs(808), [sensorTag] = Shorts(sensorValue) },
             Preview(preview),
         },
     });
@@ -72,6 +72,19 @@ internal static class RawSamples
     /// A DNG with a gray ramp as its sensor data, which SkiaSharp can render, and optionally an embedded JPEG.
     /// </summary>
     public static byte[] Dng(int width, int height, byte[]? preview = null, ushort orientation = 1, uint? claimedWidth = null)
+        => Dng(width, height, preview is null ? [] : [Preview(preview)], orientation, claimedWidth);
+
+    /// <summary>
+    /// A DNG with a preview and a JPEG that isn't a picture of the scene, such as a depth map or a mask.
+    /// </summary>
+    public static byte[] DngWithMask(byte[] preview, byte[] mask, ushort maskPhotometric)
+    {
+        var other = Preview(mask);
+        other[262] = Shorts(maskPhotometric);
+        return Dng(96, 64, [Preview(preview), other], 1, null);
+    }
+
+    private static byte[] Dng(int width, int height, Dictionary<ushort, object>[] others, ushort orientation, uint? claimedWidth)
     {
         var pixels = new byte[width * height * 2];
         for (var i = 0; i < width * height; i++)
@@ -104,9 +117,9 @@ internal static class RawSamples
             [50728] = Rationals(5, 1, 1, 1),
             [50778] = Shorts(21),
         };
-        if (preview is not null)
+        if (others.Length > 0)
         {
-            main[330] = new[] { Preview(preview) };
+            main[330] = others;
         }
 
         return Tiff(main);

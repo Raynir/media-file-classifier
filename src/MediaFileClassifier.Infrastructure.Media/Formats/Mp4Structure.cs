@@ -16,6 +16,11 @@ internal static class Mp4Structure
     private const long MaxMovieBoxSize = 64 * 1024 * 1024;
 
     /// <summary>
+    /// The most top-level boxes read in search of the <c>moov</c> box. Real files have a handful before it.
+    /// </summary>
+    private const int MaxBoxes = 100_000;
+
+    /// <summary>
     /// Reads the top-level boxes up to the <c>moov</c> box, which can come before or after the media data.
     /// </summary>
     /// <param name="content">The file, positioned at the start.</param>
@@ -25,7 +30,7 @@ internal static class Mp4Structure
     {
         string? majorBrand = null;
         var header = new byte[16];
-        while (await TryReadExactlyAsync(content, header.AsMemory(0, 8), cancellationToken))
+        for (var count = 0; count < MaxBoxes && await TryReadExactlyAsync(content, header.AsMemory(0, 8), cancellationToken); count++)
         {
             long size = BinaryPrimitives.ReadUInt32BigEndian(header);
             var headerSize = 8;

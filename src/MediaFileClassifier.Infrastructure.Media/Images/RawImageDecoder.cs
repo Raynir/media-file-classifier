@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
+using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using SkiaSharp;
 
 namespace MediaFileClassifier.Infrastructure.Media.Images;
@@ -82,7 +83,9 @@ public sealed class RawImageDecoder : IImageFormatDecoder
         // A copy in memory, since a damaged DNG makes the codec seek to impossible positions. A .NET stream would throw
         // from inside native code then.
         content.Position = 0;
-        using var data = SKData.Create(content);
+        var bytes = new byte[content.Length];
+        content.ReadExactly(bytes);
+        using var data = SkiaDecoding.Wrap(bytes);
         var codec = SKCodec.Create(data);
         try
         {

@@ -3,7 +3,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 namespace MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 
 /// <summary>
-/// A running piece of work that is lost when its library closes, from <see cref="LibraryWorkRegistry.Begin"/>.
+/// A running piece of work on a library, from <see cref="LibraryWorkRegistry.Begin"/>. It is lost when the library
+/// closes, except an undo, which the close waits for.
 /// </summary>
 public sealed class LibraryWork : IDisposable
 {

@@ -21,6 +21,7 @@ using MediaFileClassifier.UseCases.Duplicates.Resolution.UndoDuplicateResolution
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Exclusions.RestoreExcludedItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -437,6 +438,22 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
 
         Assert.Equal(UndoDuplicateResolutionStatus.Undone, undo.Status);
         Assert.Equal(DuplicateGroupState.Open, (await bed.Library.Duplicates.GetAsync(group.Id, Token))!.State);
+    }
+
+    [Fact]
+    public async Task Undo_WhileTheLibraryIsClosing_LeavesTheEntryToBeUndoneLater()
+    {
+        var items = await AddCopiesAsync(2, hash: 7);
+        var group = await SingleGroupAsync();
+        var resolved = await ResolveAsync(group, items[0], DuplicateResolutionOptions.Default);
+        var command = new UndoDuplicateResolutionCommand(resolved.ResolutionId!.Value);
+
+        using (await bed.Services.GetRequiredService<LibraryWorkRegistry>().StopAsync(bed.Library))
+        {
+            Assert.Equal(UndoDuplicateResolutionStatus.NotFound, (await bed.Sender.Send(command, Token)).Status);
+        }
+
+        Assert.Equal(UndoDuplicateResolutionStatus.Undone, (await bed.Sender.Send(command, Token)).Status);
     }
 
     [Fact]

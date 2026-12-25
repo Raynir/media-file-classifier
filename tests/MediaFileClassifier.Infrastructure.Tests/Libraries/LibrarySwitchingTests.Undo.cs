@@ -5,9 +5,9 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Jobs;
-using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
 using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
@@ -61,7 +61,16 @@ public sealed partial class LibrarySwitchingTests
         // Nothing to ask about: the switch only waits.
         Assert.Empty(work.GetRunning(library));
         var switching = SwitchAsync(Archive);
-        await TestWait.UntilAsync(() => clock.GetUtcNow() > LibraryTestBed.Start + (2 * JobScheduler.StopGracePeriod), () => "the grace period didn't pass");
+        // Refused work means the switch is closing the library; only the time after that counts.
+        await TestWait.UntilAsync(
+            () =>
+            {
+                using var probe = work.Begin(library, LibraryWorkKind.Undo, Token);
+                return probe.Token.IsCancellationRequested;
+            },
+            () => "the switch didn't get to closing the library");
+        var closing = clock.GetUtcNow();
+        await TestWait.UntilAsync(() => clock.GetUtcNow() > closing + (2 * JobScheduler.StopGracePeriod), () => "the grace period didn't pass");
         Assert.False(switching.IsCompleted);
         Assert.Same(library, session.Current);
 

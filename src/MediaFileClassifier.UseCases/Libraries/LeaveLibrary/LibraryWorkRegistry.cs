@@ -4,7 +4,8 @@ namespace MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 
 /// <summary>
 /// Work on the open library that isn't a job, so it can't continue once the library closes (E02-S08-T02): each piece
-/// registers itself while it runs. The jobs that can't continue, the metadata export, are found in the library.
+/// registers itself while it runs. An undo also registers, so that closing waits for it. The jobs that can't continue,
+/// the metadata export, are found in the library.
 /// </summary>
 public sealed class LibraryWorkRegistry
 {

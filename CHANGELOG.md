@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- Library switcher (MFC-353, E02-S08-T01, D1007 to D1012): a button above the navigation tree shows the open library and lists the known ones, also from Library ▸ Switch library…. A library that can't be opened says why in its row, with Try again, Find folder…, Remove or Check for updates. Each row has a menu to open, show, remove from the list (with Undo) or delete. Switching asks first when an export, bulk action or backup would be lost, offers Switch back when work continues later, and greys the menus, tree and toolbar while the library opens.
 - MOV, MKV, WebM and AVI videos (MFC-669, E03-S08-T03): `.mov`, `.mkv`, `.webm` and `.avi` files are imported, thumbnailed, analyzed and searchable like MP4s, told apart by their content. Files without a video track are skipped. The video of a Live Photo is left out of the library, recognised by Apple's content identifier; the file on disk isn't touched. A video's date is Apple's local date with its time zone when the file has one, so iPhone videos sort next to photos of the same moment. Recordings that store no length, such as those of a browser, are analyzed by their first frame only (MFC-1211).
 - RAW camera pictures (MFC-673, E03-S08-T05): `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng` and `.raf` files are imported, thumbnailed, analyzed and searchable by the largest JPEG the camera embedded, if its longest edge has at least 512 pixels (D1031). Only a DNG without one is rendered from its sensor data, by SkiaSharp and up to 100 megapixels. The dimensions are those of the camera's picture. The File format filter has one entry for all of them, RAW.
 - HEIC/HEIF and AVIF pictures (MFC-665, MFC-667, E03-S08-T01 and T02): `.heic`, `.heif`, `.hif`, `.heics`, `.heifs`, `.avif` and `.avifs` files are imported, thumbnailed, analyzed and searchable, decoded by Windows (D1030). Only the main picture of a file is used, and transparency is lost. HEICs over 200 and AVIFs over 100 megapixels are imported without a thumbnail or analysis. Where the Microsoft Store extensions are missing, the files are imported and wait, Settings › General › App data links to the extensions, and the files are redone by themselves once they are installed.
@@ -19,7 +20,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 - Files imported in the last seconds before a library closed, by a switch or by quitting, were never analyzed on their own and stayed Pending (MFC-356). They are now queued in their own library before it closes, and analyzed when it is opened again.
 - The activity log entry of a job that ended while its library was closing went to the next library or was lost (MFC-356). It is now stored in the job's own library before that closes.
-- A metadata import that was paused when its library closed is found again when that library is opened (MFC-1204), and runs after Resume. Showing it comes with the library switcher.
+- A metadata import that was paused when its library closed is found again when that library is opened (MFC-1204): a toast says it is waiting, with Resume.
+- Switching libraries while a bulk edit or review action was being undone closed the library half way through the undo (MFC-1213). The switch now waits for the undo.
 
 ## 1.8.0 — 2026-12-24
 

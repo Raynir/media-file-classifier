@@ -29,6 +29,17 @@ public sealed class NotificationService(ISettingsStore settings, Action<Action>?
     /// </summary>
     public event EventHandler<Notification>? Raised;
 
+    /// <summary>
+    /// Raised with the key of toasts that no longer apply.
+    /// </summary>
+    public event EventHandler<string>? Dismissed;
+
+    /// <summary>
+    /// Takes back the toasts raised with a key, e.g. when what they offer no longer applies.
+    /// </summary>
+    /// <param name="key">The key of the notifications.</param>
+    public void Dismiss(string key) => post(() => Dismissed?.Invoke(this, key));
+
     /// <inheritdoc />
     public void Notify(Notification notification)
     {

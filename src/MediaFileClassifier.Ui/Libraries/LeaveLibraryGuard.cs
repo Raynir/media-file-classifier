@@ -14,9 +14,9 @@ public sealed class LeaveLibraryGuard(ISender sender, UnsavedChangesGuard unsave
 {
     /// <summary>
     /// Gets or sets how the user is asked about work that would be lost: <see langword="true"/> to leave and lose it.
-    /// It's called only when there is some. The dialog comes with MFC-353; until then the work is cancelled without asking.
+    /// It's called only when there is some.
     /// </summary>
-    public Func<LeaveLibraryStatus, Task<bool>> AskAboutLostWork { get; set; } = _ => Task.FromResult(true);
+    public Func<LeaveLibraryStatus, Task<bool>> AskAboutLostWork { get; set; } = SwitchLibraryPrompt.ShowAsync;
 
     /// <summary>
     /// Asks whether the open library may be left. Nothing is stopped here: the work goes on until the next library is open.

@@ -24,6 +24,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <param name="drops">Drag-and-drop import (E03-S06), or <c>null</c> where dropping isn't supported.</param>
     /// <param name="crashReport">The "didn't close properly" card (E19-S08), or <c>null</c> for none.</param>
     /// <param name="update">The update card (E19-S05), or <c>null</c> for none.</param>
+    /// <param name="switcher">The library switcher, or <see langword="null"/> where there's none.</param>
     /// <param name="shortcuts">The shortcut reference. Taking it also builds the keymap, which gives the
     /// commands their shortcuts.</param>
     /// <param name="about">The About overlay (MFC-1023).</param>
@@ -39,8 +40,21 @@ public sealed class MainWindowViewModel : ViewModelBase
         Notifications.ToastHostViewModel toasts,
         Libraries.DropImportViewModel? drops = null,
         Diagnostics.CrashReportViewModel? crashReport = null,
-        Updates.UpdateViewModel? update = null)
+        Updates.UpdateViewModel? update = null,
+        Libraries.LibrarySwitcherViewModel? switcher = null)
     {
+        Switcher = switcher;
+        if (switcher is not null)
+        {
+            switcher.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(Libraries.LibrarySwitcherViewModel.IsOpening))
+                {
+                    OnPropertyChanged(nameof(IsSwitching));
+                }
+            };
+        }
+
         Update = update;
         CrashReport = crashReport;
         Drops = drops;
@@ -73,6 +87,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <summary>
     /// Gets the "no model" banner (E06-S12-T04).
     /// </summary>
+    /// <summary>
+    /// Gets the library switcher above the navigation tree (E02-S08), or <see langword="null"/> where there's none.
+    /// </summary>
+    public Libraries.LibrarySwitcherViewModel? Switcher { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether a library is opening: the menus, tree, toolbar and details are disabled.
+    /// </summary>
+    public bool IsSwitching => Switcher?.IsOpening == true;
+
     public Models.ModelBannerViewModel ModelBanner { get; }
 
     /// <summary>

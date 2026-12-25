@@ -47,6 +47,7 @@ public sealed class ToastHostViewModel : ViewModelBase
         this.post = post ?? (action => Dispatcher.UIThread.Post(action));
         Toasts = new ReadOnlyObservableCollection<ToastViewModel>(toasts);
         service.Raised += (_, notification) => Show(notification);
+        service.Dismissed += (_, key) => Discard(key);
         jobs.Start();
     }
 
@@ -65,12 +66,7 @@ public sealed class ToastHostViewModel : ViewModelBase
         if (notification.Key is { } key)
         {
             // The same condition again replaces the earlier toast instead of piling up.
-            foreach (var same in toasts.Where(toast => toast.Notification.Key == key).ToList())
-            {
-                Remove(same);
-            }
-
-            waiting.RemoveAll(other => other.Key == key);
+            Discard(key);
         }
 
         if (toasts.Count >= MaxVisible)
@@ -87,6 +83,16 @@ public sealed class ToastHostViewModel : ViewModelBase
         }
 
         toasts.Add(new ToastViewModel(notification, clock, post, OnDismissed, RunActionAsync));
+    }
+
+    private void Discard(string key)
+    {
+        foreach (var same in toasts.Where(toast => toast.Notification.Key == key).ToList())
+        {
+            Remove(same);
+        }
+
+        waiting.RemoveAll(other => other.Key == key);
     }
 
     private void OnDismissed(ToastViewModel toast)

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Ui.Libraries;
 
 namespace MediaFileClassifier.Ui.Shortcuts;
 
@@ -15,14 +16,17 @@ public sealed class ShortcutHandler
 {
     private readonly Keymap keymap;
     private readonly ShortcutReferenceState reference;
+    private readonly LibraryOpener? opener;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ShortcutHandler"/> class.
     /// </summary>
     /// <param name="keymap">The keymap.</param>
     /// <param name="reference">Whether the shortcut reference is open; while it is, only its own shortcut works.</param>
-    public ShortcutHandler(Keymap keymap, ShortcutReferenceState reference)
+    /// <param name="opener">No shortcut runs while it opens a library, or <see langword="null"/> for none.</param>
+    public ShortcutHandler(Keymap keymap, ShortcutReferenceState reference, LibraryOpener? opener = null)
     {
+        this.opener = opener;
         this.keymap = keymap;
         this.reference = reference;
     }
@@ -75,7 +79,8 @@ public sealed class ShortcutHandler
         }
 
         e.Handled = true;
-        if (!reference.IsOpen || command.Id == ShortcutCommands.ShowReference)
+        // Nothing runs on a library that is closing (E02-S08).
+        if (opener is not { IsOpening: true } && (!reference.IsOpen || command.Id == ShortcutCommands.ShowReference))
         {
             _ = command.ExecuteAsync();
         }

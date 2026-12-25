@@ -188,6 +188,13 @@ public static class UiModule
         services.AddTransient<DeleteLibraryViewModel>();
         services.AddSingleton<Func<DeleteLibraryViewModel>>(provider => provider.GetRequiredService<DeleteLibraryViewModel>);
         services.AddSingleton<LeaveLibraryGuard>();
+        services.AddSingleton<LibrarySwitchNotices>();
+        services.AddSingleton<LibrarySwitcherViewModel>();
+        services.AddSingleton(provider => new Lazy<LibrarySwitcherViewModel>(provider.GetRequiredService<LibrarySwitcherViewModel>));
+        services.AddSingleton(provider => new Lazy<LibrarySwitchNotices>(provider.GetRequiredService<LibrarySwitchNotices>));
+        services.AddSingleton(provider => new Lazy<LibraryOpener>(provider.GetRequiredService<LibraryOpener>));
+        services.AddSingleton(provider => new Lazy<CommandRegistry>(provider.GetRequiredService<CommandRegistry>));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, LibrarySwitcherCommands>());
         services.AddSingleton<LibraryDialogs>();
         services.TryAddSingleton<IModelDialogs, ModelDialogs>();
         services.AddSingleton<ModelBannerViewModel>();

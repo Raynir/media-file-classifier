@@ -7543,4 +7543,163 @@ Destination: {2}</value>
   <data name="Conflicts_IncomingName" xml:space="preserve">
     <value>Take incoming: {0}</value>
   </data>
+  <data name="Command_SwitchLibrary" xml:space="preserve">
+    <value>_Switch library…</value>
+  </data>
+  <data name="Switcher_ButtonName" xml:space="preserve">
+    <value>Library: {0}, switch library</value>
+  </data>
+  <data name="Switcher_NoneName" xml:space="preserve">
+    <value>No library open, choose a library</value>
+  </data>
+  <data name="Switcher_NoneOpen" xml:space="preserve">
+    <value>No library open</value>
+  </data>
+  <data name="Switcher_RailToolTip" xml:space="preserve">
+    <value>Library: {0}</value>
+  </data>
+  <data name="Switcher_Opening" xml:space="preserve">
+    <value>Opening {0}…</value>
+  </data>
+  <data name="Switcher_ListName" xml:space="preserve">
+    <value>Libraries</value>
+  </data>
+  <data name="Switcher_Empty" xml:space="preserve">
+    <value>No libraries yet</value>
+  </data>
+  <data name="Switcher_Create" xml:space="preserve">
+    <value>Create library…</value>
+  </data>
+  <data name="Switcher_Open" xml:space="preserve">
+    <value>Open library…</value>
+  </data>
+  <data name="Switcher_Row" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Switcher_RowOpenNow" xml:space="preserve">
+    <value>{0}, open now, {1}</value>
+  </data>
+  <data name="Switcher_RowUnavailable" xml:space="preserve">
+    <value>{0}, unavailable, {1}</value>
+  </data>
+  <data name="Switcher_MoreActions" xml:space="preserve">
+    <value>More actions for {0}</value>
+  </data>
+  <data name="Switcher_MenuOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Switcher_ShowInFolder" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="Switcher_RemoveFromList" xml:space="preserve">
+    <value>Remove from list</value>
+  </data>
+  <data name="Switcher_RemoveHelp" xml:space="preserve">
+    <value>Keeps the library on disk</value>
+  </data>
+  <data name="Switcher_Delete" xml:space="preserve">
+    <value>Delete library from disk…</value>
+  </data>
+  <data name="Switcher_DeleteHelp" xml:space="preserve">
+    <value>Deletes its data and backups. Your photos and videos stay</value>
+  </data>
+  <data name="Switcher_DeleteName" xml:space="preserve">
+    <value>Delete library from disk. Deletes its data and backups. Your photos and videos stay</value>
+  </data>
+  <data name="Switcher_IsOpen" xml:space="preserve">
+    <value>This library is open</value>
+  </data>
+  <data name="Switcher_NotFound" xml:space="preserve">
+    <value>Folder not found</value>
+  </data>
+  <data name="Switcher_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Switcher_FindFolder" xml:space="preserve">
+    <value>Find folder…</value>
+  </data>
+  <data name="Switcher_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Switcher_CheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Switcher_Reason_NotFound" xml:space="preserve">
+    <value>Folder not found. Is its drive connected?</value>
+  </data>
+  <data name="Switcher_Reason_InUse" xml:space="preserve">
+    <value>Open in another window of the app.</value>
+  </data>
+  <data name="Switcher_Reason_NewerVersion" xml:space="preserve">
+    <value>Made by a newer version of the app. Update the app to open it.</value>
+  </data>
+  <data name="Switcher_Reason_NotWritable" xml:space="preserve">
+    <value>The app can't write to its folder. Check that the drive is connected and not read-only.</value>
+  </data>
+  <data name="Switcher_Reason_NotALibrary" xml:space="preserve">
+    <value>This folder isn't a Media File Classifier library anymore.</value>
+  </data>
+  <data name="Switcher_Reason_MigrationFailed" xml:space="preserve">
+    <value>It couldn't be updated to this version of the app.</value>
+  </data>
+  <data name="Switcher_Reason_AlreadyExists" xml:space="preserve">
+    <value>The app can't open this folder.</value>
+  </data>
+  <data name="Switcher_OtherLibrary" xml:space="preserve">
+    <value>That folder holds another library, {0}.</value>
+  </data>
+  <data name="Switcher_OpenAnyway" xml:space="preserve">
+    <value>Open it anyway</value>
+  </data>
+  <data name="Switcher_FindPick" xml:space="preserve">
+    <value>Find the library's folder</value>
+  </data>
+  <data name="Switcher_Failed" xml:space="preserve">
+    <value>{0} couldn't be opened. {1}</value>
+  </data>
+  <data name="Switcher_ShowLibraries" xml:space="preserve">
+    <value>Show libraries</value>
+  </data>
+  <data name="Switcher_Removed" xml:space="preserve">
+    <value>{0} was removed from the list. Its files are still on disk.</value>
+  </data>
+  <data name="Switcher_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Switcher_AnnounceOpening" xml:space="preserve">
+    <value>Opening {0}.</value>
+  </data>
+  <data name="Switcher_AnnounceOpened" xml:space="preserve">
+    <value>{0} is open.</value>
+  </data>
+  <data name="DeleteLibrary_JustRemove" xml:space="preserve">
+    <value>Just remove it from the list</value>
+  </data>
+  <data name="SwitchLibrary_Title" xml:space="preserve">
+    <value>Switch library?</value>
+  </data>
+  <data name="SwitchLibrary_MetadataExport" xml:space="preserve">
+    <value>Exporting metadata will be cancelled.</value>
+  </data>
+  <data name="SwitchLibrary_BulkAction" xml:space="preserve">
+    <value>The bulk action will stop. Changes made so far are kept.</value>
+  </data>
+  <data name="SwitchLibrary_Backup" xml:space="preserve">
+    <value>The backup will be cancelled.</value>
+  </data>
+  <data name="SwitchLibrary_Stay" xml:space="preserve">
+    <value>Stay</value>
+  </data>
+  <data name="SwitchLibrary_Switch" xml:space="preserve">
+    <value>Switch</value>
+  </data>
+  <data name="LibrarySwitch_Continues_One" xml:space="preserve">
+    <value>1 item in {0} will continue when you open it again.</value>
+  </data>
+  <data name="LibrarySwitch_Continues_Other" xml:space="preserve">
+    <value>{0} items in {1} will continue when you open it again.</value>
+  </data>
+  <data name="LibrarySwitch_SwitchBack" xml:space="preserve">
+    <value>Switch back</value>
+  </data>
 </root>

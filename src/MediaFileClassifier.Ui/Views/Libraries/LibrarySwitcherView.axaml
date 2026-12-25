@@ -1,0 +1,198 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Libraries"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Libraries.LibrarySwitcherView"
+             x:DataType="vm:LibrarySwitcherViewModel">
+  <!-- The library switcher (E02-S08, mfc-notes/designs/E02-S08-library-switcher.md): the button and its list. -->
+  <UserControl.Styles>
+    <Style Selector="ListBox#Libraries ListBoxItem" x:DataType="vm:LibrarySwitcherRowViewModel">
+      <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <!-- The open library: the selected fill and border, and a tick (never colour alone). -->
+    <Style Selector="Border.LibraryRow">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.LibraryRow.Current">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    </Style>
+    <Style Selector="MenuItem TextBlock.Help">
+      <Setter Property="MaxWidth" Value="260" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="MenuItem.Destructive TextBlock.Label">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
+    <Style Selector="MenuItem.Destructive PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!-- Expanded panel and drawer. -->
+    <Button x:Name="SwitcherButton"
+            IsVisible="{Binding !Layout.Navigation.IsRail}"
+            IsEnabled="{Binding IsIdle}"
+            Command="{Binding ToggleListCommand}"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            Margin="{DynamicResource Padding.Header}"
+            ToolTip.Tip="{Binding ButtonToolTip}"
+            AutomationProperties.Name="{Binding ButtonName}">
+      <DockPanel>
+        <Panel DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center">
+          <PathIcon Data="{StaticResource Icon.Library}" IsVisible="{Binding IsIdle}" />
+          <ProgressBar IsIndeterminate="True" Width="16" MinWidth="16" IsVisible="{Binding IsOpening}" />
+        </Panel>
+        <Panel DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center">
+          <PathIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !IsListOpen}" />
+          <PathIcon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding IsListOpen}" />
+        </Panel>
+        <TextBlock x:Name="ButtonText" Text="{Binding ButtonText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </DockPanel>
+    </Button>
+
+    <!-- The icon rail. -->
+    <Button x:Name="RailButton"
+            Classes="Icon"
+            IsVisible="{Binding Layout.Navigation.IsRail}"
+            IsEnabled="{Binding IsIdle}"
+            Command="{Binding ToggleListCommand}"
+            HorizontalAlignment="Center"
+            ToolTip.Tip="{Binding RailToolTip}"
+            AutomationProperties.Name="{Binding ButtonName}">
+      <PathIcon Data="{StaticResource Icon.Library}" />
+    </Button>
+
+    <TextBlock x:Name="Announcer"
+               Text="{Binding Announcement}"
+               Width="0"
+               Height="0"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <Popup x:Name="ListPopup" IsLightDismissEnabled="True">
+      <Border x:Name="ListBorder"
+              Classes="Panel"
+              BorderThickness="1"
+              BorderBrush="{DynamicResource Brush.Border.Divider}"
+              CornerRadius="{DynamicResource Radius.Control}"
+              Padding="{DynamicResource Padding.Compact}"
+              Width="360">
+        <StackPanel Spacing="{DynamicResource Space.XS}">
+          <TextBlock Classes="Secondary"
+                     Text="{l:Loc Switcher_Empty}"
+                     IsVisible="{Binding IsEmpty}"
+                     Margin="{DynamicResource Padding.Compact}" />
+          <ListBox x:Name="Libraries"
+                   ItemsSource="{Binding Rows}"
+                   IsEnabled="{Binding IsIdle}"
+                   MaxHeight="480"
+                   Background="Transparent"
+                   IsTextSearchEnabled="True"
+                   AutomationProperties.Name="{l:Loc Switcher_ListName}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:LibrarySwitcherRowViewModel">
+                <Border Classes="LibraryRow"
+                        Classes.Current="{Binding IsOpen}"
+                        CornerRadius="{DynamicResource Radius.Control}"
+                        Padding="{DynamicResource Padding.Compact}">
+                  <StackPanel Spacing="{DynamicResource Space.XS}">
+                    <Grid ColumnDefinitions="24,*,Auto">
+                      <PathIcon Data="{StaticResource Icon.Check}" IsVisible="{Binding IsOpen}" VerticalAlignment="Top" />
+                      <PathIcon Data="{StaticResource Icon.Warning}"
+                                IsVisible="{Binding HasProblem}"
+                                Foreground="{DynamicResource Brush.Status.Missing.Foreground}"
+                                VerticalAlignment="Top" />
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="Secondary"
+                                   Text="{Binding Path}"
+                                   ToolTip.Tip="{Binding Path}"
+                                   TextTrimming="PathSegmentEllipsis" />
+                      </StackPanel>
+                      <Button Grid.Column="2"
+                              Classes="Icon RowMenu"
+                              VerticalAlignment="Top"
+                              AutomationProperties.Name="{Binding MoreActionsName}">
+                        <PathIcon Data="{StaticResource Icon.More}" />
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="{l:Loc Switcher_MenuOpen}"
+                                      Command="{Binding OpenCommand}"
+                                      ToolTip.Tip="{Binding OpenWhy}"
+                                      ToolTip.ShowOnDisabled="True" />
+                            <MenuItem Header="{l:Loc Switcher_ShowInFolder}"
+                                      Command="{Binding ShowInFolderCommand}"
+                                      ToolTip.Tip="{Binding ShowInFolderWhy}"
+                                      ToolTip.ShowOnDisabled="True" />
+                            <MenuItem Command="{Binding RemoveCommand}">
+                              <MenuItem.Header>
+                                <StackPanel>
+                                  <TextBlock Text="{l:Loc Switcher_RemoveFromList}" />
+                                  <TextBlock Classes="Secondary Help" Text="{Binding RemoveHelp}" />
+                                </StackPanel>
+                              </MenuItem.Header>
+                            </MenuItem>
+                            <Separator />
+                            <MenuItem Classes="Destructive"
+                                      Command="{Binding DeleteCommand}"
+                                      AutomationProperties.Name="{l:Loc Switcher_DeleteName}">
+                              <MenuItem.Icon>
+                                <PathIcon Data="{StaticResource Icon.Warning}" />
+                              </MenuItem.Icon>
+                              <MenuItem.Header>
+                                <StackPanel>
+                                  <TextBlock Classes="Label" Text="{l:Loc Switcher_Delete}" />
+                                  <TextBlock Classes="Secondary Help" Text="{Binding DeleteHelp}" />
+                                </StackPanel>
+                              </MenuItem.Header>
+                            </MenuItem>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
+                    </Grid>
+
+                    <StackPanel Margin="24,0,0,0" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasProblem}">
+                      <TextBlock x:Name="ReasonText" Text="{Binding Reason}" TextWrapping="Wrap" />
+                      <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.XS}">
+                        <Button Content="{l:Loc Switcher_TryAgain}" Command="{Binding TryAgainCommand}" IsVisible="{Binding CanTryAgain}" />
+                        <Button Content="{l:Loc Switcher_FindFolder}" Command="{Binding FindFolderCommand}" IsVisible="{Binding CanFindFolder}" />
+                        <Button Content="{l:Loc Switcher_Remove}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemoveInline}" />
+                        <Button Content="{l:Loc Switcher_CheckForUpdates}" Command="{Binding CheckForUpdatesCommand}" IsVisible="{Binding CanCheckForUpdates}" />
+                      </WrapPanel>
+                    </StackPanel>
+
+                    <StackPanel Margin="24,0,0,0" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasOtherLibrary}">
+                      <TextBlock Text="{Binding OtherLibraryText}" TextWrapping="Wrap" />
+                      <Button Content="{l:Loc Switcher_OpenAnyway}" Command="{Binding OpenOtherCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <Separator />
+          <Button x:Name="CreateButton"
+                  Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left"
+                  HorizontalAlignment="Stretch"
+                  Content="{l:Loc Switcher_Create}"
+                  Command="{Binding CreateLibraryCommand}"
+                  IsEnabled="{Binding IsIdle}"
+                  IsVisible="{Binding CanUseDialogs}" />
+          <Button x:Name="OpenButton"
+                  Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left"
+                  HorizontalAlignment="Stretch"
+                  Content="{l:Loc Switcher_Open}"
+                  Command="{Binding OpenLibraryCommand}"
+                  IsEnabled="{Binding IsIdle}"
+                  IsVisible="{Binding CanUseDialogs}" />
+        </StackPanel>
+      </Border>
+    </Popup>
+  </Panel>
+</UserControl>

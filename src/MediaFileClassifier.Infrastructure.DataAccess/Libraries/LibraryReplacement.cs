@@ -47,13 +47,14 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
     public static bool IsPending(LibraryLayout layout) => File.Exists(Path.Combine(layout.BackupsDirectory, JournalFileName));
 
     /// <summary>
-    /// Gets where the library's database is right now, also in the middle of a swap.
+    /// Gets where the library's database is right now, also in the middle of a swap: the one <see cref="RecoverAsync"/>
+    /// puts in place, even while the other one is there.
     /// </summary>
     /// <param name="layout">The library.</param>
     /// <returns>The path; the usual one when it can't be told.</returns>
     public static string FindDatabase(LibraryLayout layout)
     {
-        if (!File.Exists(layout.DatabasePath) && Read(layout) is { } journal)
+        if (IsPending(layout) && TryRead(layout) is { } journal)
         {
             var kept = PathOf(layout, journal.FinishAfterCrash ? journal.Source : journal.Keep, LibraryLayout.DatabaseFileName);
             return File.Exists(kept) ? kept : layout.DatabasePath;
@@ -73,6 +74,12 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
     /// <returns>A task that completes when the files are swapped.</returns>
     public async Task SwapAsync(string source, string keep, bool withPictures, bool finishAfterCrash = false)
     {
+        if (IsPending(layout))
+        {
+            // Its journal says where the library's files are. Only the next open may end it.
+            throw new IOException($"{JournalPath} is from a replacement that hasn't ended.");
+        }
+
         var parts = (withPictures ? DatabaseParts.Concat(PictureParts) : DatabaseParts)
             .Select(name => new SwapPart(name, HadLive: Exists(LivePath(name)), HasSource: Exists(PathOf(layout, source, name))))
             .ToList();
@@ -102,14 +109,14 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
         {
             File.Delete(layout.DatabasePath + "-shm");
             await ForwardAsync(journal).ConfigureAwait(false);
-            File.Delete(JournalPath);
+            await DeleteJournalAsync().ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             try
             {
                 await BackwardAsync(journal).ConfigureAwait(false);
-                File.Delete(JournalPath);
+                await DeleteJournalAsync().ConfigureAwait(false);
             }
             catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
             {
@@ -158,7 +165,7 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
                 LogRecovered(layout.RootDirectory, journal.FinishAfterCrash ? "finished" : "turned back");
             }
 
-            File.Delete(JournalPath);
+            await DeleteJournalAsync().ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -209,6 +216,18 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
         }
     }
 
+    private static SwapJournal? TryRead(LibraryLayout layout)
+    {
+        try
+        {
+            return Read(layout);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     // A virus scanner can hold a file that was just written, which stops its folder from being renamed for a moment.
     internal static async Task MoveAsync(string from, string to)
     {
@@ -234,18 +253,54 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
         }
     }
 
+    private async Task DeleteJournalAsync()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Delete(JournalPath);
+                return;
+            }
+            catch (Exception exception) when (attempt < MoveAttempts && exception is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(MoveRetryDelay, TimeProvider.System).ConfigureAwait(false);
+            }
+        }
+    }
+
     private string LivePath(string part) => Path.Combine(layout.RootDirectory, part);
 
     private void Write(SwapJournal journal)
     {
         var temporary = Path.Combine(layout.BackupsDirectory, JournalTemporaryFileName);
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        try
         {
-            JsonSerializer.Serialize(stream, journal, SwapJournalContext.Default.SwapJournal);
-            stream.Flush(flushToDisk: true);
-        }
+            using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, journal, SwapJournalContext.Default.SwapJournal);
+                stream.Flush(flushToDisk: true);
+            }
 
-        File.Move(temporary, JournalPath, overwrite: true);
+            File.Move(temporary, JournalPath, overwrite: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            TryDeleteFile(temporary);
+            throw;
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The next swap writes over it.
+        }
     }
 
     // Both directions skip what is done already, so they can start again from any point.

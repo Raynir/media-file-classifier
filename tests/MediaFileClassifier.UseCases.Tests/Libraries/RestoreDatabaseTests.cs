@@ -20,6 +20,7 @@ public sealed class RestoreDatabaseTests : IDisposable
     private readonly TemporaryFolder folder = new();
     private readonly FakeLibraryStore store = new();
     private readonly FakeLibrarySession session = new();
+    private readonly CheckHook check = new();
     private readonly ServiceProvider services;
     private readonly LibraryLayout layout;
     private readonly string backup;
@@ -37,6 +38,7 @@ public sealed class RestoreDatabaseTests : IDisposable
             .AddSingleton<ISettingsStore>(new InMemorySettingsStore())
             .AddSingleton<IMediaFileSource>(new FakeFolderSource())
             .AddSingleton<ILibraryRestoreFiles>(new FakeLibraryRestoreFiles())
+            .AddSingleton(check)
             .AddTransient<IRequestHandler<CheckLibraryIntegrityQuery, IntegrityReport>, CheckAfterCleanUp>()
             .BuildServiceProvider();
 
@@ -62,6 +64,33 @@ public sealed class RestoreDatabaseTests : IDisposable
 
         Assert.Null(result.Failure);
         Assert.NotNull(result.Report);
+        Assert.Equal(kept, result.DamagedPath);
+    }
+
+    // MFC-365: the database is replaced, so the caller must hear that, and where the old one is.
+    [Fact]
+    public async Task Restore_TheCheckCantRun_StillSaysWhereTheOldDatabaseIs()
+    {
+        await Sender.Send(new OpenLibraryCommand(layout.RootDirectory), Token);
+        check.Before = () => throw new ObjectDisposedException("library");
+
+        var result = await Sender.Send(new RestoreDatabaseCommand(backup, IsDamaged: true), Token);
+
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Report);
+        Assert.Equal(kept, result.DamagedPath);
+    }
+
+    [Fact]
+    public async Task Restore_AnotherLibraryIsOpenedDuringTheCheck_DoesntReportOnThatOne()
+    {
+        await Sender.Send(new OpenLibraryCommand(layout.RootDirectory), Token);
+        check.Before = () => Sender.Send(new OpenLibraryCommand(folder.Combine("Other.mfc")), Token);
+
+        var result = await Sender.Send(new RestoreDatabaseCommand(backup, IsDamaged: true), Token);
+
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Report);
         Assert.Equal(kept, result.DamagedPath);
     }
 
@@ -101,12 +130,18 @@ public sealed class RestoreDatabaseTests : IDisposable
         folder.Dispose();
     }
 
+    private sealed class CheckHook
+    {
+        public Func<Task> Before { get; set; } = () => Task.CompletedTask;
+    }
+
     // Ends only when the clean-up that the opened library started has ended.
-    private sealed class CheckAfterCleanUp(KeptLibraryCleanup cleanup) : IRequestHandler<CheckLibraryIntegrityQuery, IntegrityReport>
+    private sealed class CheckAfterCleanUp(KeptLibraryCleanup cleanup, CheckHook hook) : IRequestHandler<CheckLibraryIntegrityQuery, IntegrityReport>
     {
         public async Task<IntegrityReport> Handle(CheckLibraryIntegrityQuery request, CancellationToken cancellationToken)
         {
             await cleanup.Running.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+            await hook.Before();
             return new IntegrityReport([]);
         }
     }

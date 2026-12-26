@@ -3621,6 +3621,9 @@
   <data name="Integrity_RestoredDamaged" xml:space="preserve">
     <value>The backup from {0:g} was restored, but the integrity check still found problems. The damaged database is kept in the backups folder.</value>
   </data>
+  <data name="Integrity_RestoredUnchecked" xml:space="preserve">
+    <value>The backup from {0:g} was restored, but it couldn't be checked. Changes made after that date are lost. The old database is kept as {1}.</value>
+  </data>
   <data name="Integrity_RestoreFailed" xml:space="preserve">
     <value>The backup couldn't be restored: {0}. The library wasn't changed.</value>
   </data>

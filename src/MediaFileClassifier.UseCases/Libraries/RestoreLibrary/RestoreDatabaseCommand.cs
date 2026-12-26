@@ -61,7 +61,7 @@ public enum RestoreLibraryFailure
 /// The result of <see cref="RestoreDatabaseCommand"/>.
 /// </summary>
 /// <param name="Failure">Why it wasn't restored, or <c>null</c> when it was.</param>
-/// <param name="Report">After a restore, the integrity check of the restored library.</param>
+/// <param name="Report">After a restore, the integrity check of the restored library, or <c>null</c> when it couldn't run.</param>
 /// <param name="DamagedPath">Where the damaged database is kept, once it was moved.</param>
 public sealed record RestoreLibraryResult(RestoreLibraryFailure? Failure, IntegrityReport? Report = null, string? DamagedPath = null)
 {
@@ -131,8 +131,31 @@ public sealed class RestoreDatabaseCommandHandler(
             return replaced;
         }
 
-        var report = await sender.Send(new CheckLibraryIntegrityQuery(), CancellationToken.None).ConfigureAwait(false);
-        return replaced with { Report = report };
+        return replaced with { Report = await CheckAsync(library.Layout.RootDirectory).ConfigureAwait(false) };
+    }
+
+    // The database is replaced whether the check runs or not, and the caller must hear where the old one is.
+    private async Task<IntegrityReport?> CheckAsync(string directory)
+    {
+        try
+        {
+            var report = await sender.Send(new CheckLibraryIntegrityQuery(), CancellationToken.None).ConfigureAwait(false);
+            if (session.Current is { } library && RecentLibraries.SamePath(library.Layout.RootDirectory, directory))
+            {
+                return report;
+            }
+
+            // It may be the check of the library that was opened meanwhile.
+            logger.LogWarning("{Library} was closed before its check after a restore ended", directory);
+        }
+#pragma warning disable CA1031 // E.g. the library was closed during the check.
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+#pragma warning restore CA1031
+        {
+            logger.LogError(exception, "Couldn't check {Library} after its database was replaced", directory);
+        }
+
+        return null;
     }
 
     private async Task<RestoreLibraryResult> ReplaceAsync(IOpenLibrary library, string backup, bool isDamaged)

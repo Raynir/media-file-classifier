@@ -49,6 +49,7 @@ public static class IntegrityReportText
         return result.Failure switch
         {
             null when result.Report is { IsOk: false } => localizer.Format("Integrity_RestoredDamaged", When(backup)),
+            null when result.Report is null => localizer.Format("Integrity_RestoredUnchecked", When(backup), result.DamagedPath),
             null => localizer.Format("Integrity_Restored", When(backup)),
             RestoreLibraryFailure.NotPutBack => localizer.Format("Integrity_NotPutBack", result.DamagedPath),
             { } failure => localizer.Format("Integrity_RestoreFailed", localizer.Get("Integrity_Reason_" + failure)),

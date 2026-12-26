@@ -224,14 +224,15 @@ public sealed class MaintenanceCommandsTests
     [Theory]
     [InlineData(null, true, "The backup from {0} was restored and passed the integrity check. Changes made after that date are lost.")]
     [InlineData(null, false, "The backup from {0} was restored, but the integrity check still found problems. The damaged database is kept in the backups folder.")]
+    [InlineData(null, null, "The backup from {0} was restored, but it couldn't be checked. Changes made after that date are lost. The old database is kept as D:\\kept.db.")]
     [InlineData(RestoreLibraryFailure.BackupDamaged, true, "The backup couldn't be restored: the backup is damaged too. The library wasn't changed.")]
     [InlineData(RestoreLibraryFailure.NotReplaced, true, "The backup couldn't be restored: the library files couldn't be replaced. The library wasn't changed.")]
     [InlineData(RestoreLibraryFailure.OpenFailed, true, "The backup couldn't be restored: the restored library couldn't be opened. The library wasn't changed.")]
     [InlineData(RestoreLibraryFailure.NotPutBack, true, "The backup couldn't be restored, and the damaged database couldn't be put back. It's kept as D:\\kept.db.")]
-    public async Task CheckIntegrity_RestoreBackup_RestoresIt_AndSaysHowItWent(RestoreLibraryFailure? failure, bool healthyAfter, string expected)
+    public async Task CheckIntegrity_RestoreBackup_RestoresIt_AndSaysHowItWent(RestoreLibraryFailure? failure, bool? healthyAfter, string expected)
     {
         sender.OnCheck = _ => Task.FromResult(new IntegrityReport(Problems, Backup));
-        sender.OnRestore = _ => new RestoreLibraryResult(failure, failure is null ? new IntegrityReport(healthyAfter ? [] : Problems) : null, @"D:\kept.db");
+        sender.OnRestore = _ => new RestoreLibraryResult(failure, failure is null && healthyAfter is { } healthy ? new IntegrityReport(healthy ? [] : Problems) : null, @"D:\kept.db");
         dialogs.Answer = true;
 
         await Commands().CheckIntegrityAsync();

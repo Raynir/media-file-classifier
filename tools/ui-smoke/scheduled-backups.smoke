@@ -1,0 +1,21 @@
+# Automatic backups and their pruning (MFC-368): one manual and three automatic backups, of which two stay.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/scheduled-backups.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+library sample
+wait-for idle
+
+start library.back-up
+wait-for dialog-visible BackUpButton
+dialog-click BackUpButton
+wait-for dialog-visible ShowInFolderButton
+dialog-click DoneCloseButton
+expect-backups 0 1
+
+overdue-backup Daily 2
+expect-backups 1 1
+overdue-backup Weekly 2
+expect-backups 2 1
+shot 01-silent-after-two
+overdue-backup Monthly 1
+expect-backups 1 1

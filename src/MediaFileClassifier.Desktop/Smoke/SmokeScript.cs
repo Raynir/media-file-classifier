@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Avalonia.Input;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 
 namespace MediaFileClassifier.Desktop.Smoke;
 
@@ -41,7 +42,7 @@ internal static class SmokeScript
     {
         "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-review", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates",
-        "folder-mode", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy",
+        "folder-mode", "overdue-backup", "expect-backups", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy",
     };
 
     /// <summary>
@@ -172,6 +173,20 @@ internal static class SmokeScript
                 break;
             case "dialog-focus":
                 error = step.Argument.Length > 0 ? null : "expected a control name";
+                break;
+            case "overdue-backup":
+                error = step.Argument.Split(' ') is [var interval, var keep]
+                    && Enum.TryParse<BackupInterval>(interval, out var every) && Enum.IsDefined(every)
+                    && int.TryParse(keep, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    ? null
+                    : "expected Daily, Weekly or Monthly and how many to keep, e.g. 'Daily 2'";
+                break;
+            case "expect-backups":
+                error = step.Argument.Split(' ') is [var automatic, var manual]
+                    && int.TryParse(automatic, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    && int.TryParse(manual, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    ? null
+                    : "expected the number of automatic and of manual backups, e.g. '2 1'";
                 break;
             case "nav":
                 error = step.Argument.Length > 0 ? null : "expected a navigation entry key, e.g. duplicates";

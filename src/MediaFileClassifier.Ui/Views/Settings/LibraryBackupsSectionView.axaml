@@ -4,13 +4,45 @@
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              x:Class="MediaFileClassifier.Ui.Views.Settings.LibraryBackupsSectionView"
              x:DataType="vm:LibraryBackupsSectionViewModel">
-  <!-- Settings › Library › Backups (E02-S09, design section 6): the last backup, the two commands, the folder and Undo restore. -->
+  <!-- Settings › Library › Backups (E02-S09, design section 6): the last backup, the two commands, the automatic
+       backups, the folder and Undo restore. -->
   <StackPanel Spacing="{DynamicResource Space.M}">
     <TextBlock x:Name="LastBackupText" Text="{Binding LastBackupText}" IsVisible="{Binding HasLibrary}" TextWrapping="Wrap" />
+    <TextBlock x:Name="DueText" Classes="Secondary" Text="{l:Loc Backups_Due}" IsVisible="{Binding IsDue}" TextWrapping="Wrap" />
+    <StackPanel x:Name="FailedPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasFailed}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+        <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" VerticalAlignment="Center" />
+        <TextBlock x:Name="FailedText" Grid.Column="1" Text="{Binding FailedText}" Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button x:Name="SectionTryAgainButton" Grid.Column="2" Content="{l:Loc Backup_TryAgain}" Command="{Binding TryAgainCommand}" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock Classes="Secondary" Text="{Binding BlockedText}" IsVisible="{Binding IsBlocked}" TextWrapping="Wrap" />
+    </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
       <Button x:Name="BackUpNowButton" Content="{l:Loc Backups_BackUpNow}" Command="{Binding BackUp}" ToolTip.Tip="{Binding BackUp.ToolTip}" />
       <Button x:Name="RestoreNowButton" Content="{l:Loc Backups_Restore}" Command="{Binding Restore}" ToolTip.Tip="{Binding Restore.ToolTip}" />
     </StackPanel>
+    <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space.M}"
+          RowSpacing="{DynamicResource Space.S}" IsVisible="{Binding HasLibrary}">
+      <TextBlock Classes="Label" Text="{l:Loc Backups_Automatic}" VerticalAlignment="Center" />
+      <ComboBox x:Name="IntervalChoice" Grid.Column="1" ItemsSource="{Binding IntervalOptions}" SelectedItem="{Binding SelectedInterval}"
+                MinWidth="140" AutomationProperties.Name="{l:Loc Backups_Automatic}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ChoiceOptionViewModel">
+            <TextBlock Text="{Binding Label}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Grid.Row="1" Classes="Label" Text="{l:Loc Backups_KeepLast}" VerticalAlignment="Center" IsVisible="{Binding IsAutomatic}" />
+      <NumericUpDown x:Name="KeepLastBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                     Value="{Binding KeepLast}" Minimum="{Binding MinKeepLast}" Maximum="{Binding MaxKeepLast}" ClipValueToMinMax="True"
+                     Increment="1" FormatString="0" ParsingNumberStyle="Integer" IsVisible="{Binding IsAutomatic}" LostFocus="OnKeepLastLostFocus"
+                     AutomationProperties.Name="{l:Loc Backups_KeepLast_Name}" />
+      <TextBlock x:Name="DeletesText" Grid.Row="2" Grid.Column="1" Classes="Secondary" Text="{l:Loc Backups_Deletes}" MaxWidth="460"
+                 TextWrapping="Wrap" IsVisible="{Binding IsAutomatic}" />
+      <CheckBox x:Name="AutomaticThumbnailsBox" Grid.Row="3" Grid.Column="1" Content="{l:Loc Backup_Thumbnails}"
+                IsChecked="{Binding IncludeThumbnails}" IsVisible="{Binding IsAutomatic}" />
+    </Grid>
     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding HasLibrary}">
       <TextBlock Classes="Label" Text="{l:Loc Backup_Folder}" VerticalAlignment="Center" />
       <TextBlock x:Name="FolderText" Grid.Column="1" Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" TextTrimming="PathSegmentEllipsis" VerticalAlignment="Center" />
@@ -19,6 +51,7 @@
       <Button x:Name="ShowFolderButton" Grid.Column="3" Content="{l:Loc Backup_ShowInFolder}" Command="{Binding ShowFolderCommand}" />
     </Grid>
     <TextBlock Classes="Secondary" Text="{l:Loc Backups_EarlierStay}" IsVisible="{Binding FolderChanged}" TextWrapping="Wrap" />
+    <TextBlock x:Name="OnlyOpenText" Classes="Secondary" Text="{l:Loc Backups_OnlyOpen}" IsVisible="{Binding IsAutomatic}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding CanUndo}">
       <TextBlock x:Name="RestoredText" Text="{Binding RestoredText}" VerticalAlignment="Center" />
       <Button x:Name="UndoRestoreButton" Content="{l:Loc Restore_Undo}" Command="{Binding UndoRestoreCommand}" />

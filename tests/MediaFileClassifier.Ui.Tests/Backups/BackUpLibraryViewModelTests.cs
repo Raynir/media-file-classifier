@@ -7,6 +7,7 @@ using MediaFileClassifier.Ui.ViewModels.Backups;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 using MediaFileClassifier.UseCases.Libraries.DeleteLibrary;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupEstimate;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 
 namespace MediaFileClassifier.Ui.Tests.Backups;
 
@@ -222,6 +223,92 @@ public sealed class BackUpLibraryViewModelTests
         var window = new BackUpLibraryViewModel(bed.Sender, bed.Session, bed.Runner, bed.Settings, bed.Platform, drives, bed.Localizer);
         window.CloseRequested += (_, _) => closed = true;
         return window;
+    }
+
+    [Fact]
+    public async Task AfterAManualBackup_WeeklyIsOfferedOnce_AndOnlyAClickTurnsItOn()
+    {
+        var window = await OpenAsync();
+        var id = bed.Session.Current!.Library.Id;
+        window.BackUpCommand.Execute(null);
+        Assert.False(window.IsWeeklyOffered);
+
+        bed.Sender.Last.Succeed();
+
+        Assert.True(window.IsWeeklyOffered);
+        Assert.Equal(BackupInterval.Off, bed.Settings.Automatic(id).Interval);
+
+        window.TurnOnWeeklyCommand.Execute(null);
+
+        Assert.False(window.IsWeeklyOffered);
+        Assert.True(window.IsWeeklyOn);
+        Assert.Equal(new AutomaticBackupOptions(BackupInterval.Weekly), bed.Settings.Automatic(id));
+    }
+
+    [Fact]
+    public async Task TheWeeklyOffer_LeftUnpressed_IsNotMadeAgain()
+    {
+        var window = await OpenAsync();
+        window.BackUpCommand.Execute(null);
+        bed.Sender.Last.Succeed();
+        window.WindowClosed();
+
+        var again = await OpenAsync(open: false);
+        again.BackUpCommand.Execute(null);
+        bed.Sender.Last.Succeed();
+
+        Assert.True(again.IsDone);
+        Assert.False(again.IsWeeklyOffered);
+        Assert.Equal(BackupInterval.Off, bed.Settings.Automatic(bed.Session.Current!.Library.Id).Interval);
+    }
+
+    [Fact]
+    public async Task ABackupEndedWithTheWindowClosed_LeavesTheOfferForTheNextOne()
+    {
+        var window = await OpenAsync();
+        window.BackUpCommand.Execute(null);
+        window.WindowClosed();
+        bed.Sender.Last.Succeed();
+
+        var again = await OpenAsync(open: false);
+        again.BackUpCommand.Execute(null);
+        bed.Sender.Last.Succeed();
+
+        Assert.True(again.IsWeeklyOffered);
+    }
+
+    [Fact]
+    public async Task TheWeeklyOffer_IsNotMadeWithAutomaticBackupsOn()
+    {
+        var window = await OpenAsync();
+        var id = bed.Session.Current!.Library.Id;
+        bed.Settings.SaveAutomatic(id, new AutomaticBackupOptions(BackupInterval.Monthly));
+        window.BackUpCommand.Execute(null);
+
+        bed.Sender.Last.Succeed();
+
+        Assert.False(window.IsWeeklyOffered);
+        Assert.False(bed.Settings.WeeklyOffered(id));
+    }
+
+    [Fact]
+    public async Task TheWeeklyOffer_IsNotMadeAfterAnAutomaticOrFailedBackup()
+    {
+        await bed.OpenAsync();
+        var id = bed.Session.Current!.Library.Id;
+        _ = bed.Runner.StartAutomaticAsync();
+        var window = await OpenAsync(open: false);
+        bed.Sender.Last.Succeed();
+        Assert.True(window.IsDone);
+        Assert.False(window.IsWeeklyOffered);
+        window.WindowClosed();
+
+        var again = await OpenAsync(open: false);
+        again.BackUpCommand.Execute(null);
+        bed.Sender.Last.Fail(BackUpLibraryFailure.Other);
+
+        Assert.False(again.IsWeeklyOffered);
+        Assert.False(bed.Settings.WeeklyOffered(id));
     }
 
     private async Task<BackUpLibraryViewModel> OpenAsync(bool open = true)

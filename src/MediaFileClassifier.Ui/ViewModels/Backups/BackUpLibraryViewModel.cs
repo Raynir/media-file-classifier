@@ -8,8 +8,9 @@ using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Export;
 using MediaFileClassifier.Ui.Localization;
-using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupEstimate;
 using MediaFileClassifier.UseCases.Libraries.DeleteLibrary;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupEstimate;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -130,6 +131,14 @@ public sealed partial class BackUpLibraryViewModel(
         ? localizer.Format("Backup_Done_Title", Format.FileSize(backup.SizeBytes))
         : string.Empty;
 
+    /// <summary>Gets whether the done state offers to turn on weekly backups.</summary>
+    [ObservableProperty]
+    public partial bool IsWeeklyOffered { get; private set; }
+
+    /// <summary>Gets whether weekly backups were turned on from the offer.</summary>
+    [ObservableProperty]
+    public partial bool IsWeeklyOn { get; private set; }
+
     /// <summary>Gets the name of the backup file.</summary>
     public string FileName => runner.Backup is { } backup ? Path.GetFileName(backup.Path) : string.Empty;
 
@@ -242,6 +251,33 @@ public sealed partial class BackUpLibraryViewModel(
         UpdateSize();
     }
 
+    // Once per library, after a backup made by hand (E02-S09). It is used up once it has been on screen.
+    private void UpdateWeeklyOffer()
+    {
+        if (!IsDone)
+        {
+            IsWeeklyOffered = false;
+            IsWeeklyOn = false;
+        }
+        else if (!runner.IsAutomatic
+            && !IsWeeklyOffered
+            && !IsWeeklyOn
+            && !settings.WeeklyOffered(libraryId)
+            && settings.Automatic(libraryId).Interval == BackupInterval.Off)
+        {
+            settings.RecordWeeklyOffer(libraryId);
+            IsWeeklyOffered = true;
+        }
+    }
+
+    [RelayCommand]
+    private void TurnOnWeekly()
+    {
+        settings.SaveAutomatic(libraryId, settings.Automatic(libraryId) with { Interval = BackupInterval.Weekly });
+        IsWeeklyOn = true;
+        IsWeeklyOffered = false;
+    }
+
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
@@ -308,6 +344,8 @@ public sealed partial class BackUpLibraryViewModel(
         {
             UpdateSize();
         }
+
+        UpdateWeeklyOffer();
 
         BackUpCommand.NotifyCanExecuteChanged();
         TryAgainCommand.NotifyCanExecuteChanged();

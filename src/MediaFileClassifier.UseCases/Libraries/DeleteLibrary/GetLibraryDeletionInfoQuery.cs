@@ -43,7 +43,8 @@ public sealed class GetLibraryDeletionInfoQueryHandler(ILibrarySession session, 
         var directory = request.LibraryDirectory;
         if (DeleteLibraryCommandHandler.IsOpen(session, directory) is { } open)
         {
-            var count = await open.Items.CountAsync(cancellationToken).ConfigureAwait(false);
+            // A RAW and JPEG pair is one item (E03-S08-T06).
+            var count = (await open.Items.CountByFolderAsync(cancellationToken).ConfigureAwait(false)).Sum(row => row.Count - row.Hidden);
             return new LibraryDeletionInfo(directory, open.Library.Name, count, IsOpen: true, Error: null);
         }
 

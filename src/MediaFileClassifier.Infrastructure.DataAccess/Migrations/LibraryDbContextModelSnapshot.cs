@@ -712,6 +712,28 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.ToTable("library");
                 });
 
+            modelBuilder.Entity("MediaFileClassifier.Domain.Media.ItemPair", b =>
+                {
+                    b.Property<string>("ItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("MainItemId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("main_item_id");
+
+                    b.Property<long>("PairedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("paired_at");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("MainItemId");
+
+                    b.ToTable("item_pair");
+                });
+
             modelBuilder.Entity("MediaFileClassifier.Domain.Media.Keyframe", b =>
                 {
                     b.Property<string>("Id")
@@ -1813,6 +1835,21 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.HasOne("MediaFileClassifier.Domain.Libraries.Library", null)
                         .WithMany()
                         .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Media.ItemPair", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
+                        .WithOne()
+                        .HasForeignKey("MediaFileClassifier.Domain.Media.ItemPair", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
+                        .WithMany()
+                        .HasForeignKey("MainItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

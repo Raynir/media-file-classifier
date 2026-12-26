@@ -74,6 +74,8 @@ public static class UseCasesModule
         services.TryAddSingleton<Activity.ActivityChanges>();
         services.TryAddSingleton<Activity.ActivityJobRecorder>();
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Activity.ActivityJobRecorder>());
+        services.TryAddSingleton<Pairs.ItemPairUpdater>();
+        services.TryAddSingleton<Pairs.ItemPairMaintainer>();
         services.TryAddSingleton<Duplicates.Visual.VisualDuplicateDetector>();
         services.TryAddSingleton<Duplicates.DuplicateGroupMaintainer>();
         services.TryAddSingleton<Embeddings.ItemEmbeddingAnalyzer>();

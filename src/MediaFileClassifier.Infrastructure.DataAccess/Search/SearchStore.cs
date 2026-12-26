@@ -291,14 +291,14 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
                 await db.Database.ExecuteSqlRawAsync(
                     """
                     INSERT INTO "search_document" ("item_id", "excluded")
-                    SELECT "id", "status" = {0} FROM "media_item" WHERE "id" NOT IN (SELECT "item_id" FROM "search_document") ORDER BY "id"
+                    SELECT "id", ("status" = {0} OR EXISTS (SELECT 1 FROM "item_pair" p WHERE p."item_id" = "media_item"."id")) FROM "media_item" WHERE "id" NOT IN (SELECT "item_id" FROM "search_document") ORDER BY "id"
                     """,
                     [(int)MediaItemStatus.Excluded],
                     token).ConfigureAwait(false);
                 await db.Database.ExecuteSqlRawAsync(
                     """
-                    UPDATE "search_document" SET "excluded" = m."status" = {0}
-                    FROM "media_item" m WHERE m."id" = "search_document"."item_id" AND "excluded" IS NOT (m."status" = {0})
+                    UPDATE "search_document" SET "excluded" = (m."status" = {0} OR EXISTS (SELECT 1 FROM "item_pair" p WHERE p."item_id" = m."id"))
+                    FROM "media_item" m WHERE m."id" = "search_document"."item_id" AND "excluded" IS NOT (m."status" = {0} OR EXISTS (SELECT 1 FROM "item_pair" p WHERE p."item_id" = m."id"))
                     """,
                     [(int)MediaItemStatus.Excluded],
                     token).ConfigureAwait(false);

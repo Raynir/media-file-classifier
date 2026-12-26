@@ -7,6 +7,6 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 /// </summary>
 /// <param name="MediaType">The media type.</param>
 /// <param name="Status">The status.</param>
-/// <param name="Count">The number of items.</param>
-/// <param name="SizeBytes">The summed file size of those items, in bytes.</param>
+/// <param name="Count">The number of items. A pair (E03-S08-T06) counts once.</param>
+/// <param name="SizeBytes">The summed file size of those items, in bytes, with the hidden files of their pairs.</param>
 public sealed record ItemStatisticsCount(MediaType MediaType, MediaItemStatus Status, int Count, long SizeBytes);

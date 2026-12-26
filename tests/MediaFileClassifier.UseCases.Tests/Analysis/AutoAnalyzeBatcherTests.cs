@@ -4,11 +4,13 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
 using MediaFileClassifier.UseCases.Import;
+using MediaFileClassifier.UseCases.Pairs;
 using MediaFileClassifier.UseCases.Tests.Libraries;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -128,6 +130,26 @@ public sealed class AutoAnalyzeBatcherTests : IDisposable
         await stopped.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await flush;
         Assert.Single(sender.Commands);
+    }
+
+    [Fact]
+    public async Task Stopped_WhilePairsAreMade_DoesNotWaitForThem_AndQueuesTheBatch()
+    {
+        // The pairs of a big library can take a while, and closing it must not wait for them.
+        var library = NewLibrary();
+        ((InMemoryItemPairRepository)library.Pairs).Reading = new TaskCompletionSource().Task;
+        var closing = new RecordingScheduler { OpenLibrary = library };
+        using var pairs = new ItemPairUpdater(new FakePublisher(), TimeProvider.System);
+        using var pairing = new AutoAnalyzeBatcher(settings, sender, TimeProvider.System, NullLogger<AutoAnalyzeBatcher>.Instance, pairs);
+        var item = Id<MediaItem>.New();
+        pairing.Add(closing, item);
+        var flush = pairing.FlushAsync();
+        Assert.False(flush.IsCompleted);
+
+        await pairing.OnStoppedAsync(closing).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await flush;
+        Assert.Equal([item], Assert.Single(sender.Commands).ItemIds);
     }
 
     [Fact]

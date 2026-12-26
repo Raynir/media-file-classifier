@@ -78,6 +78,11 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
     public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
 
     /// <summary>
+    /// Gets the pairs of items that are one shot (E03-S08-T06).
+    /// </summary>
+    public DbSet<ItemPair> ItemPairs => Set<ItemPair>();
+
+    /// <summary>
     /// Gets the duplicate groups (E12-S01).
     /// </summary>
     public DbSet<DuplicateGroup> DuplicateGroups => Set<DuplicateGroup>();

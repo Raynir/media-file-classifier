@@ -111,7 +111,8 @@ internal static class SearchSchema
         """
         CREATE TRIGGER IF NOT EXISTS "search_item_status" AFTER UPDATE OF "status" ON "media_item" WHEN (new."status" = 5) IS NOT (old."status" = 5)
         BEGIN
-            UPDATE "search_document" SET "excluded" = (new."status" = 5) WHERE "item_id" = new."id";
+            UPDATE "search_document" SET "excluded" = (new."status" = 5 OR EXISTS (SELECT 1 FROM "item_pair" WHERE "item_id" = new."id"))
+                WHERE "item_id" = new."id";
         END;
         """,
         """

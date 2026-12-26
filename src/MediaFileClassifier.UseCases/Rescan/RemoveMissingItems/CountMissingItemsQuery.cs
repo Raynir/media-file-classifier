@@ -1,6 +1,5 @@
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
-using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Rescan.RemoveMissingItems;
@@ -25,6 +24,7 @@ public sealed class CountMissingItemsQueryHandler(ILibrarySession session) : IRe
             return 0;
         }
 
-        return await library.Items.CountAsync(new MediaItemFilter { Status = MediaItemStatus.Missing }, cancellationToken).ConfigureAwait(false);
+        var missing = await library.Items.GetByStatusAsync(MediaItemStatus.Missing, null, cancellationToken).ConfigureAwait(false);
+        return await MissingPairs.CountAsync(library, [.. missing.Select(item => item.Id)], cancellationToken).ConfigureAwait(false);
     }
 }

@@ -63,6 +63,15 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
             using var countCommand = connection.CreateCommand();
             countCommand.CommandText = "SELECT count(*) FROM media_item";
             var count = Convert.ToInt32(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
+
+            // A RAW and JPEG pair is one item. The library isn't upgraded for this, and before schema 33 it has no pairs.
+            countCommand.CommandText = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'item_pair'";
+            if (Convert.ToInt32(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+            {
+                countCommand.CommandText = "SELECT count(*) FROM item_pair";
+                count -= Convert.ToInt32(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+
             return new LibraryDeletionPreview(name, count);
         }
         catch (SqliteException exception)

@@ -155,6 +155,12 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
             return;
         }
 
+        // A RAW file that was queued before its picture was imported: the picture stands for both (E03-S08-T06).
+        if ((await library.Pairs.GetMainItemsAsync([itemId], cancellationToken).ConfigureAwait(false)).Count > 0)
+        {
+            return;
+        }
+
         var requested = GetRequested(library.Library.Settings.AnalysisProfile, AnalysisPayload.ReadAnalyzers(context.WorkItem.Payload));
         if (requested.Count == 0)
         {

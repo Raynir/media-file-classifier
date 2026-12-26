@@ -33,6 +33,10 @@ internal static class DuplicateMergeRevert
         MetadataMergeRecord record,
         DateTimeOffset now)
     {
+        // The merge went to the picture that stands for a hidden RAW file (E03-S08-T06).
+        var mains = await library.Pairs.GetMainItemsAsync([keeperId], CancellationToken.None).ConfigureAwait(false);
+        keeperId = mains.GetValueOrDefault(keeperId, keeperId);
+
         MetadataMergeRevertOutcome outcome;
         try
         {

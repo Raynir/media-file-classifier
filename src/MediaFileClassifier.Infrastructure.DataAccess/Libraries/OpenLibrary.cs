@@ -49,6 +49,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         Folders = new FolderRepository(connections, writer);
         var items = new MediaItemRepository(connections, writer, loggerFactory.CreateLogger<MediaItemRepository>());
         Items = items;
+        Pairs = new ItemPairRepository(connections, writer, items);
         var metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Metadata = metadata;
         Models = new ModelRegistrationRepository(connections, writer);
@@ -155,6 +156,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IVisualDuplicateRepository VisualDuplicates { get; }
+
+    /// <inheritdoc />
+    public IItemPairRepository Pairs { get; }
 
     /// <inheritdoc />
     public IReviewQueue ReviewQueue { get; }

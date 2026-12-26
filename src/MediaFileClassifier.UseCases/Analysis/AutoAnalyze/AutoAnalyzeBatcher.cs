@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -35,6 +36,7 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
     private readonly ISender sender;
     private readonly TimeProvider clock;
     private readonly ILogger<AutoAnalyzeBatcher> logger;
+    private readonly ItemPairUpdater? pairs;
     private readonly Lock gate = new();
     private readonly HashSet<Batch> sending = [];
     private Batch? collecting;
@@ -48,12 +50,14 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
     /// <param name="sender">Sends <see cref="AnalyzeItemsCommand"/>.</param>
     /// <param name="clock">The clock the delay runs on.</param>
     /// <param name="logger">Logger.</param>
-    public AutoAnalyzeBatcher(ISettingsStore settings, ISender sender, TimeProvider clock, ILogger<AutoAnalyzeBatcher> logger)
+    /// <param name="pairs">Pairs RAW files with their pictures before a batch is queued, so only the pictures are analyzed.</param>
+    public AutoAnalyzeBatcher(ISettingsStore settings, ISender sender, TimeProvider clock, ILogger<AutoAnalyzeBatcher> logger, ItemPairUpdater? pairs = null)
     {
         this.settings = settings;
         this.sender = sender;
         this.clock = clock;
         this.logger = logger;
+        this.pairs = pairs;
         settings.Changed += OnSettingChanged;
     }
 
@@ -150,6 +154,12 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
         lock (gate)
         {
             // Batches whose time ended just now are still being stored.
+            // The library is closing: the pairs left are made when it opens again, and the analysis itself skips hidden files.
+            foreach (var batch in sending.Append(collecting).Where(batch => ReferenceEquals(batch?.Scheduler, scheduler)))
+            {
+                batch!.Stopping.Cancel();
+            }
+
             underway = [.. sending.Where(batch => ReferenceEquals(batch.Scheduler, scheduler)).Select(batch => batch.Sent.Task)];
             if (ReferenceEquals(collecting?.Scheduler, scheduler))
             {
@@ -218,12 +228,13 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
             return;
         }
 
-        var items = batch.Items;
+        IReadOnlyCollection<Id<MediaItem>> items = batch.Items;
         try
         {
             // The setting may have changed while the batch collected.
             if (IsOn(batch.Scheduler))
             {
+                items = await WithoutHiddenAsync(batch.Scheduler.Library, items, batch.Stopping.Token).ConfigureAwait(false);
                 await sender.Send(new AnalyzeItemsCommand(items, Description: items.Count == 1 ? "Analyze 1 new item" : $"Analyze {items.Count} new items") { Scheduler = batch.Scheduler }).ConfigureAwait(false);
             }
         }
@@ -242,6 +253,37 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
         }
     }
 
+    // The batch without the RAW files that are hidden behind their picture (E03-S08-T06), and with those that are no longer.
+    private async Task<IReadOnlyCollection<Id<MediaItem>>> WithoutHiddenAsync(IOpenLibrary library, IReadOnlyCollection<Id<MediaItem>> items, CancellationToken stopping)
+    {
+        if (pairs is null)
+        {
+            return items;
+        }
+
+        var shown = new List<Id<MediaItem>>();
+        try
+        {
+            await pairs.UpdateAsync(library, shown, stopping).ConfigureAwait(false);
+            List<Id<MediaItem>> all = [.. items.Union(shown)];
+            var hidden = await library.Pairs.GetMainItemsAsync(all, CancellationToken.None).ConfigureAwait(false);
+            return [.. all.Where(id => !hidden.ContainsKey(id))];
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
+            return [.. items.Union(shown)];
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // The analysis itself checks again.
+            LogPairingFailed(exception);
+            return [.. items.Union(shown)];
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't pair the new RAW files before their analysis")]
+    private partial void LogPairingFailed(Exception exception);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't queue the automatic analysis of {Count} new items")]
     private partial void LogFailed(Exception exception, int count);
 
@@ -250,6 +292,9 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
         public IJobScheduler Scheduler { get; } = scheduler;
 
         public List<Id<MediaItem>> Items { get; } = [];
+
+        // Never disposed: it has no timer and no wait handle.
+        public CancellationTokenSource Stopping { get; } = new();
 
         public TaskCompletionSource Sent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

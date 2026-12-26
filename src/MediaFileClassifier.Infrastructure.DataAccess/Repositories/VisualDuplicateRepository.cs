@@ -69,7 +69,8 @@ internal sealed class VisualDuplicateRepository(LibraryConnectionFactory connect
             async (db, token) =>
             {
                 List<Id<MediaItem>>? ids = itemIds is null ? null : [.. itemIds];
-                var items = db.MediaItems.Where(item => item.Status != MediaItemStatus.Missing && item.Status != MediaItemStatus.Excluded);
+                // A RAW file hidden behind its picture only counts as an exact copy, never as a look-alike (E03-S08-T06).
+                var items = db.MediaItems.WithoutHidden(db).Where(item => item.Status != MediaItemStatus.Missing && item.Status != MediaItemStatus.Excluded);
                 var keyframes = db.Keyframes.Where(keyframe => keyframe.PerceptualHash != null);
                 if (ids is not null)
                 {
@@ -150,10 +151,11 @@ internal sealed class VisualDuplicateRepository(LibraryConnectionFactory connect
 
     private static async Task<VisualReconcileResult> ApplyAsync(LibraryDbContext db, VisualGroupUpdate update, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        // Matching ran on a snapshot: leave out members deleted, Missing or Excluded since. Their change queued them
+        // Matching ran on a snapshot: leave out members deleted, Missing, Excluded or hidden since. Their change queued them
         // again, so the next check fixes the group.
         List<Id<MediaItem>> wanted = [.. update.Groups.SelectMany(group => group).Distinct()];
         var live = (await db.MediaItems
+                .WithoutHidden(db)
                 .Where(item => wanted.Contains(item.Id) && item.Status != MediaItemStatus.Missing && item.Status != MediaItemStatus.Excluded)
                 .Select(item => item.Id)
                 .ToListAsync(cancellationToken)

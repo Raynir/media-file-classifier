@@ -85,6 +85,14 @@
         <TextBlock Classes="Title" Text="{Binding DoneTitle}" VerticalAlignment="Center" />
       </StackPanel>
       <TextBlock x:Name="FileNameText" Text="{Binding FileName}" TextWrapping="Wrap" />
+      <StackPanel x:Name="WeeklyOfferRow" Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsWeeklyOffered}">
+        <TextBlock Text="{l:Loc Backup_Offer_Question}" VerticalAlignment="Center" />
+        <Button x:Name="TurnOnWeeklyButton" Content="{l:Loc Backup_Offer_TurnOn}" Command="{Binding TurnOnWeeklyCommand}" />
+      </StackPanel>
+      <StackPanel x:Name="WeeklyOnRow" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsWeeklyOn}">
+        <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" />
+        <TextBlock Text="{l:Loc Backup_Offer_Done}" TextWrapping="Wrap" />
+      </StackPanel>
       <DockPanel>
         <Button x:Name="DoneCloseButton" DockPanel.Dock="Right" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsDone}" />
         <Button x:Name="ShowInFolderButton" HorizontalAlignment="Left" Classes="accent" Content="{l:Loc Backup_ShowInFolder}"

@@ -53,6 +53,11 @@ public sealed class AutomaticBackupTiming(TimeProvider clock)
     public TimeSpan StartDelay { get; set; } = DefaultStartDelay;
 
     /// <summary>
+    /// Gets a value indicating whether it is waiting after the last try, so a backup that is due won't start yet.
+    /// </summary>
+    public bool IsResting => rest is { } wait && !IsOver(wait);
+
+    /// <summary>
     /// Gets a value indicating whether it's time to look if the backup folder's drive is connected again.
     /// </summary>
     public bool ShouldCheckDrive => driveCheck is { } wait && IsOver(wait);

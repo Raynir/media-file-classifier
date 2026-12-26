@@ -1,0 +1,107 @@
+# The controls of automatic backups (MFC-368): the weekly offer, the settings, the due and failed lines, the failure toast.
+# Q: must not be a drive of this machine.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/backup-schedule-settings.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+library sample
+wait-for idle
+
+# A first backup by hand offers weekly backups; the click turns them on.
+start library.back-up
+wait-for dialog-visible BackUpButton
+dialog-click BackUpButton
+wait-for dialog-visible TurnOnWeeklyButton
+wait 500ms
+dialog-shot 01-offer-light
+dialog-click TurnOnWeeklyButton
+wait 500ms
+dialog-shot 02-offer-accepted-light
+dialog-click DoneCloseButton
+
+# Another library: the settings are off, then turned on with the controls, and a backup is due.
+library switch Night
+command view.theme-dark
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-select Library
+wait 1s
+dialog-scroll IntervalChoice
+wait 500ms
+dialog-shot 03-off-dark
+focus IntervalChoice
+dialog-key Down
+dialog-key Down
+wait 500ms
+dialog-scroll OnlyOpenText
+wait 500ms
+dialog-shot 04-weekly-due-dark
+command view.theme-light
+wait 500ms
+dialog-shot 05-weekly-due-light
+command view.theme-dark
+dialog-key Escape
+wait-for no-dialog
+
+start library.back-up
+wait-for dialog-visible BackUpButton
+dialog-click BackUpButton
+wait-for dialog-visible ShowInFolderButton
+dialog-click DoneCloseButton
+
+library switch Smoke sample
+command view.theme-light
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-select Library
+wait 1s
+dialog-scroll OnlyOpenText
+wait 500ms
+dialog-shot 06-weekly-from-offer-light
+focus IntervalChoice
+dialog-key Up
+dialog-key Tab
+dialog-key Ctrl+A
+type 3
+dialog-key Tab
+dialog-click AutomaticThumbnailsBox
+wait 500ms
+dialog-shot 07-daily-chosen-light
+dialog-key Escape
+wait-for no-dialog
+
+# The automatic backup happens (the step only backdates the last backup and shortens the five minutes).
+overdue-backup Daily 3
+expect-backups 1 1
+
+# The folder's drive is gone: the toast, then the failed line.
+allow-error MediaFileClassifier.Infrastructure.DataAccess.LibraryBackups.LibraryBackupFiles
+backup-folder Q:\Backups
+overdue-backup Daily 3
+wait 5s
+shot 08-failed-toast-light
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-select Library
+wait 1s
+dialog-scroll OnlyOpenText
+wait 500ms
+dialog-shot 09-failed-line-light
+command view.theme-dark
+wait 500ms
+dialog-shot 10-failed-line-dark
+
+# The folder is back: Try again makes the backup and the line goes.
+backup-folder default
+dialog-click SectionTryAgainButton
+expect-backups 2 1
+wait 1s
+dialog-shot 11-tried-again-dark
+dialog-key Escape
+wait-for no-dialog
+backup-folder Q:\Backups
+overdue-backup Daily 3
+wait 5s
+shot 12-failed-toast-dark

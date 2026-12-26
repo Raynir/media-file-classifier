@@ -148,6 +148,18 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return Task.FromResult<string?>(folder);
     }
 
+    // Stands for "Change…" in the system folder dialog, which a script can't drive: "default" is the suggested folder
+    // again, and a folder on a drive that isn't there makes the next backup fail (MFC-368).
+    private string SetBackupFolder(string argument)
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var settings = services.GetRequiredService<LibraryBackupSettings>();
+        var id = library.Library.Id;
+        var folder = argument == "default" ? settings.SuggestedFolder(library.Library.Name) : argument;
+        settings.Save(id, folder, settings.IncludeThumbnails(id));
+        return folder;
+    }
+
     // Waits until the backup folder holds this many automatic and manual backups, by what is in the files.
     private async Task<string?> ExpectBackupsAsync(string argument)
     {
@@ -320,6 +332,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await MakeBackupOverdueAsync(step.Argument);
             case "expect-backups":
                 return await ExpectBackupsAsync(step.Argument);
+            case "backup-folder":
+                return SetBackupFolder(step.Argument);
             case "command":
                 var command = services.GetRequiredService<CommandRegistry>()[step.Argument];
                 command.Refresh();

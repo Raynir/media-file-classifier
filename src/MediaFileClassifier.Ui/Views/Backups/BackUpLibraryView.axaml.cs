@@ -53,6 +53,11 @@ public sealed partial class BackUpLibraryView : UserControl
         {
             FocusStartControl();
         }
+        else if (e.PropertyName == nameof(BackUpLibraryViewModel.IsWeeklyOn) && followed is { IsWeeklyOn: true })
+        {
+            // The pressed button is gone, so the focus goes back to where the done state starts.
+            Dispatcher.UIThread.Post(() => ShowInFolderButton.Focus(), DispatcherPriority.Loaded);
+        }
     }
 
     // Each state's button gets the focus once, not at every progress report.

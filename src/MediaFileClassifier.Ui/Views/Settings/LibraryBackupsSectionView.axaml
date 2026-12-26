@@ -36,7 +36,7 @@
       <TextBlock Grid.Row="1" Classes="Label" Text="{l:Loc Backups_KeepLast}" VerticalAlignment="Center" IsVisible="{Binding IsAutomatic}" />
       <NumericUpDown x:Name="KeepLastBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
                      Value="{Binding KeepLast}" Minimum="{Binding MinKeepLast}" Maximum="{Binding MaxKeepLast}" ClipValueToMinMax="True"
-                     Increment="1" FormatString="0" ParsingNumberStyle="Integer" IsVisible="{Binding IsAutomatic}"
+                     Increment="1" FormatString="0" ParsingNumberStyle="Integer" IsVisible="{Binding IsAutomatic}" LostFocus="OnKeepLastLostFocus"
                      AutomationProperties.Name="{l:Loc Backups_KeepLast_Name}" />
       <TextBlock x:Name="DeletesText" Grid.Row="2" Grid.Column="1" Classes="Secondary" Text="{l:Loc Backups_Deletes}" MaxWidth="460"
                  TextWrapping="Wrap" IsVisible="{Binding IsAutomatic}" />

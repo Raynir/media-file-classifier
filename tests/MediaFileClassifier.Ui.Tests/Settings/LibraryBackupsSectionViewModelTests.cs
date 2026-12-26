@@ -142,6 +142,11 @@ public sealed class LibraryBackupsSectionViewModelTests
         section.IncludeThumbnails = true;
 
         Assert.Equal(new AutomaticBackupOptions(BackupInterval.Weekly, 7, true), bed.Settings.Automatic(library.Library.Id));
+        Assert.Null(section.KeepLast);
+
+        section.RestoreKeepLast();
+
+        Assert.Equal(7, section.KeepLast);
     });
 
     [Fact]

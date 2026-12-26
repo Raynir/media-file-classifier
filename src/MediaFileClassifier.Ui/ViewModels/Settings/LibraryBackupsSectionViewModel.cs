@@ -161,6 +161,15 @@ public sealed partial class LibraryBackupsSectionViewModel : LibrarySectionViewM
     [ObservableProperty]
     public partial bool FolderChanged { get; private set; }
 
+    /// <summary>Puts the saved number back into a box left empty.</summary>
+    public void RestoreKeepLast()
+    {
+        if (KeepLast is null && shownId is { } id)
+        {
+            KeepLast = settings.Automatic(id).KeepLast;
+        }
+    }
+
     /// <inheritdoc />
     protected override async Task LoadAsync()
     {

@@ -140,13 +140,15 @@ public sealed class RestoreDatabaseCommandHandler(
         // takes long on a large library.
         using (cleanup is null || request.IsCleanupPaused ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false))
         {
-            if (!ReferenceEquals(session.Current, library))
-            {
-                // Another library was opened, or this one was closed or restored, while the backup was checked.
-                return new RestoreLibraryResult(RestoreLibraryFailure.NoLibrary);
-            }
+            // Another library the user opens meanwhile would be closed again, so a switch waits. Taken after the clean-up
+            // is paused, because the other order can deadlock.
+            replaced = await switcher.RunUninterruptedAsync(
+                async () => ReferenceEquals(session.Current, library)
+                    ? await ReplaceAsync(library, backup, request.IsDamaged).ConfigureAwait(false)
 
-            replaced = await ReplaceAsync(library, backup, request.IsDamaged).ConfigureAwait(false);
+                    // Another library was opened, or this one was closed or restored, while the backup was checked.
+                    : new RestoreLibraryResult(RestoreLibraryFailure.NoLibrary),
+                cancellationToken).ConfigureAwait(false);
         }
 
         if (replaced.Failure is not null)

@@ -474,6 +474,36 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RestoreDatabase_AnotherLibraryIsOpenedDuringTheSwap_OpensAfterIt()
+    {
+        var backup = await bed.BackUpAsync("db");
+        await bed.BackUpArchiveAsync();
+        var archive = Path.Combine(bed.Temporary.Combine("elsewhere"), "Archive.mfc");
+        Task<OpenLibraryResult>? opening = null;
+        bed.BeforeOpen = () =>
+        {
+            if (opening is null)
+            {
+                // The user's click isn't part of the restore.
+                using (ExecutionContext.SuppressFlow())
+                {
+                    opening = Task.Run(() => bed.SendAsync(new OpenLibraryCommand(archive), Token), Token);
+                }
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var restored = await bed.SendAsync(new RestoreDatabaseCommand(backup, IsDamaged: true), Token);
+
+        Assert.Null(restored.Failure);
+        var opened = await opening!;
+        Assert.True(opened.Succeeded);
+        Assert.Equal(bed.Layout.RootDirectory, opened.Left?.LibraryDirectory);
+        Assert.Equal("2 items, cover cccc", await bed.DescribeOpenAsync());
+    }
+
+    [Fact]
     public async Task Undo_IsOfferedFor14Days()
     {
         var kept = (await bed.RestoreAsync(await bed.BackUpAsync())).Kept!;

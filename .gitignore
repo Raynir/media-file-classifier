@@ -499,3 +499,5 @@ TestResults/
 
 # The Visual Studio "Backup*/" rule above also hides source folders such as BackUpLibrary.
 !src/**/BackUpLibrary/
+!src/**/Backups/
+!tests/**/Backups/

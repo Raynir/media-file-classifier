@@ -100,6 +100,8 @@ public static class UiModule
             .Register<Updates.UpdatesStatusSectionViewModel, Views.Settings.UpdatesStatusSectionView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
+            .Register<ViewModels.Backups.BackUpLibraryViewModel, Views.Backups.BackUpLibraryView>()
+            .Register<ViewModels.Backups.RestoreLibraryViewModel, Views.Backups.RestoreLibraryView>()
             .Register<ViewModels.Import.ImportMetadataViewModel, Views.Import.ImportMetadataView>()
             .Register<ViewModels.Import.ImportReportViewModel, Views.Import.ImportReportView>()
             .Register<ViewModels.Import.UndoImportViewModel, Views.Import.UndoImportView>()
@@ -145,6 +147,7 @@ public static class UiModule
             .Register<EndpointsViewModel, EndpointsView>()
             .Register<LibraryInformationSectionViewModel, LibraryInformationSectionView>()
             .Register<LibraryMaintenanceSectionViewModel, LibraryMaintenanceSectionView>()
+            .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>());
@@ -253,6 +256,9 @@ public static class UiModule
         services.AddSingleton<LibraryFoldersSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_FoldersHeading", provider.GetRequiredService<LibraryFoldersSectionViewModel>) { Order = 20 });
+        services.AddSingleton<LibraryBackupsSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Library, "LibrarySection_BackupsHeading", provider.GetRequiredService<LibraryBackupsSectionViewModel>) { Order = 350 });
         services.AddSingleton<LibraryMaintenanceSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_MaintenanceHeading", provider.GetRequiredService<LibraryMaintenanceSectionViewModel>) { Order = 300 });
@@ -326,6 +332,7 @@ public static class UiModule
         services.TryAddSingleton<MaintenanceDialogs>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, MaintenanceCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, MaintenanceStatusSegment>());
+        AddBackups(services);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RetryCommands>());
         services.TryAddSingleton<IAnalysisDialogs, AnalysisDialogs>();
         services.TryAddSingleton<AnalysisRunner>();
@@ -597,5 +604,22 @@ public static class UiModule
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
         return services;
+    }
+
+    private static void AddBackups(IServiceCollection services)
+    {
+        // Back up and restore (E02-S09).
+        services.TryAddSingleton<Backups.LibraryBackupSettings>();
+        services.TryAddSingleton<Backups.LibraryBackupRunner>();
+        services.TryAddSingleton<Backups.RestoreActivity>();
+        services.AddTransient<ViewModels.Backups.BackUpLibraryViewModel>();
+        services.AddTransient<ViewModels.Backups.RestoreLibraryViewModel>();
+        services.AddTransient<Func<ViewModels.Backups.RestoreLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>);
+        services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.BackupDialogs(
+            provider.GetRequiredService<ViewModels.Backups.BackUpLibraryViewModel>,
+            provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>,
+            provider.GetRequiredService<Localization.Localizer>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Backups.BackupCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Backups.BackupStatusSegment>());
     }
 }

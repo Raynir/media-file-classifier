@@ -88,6 +88,37 @@ public interface ILibraryBackupFiles
     /// <exception cref="IOException">The file can't be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The file can't be read.</exception>
     Task<long> MeasureAsync(string path, Func<string, bool>? skip = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds up what a backup of an open library would hold, the way <see cref="WriteAsync"/> counts the space it needs.
+    /// </summary>
+    /// <param name="library">The open library.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The sizes; nothing is written.</returns>
+    Task<LibraryBackupEstimate> EstimateAsync(IOpenLibrary library, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// How big a backup of a library would be.
+/// </summary>
+/// <param name="DatabaseBytes">The used part of the database.</param>
+/// <param name="PictureBytes">The custom covers and search pictures.</param>
+/// <param name="ThumbnailBytes">The thumbnails, when they're included.</param>
+public sealed record LibraryBackupEstimate(long DatabaseBytes, long PictureBytes, long ThumbnailBytes)
+{
+    /// <summary>
+    /// Gets about how big the backup gets.
+    /// </summary>
+    /// <param name="includeThumbnails">Whether the thumbnails go in.</param>
+    /// <returns>The bytes, before compression.</returns>
+    public long SizeBytes(bool includeThumbnails) => DatabaseBytes + PictureBytes + (includeThumbnails ? ThumbnailBytes : 0);
+
+    /// <summary>
+    /// Gets the free space making it needs: the database is copied next to the backup first.
+    /// </summary>
+    /// <param name="includeThumbnails">Whether the thumbnails go in.</param>
+    /// <returns>The bytes.</returns>
+    public long RequiredBytes(bool includeThumbnails) => SizeBytes(includeThumbnails) + DatabaseBytes;
 }
 
 /// <summary>

@@ -70,6 +70,37 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
         Assert.Equal(reading, await files.CheckAsync(backup.Path, cancellationToken: Token));
     }
 
+    [Fact]
+    public async Task Estimate_CountsTheParts_AsTheBackupWouldTakeThem()
+    {
+        await AddItemsAsync(1, 3);
+        var empty = await files.EstimateAsync(bed.Library, Token);
+        Assert.True(empty.DatabaseBytes > 0);
+        Assert.Equal((0L, 0L), (empty.PictureBytes, empty.ThumbnailBytes));
+        WriteLibraryFile(Layout.CoversDirectory, Cover, "cover");
+        WriteLibraryFile(Layout.CoversDirectory, Cover + ".tmp", "unfinished");
+        WriteLibraryFile(Layout.CoversDirectory, "mine.webp", "not the app's");
+        WriteLibraryFile(Layout.SearchImagesDirectory, SearchPicture, "search");
+        WriteLibraryFile(Path.Combine(Layout.ThumbnailsDirectory, "a7"), Thumbnail, "thumbnail");
+
+        var estimate = await files.EstimateAsync(bed.Library, Token);
+
+        Assert.Equal("cover".Length + "search".Length, estimate.PictureBytes);
+        Assert.Equal("thumbnail".Length, estimate.ThumbnailBytes);
+        Assert.Equal(estimate.DatabaseBytes + estimate.PictureBytes, estimate.SizeBytes(includeThumbnails: false));
+        Assert.Equal(estimate.SizeBytes(false) + "thumbnail".Length, estimate.SizeBytes(includeThumbnails: true));
+        Assert.Equal(estimate.SizeBytes(true) + estimate.DatabaseBytes, estimate.RequiredBytes(includeThumbnails: true));
+    }
+
+    [Fact]
+    public async Task Estimate_Cancelled_Throws()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.EstimateAsync(bed.Library, cancelled.Token));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

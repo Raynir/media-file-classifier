@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
+using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
@@ -117,48 +118,4 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
 
     private Task<BackUpLibraryResult> BackUpAsync(BackUpLibraryCommand command) =>
         new BackUpLibraryCommandHandler(session, files, work).Handle(command, Token);
-
-    private sealed class FakeBackupFiles : ILibraryBackupFiles
-    {
-        public List<LibraryBackupOptions> Written { get; } = [];
-
-        public TaskCompletionSource? Gate { get; set; }
-
-        public Exception? Failure { get; set; }
-
-        public IReadOnlyList<LibraryBackupFile>? Listed { get; set; }
-
-        public (string Folder, Id<Library>? LibraryId) ListedFor { get; private set; }
-
-        public async Task<LibraryBackupFile> WriteAsync(
-            IOpenLibrary library,
-            LibraryBackupOptions options,
-            IProgress<LibraryBackupProgress>? progress = null,
-            CancellationToken cancellationToken = default)
-        {
-            Written.Add(options);
-            if (Gate is { } gate)
-            {
-                await gate.Task.WaitAsync(cancellationToken);
-            }
-
-            return Failure is { } failure
-                ? throw failure
-                : new LibraryBackupFile("path", 1, new LibraryBackupInfo(1, library.Library.Id, "backup", DateTimeOffset.UnixEpoch, "1", 1, 0, 0, options.IsAutomatic, options.IncludeThumbnails));
-        }
-
-        public Task<IReadOnlyList<LibraryBackupFile>?> ListAsync(string folder, Id<Library>? libraryId = null, CancellationToken cancellationToken = default)
-        {
-            ListedFor = (folder, libraryId);
-            return Task.FromResult(Listed);
-        }
-
-        public Task<LibraryBackupReading> ReadInfoAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<LibraryBackupReading> CheckAsync(string path, IProgress<double>? progress = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<LibraryBackupReading> ExtractAsync(string path, string destinationDirectory, IProgress<double>? progress = null, Func<string, bool>? skip = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<long> MeasureAsync(string path, Func<string, bool>? skip = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    }
 }

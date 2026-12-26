@@ -19,6 +19,7 @@ public sealed class LibrarySettingsPageTests : IDisposable
 {
     private readonly ServiceProvider services = new ServiceCollection()
         .AddSingleton<ISettingsStore>(new InMemorySettingsStore())
+        .AddSingleton<ISettingsService>(new Shell.FakeSettingsService())
         .AddSingleton<Infrastructure.Abstractions.Paths.IAppPaths>(new FakeAppPaths())
         .AddSingleton<Platform.ICapabilityGate>(new FakeCapabilityGate())
         .AddSingleton<Infrastructure.Abstractions.Platform.IPlatformServices>(new FakePlatformServices())
@@ -41,7 +42,7 @@ public sealed class LibrarySettingsPageTests : IDisposable
         var sections = category.Entries.OfType<CustomSettingsSectionViewModel>().Select(section => section.Content.GetType()).ToList();
 
         Assert.Equal(
-            [typeof(LibraryInformationSectionViewModel), typeof(LibraryFoldersSectionViewModel), typeof(LibraryMaintenanceSectionViewModel), typeof(LibraryExcludedItemsSectionViewModel)],
+            [typeof(LibraryInformationSectionViewModel), typeof(LibraryFoldersSectionViewModel), typeof(LibraryMaintenanceSectionViewModel), typeof(LibraryBackupsSectionViewModel), typeof(LibraryExcludedItemsSectionViewModel)],
             sections);
         // The sections of the page come around the settings other Stories add: information and folders first.
         Assert.IsType<CustomSettingsSectionViewModel>(category.Entries[0]);

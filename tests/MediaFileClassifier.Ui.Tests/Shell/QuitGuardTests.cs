@@ -1,11 +1,15 @@
 using System.Globalization;
+using Avalonia.Controls;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Shell;
+using MediaFileClassifier.Ui.Tests.Backups;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -132,13 +136,140 @@ public sealed class QuitGuardTests
     }
 
     [Fact]
+    public Task ConfirmAndStopAsync_DuringABackup_AsksAndStaysOrCancelsIt() => TestApp.RunAsync(async () =>
+    {
+        var bed = new BackupBed();
+        var run = bed.Runner.StartAsync("Photos", BackupBed.Folder, false);
+        var guard = Guard(bed.Runner);
+
+        var stayed = await guard.ConfirmAndStopAsync(Never, askAboutBackup: () => Task.FromResult(false));
+        Assert.False(stayed);
+        Assert.False(jobs.Stopped);
+        Assert.Equal(BackupRunState.Running, bed.Runner.State);
+
+        var quit = await guard.ConfirmAndStopAsync(Never, askAboutBackup: () => Task.FromResult(true));
+
+        Assert.True(quit);
+        Assert.True(run.IsCompleted);
+        Assert.Equal(BackupRunState.Idle, bed.Runner.State);
+        Assert.True(jobs.Stopped);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ConfirmAndStopAsync_ShuttingDownOrAlreadyConfirmed_CancelsTheBackupWithoutAsking(bool shuttingDown) =>
+        TestApp.RunAsync(async () =>
+        {
+            var bed = new BackupBed();
+            _ = bed.Runner.StartAsync("Photos", BackupBed.Folder, false);
+            var guard = Guard(bed.Runner);
+            if (!shuttingDown)
+            {
+                guard.QuitWithoutAsking();
+            }
+
+            var quit = await guard.ConfirmAndStopAsync(
+                Never,
+                shuttingDown: shuttingDown,
+                askAboutBackup: () => throw new InvalidOperationException("Shouldn't ask."));
+
+            Assert.True(quit);
+            Assert.Equal(BackupRunState.Idle, bed.Runner.State);
+        });
+
+    [Fact]
+    public Task Close_DuringARestore_HoldsTheWindowUntilItEnds() => TestApp.RunAsync(async () =>
+    {
+        var restores = new RestoreActivity();
+        var blocker = new RecordingBlocker();
+        var window = new Window();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        Guard(restores: restores, blocker: blocker).Attach(window);
+        window.Show();
+        var running = restores.Begin();
+
+        window.Close();
+        window.Close();
+
+        Assert.False(closed);
+        Assert.False(jobs.Stopped);
+        Assert.Equal(["Restoring a backup"], blocker.Reasons);
+        running.Dispose();
+        await TestWait.UntilAsync(() => closed, () => "the window didn't close");
+        Assert.True(jobs.Stopped);
+        Assert.Equal(1, blocker.Released);
+    });
+
+    [Fact]
+    public Task Close_DuringARestore_WhenStoppingFails_StillWaitsForIt() => TestApp.RunAsync(async () =>
+    {
+        var restores = new RestoreActivity();
+        var window = new Window();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        Guard(restores: restores).Attach(window);
+        window.Show();
+        jobs.CountFails = true;
+        var running = restores.Begin();
+
+        window.Close();
+
+        Assert.False(closed);
+        running.Dispose();
+        await TestWait.UntilAsync(() => closed, () => "the window didn't close");
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task RestoreWindow_WhileRunning_StaysOpen_AndLetsTheMainWindowBeAsked(bool overADialog) => TestApp.RunAsync(() =>
+    {
+        var main = new Window();
+        main.Show();
+        var owner = main;
+        if (overADialog)
+        {
+            owner = new Window();
+            _ = owner.ShowDialog(main);
+        }
+
+        var dialog = new Window();
+        var running = true;
+        using var held = BackupDialogs.HoldWhileRunning(dialog, owner, main, () => running);
+        _ = dialog.ShowDialog(owner);
+        var asked = 0;
+        main.Closing += (_, e) =>
+        {
+            asked++;
+            e.Cancel = true;
+        };
+
+        dialog.Close();
+        if (overADialog)
+        {
+            owner.Close();
+        }
+
+        main.Close();
+
+        Assert.Equal(1, asked);
+        Assert.True(dialog.IsVisible);
+        Assert.True(owner.IsVisible);
+        running = false;
+        dialog.Close();
+        Assert.False(dialog.IsVisible);
+    });
+
+    [Fact]
     public async Task ConfirmAndStopAsync_WhileAnImportsMatchesMerge_StopsThemAndWaitsBeforeTheJobsStop()
     {
         var work = new LibraryWorkRegistry();
         var library = HeldLibrary.Intercept<IOpenLibrary>.Wrap(null!, (_, args) => args);
         using var merge = work.Begin(library, LibraryWorkKind.ImportMerge, TestContext.Current.CancellationToken);
 
-        var quitting = Guard(work).ConfirmAndStopAsync(_ => throw new InvalidOperationException("Shouldn't ask."));
+        var quitting = Guard(work: work).ConfirmAndStopAsync(_ => throw new InvalidOperationException("Shouldn't ask."));
 
         Assert.True(merge.Token.IsCancellationRequested || await CancelledAsync(merge.Token));
         Assert.False(quitting.IsCompleted);
@@ -168,10 +299,39 @@ public sealed class QuitGuardTests
         Assert.Equal("1 item is still processing. It will continue the next time you open this library.", confirmation.Message);
     }
 
-    private QuitGuard Guard(LibraryWorkRegistry? work = null)
+    private static Task<bool> Never(QuitConfirmationViewModel confirmation) => throw new InvalidOperationException("Shouldn't ask.");
+
+    private QuitGuard Guard(LibraryBackupRunner? backups = null, RestoreActivity? restores = null, IShutdownBlocker? blocker = null, LibraryWorkRegistry? work = null)
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
-        return new QuitGuard(jobs, settings, processing, TestLocalizer.EnUs(), NullLogger<QuitGuard>.Instance, work: work);
+        return new QuitGuard(
+            jobs,
+            settings,
+            processing,
+            TestLocalizer.EnUs(),
+            NullLogger<QuitGuard>.Instance,
+            work: work,
+            shutdownBlocker: blocker,
+            backups: backups,
+            restores: restores);
+    }
+
+    private sealed class RecordingBlocker : IShutdownBlocker
+    {
+        public List<string> Reasons { get; } = [];
+
+        public int Released { get; private set; }
+
+        public IDisposable Block(nint window, string reason)
+        {
+            Reasons.Add(reason);
+            return new Hold(this);
+        }
+
+        private sealed class Hold(RecordingBlocker owner) : IDisposable
+        {
+            public void Dispose() => owner.Released++;
+        }
     }
 
     private sealed class FakeJobSystem : IJobSystem
@@ -191,6 +351,9 @@ public sealed class QuitGuardTests
             return Task.CompletedTask;
         }
 
-        public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) => Task.FromResult(Pending);
+        public bool CountFails { get; set; }
+
+        public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) =>
+            CountFails ? Task.FromException<int>(new InvalidOperationException("Closed.")) : Task.FromResult(Pending);
     }
 }

@@ -42,9 +42,10 @@ wait 300ms
 dialog-click DeleteButton
 wait-for no-dialog
 wait 1s
-shot 05-welcome
+# The setup wizard, as setup was never completed. A restore ends it.
+shot 05-after-delete
 
-# From Welcome, with no library open.
+# With no library open.
 open-file latest-backup
 start library.restore
 wait-for dialog-visible RestoreButton
@@ -66,6 +67,11 @@ dialog-click DeleteButton
 wait-for no-dialog
 wait 1s
 shot 09-welcome-dark
+command view.theme-light
+wait 500ms
+shot 09-welcome-light
+command view.theme-dark
+wait 500ms
 start library.restore
 wait-for dialog-visible RestoreButton
 wait 500ms

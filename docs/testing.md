@@ -191,9 +191,9 @@ release.SetResult();
 
 - *A "started" signal is early.* `TestStageHandler.Started` is set before the handler's delegate runs its first line. If the test needs something the delegate does (a registered callback, a taken lock), signal it from the delegate, after that line.
 - *A "done" signal is early too.* When the code sets several values one after another, or raises an event after it changed the state, wait for the last of them, then assert the others.
-- *Work that ends by itself may end before the test acts.* To pause, cancel or inspect work while it runs, hold it on a gate or `TestWait.NeverAsync(token)`.
+- *Work that ends by itself may end before the test acts.* To pause, cancel or inspect work while it runs, hold it on a gate or `TestWait.NeverAsync(token)`. End that wait in the test's cleanup too, or a failed test hangs there.
 - *A real timer in the code under test* (a grace period, a batch delay) may fire during a stall. Give the code a `ManualClock`, also when the test never advances it.
-- *A state that passes by itself* (a short clip that is playing) can be over before the test looks. Record the changes, then wait for the record.
+- *A state that passes by itself* (a short clip that is playing) can be over before the test looks. Wait for what it leaves behind (the frame count, the end), or record the changes.
 
 To prove such a fault, hold the code at that point for longer than the limit, with a temporary delay: the old test must fail and the fixed one pass. Stress runs rarely hit the moment.
 

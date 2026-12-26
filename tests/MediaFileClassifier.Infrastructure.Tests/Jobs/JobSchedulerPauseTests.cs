@@ -44,7 +44,7 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
     public async Task Pause_LetsRunningWorkFinishWithinTheGrace_AndStartsNothingNew()
     {
         using var release = new SemaphoreSlim(0);
-        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.WaitAsync(token));
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => HoldAsync(release, token));
         // On a fake clock the grace never ends, however slow the machine is.
         Start([handler], cpu: 1, clock: new ManualClock(LibraryTestBed.Start));
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, Enumerable.Repeat(new WorkItemRequest("stage"), 3)), Token);
@@ -218,7 +218,7 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
     public async Task ResumeWithinTheGrace_LetsRunningWorkRunOn()
     {
         using var release = new SemaphoreSlim(0);
-        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.WaitAsync(token));
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => HoldAsync(release, token));
         var clock = new ManualClock(LibraryTestBed.Start);
         Start([handler], cpu: 1, clock: clock);
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
@@ -264,7 +264,7 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
     public async Task ResumeJobAsync_WithinTheGrace_WhileItsLastWorkRuns_StillFinishesTheJob()
     {
         using var release = new SemaphoreSlim(0);
-        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.WaitAsync(token));
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => HoldAsync(release, token));
         // On a fake clock the grace never ends, however slow the machine is.
         Start([handler], clock: new ManualClock(LibraryTestBed.Start));
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
@@ -377,7 +377,7 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
     public async Task PauseJobAsync_WhileItsLastWorkRuns_FinishesTheJobWhenItCompletes()
     {
         using var release = new SemaphoreSlim(0);
-        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.WaitAsync(token));
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => HoldAsync(release, token));
         // On a fake clock the grace never ends, however slow the machine is.
         Start([handler], clock: new ManualClock(LibraryTestBed.Start));
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, [new WorkItemRequest("stage")]), Token);
@@ -441,6 +441,12 @@ public sealed class JobSchedulerPauseTests : IAsyncLifetime
 
         Assert.Equal(6, raised);
     }
+
+    /// <summary>
+    /// Holds a work item until the test releases it. A failed test never does: then the wait ends with the test's cleanup,
+    /// where a scheduler on a clock that never moves would wait for the work forever.
+    /// </summary>
+    private Task HoldAsync(SemaphoreSlim release, CancellationToken token) => release.WaitAsync(token).WaitAsync(closing.Token);
 
     private void Start(IEnumerable<IStageHandler> handlers, int io = 4, int cpu = 2, int ai = 1, bool startPaused = false, TimeProvider? clock = null, IOpenLibrary? library = null)
     {

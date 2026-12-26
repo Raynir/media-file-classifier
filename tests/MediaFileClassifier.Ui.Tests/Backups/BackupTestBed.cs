@@ -175,4 +175,10 @@ internal sealed class RecordingBackupDialogs : IBackupDialogs
         Shown.Add("undo " + restoreId);
         return Task.CompletedTask;
     }
+
+    public Task ShowRestoreAsNewAsync(string? backupPath)
+    {
+        Shown.Add("restore-as-new " + backupPath);
+        return Task.CompletedTask;
+    }
 }

@@ -356,6 +356,8 @@ public sealed class LibraryBackupSchedulerTests
         public Task ShowRestoreAsync() => closed;
 
         public Task ShowUndoRestoreAsync(string restoreId) => closed;
+
+        public Task ShowRestoreAsNewAsync(string? backupPath) => closed;
     }
 
     private sealed class ScheduleBed : IDisposable

@@ -23,12 +23,16 @@ public sealed class BackupCommandsTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public Task WithoutALibrary_BothSayWhy() => TestApp.RunAsync(() =>
+    public Task WithoutALibrary_OnlyRestoreWorks_AndMakesANewLibrary() => TestApp.RunAsync(async () =>
     {
         var registry = Registry();
 
         Assert.Equal("Open a library first.", registry[BackupCommands.BackUp].DisabledReason);
-        Assert.Equal("Open a library first.", registry[BackupCommands.Restore].DisabledReason);
+        Assert.Null(registry[BackupCommands.Restore].DisabledReason);
+
+        await registry[BackupCommands.Restore].ExecuteAsync();
+
+        Assert.Equal(["restore-as-new "], bed.Dialogs.Shown);
     });
 
     [Fact]

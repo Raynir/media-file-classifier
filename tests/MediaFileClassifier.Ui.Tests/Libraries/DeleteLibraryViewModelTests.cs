@@ -1,7 +1,13 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Testing.UseCases;
+using MediaFileClassifier.Ui.Backups;
+using MediaFileClassifier.Ui.Tests.Backups;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Libraries.DeleteLibrary;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
 
 namespace MediaFileClassifier.Ui.Tests.Libraries;
 
@@ -131,6 +137,31 @@ public sealed class DeleteLibraryViewModelTests
         Assert.StartsWith("An earlier delete of this library was cut short", bed.ViewModel.Summary);
     }
 
+    [Theory]
+    [InlineData(0, true, null)]
+    [InlineData(1, true, @"1 backup in E:\Backups is kept.")]
+    [InlineData(3, true, @"3 backups in E:\Backups are kept.")]
+    [InlineData(3, false, null)]
+    public async Task Load_SaysWhichBackupsAreKept(int count, bool hasFolder, string? expected)
+    {
+        var id = Id<Library>.New();
+        var bed = new Bed(new LibraryDeletionInfo(Family, "Family", 2, IsOpen: false, Error: null) { LibraryId = id });
+        if (hasFolder)
+        {
+            bed.Backups.Save(id, @"E:\Backups", includeThumbnails: false);
+        }
+
+        for (var index = 0; index < count; index++)
+        {
+            bed.BackupFiles.Add(new LibraryBackupFile($@"E:\Backups\{index}.mfcbackup", 1, null!));
+        }
+
+        await bed.ViewModel.LoadAsync(Family, "Family");
+        await bed.ViewModel.KeptBackupsChecked;
+
+        Assert.Equal(expected, bed.ViewModel.KeptBackups);
+    }
+
     private sealed class Bed : FakeSender
     {
         private readonly LibraryDeletionInfo info;
@@ -138,8 +169,12 @@ public sealed class DeleteLibraryViewModelTests
         public Bed(LibraryDeletionInfo info)
         {
             this.info = info;
-            ViewModel = new DeleteLibraryViewModel(this, TestLocalizer.EnUs());
+            ViewModel = new DeleteLibraryViewModel(this, TestLocalizer.EnUs(), Backups);
         }
+
+        public LibraryBackupSettings Backups { get; } = new BackupBed().Settings;
+
+        public List<LibraryBackupFile> BackupFiles { get; } = [];
 
         public DeleteLibraryViewModel ViewModel { get; }
 
@@ -153,6 +188,8 @@ public sealed class DeleteLibraryViewModelTests
             {
                 case GetLibraryDeletionInfoQuery:
                     return info;
+                case GetLibraryBackupFilesQuery:
+                    return new LibraryBackupFileList(FolderFound: true, BackupFiles);
                 case DeleteLibraryCommand delete:
                     Deletes.Add(delete);
                     return DeleteResult;

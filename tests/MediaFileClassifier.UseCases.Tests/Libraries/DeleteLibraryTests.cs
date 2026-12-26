@@ -110,7 +110,7 @@ public sealed class DeleteLibraryTests : IDisposable
 
         var info = await Sender.Send(new GetLibraryDeletionInfoQuery(Family), Token);
 
-        Assert.Equal(new LibraryDeletionInfo(Family, "Family", 1, IsOpen: true, Error: null), info);
+        Assert.Equal(new LibraryDeletionInfo(Family, "Family", 1, IsOpen: true, Error: null) { LibraryId = open.Library.Id }, info);
         Assert.Empty(deleter.Inspected);
     }
 

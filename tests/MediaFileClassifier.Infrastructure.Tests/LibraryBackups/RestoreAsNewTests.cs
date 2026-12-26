@@ -293,6 +293,25 @@ public sealed class RestoreAsNewTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RestoreAsNew_CancelledAfterUnpacking_BeforeOpening_LeavesNothing()
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RestoreAsync(
+            backup,
+            step =>
+            {
+                if (step.Stage == RestoreLibraryStage.Opening)
+                {
+                    cancel.Cancel();
+                }
+            },
+            cancellationToken: cancel.Token));
+
+        AssertNothingLeft();
+    }
+
+    [Fact]
     public async Task RestoreAsNew_CancelledWhileOpening_OpensIt()
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);

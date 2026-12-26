@@ -99,6 +99,23 @@ public sealed partial class RestoreLibraryViewModel(
     /// </summary>
     public Func<string, Task>? Undo { get; set; }
 
+    /// <summary>
+    /// Gets or sets how a backup of another library is restored as a new one.
+    /// </summary>
+    public Func<string, Task>? RestoreAsNew { get; set; }
+
+    /// <summary>
+    /// Gets the checked backup of another library, which can become a new library, or <see langword="null"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOtherLibraryBackup))]
+    public partial string? OtherLibraryBackup { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the list message offers a new library.
+    /// </summary>
+    public bool HasOtherLibraryBackup => OtherLibraryBackup is not null;
+
     /// <summary>Gets what the window shows.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsList), nameof(IsChecking), nameof(IsConfirm), nameof(IsConfirmUndo), nameof(IsRunning), nameof(IsFailed), nameof(IsEmpty), nameof(HasBackups), nameof(Announcement))]
@@ -355,6 +372,7 @@ public sealed partial class RestoreLibraryViewModel(
         }
 
         ListMessage = string.Empty;
+        OtherLibraryBackup = null;
         State = RestoreDialogState.Checking;
         using var source = new CancellationTokenSource();
         cancellation = source;
@@ -365,6 +383,7 @@ public sealed partial class RestoreLibraryViewModel(
             if (Problem(check) is { } problem)
             {
                 ListMessage = problem;
+                OtherLibraryBackup = check is { State: RestoreSourceState.Ok, IsOpenLibrary: false } ? row.Path : null;
                 State = RestoreDialogState.List;
                 return;
             }
@@ -429,6 +448,28 @@ public sealed partial class RestoreLibraryViewModel(
 
         ConfirmLines = lines;
         State = RestoreDialogState.Confirm;
+    }
+
+    // The message and its offer belong to the backup that was checked.
+    partial void OnSelectedChanged(RestoreBackupRow? value)
+    {
+        if (OtherLibraryBackup is { } checkedPath && !string.Equals(checkedPath, value?.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            OtherLibraryBackup = null;
+            ListMessage = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RestoreAsNewLibraryAsync()
+    {
+        if (State != RestoreDialogState.List || OtherLibraryBackup is not { } path || RestoreAsNew is not { } restoreAsNew)
+        {
+            return;
+        }
+
+        Close();
+        await restoreAsNew(path);
     }
 
     [RelayCommand]

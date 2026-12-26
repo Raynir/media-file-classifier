@@ -311,7 +311,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `backup-folder <folder>\|default` | Sets the open library's backup folder, as Change… does; `default` is the suggested one. A folder on a drive that isn't there makes the next backup fail (MFC-368). |
 | `setting <key> <value>` | Sets a registered setting through the settings store, e.g. `setting appearance.showFileNames false`; the value is JSON (`true`, `3`) or plain text for a choice or text setting. Fails for an unknown key or an invalid value. |
 | `save-as <file name>\|off` | Answers the Save dialog (D928: the export dialog's Export… opens it) with that file in `<data folder>\exports`, since a script can't drive the system dialog; `off` brings the real one back (MFC-476). |
-| `open-file <file name>\|off` | Answers the Open dialog with that file of `<data folder>\\exports`, e.g. a package `save-as` wrote, for the import dialog (MFC-494). |
+| `open-file <file name>\|off` | Answers the Open dialog with that file of `<data folder>\\exports`, e.g. a package `save-as` wrote, for the import dialog (MFC-494). `open-file latest-backup` answers with the newest backup the run made (MFC-193). |
 | `block-backups` | Puts a file where the open library's backups folder belongs, so a backup fails (MFC-494). |
 | `overdue-backup <interval> <keep>` | Turns on the open library's automatic backups (`Daily`, `Weekly` or `Monthly`) with a last backup 60 days ago, and shortens the wait to a second, so one starts right away. Change the interval to make the next one overdue (MFC-368). |
 | `expect-backups <automatic> <manual>` | Waits up to 30 s until the open library's backup folder holds this many automatic and manual backups, by their info parts (MFC-368). |

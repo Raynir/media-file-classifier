@@ -102,6 +102,7 @@ public static class UiModule
             .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
             .Register<ViewModels.Backups.BackUpLibraryViewModel, Views.Backups.BackUpLibraryView>()
             .Register<ViewModels.Backups.RestoreLibraryViewModel, Views.Backups.RestoreLibraryView>()
+            .Register<ViewModels.Backups.RestoreAsNewLibraryViewModel, Views.Backups.RestoreAsNewLibraryView>()
             .Register<ViewModels.Import.ImportMetadataViewModel, Views.Import.ImportMetadataView>()
             .Register<ViewModels.Import.ImportReportViewModel, Views.Import.ImportReportView>()
             .Register<ViewModels.Import.UndoImportViewModel, Views.Import.UndoImportView>()
@@ -616,9 +617,12 @@ public static class UiModule
         services.AddTransient<ViewModels.Backups.BackUpLibraryViewModel>();
         services.AddTransient<ViewModels.Backups.RestoreLibraryViewModel>();
         services.AddTransient<Func<ViewModels.Backups.RestoreLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>);
+        services.AddTransient<ViewModels.Backups.RestoreAsNewLibraryViewModel>();
+        services.AddTransient<Func<ViewModels.Backups.RestoreAsNewLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreAsNewLibraryViewModel>);
         services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.RestoreChoiceDialogs(new Backups.BackupDialogs(
             provider.GetRequiredService<ViewModels.Backups.BackUpLibraryViewModel>,
             provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>,
+            provider.GetRequiredService<ViewModels.Backups.RestoreAsNewLibraryViewModel>,
             provider.GetRequiredService<Localization.Localizer>()), provider.GetRequiredService<UseCases.Libraries.ScheduledBackups.RestoreChoice>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Backups.BackupCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Backups.BackupStatusSegment>());

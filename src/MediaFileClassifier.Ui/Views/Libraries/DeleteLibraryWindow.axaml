@@ -23,6 +23,8 @@
 
     <TextBlock Classes="Secondary" Text="{l:Loc DeleteLibrary_ClosesFirst}" TextWrapping="Wrap" IsVisible="{Binding IsOpen}" />
     <TextBlock Classes="Secondary" Text="{l:Loc DeleteLibrary_Permanent}" TextWrapping="Wrap" />
+    <TextBlock x:Name="KeptBackupsText" Classes="Secondary" Text="{Binding KeptBackups}" TextWrapping="Wrap"
+               IsVisible="{Binding KeptBackups, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
     <StackPanel Spacing="{DynamicResource Space.XS}">
       <TextBlock x:Name="PromptText" Text="{Binding Prompt}" TextWrapping="Wrap" />

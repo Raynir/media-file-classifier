@@ -6,10 +6,26 @@ namespace MediaFileClassifier.Ui.Backups;
 /// Shows the backup windows and tells <see cref="RestoreChoice"/> while a restore window is open, so automatic backups
 /// and their pruning wait (MFC-368).
 /// </summary>
-/// <param name="inner">Shows the windows.</param>
-/// <param name="choice">Told about the restore windows.</param>
-public sealed class RestoreChoiceDialogs(IBackupDialogs inner, RestoreChoice choice) : IBackupDialogs
+public sealed class RestoreChoiceDialogs : IBackupDialogs
 {
+    private readonly IBackupDialogs inner;
+    private readonly RestoreChoice choice;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RestoreChoiceDialogs"/> class.
+    /// </summary>
+    /// <param name="inner">Shows the windows.</param>
+    /// <param name="choice">Told about the restore windows.</param>
+    public RestoreChoiceDialogs(IBackupDialogs inner, RestoreChoice choice)
+    {
+        this.inner = inner;
+        this.choice = choice;
+        if (inner is INestedBackupDialogs nested)
+        {
+            nested.Outer = this;
+        }
+    }
+
     /// <inheritdoc />
     public Task ShowBackUpAsync() => inner.ShowBackUpAsync();
 
@@ -25,5 +41,12 @@ public sealed class RestoreChoiceDialogs(IBackupDialogs inner, RestoreChoice cho
     {
         using var open = choice.Begin();
         await inner.ShowUndoRestoreAsync(restoreId);
+    }
+
+    /// <inheritdoc />
+    public async Task ShowRestoreAsNewAsync(string? backupPath)
+    {
+        using var open = choice.Begin();
+        await inner.ShowRestoreAsNewAsync(backupPath);
     }
 }

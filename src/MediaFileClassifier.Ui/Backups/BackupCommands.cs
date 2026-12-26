@@ -40,7 +40,7 @@ public sealed class BackupCommands(
                 IconKey = "Icon.Download",
                 WhyDisabled = WhyBackUpDisabled,
             }),
-            registry.Add(new AppCommand(Restore, CommandGroups.Library, 131, "Command_RestoreLibrary", dialogs.ShowRestoreAsync)
+            registry.Add(new AppCommand(Restore, CommandGroups.Library, 131, "Command_RestoreLibrary", RestoreAsync)
             {
                 IconKey = "Icon.History",
                 WhyDisabled = WhyRestoreDisabled,
@@ -63,14 +63,12 @@ public sealed class BackupCommands(
         }
     }
 
+    // Without a library there is nothing to restore over, so the backup becomes a new library.
+    private Task RestoreAsync() => session.Current is null ? dialogs.ShowRestoreAsNewAsync(null) : dialogs.ShowRestoreAsync();
+
     private string? WhyRestoreDisabled()
     {
-        if (session.Current is null)
-        {
-            return localizer.Get("Command_NoLibraryOpen");
-        }
-
-        return imports?.State == ImportRunState.Running ? localizer.Get("Backup_Disabled_Import") : null;
+        return session.Current is not null && imports?.State == ImportRunState.Running ? localizer.Get("Backup_Disabled_Import") : null;
     }
 
     private string? WhyBackUpDisabled()

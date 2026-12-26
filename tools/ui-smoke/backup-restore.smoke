@@ -1,0 +1,57 @@
+# Back up and Restore windows (MFC-193), in both themes.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/backup-restore.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+library sample
+wait 2s
+shot 00-before
+
+start library.back-up
+wait-for dialog-visible BackUpButton
+wait 500ms
+dialog-shot 01-backup-options
+dialog-click ThumbnailsBox
+dialog-click BackUpButton
+wait-for dialog-visible ShowInFolderButton
+dialog-shot 02-backup-done
+dialog-click DoneCloseButton
+
+start library.restore
+wait-for dialog-visible NextButton
+wait 500ms
+dialog-shot 03-restore-list
+dialog-click NextButton
+wait-for dialog-visible RestoreButton
+dialog-shot 04-restore-confirm
+dialog-click RestoreButton
+wait 4s
+shot 05-restored-toast
+
+command view.theme-dark
+start library.restore
+wait-for dialog-visible NextButton
+wait 500ms
+dialog-shot 06-restore-list-dark
+dialog-click NextButton
+wait-for dialog-visible RestoreButton
+dialog-shot 07-restore-confirm-dark
+dialog-click ConfirmCancelButton
+start library.back-up
+wait-for dialog-visible BackUpButton
+wait 500ms
+dialog-shot 08-backup-options-dark
+dialog-click CancelButton
+
+# Settings > Library > Backups, with Undo restore.
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-select Library
+wait 1s
+dialog-shot 09a-settings
+dialog-scroll BackUpNowButton
+wait 1s
+dialog-shot 09b-settings
+dialog-scroll UndoRestoreButton
+wait 500ms
+dialog-shot 09-settings-backups-dark

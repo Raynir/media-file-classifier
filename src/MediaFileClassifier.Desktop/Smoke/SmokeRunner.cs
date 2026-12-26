@@ -12,6 +12,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
@@ -102,6 +103,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// <returns>The failed step and why, or <see langword="null"/> when every step passed.</returns>
     public async Task<string?> RunAsync(IReadOnlyList<SmokeStep> steps)
     {
+        // Backups are suggested in Documents, which a run must not write to.
+        services.GetRequiredService<LibraryBackupSettings>().Documents = Path.Combine(options.DataDirectory, "documents");
+
         foreach (var step in steps)
         {
             log.CurrentStep = $"line {step.Line}: {step.Text}";

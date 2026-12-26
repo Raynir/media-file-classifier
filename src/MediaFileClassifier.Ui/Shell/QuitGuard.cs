@@ -325,6 +325,13 @@ public sealed partial class QuitGuard(
         {
             // The app must still close; interrupted work is queued again when the library opens (E05-S01-T05).
             LogStopFailed(exception);
+
+            // A restore is never cut off.
+            if (restores is not null)
+            {
+                await restores.Finished.ConfigureAwait(true);
+            }
+
             try
             {
                 await FinishUndosAsync(finished => ShowUndoDialogAsync(window, finished)).ConfigureAwait(true);

@@ -203,6 +203,66 @@ public sealed class QuitGuardTests
     });
 
     [Fact]
+    public Task Close_DuringARestore_WhenStoppingFails_StillWaitsForIt() => TestApp.RunAsync(async () =>
+    {
+        var restores = new RestoreActivity();
+        var window = new Window();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        Guard(restores: restores).Attach(window);
+        window.Show();
+        jobs.CountFails = true;
+        var running = restores.Begin();
+
+        window.Close();
+
+        Assert.False(closed);
+        running.Dispose();
+        await TestWait.UntilAsync(() => closed, () => "the window didn't close");
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task RestoreWindow_WhileRunning_StaysOpen_AndLetsTheMainWindowBeAsked(bool overADialog) => TestApp.RunAsync(() =>
+    {
+        var main = new Window();
+        main.Show();
+        var owner = main;
+        if (overADialog)
+        {
+            owner = new Window();
+            _ = owner.ShowDialog(main);
+        }
+
+        var dialog = new Window();
+        var running = true;
+        using var held = BackupDialogs.HoldWhileRunning(dialog, owner, main, () => running);
+        _ = dialog.ShowDialog(owner);
+        var asked = 0;
+        main.Closing += (_, e) =>
+        {
+            asked++;
+            e.Cancel = true;
+        };
+
+        dialog.Close();
+        if (overADialog)
+        {
+            owner.Close();
+        }
+
+        main.Close();
+
+        Assert.Equal(1, asked);
+        Assert.True(dialog.IsVisible);
+        Assert.True(owner.IsVisible);
+        running = false;
+        dialog.Close();
+        Assert.False(dialog.IsVisible);
+    });
+
+    [Fact]
     public async Task ConfirmAndStopAsync_WhileAnImportsMatchesMerge_StopsThemAndWaitsBeforeTheJobsStop()
     {
         var work = new LibraryWorkRegistry();
@@ -291,6 +351,9 @@ public sealed class QuitGuardTests
             return Task.CompletedTask;
         }
 
-        public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) => Task.FromResult(Pending);
+        public bool CountFails { get; set; }
+
+        public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) =>
+            CountFails ? Task.FromException<int>(new InvalidOperationException("Closed.")) : Task.FromResult(Pending);
     }
 }

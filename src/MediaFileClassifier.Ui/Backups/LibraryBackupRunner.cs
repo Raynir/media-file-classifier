@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 using MediatR;
@@ -42,6 +43,7 @@ public enum BackupRunState
 /// <param name="post">Posts to the UI thread; tests replace it.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="session">Tells whether the library of a failed backup is still the open one.</param>
+/// <param name="toasts">Takes back the toast about an earlier backup.</param>
 public sealed partial class LibraryBackupRunner(
     ISender sender,
     INotificationService notifications,
@@ -49,7 +51,8 @@ public sealed partial class LibraryBackupRunner(
     Localizer localizer,
     Action<Action>? post = null,
     ILogger<LibraryBackupRunner>? logger = null,
-    ILibrarySession? session = null) : IDisposable
+    ILibrarySession? session = null,
+    NotificationService? toasts = null) : IDisposable
 {
     private const string ToastKey = "backup";
 
@@ -121,6 +124,7 @@ public sealed partial class LibraryBackupRunner(
         MissingBytes = null;
         State = BackupRunState.Running;
         cancellation = new CancellationTokenSource();
+        toasts?.Dismiss(ToastKey);
         RaiseChanged();
         return running = RunAsync(cancellation);
     }

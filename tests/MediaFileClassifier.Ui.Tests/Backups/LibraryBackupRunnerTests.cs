@@ -1,6 +1,8 @@
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 
@@ -29,6 +31,19 @@ public sealed class LibraryBackupRunnerTests
         await first;
         Assert.Equal(BackupRunState.Done, Runner.State);
         Assert.Equal(BackupBed.File(), Runner.Backup);
+    }
+
+    [Fact]
+    public void Start_TakesBackTheToastOfAnEarlierBackup()
+    {
+        var toasts = new NotificationService(new InMemorySettingsStore(), action => action());
+        var dismissed = new List<string>();
+        toasts.Dismissed += (_, key) => dismissed.Add(key);
+        using var runner = new LibraryBackupRunner(bed.Sender, bed.Notifications, bed.Platform, bed.Localizer, post: action => action(), toasts: toasts);
+
+        _ = runner.StartAsync("Photos", BackupBed.Folder, false);
+
+        Assert.Equal(["backup"], dismissed);
     }
 
     [Fact]

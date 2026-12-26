@@ -37,9 +37,11 @@ public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<Rest
 
         // Over a dialog that is open already, such as Settings.
         var owner = main.OwnedWindows.LastOrDefault() ?? main;
+        // The window shows at once: the sizes can take long on a large library.
+        Task initialized;
         try
         {
-            await viewModel.InitializeAsync();
+            initialized = viewModel.InitializeAsync();
             await dialog.ShowDialog(owner);
         }
         finally
@@ -47,6 +49,8 @@ public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<Rest
             backUpWindow = null;
             viewModel.WindowClosed();
         }
+
+        await initialized;
     }
 
     /// <inheritdoc />
@@ -72,9 +76,8 @@ public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<Rest
         var dialog = CreateWindow(localizer["Restore_Title"], viewModel);
         viewModel.CloseRequested += (_, _) => dialog.Close();
 
-        // Not while the data is being replaced.
-        dialog.Closing += (_, e) => e.Cancel = viewModel.IsRunning;
         var owner = main.OwnedWindows.LastOrDefault() ?? main;
+        using var held = HoldWhileRunning(dialog, owner, main, () => viewModel.IsRunning);
         try
         {
             var initialized = initialize(viewModel);
@@ -88,6 +91,28 @@ public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<Rest
         }
     }
 
+    // Keeps the dialog, and a dialog under it such as Settings, from closing while the data is being replaced. A closing
+    // that comes from the main window is let through to it, so that the quit guard can hold the app until the restore ends:
+    // a child that refuses would keep the guard from being asked at all.
+    internal static IDisposable HoldWhileRunning(Window dialog, Window owner, Window main, Func<bool> isRunning)
+    {
+        List<Window> held = [dialog];
+        for (var window = owner; window is not null && window != main; window = window.Owner as Window)
+        {
+            held.Add(window);
+        }
+
+        void Hold(object? sender, WindowClosingEventArgs e) =>
+            e.Cancel |= isRunning() && e.CloseReason != WindowCloseReason.OwnerWindowClosing;
+
+        foreach (var window in held)
+        {
+            window.Closing += Hold;
+        }
+
+        return new Release(() => held.ForEach(window => window.Closing -= Hold));
+    }
+
     private static Window CreateWindow(string title, object content) => new()
     {
         Title = title,
@@ -97,4 +122,9 @@ public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<Rest
         ShowInTaskbar = false,
         WindowStartupLocation = WindowStartupLocation.CenterOwner,
     };
+
+    private sealed class Release(Action release) : IDisposable
+    {
+        public void Dispose() => release();
+    }
 }

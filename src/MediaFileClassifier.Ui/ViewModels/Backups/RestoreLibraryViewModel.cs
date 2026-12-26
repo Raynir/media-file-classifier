@@ -82,6 +82,7 @@ public sealed partial class RestoreLibraryViewModel(
     private string? undoId;
     private RestoreLibraryStage stage;
     private double? fraction;
+    private bool windowClosed;
 
     /// <summary>
     /// Raised when the window should close.
@@ -256,6 +257,7 @@ public sealed partial class RestoreLibraryViewModel(
     /// </summary>
     public void WindowClosed()
     {
+        windowClosed = true;
         if (State == RestoreDialogState.Checking)
         {
             cancellation?.Cancel();
@@ -461,7 +463,9 @@ public sealed partial class RestoreLibraryViewModel(
             return;
         }
 
-        if (!await unsaved.ConfirmLeaveAsync())
+        // The window stays usable while the question about staged changes is up: a Back or a close takes the restore back.
+        var (asked, chosen) = (State, target);
+        if (!await unsaved.ConfirmLeaveAsync() || windowClosed || State != asked || !ReferenceEquals(target, chosen))
         {
             return;
         }
@@ -519,8 +523,11 @@ public sealed partial class RestoreLibraryViewModel(
         var message = undoId is null
             ? localizer.Format("Restore_Done_Toast", name, Format.DateTime(target!.CreatedAt))
             : localizer.Format("Restore_Undone_Toast", name);
+        var id = library.Library.Id;
+
+        // The toast stays; with another library open by then, its button does nothing.
         var action = undoId is null && !result.OtherIsOpen && result.Kept is { } kept && Undo is { } undo
-            ? new NotificationAction(localizer["Restore_Undo"], () => undo(kept.Id))
+            ? new NotificationAction(localizer["Restore_Undo"], () => session.Current?.Library.Id == id ? undo(kept.Id) : Task.CompletedTask)
             : null;
         notifications.Notify(new Notification(message, NotificationSeverity.Success, action, ToastKey, AlwaysShow: true, Sticky: true));
         State = RestoreDialogState.List;

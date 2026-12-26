@@ -302,6 +302,53 @@ public sealed class RestoreLibraryViewModelTests
         Assert.Empty(restore.Restores);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_TakenBackWhileTheQuestionIsUp_DoesNotRun(bool closes)
+    {
+        var window = await ConfirmAsync();
+        var answer = new TaskCompletionSource<UnsavedChangesChoice>();
+        restore.Unsaved.Ask = _ => answer.Task;
+        using var editor = restore.Unsaved.Register(new DirtyEditor());
+
+        var run = window.RestoreCommand.ExecuteAsync(null);
+        if (closes)
+        {
+            window.WindowClosed();
+        }
+        else
+        {
+            window.BackCommand.Execute(null);
+        }
+
+        answer.SetResult(UnsavedChangesChoice.Discard);
+        await run;
+
+        Assert.Empty(restore.Restores);
+    }
+
+    [Fact]
+    public async Task UndoOnTheToast_AfterAnotherLibraryOpened_DoesNothing()
+    {
+        var window = await ConfirmAsync();
+        var undone = 0;
+        window.Undo = _ =>
+        {
+            undone++;
+            return Task.CompletedTask;
+        };
+        var run = await restore.RestoreAsync(window);
+        restore.Restores.Single().Result.SetResult(new RestoreFromBackupResult((RestoreFromBackupFailure?)null) { Kept = new KeptLibraryData("kept-1", "db", BackupBed.Now, BackupBed.Now, 1) });
+        await run;
+        var action = Assert.Single(restore.Bed.Notifications.Sent).Action!;
+        await restore.Bed.OpenAsync("Other");
+
+        await action.Run!();
+
+        Assert.Equal(0, undone);
+    }
+
     [Fact]
     public async Task Restore_AfterAnotherLibraryOpened_OnlyCloses()
     {

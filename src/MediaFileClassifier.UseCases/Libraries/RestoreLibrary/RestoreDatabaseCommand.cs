@@ -176,6 +176,7 @@ public sealed class RestoreDatabaseCommandHandler(
             return new RestoreLibraryResult(RestoreLibraryFailure.NotReplaced);
         }
 
+        var copies = new UpdateCopies(store, directory, logger);
         var opened = await OpenAsync(directory).ConfigureAwait(false);
         if (!opened.Succeeded)
         {
@@ -183,6 +184,7 @@ public sealed class RestoreDatabaseCommandHandler(
             try
             {
                 await store.PutBackDatabaseAsync(directory, damagedPath, CancellationToken.None).ConfigureAwait(false);
+                copies.DeleteNew();
             }
             catch (Exception ex) when (ex is LibraryOpenException or IOException or UnauthorizedAccessException)
             {

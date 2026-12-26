@@ -26,7 +26,7 @@ namespace MediaFileClassifier.Ui.Shell;
 /// <param name="work">The running undos, or <see langword="null"/> for none.</param>
 /// <param name="shutdownBlocker">Holds a Windows shutdown, or <see langword="null"/> where there is none.</param>
 /// <param name="clock">The clock, or <see langword="null"/> for the system's.</param>
-/// <param name="backups">The manual backup, which quitting cancels after asking.</param>
+/// <param name="backups">The running backup, manual or automatic, which quitting cancels after asking.</param>
 /// <param name="restores">A running restore, which the app waits for.</param>
 public sealed partial class QuitGuard(
     IJobSystem jobs,
@@ -179,14 +179,16 @@ public sealed partial class QuitGuard(
         }
 
         // Windows doesn't wait for an answer while it shuts down.
-        if (backups is { State: BackupRunState.Running })
+        if (backups is not null)
         {
-            if (askBeforeQuitting && !shuttingDown && askAboutBackup is not null && !await askAboutBackup().ConfigureAwait(true))
+            if (backups.State == BackupRunState.Running
+                && askBeforeQuitting && !shuttingDown && askAboutBackup is not null && !await askAboutBackup().ConfigureAwait(true))
             {
                 return false;
             }
 
-            await backups.CancelAndWaitAsync().ConfigureAwait(true);
+            // Also when none runs: no automatic backup starts while the rest is stopped.
+            await backups.StopAsync().ConfigureAwait(true);
         }
 
         if (restores is not null)

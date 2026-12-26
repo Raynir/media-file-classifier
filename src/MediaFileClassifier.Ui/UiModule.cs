@@ -611,6 +611,7 @@ public static class UiModule
         // Back up and restore (E02-S09).
         services.TryAddSingleton<Backups.LibraryBackupSettings>();
         services.TryAddSingleton<Backups.LibraryBackupRunner>();
+        services.TryAddSingleton<Backups.LibraryBackupScheduler>();
         services.TryAddSingleton<Backups.RestoreActivity>();
         services.AddTransient<ViewModels.Backups.BackUpLibraryViewModel>();
         services.AddTransient<ViewModels.Backups.RestoreLibraryViewModel>();

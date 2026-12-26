@@ -85,7 +85,7 @@ public enum PackageResolveOutcome
     PackageCopyMissing,
 
     /// <summary>
-    /// The package copy isn't the one the report is of (another size, or it can't be read).
+    /// The package copy isn't the one the report is of (another size or export time, or it can't be read).
     /// </summary>
     PackageCopyChanged,
 
@@ -274,6 +274,13 @@ public sealed class ResolvePackageImportHandler(
         PackageMergeResult merge;
         await using (package.ConfigureAwait(false))
         {
+            // After a restore, the copy can be of a later import, and merging its values can't be undone.
+            if (!overview.Import.IsOfPackageFrom(package.Manifest.CreatedAt))
+            {
+                logger.LogWarning("The package copy isn't the one the import report is of");
+                return new(PackageResolveOutcome.PackageCopyChanged);
+            }
+
             var setup = await support.CreateOptionsAsync(library, includeLibraryData: false, null, null, cancellationToken).ConfigureAwait(false);
             merge = await library.PackageMerger.MergeAsync(package.ReadPath, pairs, setup.Options, null, cancellationToken).ConfigureAwait(false);
         }

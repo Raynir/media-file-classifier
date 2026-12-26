@@ -20,6 +20,7 @@ using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
+using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
@@ -27,6 +28,7 @@ using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportChanges;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
 using MediatR;
@@ -424,6 +426,36 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal(1, (await app.ChangesAsync(import.Id))!.ItemsRemoved);
     }
 
+    // MFC-365: the package copy isn't part of a backup, so the older report meets the newer import's package.
+    [Fact]
+    public async Task Review_AfterARestoreToBeforeASecondImport_DoesNotUseTheSecondPackage()
+    {
+        await RunAsync();
+        var size = new FileInfo(set.PackagePath).Length;
+        sender.Tick();
+        var backup = (await sender.Send(new CreateLibraryBackupCommand { Library = Library }, Token)).Backup!.Path;
+
+        sender.Tick();
+
+        // Another export of the same items a moment later: other values, the same size.
+        await FavoriteInPackageAsync("album/name.jpg");
+        await ExecuteAsync(set.PackagePath, "UPDATE manifest SET value = replace(value, substr(value, 1, 23), strftime('%Y-%m-%dT%H:%M:%f', substr(value, 1, 23), '+0.001 seconds')) WHERE key = 'created_at'");
+        Assert.Equal(size, new FileInfo(set.PackagePath).Length);
+        await RunAsync();
+        await using var app = await OpenInAppAsync();
+        Assert.True((await app.Sender.Send(new RestoreLibraryFromBackupCommand(backup), Token)).Succeeded);
+
+        await using var restored = CreateScheduler(app.Library);
+        var merged = await new ResolvePackageImportHandler(CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(restored), set.Reader())
+            .Handle(new MergePackageMatchesCommand([new PackageMergePair(Package("name.jpg"), Target("name").Id)]), Token);
+        var details = await new GetPackageReviewDetailsQueryHandler(app.Session, set.Reader()).Handle(new GetPackageReviewDetailsQuery([Package("name.jpg")]), Token);
+
+        Assert.Equal(PackageResolveOutcome.PackageCopyChanged, merged.Outcome);
+        Assert.False(await app.IsFavoriteAsync(Target("name").Id));
+        Assert.Equal(PackageResolveOutcome.PackageCopyChanged, details.Outcome);
+        Assert.Empty(details.Items);
+    }
+
     private async Task<PackageImport> ImportAsync()
     {
         await RunAsync();
@@ -451,6 +483,7 @@ public sealed partial class ImportPackageStageTests
             .AddSingleton<ActivityChanges>()
             .AddSingleton<ILibraryRestoreFiles>(CreateRestoreFiles())
             .AddSingleton<KeptLibraryCleanup>()
+            .AddSingleton<LibraryRestorer>()
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.

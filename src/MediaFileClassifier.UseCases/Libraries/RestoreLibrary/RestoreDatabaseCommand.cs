@@ -18,7 +18,13 @@ namespace MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 /// <param name="IsDamaged">
 /// Whether the present database is damaged, and kept for good (D449). Otherwise it's deleted after 14 days (D979).
 /// </param>
-public sealed record RestoreDatabaseCommand(string BackupPath, bool IsDamaged) : IRequest<RestoreLibraryResult>;
+public sealed record RestoreDatabaseCommand(string BackupPath, bool IsDamaged) : IRequest<RestoreLibraryResult>
+{
+    /// <summary>
+    /// Gets a value indicating whether the caller has paused the clean-up already (<see cref="KeptLibraryCleanup"/>).
+    /// </summary>
+    internal bool IsCleanupPaused { get; init; }
+}
 
 /// <summary>
 /// Why a backup wasn't restored.
@@ -34,6 +40,11 @@ public enum RestoreLibraryFailure
     /// The backup failed its own integrity check. Nothing was changed.
     /// </summary>
     BackupDamaged,
+
+    /// <summary>
+    /// The backup can't be read now, e.g. because another program uses it. It may be sound. Nothing was changed.
+    /// </summary>
+    BackupNotReadable,
 
     /// <summary>
     /// The backup file doesn't exist, e.g. it was removed. Nothing was changed.
@@ -107,6 +118,12 @@ public sealed class RestoreDatabaseCommandHandler(
         }
 
         var check = await store.CheckBackupAsync(backup, cancellationToken).ConfigureAwait(false);
+        if (check.CouldNotRun)
+        {
+            logger.LogError("The backup {BackupPath} of {Library} can't be read: {Problems}", backup, directory, string.Join(" | ", check.Problems));
+            return new RestoreLibraryResult(RestoreLibraryFailure.BackupNotReadable);
+        }
+
         if (!check.IsOk)
         {
             logger.LogError(
@@ -121,8 +138,14 @@ public sealed class RestoreDatabaseCommandHandler(
 
         // Its clean-up would take the copy that is put in place for a leftover. It needn't wait for the check below, which
         // takes long on a large library.
-        using (cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false))
+        using (cleanup is null || request.IsCleanupPaused ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false))
         {
+            if (!ReferenceEquals(session.Current, library))
+            {
+                // Another library was opened, or this one was closed or restored, while the backup was checked.
+                return new RestoreLibraryResult(RestoreLibraryFailure.NoLibrary);
+            }
+
             replaced = await ReplaceAsync(library, backup, request.IsDamaged).ConfigureAwait(false);
         }
 

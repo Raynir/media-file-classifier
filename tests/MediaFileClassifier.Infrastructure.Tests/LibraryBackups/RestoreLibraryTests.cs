@@ -161,6 +161,19 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RestoreDatabase_ABackupThatCantBeReadNow_IsntCalledDamaged()
+    {
+        var open = bed.Session.Current;
+        var backup = await bed.BackUpAsync("db");
+        await using (new FileStream(backup, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(RestoreLibraryFailure.BackupNotReadable, (await bed.SendAsync(new RestoreDatabaseCommand(backup, IsDamaged: true), Token)).Failure);
+        }
+
+        await AssertUntouchedAsync(open, [Path.GetFileName(backup)]);
+    }
+
+    [Fact]
     public async Task Inspect_ADatabaseThatCantBeReadNow_IsntCalledDamaged()
     {
         var path = bed.Temporary.Combine("held.db");

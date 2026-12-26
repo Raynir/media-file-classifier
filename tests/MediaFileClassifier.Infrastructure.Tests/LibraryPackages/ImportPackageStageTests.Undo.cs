@@ -232,6 +232,36 @@ public sealed partial class ImportPackageStageTests
         Assert.Null(app.Session.Current);
     }
 
+    // A restore takes the clean-up's gate first and the switcher's turn second. An undo in the other order never ends.
+    [Fact]
+    public async Task Undo_ARestoreStartsMeanwhile_BothEnd()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var library = app.Library;
+        Task? restoring = null;
+        undoStep.Reached = async step =>
+        {
+            if (step == "before the library closes")
+            {
+                undoStep.Reached = _ => Task.CompletedTask;
+                restoring = await ClickAsync(async () =>
+                {
+                    using (await app.Cleanup.PauseAsync(Token))
+                    {
+                        await app.Switcher.CloseAsync(library);
+                    }
+                });
+            }
+        };
+
+        var undone = await app.UndoAsync(import.Id).WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Assert.NotNull(restoring);
+        await restoring.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        Assert.Equal(UndoImportOutcome.Done, undone.Outcome);
+    }
+
     [Fact]
     public async Task Undo_WhileResolving_IsBusy()
     {
@@ -634,6 +664,8 @@ public sealed partial class ImportPackageStageTests
         public IOpenLibrary Library => session.Current!;
 
         public ILibrarySession Session => session;
+
+        public KeptLibraryCleanup Cleanup => services.GetRequiredService<KeptLibraryCleanup>();
 
         public LibrarySwitcher Switcher => services.GetRequiredService<LibrarySwitcher>();
 

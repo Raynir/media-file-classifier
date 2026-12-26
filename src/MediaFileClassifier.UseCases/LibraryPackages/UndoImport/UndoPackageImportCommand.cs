@@ -73,13 +73,15 @@ public sealed record UndoPackageImportResult(UndoImportOutcome Outcome, string? 
 /// <param name="imports">The state of the imports.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="cleanup">Paused meanwhile, or <c>null</c> when there is none.</param>
 public sealed class UndoPackageImportCommandHandler(
     ILibrarySession session,
     LibrarySwitcher switcher,
     ISender sender,
     PackageImports imports,
     TimeProvider clock,
-    ILogger<UndoPackageImportCommandHandler> logger) : IRequestHandler<UndoPackageImportCommand, UndoPackageImportResult>
+    ILogger<UndoPackageImportCommandHandler> logger,
+    KeptLibraryCleanup? cleanup = null) : IRequestHandler<UndoPackageImportCommand, UndoPackageImportResult>
 {
     /// <inheritdoc />
     public async Task<UndoPackageImportResult> Handle(UndoPackageImportCommand request, CancellationToken cancellationToken)
@@ -94,6 +96,9 @@ public sealed class UndoPackageImportCommandHandler(
 
         try
         {
+            // The clean-up first, as in every restore: in the other order, the two could wait for each other for good.
+            using var paused = cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false);
+
             // Another library opened meanwhile would be closed again, or get the last steps of this one (D1094).
             return await switcher.RunUninterruptedAsync(() => UndoAsync(request.ImportId, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
@@ -131,14 +136,14 @@ public sealed class UndoPackageImportCommandHandler(
 
         // From the restore on, this backup has served: the record has the next import delete it if this run can't.
         new PendingImportBackups(layout, logger).Add(backup);
-        var restored = await sender.Send(new RestoreDatabaseCommand(backup, IsDamaged: false), cancellationToken).ConfigureAwait(false);
+        var restored = await sender.Send(new RestoreDatabaseCommand(backup, IsDamaged: false) { IsCleanupPaused = cleanup is not null }, cancellationToken).ConfigureAwait(false);
         if (restored.Failure is { } failure)
         {
             return failure switch
             {
                 RestoreLibraryFailure.BackupDamaged => new(UndoImportOutcome.BackupDamaged),
                 RestoreLibraryFailure.BackupMissing => new(UndoImportOutcome.Expired),
-                RestoreLibraryFailure.NotReplaced => new(UndoImportOutcome.NotReplaced),
+                RestoreLibraryFailure.NotReplaced or RestoreLibraryFailure.BackupNotReadable => new(UndoImportOutcome.NotReplaced),
                 RestoreLibraryFailure.OpenFailed => new(UndoImportOutcome.OpenFailed),
                 RestoreLibraryFailure.NotPutBack => new(UndoImportOutcome.NotPutBack, restored.DamagedPath),
                 _ => new(UndoImportOutcome.Unavailable),

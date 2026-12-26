@@ -251,7 +251,7 @@ While a journal is there, no other swap starts, the clean-up deletes nothing, an
 
 **FAT32** can't hold a database of 4 GB or more. A restore to such a drive is refused before unpacking (`FileTooLarge`).
 
-**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). If the check after it can't run, the result has no `Report`, but still says where the old database is. A library switch or close during Undo import waits until the undo has ended (`LibrarySwitcher.RunUninterruptedAsync`). Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
+**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). If the check after it can't run, the result has no `Report`, but still says where the old database is. A library switch or close during Undo import waits until the undo has ended (`LibrarySwitcher.RunUninterruptedAsync`). Whatever needs both pauses the clean-up (`KeptLibraryCleanup.PauseAsync`) before it takes the switcher's turn; the other order can deadlock. Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
 
 ## Android notes (D004)
 

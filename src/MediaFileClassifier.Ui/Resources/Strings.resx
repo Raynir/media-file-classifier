@@ -3630,6 +3630,9 @@
   <data name="Integrity_NotPutBack" xml:space="preserve">
     <value>The backup couldn't be restored, and the damaged database couldn't be put back. It's kept as {0}.</value>
   </data>
+  <data name="Integrity_Reason_BackupNotReadable" xml:space="preserve">
+    <value>the backup can't be read right now</value>
+  </data>
   <data name="Integrity_Reason_NoLibrary" xml:space="preserve">
     <value>no library is open</value>
   </data>

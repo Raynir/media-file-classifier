@@ -226,6 +226,7 @@ public sealed class MaintenanceCommandsTests
     [InlineData(null, false, "The backup from {0} was restored, but the integrity check still found problems. The damaged database is kept in the backups folder.")]
     [InlineData(null, null, "The backup from {0} was restored, but it couldn't be checked. Changes made after that date are lost. The old database is kept as D:\\kept.db.")]
     [InlineData(RestoreLibraryFailure.BackupDamaged, true, "The backup couldn't be restored: the backup is damaged too. The library wasn't changed.")]
+    [InlineData(RestoreLibraryFailure.BackupNotReadable, true, "The backup couldn't be restored: the backup can't be read right now. The library wasn't changed.")]
     [InlineData(RestoreLibraryFailure.NotReplaced, true, "The backup couldn't be restored: the library files couldn't be replaced. The library wasn't changed.")]
     [InlineData(RestoreLibraryFailure.OpenFailed, true, "The backup couldn't be restored: the restored library couldn't be opened. The library wasn't changed.")]
     [InlineData(RestoreLibraryFailure.NotPutBack, true, "The backup couldn't be restored, and the damaged database couldn't be put back. It's kept as D:\\kept.db.")]

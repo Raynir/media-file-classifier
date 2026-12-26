@@ -282,7 +282,25 @@ public sealed class ResolvePackageImportHandler(
             }
 
             var setup = await support.CreateOptionsAsync(library, includeLibraryData: false, null, null, cancellationToken).ConfigureAwait(false);
-            merge = await library.PackageMerger.MergeAsync(package.ReadPath, pairs, setup.Options, null, cancellationToken).ConfigureAwait(false);
+
+            // A file that got its picture since the import is hidden behind it now (MFC-675). The report has the file.
+            var mains = await library.Pairs.GetMainItemsAsync([.. pairs.Select(pair => pair.TargetItemId)], cancellationToken).ConfigureAwait(false);
+            var ofHidden = await PairedPackageItems.FindOfHiddenAsync(library, pairs, id => entries[id].Item.RelativePath, cancellationToken).ConfigureAwait(false);
+            var targets = PairedPackageItems.Order(
+                [
+                    .. pairs.Select(pair => mains.TryGetValue(pair.TargetItemId, out var main)
+                        ? pair with { TargetItemId = main, IsOfHiddenFile = true }
+                        : pair with { IsOfHiddenFile = ofHidden.Contains(pair) }).Distinct(),
+                ],
+                pair => pair.IsOfHiddenFile);
+            merge = await library.PackageMerger.MergeAsync(package.ReadPath, targets, setup.Options, null, cancellationToken).ConfigureAwait(false);
+
+            // The report's row has the file that was matched.
+            var matched = pairs.Where(pair => mains.ContainsKey(pair.TargetItemId)).ToLookup(pair => (pair.PackageItemId, mains[pair.TargetItemId]), pair => pair.TargetItemId);
+            merge = merge with
+            {
+                Changes = [.. merge.Changes.SelectMany(change => matched[(change.PackageItemId, change.TargetItemId)].Select(id => change with { TargetItemId = id }).Prepend(change))],
+            };
         }
 
         // The merge is saved. Whatever happens to the report, the views and the embedding queue must hear of it.
@@ -339,7 +357,14 @@ public sealed class ResolvePackageImportHandler(
 
             if (open.Count > 0)
             {
-                changed = await library.PackageMerger.TakeIncomingAsync([.. open.Select(conflict => conflict.ToMergeConflict())], cancellationToken).ConfigureAwait(false);
+                // A value for a file that got its picture since goes to the picture (MFC-675); its review state is its own.
+                var mains = await library.Pairs.GetMainItemsAsync([.. open.Select(conflict => conflict.ItemId)], cancellationToken).ConfigureAwait(false);
+                changed = await library.PackageMerger.TakeIncomingAsync(
+                    [
+                        .. open.Select(conflict => conflict.ToMergeConflict()).Select(conflict =>
+                            conflict.Kind != PackageConflictKind.ReviewStatus && mains.TryGetValue(conflict.TargetItemId, out var main) ? conflict with { TargetItemId = main } : conflict),
+                    ],
+                    cancellationToken).ConfigureAwait(false);
             }
         }
 

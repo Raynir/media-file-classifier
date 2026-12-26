@@ -133,8 +133,15 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         }
 
         await MergeAsync(library, from, to, cancellationToken).ConfigureAwait(false);
+
+        // Also where it was a member already: the user may have moved the picture since.
+        await library.Collections.SharePlaceAsync(kept, to, from, CancellationToken.None).ConfigureAwait(false);
     }
 
-    private Task MergeAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, CancellationToken cancellationToken) =>
-        MergeMetadataCommandHandler.MergeAsync(library, publisher, new MergeMetadataCommand(to, [from]), clock.GetUtcNow(), cancellationToken);
+    // Where the other file joins a collection, it takes the place of the first one.
+    private async Task MergeAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, CancellationToken cancellationToken)
+    {
+        var result = await MergeMetadataCommandHandler.MergeAsync(library, publisher, new MergeMetadataCommand(to, [from]), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        await library.Collections.SharePlaceAsync(result.AddedCollections, to, from, CancellationToken.None).ConfigureAwait(false);
+    }
 }

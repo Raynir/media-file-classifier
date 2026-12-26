@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -28,7 +29,8 @@ internal sealed class MergeRecordConverter()
                 [.. record.UnrejectedTags.Select(tag => tag.Value)],
                 [.. record.Fields.Select(field => new MergedFieldJson(field.Field.ToString(), ToJson(field.Before), ToJson(field.After)!))],
                 record.FavoriteAdded,
-                record.AddedCollections.Count == 0 ? null : [.. record.AddedCollections.Select(id => id.ToString())]),
+                record.AddedCollections.Count == 0 ? null : [.. record.AddedCollections.Select(id => id.ToString())],
+                record.PairItems.Count == 0 ? null : [.. record.PairItems.Select(id => id.ToString())]),
             MergeRecordJsonContext.Default.MergeRecordJson);
 
     /// <summary>
@@ -59,6 +61,7 @@ internal sealed class MergeRecordConverter()
             stored.FavoriteAdded)
         {
             AddedCollections = [.. (stored.AddedCollections ?? []).Select(Id<Collection>.Parse)],
+            PairItems = [.. (stored.PairItems ?? []).Select(Id<MediaItem>.Parse)],
         };
     }
 
@@ -90,7 +93,8 @@ internal sealed class MergeRecordComparer()
 /// <param name="Fields">The fields set.</param>
 /// <param name="FavoriteAdded">Whether the keeper was marked favorite.</param>
 /// <param name="AddedCollections">The collections the keeper was added to; missing in entries written before schema 26.</param>
-internal sealed record MergeRecordJson(string[]? AddedTags, string[]? UnrejectedTags, MergedFieldJson[]? Fields, bool FavoriteAdded, string[]? AddedCollections = null);
+/// <param name="PairItems">The files of the keeper's pair; missing when it had none, and in entries written before 1.9.0.</param>
+internal sealed record MergeRecordJson(string[]? AddedTags, string[]? UnrejectedTags, MergedFieldJson[]? Fields, bool FavoriteAdded, string[]? AddedCollections = null, string[]? PairItems = null);
 
 /// <summary>
 /// Stored shape of a <see cref="MergedFieldChange"/>.

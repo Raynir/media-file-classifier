@@ -191,10 +191,14 @@ public sealed class ImportPackageStage(
             matches = await new PackageItemMatcher(matchers)
                 .MatchAsync(library, package, new Progress(imports, PackageImportStage.Matching, summary.ItemCount), cancellationToken)
                 .ConfigureAwait(false);
-            var pairs = matches.Items
-                .Where(match => match.Outcome == PackageMatchOutcome.Matched)
-                .SelectMany(match => match.Candidates.Select(candidate => new PackageMergePair(match.Item.Id, candidate.ItemId)))
-                .ToList();
+            (matches, var redirected) = await PairedPackageItems.RedirectAsync(library, matches, cancellationToken).ConfigureAwait(false);
+            var pairs = PairedPackageItems.Order(
+                [
+                    .. matches.Items
+                        .Where(match => match.Outcome == PackageMatchOutcome.Matched)
+                        .SelectMany(match => match.Candidates.Select(candidate => new PackageMergePair(match.Item.Id, candidate.ItemId))),
+                ],
+                pair => redirected.Contains((pair.PackageItemId, pair.TargetItemId)));
 
             var setup = await support.CreateOptionsAsync(
                 library,

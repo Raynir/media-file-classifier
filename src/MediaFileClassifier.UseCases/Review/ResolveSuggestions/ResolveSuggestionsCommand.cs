@@ -120,7 +120,7 @@ public sealed partial class ResolveSuggestionsCommandHandler(
             throw;
         }
 
-        if (Snapshot(valuesChanged, result.ChangedItemIds) is { Count: > 0 } reset)
+        if (Snapshot(valuesChanged, [.. result.ChangedItemIds.Union(result.HiddenItemIds)]) is { Count: > 0 } reset)
         {
             await library.Items.SetReviewAsync(reset, null, clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
         }

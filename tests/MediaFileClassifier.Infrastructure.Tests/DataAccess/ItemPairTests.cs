@@ -25,7 +25,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 /// RAW and JPEG pairs in a real library (E03-S08-T06): the triggers of library schema 33, <see cref="ItemPairUpdater"/>, and
 /// the lists, counts and searches that show a pair once.
 /// </summary>
-public sealed class ItemPairTests : IAsyncLifetime
+public sealed partial class ItemPairTests : IAsyncLifetime
 {
     private static readonly DateTime Shot = new(2026, 5, 6, 7, 8, 9);
 

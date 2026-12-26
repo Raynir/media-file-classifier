@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
@@ -47,15 +48,21 @@ public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndo
             return new UndoBulkEditResult([]);
         }
 
-        var snapshots = store.Take();
+        var snapshots = store.Take(out var hidden);
         if (snapshots.Count == 0)
         {
             return new UndoBulkEditResult([]);
         }
 
         var written = new List<Id<MediaItem>>();
+        var others = new List<Id<MediaItem>>();
         try
         {
+            // First the other files the values went to when a pair changed (MFC-675), so a failure leaves the edit undoable.
+            var followers = await PairedItems.FindFollowersAsync(library, snapshots, hidden).ConfigureAwait(false);
+            await PairedItems.RestoreAsync(library, followers, others.AddRange).ConfigureAwait(false);
+            hidden = null;
+
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
             await library.Metadata.UpdateManyAsync(
                 [.. snapshots.Keys],
@@ -71,20 +78,20 @@ public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndo
         {
             // What wasn't put back stays undoable, so the user can try again.
             var done = written.ToHashSet();
-            store.Set(snapshots.Where(pair => !done.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value));
+            store.Set(snapshots.Where(pair => !done.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value), hidden);
             throw;
         }
         finally
         {
-            if (written.Count > 0)
+            if (written.Count + others.Count > 0)
             {
                 await publisher.Publish(
-                    new ItemsMetadataChanged(written, ItemMetadataChange.Fields | ItemMetadataChange.Tags)
+                    new ItemsMetadataChanged([.. written, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags)
                     {
                         Fields = Enum.GetValues<Domain.Metadata.DescriptiveField>().ToHashSet(),
                     },
                     CancellationToken.None).ConfigureAwait(false);
-                if (sender is not null)
+                if (sender is not null && written.Count > 0)
                 {
                     await sender.Send(
                         new RecordActivityCommand(

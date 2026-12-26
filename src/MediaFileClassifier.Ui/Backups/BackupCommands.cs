@@ -2,7 +2,6 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Localization;
-using MediaFileClassifier.Ui.Maintenance;
 
 namespace MediaFileClassifier.Ui.Backups;
 
@@ -13,15 +12,13 @@ namespace MediaFileClassifier.Ui.Backups;
 /// <param name="runner">The backup.</param>
 /// <param name="dialogs">Opens the windows.</param>
 /// <param name="localizer">UI strings.</param>
-/// <param name="imports">The metadata import, which a backup waits for.</param>
-/// <param name="maintenance">The other library tasks, which a backup waits for.</param>
+/// <param name="imports">The metadata import, which a restore waits for.</param>
 public sealed class BackupCommands(
     ILibrarySession session,
     LibraryBackupRunner runner,
     IBackupDialogs dialogs,
     Localizer localizer,
-    MetadataImportRunner? imports = null,
-    MaintenanceRunner? maintenance = null) : ICommandContributor
+    MetadataImportRunner? imports = null) : ICommandContributor
 {
     /// <summary>The ID of Back up library….</summary>
     public const string BackUp = "library.back-up";
@@ -33,6 +30,8 @@ public sealed class BackupCommands(
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
+
+        runner.Watch();
 
         AppCommand[] commands =
         [
@@ -62,11 +61,6 @@ public sealed class BackupCommands(
         {
             imports.Changed += (_, _) => Refresh();
         }
-
-        if (maintenance is not null)
-        {
-            maintenance.Changed += (_, _) => Refresh();
-        }
     }
 
     private string? WhyRestoreDisabled()
@@ -92,11 +86,6 @@ public sealed class BackupCommands(
             return null;
         }
 
-        if (imports?.State == ImportRunState.Running)
-        {
-            return localizer.Get("Backup_Disabled_Import");
-        }
-
-        return maintenance?.Current is not null ? localizer.Get("Backup_Disabled_Task") : null;
+        return runner.BlockedReason;
     }
 }

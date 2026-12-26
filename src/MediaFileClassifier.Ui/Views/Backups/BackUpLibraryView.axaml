@@ -41,6 +41,7 @@
         <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" VerticalAlignment="Top" />
         <TextBlock x:Name="NoSpaceText" TextWrapping="Wrap" MaxWidth="400" Text="{Binding NoSpaceText}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" />
       </StackPanel>
+      <TextBlock x:Name="BlockedText" Classes="Secondary" TextWrapping="Wrap" Text="{Binding BlockedText}" IsVisible="{Binding IsBlocked}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
         <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsOptions}" />
         <Button x:Name="BackUpButton" Classes="accent" Content="{l:Loc Backup_Start}" Command="{Binding BackUpCommand}" IsDefault="{Binding IsOptions}" />
@@ -99,6 +100,7 @@
       </StackPanel>
       <TextBlock x:Name="FailureText" Text="{Binding FailureText}" TextWrapping="Wrap" />
       <TextBlock Text="{l:Loc Backup_Failed_Unchanged}" TextWrapping="Wrap" />
+      <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{Binding BlockedText}" IsVisible="{Binding IsBlocked}" />
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />

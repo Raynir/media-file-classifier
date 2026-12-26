@@ -87,6 +87,12 @@ public sealed partial class BackUpLibraryViewModel(
     [NotifyCanExecuteChangedFor(nameof(BackUpCommand))]
     public partial bool IsSpaceShort { get; private set; }
 
+    /// <summary>Gets why no backup can start now, empty when one can.</summary>
+    public string BlockedText => runner.BlockedReason ?? string.Empty;
+
+    /// <summary>Gets whether a backup has to wait.</summary>
+    public bool IsBlocked => runner.BlockedReason is not null;
+
     /// <summary>Gets whether the choices show.</summary>
     public bool IsOptions => runner.State == BackupRunState.Idle;
 
@@ -151,6 +157,7 @@ public sealed partial class BackUpLibraryViewModel(
         // A backup that ended while the window was closed was said by a toast.
         runner.Acknowledge();
         runner.IsDialogOpen = true;
+        runner.Watch();
         if (!attached)
         {
             attached = true;
@@ -204,7 +211,9 @@ public sealed partial class BackUpLibraryViewModel(
     private string Items(int count) =>
         localizer.Format(count == 1 ? "Export_Items_One" : "Export_Items_Other", Format.Number((long)count));
 
-    private bool CanBackUp() => !IsSpaceShort;
+    private bool CanBackUp() => !IsSpaceShort && !IsBlocked;
+
+    private bool CanTryAgain() => !IsBlocked;
 
     [RelayCommand(CanExecute = nameof(CanBackUp))]
     private void BackUp()
@@ -242,7 +251,7 @@ public sealed partial class BackUpLibraryViewModel(
     [RelayCommand]
     private Task ShowInFolderAsync() => runner.RevealAsync();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanTryAgain))]
     private void TryAgain() => _ = runner.RetryAsync();
 
     private void UpdateSize()
@@ -290,7 +299,7 @@ public sealed partial class BackUpLibraryViewModel(
 
     private void OnRunnerChanged(object? sender, EventArgs e)
     {
-        foreach (var property in (string[])[nameof(IsOptions), nameof(IsRunning), nameof(IsDone), nameof(IsFailed), nameof(RunningTitle), nameof(Steps), nameof(IsIndeterminate), nameof(Percent), nameof(PercentText), nameof(DoneTitle), nameof(FileName), nameof(FailureText), nameof(Announcement)])
+        foreach (var property in (string[])[nameof(IsOptions), nameof(IsRunning), nameof(IsDone), nameof(IsFailed), nameof(RunningTitle), nameof(Steps), nameof(IsIndeterminate), nameof(Percent), nameof(PercentText), nameof(DoneTitle), nameof(FileName), nameof(FailureText), nameof(Announcement), nameof(BlockedText), nameof(IsBlocked)])
         {
             OnPropertyChanged(property);
         }
@@ -299,6 +308,9 @@ public sealed partial class BackUpLibraryViewModel(
         {
             UpdateSize();
         }
+
+        BackUpCommand.NotifyCanExecuteChanged();
+        TryAgainCommand.NotifyCanExecuteChanged();
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't read the library's size for the backup window")]

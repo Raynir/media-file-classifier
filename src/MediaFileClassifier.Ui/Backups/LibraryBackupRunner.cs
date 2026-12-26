@@ -4,7 +4,9 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
@@ -42,6 +44,8 @@ public enum BackupRunState
 /// <param name="localizer">UI strings.</param>
 /// <param name="post">Posts to the UI thread; tests replace it.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="imports">The metadata import, which a backup waits for.</param>
+/// <param name="maintenance">The other library tasks, which a backup waits for.</param>
 /// <param name="session">Tells whether the library of a failed backup is still the open one.</param>
 /// <param name="toasts">Takes back the toast about an earlier backup.</param>
 public sealed partial class LibraryBackupRunner(
@@ -52,7 +56,9 @@ public sealed partial class LibraryBackupRunner(
     Action<Action>? post = null,
     ILogger<LibraryBackupRunner>? logger = null,
     ILibrarySession? session = null,
-    NotificationService? toasts = null) : IDisposable
+    NotificationService? toasts = null,
+    MetadataImportRunner? imports = null,
+    MaintenanceRunner? maintenance = null) : IDisposable
 {
     private const string ToastKey = "backup";
 
@@ -61,11 +67,50 @@ public sealed partial class LibraryBackupRunner(
     private CancellationTokenSource? cancellation;
     private Task running = Task.CompletedTask;
     private Id<Library>? libraryId;
+    private bool watching;
 
     /// <summary>
     /// Raised on the UI thread when anything below changes.
     /// </summary>
     public event EventHandler? Changed;
+
+    /// <summary>
+    /// Gets why no backup can start now (design section 3), or <see langword="null"/>.
+    /// </summary>
+    public string? BlockedReason
+    {
+        get
+        {
+            if (imports?.State == ImportRunState.Running)
+            {
+                return localizer.Get("Backup_Disabled_Import");
+            }
+
+            return maintenance?.Current is not null ? localizer.Get("Backup_Disabled_Task") : null;
+        }
+    }
+
+    /// <summary>
+    /// Raises <see cref="Changed"/> when an import or a library task starts or ends too. Calling it again does nothing.
+    /// </summary>
+    public void Watch()
+    {
+        if (watching)
+        {
+            return;
+        }
+
+        watching = true;
+        if (imports is not null)
+        {
+            imports.Changed += OnBlockerChanged;
+        }
+
+        if (maintenance is not null)
+        {
+            maintenance.Changed += OnBlockerChanged;
+        }
+    }
 
     /// <summary>Gets where the backup is.</summary>
     public BackupRunState State { get; private set; }
@@ -114,6 +159,11 @@ public sealed partial class LibraryBackupRunner(
             return running;
         }
 
+        if (BlockedReason is not null)
+        {
+            return Task.CompletedTask;
+        }
+
         libraryId = session?.Current?.Library.Id;
         LibraryName = libraryName;
         Folder = folder;
@@ -133,9 +183,22 @@ public sealed partial class LibraryBackupRunner(
     /// Starts the last backup again, unless another library is open by now.
     /// </summary>
     /// <returns>A task that completes when it has ended.</returns>
-    public Task RetryAsync() => Folder.Length == 0 || session?.Current?.Library.Id != libraryId
-        ? Task.CompletedTask
-        : StartAsync(LibraryName, Folder, IncludeThumbnails);
+    public Task RetryAsync()
+    {
+        if (Folder.Length == 0 || session?.Current?.Library.Id != libraryId)
+        {
+            return Task.CompletedTask;
+        }
+
+        // Pressed on the toast while the window is closed: say why nothing starts, and offer it again.
+        if (BlockedReason is { } reason && !IsDialogOpen)
+        {
+            NotifyFailed(reason);
+            return Task.CompletedTask;
+        }
+
+        return StartAsync(LibraryName, Folder, IncludeThumbnails);
+    }
 
     /// <summary>
     /// Stops the running backup; nothing is left of it.
@@ -237,14 +300,18 @@ public sealed partial class LibraryBackupRunner(
         }
         else if (state == BackupRunState.Failed)
         {
-            notifications.Notify(new Notification(
-                localizer.Format("Backup_Failed_Toast", BackupTexts.Failure(localizer, Failure, Folder, MissingBytes)),
-                NotificationSeverity.Warning,
-                new NotificationAction(localizer.Get("Backup_TryAgain"), RetryAsync),
-                ToastKey,
-                Sticky: true));
+            NotifyFailed(BackupTexts.Failure(localizer, Failure, Folder, MissingBytes));
         }
     }
+
+    private void NotifyFailed(string reason) => notifications.Notify(new Notification(
+        localizer.Format("Backup_Failed_Toast", reason),
+        NotificationSeverity.Warning,
+        new NotificationAction(localizer.Get("Backup_TryAgain"), RetryAsync),
+        ToastKey,
+        Sticky: true));
+
+    private void OnBlockerChanged(object? sender, EventArgs e) => post(RaiseChanged);
 
     private void Report(CancellationTokenSource source, LibraryBackupProgress progress)
     {

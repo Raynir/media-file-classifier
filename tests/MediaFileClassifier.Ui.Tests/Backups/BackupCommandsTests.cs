@@ -6,6 +6,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Tests.Commands;
+using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 
@@ -46,7 +47,10 @@ public sealed class BackupCommandsTests
     public Task WhileAnotherTaskRuns_OnlyBackingUpWaits_UnlessABackupRuns() => TestApp.RunAsync(async () =>
     {
         await bed.OpenAsync();
-        var registry = Registry();
+        // Running already when the task starts.
+        var runner = Runner();
+        _ = runner.StartAsync("Photos", BackupBed.Folder, false);
+        var registry = Registry(running: runner);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var task = maintenance.RunAsync(MaintenanceTask.CheckIntegrity, async (_, token) =>
         {
@@ -54,15 +58,13 @@ public sealed class BackupCommandsTests
             return true;
         });
         registry[BackupCommands.BackUp].Refresh();
-        registry[BackupCommands.Restore].Refresh();
-
-        Assert.Equal("Another library task is running", registry[BackupCommands.BackUp].DisabledReason);
-        Assert.True(registry[BackupCommands.Restore].IsEnabled);
 
         // The command opens the window of the running backup.
-        _ = bed.Runner.StartAsync("Photos", BackupBed.Folder, false);
-        registry[BackupCommands.BackUp].Refresh();
         Assert.True(registry[BackupCommands.BackUp].IsEnabled);
+        Assert.True(registry[BackupCommands.Restore].IsEnabled);
+        bed.Sender.Last.Succeed();
+        registry[BackupCommands.BackUp].Refresh();
+        Assert.Equal("Another library task is running", registry[BackupCommands.BackUp].DisabledReason);
 
         release.SetResult();
         await task;
@@ -91,9 +93,43 @@ public sealed class BackupCommandsTests
         Assert.Equal("Wait until the metadata import is done", registry[BackupCommands.Restore].DisabledReason);
     });
 
-    private CommandRegistry Registry(MetadataImportRunner? imports = null)
+    [Fact]
+    public Task RetryOnTheToast_WhileATaskRuns_SaysWhyAndStartsNothing() => TestApp.RunAsync(async () =>
     {
-        var commands = new BackupCommands(bed.Session, bed.Runner, bed.Dialogs, bed.Localizer, imports, maintenance);
+        await bed.OpenAsync();
+        var runner = Runner();
+        _ = runner.StartAsync("Photos", BackupBed.Folder, false);
+        bed.Sender.Last.Fail(BackUpLibraryFailure.Other);
+        await TestWait.UntilAsync(() => runner.State == BackupRunState.Failed, () => "The backup doesn't fail");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var task = maintenance.RunAsync(MaintenanceTask.CheckIntegrity, async (_, token) =>
+        {
+            await release.Task.WaitAsync(token);
+            return true;
+        });
+
+        await runner.RetryAsync();
+        await runner.StartAsync("Photos", BackupBed.Folder, false);
+
+        Assert.Single(bed.Sender.Backups);
+        Assert.Equal("Couldn't back up the library. Another library task is running", bed.Notifications.Sent[^1].Message);
+        release.SetResult();
+        await task;
+    });
+
+    private LibraryBackupRunner Runner(MetadataImportRunner? imports = null) => new(
+        bed.Sender,
+        bed.Notifications,
+        bed.Platform,
+        bed.Localizer,
+        post: action => action(),
+        session: bed.Session,
+        imports: imports,
+        maintenance: maintenance);
+
+    private CommandRegistry Registry(MetadataImportRunner? imports = null, LibraryBackupRunner? running = null)
+    {
+        var commands = new BackupCommands(bed.Session, running ?? Runner(imports), bed.Dialogs, bed.Localizer, imports);
         return new CommandRegistry([commands], bed.Localizer, new FakeCapabilityGate());
     }
 }

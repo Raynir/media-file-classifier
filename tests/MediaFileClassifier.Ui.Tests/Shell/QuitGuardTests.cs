@@ -2,9 +2,12 @@ using System.Globalization;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Ui.Tests.Shell;
@@ -129,6 +132,29 @@ public sealed class QuitGuardTests
     }
 
     [Fact]
+    public async Task ConfirmAndStopAsync_WhileAnImportsMatchesMerge_StopsThemAndWaitsBeforeTheJobsStop()
+    {
+        var work = new LibraryWorkRegistry();
+        var library = HeldLibrary.Intercept<IOpenLibrary>.Wrap(null!, (_, args) => args);
+        using var merge = work.Begin(library, LibraryWorkKind.ImportMerge, TestContext.Current.CancellationToken);
+
+        var quitting = Guard(work).ConfirmAndStopAsync(_ => throw new InvalidOperationException("Shouldn't ask."));
+
+        Assert.True(merge.Token.IsCancellationRequested || await CancelledAsync(merge.Token));
+        Assert.False(quitting.IsCompleted);
+        Assert.False(jobs.Stopped);
+        merge.Dispose();
+        Assert.True(await quitting.WaitAsync(TestWait.DefaultTimeout, TestContext.Current.CancellationToken));
+        Assert.True(jobs.Stopped);
+    }
+
+    private static async Task<bool> CancelledAsync(CancellationToken token)
+    {
+        await TestWait.UntilAsync(() => token.IsCancellationRequested, () => "the merge to be told to stop");
+        return true;
+    }
+
+    [Fact]
     public void Confirmation_Commands_Answer()
     {
         var confirmation = new QuitConfirmationViewModel(1, TestLocalizer.EnUs());
@@ -142,10 +168,10 @@ public sealed class QuitGuardTests
         Assert.Equal("1 item is still processing. It will continue the next time you open this library.", confirmation.Message);
     }
 
-    private QuitGuard Guard()
+    private QuitGuard Guard(LibraryWorkRegistry? work = null)
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
-        return new QuitGuard(jobs, settings, processing, TestLocalizer.EnUs(), NullLogger<QuitGuard>.Instance);
+        return new QuitGuard(jobs, settings, processing, TestLocalizer.EnUs(), NullLogger<QuitGuard>.Instance, work: work);
     }
 
     private sealed class FakeJobSystem : IJobSystem

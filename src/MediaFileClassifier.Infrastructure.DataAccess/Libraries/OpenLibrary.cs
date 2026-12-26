@@ -74,7 +74,8 @@ internal sealed class OpenLibrary : IOpenLibrary
         Search = new SearchStore(connections, writer);
         maintenance = new LibraryMaintenance(connections, writer);
         PackageWriter = new LibraryPackageWriter(connections, timeProvider);
-        ImportReport = new PackageImportReportStore(connections, writer, loggerFactory.CreateLogger<PackageImportReportStore>());
+        var importReport = new PackageImportReportStore(connections, writer, loggerFactory.CreateLogger<PackageImportReportStore>());
+        ImportReport = importReport;
         PackageMerger = new LibraryPackageMerger(
             writer,
             timeProvider,
@@ -92,6 +93,11 @@ internal sealed class OpenLibrary : IOpenLibrary
                 if (commit.SavedSearches)
                 {
                     savedSearches.RaiseChanged();
+                }
+
+                if (commit.Report)
+                {
+                    importReport.RaiseChanged();
                 }
 
                 try

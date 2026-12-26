@@ -66,6 +66,13 @@ internal sealed partial class LibraryPackageMerger(
                 progress?.Report(done);
                 await merge.MergeLibraryDataAsync(token).ConfigureAwait(false);
                 var merged = await merge.ResultAsync(token).ConfigureAwait(false);
+                if (options?.Decision is { } decision)
+                {
+                    merged = decision.ForReport?.Invoke(merged) ?? merged;
+                    await PackageImportReportStore.DecideAsync(db, merged.MergedPackageItemIds, PackageItemDecision.Merge, decision.At, merged, token).ConfigureAwait(false);
+                    merge.Commit.Report = true;
+                }
+
                 options?.Committing?.Invoke();
                 return (merged, merge.Commit);
             },
@@ -134,6 +141,7 @@ internal sealed partial class LibraryPackageMerger(
                 UnavailableModels = unavailableModels,
                 ItemsToEmbed = toEmbed,
                 ItemsWithNewKeyframes = itemsWithNewKeyframes,
+                MergedPackageItemIds = [.. mergedItems.Keys],
             };
         }
 
@@ -703,4 +711,9 @@ internal sealed class PackageMergeCommit
     /// Gets or sets whether saved searches were written.
     /// </summary>
     public bool SavedSearches { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether decisions were stored in the import's report.
+    /// </summary>
+    public bool Report { get; set; }
 }

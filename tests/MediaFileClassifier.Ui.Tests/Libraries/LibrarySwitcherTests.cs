@@ -297,11 +297,12 @@ public sealed class LibrarySwitcherTests
             Environment.NewLine,
             "Exporting metadata will be cancelled.",
             "The bulk action will stop. Changes made so far are kept.",
+            "Merging the imported matches will stop. Matches merged so far are kept.",
             "The backup will be cancelled."),
         SwitchLibraryPrompt.Message(new LeaveLibraryStatus(
             "folder",
             "Name",
-            [LibraryWorkKind.Backup, LibraryWorkKind.BulkAction, LibraryWorkKind.MetadataExport, LibraryWorkKind.BulkAction],
+            [LibraryWorkKind.Backup, LibraryWorkKind.BulkAction, LibraryWorkKind.MetadataExport, LibraryWorkKind.ImportMerge, LibraryWorkKind.BulkAction],
             ContinuingItems: 0)));
 
     [Theory]

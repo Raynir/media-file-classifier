@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.Ui.Controls;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.Ui.Views.Import;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
@@ -371,6 +372,19 @@ public sealed class ImportReportViewTests : IAsyncLifetime
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("MatchedTab", Focused());
+    });
+
+    [Fact]
+    public Task Shares_HaveAPatternEach_AndTheLegendRepeatsThem() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(3);
+        await ShowAsync();
+
+        FillPattern[] patterns = [FillPattern.Solid, FillPattern.Stripes, FillPattern.Dots];
+        Assert.Equal(patterns, Patterns(Find<Grid>("SharesBar")));
+        Assert.Equal(patterns, Patterns(Find<StackPanel>("Legend")));
+
+        static IEnumerable<FillPattern> Patterns(Control parent) => parent.GetVisualDescendants().OfType<PatternFill>().Select(fill => fill.Pattern);
     });
 
     [Fact]

@@ -55,6 +55,12 @@ public sealed partial class LibraryBackupScheduler(
         && BackupSchedule.IsOverdue(settings.Automatic(id).Interval, settings.LastBackupAt(id), clock.GetUtcNow());
 
     /// <summary>
+    /// Gets a value indicating whether the schedule is waiting a day after a failed or cancelled try, or hours after a
+    /// backup it made, so nothing starts soon even if one is due.
+    /// </summary>
+    public bool IsPutOff => timing.IsResting;
+
+    /// <summary>
     /// Starts following the open library, once; later calls do nothing.
     /// </summary>
     public void Start()

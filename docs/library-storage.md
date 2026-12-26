@@ -276,6 +276,8 @@ A failure or cancel also deletes the folders it made above the library, if they'
 
 Off unless the user turns them on, per library, in the app settings under `backups.<library ID>` (`LibraryBackupSettings`).
 
+- **Controls:** Settings ▸ Library ▸ Backups (`LibraryBackupsSectionViewModel`), and the offer of weekly backups in the backup window, made once per library after a backup by hand, when it has been on screen. The section shows that a backup is due only when nothing is putting it off (`LibraryBackupScheduler.IsPutOff`), and a failure only while the schedule is on.
+
 - **When:** `BackupSchedule` says when one is due: a day, seven days or a calendar month after the last successful backup of any kind. That time is remembered in the app settings, not read from the folder. A last backup more than a day in the future counts as unknown.
 - **Start:** `LibraryBackupScheduler` looks once a minute while a library is open and `AutomaticBackupTiming` decides: five minutes after opening or after a changed choice, a day after a failed or cancelled try. When the folder's drive wasn't connected, it looks for it every five minutes and starts once it's back. It waits for a metadata import, another library task, a restore, and an open backup or restore window.
 - **Run:** `LibraryBackupRunner` makes manual and automatic backups, one at a time, so the status bar and the quit guard see both. A cancel by the user, a restore, a switch or quitting isn't a failure.

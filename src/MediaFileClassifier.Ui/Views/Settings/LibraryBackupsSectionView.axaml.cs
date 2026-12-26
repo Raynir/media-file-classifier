@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using MediaFileClassifier.Ui.ViewModels.Settings;
 
 namespace MediaFileClassifier.Ui.Views.Settings;
@@ -33,4 +34,6 @@ public partial class LibraryBackupsSectionView : UserControl
         (DataContext as LibrarySectionViewModel)?.Detach();
         base.OnDetachedFromVisualTree(e);
     }
+
+    private void OnKeepLastLostFocus(object? sender, RoutedEventArgs e) => (DataContext as LibraryBackupsSectionViewModel)?.RestoreKeepLast();
 }

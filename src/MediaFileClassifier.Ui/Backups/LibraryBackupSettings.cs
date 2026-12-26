@@ -24,6 +24,7 @@ public sealed class LibraryBackupSettings(ISettingsService settings)
     private const string IntervalProperty = "schedule";
     private const string KeepLastProperty = "keepLast";
     private const string AutomaticThumbnailsProperty = "automaticThumbnails";
+    private const string WeeklyOfferedProperty = "weeklyOffered";
     private const string LastBackupProperty = "lastBackupAt";
     private const string LastAutomaticProperty = "lastAutomatic";
     private const string AtProperty = "at";
@@ -113,6 +114,20 @@ public sealed class LibraryBackupSettings(ISettingsService settings)
             values[AutomaticThumbnailsProperty] = options.IncludeThumbnails;
         });
     }
+
+    /// <summary>
+    /// Gets whether turning on weekly backups was already offered for a library.
+    /// </summary>
+    /// <param name="id">The library.</param>
+    /// <returns><see langword="true"/> once the offer was shown.</returns>
+    public bool WeeklyOffered(Id<Library> id) =>
+        Value(id) is { } value && value.TryGetProperty(WeeklyOfferedProperty, out var offered) && offered.ValueKind == JsonValueKind.True;
+
+    /// <summary>
+    /// Remembers that weekly backups were offered for a library, so it isn't offered again.
+    /// </summary>
+    /// <param name="id">The library.</param>
+    public void RecordWeeklyOffer(Id<Library> id) => Change(id, values => values[WeeklyOfferedProperty] = true);
 
     /// <summary>
     /// Gets when the last successful backup of a library was made, manual or automatic.

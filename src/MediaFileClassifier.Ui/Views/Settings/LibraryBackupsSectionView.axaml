@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.LibraryBackupsSectionView"
+             x:DataType="vm:LibraryBackupsSectionViewModel">
+  <!-- Settings › Library › Backups (E02-S09, design section 6): the last backup, the two commands, the folder and Undo restore. -->
+  <StackPanel Spacing="{DynamicResource Space.M}">
+    <TextBlock x:Name="LastBackupText" Text="{Binding LastBackupText}" IsVisible="{Binding HasLibrary}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+      <Button x:Name="BackUpNowButton" Content="{l:Loc Backups_BackUpNow}" Command="{Binding BackUp}" ToolTip.Tip="{Binding BackUp.ToolTip}" />
+      <Button x:Name="RestoreNowButton" Content="{l:Loc Backups_Restore}" Command="{Binding Restore}" ToolTip.Tip="{Binding Restore.ToolTip}" />
+    </StackPanel>
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding HasLibrary}">
+      <TextBlock Classes="Label" Text="{l:Loc Backup_Folder}" VerticalAlignment="Center" />
+      <TextBlock x:Name="FolderText" Grid.Column="1" Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" TextTrimming="PathSegmentEllipsis" VerticalAlignment="Center" />
+      <Button x:Name="ChangeFolderButton" Grid.Column="2" Content="{l:Loc Backup_Change}" Command="{Binding ChangeFolderCommand}"
+              AutomationProperties.Name="{l:Loc Backup_Change_Name}" />
+      <Button x:Name="ShowFolderButton" Grid.Column="3" Content="{l:Loc Backup_ShowInFolder}" Command="{Binding ShowFolderCommand}" />
+    </Grid>
+    <TextBlock Classes="Secondary" Text="{l:Loc Backups_EarlierStay}" IsVisible="{Binding FolderChanged}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding CanUndo}">
+      <TextBlock x:Name="RestoredText" Text="{Binding RestoredText}" VerticalAlignment="Center" />
+      <Button x:Name="UndoRestoreButton" Content="{l:Loc Restore_Undo}" Command="{Binding UndoRestoreCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

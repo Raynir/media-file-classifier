@@ -8299,4 +8299,25 @@ Destination: {2}</value>
   <data name="Restore_Announce_Started" xml:space="preserve">
     <value>Restoring {0}.</value>
   </data>
+  <data name="LibrarySection_BackupsHeading" xml:space="preserve">
+    <value>Backups</value>
+  </data>
+  <data name="Backups_Last" xml:space="preserve">
+    <value>Last backup: {0}, {1}</value>
+  </data>
+  <data name="Backups_None" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="Backups_BackUpNow" xml:space="preserve">
+    <value>Back up now…</value>
+  </data>
+  <data name="Backups_Restore" xml:space="preserve">
+    <value>Restore…</value>
+  </data>
+  <data name="Backups_EarlierStay" xml:space="preserve">
+    <value>Earlier backups stay in the old folder.</value>
+  </data>
+  <data name="Backups_Restored" xml:space="preserve">
+    <value>Restored to {0}</value>
+  </data>
 </root>

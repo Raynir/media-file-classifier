@@ -147,6 +147,7 @@ public static class UiModule
             .Register<EndpointsViewModel, EndpointsView>()
             .Register<LibraryInformationSectionViewModel, LibraryInformationSectionView>()
             .Register<LibraryMaintenanceSectionViewModel, LibraryMaintenanceSectionView>()
+            .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>());
@@ -255,6 +256,9 @@ public static class UiModule
         services.AddSingleton<LibraryFoldersSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_FoldersHeading", provider.GetRequiredService<LibraryFoldersSectionViewModel>) { Order = 20 });
+        services.AddSingleton<LibraryBackupsSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Library, "LibrarySection_BackupsHeading", provider.GetRequiredService<LibraryBackupsSectionViewModel>) { Order = 350 });
         services.AddSingleton<LibraryMaintenanceSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_MaintenanceHeading", provider.GetRequiredService<LibraryMaintenanceSectionViewModel>) { Order = 300 });

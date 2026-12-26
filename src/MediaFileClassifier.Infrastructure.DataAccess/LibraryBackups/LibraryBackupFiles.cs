@@ -198,6 +198,56 @@ internal sealed partial class LibraryBackupFiles(ILibraryStore store, TimeProvid
         return [.. backups.OrderByDescending(backup => backup.Info.CreatedAt).ThenByDescending(backup => backup.Path, StringComparer.OrdinalIgnoreCase)];
     }
 
+    /// <inheritdoc />
+    public Task<bool> DeleteAutomaticAsync(string path, Id<Library> libraryId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        return Task.Run(() => DeleteAutomatic(path, libraryId), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> IsDriveConnectedAsync(string folder, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+
+        return Task.Run(() => Path.GetPathRoot(Path.GetFullPath(folder)) is { Length: > 0 } root && Directory.Exists(root), cancellationToken);
+    }
+
+    private bool DeleteAutomatic(string path, Id<Library> libraryId)
+    {
+        try
+        {
+            // Held open while it's deleted, so what is deleted is what was read.
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 0);
+            var reading = LibraryBackupReader.ReadInfo(stream);
+            if (reading is not { State: LibraryBackupState.Ok, Info.IsAutomatic: true } || reading.Info.LibraryId != libraryId)
+            {
+                LogKept(path, reading.State);
+                return false;
+            }
+
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogNotDeleted(exception, path);
+            return false;
+        }
+
+        LogDeleted(path);
+        return true;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted the older automatic backup {Path}")]
+    private partial void LogDeleted(string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Didn't delete {Path}: it isn't an automatic backup of this library any more ({State})")]
+    private partial void LogKept(string path, LibraryBackupState state);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't delete the older automatic backup {Path}")]
+    private partial void LogNotDeleted(Exception exception, string path);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Backed up library {Directory} to {BackupPath}: {Items} items, {Bytes} bytes")]
     private partial void LogWritten(string directory, string backupPath, int items, long bytes);
 

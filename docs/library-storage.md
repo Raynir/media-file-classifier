@@ -272,6 +272,15 @@ While a journal is there, no other swap starts, the clean-up deletes nothing, an
 
 A failure or cancel also deletes the folders it made above the library, if they're empty, and leaves an empty folder that was there. After a kill while unpacking, the next restore of the same library into that folder deletes the `.partial` one, unless it's locked. After a kill before step 5, the library is whole and can be opened.
 
+## Automatic backups (MFC-368)
+
+Off unless the user turns them on, per library, in the app settings under `backups.<library ID>` (`LibraryBackupSettings`).
+
+- **When:** `BackupSchedule` says when one is due: a day, seven days or a calendar month after the last successful backup of any kind. That time is remembered in the app settings, not read from the folder. A last backup more than a day in the future counts as unknown.
+- **Start:** `LibraryBackupScheduler` looks once a minute while a library is open and `AutomaticBackupTiming` decides: five minutes after opening or after a changed choice, a day after a failed or cancelled try. When the folder's drive wasn't connected, it looks for it every five minutes and starts once it's back. It waits for a metadata import, another library task, a restore, and an open backup or restore window.
+- **Run:** `LibraryBackupRunner` makes manual and automatic backups, one at a time, so the status bar and the quit guard see both. A cancel by the user, a restore, a switch or quitting isn't a failure.
+- **Pruning:** `BackUpLibraryCommand` with `KeepLast` deletes older ones once the new backup is made (`AutomaticBackupPruner`). Only the info part counts: the library ID and the automatic mark. Manual backups, other libraries' backups, damaged files, backups of a newer app version and those dated more than a day after the new one stay and aren't counted. `DeleteAutomaticAsync` reads the info part again before it deletes; a file in use is tried again after the next backup. Nothing is deleted while a restore window is open (`RestoreChoice`): show such windows through `RestoreChoiceDialogs`.
+
 ## Android notes (D004)
 
 - **SQLite build:** the same `e_sqlite3` build ships on Android. E01-SP02 checks WAL and FTS5 there.

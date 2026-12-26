@@ -41,6 +41,11 @@ internal sealed partial class LibraryRestoreFiles(
     internal long MaxFat32FileBytes { get; set; } = uint.MaxValue;
 
     /// <summary>
+    /// Gets or sets how to find out whether a file can still be read, which tests replace.
+    /// </summary>
+    internal Func<string, bool> CanRead { get; set; } = TryReadStart;
+
+    /// <summary>
     /// Gets or sets what runs before each change to the library's files, where tests stop a restore.
     /// </summary>
     internal Action? BeforeStep { get; set; }
@@ -70,7 +75,11 @@ internal sealed partial class LibraryRestoreFiles(
                 }
                 else if (await store.CheckBackupAsync(path, cancellationToken).ConfigureAwait(false) is { IsOk: false } check)
                 {
-                    return source with { State = RestoreSourceState.Damaged, Problem = string.Join(" | ", check.Problems.Take(5)) };
+                    return source with
+                    {
+                        State = check.CouldNotRun ? RestoreSourceState.NotReadable : RestoreSourceState.Damaged,
+                        Problem = string.Join(" | ", check.Problems.Take(5)),
+                    };
                 }
 
                 return source with
@@ -236,6 +245,19 @@ internal sealed partial class LibraryRestoreFiles(
                 }
             }
         });
+    }
+
+    private static bool TryReadStart(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+            return stream.ReadByte() >= 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static string? ReadFileSystem(string folder)

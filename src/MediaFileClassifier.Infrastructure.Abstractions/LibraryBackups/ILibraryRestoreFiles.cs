@@ -164,6 +164,11 @@ public enum RestoreSourceState
     /// Made by a newer version of the app.
     /// </summary>
     NewerVersion,
+
+    /// <summary>
+    /// It can't be read now, e.g. because another program uses it or its drive is gone. It may be sound.
+    /// </summary>
+    NotReadable,
 }
 
 /// <summary>

@@ -268,7 +268,16 @@ public sealed class RestoreLibraryAsNewCommandHandler(
             };
         }
 
-        if (await FindExistingAsync(request, CancellationToken.None).ConfigureAwait(false) is { } existing)
+        // Reported before the check below, which can be slow, so Cancel isn't offered during it.
+        request.Progress?.Report(new RestoreLibraryProgress(RestoreLibraryStage.Opening, Fraction: null));
+        var existing = await FindExistingAsync(request, CancellationToken.None).ConfigureAwait(false);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            await TryDeleteAsync(directory).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        if (existing is not null)
         {
             // The user opened the library itself while the backup was unpacked.
             await TryDeleteAsync(directory).ConfigureAwait(false);
@@ -278,8 +287,6 @@ public sealed class RestoreLibraryAsNewCommandHandler(
         OpenLibraryResult? opened = null;
         try
         {
-            request.Progress?.Report(new RestoreLibraryProgress(RestoreLibraryStage.Opening, Fraction: null));
-
             // Not cancelled any more: the library it opens may already have replaced the open one.
             opened = await sender.Send(new OpenLibraryCommand(directory), CancellationToken.None).ConfigureAwait(false);
         }

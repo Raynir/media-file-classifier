@@ -46,6 +46,8 @@
         <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" VerticalAlignment="Top" />
         <TextBlock x:Name="ListMessageText" MaxWidth="400" TextWrapping="Wrap" Text="{Binding ListMessage}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
       </StackPanel>
+      <Button x:Name="RestoreAsNewButton" HorizontalAlignment="Right" Content="{l:Loc RestoreNew_Button}"
+              Command="{Binding RestoreAsNewLibraryCommand}" IsVisible="{Binding HasOtherLibraryBackup}" />
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsList}" />

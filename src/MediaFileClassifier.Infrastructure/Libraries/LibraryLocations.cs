@@ -15,7 +15,7 @@ public sealed class LibraryLocations : ILibraryLocations
     public const string DefaultFolderName = "Media File Classifier";
 
     /// <inheritdoc />
-    public string DefaultParentDirectory { get; } = Path.Combine(
+    public string DefaultParentDirectory { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify),
         DefaultFolderName);
 

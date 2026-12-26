@@ -12,6 +12,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
@@ -108,6 +109,12 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     {
         // Backups are suggested in Documents, which a run must not write to.
         services.GetRequiredService<LibraryBackupSettings>().Documents = Path.Combine(options.DataDirectory, "documents");
+
+        // New libraries are suggested in the user's profile, which a run must not write to either.
+        if (services.GetRequiredService<ILibraryLocations>() is LibraryLocations locations)
+        {
+            locations.DefaultParentDirectory = Path.Combine(options.DataDirectory, "libraries");
+        }
 
         foreach (var step in steps)
         {
@@ -304,7 +311,14 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     return null;
                 }
 
-                WindowsFileDialogs.SmokeOpenPath = Path.Combine(options.DataDirectory, "exports", step.Argument);
+                // "latest-backup" is the newest backup the run made, whose name has the time in it.
+                WindowsFileDialogs.SmokeOpenPath = step.Argument == "latest-backup"
+                    ? new DirectoryInfo(Path.Combine(options.DataDirectory, "documents"))
+                        .EnumerateFiles("*.mfcbackup", SearchOption.AllDirectories)
+                        .OrderByDescending(file => file.LastWriteTimeUtc)
+                        .First()
+                        .FullName
+                    : Path.Combine(options.DataDirectory, "exports", step.Argument);
                 return WindowsFileDialogs.SmokeOpenPath;
             case "block-backups":
                 // Puts a file where the open library's backups folder belongs, so making a backup fails (MFC-494).

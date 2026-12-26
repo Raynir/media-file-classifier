@@ -45,6 +45,7 @@
       <StackPanel x:Name="Actions" IsVisible="{Binding IsIdle}" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="{DynamicResource Space.S}">
         <Button Classes="accent" Content="{l:Loc Welcome_CreateLibrary}" Command="{Binding CreateLibraryCommand}" />
         <Button Content="{l:Loc Welcome_OpenLibrary}" Command="{Binding OpenLibraryCommand}" />
+        <Button x:Name="RestoreBackupButton" Content="{l:Loc Welcome_RestoreBackup}" Command="{Binding RestoreBackupCommand}" />
       </StackPanel>
 
       <StackPanel IsVisible="{Binding IsIdle}" Spacing="{DynamicResource Space.S}">

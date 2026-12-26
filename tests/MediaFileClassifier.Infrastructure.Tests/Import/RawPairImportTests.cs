@@ -19,6 +19,7 @@ using MediaFileClassifier.UseCases.Pairs;
 using MediaFileClassifier.UseCases.Pairs.GetPairedFiles;
 using MediaFileClassifier.UseCases.Rescan.RemoveMissingItems;
 using MediaFileClassifier.UseCases.Rescan.StartRescan;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Import;
@@ -34,7 +35,9 @@ public sealed class RawPairImportTests : IAsyncLifetime
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync() => bed = await ImportTestBed.CreateAsync();
+    // The batcher's clock never moves: its 2 s delay could end between the RAW and its JPEG.
+    public async ValueTask InitializeAsync() => bed = await ImportTestBed.CreateAsync(
+        configure: services => services.AddSingleton(provider => ActivatorUtilities.CreateInstance<AutoAnalyzeBatcher>(provider, new ManualClock())));
 
     public async ValueTask DisposeAsync() => await bed.DisposeAsync();
 
@@ -133,6 +136,8 @@ public sealed class RawPairImportTests : IAsyncLifetime
         await bed.ImportAsync();
         await TestWait.UntilAsync(() => bed.Registered.Received.Count == 2, () => $"{bed.Registered.Received.Count} of 2 files were imported");
 
+        // The recorder sees a new item before the batcher does; the import work ends only after both did.
+        await bed.WaitUntilIdleAsync();
         await bed.Get<AutoAnalyzeBatcher>().FlushAsync();
         await bed.WaitUntilIdleAsync();
         await PairAsync();

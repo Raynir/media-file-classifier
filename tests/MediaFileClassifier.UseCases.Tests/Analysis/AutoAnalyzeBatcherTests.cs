@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
@@ -29,7 +30,8 @@ public sealed class AutoAnalyzeBatcherTests : IDisposable
 
     public AutoAnalyzeBatcherTests()
     {
-        batcher = new AutoAnalyzeBatcher(settings, sender, TimeProvider.System, NullLogger<AutoAnalyzeBatcher>.Instance);
+        // The clock never moves, so a batch goes out only when a test flushes or fills it, not after its 2 s delay.
+        batcher = new AutoAnalyzeBatcher(settings, sender, new ManualClock(), NullLogger<AutoAnalyzeBatcher>.Instance);
     }
 
     public void Dispose() => batcher.Dispose();
@@ -140,7 +142,7 @@ public sealed class AutoAnalyzeBatcherTests : IDisposable
         ((InMemoryItemPairRepository)library.Pairs).Reading = new TaskCompletionSource().Task;
         var closing = new RecordingScheduler { OpenLibrary = library };
         using var pairs = new ItemPairUpdater(new FakePublisher(), TimeProvider.System);
-        using var pairing = new AutoAnalyzeBatcher(settings, sender, TimeProvider.System, NullLogger<AutoAnalyzeBatcher>.Instance, pairs);
+        using var pairing = new AutoAnalyzeBatcher(settings, sender, new ManualClock(), NullLogger<AutoAnalyzeBatcher>.Instance, pairs);
         var item = Id<MediaItem>.New();
         pairing.Add(closing, item);
         var flush = pairing.FlushAsync();

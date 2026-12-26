@@ -91,7 +91,9 @@ public sealed class JobSystemTests : IAsyncLifetime
     public async Task StartAsync_KeepPausedOn_RestoresThePauseOfEveryLevel()
     {
         var jobId = await AddJobAsync();
-        system = CreateSystem(new TestStageHandler("stage", ResourcePool.Cpu));
+
+        // The work never ends by itself: a job that finished before the pause couldn't be paused.
+        system = CreateSystem(new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => TestWait.NeverAsync(token)));
         var scheduler = await system.StartAsync(bed.Library, Token);
         scheduler.Pause();
         scheduler.PausePool(ResourcePool.Ai);
@@ -167,13 +169,18 @@ public sealed class JobSystemTests : IAsyncLifetime
     public async Task StartAsync_KeepPausedOff_OpensWithNothingPaused_AndForgetsThePause()
     {
         var jobId = await AddJobAsync();
-        var handler = new TestStageHandler("stage", ResourcePool.Cpu);
+
+        // The work doesn't end before the restart: a job that finished before the pause couldn't be paused.
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new TestStageHandler("stage", ResourcePool.Cpu, (_, token) => release.Task.WaitAsync(token));
         system = CreateSystem(handler);
         var scheduler = await system.StartAsync(bed.Library, Token);
         scheduler.Pause();
         scheduler.PausePool(ResourcePool.Cpu);
         Assert.True(await scheduler.PauseJobAsync(jobId, Token));
         await system.StopAsync();
+        var startedBefore = handler.Started.Count;
+        release.SetResult();
         await bed.ReopenAsync();
         settings.SetValue(processing.KeepPausedAfterRestart, false);
 
@@ -181,7 +188,7 @@ public sealed class JobSystemTests : IAsyncLifetime
 
         Assert.False(scheduler.IsPaused);
         Assert.False(scheduler.IsPoolPaused(ResourcePool.Cpu));
-        await TestWait.UntilAsync(() => handler.Started.Count == 1, () => $"1 started item, saw {handler.Started.Count}");
+        await TestWait.UntilAsync(() => handler.Started.Count == startedBefore + 1, () => $"{startedBefore + 1} started items, saw {handler.Started.Count}");
 
         // Turning the setting back on later doesn't bring back the old pause.
         await system.StopAsync();

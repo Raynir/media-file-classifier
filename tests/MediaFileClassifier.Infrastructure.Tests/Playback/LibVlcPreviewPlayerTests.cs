@@ -1,4 +1,5 @@
 #pragma warning disable RS0030 // LibVLC native-clock delays, MFC-1127 leftovers list
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
@@ -66,15 +67,19 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
         await TestWait.UntilAsync(() => player.Duration > TimeSpan.Zero, () => $"player.Duration > TimeSpan.Zero; it's {player.Duration}");
         Assert.InRange(player.Duration.TotalSeconds, seconds - 0.2, seconds + 0.2);
 
+        // A slow test may look only after a clip of a second or two has ended, so wait for what stays, not for Playing.
         player.Play();
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
         await TestWait.UntilAsync(() => player.State == PlaybackState.Ended, () => $"player.State == PlaybackState.Ended; it's {player.State}");
         Assert.True(sink.Frames > framesWhilePaused + 5, $"Only {sink.Frames} frames.");
         Assert.Equal(player.Duration, player.Position);
 
+        var positions = new ConcurrentQueue<TimeSpan>();
+        player.PositionChanged += (_, _) => positions.Enqueue(player.Position);
+        var framesAtTheEnd = sink.Frames;
         player.Play();
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
-        Assert.True(player.Position < player.Duration);
+        await TestWait.UntilAsync(
+            () => sink.Frames > framesAtTheEnd && positions.Any(position => position < player.Duration),
+            () => $"the player to play again; it's {player.State} with {sink.Frames - framesAtTheEnd} new frames");
     }
 
     [Fact]
@@ -143,7 +148,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     {
         using var player = CreatePlayer();
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: true);
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
+        await TestWait.UntilAsync(() => sink.Frames > 0, () => $"the player to play; it's {player.State}");
 
         player.Close();
         await TestWait.UntilAsync(() => player.State == PlaybackState.Closed, () => $"player.State == PlaybackState.Closed; it's {player.State}");
@@ -200,7 +205,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     {
         var player = CreatePlayer();
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: true);
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
+        await TestWait.UntilAsync(() => sink.Frames > 0, () => $"the player to play; it's {player.State}");
 
         var stopwatch = Stopwatch.StartNew();
         player.Dispose();

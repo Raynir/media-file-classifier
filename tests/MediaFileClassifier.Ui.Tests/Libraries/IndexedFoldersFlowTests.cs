@@ -145,9 +145,19 @@ public sealed class IndexedFoldersFlowTests : IAsyncDisposable
         Assert.True(row.SuggestsPoll);
         Assert.Equal("Synced by OneDrive.", row.CloudNote);
 
+        // The dialog reads the monitoring again after it stored the mode, and would overwrite what's applied below.
+        var refreshed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(viewModel.MonitoringPauseLabel))
+            {
+                refreshed.TrySetResult();
+            }
+        };
         viewModel.SelectedFolder = row;
         viewModel.UsePollCommand.Execute(null);
         await TestWait.UntilAsync(async _ => (await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Poll, held => held, _ => "(await library.Folders.GetAllAsync(Token)).Single().MonitoringMode == MonitoringMode.Poll");
+        await refreshed.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
 
         row.ApplyMonitoring(new FolderMonitoringInfo(folder.Id, MonitoringMode.Poll, MonitoringMode.Poll, FolderMonitoringState.Polling, true, null, DateTimeOffset.UtcNow.AddMinutes(15)));
         Assert.False(row.SuggestsPoll);

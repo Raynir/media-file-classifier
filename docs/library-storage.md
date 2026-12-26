@@ -251,7 +251,20 @@ While a journal is there, no other swap starts, the clean-up deletes nothing, an
 
 **FAT32** can't hold a database of 4 GB or more. A restore to such a drive is refused before unpacking (`FileTooLarge`).
 
-**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). If the check after it can't run, the result has no `Report`, but still says where the old database is. A library switch or close during Undo import waits until the undo has ended (`LibrarySwitcher.RunUninterruptedAsync`). Whatever needs both pauses the clean-up (`KeptLibraryCleanup.PauseAsync`) before it takes the switcher's turn; the other order can deadlock. Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
+**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). If the check after it can't run, the result has no `Report`, but still says where the old database is. A library switch or close during the swap of either waits until it has ended, for Undo import until the whole undo has (`LibrarySwitcher.RunUninterruptedAsync`). Whatever needs both pauses the clean-up (`KeptLibraryCleanup.PauseAsync`) before it takes the switcher's turn; the other order can deadlock. Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
+
+**Before a restore:**
+- `GetRestorableBackupsQuery` lists what the open library can be restored from: its `.mfcbackup` files in the backup folder (by library ID), the `library-v*` copies and the `before-restore-*` data. A `library-v*` copy was made before an import if the import report or `pending-backups.txt` names it, or its schema is the current one; otherwise before an update. Damaged databases aren't listed. The content isn't checked.
+- `CheckLibraryBackupQuery` checks the picked file, and says whether it's of the open library, needs an update, how much room is missing, and where its library is if this computer has it already. A file that is gone or can't be opened is `NotReadable`.
+
+**Restoring as a new library** (`RestoreLibraryAsNewCommand`), for a backup of another library or when none is open:
+1. If the open library or a reachable recent one has the backup's ID, nothing is restored, and the result names its folder: two libraries with one ID would be taken for the same.
+2. The name and location follow the rules of a new library ("Creating a library").
+3. The backup is unpacked and checked in `mfcrestore-<library ID>-<32 hex>.partial`, next to the new folder and locked, and gets the new name in its database. A cancel ends here.
+4. The folder is renamed to `<name>.mfc`. A folder or file that has appeared there stays, and the restore fails. An empty folder is used.
+5. `OpenLibraryCommand` opens it, and the library open before is left as in any switch. If it doesn't open, `ILibraryDeleter` deletes the new library, by known file names, and the open library stays open.
+
+A failure or cancel also deletes the folders it made above the library, if they're empty, and leaves an empty folder that was there. After a kill while unpacking, the next restore of the same library into that folder deletes the `.partial` one, unless it's locked. After a kill before step 5, the library is whole and can be opened.
 
 ## Android notes (D004)
 

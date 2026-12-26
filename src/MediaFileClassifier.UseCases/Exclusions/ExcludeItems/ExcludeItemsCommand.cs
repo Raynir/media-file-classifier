@@ -46,7 +46,10 @@ public sealed class ExcludeItemsCommandHandler(
         ArgumentNullException.ThrowIfNull(request);
 
         var library = session.Current ?? throw new InvalidOperationException("No library is open.");
-        var removed = await library.Items.ExcludeAsync(request.ItemIds, LibraryExclusions.RemovedByUser, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+
+        // A pair goes as one (E03-S08-T06). The RAW files first, so the picture never goes while its RAW file stays.
+        var pairs = await PairExpansion.CreateAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
+        var removed = await library.Items.ExcludeAsync(pairs.ItemIds, LibraryExclusions.RemovedByUser, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         if (removed.Count == 0)
         {
             return new ExcludeItemsResult(0, false);
@@ -56,7 +59,7 @@ public sealed class ExcludeItemsCommandHandler(
         {
             await ExclusionCleanupStage.CleanUpAsync(library, thumbnails, removed, cancellationToken).ConfigureAwait(false);
             logger.LogInformation("Removed {Count} items from the library", removed.Count);
-            return new ExcludeItemsResult(removed.Count, false);
+            return new ExcludeItemsResult(pairs.CountShown(removed), false);
         }
 
         var work = removed.Chunk(LibraryExclusions.CleanupBatchSize)
@@ -66,6 +69,6 @@ public sealed class ExcludeItemsCommandHandler(
             new JobRequest(LibraryExclusions.CleanupJob, $"Remove {removed.Count} items from the library", JobPriority.UserAction, work),
             cancellationToken).ConfigureAwait(false);
         logger.LogInformation("Removed {Count} items from the library; their AI results are deleted in the background", removed.Count);
-        return new ExcludeItemsResult(removed.Count, true);
+        return new ExcludeItemsResult(pairs.CountShown(removed), true);
     }
 }

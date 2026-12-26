@@ -83,8 +83,44 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (session.Current is not { } library)
+        {
+            return MergeMetadataResult.None;
+        }
+
+        // A RAW file's metadata is on the picture of its pair (E03-S08-T06): that is where a merge into the RAW file goes,
+        // and a hidden RAW file has nothing of its own to give.
+        var mains = await library.Pairs.GetMainItemsAsync([request.KeeperId, .. request.MemberIds], cancellationToken).ConfigureAwait(false);
+        return await MergeAsync(
+            library,
+            publisher,
+            request with
+            {
+                KeeperId = mains.GetValueOrDefault(request.KeeperId, request.KeeperId),
+                MemberIds = [.. request.MemberIds.Where(id => !mains.ContainsKey(id))],
+            },
+            clock.GetUtcNow(),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Merges the members' user metadata into the keeper of a library that may no longer be the open one.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="publisher">Announces the changes.</param>
+    /// <param name="request">The keeper and the members, taken as they are, hidden or not.</param>
+    /// <param name="now">The current time.</param>
+    /// <param name="cancellationToken">Cancellation token, until the first write.</param>
+    /// <returns>What was merged.</returns>
+    internal static async Task<MergeMetadataResult> MergeAsync(
+        IOpenLibrary library,
+        IPublisher publisher,
+        MergeMetadataCommand request,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
         var memberIds = request.MemberIds.Where(id => id != request.KeeperId).Distinct().ToList();
-        if (session.Current is not { } library || memberIds.Count == 0)
+        if (memberIds.Count == 0)
         {
             return MergeMetadataResult.None;
         }
@@ -99,7 +135,6 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
 
         var loaded = await library.Metadata.GetManyAsync(memberIds, cancellationToken).ConfigureAwait(false);
         var members = memberIds.Select(id => loaded[id]).ToList();
-        var now = clock.GetUtcNow();
 
         UserLayerSnapshot? before = null;
         var (metadata, outcome) = await library.Metadata.UpdateAsync(
@@ -120,7 +155,7 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
         }
 
         var addedCollections = await MergeCollectionsAsync(library, request.KeeperId, memberIds, now).ConfigureAwait(false);
-        await PublishAsync(request.KeeperId, outcome, favoriteAdded).ConfigureAwait(false);
+        await PublishAsync(publisher, request.KeeperId, outcome, favoriteAdded).ConfigureAwait(false);
         if (addedCollections.Count > 0)
         {
             await publisher.Publish(new CollectionsChanged(CollectionChange.Memberships, addedCollections, [request.KeeperId]), CancellationToken.None)
@@ -169,7 +204,7 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
         return [.. added.Select(membership => membership.CollectionId)];
     }
 
-    private async Task PublishAsync(Id<MediaItem> keeperId, MetadataMergeOutcome outcome, bool favoriteAdded)
+    private static async Task PublishAsync(IPublisher publisher, Id<MediaItem> keeperId, MetadataMergeOutcome outcome, bool favoriteAdded)
     {
         HashSet<DescriptiveField> fields = [.. outcome.CopiedFields, .. outcome.ChosenFields];
         var change = (fields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.AddedTags.Count > 0 ? ItemMetadataChange.Tags : 0);

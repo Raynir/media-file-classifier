@@ -8,6 +8,7 @@ using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Platform;
+using MediaFileClassifier.Ui.Setup;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
@@ -59,6 +60,7 @@ public enum RestoreAsNewState
 /// <param name="notices">The toasts of a switch.</param>
 /// <param name="post">Runs progress on the UI thread.</param>
 /// <param name="logger">The log.</param>
+/// <param name="setup">The setup wizard, which a restored library ends.</param>
 public sealed partial class RestoreAsNewLibraryViewModel(
     ISender sender,
     ILibrarySession session,
@@ -73,7 +75,8 @@ public sealed partial class RestoreAsNewLibraryViewModel(
     Localizer localizer,
     LibrarySwitchNotices? notices = null,
     Action<Action>? post = null,
-    ILogger<RestoreAsNewLibraryViewModel>? logger = null) : ViewModelBase
+    ILogger<RestoreAsNewLibraryViewModel>? logger = null,
+    SetupWizardHost? setup = null) : ViewModelBase
 {
     private const string ToastKey = "restore";
 
@@ -331,6 +334,11 @@ public sealed partial class RestoreAsNewLibraryViewModel(
 
         // The opener asks about the open library and says why a library doesn't open.
         var result = await opener.OpenAsync(directory);
+        if (result is { Succeeded: true })
+        {
+            EndSetupWizard();
+        }
+
         if (result is null || windowClosed)
         {
             return;
@@ -347,6 +355,9 @@ public sealed partial class RestoreAsNewLibraryViewModel(
         fields.Name = localizer.Format("RestoreNew_SecondName", libraryName);
         State = RestoreAsNewState.Form;
     }
+
+    // A restored library needs no setup: the wizard ends as "Skip setup" ends it (DNEW-264).
+    private void EndSetupWizard() => setup?.Current?.SkipSetupCommand.Execute(null);
 
     private bool CanRestore() => State == RestoreAsNewState.Form && fields.IsValid;
 
@@ -374,6 +385,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
             var result = await Task.Run(() => sender.Send(command, source.Token));
             if (result.Succeeded)
             {
+                EndSetupWizard();
                 notices?.Opened(result.Left, null);
                 notifications.Notify(new Notification(localizer.Format("RestoreNew_Done_Toast", name), NotificationSeverity.Success, Key: ToastKey, AlwaysShow: true));
                 State = RestoreAsNewState.Form;

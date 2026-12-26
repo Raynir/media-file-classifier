@@ -1,14 +1,18 @@
 using System.Collections.Concurrent;
-using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Testing.Platform;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
+using MediaFileClassifier.Ui.Setup;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Backups;
+using MediaFileClassifier.Ui.ViewModels.Setup;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
@@ -171,7 +175,55 @@ public sealed class RestoreAsNewLibraryViewModelTests
         Assert.True(activity.Finished.IsCompleted);
     });
 
-    private async Task<RestoreAsNewLibraryViewModel> OpenAsync()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ASuccess_WhileTheSetupWizardShows_EndsItAsSkipSetupDoes(bool openExisting) => TestApp.RunAsync(async () =>
+    {
+        if (openExisting)
+        {
+            check = check with { ExistingLibraryDirectory = @"D:\Libraries\Work archive.mfc" };
+        }
+
+        var wizard = OpenWizard();
+        var window = await OpenAsync(wizard);
+        if (openExisting)
+        {
+            await window.OpenExistingCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            var run = await RestoreAsync(window);
+            Assert.Single(restores).Result.SetResult(new RestoreLibraryAsNewResult(Failure: null));
+            await run;
+        }
+
+        Assert.Null(wizard.Current);
+        Assert.True(wizard.IsCompleted);
+    });
+
+    [Fact]
+    public Task AFailedRestore_LeavesTheSetupWizard() => TestApp.RunAsync(async () =>
+    {
+        var wizard = OpenWizard();
+        var window = await OpenAsync(wizard);
+        var run = await RestoreAsync(window);
+
+        Assert.Single(restores).Result.SetResult(new RestoreLibraryAsNewResult(RestoreLibraryAsNewFailure.Other));
+        await run;
+
+        Assert.NotNull(wizard.Current);
+        Assert.False(wizard.IsCompleted);
+    });
+
+    private SetupWizardHost OpenWizard()
+    {
+        var wizard = new SetupWizardHost(new ShellRegions(), new InMemorySettingsStore(), bed.Sender, bed.Localizer, bed.Session);
+        wizard.Open(SetupWizardMode.FirstRun);
+        return wizard;
+    }
+
+    private async Task<RestoreAsNewLibraryViewModel> OpenAsync(SetupWizardHost? wizard = null)
     {
         var sender = new HeldSender(this);
         var window = new RestoreAsNewLibraryViewModel(
@@ -186,7 +238,8 @@ public sealed class RestoreAsNewLibraryViewModelTests
             bed.Platform,
             new FakeTextClipboard(),
             bed.Localizer,
-            post: action => action());
+            post: action => action(),
+            setup: wizard);
         window.CloseRequested += (_, _) => closed = true;
         await window.InitializeAsync(Backup);
         return window;

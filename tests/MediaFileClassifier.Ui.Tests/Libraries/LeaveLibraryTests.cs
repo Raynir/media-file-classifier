@@ -24,7 +24,10 @@ namespace MediaFileClassifier.Ui.Tests.Libraries;
 /// </summary>
 public sealed class LeaveLibraryTests : IAsyncDisposable
 {
-    private readonly TestServices app = TestServices.Build(fullStack: true);
+    // The batcher's clock never moves, so items wait in it until the library is left, not for 2 s.
+    private readonly TestServices app = TestServices.Build(
+        fullStack: true,
+        configure: services => services.AddSingleton(provider => ActivatorUtilities.CreateInstance<AutoAnalyzeBatcher>(provider, new ManualClock())));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

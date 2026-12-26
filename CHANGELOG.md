@@ -33,6 +33,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - After a restored backup, "Needs review" could merge values from a later import's package (MFC-365). It now asks for the package to be imported again.
 - When the integrity check after restoring a damaged database couldn't run, the restore looked failed (MFC-365). The message now says that the backup was restored but not checked, and where the old database is.
 - The database that Undo import replaced could stay in the library folder for good, named like a damaged one (MFC-1196). It's now deleted after 14 days, once a check shows it isn't damaged. Damaged databases are still kept.
+- Two tests that failed the nightly run, and about 20 more with the same kinds of timing fault, no longer depend on the machine's speed (MFC-1219, tests only). `docs/testing.md` says how to avoid and prove such faults.
 
 ## 1.8.0 — 2026-12-24
 

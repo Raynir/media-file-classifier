@@ -1,4 +1,5 @@
 #pragma warning disable RS0030 // LibVLC native-clock delays, MFC-1127 leftovers list
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
@@ -66,15 +67,17 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
         await TestWait.UntilAsync(() => player.Duration > TimeSpan.Zero, () => $"player.Duration > TimeSpan.Zero; it's {player.Duration}");
         Assert.InRange(player.Duration.TotalSeconds, seconds - 0.2, seconds + 0.2);
 
+        var states = RecordStates(player);
         player.Play();
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
+        await TestWait.UntilAsync(() => states.Any(entry => entry.State == PlaybackState.Playing), () => $"the player to play; it's {player.State}");
         await TestWait.UntilAsync(() => player.State == PlaybackState.Ended, () => $"player.State == PlaybackState.Ended; it's {player.State}");
         Assert.True(sink.Frames > framesWhilePaused + 5, $"Only {sink.Frames} frames.");
         Assert.Equal(player.Duration, player.Position);
 
+        states.Clear();
         player.Play();
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
-        Assert.True(player.Position < player.Duration);
+        await TestWait.UntilAsync(() => states.Any(entry => entry.State == PlaybackState.Playing), () => $"the player to play; it's {player.State}");
+        Assert.True(states.First(entry => entry.State == PlaybackState.Playing).Position < player.Duration);
     }
 
     [Fact]
@@ -142,8 +145,9 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     public async Task Close_StopsAndClearsTheFrame_AndPlayDoesNothingAfterwards()
     {
         using var player = CreatePlayer();
+        var states = RecordStates(player);
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: true);
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
+        await TestWait.UntilAsync(() => states.Any(entry => entry.State == PlaybackState.Playing), () => $"the player to play; it's {player.State}");
 
         player.Close();
         await TestWait.UntilAsync(() => player.State == PlaybackState.Closed, () => $"player.State == PlaybackState.Closed; it's {player.State}");
@@ -199,8 +203,9 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     public async Task Dispose_WhilePlaying_ReturnsQuickly_AndLaterRequestsAreIgnored()
     {
         var player = CreatePlayer();
+        var states = RecordStates(player);
         player.Open(SampleMedia.ShortVideo, TimeSpan.Zero, play: true);
-        await TestWait.UntilAsync(() => player.State == PlaybackState.Playing, () => $"player.State == PlaybackState.Playing; it's {player.State}");
+        await TestWait.UntilAsync(() => states.Any(entry => entry.State == PlaybackState.Playing), () => $"the player to play; it's {player.State}");
 
         var stopwatch = Stopwatch.StartNew();
         player.Dispose();
@@ -217,6 +222,17 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
         {
             Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3), $"Disposing took {stopwatch.Elapsed}.");
         }
+    }
+
+    /// <summary>
+    /// Records every state from now on, with the position then. A clip of a second or two can end before a slow test
+    /// looks, so a test that needs to know that it played can't read the current state.
+    /// </summary>
+    private static ConcurrentQueue<(PlaybackState State, TimeSpan Position)> RecordStates(LibVlcPreviewPlayer player)
+    {
+        var states = new ConcurrentQueue<(PlaybackState State, TimeSpan Position)>();
+        player.StateChanged += (_, _) => states.Enqueue((player.State, player.Position));
+        return states;
     }
 
     private LibVlcPreviewPlayer CreatePlayer() =>

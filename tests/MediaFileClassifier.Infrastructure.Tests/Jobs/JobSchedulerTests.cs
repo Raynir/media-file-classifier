@@ -53,10 +53,17 @@ public sealed class JobSchedulerTests : IAsyncLifetime
     [Fact]
     public async Task MixedLoad_KeepsEveryPoolWithinItsLimit()
     {
-        async Task Work(WorkItemContext context, CancellationToken token) => await Task.Delay(5, token);
-        var io = new TestStageHandler("io", ResourcePool.Io, Work);
-        var cpu = new TestStageHandler("cpu", ResourcePool.Cpu, Work);
-        var ai = new TestStageHandler("ai", ResourcePool.Ai, Work);
+        // Work waits until its pool was full once: on a slow machine, short work would end before the next one starts.
+        TestStageHandler io = null!, cpu = null!, ai = null!;
+        async Task FillAsync(TestStageHandler handler, int limit, CancellationToken token)
+        {
+            await TestWait.UntilAsync(() => handler.MaxConcurrent >= limit, () => $"{limit} at once in {handler.Stage}, saw {handler.MaxConcurrent}");
+            await Task.Delay(5, token);
+        }
+
+        io = new TestStageHandler("io", ResourcePool.Io, (_, token) => FillAsync(io, 3, token));
+        cpu = new TestStageHandler("cpu", ResourcePool.Cpu, (_, token) => FillAsync(cpu, 2, token));
+        ai = new TestStageHandler("ai", ResourcePool.Ai, (_, token) => FillAsync(ai, 1, token));
         Start([io, cpu, ai], io: 3, cpu: 2, ai: 1);
 
         var requests = Enumerable.Range(0, 60).SelectMany(_ => new[] { new WorkItemRequest("io"), new WorkItemRequest("cpu"), new WorkItemRequest("ai") });

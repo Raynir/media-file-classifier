@@ -187,6 +187,16 @@ scheduler.Pause();                                                              
 release.SetResult();
 ```
 
+**Wait for the state you need, not for a sign that comes before it** (MFC-1219). Each of these passes on an idle machine and fails when a thread stalls at the wrong moment:
+
+- *A "started" signal is early.* `TestStageHandler.Started` is set before the handler's delegate runs its first line. If the test needs something the delegate does (a registered callback, a taken lock), signal it from the delegate, after that line.
+- *A "done" signal is early too.* When the code sets several values one after another, or raises an event after it changed the state, wait for the last of them, then assert the others.
+- *Work that ends by itself may end before the test acts.* To pause, cancel or inspect work while it runs, hold it on a gate or `TestWait.NeverAsync(token)`.
+- *A real timer in the code under test* (a grace period, a batch delay) may fire during a stall. Give the code a `ManualClock`, also when the test never advances it.
+- *A state that passes by itself* (a short clip that is playing) can be over before the test looks. Record the changes, then wait for the record.
+
+To prove such a fault, hold the code at that point for longer than the limit, with a temporary delay: the old test must fail and the fixed one pass. Stress runs rarely hit the moment.
+
 **Move time with `ManualClock`** (`Testing/Timing`), the one fake `TimeProvider`. Its time and its timers (including `Task.Delay(delay, timeProvider, token)`) move only on `Advance(time)`, or `Tick()` (one second on, returns the new time, for distinct timestamps). Timers fire on the advancing thread, in due order. There is no auto-advance. When the code arms its timer on another thread, wait until it has before you advance, or the advance comes first:
 
 ```csharp

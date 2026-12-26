@@ -21,11 +21,13 @@ public interface ILibraryPackageReader
     /// reading a page of rows stays quick for a large package.
     /// </summary>
     /// <param name="packagePath">The package file.</param>
+    /// <param name="import">The import it must be the package of (<see cref="PackageImport.IsOfPackageFrom"/>).</param>
     /// <param name="packageItemIds">The items.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The items found, by ID, or <see langword="null"/> when the package can't be read.</returns>
+    /// <returns>The items found, by ID, or <see langword="null"/> when the package can't be read or is another one.</returns>
     Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(
         string packagePath,
+        PackageImport import,
         IReadOnlyCollection<Guid> packageItemIds,
         CancellationToken cancellationToken = default);
 }

@@ -96,10 +96,28 @@ public sealed class KeptLibraryCleanupTests : IAsyncLifetime
         Assert.Equal(bytes, await File.ReadAllBytesAsync(damaged, Token));
         Assert.False(File.Exists(expired));
         Assert.Empty(bed.Files.GetKept(bed.Layout));
+        Assert.False(!undoneImport && Directory.Exists(Path.GetDirectoryName(expired)), "Its covers are deleted.");
 
         bed.Bed.Clock.Advance(TimeSpan.FromDays(1000));
         await CleanUpAsync();
         Assert.True(File.Exists(damaged));
+    }
+
+    [Fact]
+    public async Task CleanUp_CoversWhoseDatabaseIsDeletedAlready_AreDeletedOnceExpired()
+    {
+        var kept = (await bed.RestoreAsync(await bed.BackUpAsync())).Kept!;
+        await bed.Cleanup.Running;
+        File.Delete(kept.DatabasePath);
+        var folder = Path.GetDirectoryName(kept.DatabasePath)!;
+        Assert.NotEmpty(Directory.GetFiles(Path.Combine(folder, "covers")));
+
+        await CleanUpAsync();
+        Assert.True(Directory.Exists(folder));
+
+        bed.Bed.Clock.Advance(LibraryRestorer.UndoPeriod);
+        await CleanUpAsync();
+        Assert.False(Directory.Exists(folder));
     }
 
     [Theory]

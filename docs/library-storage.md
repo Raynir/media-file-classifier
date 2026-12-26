@@ -229,6 +229,7 @@ Backups the user or the schedule makes are `.mfcbackup` files: see [library-back
 | The app is killed during the swap | The next open gives the old library back |
 | The app is killed while old data is put back | The next open finishes putting it back |
 | The app is killed during that recovery | The open after it goes on |
+| The old database disappears before it's put back | The next open keeps the database the library has, and logs it |
 | The journal can't be deleted | The old files are in place. The library doesn't open (`NotWritable`) until the journal can be deleted |
 
 While a journal is there, no other swap starts, the clean-up deletes nothing, and `FindDatabase` names the database that the next open puts in place, also when the backup's one is still in the library folder. Failures say which case it was; with `NotPutBack`, `DataPath` is the old database.
@@ -239,12 +240,18 @@ While a journal is there, no other swap starts, the clean-up deletes nothing, an
 
 **Clean-up** (`KeptLibraryCleanup`) runs in the background after a library opens:
 - It deletes `restoring-*` folders that a killed restore left, and `before-restore-*` folders and `library-replaced-*` files that are 14 days old, by known file names only.
-- Each expired database is checked first. A damaged one is renamed to `library-damaged-<time>.db` and stays for good. One that can't be read at the moment stays as it is until the next clean-up.
+- Each expired database is checked first. A damaged one is renamed to `library-damaged-<time>.db` and stays for good; its covers and search pictures are deleted. One that can't be read at the moment stays as it is until the next clean-up.
 - A restore or undo stops it, and it starts again when the library is opened again.
+
+**A backup that can't be read**, because its drive is gone or another program holds it, gives `BackupNotReadable` (`RestoreSourceState.NotReadable`), never "damaged".
+
+**A restored library that doesn't open:** the copy that updating its older schema made is deleted when the old data is put back. Otherwise the backup's older data would be the library's newest `library-v*` copy.
+
+**The import report after a restore:** the imported package's copy (`imports/last.mfcpkg`) isn't in a backup and isn't swapped. The report uses it only if its size and export time match; otherwise the package has to be imported again.
 
 **FAT32** can't hold a database of 4 GB or more. A restore to such a drive is refused before unpacking (`FileTooLarge`).
 
-**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
+**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). If the check after it can't run, the result has no `Report`, but still says where the old database is. A library switch or close during Undo import waits until the undo has ended (`LibrarySwitcher.RunUninterruptedAsync`). Whatever needs both pauses the clean-up (`KeptLibraryCleanup.PauseAsync`) before it takes the switcher's turn; the other order can deadlock. Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
 
 ## Android notes (D004)
 

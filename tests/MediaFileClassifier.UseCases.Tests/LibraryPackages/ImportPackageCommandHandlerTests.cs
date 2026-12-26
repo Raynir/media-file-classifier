@@ -123,7 +123,7 @@ public sealed class ImportPackageCommandHandlerTests : IAsyncDisposable
 
     private sealed class StubReader : ILibraryPackageReader
     {
-        public Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(string packagePath, IReadOnlyCollection<Guid> packageItemIds, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(string packagePath, PackageImport import, IReadOnlyCollection<Guid> packageItemIds, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public LibraryPackageProblem? Refusal { get; set; }

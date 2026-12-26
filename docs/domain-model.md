@@ -21,6 +21,7 @@ erDiagram
     LIBRARY ||--o{ INDEXED_FOLDER : contains
     INDEXED_FOLDER ||--o{ MEDIA_ITEM : holds
     MEDIA_ITEM ||--o| TECHNICAL_METADATA : "read from file"
+    MEDIA_ITEM ||--o{ ITEM_PAIR : "stands for, hidden by"
     MEDIA_ITEM ||--o{ KEYFRAME : "sampled into"
     MEDIA_ITEM ||--o{ TECHNICAL_FIELD_VALUE : "technical layer"
     MEDIA_ITEM ||--o{ USER_FIELD_VALUE : "user layer"
@@ -209,6 +210,7 @@ Invariants are enforced in the constructors and methods, so an invalid entity ca
 | `IndexedFolder` | A root folder. `PlatformHandle` is opaque: a path on Windows, a content URI on Android (E01-S07). Include and exclude globs, and an online or offline status. | Handle and display path not blank. |
 | `MediaItem` | One file: folder plus relative path, media type, size, file dates, import date, hashes (E01-S06), processing status with the failed stage and kind of failure while it's Error (`MediaItemError`, E03-S07), review status (D021) with its outcome (Accepted, Edited or Rejected while Reviewed, E08-S01), favorite flag, and when the review status or outcome and the favorite flag last changed (null if never; for package merges, D076; for a reviewed item it is the review date). | Size ≥ 0; status changes follow the table below; an outcome exactly while Reviewed; `RelativePath` is relative, `/`-separated, with no empty, `.` or `..` segment. |
 | `TechnicalMetadata` | Facts read from the file: dimensions, orientation, duration, frame count, loop count, frame rate, codecs, whether a video has audio, bit rate, color space, date taken with its offset and its source (EXIF, video creation time or file modification time), camera, lens, GPS, the full raw dump as JSON, and the warnings of a partial read (E03-S03). One per item. | Coordinates in range. |
+| `ItemPair` | A RAW file hidden behind the picture saved next to it (E03-S08-T06): the hidden item, the main item and the time. `RawPairing` holds the rules. | At most one main item per hidden item. |
 | `Keyframe` | A frame sampled from a video or animated image (E06-S02): its index among the item's keyframes, its timestamp (for animated images, the sum of the preceding frame delays), the frame number when known, and the frame's perceptual hash. Re-sampling replaces all of an item's keyframes, which deletes their per-frame embeddings. Frame thumbnails for the timeline are files next to the item's thumbnails, written by E14, with no column. | Index and timestamp ≥ 0; indexes unique per item. |
 | `TechnicalFieldValue` | A descriptive value found in the file, such as an embedded title. | Value kind fits the field; never `Notes`. |
 | `AiFieldValue` | A descriptive value produced by a run, with its model and optional confidence. Belongs to the run. | Value kind fits the field; never `Notes`; confidence in 0–1. |

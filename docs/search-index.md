@@ -33,6 +33,7 @@ The `SearchIndex` migration adds, in raw SQL:
 
 - **Metadata:** `ItemMetadataRepository` writes the item's `search_text` columns in the same transaction as the metadata, from `ItemMetadata.GetEffectiveValues()` and `GetEffectiveTags()`. The precedence rules (user, then AI, then file) stay in the domain. Any new write path for descriptive metadata must call `SearchStore.UpdateTextAsync`.
 - **Paths, new and deleted items:** triggers.
+- **Hidden items:** `search_document.excluded` is 1 for removed items and for RAW files hidden behind their picture (schema 33), so one check leaves both out of every search, Find similar included. The triggers on `item_pair` and on the item's status keep it current, and so does the rebuild. A search for the RAW file's name or format doesn't find the pair.
 - **Embeddings:** `EmbeddingRepository` raises `Changed` after the commit, with the vectors; `SearchIndex` applies them. While a load or rebuild reads the database, the commits are buffered and replayed onto the new index; replays are harmless because every change replaces all of an item's vectors of a model.
 - `ё` is folded to `е` in indexed text, paths and query words, because `unicode61` removes only Latin diacritics.
 - **Stems:** `SearchText` writes the `stems` column with the other columns, so every metadata write and the rebuild keep it current.

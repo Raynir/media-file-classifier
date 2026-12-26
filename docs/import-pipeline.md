@@ -58,6 +58,17 @@ What happens to each problem file in the sample corpus:
 - **Interrupted:** work that was running goes back to the queue when the library opens again (D152). When `import.discover` finishes, it also queues every item of the folder still Discovered without work in the job, e.g. a batch written just before the app was killed.
 - **Cancelled:** finished items keep their state, and the rest stay Discovered. The next import of the folder, or the rescan (E02-S04), picks them up.
 
+## RAW and JPEG pairs (E03-S08-T06)
+
+A RAW file and the picture next to it are one item in the app: the picture is shown, searched and analyzed, and the RAW file is hidden behind it. Storage and triggers are in [library-storage.md](library-storage.md).
+
+- **Rules (`RawPairing`):** the same folder and base name ignoring case, and capture dates at most 2 seconds apart when both files have one from EXIF. The picture is the JPEG, or the HEIC when there is no JPEG. With both `.jpg` and `.jpeg`, the `.jpg` is used and the other stays an item of its own. Several RAW files can share one picture.
+- **When:** `ItemPairMaintainer` runs `ItemPairUpdater` one second after the items change, and when a library opens. The order in which the two files are imported doesn't matter.
+- **Analysis:** automatic analysis pairs new files before it queues them, and `AnalysisStage` skips a hidden RAW file. A RAW file that is shown on its own again is analyzed like a new item.
+- **User metadata** is on the picture. Pairing merges what the RAW file has into it, by the rules of a duplicate merge. A RAW file that is shown again gets a copy, and tags rejected on either file stay rejected.
+- **A pair starts** when both files are there, or both Missing. It stays while the RAW file is Missing or Excluded. When only the picture is gone, the RAW file is shown.
+- **Remove, restore and forget** act on both files and count them as one. Resolving duplicates removes or trashes only the copy itself: the RAW file behind it stays, and is shown on its own.
+
 ## Duplicate candidates
 
 Items that share a full content hash are exact duplicate candidates. The indexed `hashes_content_hash` column records them, and `IMediaItemRepository.GetExactDuplicatesAsync` returns the groups. Duplicate groups with a state and review are E12.

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
@@ -730,7 +731,9 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
         // Returns also when the token isn't cancelled in time, so a merge that isn't stopped commits and fails the test.
         public void WaitForCancel(Action? repeat = null)
         {
-            for (var i = 0; i < 100 && !token.WaitHandle.WaitOne(50); i++)
+            var limit = TestWait.Scale(TestWait.DefaultTimeout);
+            var startedAt = Stopwatch.GetTimestamp();
+            while (Stopwatch.GetElapsedTime(startedAt) < limit && !token.WaitHandle.WaitOne(50))
             {
                 repeat?.Invoke();
             }

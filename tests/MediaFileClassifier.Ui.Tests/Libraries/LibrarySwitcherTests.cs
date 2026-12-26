@@ -321,7 +321,13 @@ public sealed class LibrarySwitcherTests
     private static Task RunAsync(Func<Context, Task> test) => TestApp.RunAsync(async () =>
     {
         var platform = new FakePlatformServices();
-        await using var app = TestServices.Build(fullStack: true, services => services.AddSingleton<IPlatformServices>(platform));
+        await using var app = TestServices.Build(fullStack: true, services =>
+        {
+            services.AddSingleton<IPlatformServices>(platform);
+
+            // The batcher's clock never moves, so items wait in it until the library is left, not for 2 s.
+            services.AddSingleton(provider => ActivatorUtilities.CreateInstance<AutoAnalyzeBatcher>(provider, new ManualClock()));
+        });
         var context = new Context(app, platform);
         await context.Sender.Send(new CreateLibraryCommand("Family", app.Root), Token);
         await context.Sender.Send(new CreateLibraryCommand("Archive", app.Root), Token);

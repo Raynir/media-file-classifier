@@ -61,6 +61,29 @@ public sealed partial class ImportPackageStageTests
         Assert.True((await Library.Items.GetAsync(beach.Id, Token))!.IsFavorite);
     }
 
+    [Fact]
+    public async Task Resolve_FileGetsItsPictureWhileEarlierPartsMerge_LandsOnThePicture()
+    {
+        await ImportFavoritesAsync();
+        MediaItem? picture = null;
+
+        var result = await Resolver(partSize: 1).Handle(
+            MergeNameAndLook(progress =>
+            {
+                if (progress.Done == 1)
+                {
+                    picture = Task.Run(() => HideBehindAPictureAsync(Target("look")), Token).GetAwaiter().GetResult();
+                }
+            }),
+            Token);
+
+        Assert.Equal((PackageResolveOutcome.Done, 2), (result.Outcome, result.MergedCount));
+        Assert.True((await Library.Items.GetAsync(picture!.Id, Token))!.IsFavorite);
+        Assert.False(await IsFavoriteAsync("look"));
+        var entry = Assert.Single(await Library.ImportReport.GetItemsAsync([Package("look.jpg")], Token));
+        Assert.True(entry.Matches.Single(match => match.ItemId == Target("look").Id).Changes.HasFlag(PackageItemChangeKinds.Favorite));
+    }
+
     private async Task<MediaItem> HideBehindAPictureAsync(MediaItem raw)
     {
         var picture = ImportTestSet.Item(raw.FolderId, Path.ChangeExtension(raw.Path.Value, ".jpeg"), 4242, content: 4242);

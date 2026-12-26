@@ -7,8 +7,9 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 
 /// <summary>
 /// Merges the metadata of matched package items into the open library (E07-S09-T03), by the final merge rules in
-/// <c>docs/library-package-format.md</c>. The whole merge is one write transaction (user's choice, 2026-12-21): a
-/// cancel or a failure rolls it back, so the library stays as it was.
+/// <c>docs/library-package-format.md</c>. Each call is one write transaction (user's choice, 2026-12-21): a
+/// cancel or a failure rolls it back, so the library stays as it was. The import merges in one call; matches confirmed
+/// later are merged in parts, one call each.
 /// </summary>
 public interface ILibraryPackageMerger
 {
@@ -95,7 +96,21 @@ public sealed record PackageMergeOptions
     /// rolled back; after it returns, cancelling has no effect.
     /// </summary>
     public Action? Committing { get; init; }
+
+    /// <summary>
+    /// Gets how the merge is recorded in the import's report, or <see langword="null"/> to leave the report alone, as the
+    /// import does, which writes its own.
+    /// </summary>
+    public PackageMergeDecision? Decision { get; init; }
 }
+
+/// <summary>
+/// Stores the decision to merge in the import's report, in the same transaction as the merge: a merged item is never left
+/// open in the report, whatever happens after the commit (MFC-1202).
+/// </summary>
+/// <param name="At">When the user decided.</param>
+/// <param name="ForReport">Completes what the merge did before it's stored and returned, or <see langword="null"/>.</param>
+public sealed record PackageMergeDecision(DateTimeOffset At, Func<PackageMergeResult, PackageMergeResult>? ForReport = null);
 
 /// <summary>
 /// A saved search's filters rewritten for the library.
@@ -141,6 +156,12 @@ public sealed record PackageMergeResult(
     /// Gets the items that got the package's keyframes. Their pictures aren't in the package, so they're still to be made.
     /// </summary>
     public IReadOnlyList<Id<MediaItem>> ItemsWithNewKeyframes { get; init; } = [];
+
+    /// <summary>
+    /// Gets the package items merged into at least one library item, also when that changed nothing. With
+    /// <see cref="PackageMergeOptions.Decision"/>, these are the ones decided in the report.
+    /// </summary>
+    public IReadOnlyList<Guid> MergedPackageItemIds { get; init; } = [];
 
     /// <summary>
     /// Gets the library items whose data the merge changed.

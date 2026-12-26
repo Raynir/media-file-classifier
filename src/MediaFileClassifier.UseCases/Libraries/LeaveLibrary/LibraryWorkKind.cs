@@ -16,6 +16,11 @@ public enum LibraryWorkKind
     BulkAction,
 
     /// <summary>
+    /// The merge of matches confirmed in the metadata import's report. The matches merged so far stay merged (MFC-1202).
+    /// </summary>
+    ImportMerge,
+
+    /// <summary>
     /// A library backup.
     /// </summary>
     Backup,

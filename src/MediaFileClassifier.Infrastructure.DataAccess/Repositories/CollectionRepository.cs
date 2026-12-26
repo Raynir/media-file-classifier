@@ -283,7 +283,38 @@ internal sealed partial class CollectionRepository(
         return changed;
     }
 
-    // The collection's own members in manual order; equal positions, which appending never makes, break by item.
+    /// <inheritdoc />
+    public async Task SharePlaceAsync(IReadOnlyCollection<Id<Collection>> collectionIds, Id<MediaItem> itemId, Id<MediaItem> placeOf, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(collectionIds);
+        if (collectionIds.Count == 0)
+        {
+            return;
+        }
+
+        List<Id<Collection>> ids = [.. collectionIds];
+        var moved = await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                var places = await db.CollectionMemberships
+                    .Where(membership => ids.Contains(membership.CollectionId) && membership.ItemId == placeOf)
+                    .Select(membership => new { membership.CollectionId, membership.Position })
+                    .ToListAsync(token).ConfigureAwait(false);
+                foreach (var place in places)
+                {
+                    await WritePositionsAsync(db, place.CollectionId, [new(itemId, place.Position)], token).ConfigureAwait(false);
+                }
+
+                return places.Count > 0;
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (moved)
+        {
+            RaiseChanged();
+        }
+    }
+
+    // The collection's own members in manual order. Equal positions, which only the files of a pair have, break by item.
     private static async Task<List<KeyValuePair<Id<MediaItem>, long>>> ReadOrderAsync(LibraryDbContext db, Id<Collection> id, CancellationToken token) =>
         [.. (await db.CollectionMemberships
                 .Where(membership => membership.CollectionId == id)

@@ -94,6 +94,17 @@ public interface ICollectionRepository
     Task<IReadOnlyList<Id<MediaItem>>?> MoveInOrderAsync(Id<Collection> id, IReadOnlyList<Id<MediaItem>> moved, Id<MediaItem>? before, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gives an item the place another one has in the manual order of collections (MFC-675): the two files of a pair share
+    /// one place, since only one of them is shown. Collections that don't have both items are skipped.
+    /// </summary>
+    /// <param name="collectionIds">The collections.</param>
+    /// <param name="itemId">The item to place.</param>
+    /// <param name="placeOf">The item whose place it gets.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The task.</returns>
+    Task SharePlaceAsync(IReadOnlyCollection<Id<Collection>> collectionIds, Id<MediaItem> itemId, Id<MediaItem> placeOf, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Puts a collection's items in an order, e.g. to undo a move. Items not listed follow the listed ones in their order.
     /// </summary>
     /// <param name="id">The collection.</param>

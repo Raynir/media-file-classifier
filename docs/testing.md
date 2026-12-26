@@ -187,6 +187,16 @@ scheduler.Pause();                                                              
 release.SetResult();
 ```
 
+**Wait for the state you need, not for a sign that comes before it** (MFC-1219). Each of these passes on an idle machine and fails when a thread stalls at the wrong moment:
+
+- *A "started" signal is early.* `TestStageHandler.Started` is set before the handler's delegate runs its first line. If the test needs something the delegate does (a registered callback, a taken lock), signal it from the delegate, after that line.
+- *A "done" signal is early too.* When the code sets several values one after another, or raises an event after it changed the state, wait for the last of them, then assert the others.
+- *Work that ends by itself may end before the test acts.* To pause, cancel or inspect work while it runs, hold it on a gate or `TestWait.NeverAsync(token)`. End that wait in the test's cleanup too, or a failed test hangs there.
+- *A real timer in the code under test* (a grace period, a batch delay) may fire during a stall. Give the code a `ManualClock`, also when the test never advances it.
+- *A state that passes by itself* (a short clip that is playing) can be over before the test looks. Wait for what it leaves behind (the frame count, the end), or record the changes.
+
+To prove such a fault, hold the code at that point for longer than the limit, with a temporary delay: the old test must fail and the fixed one pass. Stress runs rarely hit the moment.
+
 **Move time with `ManualClock`** (`Testing/Timing`), the one fake `TimeProvider`. Its time and its timers (including `Task.Delay(delay, timeProvider, token)`) move only on `Advance(time)`, or `Tick()` (one second on, returns the new time, for distinct timestamps). Timers fire on the advancing thread, in due order. There is no auto-advance. When the code arms its timer on another thread, wait until it has before you advance, or the advance comes first:
 
 ```csharp
@@ -219,7 +229,7 @@ The test projects and `src` reference `Microsoft.CodeAnalysis.BannedApiAnalyzers
 
 **Suppressing.** Prefer fixing the call. A suppression is a `#pragma warning disable RS0030 // <reason>` and the comment is required: it names why the call is right here and a Jira key or D-number.
 
-- *The shared helpers that implement the rule* suppress the single call, with `#pragma warning restore RS0030` after it: `TestWait` (its poll step) and `TemporaryFolder` (`Directory.Delete` and its retry back-off); `ManualClock` needs none.
+- *The shared helpers that implement the rule* suppress the single call, with `#pragma warning restore RS0030` after it: `TestWait` (its real clock) and `TemporaryFolder` (`Directory.Delete` and its retry back-off); `ManualClock` needs none.
 - *A leftover* is suppressed for the whole file with a pragma on the first line, naming the reason and key. Today's leftovers: LibVLC native-clock delays (`LibVlcPreviewPlayerTests`), the real-clock folder watching flow (D760), simulated stage work in job tests (D756), load pacing, a perf loop and a negative check (MFC-1127, MFC-1128 left waits), and about 85 files that read the wall clock as test data or hand the real clock to the code under test (MFC-1137 burns them down). A new test does not add to that list.
 - In `src`, a `Task.Delay` that cannot take a `TimeProvider` (a native clock, the Debug-only `--smoke` runner) is suppressed the same way, with its reason.
 - `DispatcherTimer` is not banned, but view models use `UiTimer` (D763); the two code-behind timers in `NavigationPanelView` and `LibraryEmbeddedSectionView` stay (D764).
@@ -323,6 +333,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `unplug-folder` | Moves the sample library's folder (`<data folder>\media`) away, as unplugging its drive does, and checks the folders, so its items show Offline (E14-S07). |
 | `plug-folder` | Moves it back and raises a volume event, as plugging the drive in does; the live check brings the items back about 1 s later (E14-S07-T04). |
 | `seed-activity` | Adds six activity events over a few days (a rescan, a bulk edit, a warning, an error, an import, a folder), so the activity log window has something to show (E15-S04). Open the window with `command view.activity-log`, then `dialog-shot`. |
+| `seed-review <count>` | Adds that many pairs of made-up items without files, and an import report whose package has the first of each pair as a look-alike of the second, so Merge all has thousands of rows to merge (MFC-1202). |
 | `seed-crash` | Builds a crash report from this run's log, saves it to `logs\crash-reports` and shows the crash card, as the next start after a crash does (a crash ends the process, so it can't be scripted; E19-S08). |
 | `swap-drive` | Stores another volume identity for every folder of the open library and checks the folders, so they're Offline with another drive at their roots, as after cloning a drive to a new disk; the folders dialog offers "Use this drive" (MFC-1051). |
 | `folder-mode <mode>` | Sets every folder of the open library to that monitoring mode (`Auto`, `Watch`, `Poll` or `Manual`) through the mode command, as the mode picker will (MFC-139). |

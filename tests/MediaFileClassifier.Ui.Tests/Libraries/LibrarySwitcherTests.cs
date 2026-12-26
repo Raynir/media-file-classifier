@@ -297,11 +297,12 @@ public sealed class LibrarySwitcherTests
             Environment.NewLine,
             "Exporting metadata will be cancelled.",
             "The bulk action will stop. Changes made so far are kept.",
+            "Merging the imported matches will stop. Matches merged so far are kept.",
             "The backup will be cancelled."),
         SwitchLibraryPrompt.Message(new LeaveLibraryStatus(
             "folder",
             "Name",
-            [LibraryWorkKind.Backup, LibraryWorkKind.BulkAction, LibraryWorkKind.MetadataExport, LibraryWorkKind.BulkAction],
+            [LibraryWorkKind.Backup, LibraryWorkKind.BulkAction, LibraryWorkKind.MetadataExport, LibraryWorkKind.ImportMerge, LibraryWorkKind.BulkAction],
             ContinuingItems: 0)));
 
     [Theory]
@@ -320,7 +321,13 @@ public sealed class LibrarySwitcherTests
     private static Task RunAsync(Func<Context, Task> test) => TestApp.RunAsync(async () =>
     {
         var platform = new FakePlatformServices();
-        await using var app = TestServices.Build(fullStack: true, services => services.AddSingleton<IPlatformServices>(platform));
+        await using var app = TestServices.Build(fullStack: true, services =>
+        {
+            services.AddSingleton<IPlatformServices>(platform);
+
+            // The batcher's clock never moves, so items wait in it until the library is left, not for 2 s.
+            services.AddSingleton(provider => ActivatorUtilities.CreateInstance<AutoAnalyzeBatcher>(provider, new ManualClock()));
+        });
         var context = new Context(app, platform);
         await context.Sender.Send(new CreateLibraryCommand("Family", app.Root), Token);
         await context.Sender.Send(new CreateLibraryCommand("Archive", app.Root), Token);

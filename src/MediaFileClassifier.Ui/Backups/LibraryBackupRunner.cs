@@ -1,4 +1,7 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Ui.Localization;
@@ -38,13 +41,15 @@ public enum BackupRunState
 /// <param name="localizer">UI strings.</param>
 /// <param name="post">Posts to the UI thread; tests replace it.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="session">Tells whether the library of a failed backup is still the open one.</param>
 public sealed partial class LibraryBackupRunner(
     ISender sender,
     INotificationService notifications,
     IPlatformServices platform,
     Localizer localizer,
     Action<Action>? post = null,
-    ILogger<LibraryBackupRunner>? logger = null) : IDisposable
+    ILogger<LibraryBackupRunner>? logger = null,
+    ILibrarySession? session = null) : IDisposable
 {
     private const string ToastKey = "backup";
 
@@ -52,6 +57,7 @@ public sealed partial class LibraryBackupRunner(
     private readonly ILogger log = logger ?? NullLogger<LibraryBackupRunner>.Instance;
     private CancellationTokenSource? cancellation;
     private Task running = Task.CompletedTask;
+    private Id<Library>? libraryId;
 
     /// <summary>
     /// Raised on the UI thread when anything below changes.
@@ -105,6 +111,7 @@ public sealed partial class LibraryBackupRunner(
             return running;
         }
 
+        libraryId = session?.Current?.Library.Id;
         LibraryName = libraryName;
         Folder = folder;
         IncludeThumbnails = includeThumbnails;
@@ -119,10 +126,12 @@ public sealed partial class LibraryBackupRunner(
     }
 
     /// <summary>
-    /// Starts the last backup again.
+    /// Starts the last backup again, unless another library is open by now.
     /// </summary>
     /// <returns>A task that completes when it has ended.</returns>
-    public Task RetryAsync() => Folder.Length == 0 ? Task.CompletedTask : StartAsync(LibraryName, Folder, IncludeThumbnails);
+    public Task RetryAsync() => Folder.Length == 0 || session?.Current?.Library.Id != libraryId
+        ? Task.CompletedTask
+        : StartAsync(LibraryName, Folder, IncludeThumbnails);
 
     /// <summary>
     /// Stops the running backup; nothing is left of it.

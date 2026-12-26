@@ -154,6 +154,19 @@ public sealed class LibraryBackupRunnerTests
         Assert.Equal(BackupRunState.Idle, Runner.State);
     }
 
+    [Fact]
+    public async Task Retry_AfterAnotherLibraryWasOpened_DoesNothing()
+    {
+        _ = Runner.StartAsync("Photos", BackupBed.Folder, false);
+        bed.Sender.Last.Fail(BackUpLibraryFailure.Other);
+        await bed.OpenAsync("Other");
+
+        // A library is open now, and it is not the one that failed.
+        await Runner.RetryAsync();
+
+        Assert.Single(bed.Sender.Backups);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

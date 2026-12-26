@@ -41,6 +41,7 @@ public sealed class GetPairedFilesQueryHandler(ILibrarySession session) : IReque
         return
         [
             .. items
+                .Where(item => item.Status != MediaItemStatus.Excluded)
                 .OrderBy(item => item.FileName, StringComparer.OrdinalIgnoreCase)
                 .Select(item => new PairedFile(item.Id, item.FileName, item.SizeBytes, item.Status == MediaItemStatus.Missing)),
         ];

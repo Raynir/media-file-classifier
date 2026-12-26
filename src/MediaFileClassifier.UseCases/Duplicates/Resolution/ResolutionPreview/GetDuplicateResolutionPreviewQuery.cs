@@ -49,13 +49,15 @@ public sealed record DuplicateResolutionPreview(
 /// <param name="DisplayPath">The path shown to the user.</param>
 /// <param name="FullPath">The full path, or <see langword="null"/> where folders aren't paths; such a file can't go to the trash.</param>
 /// <param name="IsAvailable">Whether the file can be kept: it isn't Missing or Excluded and its folder isn't offline.</param>
+/// <param name="HasPairedRaw">Whether a RAW file is hidden behind the file (MFC-675).</param>
 public sealed record DuplicateResolutionPreviewMember(
     Id<MediaItem> ItemId,
     string FileName,
     long SizeBytes,
     string DisplayPath,
     string? FullPath,
-    bool IsAvailable);
+    bool IsAvailable,
+    bool HasPairedRaw = false);
 
 /// <summary>
 /// Handles <see cref="GetDuplicateResolutionPreviewQuery"/>.
@@ -108,7 +110,8 @@ public sealed class GetDuplicateResolutionPreviewQueryHandler(ILibrarySession se
                 summary.SizeBytes,
                 path.DisplayPath,
                 path.FullPath,
-                summary.Status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded) && !summary.IsFolderOffline));
+                summary.Status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded) && !summary.IsFolderOffline,
+                summary.HasPairedRaw));
         }
 
         if (members.Count < 2 || members[0].ItemId != request.KeeperId)

@@ -421,6 +421,7 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILogger<KeyframeStripViewModel>>()));
         services.AddSingleton<TranscriptTabViewModel>();
+        services.AddSingleton<PairedFilesViewModel>();
         services.AddSingleton<DetailsPanelViewModel>();
         services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
             provider.GetRequiredService<DetailsPanelViewModel>(),

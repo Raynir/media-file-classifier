@@ -23,6 +23,22 @@ public sealed class ResolveGroupDialogTests
     private static readonly DescriptiveField Title = DescriptiveField.Title;
 
     [Fact]
+    public void Dialog_SaysThatPairedRawFilesStay_OnlyWhenAFileToRemoveHasOne()
+    {
+        var group = new GroupFixture();
+        var preview = group.Preview(group.Keeper, withConflict: false);
+        ResolveGroupDialogViewModel Open(DuplicateResolutionPreview shown) =>
+            new(shown, TestLocalizer.EnUs(), _ => Task.FromResult<DuplicateResolutionPreview?>(null));
+
+        Assert.False(Open(preview).HasPairedRaw);
+        Assert.False(Open(preview with { Members = [preview.Members[0] with { HasPairedRaw = true }, .. preview.Members.Skip(1)] }).HasPairedRaw);
+        var paired = Open(preview with { Members = [preview.Members[0], .. preview.Members.Skip(1).Select(member => member with { HasPairedRaw = true })] });
+        Assert.True(paired.ShowsPairedRawNote);
+        paired.RemoveFromLibrary = false;
+        Assert.False(paired.ShowsPairedRawNote);
+    }
+
+    [Fact]
     public void Dialog_Defaults_MergeAndRemoveOn_KeeperValuesPicked()
     {
         var group = new GroupFixture();

@@ -26,7 +26,7 @@ internal sealed class BackupBed
     public BackupBed()
     {
         Settings = new LibraryBackupSettings(SettingsService) { Documents = @"C:\Docs" };
-        Runner = new LibraryBackupRunner(Sender, Notifications, Platform, Localizer, post: action => action());
+        Runner = new LibraryBackupRunner(Sender, Notifications, Platform, Localizer, post: action => action(), session: Session);
     }
 
     public static DateTimeOffset Now { get; } = new(2026, 3, 4, 10, 30, 0, TimeSpan.Zero);

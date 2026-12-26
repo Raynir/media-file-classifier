@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Xunit;
 
@@ -85,6 +84,8 @@ public static class TestWait
     /// <param name="restartOnChange">When true, the timeout counts from the last time the probed value changed
     /// (<see cref="EqualityComparer{T}.Default"/>), so a slow but moving process (a queue draining) doesn't time out,
     /// and only a stall does. Probe a value type or record then; a new list each time is always "changed".</param>
+    /// <param name="timeProvider">The clock of the timeout and the poll steps; the real one when null. Only the tests of
+    /// this class pass one: a wait on a <see cref="ManualClock"/> ends only when another thread or task advances it.</param>
     /// <returns>The first value that satisfied <paramref name="until"/>.</returns>
     /// <exception cref="TimeoutException">No value satisfied it within the timeout.</exception>
     public static async Task<T> UntilAsync<T>(
@@ -92,7 +93,8 @@ public static class TestWait
         Func<T, bool> until,
         Func<T, string> describe,
         TimeSpan? timeout = null,
-        bool restartOnChange = false)
+        bool restartOnChange = false,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(probe);
         ArgumentNullException.ThrowIfNull(until);
@@ -101,17 +103,20 @@ public static class TestWait
         var token = TestContext.Current.CancellationToken;
         var limit = Scale(timeout ?? DefaultTimeout);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero, nameof(timeout));
-        var sinceStart = Stopwatch.StartNew();
-        var sinceChange = Stopwatch.StartNew();
+#pragma warning disable RS0030 // The wait itself runs on the real clock by design (D740).
+        var clock = timeProvider ?? TimeProvider.System;
+#pragma warning restore RS0030
+        var startedAt = clock.GetTimestamp();
+        var changedAt = startedAt;
         var step = FirstPollStep;
         var probed = false;
         T last = default!;
         while (true)
         {
             // The limit also stops a probe or a delay that is still running, so a hung probe fails with a description.
-            using var limitSource = CancellationTokenSource.CreateLinkedTokenSource(token);
-            var remaining = limit - (restartOnChange ? sinceChange.Elapsed : sinceStart.Elapsed);
-            limitSource.CancelAfter(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero);
+            var remaining = limit - clock.GetElapsedTime(changedAt);
+            using var expiry = new CancellationTokenSource(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, clock);
+            using var limitSource = CancellationTokenSource.CreateLinkedTokenSource(token, expiry.Token);
             try
             {
                 var value = await probe(limitSource.Token);
@@ -123,20 +128,18 @@ public static class TestWait
                 if (restartOnChange && (!probed || !EqualityComparer<T>.Default.Equals(value, last)))
                 {
                     // Moving: count the timeout from now, and look again soon.
-                    sinceChange.Restart();
+                    changedAt = clock.GetTimestamp();
                     step = FirstPollStep;
                 }
 
                 probed = true;
                 last = value;
-                if ((restartOnChange ? sinceChange.Elapsed : sinceStart.Elapsed) >= limit)
+                if (clock.GetElapsedTime(changedAt) >= limit)
                 {
                     throw TimedOut(describe(value));
                 }
 
-#pragma warning disable RS0030 // The poll step of TestWait itself, on the real clock by design (D740).
-                await Task.Delay(step, limitSource.Token);
-#pragma warning restore RS0030
+                await Task.Delay(step, clock, limitSource.Token);
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
@@ -148,7 +151,7 @@ public static class TestWait
             TimeoutException TimedOut(string what) => new(string.Format(
                 CultureInfo.InvariantCulture,
                 "Timed out after {0:0.#} s{1} waiting for {2}",
-                (restartOnChange ? sinceStart.Elapsed : limit).TotalSeconds,
+                (restartOnChange ? clock.GetElapsedTime(startedAt) : limit).TotalSeconds,
                 restartOnChange ? string.Format(CultureInfo.InvariantCulture, " ({0:0.#} s without a change)", limit.TotalSeconds) : string.Empty,
                 what));
         }

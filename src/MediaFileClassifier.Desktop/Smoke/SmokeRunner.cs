@@ -29,6 +29,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -163,6 +164,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedKeyframesAsync(step.Argument);
             case "seed-match":
                 return await SeedMatchAsync(step.Argument);
+            case "seed-review":
+                return await SeedReviewAsync(step.Argument);
             case "describe":
                 return await DescribeAsync(step.Argument);
             case "exclude":
@@ -1006,6 +1009,80 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         await library.Keyframes.ReplaceAsync(summary.Id, [.. sample.Frames.Select(frame => frame.ToKeyframe(summary.Id))], CancellationToken.None);
         await services.GetRequiredService<IKeyframeThumbnails>().StoreAsync(library.Layout, summary.Id, sample.Frames, CancellationToken.None);
         return $"{sample.Frames.Count} keyframes";
+    }
+
+    // A report with many matches to review, for Merge all (MFC-1202).
+    private async Task<string> SeedReviewAsync(string argument)
+    {
+        if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count == 0)
+        {
+            throw new SmokeStepException("expected how many matches to review");
+        }
+
+        // The package is of this library: its "old" items match the "new" ones, which have no metadata yet. No files exist.
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var folder = (await library.Folders.GetAllAsync(CancellationToken.None))[0];
+        var now = DateTimeOffset.Now;
+        List<MediaItem> Add(string prefix) =>
+        [
+            .. Enumerable.Range(1, count).Select(number =>
+            {
+                var item = MediaItem.Discover(folder.Id, RelativePath.From($"{prefix}/IMG_{number:D5}.jpg"), MediaType.Image, 1_000_000 + number, now, now, null, now);
+                item.ChangeStatus(MediaItemStatus.Pending, now);
+                item.ChangeStatus(MediaItemStatus.Indexed, now);
+                return item;
+            }),
+        ];
+        var old = Add("old");
+        var added = Add("new");
+        await library.Items.AddRangeAsync([.. old, .. added], CancellationToken.None);
+        await library.Metadata.UpdateManyAsync(
+            [.. old.Select(item => item.Id)],
+            metadata =>
+            {
+                metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Harbour at dawn"), now);
+                metadata.EditValue(DescriptiveField.Description, FieldValue.FromText("Fishing boats leaving a harbour at dawn."), now);
+                return true;
+            });
+
+        Directory.CreateDirectory(Path.GetDirectoryName(library.Layout.ImportedPackagePath)!);
+        await library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, library.Layout.ImportedPackagePath);
+        var opened = await services.GetRequiredService<ILibraryPackageReader>().OpenAsync(library.Layout.ImportedPackagePath);
+        await using var package = opened.Package ?? throw new SmokeStepException($"the package can't be read: {opened.Refusal}");
+
+        PackageImportItem Row(MediaItem item, PackageMatchOutcome outcome, PackageMatchKind kind, int? similarity) => new()
+        {
+            PackageItemId = item.Id.Value,
+            FolderLabel = "Archive",
+            RelativePath = item.Path.Value,
+            MediaType = item.MediaType,
+            SizeBytes = item.SizeBytes,
+            FileCreatedAt = now,
+            FileModifiedAt = now,
+            Outcome = outcome,
+            Kind = kind,
+            Similarity = similarity,
+        };
+        await library.ImportReport.ReplaceAsync(new PackageImportReport(
+            new PackageImport
+            {
+                Id = Guid.CreateVersion7(),
+                PackageName = "Archive.mfcpkg",
+                PackageSize = new FileInfo(library.Layout.ImportedPackagePath).Length,
+                PackageCreatedAt = package.Manifest.CreatedAt,
+                StartedAt = now,
+                FinishedAt = now,
+                Summary = new PackageImportSummary(),
+            },
+            [
+                .. old.Select((item, index) => Row(item, PackageMatchOutcome.NeedsReview, PackageMatchKind.LookAlike, 99 - (index % 10))),
+                .. added.Select((item, index) => index % 3 == 0
+                    ? Row(item, PackageMatchOutcome.Unmatched, PackageMatchKind.None, null)
+                    : Row(item, PackageMatchOutcome.Matched, PackageMatchKind.ContentHash, null)),
+            ],
+            [.. old.Select((item, index) => new PackageImportMatch { PackageItemId = item.Id.Value, ItemId = added[index].Id, Rank = 0, Similarity = 99 - (index % 10) })],
+            []));
+        return $"{count} matches to review";
     }
 
     // Embeddings need the AI model. This stores vectors of a small smoke model, as the analysis does, so that "find

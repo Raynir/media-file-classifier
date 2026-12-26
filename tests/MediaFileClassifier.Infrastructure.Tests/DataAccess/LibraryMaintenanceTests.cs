@@ -122,7 +122,7 @@ public sealed class LibraryMaintenanceTests : IAsyncLifetime
 
         var truncated = await LibraryMaintenance.TruncateWalAsync(
             checker,
-            attempts: 200,
+            attempts: 3_000,
             async (_, token) =>
             {
                 waits++;

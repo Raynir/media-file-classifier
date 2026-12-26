@@ -329,6 +329,31 @@
           <PathIcon Data="{StaticResource Icon.Delete}" />
         </Button>
       </StackPanel>
+      <!-- Paired RAW files (MFC-675): they are hidden from the lists, so they are named here. -->
+      <StackPanel x:Name="PairedFiles"
+                  IsVisible="{Binding !IsBulk}"
+                  Spacing="{DynamicResource Space.XS}">
+        <StackPanel IsVisible="{Binding PairedFiles.HasFiles, FallbackValue=False}" Spacing="{DynamicResource Space.XS}">
+          <TextBlock Classes="Caption" Text="{Binding PairedFiles.Header}" />
+          <ItemsControl ItemsSource="{Binding PairedFiles.Files}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PairedFileRow">
+                <Grid ColumnDefinitions="*,Auto" Margin="{DynamicResource Padding.Field}">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Classes="Secondary" Text="{Binding Detail}" />
+                  </StackPanel>
+                  <Button Grid.Column="1"
+                          Content="{l:Loc Export_ShowInFolder}"
+                          Command="{Binding ShowInFolderCommand}"
+                          IsVisible="{Binding CanShowInFolder}"
+                          VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
     </StackPanel>
 
     <!-- Overview and Technical. -->

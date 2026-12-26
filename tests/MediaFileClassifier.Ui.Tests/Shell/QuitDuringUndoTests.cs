@@ -86,7 +86,8 @@ public sealed class QuitDuringUndoTests : IAsyncDisposable
         gate.Set();
         await TestWait.UntilAsync(() => closed, () => "the window didn't close");
 
-        Assert.True(undoing.IsCompletedSuccessfully);
+        // The window waits for the undo's registered work, which ends just before its task does.
+        await undoing.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
         Assert.True(await undone(), "the undo wasn't finished");
     });
 

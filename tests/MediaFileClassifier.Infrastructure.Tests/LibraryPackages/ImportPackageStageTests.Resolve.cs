@@ -3,6 +3,9 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Testing.Libraries;
+using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.Metadata;
@@ -20,8 +23,25 @@ public sealed partial class ImportPackageStageTests
     private Task<PackageResolveResult> MergeAsync(params (string Package, string Target)[] pairs) =>
         Resolver().Handle(new MergePackageMatchesCommand([.. pairs.Select(pair => new PackageMergePair(Package(pair.Package), Target(pair.Target).Id))]), Token);
 
-    private ResolvePackageImportHandler Resolver() =>
-        new(CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(scheduler), set.Reader());
+    private ResolvePackageImportHandler Resolver(int partSize = 200, IJobScheduler? on = null, LibraryWorkRegistry? work = null) =>
+        new(CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(on ?? scheduler), set.Reader(), work) { PartSize = partSize };
+
+    private MergePackageMatchesCommand MergeNameAndLook(Action<PackageResolveProgress>? progress = null) =>
+        new([new(Package("name.jpg"), Target("name").Id), new(Package("look.jpg"), Target("look").Id)]) { Progress = new Reporting(progress ?? (_ => { })) };
+
+    private async Task ImportFavoritesAsync()
+    {
+        await FavoriteInPackageAsync("album/name.jpg");
+        await FavoriteInPackageAsync("album/look.jpg");
+        await RunAsync();
+        publisher.Notifications.Clear();
+    }
+
+    private async Task AssertMergedAsync(string name, bool merged)
+    {
+        Assert.Equal(merged, await IsFavoriteAsync(name));
+        Assert.Equal(merged ? PackageItemDecision.Merge : PackageItemDecision.None, await DecisionAsync(name + ".jpg"));
+    }
 
     private async Task<PackageImportOverview> OverviewAsync() => (await Library.ImportReport.GetAsync(Token))!;
 
@@ -258,6 +278,130 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal(PackageItemDecision.None, await DecisionAsync("look.jpg"));
     }
 
+    [Fact]
+    public async Task Resolve_LibraryClosesDuringTheMerge_KeepsTheDecisionsOfWhatWasMerged()
+    {
+        await ImportFavoritesAsync();
+        using var hold = new HeldMerge(scheduler);
+        var merging = Resolver(on: hold.Scheduler).Handle(MergeNameAndLook(), Token);
+        await hold.Reached.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+
+        // The close takes no new writes from here on, and waits for the one that is running.
+        var closing = Library.DisposeAsync().AsTask();
+        await TestWait.UntilAsync(
+            () => Library.ImportReport.DecideItemsAsync([], PackageItemDecision.None, set.Target.Clock.GetUtcNow(), cancellationToken: Token).IsFaulted,
+            () => "The library still takes writes.");
+        hold.Release();
+        var result = await merging;
+        await closing;
+        await scheduler.DisposeAsync();
+        reopened = true;
+        await set.Target.OpenAgainAsync();
+
+        Assert.Equal((PackageResolveOutcome.Done, 2), (result.Outcome, result.MergedCount));
+        await AssertMergedAsync("name", merged: true);
+        await AssertMergedAsync("look", merged: true);
+    }
+
+    [Fact]
+    public async Task Resolve_LibraryIsStoppedDuringTheMerge_LeavesNothingHalfStored()
+    {
+        await ImportFavoritesAsync();
+        var work = new LibraryWorkRegistry();
+        using var hold = new HeldMerge(scheduler, call: 2);
+        var merging = Resolver(partSize: 1, hold.Scheduler, work).Handle(MergeNameAndLook(), Token);
+        await hold.Reached.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+        Assert.Equal([LibraryWorkKind.ImportMerge], work.GetRunning(hold.Scheduler.Library));
+
+        // As a library switch does: it waits until the work has ended.
+        var stopping = work.StopAsync(hold.Scheduler.Library);
+        Assert.False(stopping.IsCompleted);
+        hold.Release();
+        var result = await merging;
+        (await stopping).Dispose();
+
+        Assert.Equal((PackageResolveOutcome.Stopped, 1), (result.Outcome, result.MergedCount));
+        await AssertMergedAsync("name", merged: true);
+        await AssertMergedAsync("look", merged: false);
+    }
+
+    [Fact]
+    public async Task Resolve_CancelledBetweenParts_KeepsWhatWasMerged_AndCanGoOn()
+    {
+        await ImportFavoritesAsync();
+        using var cancel = new CancellationTokenSource();
+        var reports = new List<PackageResolveProgress>();
+
+        var result = await Resolver(partSize: 1).Handle(
+            MergeNameAndLook(progress =>
+            {
+                reports.Add(progress);
+                if (progress.Done == 1)
+                {
+                    cancel.Cancel();
+                }
+            }),
+            cancel.Token);
+
+        Assert.Equal((PackageResolveOutcome.Stopped, 1), (result.Outcome, result.MergedCount));
+        Assert.Equal([Package("name.jpg")], result.MergedPackageItemIds);
+        Assert.Equal([new(0, 2), new(1, 2)], reports);
+        await AssertMergedAsync("name", merged: true);
+        await AssertMergedAsync("look", merged: false);
+        Assert.Equal([Target("name").Id], Assert.Single(publisher.Of<ItemsMetadataChanged>()).ItemIds);
+
+        var rest = await Resolver().Handle(MergeNameAndLook(), Token);
+
+        Assert.Equal((PackageResolveOutcome.Done, 1, 1), (rest.Outcome, rest.MergedCount, rest.IgnoredCount));
+        await AssertMergedAsync("look", merged: true);
+    }
+
+    [Fact]
+    public async Task Resolve_CancelledBeforeItStarts_IsStoppedWithNothingMerged()
+    {
+        await ImportFavoritesAsync();
+
+        var result = await Resolver().Handle(MergeNameAndLook(), new CancellationToken(canceled: true));
+
+        Assert.Equal((PackageResolveOutcome.Stopped, 0), (result.Outcome, result.MergedCount));
+        await AssertMergedAsync("name", merged: false);
+    }
+
+    [Fact]
+    public async Task Resolve_ALaterPartFails_KeepsAndAnnouncesTheEarlierOnes()
+    {
+        await ImportFavoritesAsync();
+        await ExecuteAsync(FormattableString.Invariant(
+            $"CREATE TRIGGER fail_second BEFORE UPDATE ON media_item WHEN upper(OLD.id) = upper('{Target("look").Id.Value}') BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END"));
+
+        var result = await Resolver(partSize: 1).Handle(MergeNameAndLook(), Token);
+
+        Assert.Equal((PackageResolveOutcome.Interrupted, 1), (result.Outcome, result.MergedCount));
+        Assert.Single(publisher.Of<ItemsMetadataChanged>());
+        await AssertMergedAsync("name", merged: true);
+        await AssertMergedAsync("look", merged: false);
+    }
+
+    [Fact]
+    public async Task Resolve_FileRemovedWhileEarlierPartsMerge_StaysOpen()
+    {
+        await ImportFavoritesAsync();
+
+        // Between the two parts, when the report is told of the first.
+        var result = await Resolver(partSize: 1).Handle(
+            MergeNameAndLook(progress =>
+            {
+                if (progress.Done == 1)
+                {
+                    Task.Run(() => RemoveAsync("look"), Token).GetAwaiter().GetResult();
+                }
+            }),
+            Token);
+
+        Assert.Equal((PackageResolveOutcome.ItemGone, 1), (result.Outcome, result.MergedCount));
+        Assert.Equal(PackageItemDecision.None, await DecisionAsync("look.jpg"));
+    }
+
     private async Task<PackageItemDecision> DecisionAsync(string path) =>
         Assert.Single(await Library.ImportReport.GetItemsAsync([Package(path)], Token)).Item.Decision;
 
@@ -267,6 +411,53 @@ public sealed partial class ImportPackageStageTests
         item.ChangeStatus(MediaItemStatus.Excluded, set.Target.Clock.GetUtcNow(), "Removed by the user");
         await Library.Items.UpdateAsync(item, Token);
         return item.Id;
+    }
+
+    private sealed class Reporting(Action<PackageResolveProgress> report) : IProgress<PackageResolveProgress>
+    {
+        public void Report(PackageResolveProgress value) => report(value);
+    }
+
+    // Holds one of the merger's calls inside its write, where it reports its progress.
+    private sealed class HeldMerge : IProgress<int>, IDisposable
+    {
+        private readonly ManualResetEventSlim gate = new();
+
+        public HeldMerge(IJobScheduler scheduler, int call = 1)
+        {
+            var calls = 0;
+            var merger = HeldLibrary.Intercept<ILibraryPackageMerger>.Wrap(scheduler.Library.PackageMerger, (method, args) =>
+            {
+                if (method.Name == nameof(ILibraryPackageMerger.MergeAsync) && ++calls == call)
+                {
+                    args[3] = this;
+                }
+
+                return args;
+            });
+            var library = HeldLibrary.Intercept<IOpenLibrary>.Wrap(scheduler.Library, (_, args) => args);
+            ((HeldLibrary.Intercept<IOpenLibrary>)(object)library).Replace("get_PackageMerger", merger);
+            Scheduler = HeldLibrary.Intercept<IJobScheduler>.Wrap(scheduler, (_, args) => args);
+            ((HeldLibrary.Intercept<IJobScheduler>)(object)Scheduler).Replace("get_Library", library);
+        }
+
+        public IJobScheduler Scheduler { get; }
+
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Report(int value)
+        {
+            Reached.TrySetResult();
+            gate.Wait(TestWait.DefaultTimeout);
+        }
+
+        public void Release() => gate.Set();
+
+        public void Dispose()
+        {
+            gate.Set();
+            gate.Dispose();
+        }
     }
 
     private sealed class CountingReader(ILibraryPackageReader inner) : ILibraryPackageReader
@@ -304,20 +495,17 @@ public sealed partial class ImportPackageStageTests
     }
 
     [Fact]
-    public async Task Resolve_DecisionCannotBeStoredAfterTheMerge_TellsTheLibraryChangedAndTheChoiceCanBeRepeated()
+    public async Task Resolve_DecisionCannotBeStored_RollsTheMergeBack_AndTheChoiceCanBeRepeated()
     {
         await FavoriteInPackageAsync("album/name.jpg");
         await RunAsync();
         await ExecuteAsync("CREATE TRIGGER fail_decision BEFORE UPDATE ON package_import_item BEGIN SELECT RAISE(ABORT, 'Simulated failure.'); END");
         publisher.Notifications.Clear();
 
-        var result = await MergeAsync(("name.jpg", "name"));
+        await Assert.ThrowsAnyAsync<Exception>(() => MergeAsync(("name.jpg", "name")));
 
-        Assert.Equal(PackageResolveOutcome.DecisionNotStored, result.Outcome);
-        Assert.True(result.LibraryChanged);
-        Assert.True(await IsFavoriteAsync("name"));
-        Assert.Single(publisher.Of<ItemsMetadataChanged>());
-        Assert.Equal(PackageItemDecision.None, Assert.Single(await Library.ImportReport.GetItemsAsync([Package("name.jpg")], Token)).Item.Decision);
+        await AssertMergedAsync("name", merged: false);
+        Assert.Empty(publisher.Of<ItemsMetadataChanged>());
 
         await ExecuteAsync("DROP TRIGGER fail_decision");
         var again = await MergeAsync(("name.jpg", "name"));

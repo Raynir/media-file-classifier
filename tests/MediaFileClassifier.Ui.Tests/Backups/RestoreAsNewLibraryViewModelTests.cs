@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
-using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Testing.Platform;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Backups;
@@ -8,13 +9,13 @@ using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Backups;
-using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.Libraries.ValidateLibraryLocation;
 using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Ui.Tests.Backups;
 
@@ -39,6 +40,14 @@ public sealed class RestoreAsNewLibraryViewModelTests
         OpenLibraryCommand open => Open(open.LibraryDirectory),
         _ => throw new NotSupportedException(request.GetType().Name),
     };
+
+    [Fact]
+    public Task TheApp_CanMakeTheWindow() => TestApp.RunAsync(async () =>
+    {
+        await using var app = TestServices.Build(fullStack: true, services => services.AddSingleton<IFileDialogs>(files));
+
+        Assert.NotNull(app.Services.GetRequiredService<RestoreAsNewLibraryViewModel>());
+    });
 
     [Fact]
     public Task Restore_ANewLibrary_SaysItIsOpenAndCloses() => TestApp.RunAsync(async () =>
@@ -168,7 +177,7 @@ public sealed class RestoreAsNewLibraryViewModelTests
         var window = new RestoreAsNewLibraryViewModel(
             sender,
             bed.Session,
-            new LibraryLocationFieldsViewModel(sender, bed.Platform, new Locations(), bed.Localizer),
+            new Locations(),
             new LibraryOpener(sender, bed.Platform, bed.Localizer),
             new LeaveLibraryGuard(sender, new UnsavedChangesGuard(bed.Localizer)),
             activity,

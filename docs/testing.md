@@ -310,7 +310,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `choose-keyframe <n>` | Chooses the n-th keyframe in the preview's strip (from 1), as a click does. |
 | `setting <key> <value>` | Sets a registered setting through the settings store, e.g. `setting appearance.showFileNames false`; the value is JSON (`true`, `3`) or plain text for a choice or text setting. Fails for an unknown key or an invalid value. |
 | `save-as <file name>\|off` | Answers the Save dialog (D928: the export dialog's Export… opens it) with that file in `<data folder>\exports`, since a script can't drive the system dialog; `off` brings the real one back (MFC-476). |
-| `open-file <file name>\|off` | Answers the Open dialog with that file of `<data folder>\\exports`, e.g. a package `save-as` wrote, for the import dialog (MFC-494). |
+| `open-file <file name>\|off` | Answers the Open dialog with that file of `<data folder>\\exports`, e.g. a package `save-as` wrote, for the import dialog (MFC-494). `open-file latest-backup` answers with the newest backup the run made (MFC-193). |
 | `block-backups` | Puts a file where the open library's backups folder belongs, so a backup fails (MFC-494). |
 | `activate-search-model` | Makes the model that has stored vectors (after `seed-match`) the library's active search model, as the first analysis does, so the export dialog's Active row has a model (MFC-476). |
 | `start <id>` | Runs an app command without waiting for it, for a command that opens a modal dialog, e.g. `start item.remove`. |

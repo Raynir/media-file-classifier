@@ -47,7 +47,7 @@ public enum RestoreAsNewState
 /// </summary>
 /// <param name="sender">Sends the queries and the command.</param>
 /// <param name="session">The open library.</param>
-/// <param name="fields">The new library's name and location (D848).</param>
+/// <param name="locations">Gives the default location.</param>
 /// <param name="opener">Opens the library that is here already.</param>
 /// <param name="leave">Asks before the open library is left.</param>
 /// <param name="activity">Holds the quit while the restore runs (D1135).</param>
@@ -62,7 +62,7 @@ public enum RestoreAsNewState
 public sealed partial class RestoreAsNewLibraryViewModel(
     ISender sender,
     ILibrarySession session,
-    LibraryLocationFieldsViewModel fields,
+    ILibraryLocations locations,
     LibraryOpener opener,
     LeaveLibraryGuard leave,
     RestoreActivity activity,
@@ -77,6 +77,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
 {
     private const string ToastKey = "restore";
 
+    private readonly LibraryLocationFieldsViewModel fields = new(sender, platform, locations, localizer);
     private readonly Action<Action> post = post ?? (action => UiDispatch.Post(action));
     private readonly ILogger log = logger ?? NullLogger<RestoreAsNewLibraryViewModel>.Instance;
     private CancellationTokenSource? cancellation;

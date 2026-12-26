@@ -1,16 +1,11 @@
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
-using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
-using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
+using static MediaFileClassifier.Infrastructure.Tests.LibraryBackups.RestoreTestFiles;
 
 namespace MediaFileClassifier.Infrastructure.Tests.LibraryBackups;
 
@@ -131,7 +126,7 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
     {
         var open = bed.Session.Current;
         var backup = await bed.BackUpAsync();
-        var path = await MakeAsync(kind, backup);
+        var path = await MakeAsync(bed, kind, backup);
         await using var held = kind == "in use" ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None) : null;
 
         var result = await bed.RestoreAsync(path);
@@ -479,6 +474,36 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RestoreDatabase_AnotherLibraryIsOpenedDuringTheSwap_OpensAfterIt()
+    {
+        var backup = await bed.BackUpAsync("db");
+        await bed.BackUpArchiveAsync();
+        var archive = Path.Combine(bed.Temporary.Combine("elsewhere"), "Archive.mfc");
+        Task<OpenLibraryResult>? opening = null;
+        bed.BeforeOpen = () =>
+        {
+            if (opening is null)
+            {
+                // The user's click isn't part of the restore.
+                using (ExecutionContext.SuppressFlow())
+                {
+                    opening = Task.Run(() => bed.SendAsync(new OpenLibraryCommand(archive), Token), Token);
+                }
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var restored = await bed.SendAsync(new RestoreDatabaseCommand(backup, IsDamaged: true), Token);
+
+        Assert.Null(restored.Failure);
+        var opened = await opening!;
+        Assert.True(opened.Succeeded);
+        Assert.Equal(bed.Layout.RootDirectory, opened.Left?.LibraryDirectory);
+        Assert.Equal("2 items, cover cccc", await bed.DescribeOpenAsync());
+    }
+
+    [Fact]
     public async Task Undo_IsOfferedFor14Days()
     {
         var kept = (await bed.RestoreAsync(await bed.BackUpAsync())).Kept!;
@@ -539,37 +564,6 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
         };
     }
 
-    private static async Task DowngradeAsync(string database)
-    {
-        var connections = new LibraryConnectionFactory(database);
-        await using (var db = await connections.CreateContextAsync(cancellationToken: Token))
-        {
-            var target = db.Database.GetMigrations().ElementAt(Library.CurrentSchemaVersion - 2);
-            await db.GetService<IMigrator>().MigrateAsync(target, cancellationToken: Token);
-        }
-
-        connections.Close();
-    }
-
-    private static async Task ExecuteAsync(string database, string sql)
-    {
-        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = database, Pooling = false }.ToString());
-        await connection.OpenAsync(Token);
-        await using var command = connection.CreateCommand();
-#pragma warning disable CA2100 // The tests' own SQL.
-        command.CommandText = sql;
-#pragma warning restore CA2100
-        await command.ExecuteNonQueryAsync(Token);
-    }
-
-    // Overwrites the middle of the file, where a page or packed data is.
-    private static async Task DamageAsync(string path)
-    {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Write);
-        stream.Position = stream.Length / 2;
-        await stream.WriteAsync(Enumerable.Repeat((byte)0xA5, 8192).ToArray(), Token);
-    }
-
     private void FailToOpen(int times, Action? onFailure = null) => bed.BeforeOpen = () =>
     {
         if (times-- <= 0)
@@ -580,55 +574,6 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
         onFailure?.Invoke();
         throw new IOException("It doesn't open.");
     };
-
-    private async Task<string> MakeAsync(string kind, string backup)
-    {
-        var path = bed.Temporary.Combine("made.file");
-        switch (kind)
-        {
-            case "missing":
-                return bed.Temporary.Combine("nothing.mfcbackup");
-            case "text":
-                await File.WriteAllTextAsync(path, new string('x', 500), Token);
-                return path;
-            case "this library":
-                return bed.Layout.DatabasePath;
-            case "other database":
-                await ExecuteAsync(path, "CREATE TABLE a (b)");
-                return path;
-            case "package":
-                await ExecuteAsync(path, $"PRAGMA application_id = {LibraryPackageFormat.ApplicationId}; CREATE TABLE a (b)");
-                return path;
-            case "cut mfcbackup":
-                await File.WriteAllBytesAsync(path, (await File.ReadAllBytesAsync(backup, Token))[..5000], Token);
-                return path;
-            case "damaged mfcbackup":
-                File.Copy(backup, path);
-                await DamageAsync(path);
-                return path;
-            case "other library":
-                await using (var other = await bed.Bed.Store.CreateAsync(bed.Temporary.Path, "Archive", Token))
-                {
-                    await other.Maintenance.BackupAsync(path, Token);
-                }
-
-                return path;
-            case "in use":
-                return backup;
-            default:
-                await bed.Session.Current!.Maintenance.BackupAsync(path, Token);
-                if (kind == "newer db")
-                {
-                    await ExecuteAsync(path, $"INSERT INTO \"{LibraryDbContext.SchemaVersionTable}\" VALUES ('99990101000000_Future', '99.0')");
-                }
-                else
-                {
-                    await DamageAsync(path);
-                }
-
-                return path;
-        }
-    }
 
     private async Task AssertUntouchedAsync(IOpenLibrary? open, string[]? backups = null)
     {

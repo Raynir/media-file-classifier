@@ -51,6 +51,14 @@ internal sealed partial class LibraryRestoreFiles(
     internal Action? BeforeStep { get; set; }
 
     /// <inheritdoc />
+    public Task<RestoreSource> IdentifyAsync(string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        return Task.Run(async () => (await ReadSourceAsync(path, cancellationToken).ConfigureAwait(false)).Source, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<RestoreSource> InspectAsync(string path, LibraryLayout? library, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -58,7 +66,7 @@ internal sealed partial class LibraryRestoreFiles(
         return Task.Run(
             async () =>
             {
-                var file = await IdentifyAsync(path, cancellationToken).ConfigureAwait(false);
+                var file = await ReadSourceAsync(path, cancellationToken).ConfigureAwait(false);
                 var source = file.Source;
                 if (source.State != RestoreSourceState.Ok)
                 {

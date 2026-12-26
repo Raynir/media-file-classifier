@@ -12,6 +12,16 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 public interface ILibraryRestoreFiles
 {
     /// <summary>
+    /// Reads what a file says it is, without checking its content. It's only read.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>What the file is, without the sizes.</returns>
+    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be read.</exception>
+    Task<RestoreSource> IdentifyAsync(string path, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Checks a file the user wants to restore. It's only read.
     /// </summary>
     /// <param name="path">The file.</param>

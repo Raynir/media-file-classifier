@@ -105,10 +105,11 @@ internal sealed partial class LibraryStore
                     return new IntegrityCheckResult([$"The backup {backupPath} doesn't exist."]) { CouldNotRun = true };
                 }
 
-                // Read-only and unpooled: the check never changes the backup and leaves no handle on it.
+                // Read-only and unpooled: the check never changes the backup and leaves no handle on it. As an immutable
+                // file, SQLite makes no WAL files next to it either, and a write-protected drive works.
                 var connectionString = new SqliteConnectionStringBuilder
                 {
-                    DataSource = backupPath,
+                    DataSource = File.Exists(backupPath + "-wal") ? backupPath : ImmutableUri(backupPath),
                     Mode = SqliteOpenMode.ReadOnly,
                     Pooling = false,
                 }.ToString();

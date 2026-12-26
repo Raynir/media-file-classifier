@@ -23,6 +23,9 @@ internal sealed class FakeLibraryRestoreFiles : ILibraryRestoreFiles
 
     public string FindDatabase(LibraryLayout library) => library.DatabasePath;
 
+    public Task<RestoreSource> IdentifyAsync(string path, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
     public Task<RestoreSource> InspectAsync(string path, LibraryLayout? library, IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 

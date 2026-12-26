@@ -8,7 +8,13 @@ namespace MediaFileClassifier.UseCases.Libraries.ValidateLibraryLocation;
 /// </summary>
 /// <param name="Name">The library name.</param>
 /// <param name="ParentDirectory">The folder the library goes in.</param>
-public sealed record ValidateLibraryLocationQuery(string Name, string ParentDirectory) : IRequest<LibraryLocationError?>;
+public sealed record ValidateLibraryLocationQuery(string Name, string ParentDirectory) : IRequest<LibraryLocationError?>
+{
+    /// <summary>
+    /// Gets the room the library needs, for one restored from a backup.
+    /// </summary>
+    public long RequiredBytes { get; init; }
+}
 
 /// <summary>
 /// Handles <see cref="ValidateLibraryLocationQuery"/>.
@@ -18,5 +24,5 @@ public sealed class ValidateLibraryLocationQueryHandler(ILibraryLocations locati
 {
     /// <inheritdoc />
     public Task<LibraryLocationError?> Handle(ValidateLibraryLocationQuery request, CancellationToken cancellationToken)
-        => Task.FromResult(LibraryLocationRules.Check(request.Name, request.ParentDirectory, locations));
+        => Task.FromResult(LibraryLocationRules.Check(request.Name, request.ParentDirectory, locations, request.RequiredBytes));
 }

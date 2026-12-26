@@ -41,7 +41,7 @@ public sealed partial class LibrarySwitcher(
     private readonly AsyncLocal<Turn?> ownTurn = new();
 
     /// <summary>
-    /// Runs work that closes the open library and opens it again, such as undoing a metadata import. Any other switch or
+    /// Runs work that closes the open library and opens it again, such as undoing a metadata import. It can be nested. Any other switch or
     /// close waits until it has ended; the work's own ones don't, because they run in its asynchronous flow.
     /// </summary>
     /// <typeparam name="T">What the work gives.</typeparam>
@@ -53,7 +53,11 @@ public sealed partial class LibrarySwitcher(
         ArgumentNullException.ThrowIfNull(run);
 
         using var taken = await TakeTurnAsync(cancellationToken).ConfigureAwait(false);
-        ownTurn.Value = taken;
+        if (taken is not null)
+        {
+            ownTurn.Value = taken;
+        }
+
         return await run().ConfigureAwait(false);
     }
 

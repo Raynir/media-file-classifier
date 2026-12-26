@@ -56,6 +56,11 @@ public sealed class CreateLibraryTests
         Assert.Null(Check(new(IsWritable: true, FreeBytes: null, IsInsideLibrary: false, LibraryExists: false)));
         Assert.Equal(LibraryLocationError.NotEnoughSpace, Check(new(true, LibraryLocationRules.MinimumFreeBytes - 1, false, false)));
         Assert.Equal(LibraryLocationError.NotWritable, Check(new(false, 10L << 30, false, false)));
+
+        // A library restored from a backup can need more.
+        locations.Info = new(true, 3L << 30, false, false);
+        Assert.Null(LibraryLocationRules.Check("Family", Parent, locations, 3L << 30));
+        Assert.Equal(LibraryLocationError.NotEnoughSpace, LibraryLocationRules.Check("Family", Parent, locations, (3L << 30) + 1));
         Assert.Equal(LibraryLocationError.AlreadyExists, Check(new(true, 10L << 30, false, true)));
         Assert.Equal(LibraryLocationError.InsideLibrary, Check(new(true, 10L << 30, true, true)));
     }

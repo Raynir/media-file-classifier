@@ -219,7 +219,7 @@ internal sealed partial class LibraryRestoreFiles
         ? null
         : entry => entry.StartsWith(LibraryLayout.ThumbnailsFolderName + "/", StringComparison.Ordinal) && File.Exists(Path.Combine(library.RootDirectory, entry));
 
-    private async Task<SourceFile> IdentifyAsync(string path, CancellationToken cancellationToken)
+    private async Task<SourceFile> ReadSourceAsync(string path, CancellationToken cancellationToken)
     {
         var reading = await backups.ReadInfoAsync(path, cancellationToken).ConfigureAwait(false);
         if (reading.State == LibraryBackupState.NotABackup)
@@ -246,7 +246,7 @@ internal sealed partial class LibraryRestoreFiles
         SourceFile file;
         try
         {
-            file = await IdentifyAsync(path, cancellationToken).ConfigureAwait(false);
+            file = await ReadSourceAsync(path, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

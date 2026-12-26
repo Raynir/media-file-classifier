@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Backups"
+             x:Class="MediaFileClassifier.Ui.Views.Backups.BackUpLibraryView"
+             x:DataType="vm:BackUpLibraryViewModel"
+             Width="{DynamicResource Size.Dialog.Width}">
+  <!-- Back up library (E02-S09, design section 3): the choices, then the progress, done and failed states in place. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+    <TextBlock x:Name="AnnouncementText" Height="0" Text="{Binding Announcement}" AutomationProperties.LiveSetting="Polite" />
+
+    <!-- Choices -->
+    <StackPanel x:Name="OptionsPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsOptions}">
+      <TextBlock Classes="Title" Text="{l:Loc Backup_Title}" />
+      <StackPanel Spacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Label" Text="{Binding Heading}" TextWrapping="Wrap" />
+        <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Backup_Contents}" />
+      </StackPanel>
+      <StackPanel Spacing="{DynamicResource Space.S}">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Classes="Secondary" Text="{Binding ThumbnailsExtra}" VerticalAlignment="Center" />
+          <CheckBox x:Name="ThumbnailsBox" Content="{l:Loc Backup_Thumbnails}" IsChecked="{Binding IncludeThumbnails}"
+                    AutomationProperties.Name="{Binding ThumbnailsAccessibleName}" />
+        </DockPanel>
+        <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Backup_Thumbnails_Help}" />
+      </StackPanel>
+      <StackPanel Spacing="{DynamicResource Space.S}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Label" Text="{l:Loc Backup_Folder}" VerticalAlignment="Center" />
+          <TextBlock x:Name="FolderText" Grid.Column="1" Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" TextTrimming="PathSegmentEllipsis" VerticalAlignment="Center" />
+          <Button x:Name="ChangeFolderButton" Grid.Column="2" Content="{l:Loc Backup_Change}" Command="{Binding ChangeFolderCommand}"
+                  AutomationProperties.Name="{l:Loc Backup_Change_Name}" />
+        </Grid>
+        <StackPanel x:Name="SameDriveHint" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsSameDrive}">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Top" />
+          <TextBlock Classes="Secondary" TextWrapping="Wrap" MaxWidth="400" Text="{l:Loc Backup_SameDrive}" />
+        </StackPanel>
+      </StackPanel>
+      <TextBlock x:Name="SizeText" Classes="Secondary" TextWrapping="Wrap" Text="{Binding SizeText}" IsVisible="{Binding !IsSpaceShort}" />
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsSpaceShort}">
+        <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" VerticalAlignment="Top" />
+        <TextBlock x:Name="NoSpaceText" TextWrapping="Wrap" MaxWidth="400" Text="{Binding NoSpaceText}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsOptions}" />
+        <Button x:Name="BackUpButton" Classes="accent" Content="{l:Loc Backup_Start}" Command="{Binding BackUpCommand}" IsDefault="{Binding IsOptions}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Running -->
+    <StackPanel x:Name="RunningPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsRunning}">
+      <TextBlock Classes="Title" Text="{Binding RunningTitle}" TextWrapping="Wrap" />
+      <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:BackupStep">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{Binding AccessibleName}">
+              <Panel Width="16">
+                <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsDone}" />
+                <TextBlock Text="▸" IsVisible="{Binding IsCurrent}" HorizontalAlignment="Center" />
+                <TextBlock Classes="Secondary" Text="○" IsVisible="{Binding IsPending}" HorizontalAlignment="Center" />
+              </Panel>
+              <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+        <ProgressBar x:Name="BackupProgress" Minimum="0" Maximum="100" Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
+                     VerticalAlignment="Center" AutomationProperties.Name="{l:Loc Backup_Title}" />
+        <TextBlock Grid.Column="1" Text="{Binding PercentText}" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Backup_Running_Help}" />
+      <DockPanel>
+        <Button x:Name="RunInBackgroundButton" DockPanel.Dock="Right" Classes="accent" Content="{l:Loc Backup_RunInBackground}"
+                Command="{Binding CloseCommand}" IsDefault="{Binding IsRunning}" IsCancel="{Binding IsRunning}" />
+        <Button x:Name="CancelBackupButton" HorizontalAlignment="Left" Content="{l:Loc Backup_CancelRunning}" Command="{Binding CancelBackupCommand}" />
+      </DockPanel>
+    </StackPanel>
+
+    <!-- Done -->
+    <StackPanel x:Name="DonePanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsDone}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <PathIcon Data="{StaticResource Icon.Check}" />
+        <TextBlock Classes="Title" Text="{Binding DoneTitle}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock x:Name="FileNameText" Text="{Binding FileName}" TextWrapping="Wrap" />
+      <DockPanel>
+        <Button x:Name="DoneCloseButton" DockPanel.Dock="Right" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsDone}" />
+        <Button x:Name="ShowInFolderButton" HorizontalAlignment="Left" Classes="accent" Content="{l:Loc Backup_ShowInFolder}"
+                Command="{Binding ShowInFolderCommand}" IsDefault="{Binding IsDone}" AutomationProperties.Name="{l:Loc Backup_ShowInFolder_Name}" />
+      </DockPanel>
+    </StackPanel>
+
+    <!-- Failed -->
+    <StackPanel x:Name="FailedPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsFailed}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <PathIcon Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+        <TextBlock Classes="Title" Text="{l:Loc Backup_Failed_Title}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock x:Name="FailureText" Text="{Binding FailureText}" TextWrapping="Wrap" />
+      <TextBlock Text="{l:Loc Backup_Failed_Unchanged}" TextWrapping="Wrap" />
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
+          <Button x:Name="TryAgainButton" Classes="accent" Content="{l:Loc Backup_TryAgain}" Command="{Binding TryAgainCommand}" IsDefault="{Binding IsFailed}" />
+        </StackPanel>
+        <Button x:Name="FailedChangeFolderButton" HorizontalAlignment="Left" Content="{l:Loc Backup_ChangeFolder}" Command="{Binding ChangeFolderCommand}" />
+      </DockPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Backups"
+             x:Class="MediaFileClassifier.Ui.Views.Backups.RestoreLibraryView"
+             x:DataType="vm:RestoreLibraryViewModel"
+             Width="{DynamicResource Size.Dialog.Width}">
+  <!-- Restore library (E02-S09, design section 4): the list, the check, the question, the progress and the failure. -->
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+    <TextBlock x:Name="AnnouncementText" Height="0" Text="{Binding Announcement}" AutomationProperties.LiveSetting="Polite" />
+
+    <!-- List -->
+    <StackPanel x:Name="ListPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsList}">
+      <TextBlock Classes="Title" Text="{l:Loc Restore_Title}" />
+      <Grid x:Name="FolderWarning" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsFolderMissing}">
+        <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{l:Loc Backup_Failed_FolderNotFound}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" />
+        <Button Grid.Column="2" Content="{l:Loc Backup_TryAgain}" Command="{Binding TryAgainCommand}" VerticalAlignment="Center" />
+      </Grid>
+      <StackPanel x:Name="EmptyPanel" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsEmpty}">
+        <TextBlock Classes="Label" Text="{l:Loc Restore_Empty_Title}" />
+        <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{l:Loc Restore_Empty_Help}" />
+      </StackPanel>
+      <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasBackups}">
+        <TextBlock Classes="Label" Text="{Binding ListHeading}" TextWrapping="Wrap" />
+        <ListBox x:Name="BackupList" ItemsSource="{Binding Backups}" SelectedItem="{Binding Selected}" MaxHeight="260"
+                 AutomationProperties.Name="{Binding ListHeading}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:RestoreBackupRow">
+              <Grid ColumnDefinitions="*,100,90,70" ColumnSpacing="{DynamicResource Space.S}" AutomationProperties.Name="{Binding AccessibleName}">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding Kind}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Classes="Secondary" Text="{Binding Items}" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Classes="Secondary" Text="{Binding Size}" HorizontalAlignment="Right" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="vm:RestoreBackupRow">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+            </Style>
+          </ListBox.Styles>
+        </ListBox>
+      </StackPanel>
+      <StackPanel x:Name="ListMessagePanel" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasListMessage}">
+        <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" VerticalAlignment="Top" />
+        <TextBlock x:Name="ListMessageText" MaxWidth="400" TextWrapping="Wrap" Text="{Binding ListMessage}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+      </StackPanel>
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsList}" />
+          <Button x:Name="BackUpButton" Content="{l:Loc Command_BackUpLibrary}" Command="{Binding BackUpLibraryCommand}" IsVisible="{Binding IsEmpty}" />
+          <Button x:Name="NextButton" Classes="accent" Content="{l:Loc Restore_Next}" Command="{Binding NextCommand}" IsDefault="{Binding IsList}" />
+        </StackPanel>
+        <Button x:Name="ChooseFileButton" HorizontalAlignment="Left" Content="{l:Loc Restore_ChooseFile}" Command="{Binding ChooseFileCommand}"
+                AutomationProperties.Name="{l:Loc Restore_ChooseFile_Name}" />
+      </DockPanel>
+    </StackPanel>
+
+    <!-- Checking -->
+    <StackPanel x:Name="CheckingPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsChecking}">
+      <TextBlock Classes="Title" Text="{l:Loc Restore_Title}" />
+      <TextBlock Text="{l:Loc Restore_Checking}" />
+      <ProgressBar IsIndeterminate="{Binding IsChecking}" AutomationProperties.Name="{l:Loc Restore_Checking}" />
+      <Button x:Name="CancelCheckButton" HorizontalAlignment="Right" Content="{l:Loc Backup_Cancel}" Command="{Binding CancelCheckCommand}" IsCancel="{Binding IsChecking}" />
+    </StackPanel>
+
+    <!-- Confirm restore, or undo -->
+    <StackPanel x:Name="ConfirmPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsConfirm}">
+      <TextBlock Classes="Title" Text="{Binding ConfirmTitle}" TextWrapping="Wrap" />
+      <ItemsControl ItemsSource="{Binding ConfirmLines}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="ConfirmCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsDefault="{Binding IsConfirm}" IsCancel="{Binding IsConfirm}" />
+          <Button x:Name="RestoreButton" Content="{l:Loc Restore_Button}" Command="{Binding RestoreCommand}" />
+        </StackPanel>
+        <Button x:Name="BackButton" HorizontalAlignment="Left" Content="{l:Loc Restore_Back}" Command="{Binding BackCommand}" />
+      </DockPanel>
+    </StackPanel>
+    <StackPanel x:Name="UndoPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsConfirmUndo}">
+      <TextBlock Classes="Title" Text="{Binding ConfirmTitle}" TextWrapping="Wrap" />
+      <ItemsControl ItemsSource="{Binding ConfirmLines}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="UndoCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsDefault="{Binding IsConfirmUndo}" IsCancel="{Binding IsConfirmUndo}" />
+        <Button x:Name="UndoButton" Content="{l:Loc Restore_Undo}" Command="{Binding RestoreCommand}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Running -->
+    <StackPanel x:Name="RunningPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsRunning}">
+      <TextBlock Classes="Title" Text="{Binding RunningTitle}" TextWrapping="Wrap" />
+      <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:BackupStep">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{Binding AccessibleName}">
+              <Panel Width="16">
+                <PathIcon Classes="Small" Data="{StaticResource Icon.Check}" IsVisible="{Binding IsDone}" />
+                <TextBlock Text="▸" IsVisible="{Binding IsCurrent}" HorizontalAlignment="Center" />
+                <TextBlock Classes="Secondary" Text="○" IsVisible="{Binding IsPending}" HorizontalAlignment="Center" />
+              </Panel>
+              <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ProgressBar x:Name="RestoreProgress" Minimum="0" Maximum="100" Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
+                   AutomationProperties.Name="{l:Loc Restore_Title}" />
+      <Button x:Name="CancelRestoreButton" HorizontalAlignment="Right" Content="{l:Loc Backup_Cancel}" Command="{Binding CancelRestoreCommand}"
+              IsVisible="{Binding CanCancelRestore}" />
+    </StackPanel>
+
+    <!-- Failed -->
+    <StackPanel x:Name="FailedPanel" Spacing="{DynamicResource Space.M}" IsVisible="{Binding IsFailed}">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <PathIcon Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+        <TextBlock Classes="Title" Text="{l:Loc Restore_Failed_Title}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock x:Name="FailureText" Text="{Binding FailureText}" TextWrapping="Wrap" />
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
+          <Button x:Name="ChooseAnotherButton" Classes="accent" Content="{l:Loc Restore_ChooseAnother}" Command="{Binding ChooseAnotherCommand}" IsVisible="{Binding CanChooseAnother}" />
+          <Button x:Name="ShowDataButton" Classes="accent" Content="{l:Loc Backup_ShowInFolder}" Command="{Binding ShowKeptDataCommand}" IsVisible="{Binding HasKeptData}" />
+        </StackPanel>
+        <Button x:Name="CopyDetailsButton" HorizontalAlignment="Left" Content="{l:Loc Restore_CopyDetails}" Command="{Binding CopyDetailsCommand}" />
+      </DockPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

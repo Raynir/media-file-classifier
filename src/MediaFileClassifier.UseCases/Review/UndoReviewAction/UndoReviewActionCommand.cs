@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Review.UndoReviewAction;
@@ -85,9 +86,25 @@ public sealed class UndoReviewActionCommandHandler(
         }
 
         var restored = new List<Id<MediaItem>>();
+        var others = new List<Id<MediaItem>>();
         var failed = false;
         try
         {
+            // First the other files the values went to when a pair changed (MFC-675): their review state isn't touched.
+            var before = entry.Snapshots.ToDictionary(pair => pair.Key, pair => pair.Value.Metadata.UserLayer);
+            foreach (var (id, layer) in entry.Pictures)
+            {
+                before.TryAdd(id, layer);
+            }
+
+            var followers = new Dictionary<Id<MediaItem>, UserLayerSnapshot>(await PairedItems.FindFollowersAsync(library, before, entry.Hidden).ConfigureAwait(false));
+            foreach (var (id, layer) in entry.Pictures.Where(pair => !entry.Snapshots.ContainsKey(pair.Key)))
+            {
+                followers[id] = layer;
+            }
+
+            await PairedItems.RestoreAsync(library, followers, others.AddRange).ConfigureAwait(false);
+
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
             await library.Items.RestoreReviewAsync(
                 entry.Snapshots.ToDictionary(pair => pair.Key, pair => pair.Value.Review),
@@ -115,17 +132,20 @@ public sealed class UndoReviewActionCommandHandler(
         }
         finally
         {
-            if (restored.Count > 0)
+            if (restored.Count + others.Count > 0)
             {
                 try
                 {
                     await publisher.Publish(
-                        new ItemsMetadataChanged(restored, ItemMetadataChange.Fields | ItemMetadataChange.Tags)
+                        new ItemsMetadataChanged([.. restored, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags)
                         {
                             Fields = Enum.GetValues<DescriptiveField>().ToHashSet(),
                         },
                         CancellationToken.None).ConfigureAwait(false);
-                    await RecordAsync(restored.Count).ConfigureAwait(false);
+                    if (restored.Count > 0)
+                    {
+                        await RecordAsync(restored.Count).ConfigureAwait(false);
+                    }
                 }
                 catch (Exception) when (failed)
                 {

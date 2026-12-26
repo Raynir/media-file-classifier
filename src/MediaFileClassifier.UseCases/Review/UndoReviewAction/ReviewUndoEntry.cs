@@ -42,6 +42,16 @@ public sealed record ReviewUndoEntry(ReviewUndoAction Action, IReadOnlyList<Id<M
     /// Gets what each item of an Accept, Edit or Reject looked like before it: its metadata layer and review state.
     /// </summary>
     internal IReadOnlyDictionary<Id<MediaItem>, ReviewItemSnapshot> Snapshots { get; init; } = new Dictionary<Id<MediaItem>, ReviewItemSnapshot>();
+
+    /// <summary>
+    /// Gets the user layers of pictures that got the values accepted on their hidden RAW files (MFC-675), before that.
+    /// </summary>
+    internal IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> Pictures { get; init; } = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
+
+    /// <summary>
+    /// Gets the files that were hidden behind the items at the time.
+    /// </summary>
+    internal IReadOnlyCollection<ItemPair> Hidden { get; init; } = [];
 }
 
 /// <summary>

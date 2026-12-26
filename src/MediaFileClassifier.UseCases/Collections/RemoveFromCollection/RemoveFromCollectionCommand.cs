@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Collections.RemoveFromCollection;
@@ -33,8 +34,9 @@ public sealed class RemoveFromCollectionCommandHandler(ILibrarySession session, 
             return [];
         }
 
+        var shown = await PairedItems.ToShownAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
         var removed = await library.Collections
-            .RemoveMembershipsAsync([.. request.ItemIds.Select(itemId => new MembershipKey(request.CollectionId, itemId))], cancellationToken)
+            .RemoveMembershipsAsync([.. shown.Select(itemId => new MembershipKey(request.CollectionId, itemId))], cancellationToken)
             .ConfigureAwait(false);
         List<Id<MediaItem>> itemIds = [.. removed.Select(membership => membership.ItemId)];
         if (itemIds.Count > 0)

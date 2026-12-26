@@ -312,6 +312,8 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `save-as <file name>\|off` | Answers the Save dialog (D928: the export dialog's Export… opens it) with that file in `<data folder>\exports`, since a script can't drive the system dialog; `off` brings the real one back (MFC-476). |
 | `open-file <file name>\|off` | Answers the Open dialog with that file of `<data folder>\\exports`, e.g. a package `save-as` wrote, for the import dialog (MFC-494). `open-file latest-backup` answers with the newest backup the run made (MFC-193). |
 | `block-backups` | Puts a file where the open library's backups folder belongs, so a backup fails (MFC-494). |
+| `overdue-backup <interval> <keep>` | Turns on the open library's automatic backups (`Daily`, `Weekly` or `Monthly`) with a last backup 60 days ago, and shortens the wait to a second, so one starts right away. Change the interval to make the next one overdue (MFC-368). |
+| `expect-backups <automatic> <manual>` | Waits up to 30 s until the open library's backup folder holds this many automatic and manual backups, by their info parts (MFC-368). |
 | `activate-search-model` | Makes the model that has stored vectors (after `seed-match`) the library's active search model, as the first analysis does, so the export dialog's Active row has a model (MFC-476). |
 | `start <id>` | Runs an app command without waiting for it, for a command that opens a modal dialog, e.g. `start item.remove`. |
 | `dialog-click <button>` | Clicks a button of the open dialog, by its `x:Name`, its text or the start of its accessible name before a comma (a row of the collection picker), e.g. `dialog-click Remove`; a radio button is checked (MFC-830) and a check box is toggled (MFC-144). Fails if it's disabled. |

@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Testing.Libraries;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Localization;
@@ -26,10 +28,12 @@ internal sealed class BackupBed
     public BackupBed()
     {
         Settings = new LibraryBackupSettings(SettingsService) { Documents = @"C:\Docs" };
-        Runner = new LibraryBackupRunner(Sender, Notifications, Platform, Localizer, post: action => action(), session: Session);
+        Runner = new LibraryBackupRunner(Sender, Notifications, Platform, Localizer, post: action => action(), session: Session, settings: Settings, clock: Clock);
     }
 
     public static DateTimeOffset Now { get; } = new(2026, 3, 4, 10, 30, 0, TimeSpan.Zero);
+
+    public ManualClock Clock { get; } = new(Now);
 
     public Localizer Localizer { get; } = TestLocalizer.EnUs();
 
@@ -49,16 +53,19 @@ internal sealed class BackupBed
 
     public LibraryBackupRunner Runner { get; }
 
-    public static IOpenLibrary Library(string name = "Photos")
+    public static IOpenLibrary Library(string name = "Photos", Domain.Libraries.Library? of = null)
     {
         var library = HeldLibrary.Intercept<IOpenLibrary>.Wrap(null!, (_, args) => args);
         var proxy = (HeldLibrary.Intercept<IOpenLibrary>)(object)library;
-        proxy.Replace("get_Library", Domain.Libraries.Library.Create(name, Now));
+        proxy.Replace("get_Library", of ?? Domain.Libraries.Library.Create(name, Now));
         proxy.Replace("get_Layout", LibraryLayout.For(@"D:\Libraries", name));
         return library;
     }
 
-    public static LibraryBackupFile File(string path = @"E:\Backups\Photos.mfcbackup", long size = 2048) => new(path, size, null!);
+    private static readonly Id<Domain.Libraries.Library> FileLibrary = Id<Domain.Libraries.Library>.New();
+
+    public static LibraryBackupFile File(string path = @"E:\Backups\Photos.mfcbackup", long size = 2048, DateTimeOffset? at = null) =>
+        new(path, size, new LibraryBackupInfo(1, FileLibrary, "Photos", at ?? Now, "1.9.0", 33, 0, 0, IsAutomatic: false, HasThumbnails: false));
 
     public async Task<IOpenLibrary> OpenAsync(string name = "Photos")
     {
@@ -100,7 +107,7 @@ internal sealed class HeldBackup(BackUpLibraryCommand command)
     // Not asynchronous continuations: ending a backup runs the runner's end before the call returns.
     public TaskCompletionSource<BackUpLibraryResult> Result { get; } = new();
 
-    public void Succeed() => Result.SetResult(new BackUpLibraryResult(BackupBed.File()));
+    public void Succeed(DateTimeOffset? at = null) => Result.SetResult(new BackUpLibraryResult(BackupBed.File(at: at)));
 
     public void Fail(BackUpLibraryFailure failure, long? missing = null) => Result.SetResult(new BackUpLibraryResult(null, failure, missing));
 

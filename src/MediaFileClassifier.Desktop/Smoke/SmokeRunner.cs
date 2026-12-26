@@ -56,6 +56,8 @@ using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 using MediaFileClassifier.UseCases.Monitoring.ChangeMonitoringMode;
 using MediaFileClassifier.UseCases.Settings;
 using MediatR;
@@ -136,6 +138,49 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         log.CurrentStep = "shutdown";
         return null;
+    }
+
+    // Turns on the open library's automatic backups with a last backup long ago, and lets the overdue one start within
+    // seconds instead of minutes (MFC-368).
+    private Task<string?> MakeBackupOverdueAsync(string argument)
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var words = argument.Split(' ');
+        var settings = services.GetRequiredService<LibraryBackupSettings>();
+        var id = library.Library.Id;
+        var folder = settings.Folder(id, library.Library.Name);
+        settings.RecordBackup(id, services.GetRequiredService<TimeProvider>().GetUtcNow().AddDays(-60), folder, isAutomatic: false);
+        settings.SaveAutomatic(id, new AutomaticBackupOptions(Enum.Parse<BackupInterval>(words[0]), int.Parse(words[1], CultureInfo.InvariantCulture)));
+        services.GetRequiredService<LibraryBackupScheduler>().Hurry(TimeSpan.FromSeconds(1));
+        return Task.FromResult<string?>(folder);
+    }
+
+    // Waits until the backup folder holds this many automatic and manual backups, by what is in the files.
+    private async Task<string?> ExpectBackupsAsync(string argument)
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var words = argument.Split(' ').Select(word => int.Parse(word, CultureInfo.InvariantCulture)).ToArray();
+        var id = library.Library.Id;
+        var folder = services.GetRequiredService<LibraryBackupSettings>().Folder(id, library.Library.Name);
+        var runner = services.GetRequiredService<LibraryBackupRunner>();
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            var list = await services.GetRequiredService<ISender>().Send(new GetLibraryBackupFilesQuery(folder, id));
+            var automatic = list.Backups.Count(backup => backup.Info.IsAutomatic);
+            var found = $"{automatic} automatic and {list.Backups.Count - automatic} manual: {string.Join(", ", list.Backups.Select(backup => Path.GetFileName(backup.Path)))}";
+            if (runner.State != BackupRunState.Running && automatic == words[0] && list.Backups.Count - automatic == words[1])
+            {
+                return found;
+            }
+
+            if (watch.Elapsed > TimeSpan.FromSeconds(30))
+            {
+                throw new SmokeStepException($"found {found}");
+            }
+
+            await Task.Delay(200);
+        }
     }
 
     private async Task<string?> RunStepAsync(SmokeStep step)
@@ -285,6 +330,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
                 File.WriteAllText(backups, string.Empty);
                 return backups;
+            case "overdue-backup":
+                return await MakeBackupOverdueAsync(step.Argument);
+            case "expect-backups":
+                return await ExpectBackupsAsync(step.Argument);
             case "command":
                 var command = services.GetRequiredService<CommandRegistry>()[step.Argument];
                 command.Refresh();

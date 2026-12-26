@@ -179,6 +179,37 @@ public sealed class QuitGuardTests
         });
 
     [Fact]
+    public Task ConfirmAndStopAsync_WithoutABackup_LetsNoAutomaticOneStartAnyMore() => TestApp.RunAsync(async () =>
+    {
+        var bed = new BackupBed();
+        await bed.OpenAsync();
+
+        Assert.True(await Guard(bed.Runner).ConfirmAndStopAsync(Never, askAboutBackup: () => throw new InvalidOperationException("Shouldn't ask.")));
+        await bed.Runner.StartAutomaticAsync();
+
+        Assert.Empty(bed.Sender.Backups);
+    });
+
+    [Fact]
+    public Task ConfirmAndStopAsync_DuringAnAutomaticBackup_AsksToo() => TestApp.RunAsync(async () =>
+    {
+        var bed = new BackupBed();
+        await bed.OpenAsync();
+        _ = bed.Runner.StartAutomaticAsync();
+        var asked = 0;
+
+        await Guard(bed.Runner).ConfirmAndStopAsync(Never, askAboutBackup: () =>
+        {
+            asked++;
+            return Task.FromResult(true);
+        });
+
+        Assert.Equal(1, asked);
+        Assert.Equal(BackupRunState.Idle, bed.Runner.State);
+        Assert.Empty(bed.Notifications.Sent);
+    });
+
+    [Fact]
     public Task Close_DuringARestore_HoldsTheWindowUntilItEnds() => TestApp.RunAsync(async () =>
     {
         var restores = new RestoreActivity();

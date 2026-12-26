@@ -11,7 +11,8 @@ namespace MediaFileClassifier.Ui.Backups;
 /// <param name="runner">The backup.</param>
 /// <param name="dialogs">Opens the window.</param>
 /// <param name="localizer">UI strings.</param>
-public sealed class BackupStatusSegment(LibraryBackupRunner runner, IBackupDialogs dialogs, Localizer localizer) : IStatusBarContributor
+/// <param name="scheduler">Makes the automatic backups, which start being followed with the status bar.</param>
+public sealed class BackupStatusSegment(LibraryBackupRunner runner, IBackupDialogs dialogs, Localizer localizer, LibraryBackupScheduler? scheduler = null) : IStatusBarContributor
 {
     private const string SegmentId = "library.backup";
 
@@ -29,6 +30,7 @@ public sealed class BackupStatusSegment(LibraryBackupRunner runner, IBackupDialo
         statusBar.Add(segment);
         runner.Changed += (_, _) => Update(segment);
         Update(segment);
+        scheduler?.Start();
     }
 
     private void Update(StatusBarSegment segment)

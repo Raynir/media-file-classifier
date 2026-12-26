@@ -10,6 +10,7 @@ using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -35,8 +36,9 @@ public enum BackupRunState
 }
 
 /// <summary>
-/// Runs the manual backup for the window and the status bar (E02-S09), so it goes on when the window is closed. A backup
-/// isn't a job. Use it on the UI thread.
+/// Runs the library backups, one at a time: the manual one for the window and the status bar, which goes on when the
+/// window is closed (E02-S09), and the automatic one, which only the status bar shows (MFC-368). A backup isn't a job. Use
+/// it on the UI thread.
 /// </summary>
 /// <param name="sender">Sends the backup command.</param>
 /// <param name="notifications">Says how it ended when the window is closed.</param>
@@ -48,6 +50,8 @@ public enum BackupRunState
 /// <param name="maintenance">The other library tasks, which a backup waits for.</param>
 /// <param name="session">Tells whether the library of a failed backup is still the open one.</param>
 /// <param name="toasts">Takes back the toast about an earlier backup.</param>
+/// <param name="settings">The choices for automatic backups, and where the last backup is remembered.</param>
+/// <param name="clock">Clock.</param>
 public sealed partial class LibraryBackupRunner(
     ISender sender,
     INotificationService notifications,
@@ -58,7 +62,9 @@ public sealed partial class LibraryBackupRunner(
     ILibrarySession? session = null,
     NotificationService? toasts = null,
     MetadataImportRunner? imports = null,
-    MaintenanceRunner? maintenance = null) : IDisposable
+    MaintenanceRunner? maintenance = null,
+    LibraryBackupSettings? settings = null,
+    TimeProvider? clock = null) : IDisposable
 {
     private const string ToastKey = "backup";
 
@@ -66,13 +72,24 @@ public sealed partial class LibraryBackupRunner(
     private readonly ILogger log = logger ?? NullLogger<LibraryBackupRunner>.Instance;
     private CancellationTokenSource? cancellation;
     private Task running = Task.CompletedTask;
-    private Id<Library>? libraryId;
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
+
+    // The failures of automatic backups already told in this app session; a success of the library takes them out.
+    private readonly HashSet<(Id<Library> Library, BackUpLibraryFailure Failure)> told = [];
+    private IOpenLibrary? library;
+    private int keepLast;
+    private bool stopped;
     private bool watching;
 
     /// <summary>
     /// Raised on the UI thread when anything below changes.
     /// </summary>
     public event EventHandler? Changed;
+
+    /// <summary>
+    /// Raised on the UI thread when an automatic backup ended, before <see cref="Changed"/>.
+    /// </summary>
+    public event EventHandler<AutomaticBackupEndedEventArgs>? AutomaticEnded;
 
     /// <summary>
     /// Gets why no backup can start now (design section 3), or <see langword="null"/>.
@@ -114,6 +131,9 @@ public sealed partial class LibraryBackupRunner(
 
     /// <summary>Gets where the backup is.</summary>
     public BackupRunState State { get; private set; }
+
+    /// <summary>Gets a value indicating whether the schedule made or makes the last backup.</summary>
+    public bool IsAutomatic { get; private set; }
 
     /// <summary>Gets the name of the library backed up.</summary>
     public string LibraryName { get; private set; } = string.Empty;
@@ -164,7 +184,45 @@ public sealed partial class LibraryBackupRunner(
             return Task.CompletedTask;
         }
 
-        libraryId = session?.Current?.Library.Id;
+        toasts?.Dismiss(KeyFor(session?.Current));
+        return Start(libraryName, folder, includeThumbnails, isAutomatic: false);
+    }
+
+    /// <summary>
+    /// Starts an automatic backup of the open library with its saved choices. Does nothing while a backup runs or must
+    /// wait, or once the app is quitting.
+    /// </summary>
+    /// <returns>A task that completes when the backup has ended, however it ended.</returns>
+    public Task StartAutomaticAsync() => StartAutomaticAsync(retry: false);
+
+    private Task StartAutomaticAsync(bool retry)
+    {
+        if (State == BackupRunState.Running)
+        {
+            return running;
+        }
+
+        if (stopped || BlockedReason is not null || settings is null || session?.Current?.Library is not { } current)
+        {
+            return Task.CompletedTask;
+        }
+
+        var options = settings.Automatic(current.Id);
+        keepLast = options.KeepLast;
+        if (retry)
+        {
+            // The toast is gone, so the reason is told again, also when only a later try fails for it.
+            told.RemoveWhere(entry => entry.Library == current.Id);
+            toasts?.Dismiss(KeyFor(session.Current));
+        }
+
+        return Start(current.Name, settings.Folder(current.Id, current.Name), options.IncludeThumbnails, isAutomatic: true);
+    }
+
+    private Task Start(string libraryName, string folder, bool includeThumbnails, bool isAutomatic)
+    {
+        library = session?.Current;
+        IsAutomatic = isAutomatic;
         LibraryName = libraryName;
         Folder = folder;
         IncludeThumbnails = includeThumbnails;
@@ -174,18 +232,20 @@ public sealed partial class LibraryBackupRunner(
         MissingBytes = null;
         State = BackupRunState.Running;
         cancellation = new CancellationTokenSource();
-        toasts?.Dismiss(ToastKey);
         RaiseChanged();
         return running = RunAsync(cancellation);
     }
 
     /// <summary>
-    /// Starts the last backup again, unless another library is open by now.
+    /// Starts the last backup again, unless another library is open by now. An automatic one uses the choices of now, such as
+    /// another folder.
     /// </summary>
     /// <returns>A task that completes when it has ended.</returns>
-    public Task RetryAsync()
+    public Task RetryAsync() => RetryAsync(LastAttempt());
+
+    private Task RetryAsync(Attempt attempt)
     {
-        if (Folder.Length == 0 || session?.Current?.Library.Id != libraryId)
+        if (attempt.Folder.Length == 0 || session?.Current?.Library.Id != attempt.Library)
         {
             return Task.CompletedTask;
         }
@@ -193,11 +253,11 @@ public sealed partial class LibraryBackupRunner(
         // Pressed on the toast while the window is closed: say why nothing starts, and offer it again.
         if (BlockedReason is { } reason && !IsDialogOpen)
         {
-            NotifyFailed(reason);
+            NotifyFailed(reason, attempt);
             return Task.CompletedTask;
         }
 
-        return StartAsync(LibraryName, Folder, IncludeThumbnails);
+        return attempt.IsAutomatic ? StartAutomaticAsync(retry: true) : StartAsync(attempt.Name, attempt.Folder, attempt.IncludeThumbnails);
     }
 
     /// <summary>
@@ -213,6 +273,17 @@ public sealed partial class LibraryBackupRunner(
     {
         Cancel();
         return running;
+    }
+
+    /// <summary>
+    /// Stops the running backup as <see cref="CancelAndWaitAsync"/> does, and starts no automatic one any more: the app is
+    /// quitting.
+    /// </summary>
+    /// <returns>A task that completes when the backup has ended.</returns>
+    public Task StopAsync()
+    {
+        stopped = true;
+        return CancelAndWaitAsync();
     }
 
     /// <inheritdoc />
@@ -257,7 +328,7 @@ public sealed partial class LibraryBackupRunner(
         BackUpLibraryResult result;
         try
         {
-            var command = new BackUpLibraryCommand(Folder, IncludeThumbnails, Progress: new ProgressPosts(this, source));
+            var command = new BackUpLibraryCommand(Folder, IncludeThumbnails, IsAutomatic, IsAutomatic ? keepLast : null, new ProgressPosts(this, source));
             result = await sender.Send(command, source.Token);
         }
         catch (OperationCanceledException)
@@ -272,6 +343,15 @@ public sealed partial class LibraryBackupRunner(
             result = new BackUpLibraryResult(null, BackUpLibraryFailure.Other);
         }
 
+        // An automatic backup whose library closed, or that found another one running, is made another time.
+        if (IsAutomatic
+            && !result.Succeeded
+            && (result.Failure is BackUpLibraryFailure.NoLibrary or BackUpLibraryFailure.AlreadyRunning || !ReferenceEquals(session?.Current, library)))
+        {
+            End(source, BackupRunState.Idle);
+            return;
+        }
+
         Backup = result.Backup;
         Failure = result.Failure ?? BackUpLibraryFailure.Other;
         MissingBytes = result.MissingBytes;
@@ -283,32 +363,94 @@ public sealed partial class LibraryBackupRunner(
         cancellation = null;
         source.Dispose();
         State = state;
+        Record(state);
+        if (state == BackupRunState.Done && library is { } made)
+        {
+            told.RemoveWhere(entry => entry.Library == made.Library.Id);
+        }
+
+        var tell = !IsAutomatic || MustTell(state);
+        if (IsAutomatic && library is { } backedUp)
+        {
+            var (outcome, failure) = state switch
+            {
+                BackupRunState.Done => (AutomaticBackupOutcome.Made, (BackUpLibraryFailure?)null),
+                BackupRunState.Failed => (AutomaticBackupOutcome.Failed, Failure),
+                _ => (AutomaticBackupOutcome.Cancelled, null),
+            };
+            AutomaticEnded?.Invoke(this, new AutomaticBackupEndedEventArgs(backedUp, outcome, failure, Folder));
+        }
+
         RaiseChanged();
         if (IsDialogOpen)
         {
             return;
         }
 
-        if (state == BackupRunState.Done)
+        if (IsAutomatic && state == BackupRunState.Done)
+        {
+            // Silent, but an earlier "couldn't back up" isn't true any more.
+            toasts?.Dismiss(KeyFor(library));
+        }
+        else if (!tell)
+        {
+            return;
+        }
+        else if (state == BackupRunState.Done)
         {
             notifications.Notify(new Notification(
                 localizer.Format("Backup_Done_Toast", LibraryName),
                 NotificationSeverity.Success,
                 new NotificationAction(localizer.Get("Backup_ShowInFolder"), RevealAsync),
-                ToastKey,
+                KeyFor(library),
                 AlwaysShow: true));
         }
         else if (state == BackupRunState.Failed)
         {
-            NotifyFailed(BackupTexts.Failure(localizer, Failure, Folder, MissingBytes));
+            NotifyFailed(BackupTexts.Failure(localizer, Failure, Folder, MissingBytes), LastAttempt());
         }
     }
 
-    private void NotifyFailed(string reason) => notifications.Notify(new Notification(
-        localizer.Format("Backup_Failed_Toast", reason),
+    // Remembers the end for the schedule and Settings. When that can't be saved, the backup itself is still good.
+    private void Record(BackupRunState state)
+    {
+        if (settings is null || library?.Library.Id is not { } id)
+        {
+            return;
+        }
+
+        try
+        {
+            if (state == BackupRunState.Done)
+            {
+                settings.RecordBackup(id, Backup!.Info.CreatedAt, Folder, IsAutomatic);
+            }
+            else if (state == BackupRunState.Failed && IsAutomatic)
+            {
+                settings.RecordAutomaticFailure(id, new AutomaticBackupResult(clock.GetUtcNow(), Folder, Failure, MissingBytes));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogRecordFailed(log, ex);
+        }
+    }
+
+    // The same reason is told once in an app session, until a backup succeeds or the user pressed Try again.
+    private bool MustTell(BackupRunState state) =>
+        state == BackupRunState.Failed && library is not null && told.Add((library.Library.Id, Failure));
+
+    // Each library has its own toast, so a backup of one doesn't take back what was said about another.
+    private static string KeyFor(IOpenLibrary? about) => about is null ? ToastKey : $"{ToastKey}.{about.Library.Id}";
+
+    private Attempt LastAttempt() => new(library?.Library.Id, KeyFor(library), LibraryName, Folder, IncludeThumbnails, IsAutomatic);
+
+    // Try again repeats the backup the toast is about, though another may have run since.
+    private void NotifyFailed(string reason, Attempt attempt) => notifications.Notify(new Notification(
+        attempt.IsAutomatic ? localizer.Format("Backup_AutomaticFailed_Toast", attempt.Name, reason) : localizer.Format("Backup_Failed_Toast", reason),
         NotificationSeverity.Warning,
-        new NotificationAction(localizer.Get("Backup_TryAgain"), RetryAsync),
-        ToastKey,
+        new NotificationAction(localizer.Get("Backup_TryAgain"), () => RetryAsync(attempt)),
+        attempt.Key,
         Sticky: true));
 
     private void OnBlockerChanged(object? sender, EventArgs e) => post(RaiseChanged);
@@ -331,8 +473,13 @@ public sealed partial class LibraryBackupRunner(
     [LoggerMessage(Level = LogLevel.Error, Message = "The backup failed")]
     private static partial void LogBackupFailed(ILogger logger, Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't remember how the backup ended")]
+    private static partial void LogRecordFailed(ILogger logger, Exception exception);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't show the backup in its folder")]
     private static partial void LogRevealFailed(ILogger logger, Exception exception);
+
+    private sealed record Attempt(Id<Library>? Library, string Key, string Name, string Folder, bool IncludeThumbnails, bool IsAutomatic);
 
     // Reports come on a background thread, many per second: only a new stage or a new percent is posted on.
     private sealed class ProgressPosts(LibraryBackupRunner owner, CancellationTokenSource source) : IProgress<LibraryBackupProgress>

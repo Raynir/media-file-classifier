@@ -8119,6 +8119,9 @@ Destination: {2}</value>
   <data name="Backup_Failed_Toast" xml:space="preserve">
     <value>Couldn't back up the library. {0}</value>
   </data>
+  <data name="Backup_AutomaticFailed_Toast" xml:space="preserve">
+    <value>Couldn't make the automatic backup of {0}. {1}</value>
+  </data>
   <data name="Backup_Status" xml:space="preserve">
     <value>Backing up library…</value>
   </data>

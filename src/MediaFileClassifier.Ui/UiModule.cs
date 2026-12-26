@@ -612,17 +612,18 @@ public static class UiModule
         // Back up and restore (E02-S09).
         services.TryAddSingleton<Backups.LibraryBackupSettings>();
         services.TryAddSingleton<Backups.LibraryBackupRunner>();
+        services.TryAddSingleton<Backups.LibraryBackupScheduler>();
         services.TryAddSingleton<Backups.RestoreActivity>();
         services.AddTransient<ViewModels.Backups.BackUpLibraryViewModel>();
         services.AddTransient<ViewModels.Backups.RestoreLibraryViewModel>();
         services.AddTransient<Func<ViewModels.Backups.RestoreLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>);
         services.AddTransient<ViewModels.Backups.RestoreAsNewLibraryViewModel>();
         services.AddTransient<Func<ViewModels.Backups.RestoreAsNewLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreAsNewLibraryViewModel>);
-        services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.BackupDialogs(
+        services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.RestoreChoiceDialogs(new Backups.BackupDialogs(
             provider.GetRequiredService<ViewModels.Backups.BackUpLibraryViewModel>,
             provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>,
             provider.GetRequiredService<ViewModels.Backups.RestoreAsNewLibraryViewModel>,
-            provider.GetRequiredService<Localization.Localizer>()));
+            provider.GetRequiredService<Localization.Localizer>()), provider.GetRequiredService<UseCases.Libraries.ScheduledBackups.RestoreChoice>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Backups.BackupCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Backups.BackupStatusSegment>());
     }

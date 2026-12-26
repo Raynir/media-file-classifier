@@ -17,10 +17,18 @@ public sealed class BackupDialogs(
     Func<BackUpLibraryViewModel> backUp,
     Func<RestoreLibraryViewModel> restore,
     Func<RestoreAsNewLibraryViewModel> restoreAsNew,
-    Localizer localizer) : IBackupDialogs
+    Localizer localizer) : INestedBackupDialogs
 {
+    private IBackupDialogs? outer;
     private Window? backUpWindow;
     private bool restoringAsNew;
+
+    /// <inheritdoc />
+    public IBackupDialogs Outer
+    {
+        get => outer ?? this;
+        set => outer = value;
+    }
 
     /// <inheritdoc />
     public async Task ShowBackUpAsync()
@@ -118,7 +126,8 @@ public sealed class BackupDialogs(
 
         var viewModel = restore();
         viewModel.BackUp = ShowBackUpAsync;
-        viewModel.RestoreAsNew = ShowRestoreAsNewAsync;
+        // Through the wrapper: this window closes first, and automatic backups must keep waiting.
+        viewModel.RestoreAsNew = path => Outer.ShowRestoreAsNewAsync(path);
         viewModel.Undo = ShowUndoRestoreAsync;
         var dialog = CreateWindow(localizer["Restore_Title"], viewModel);
         viewModel.CloseRequested += (_, _) => dialog.Close();

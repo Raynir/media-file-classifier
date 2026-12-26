@@ -47,7 +47,20 @@ public interface ILibraryPackageMerger
 /// </summary>
 /// <param name="PackageItemId">The item's ID in the package.</param>
 /// <param name="TargetItemId">The library item.</param>
-public sealed record PackageMergePair(Guid PackageItemId, Id<MediaItem> TargetItemId);
+public sealed record PackageMergePair(Guid PackageItemId, Id<MediaItem> TargetItemId)
+{
+    /// <summary>
+    /// Gets a value indicating whether the package item is of a RAW file hidden behind the library item (MFC-675). The facts
+    /// of its file and its review state aren't taken: they are of the other file.
+    /// </summary>
+    public bool IsOfHiddenFile { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether another package item goes first for this library item, so this one only adds what is
+    /// missing and makes no conflicts.
+    /// </summary>
+    public bool FillsOnly { get; init; }
+}
 
 /// <summary>
 /// How a merge treats what isn't an item's own metadata.

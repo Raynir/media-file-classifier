@@ -159,6 +159,7 @@ internal sealed partial class LibraryPackageMerger(
             targets.Add(target);
             var change = new ItemChange(pair);
             changes.Add(change);
+            var conflictsBefore = conflicts.Count;
 
             var metadata = await ItemMetadataRepository.LoadExistingAsync(db, target, cancellationToken).ConfigureAwait(false);
             var before = Effective(metadata);
@@ -174,13 +175,13 @@ internal sealed partial class LibraryPackageMerger(
             var suggestions = metadata.TagSuggestions.ToList();
             await MergeTagsAsync(pair, packageTags, tags, rejections, suggestions, change, cancellationToken).ConfigureAwait(false);
             var technical = metadata.TechnicalValues.ToList();
-            if (technical.Count == 0)
+            if (technical.Count == 0 && !pair.IsOfHiddenFile)
             {
                 technical.AddRange(rows.ReadTechnicalValues(pair.PackageItemId, target, ref skipped));
                 change.Add(technical.Count > 0, PackageItemChangeKinds.Technical);
             }
 
-            if (!tags.Any(tag => tag.Source == MetadataSource.Technical))
+            if (!pair.IsOfHiddenFile && !tags.Any(tag => tag.Source == MetadataSource.Technical))
             {
                 var incomingTags = packageTags.Where(tag => tag.Source == MetadataSource.Technical).ToList();
                 tags.AddRange(incomingTags);
@@ -193,7 +194,11 @@ internal sealed partial class LibraryPackageMerger(
                 await ItemMetadataRepository.ReplaceAsync(db, result, cancellationToken).ConfigureAwait(false);
             }
 
-            await MergeTechnicalMetadataAsync(pair, change, cancellationToken).ConfigureAwait(false);
+            if (!pair.IsOfHiddenFile)
+            {
+                await MergeTechnicalMetadataAsync(pair, change, cancellationToken).ConfigureAwait(false);
+            }
+
             var keyframes = await MergeKeyframesAsync(pair, change, cancellationToken).ConfigureAwait(false);
             await MergeTranscriptAsync(pair, appliedRuns, cancellationToken).ConfigureAwait(false);
             var isSearchable = await MergeEmbeddingsAsync(pair, keyframes, change, cancellationToken).ConfigureAwait(false);
@@ -201,6 +206,11 @@ internal sealed partial class LibraryPackageMerger(
 
             var (favorite, favoriteAt) = MergeFavorite(pair, item, incoming);
             var (review, outcome, reviewAt) = MergeReview(pair, item, incoming);
+            if (pair.FillsOnly)
+            {
+                conflicts.RemoveRange(conflictsBefore, conflicts.Count - conflictsBefore);
+            }
+
             change.Add(favorite != item.IsFavorite, PackageItemChangeKinds.Favorite);
             change.Add(review != item.ReviewStatus || outcome != item.ReviewOutcome, PackageItemChangeKinds.ReviewStatus);
             if (Effective(result) != before && review == ReviewStatus.Reviewed && !IsReviewedAsMerged(pair, item, incoming, result, packageTags))
@@ -258,7 +268,7 @@ internal sealed partial class LibraryPackageMerger(
             ItemMetadata result,
             List<TagAssignment> packageTags)
         {
-            if (incoming.ReviewStatus != ReviewStatus.Reviewed || !IsNewer(incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt))
+            if (pair.IsOfHiddenFile || incoming.ReviewStatus != ReviewStatus.Reviewed || !IsNewer(incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt))
             {
                 return false;
             }
@@ -322,6 +332,11 @@ internal sealed partial class LibraryPackageMerger(
                 }
 
                 var active = metadata.GetActiveRun(run.Analyzer);
+                if (pair.FillsOnly && (active is not null || metadata.GetStagedRun(run.Analyzer) is not null))
+                {
+                    continue;
+                }
+
                 if ((active is not null && !IsNewer(run.CompletedAt, active.CompletedAt))
                     || (metadata.GetStagedRun(run.Analyzer) is { } staged && !IsNewer(run.CompletedAt, staged.CompletedAt)))
                 {
@@ -450,6 +465,11 @@ internal sealed partial class LibraryPackageMerger(
 
                 if (rejections.FirstOrDefault(own => own.Tag == tag.Tag) is { } rejection)
                 {
+                    if (pair.FillsOnly)
+                    {
+                        continue;
+                    }
+
                     if (tag.CreatedAt == rejection.RejectedAt)
                     {
                         AddTagConflict(pair, tag.Tag, true, tag.CreatedAt, tag.OtherForm, tag.IsOtherFormDerived);
@@ -492,6 +512,11 @@ internal sealed partial class LibraryPackageMerger(
 
                 if (tags.FirstOrDefault(own => own.Source == MetadataSource.User && own.Tag == rejection.Tag) is { } own)
                 {
+                    if (pair.FillsOnly)
+                    {
+                        continue;
+                    }
+
                     if (own.CreatedAt == rejection.RejectedAt)
                     {
                         AddTagConflict(pair, rejection.Tag, false, rejection.RejectedAt);
@@ -531,12 +556,13 @@ internal sealed partial class LibraryPackageMerger(
 
         private (bool Favorite, DateTimeOffset? At) MergeFavorite(PackageMergePair pair, MediaItem item, PackageItemState incoming)
         {
-            if (incoming.IsFavorite == item.IsFavorite)
+            if (incoming.IsFavorite == item.IsFavorite || (pair.FillsOnly && !incoming.IsFavorite))
             {
                 return (item.IsFavorite, item.FavoriteChangedAt);
             }
 
-            if (IsNewer(incoming.FavoriteChangedAt, item.FavoriteChangedAt))
+            if (IsNewer(incoming.FavoriteChangedAt, item.FavoriteChangedAt)
+                || (pair.FillsOnly && !IsNewer(item.FavoriteChangedAt, incoming.FavoriteChangedAt)))
             {
                 return (incoming.IsFavorite, incoming.FavoriteChangedAt);
             }
@@ -557,6 +583,12 @@ internal sealed partial class LibraryPackageMerger(
         private (ReviewStatus Status, ReviewOutcome? Outcome, DateTimeOffset? At) MergeReview(PackageMergePair pair, MediaItem item, PackageItemState incoming)
         {
             var own = (item.ReviewStatus, item.ReviewOutcome, item.ReviewStatusChangedAt);
+            if (pair.IsOfHiddenFile)
+            {
+                // Each file of a pair keeps its own, so AI results nobody saw don't count as reviewed.
+                return own;
+            }
+
             if (incoming.ReviewStatus is not { } status)
             {
                 // A newer format's status: nothing to compare (D075).

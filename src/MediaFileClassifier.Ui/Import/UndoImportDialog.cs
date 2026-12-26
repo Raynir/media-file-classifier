@@ -53,7 +53,12 @@ public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer
         }
     }
 
-    private async Task ShowOverAsync(Window main)
+    /// <summary>
+    /// Shows the window over another one.
+    /// </summary>
+    /// <param name="main">The window it belongs to.</param>
+    /// <returns>A task that completes when it has closed.</returns>
+    public async Task ShowOverAsync(Window main)
     {
         var viewModel = create();
         var dialog = new Window
@@ -67,8 +72,10 @@ public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer
         };
         viewModel.CloseRequested += (_, _) => dialog.Close();
 
-        // Closing it half-way would leave a closed library with nothing to say why.
-        dialog.Closing += (_, e) => e.Cancel = viewModel.IsRestoring;
+        // Closing it half-way would leave a closed library with nothing to say why. When the whole app closes, the main
+        // window has to be asked instead: the quit guard waits for the undo and says so (MFC-1214).
+        dialog.Closing += (_, e) => e.Cancel = viewModel.IsRestoring && e.CloseReason is not
+            (WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown);
 
         // Over the main window even when the activity log asked: the main one must not open another library meanwhile.
         var reading = viewModel.InitializeAsync();

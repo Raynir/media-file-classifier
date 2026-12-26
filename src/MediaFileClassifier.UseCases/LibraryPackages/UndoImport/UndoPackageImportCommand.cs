@@ -74,6 +74,7 @@ public sealed record UndoPackageImportResult(UndoImportOutcome Outcome, string? 
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="cleanup">Paused meanwhile, or <c>null</c> when there is none.</param>
+/// <param name="work">Where the undo registers for quitting to wait, or <see langword="null"/> for none.</param>
 public sealed class UndoPackageImportCommandHandler(
     ILibrarySession session,
     LibrarySwitcher switcher,
@@ -81,7 +82,8 @@ public sealed class UndoPackageImportCommandHandler(
     PackageImports imports,
     TimeProvider clock,
     ILogger<UndoPackageImportCommandHandler> logger,
-    KeptLibraryCleanup? cleanup = null) : IRequestHandler<UndoPackageImportCommand, UndoPackageImportResult>
+    KeptLibraryCleanup? cleanup = null,
+    LibraryWorkRegistry? work = null) : IRequestHandler<UndoPackageImportCommand, UndoPackageImportResult>
 {
     /// <inheritdoc />
     public async Task<UndoPackageImportResult> Handle(UndoPackageImportCommand request, CancellationToken cancellationToken)
@@ -96,6 +98,13 @@ public sealed class UndoPackageImportCommandHandler(
 
         try
         {
+            // Quitting waits for it from here (MFC-1214). One asked for while the app closes doesn't start.
+            using var running = work?.TryBeginReopeningUndo();
+            if (work is not null && running is null)
+            {
+                return new(UndoImportOutcome.Busy);
+            }
+
             // The clean-up first, as in every restore: in the other order, the two could wait for each other for good.
             using var paused = cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false);
 

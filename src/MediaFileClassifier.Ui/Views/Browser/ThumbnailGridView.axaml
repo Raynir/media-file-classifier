@@ -316,6 +316,11 @@
                          TextTrimming="CharacterEllipsis"
                          Margin="{DynamicResource Padding.Badge}"
                          VerticalAlignment="Center" />
+              <Border x:Name="ListRawMarker" Classes="TileMarker ListRaw"
+                      IsVisible="{Binding HasPairedRaw}"
+                      ToolTip.Tip="{l:Loc Tile_RawBadgeTip}">
+                <TextBlock Text="{l:Loc Tile_RawBadge}" FontSize="{DynamicResource FontSize.Caption}" />
+              </Border>
               <views:MatchBadgeStrip Badges="{Binding ListMatchBadges}"
                                      Orientation="Horizontal"
                                      Spacing="{DynamicResource Space.XS}"
@@ -335,11 +340,6 @@
                                     Orientation="Horizontal"
                                     Spacing="{DynamicResource Space.XS}"
                                     VerticalAlignment="Center" />
-              <Border x:Name="ListRawMarker" Classes="TileMarker ListRaw"
-                      IsVisible="{Binding HasPairedRaw}"
-                      ToolTip.Tip="{l:Loc Tile_RawBadgeTip}">
-                <TextBlock Text="{l:Loc Tile_RawBadge}" FontSize="{DynamicResource FontSize.Caption}" />
-              </Border>
               <TextBlock Classes="Secondary"
                          Text="{Binding StatusText}"
                          VerticalAlignment="Center"

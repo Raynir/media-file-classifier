@@ -102,6 +102,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// of the file (MFC-138), or <see langword="null"/> on platforms without eject requests.</param>
     /// <param name="runComparison">Shows the re-analysis comparison for Compare AI runs (E08-S06), or
     /// <see langword="null"/> to not offer it.</param>
+    /// <param name="pairedFiles">The paired RAW files section (MFC-675), or <see langword="null"/> for none.</param>
     /// <param name="collections">The Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> for none.</param>
     /// <param name="results">The result list, which says where a search result matched (E09-S06), or
     /// <see langword="null"/> for no match bar.</param>
@@ -126,8 +127,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         IRunComparisonHost? runComparison = null,
         DetailsCollectionsViewModel? collections = null,
         IMediaResultSource? results = null,
-        TranscriptTabViewModel? transcript = null)
+        TranscriptTabViewModel? transcript = null,
+        PairedFilesViewModel? pairedFiles = null)
     {
+        PairedFiles = pairedFiles;
         Transcript = transcript;
         if (transcript is not null)
         {
@@ -258,6 +261,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Gets the Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> when there is none.
     /// </summary>
     public DetailsCollectionsViewModel? Collections { get; }
+
+    /// <summary>
+    /// Gets the paired RAW files of the item (MFC-675), or <see langword="null"/> when there is no such section.
+    /// </summary>
+    public PairedFilesViewModel? PairedFiles { get; }
 
     /// <summary>
     /// Gets the metadata editor in bulk mode, shown instead of <see cref="Editor"/> while several items are selected (E07-S03).
@@ -1332,6 +1340,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         var sameItem = item is not null && Item?.Id == item.Id;
         Item = item;
         RefreshCard();
+        _ = PairedFiles?.LoadAsync(item?.Id);
 
         // The same item shown again, e.g. after a change elsewhere, keeps what the user has staged in the editor.
         if (!IsBulk && !(sameItem && Editor.IsDirty))

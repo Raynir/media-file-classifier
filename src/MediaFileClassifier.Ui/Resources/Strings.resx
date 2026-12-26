@@ -3478,10 +3478,10 @@
     <value>View failed items</value>
   </data>
   <data name="Notification_ImportDone_One" xml:space="preserve">
-    <value>Imported {0} item</value>
+    <value>Imported {0} file</value>
   </data>
   <data name="Notification_ImportDone_Other" xml:space="preserve">
-    <value>Imported {0} items</value>
+    <value>Imported {0} files</value>
   </data>
   <data name="Notification_ImportPartial" xml:space="preserve">
     <value>Import finished: {0} imported, {1} failed</value>
@@ -7986,5 +7986,29 @@ Destination: {2}</value>
   </data>
   <data name="PowerSchedule_Name_End" xml:space="preserve">
     <value>End time</value>
+  </data>
+  <data name="Tile_RawBadge" xml:space="preserve">
+    <value>RAW</value>
+  </data>
+  <data name="Tile_RawBadgeTip" xml:space="preserve">
+    <value>Has a paired RAW file</value>
+  </data>
+  <data name="Details_PairedRaw_One" xml:space="preserve">
+    <value>Paired RAW file</value>
+  </data>
+  <data name="Details_PairedRaw_Other" xml:space="preserve">
+    <value>Paired RAW files</value>
+  </data>
+  <data name="Duplicates_PairedWith" xml:space="preserve">
+    <value>RAW of {0}</value>
+  </data>
+  <data name="Duplicates_Resolve_PairedRaw" xml:space="preserve">
+    <value>Paired RAW files aren't removed with their photo: they stay in the library and show by themselves.</value>
+  </data>
+  <data name="RemoveItems_PairedRaw" xml:space="preserve">
+    <value>Paired RAW files are removed from the library too. The files stay on disk.</value>
+  </data>
+  <data name="LibraryInfo_IncludesPairedRaw" xml:space="preserve">
+    <value>Includes paired RAW files.</value>
   </data>
 </root>

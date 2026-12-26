@@ -65,6 +65,7 @@ public sealed partial class ThumbnailTileViewModel : ObservableObject
         nameof(MediaType),
         nameof(IsThumbnailFailed),
         nameof(IsFavorite),
+        nameof(HasPairedRaw),
         nameof(Badges),
         nameof(DurationText),
         nameof(IsAnimated),
@@ -106,7 +107,14 @@ public sealed partial class ThumbnailTileViewModel : ObservableObject
     /// Gets the tile's accessible name: the file name, then why it matched, so screen readers hear the reasons the
     /// decorative badges draw.
     /// </summary>
-    public string AccessibleName => MatchReason is { } reason ? $"{FileName}. {reason}" : FileName;
+    public string AccessibleName
+    {
+        get
+        {
+            var name = HasPairedRaw ? $"{FileName}. {Localizer.Current["Tile_RawBadgeTip"]}" : FileName;
+            return MatchReason is { } reason ? $"{name}. {reason}" : name;
+        }
+    }
 
     /// <summary>
     /// Gets a value indicating whether the item is a less relevant search result, which shows dimmed.
@@ -172,6 +180,11 @@ public sealed partial class ThumbnailTileViewModel : ObservableObject
     /// Gets a value indicating whether the item is a favorite, which shows the heart on the tile (E11-S01).
     /// </summary>
     public bool IsFavorite => Item?.IsFavorite ?? false;
+
+    /// <summary>
+    /// Gets a value indicating whether a RAW file is hidden behind the item, which the tile marks (MFC-675).
+    /// </summary>
+    public bool HasPairedRaw => Item?.HasPairedRaw ?? false;
 
     /// <summary>
     /// Gets the status badges.

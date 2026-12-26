@@ -23,9 +23,15 @@
               <ItemsControl ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LibraryInfoRow">
-                    <Grid ColumnDefinitions="*,Auto" AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" AutomationProperties.Name="{Binding AccessibleName}">
                       <TextBlock Grid.Column="0" Text="{Binding Label}" Margin="{DynamicResource Margin.InfoLabel}" />
                       <TextBlock Grid.Column="1" Text="{Binding Value}" HorizontalAlignment="Right" />
+                      <TextBlock Grid.Row="1"
+                                 Grid.ColumnSpan="2"
+                                 Classes="Secondary"
+                                 Text="{Binding Note}"
+                                 IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 TextWrapping="Wrap" />
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

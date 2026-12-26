@@ -18,6 +18,10 @@ using MediaFileClassifier.UseCases.Search.FindSimilar;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using MediaFileClassifier.UseCases.Duplicates.Review;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
+using MediaFileClassifier.UseCases.Pairs.GetPairedFiles;
+using MediaFileClassifier.UseCases.Pairs.HasPairedFiles;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -103,6 +107,78 @@ public sealed partial class ItemPairTests : IAsyncLifetime
 
         // The export and the library's own upkeep still see every file.
         Assert.Equal(3, (await Library.Items.GetPageAsync(0, 10, Token)).Count);
+    }
+
+    // What the UI reads to say that a RAW file exists (MFC-675).
+    [Fact]
+    public async Task Pair_IsReportedOnTheJpeg_InSummariesDialogsAndStatistics()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        var alone = await AddAsync("a/IMG_2.jpg");
+        var statistics = new GetLibraryStatisticsQueryHandler(bed.Session);
+        Assert.False((await statistics.Handle(new GetLibraryStatisticsQuery(), Token))!.IncludesPairedRaw);
+
+        await updater.UpdateAsync(Library, [], Token);
+
+        var summaries = (await Library.Items.GetSummariesByIdsAsync([raw.Id, jpeg.Id, alone.Id], Token)).ToDictionary(summary => summary.Id);
+        Assert.True(summaries[jpeg.Id].HasPairedRaw);
+        Assert.False(summaries[raw.Id].HasPairedRaw);
+        Assert.False(summaries[alone.Id].HasPairedRaw);
+        var handler = new HasPairedFilesQueryHandler(bed.Session);
+        Assert.True(await handler.Handle(new HasPairedFilesQuery([alone.Id, jpeg.Id]), Token));
+        Assert.False(await handler.Handle(new HasPairedFilesQuery([alone.Id]), Token));
+        Assert.True((await statistics.Handle(new GetLibraryStatisticsQuery(), Token))!.IncludesPairedRaw);
+
+        // A Missing RAW still goes along on remove, but its size isn't counted.
+        await SetStatusAsync(raw, MediaItemStatus.Missing);
+        await updater.UpdateAsync(Library, [], Token);
+        Assert.True(await handler.Handle(new HasPairedFilesQuery([jpeg.Id]), Token));
+        Assert.False((await statistics.Handle(new GetLibraryStatisticsQuery(), Token))!.IncludesPairedRaw);
+    }
+
+    // A RAW removed by itself (a resolved duplicate) keeps its pair, but the UI no longer names it.
+    [Fact]
+    public async Task Pair_WithAnExcludedRaw_IsNotReported()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await updater.UpdateAsync(Library, [], Token);
+        await SetStatusAsync(raw, MediaItemStatus.Excluded);
+        await updater.UpdateAsync(Library, [], Token);
+
+        Assert.Equal(jpeg.Id, await MainOfAsync(raw));
+        Assert.False(Assert.Single(await Library.Items.GetSummariesByIdsAsync([jpeg.Id], Token)).HasPairedRaw);
+        Assert.False(await new HasPairedFilesQueryHandler(bed.Session).Handle(new HasPairedFilesQuery([jpeg.Id]), Token));
+        Assert.Empty(await new GetPairedFilesQueryHandler(bed.Session).Handle(new GetPairedFilesQuery(jpeg.Id), Token));
+    }
+
+    [Fact]
+    public async Task DuplicateMember_OfAHiddenRaw_NamesItsJpeg()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        var copy = await AddAsync("b/COPY.CR3");
+        foreach (var item in new[] { raw, copy })
+        {
+            var stored = (await Library.Items.GetAsync(item.Id, Token))!;
+            stored.SetHashes(stored.Hashes with { ContentHash = 77 });
+            await Library.Items.UpdateAsync(stored, Token);
+        }
+
+        await updater.UpdateAsync(Library, [], Token);
+        while (await Library.Duplicates.ReconcileAsync(100, bed.Library.Clock.Tick(), Token) is { Hashes: > 0 })
+        {
+        }
+
+        var group = Assert.Single(await Library.Duplicates.GetGroupsAsync(null, 0, 10, Token));
+        var detail = await new GetDuplicateGroupQueryHandler(bed.Session).Handle(new GetDuplicateGroupQuery(group.Id), Token);
+
+        var members = detail!.Members.ToDictionary(member => member.ItemId);
+        Assert.Equal("IMG_1.jpg", members[raw.Id].PairedWith);
+        Assert.Null(members[copy.Id].PairedWith);
+        Assert.False(members[raw.Id].HasPairedRaw);
+        Assert.False(members.ContainsKey(jpeg.Id));
     }
 
     [Fact]

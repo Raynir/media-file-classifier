@@ -96,6 +96,13 @@ internal sealed class ItemPairRepository(LibraryConnectionFactory connections, L
             cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<bool> AnyCountedAsync(CancellationToken cancellationToken = default) => connections.ReadAsync(
+        (db, token) => db.ItemPairs.AnyAsync(
+            pair => db.MediaItems.Any(item => item.Id == pair.ItemId && item.Status != MediaItemStatus.Missing && item.Status != MediaItemStatus.Excluded),
+            token),
+        cancellationToken);
+
     private static async Task<IReadOnlyList<Id<MediaItem>>> ApplyAsync(LibraryDbContext db, ItemPairChange[] batch, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // The changes were read outside this write: one that no longer matches the files stays queued for the next read.

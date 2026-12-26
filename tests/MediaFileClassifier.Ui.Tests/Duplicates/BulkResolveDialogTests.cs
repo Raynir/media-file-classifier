@@ -6,6 +6,7 @@ using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
+using MediaFileClassifier.UseCases.Pairs.HasPairedFiles;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.BulkResolution;
 using MediaFileClassifier.UseCases.Duplicates.Review;
 
@@ -17,6 +18,20 @@ namespace MediaFileClassifier.Ui.Tests.Duplicates;
 public sealed class BulkResolveDialogTests
 {
     private static readonly DateTimeOffset Created = new(2026, 11, 27, 10, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Dialog_SaysThatPairedRawFilesStay_OnlyWhenThereAreSome(bool hasPairedRaw)
+    {
+        var dialog = new BulkResolveDialogViewModel(Plan(), TestLocalizer.EnUs(), hasPairedRaw);
+
+        Assert.Equal(hasPairedRaw, dialog.ShowsPairedRawNote);
+
+        // Only merging removes no photo, so there is nothing to say.
+        dialog.RemoveFromLibrary = false;
+        Assert.False(dialog.ShowsPairedRawNote);
+    }
 
     [Fact]
     public void Dialog_ShowsTheTotals_AndDefaultsToMergeAndRemoveWithoutTrash()
@@ -140,6 +155,8 @@ public sealed class BulkResolveDialogTests
             {
                 case GetDuplicateGroupsQuery query:
                     return DuplicateGroupList.Create([new DuplicateGroupSummary(Id<DuplicateGroup>.New(), DuplicateGroupType.Exact, 2, 1000, Created)], query.Sort, query.Filter);
+                case HasPairedFilesQuery:
+                    return false;
                 case GetBulkResolutionPlanQuery:
                     return plan;
                 case ResolveExactGroupsCommand resolve:

@@ -221,6 +221,11 @@
                       <StackPanel Spacing="{DynamicResource Space.XS}">
                         <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource FontWeight.Title}" ToolTip.Tip="{Binding FileName}" />
                         <controls:MediaThumbnail Height="180" Source="{Binding Preview}" />
+                        <TextBlock Classes="Secondary"
+                                   Text="{Binding PairedText}"
+                                   IsVisible="{Binding PairedText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding PairedText}" />
                         <RadioButton Content="{l:Loc Duplicates_Keep}"
                                      IsChecked="{Binding IsKeeper, Mode=OneWay}"
                                      IsEnabled="{Binding !IsUnavailable}"

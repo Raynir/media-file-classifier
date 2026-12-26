@@ -30,14 +30,22 @@ internal static class PairedItems
     /// </summary>
     /// <param name="library">The library.</param>
     /// <param name="before">What each changed item looked like before the operation.</param>
-    /// <param name="hidden">The files that were hidden behind the changed items at the time of the operation.</param>
+    /// <param name="hidden">The pairs of the changed items at the time of the operation, or <see langword="null"/> when an
+    /// earlier try of the undo has set back the other items.</param>
     /// <returns>The other items, with the layer each gets.</returns>
     public static async Task<IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot>> FindFollowersAsync(
         IOpenLibrary library,
         IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> before,
-        IReadOnlyCollection<ItemPair> hidden)
+        IReadOnlyCollection<ItemPair>? hidden)
     {
-        List<(Id<MediaItem> Item, Id<MediaItem> Changed)> holders = [.. before.Keys.Select(id => (id, id)), .. hidden.Select(pair => (pair.ItemId, pair.MainItemId))];
+        if (hidden is null)
+        {
+            return new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
+        }
+
+        // A file that was hidden already had its values on the picture, so what it had itself says nothing about the others.
+        var wasHidden = hidden.Select(pair => pair.ItemId).ToHashSet();
+        List<(Id<MediaItem> Item, Id<MediaItem> Changed)> holders = [.. before.Keys.Where(id => !wasHidden.Contains(id)).Select(id => (id, id)), .. hidden.Select(pair => (pair.ItemId, pair.MainItemId))];
         var mains = await library.Pairs.GetMainItemsAsync([.. holders.Select(holder => holder.Item)], CancellationToken.None).ConfigureAwait(false);
         var followers = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
         foreach (var (item, changed) in holders)

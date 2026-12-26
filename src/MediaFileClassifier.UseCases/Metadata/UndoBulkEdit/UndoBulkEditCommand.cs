@@ -61,6 +61,7 @@ public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndo
             // First the other files the values went to when a pair changed (MFC-675), so a failure leaves the edit undoable.
             var followers = await PairedItems.FindFollowersAsync(library, snapshots, hidden).ConfigureAwait(false);
             await PairedItems.RestoreAsync(library, followers, others.AddRange).ConfigureAwait(false);
+            hidden = null;
 
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
             await library.Metadata.UpdateManyAsync(

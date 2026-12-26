@@ -49,9 +49,10 @@ public sealed record ReviewUndoEntry(ReviewUndoAction Action, IReadOnlyList<Id<M
     internal IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> Pictures { get; init; } = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
 
     /// <summary>
-    /// Gets the files that were hidden behind the items at the time.
+    /// Gets the pairs of the items at the time, or <see langword="null"/> when an earlier try of the undo has set back the
+    /// other files.
     /// </summary>
-    internal IReadOnlyCollection<ItemPair> Hidden { get; init; } = [];
+    internal IReadOnlyCollection<ItemPair>? Hidden { get; init; } = [];
 }
 
 /// <summary>

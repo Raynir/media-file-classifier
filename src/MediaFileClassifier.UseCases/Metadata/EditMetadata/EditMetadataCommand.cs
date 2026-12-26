@@ -49,6 +49,12 @@ public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItem
     /// changed; empty for an edit outside review.
     /// </summary>
     public IReadOnlyList<Id<MediaItem>> ReviewedItemIds { get; init; } = [];
+
+    /// <summary>
+    /// Gets the changed RAW files hidden behind a picture (MFC-675), also those <see cref="ChangedItemIds"/> leaves out
+    /// because their picture counts for them.
+    /// </summary>
+    public IReadOnlyList<Id<MediaItem>> HiddenItemIds { get; init; } = [];
 }
 
 /// <summary>
@@ -109,7 +115,7 @@ public sealed class EditMetadataCommandHandler(
 
         // The files behind the edited items, whose copies an undo must find if their pair ends before it.
         var hidden = request.CaptureUndo || request.Review is not null
-            ? await library.Pairs.GetPairsAsync([.. request.ItemIds, .. carried.Keys], token).ConfigureAwait(false)
+            ? await library.Pairs.GetPairsAsync([.. request.ItemIds.Union(mains.Values)], token).ConfigureAwait(false)
             : [];
 
         // Batches already written stay written if a later one fails, so the views hear about them either way. What
@@ -206,14 +212,14 @@ public sealed class EditMetadataCommandHandler(
         }
         finally
         {
-            if (request.CaptureUndo && undoStore is not null && written.Count > 0)
+            if (request.CaptureUndo && undoStore is not null && written.Any(before.ContainsKey))
             {
                 // Only what really got written can be put back; a batch that failed rolled back. An edit that wrote nothing
                 // leaves the earlier operation alone.
                 undoStore.Set(written.Where(before.ContainsKey).ToDictionary(id => id, id => before[id]), hidden);
             }
 
-            if (request.Review is { } done && reviewStates.Count > 0)
+            if (request.Review is { } done && (reviewStates.Count > 0 || written.Any(carried.ContainsKey)))
             {
                 var pictures = written.Where(carried.ContainsKey).ToDictionary(id => id, id => before[id]);
                 await RecordReviewAsync(library, request, done, reviewLayers, reviewStates, pictures, hidden).ConfigureAwait(false);
@@ -243,7 +249,7 @@ public sealed class EditMetadataCommandHandler(
             }
         }
 
-        return new EditMetadataResult(Shown()) { ReviewedItemIds = reviewed };
+        return new EditMetadataResult(Shown()) { ReviewedItemIds = reviewed, HiddenItemIds = [.. written.Where(mains.ContainsKey)] };
 
         // A pair counts once: a hidden file is left out when its picture was changed too.
         List<Id<MediaItem>> Shown()
@@ -263,13 +269,16 @@ public sealed class EditMetadataCommandHandler(
     {
         var requested = itemIds.ToHashSet();
         var carried = new Dictionary<Id<MediaItem>, IReadOnlyList<MetadataEdit>>();
-        foreach (var (rawId, pictureId) in mains.Where(pair => !requested.Contains(pair.Value)))
+        foreach (var batch in mains.Where(pair => !requested.Contains(pair.Value)).Chunk(TagCheckBatchSize))
         {
-            var raw = await library.Metadata.GetAsync(rawId, cancellationToken).ConfigureAwait(false);
-            List<MetadataEdit> own = [.. MetadataEdit.Carry(edits, raw, clock.GetUtcNow())];
-            if (own.Count > 0)
+            var loaded = await library.Metadata.GetManyAsync([.. batch.Select(pair => pair.Key)], cancellationToken).ConfigureAwait(false);
+            foreach (var (rawId, pictureId) in batch)
             {
-                carried[pictureId] = [.. carried.GetValueOrDefault(pictureId, []), .. own];
+                List<MetadataEdit> own = [.. MetadataEdit.Carry(edits, loaded[rawId], clock.GetUtcNow())];
+                if (own.Count > 0)
+                {
+                    carried[pictureId] = [.. carried.GetValueOrDefault(pictureId, []), .. own];
+                }
             }
         }
 
@@ -295,13 +304,14 @@ public sealed class EditMetadataCommandHandler(
         IReadOnlyCollection<ItemPair> hidden)
     {
         var itemIds = request.ItemIds.Distinct().Where(states.ContainsKey).ToList();
-        reviewUndo?.Push(new ReviewUndoEntry(ToUndoAction(outcome), itemIds)
+        // Only pictures of hidden files were written when the review itself failed or had nothing to review.
+        reviewUndo?.Push(new ReviewUndoEntry(ToUndoAction(outcome), itemIds.Count > 0 ? itemIds : [.. pictures.Keys])
         {
             Snapshots = itemIds.ToDictionary(id => id, id => new ReviewItemSnapshot(layers[id], states[id])),
             Pictures = pictures,
             Hidden = hidden,
         });
-        if (sender is not null)
+        if (sender is not null && itemIds.Count > 0)
         {
             var count = outcome switch
             {

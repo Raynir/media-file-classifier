@@ -97,13 +97,23 @@ public sealed class UndoReviewActionCommandHandler(
                 before.TryAdd(id, layer);
             }
 
-            var followers = new Dictionary<Id<MediaItem>, UserLayerSnapshot>(await PairedItems.FindFollowersAsync(library, before, entry.Hidden).ConfigureAwait(false));
-            foreach (var (id, layer) in entry.Pictures.Where(pair => !entry.Snapshots.ContainsKey(pair.Key)))
+            var followers = await PairedItems.FindFollowersAsync(library, before, entry.Hidden).ConfigureAwait(false);
+            if (entry.Pictures.Count > 0)
             {
-                followers[id] = layer;
+                // The pictures' own layers, so with their suggestions.
+                await library.Metadata.UpdateManyAsync(
+                    [.. entry.Pictures.Keys],
+                    metadata =>
+                    {
+                        metadata.RestoreUserLayer(entry.Pictures[metadata.ItemId]);
+                        return true;
+                    },
+                    others.AddRange,
+                    CancellationToken.None).ConfigureAwait(false);
             }
 
             await PairedItems.RestoreAsync(library, followers, others.AddRange).ConfigureAwait(false);
+            entry = entry with { Hidden = null, Pictures = new Dictionary<Id<MediaItem>, UserLayerSnapshot>() };
 
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
             await library.Items.RestoreReviewAsync(
@@ -155,7 +165,7 @@ public sealed class UndoReviewActionCommandHandler(
         }
 
         // Only the items that were put back: one removed since is not shown again.
-        var restoredSet = restored.ToHashSet();
+        var restoredSet = restored.Concat(others).ToHashSet();
         return new UndoReviewActionResult(entry.Action, [.. entry.ItemIds.Where(restoredSet.Contains)]);
 
         async Task RecordAsync(int count)

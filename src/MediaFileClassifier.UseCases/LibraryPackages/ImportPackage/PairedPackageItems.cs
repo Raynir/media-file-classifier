@@ -62,6 +62,38 @@ internal static class PairedPackageItems
     }
 
     /// <summary>
+    /// Finds which confirmed matches with a picture are of the file hidden behind it. The report only has the picture, so the
+    /// package file's extension tells: it is the hidden file's and not the picture's.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="pairs">The confirmed matches.</param>
+    /// <param name="pathOf">Gets the path of a package item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The matches of a hidden file.</returns>
+    public static async Task<IReadOnlySet<PackageMergePair>> FindOfHiddenAsync(
+        IOpenLibrary library,
+        IReadOnlyCollection<PackageMergePair> pairs,
+        Func<Guid, string> pathOf,
+        CancellationToken cancellationToken)
+    {
+        var hidden = await library.Pairs.GetPairsAsync([.. pairs.Select(pair => pair.TargetItemId).Distinct()], cancellationToken).ConfigureAwait(false);
+        if (hidden.Count == 0)
+        {
+            return new HashSet<PackageMergePair>();
+        }
+
+        var extensions = (await library.Items.GetByIdsAsync([.. hidden.SelectMany(pair => new[] { pair.ItemId, pair.MainItemId }).Distinct()], cancellationToken).ConfigureAwait(false))
+            .ToDictionary(item => item.Id, item => Path.GetExtension(item.Path.Value));
+        return pairs.Where(pair =>
+        {
+            var extension = Path.GetExtension(pathOf(pair.PackageItemId));
+            return hidden.Any(file => file.MainItemId == pair.TargetItemId && IsOf(file.ItemId) && !IsOf(file.MainItemId));
+
+            bool IsOf(Id<MediaItem> id) => string.Equals(extensions.GetValueOrDefault(id), extension, StringComparison.OrdinalIgnoreCase);
+        }).ToHashSet();
+    }
+
+    /// <summary>
     /// Puts the package items of hidden files after the others, and lets those that aren't the first of their picture only add
     /// what is missing: a package from a library with pairs has outdated values for the hidden file.
     /// </summary>

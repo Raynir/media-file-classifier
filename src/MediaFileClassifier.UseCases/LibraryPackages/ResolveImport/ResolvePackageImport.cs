@@ -285,10 +285,22 @@ public sealed class ResolvePackageImportHandler(
 
             // A file that got its picture since the import is hidden behind it now (MFC-675). The report has the file.
             var mains = await library.Pairs.GetMainItemsAsync([.. pairs.Select(pair => pair.TargetItemId)], cancellationToken).ConfigureAwait(false);
+            var ofHidden = await PairedPackageItems.FindOfHiddenAsync(library, pairs, id => entries[id].Item.RelativePath, cancellationToken).ConfigureAwait(false);
             var targets = PairedPackageItems.Order(
-                [.. pairs.Select(pair => mains.TryGetValue(pair.TargetItemId, out var main) ? pair with { TargetItemId = main, IsOfHiddenFile = true } : pair).Distinct()],
+                [
+                    .. pairs.Select(pair => mains.TryGetValue(pair.TargetItemId, out var main)
+                        ? pair with { TargetItemId = main, IsOfHiddenFile = true }
+                        : pair with { IsOfHiddenFile = ofHidden.Contains(pair) }).Distinct(),
+                ],
                 pair => pair.IsOfHiddenFile);
             merge = await library.PackageMerger.MergeAsync(package.ReadPath, targets, setup.Options, null, cancellationToken).ConfigureAwait(false);
+
+            // The report's row has the file that was matched.
+            var matched = pairs.Where(pair => mains.ContainsKey(pair.TargetItemId)).ToLookup(pair => (pair.PackageItemId, mains[pair.TargetItemId]), pair => pair.TargetItemId);
+            merge = merge with
+            {
+                Changes = [.. merge.Changes.SelectMany(change => matched[(change.PackageItemId, change.TargetItemId)].Select(id => change with { TargetItemId = id }).Prepend(change))],
+            };
         }
 
         // The merge is saved. Whatever happens to the report, the views and the embedding queue must hear of it.

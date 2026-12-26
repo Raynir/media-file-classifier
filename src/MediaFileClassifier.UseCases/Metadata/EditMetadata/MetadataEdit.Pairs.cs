@@ -43,6 +43,12 @@ public abstract partial record MetadataEdit
             {
                 yield return new AddAcceptedTag(tag);
             }
+
+            // Accepting that the AI dropped a tag removes it.
+            foreach (var tag in before.UserTags.Where(tag => after.UserTags.All(own => own.Tag != tag.Tag)))
+            {
+                yield return new RemoveTag(tag.Tag);
+            }
         }
     }
 

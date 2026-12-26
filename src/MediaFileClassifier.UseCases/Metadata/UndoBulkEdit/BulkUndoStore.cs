@@ -15,7 +15,7 @@ public sealed class BulkUndoStore : IDisposable
     private readonly object gate = new();
     private readonly ILibrarySession? session;
     private IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> snapshots = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
-    private IReadOnlyCollection<ItemPair> hiddenFiles = [];
+    private IReadOnlyCollection<ItemPair>? hiddenFiles;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BulkUndoStore"/> class.
@@ -53,7 +53,8 @@ public sealed class BulkUndoStore : IDisposable
     /// Stores an operation in place of the earlier one.
     /// </summary>
     /// <param name="operation">What each changed item looked like before.</param>
-    /// <param name="hidden">The files hidden behind the changed items at the time (MFC-675).</param>
+    /// <param name="hidden">The pairs of the changed items at the time (MFC-675), or <see langword="null"/> when only the
+    /// items themselves are left to undo.</param>
     public void Set(IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> operation, IReadOnlyCollection<ItemPair>? hidden = null)
     {
         ArgumentNullException.ThrowIfNull(operation);
@@ -61,7 +62,7 @@ public sealed class BulkUndoStore : IDisposable
         lock (gate)
         {
             snapshots = operation;
-            hiddenFiles = hidden ?? [];
+            hiddenFiles = hidden;
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -76,16 +77,16 @@ public sealed class BulkUndoStore : IDisposable
     /// <summary>
     /// Takes the stored operation out, so it can be undone once.
     /// </summary>
-    /// <param name="hidden">The files that were hidden behind the changed items at the time.</param>
+    /// <param name="hidden">What <see cref="Set"/> got.</param>
     /// <returns>The snapshots, empty if there was nothing to undo.</returns>
-    public IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> Take(out IReadOnlyCollection<ItemPair> hidden)
+    public IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> Take(out IReadOnlyCollection<ItemPair>? hidden)
     {
         IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> taken;
         lock (gate)
         {
             taken = snapshots;
             hidden = hiddenFiles;
-            hiddenFiles = [];
+            hiddenFiles = null;
             snapshots = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
         }
 

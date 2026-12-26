@@ -217,6 +217,56 @@ public sealed partial class ItemPairTests
     }
 
     [Fact]
+    public async Task UndoReview_OfAnUnchangedPair_LeavesTheJpegAlone()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        await EditAsync([raw.Id], [new MetadataEdit.AddTag("old")]);
+        var run = AnalysisRun.Start(raw.Id, "caption", bed.Library.Model, "p1", bed.Library.Clock.Tick());
+        run.Complete(bed.Library.Clock.Tick());
+        await Library.Metadata.UpdateAsync(raw.Id, metadata => metadata.ApplyRun(run, [], [], 1), Token);
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await updater.UpdateAsync(Library, [], Token);
+        await EditAsync([jpeg.Id], [new MetadataEdit.AddTag("later")]);
+        var session = new TestSession(Library);
+        using var stack = new ReviewUndoStack(session);
+
+        await new EditMetadataCommandHandler(session, bed.Library.Clock, new FakePublisher(), reviewUndo: stack)
+            .Handle(new EditMetadataCommand([raw.Id], [new MetadataEdit.RejectAiResults()], Review: ReviewOutcome.Rejected), Token);
+        await new UndoReviewActionCommandHandler(session, stack, new FakePublisher()).Handle(new UndoReviewActionCommand(), Token);
+
+        Assert.Equal(["later", "old"], (await UserTagsAsync(jpeg)).Order());
+    }
+
+    [Fact]
+    public async Task Edit_ThatChangesNoJpeg_KeepsTheEarlierUndo()
+    {
+        var (raw, jpeg) = await AddPairAsync();
+        using var store = new BulkUndoStore();
+        await EditAsync([jpeg.Id], [new MetadataEdit.AddTag("new")], store);
+
+        await EditAsync([raw.Id], [new MetadataEdit.AddTag("new")], store);
+
+        Assert.Equal(1, store.Count);
+    }
+
+    [Fact]
+    public async Task UndoOfAReorder_AfterTheJpegArrived_KeepsItInTheRawsPlace()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        var last = await AddAsync("a/last.jpg");
+        var collection = Collection.Create("Trip", bed.Library.Clock.Tick());
+        await Library.Collections.AddAsync(collection, Token);
+        await Library.Collections.AddMembershipsAsync([new(collection.Id, raw.Id), new(collection.Id, last.Id)], bed.Library.Clock.Tick(), Token);
+        var order = await Library.Collections.MoveInOrderAsync(collection.Id, [raw.Id], null, Token);
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await updater.UpdateAsync(Library, [], Token);
+
+        await Library.Collections.SetOrderAsync(collection.Id, order!, Token);
+
+        Assert.Equal([jpeg.Id, last.Id], await ShownOrderAsync(collection, raw));
+    }
+
+    [Fact]
     public async Task FavoriteAndCollections_SentWithTheHiddenRawsId_GoToTheJpeg()
     {
         var (raw, jpeg) = await AddPairAsync();

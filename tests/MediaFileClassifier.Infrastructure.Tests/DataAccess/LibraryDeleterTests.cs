@@ -1,6 +1,8 @@
 #pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 using MediaFileClassifier.Testing.Libraries;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -250,14 +252,23 @@ public sealed class LibraryDeleterTests
     public async Task Inspect_ClosedLibrary_ReturnsItsNameAndItemCount_AndLeavesItOpenable()
     {
         await using var bed = await LibraryTestBed.CreateAsync();
-        await bed.Library.Items.AddRangeAsync([bed.NewItem(1), bed.NewItem(2), bed.NewItem(3)], Token);
+        MediaItem[] items = [bed.NewItem(1), bed.NewItem(2), bed.NewItem(3), bed.NewItem(4)];
+        await bed.Library.Items.AddRangeAsync(items, Token);
+        await using (var db = await new LibraryConnectionFactory(bed.Temporary.DatabasePath).CreateContextAsync(cancellationToken: Token))
+        {
+            // The last two are a RAW and JPEG pair, which counts as one item.
+            db.ItemPairs.Add(new ItemPair(items[3].Id, items[2].Id, LibraryTestBed.Start));
+            await db.SaveChangesAsync(Token);
+        }
+
+        bed.ReleaseConnections();
         await bed.Library.DisposeAsync();
 
         var preview = await NewDeleter().InspectAsync(bed.Temporary.LibraryDirectory, Token);
 
         Assert.Equal(new LibraryDeletionPreview("test", 3), preview);
         await bed.OpenAgainAsync();
-        Assert.Equal(3, await bed.Library.Items.CountAsync(Token));
+        Assert.Equal(4, await bed.Library.Items.CountAsync(Token));
     }
 
     [Fact]

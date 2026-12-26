@@ -101,7 +101,11 @@ public sealed class GetDuplicateGroupQueryHandler(ILibrarySession session) : IRe
         Id<MediaItem>[] ids = [.. members.Select(member => member.ItemId)];
         var summaries = await library.Items.GetSummariesByIdsAsync(ids, cancellationToken).ConfigureAwait(false);
         var items = await library.Items.GetByIdsAsync(ids, cancellationToken).ConfigureAwait(false);
-        var metadata = await library.Metadata.GetManyAsync(ids, cancellationToken).ConfigureAwait(false);
+
+        // The user's metadata of a hidden RAW file is on its picture (E03-S08-T06).
+        var mains = await library.Pairs.GetMainItemsAsync(ids, cancellationToken).ConfigureAwait(false);
+        var mainSummaries = await library.Items.GetSummariesByIdsAsync([.. mains.Values.Distinct()], cancellationToken).ConfigureAwait(false);
+        var metadata = await library.Metadata.GetManyAsync([.. ids.Concat(mains.Values).Distinct()], cancellationToken).ConfigureAwait(false);
 
         var details = new List<DuplicateMemberDetail>();
         foreach (var id in ids)
@@ -113,7 +117,8 @@ public sealed class GetDuplicateGroupQueryHandler(ILibrarySession session) : IRe
                 continue;
             }
 
-            metadata.TryGetValue(id, out var itemMetadata);
+            var holder = mains.GetValueOrDefault(id, id);
+            metadata.TryGetValue(holder, out var itemMetadata);
             details.Add(new DuplicateMemberDetail(
                 id,
                 summary.FileName,
@@ -128,7 +133,7 @@ public sealed class GetDuplicateGroupQueryHandler(ILibrarySession session) : IRe
                 summary.Status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded) && !summary.IsFolderOffline,
                 itemMetadata?.Tags.Count(tag => tag.Source == MetadataSource.User) ?? 0,
                 itemMetadata?.UserValues.Count ?? 0,
-                summary.IsFavorite));
+                holder == id ? summary.IsFavorite : mainSummaries.Any(row => row.Id == holder && row.IsFavorite)));
         }
 
         return new DuplicateGroupDetail(group.Id, group.Type, details, KeeperSuggester.Suggest([.. details.Select(detail => detail.ToCandidate())], request.KeeperOrder));

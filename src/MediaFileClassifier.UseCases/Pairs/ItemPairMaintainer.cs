@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
@@ -103,12 +105,19 @@ public sealed partial class ItemPairMaintainer(
     private async Task UpdateAsync(IOpenLibrary library, CancellationToken cancellationToken)
     {
         await Task.Delay(wait, clock, cancellationToken).ConfigureAwait(false);
-        var toAnalyze = await updater.UpdateAsync(library, cancellationToken).ConfigureAwait(false);
-        if (analysis is not null && jobs?.Current is { } scheduler && ReferenceEquals(scheduler.Library, library))
+        var toAnalyze = new List<Id<MediaItem>>();
+        try
         {
-            foreach (var itemId in toAnalyze)
+            await updater.UpdateAsync(library, toAnalyze, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (analysis is not null && jobs?.Current is { } scheduler && ReferenceEquals(scheduler.Library, library))
             {
-                analysis.Add(scheduler, itemId);
+                foreach (var itemId in toAnalyze)
+                {
+                    analysis.Add(scheduler, itemId);
+                }
             }
         }
     }

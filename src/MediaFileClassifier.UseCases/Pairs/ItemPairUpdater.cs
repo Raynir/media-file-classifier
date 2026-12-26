@@ -10,8 +10,8 @@ namespace MediaFileClassifier.UseCases.Pairs;
 
 /// <summary>
 /// Works off the queue of RAW files whose pair may have changed (E03-S08-T06). The picture of a pair holds the user's
-/// metadata: what a RAW file has is merged into the picture before the RAW file is hidden, and copied back before it is
-/// shown on its own again, so no edit is lost either way.
+/// metadata: what a RAW file has is merged into the picture before the RAW file is hidden, and the picture's is copied to
+/// it before it is shown on its own again. Where both had a value, the picture's stays, as in a duplicate merge.
 /// </summary>
 /// <param name="publisher">Announces the metadata changes.</param>
 /// <param name="clock">Clock.</param>
@@ -22,21 +22,21 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
     /// </summary>
     public const int BatchSize = 100;
 
-    private static readonly UserLayerSnapshot NoUserLayer = new([], [], [], []);
-
     private readonly SemaphoreSlim running = new(1, 1);
 
     /// <summary>
     /// Updates the pairs of all queued RAW files.
     /// </summary>
     /// <param name="library">The library.</param>
+    /// <param name="toAnalyze">Gets the items that are shown on their own again and need an analysis, batch by batch, so those
+    /// of the batches written before a failure aren't forgotten.</param>
     /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
-    /// <returns>The items that are shown on their own again and were never analyzed.</returns>
-    public async Task<IReadOnlyList<Id<MediaItem>>> UpdateAsync(IOpenLibrary library, CancellationToken cancellationToken = default)
+    /// <returns>The task.</returns>
+    public async Task UpdateAsync(IOpenLibrary library, ICollection<Id<MediaItem>> toAnalyze, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(toAnalyze);
 
-        var toAnalyze = new List<Id<MediaItem>>();
         await running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -52,9 +52,14 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
                 List<Id<MediaItem>> shown = [.. changed.Where(change => change.NewMainId is null && written.Contains(change.ItemId)).Select(change => change.ItemId)];
                 if (shown.Count > 0)
                 {
-                    toAnalyze.AddRange((await library.Items.GetSummariesByIdsAsync(shown, cancellationToken).ConfigureAwait(false))
-                        .Where(summary => summary.Status == MediaItemStatus.Pending)
-                        .Select(summary => summary.Id));
+                    foreach (var summary in await library.Items.GetSummariesByIdsAsync(shown, cancellationToken).ConfigureAwait(false))
+                    {
+                        if (summary.Status == MediaItemStatus.Pending
+                            || (summary.Status == MediaItemStatus.Indexed && await HasLostVectorsAsync(library, summary.Id, cancellationToken).ConfigureAwait(false)))
+                        {
+                            toAnalyze.Add(summary.Id);
+                        }
+                    }
                 }
             }
         }
@@ -62,8 +67,6 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         {
             running.Release();
         }
-
-        return toAnalyze;
     }
 
     /// <inheritdoc />
@@ -71,6 +74,11 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
 
     private static bool IsEmpty(UserLayerSnapshot layer) =>
         layer.UserValues.Count == 0 && layer.UserTags.Count == 0 && layer.Rejections.Count == 0;
+
+    // A switch to another search model deletes the old vectors, and a hidden file gets no new ones.
+    private static async Task<bool> HasLostVectorsAsync(IOpenLibrary library, Id<MediaItem> itemId, CancellationToken cancellationToken) =>
+        library.Library.Settings.ActiveSearchModelId is not null
+        && (await library.Embeddings.GetAsync(itemId, cancellationToken).ConfigureAwait(false)).Count == 0;
 
     private async Task MoveMetadataAsync(IOpenLibrary library, List<ItemPairChange> changes, CancellationToken cancellationToken)
     {
@@ -105,7 +113,12 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
     // paired, and may have been changed there since.
     private async Task CopyAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, CancellationToken cancellationToken)
     {
-        await library.Metadata.UpdateAsync(to, item => item.RestoreUserLayer(NoUserLayer), cancellationToken).ConfigureAwait(false);
+        // The tags the user rejected stay rejected, on either file: a merge doesn't carry them.
+        var rejected = (await library.Metadata.GetAsync(from, cancellationToken).ConfigureAwait(false)).CaptureUserLayer().Rejections;
+        await library.Metadata.UpdateAsync(
+            to,
+            item => item.RestoreUserLayer(new UserLayerSnapshot([], [], [.. item.CaptureUserLayer().Rejections, .. rejected.Select(rejection => rejection with { ItemId = to, RejectedFrom = null })], [])),
+            cancellationToken).ConfigureAwait(false);
         await library.Items.SetFavoriteAsync([to], false, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
         var memberships = await library.Collections.GetMembershipsAsync([from, to], cancellationToken).ConfigureAwait(false);

@@ -32,9 +32,10 @@ public static class RawPairing
     /// <param name="current">The item it is paired with now, or <c>null</c>.</param>
     /// <returns>The main item, or <c>null</c> when the file stays an item of its own.</returns>
     /// <remarks>
-    /// A new pair needs both files in the library. An existing pair also stays while the RAW file is Missing or Excluded,
-    /// and while both are, so a pair that was moved away or removed comes back as a pair. A picture that is gone while its
-    /// RAW file is still there no longer hides it.
+    /// A new pair needs both files in the library, or both Missing: files deleted together may be noticed one after the
+    /// other. An existing pair stays while the RAW file is Missing or Excluded, whatever the picture is, so a pair that was
+    /// moved away or removed comes back as a pair. A picture that is gone while its RAW file is still there no longer hides
+    /// it.
     /// </remarks>
     public static Id<MediaItem>? FindMain(PairingFile raw, IEnumerable<PairingFile> candidates, Id<MediaItem>? current)
     {
@@ -61,8 +62,8 @@ public static class RawPairing
     {
         var isPictureThere = IsThere(picture.Status);
         return picture.Id == current
-            ? isPictureThere || picture.Status == raw.Status
-            : isPictureThere && IsThere(raw.Status);
+            ? isPictureThere || !IsThere(raw.Status)
+            : (isPictureThere && IsThere(raw.Status)) || (picture.Status == MediaItemStatus.Missing && raw.Status == MediaItemStatus.Missing);
     }
 
     private static bool IsThere(MediaItemStatus status) => status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded);

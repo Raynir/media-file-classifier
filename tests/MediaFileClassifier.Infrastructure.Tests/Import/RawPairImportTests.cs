@@ -7,14 +7,17 @@ using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.UndoDuplicateResolution;
+using MediaFileClassifier.UseCases.Duplicates.Review;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Exclusions.ForgetExcludedItems;
 using MediaFileClassifier.UseCases.Exclusions.GetExcludedItems;
 using MediaFileClassifier.UseCases.Exclusions.RestoreExcludedItems;
 using MediaFileClassifier.UseCases.Pairs;
 using MediaFileClassifier.UseCases.Pairs.GetPairedFiles;
+using MediaFileClassifier.UseCases.Rescan.RemoveMissingItems;
 using MediaFileClassifier.UseCases.Rescan.StartRescan;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -177,6 +180,77 @@ public sealed class RawPairImportTests : IAsyncLifetime
         Assert.Equal(["sea"], await TagsAsync(copy));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResolvingCopiesOfTheJpeg_LeavesTheRaw_WhichIsShownWithTheMetadata(bool moveToTrash)
+    {
+        var (raw, jpeg) = await ImportPairAsync();
+        await bed.Library.Metadata.UpdateAsync(jpeg.Id, metadata => metadata.AddTag(TagName.From("sea"), LibraryStart), Token);
+        Write("copy/IMG_1.jpg", RawSamples.Jpeg(1200, 800));
+        await ImportAndPairAsync();
+        var copy = await ItemAsync("copy/IMG_1.jpg");
+        await bed.Library.Duplicates.ReconcileAsync(10, LibraryStart, Token);
+        var group = Assert.Single(await bed.Library.Duplicates.GetGroupsAsync(DuplicateGroupState.Open, 0, 10, Token));
+
+        var resolved = await bed.Sender.Send(
+            new ResolveDuplicateGroupCommand(group.Id, copy.Id, new DuplicateResolutionOptions(MergeMetadata: true, RemoveFromLibrary: true, MoveToTrash: moveToTrash)),
+            Token);
+        await PairAsync();
+
+        Assert.Equal(ResolveDuplicateGroupStatus.Resolved, resolved.Status);
+        Assert.Equal(MediaItemStatus.Excluded, (await ItemAsync("IMG_1.jpg")).Status);
+        Assert.Equal(new[] { raw.Id, copy.Id }.ToHashSet(), (await bed.Library.Items.GetFilteredIdsAsync(MediaItemFilter.All, Token)).ToHashSet());
+        Assert.Equal(["sea"], await TagsAsync(raw));
+    }
+
+    [Fact]
+    public async Task DuplicatesPage_ShowsThePicturesMetadataForAHiddenRaw_AndItsConflicts()
+    {
+        var (raw, jpeg) = await ImportPairAsync();
+        Write("copy/IMG_1.CR2", Raw);
+        await ImportAndPairAsync();
+        var copy = await ItemAsync("copy/IMG_1.CR2");
+        foreach (var (item, title) in new[] { (jpeg, "Beach"), (copy, "Holiday") })
+        {
+            await bed.Library.Metadata.UpdateAsync(item.Id, metadata => metadata.EditValue(DescriptiveField.Title, FieldValue.FromText(title), LibraryStart), Token);
+        }
+
+        await bed.Library.Items.SetFavoriteAsync([jpeg.Id], true, LibraryStart, Token);
+        await bed.Library.Duplicates.ReconcileAsync(10, LibraryStart, Token);
+        var group = Assert.Single(await bed.Library.Duplicates.GetGroupsAsync(DuplicateGroupState.Open, 0, 10, Token));
+
+        var detail = await bed.Sender.Send(new GetDuplicateGroupQuery(group.Id), Token);
+        var preview = await bed.Sender.Send(new GetDuplicateResolutionPreviewQuery(group.Id, raw.Id), Token);
+
+        var member = Assert.Single(detail!.Members, member => member.ItemId == raw.Id);
+        Assert.Equal((1, true), (member.EditedFieldCount, member.IsFavorite));
+        Assert.Equal(FieldValue.FromText("Beach"), Assert.Single(preview!.Conflicts).KeeperValue);
+    }
+
+    [Fact]
+    public async Task RemoveMissing_CountsAPairOnce_AndGivesTheRawTheMetadataOfItsMissingJpeg()
+    {
+        var (raw, jpeg) = await ImportPairAsync();
+        Write("other/IMG_2.CR2", Raw);
+        Write("other/IMG_2.jpg", RawSamples.Jpeg(1200, 800));
+        await ImportAndPairAsync();
+        await bed.Library.Metadata.UpdateAsync(jpeg.Id, metadata => metadata.AddTag(TagName.From("sea"), LibraryStart), Token);
+        foreach (var path in new[] { "IMG_1.jpg", "other/IMG_2.CR2", "other/IMG_2.jpg" })
+        {
+            var item = await ItemAsync(path);
+            item.ChangeStatus(MediaItemStatus.Missing, LibraryStart);
+            await bed.Library.Items.UpdateAsync(item, Token);
+        }
+
+        // The pairs weren't updated yet, as when the command runs right after the scan.
+        Assert.Equal(2, await bed.Sender.Send(new CountMissingItemsQuery(), Token));
+        Assert.Equal(2, await bed.Sender.Send(new RemoveMissingItemsCommand(), Token));
+
+        Assert.Equal(raw.Id, Assert.Single(await bed.ItemsAsync()).Id);
+        Assert.Equal(["sea"], await TagsAsync(raw));
+    }
+
     private static DateTimeOffset LibraryStart => DataAccess.LibraryTestBed.Start;
 
     private async Task<IEnumerable<string>> TagsAsync(MediaItem item) =>
@@ -207,7 +281,7 @@ public sealed class RawPairImportTests : IAsyncLifetime
         await PairAsync();
     }
 
-    private Task PairAsync() => bed.Get<ItemPairUpdater>().UpdateAsync(bed.Library, Token);
+    private Task PairAsync() => bed.Get<ItemPairUpdater>().UpdateAsync(bed.Library, [], Token);
 
     private async Task<MediaItem> ItemAsync(string path) => Assert.Single(await bed.ItemsAsync(), item => item.Path.Value == path);
 }

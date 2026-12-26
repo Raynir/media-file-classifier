@@ -154,6 +154,12 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
         lock (gate)
         {
             // Batches whose time ended just now are still being stored.
+            // The library is closing: the pairs left are made when it opens again, and the analysis itself skips hidden files.
+            foreach (var batch in sending.Append(collecting).Where(batch => ReferenceEquals(batch?.Scheduler, scheduler)))
+            {
+                batch!.Stopping.Cancel();
+            }
+
             underway = [.. sending.Where(batch => ReferenceEquals(batch.Scheduler, scheduler)).Select(batch => batch.Sent.Task)];
             if (ReferenceEquals(collecting?.Scheduler, scheduler))
             {
@@ -228,7 +234,7 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
             // The setting may have changed while the batch collected.
             if (IsOn(batch.Scheduler))
             {
-                items = await WithoutHiddenAsync(batch.Scheduler.Library, items).ConfigureAwait(false);
+                items = await WithoutHiddenAsync(batch.Scheduler.Library, items, batch.Stopping.Token).ConfigureAwait(false);
                 await sender.Send(new AnalyzeItemsCommand(items, Description: items.Count == 1 ? "Analyze 1 new item" : $"Analyze {items.Count} new items") { Scheduler = batch.Scheduler }).ConfigureAwait(false);
             }
         }
@@ -248,24 +254,30 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
     }
 
     // The batch without the RAW files that are hidden behind their picture (E03-S08-T06), and with those that are no longer.
-    private async Task<IReadOnlyCollection<Id<MediaItem>>> WithoutHiddenAsync(IOpenLibrary library, IReadOnlyCollection<Id<MediaItem>> items)
+    private async Task<IReadOnlyCollection<Id<MediaItem>>> WithoutHiddenAsync(IOpenLibrary library, IReadOnlyCollection<Id<MediaItem>> items, CancellationToken stopping)
     {
         if (pairs is null)
         {
             return items;
         }
 
+        var shown = new List<Id<MediaItem>>();
         try
         {
-            List<Id<MediaItem>> all = [.. items.Union(await pairs.UpdateAsync(library).ConfigureAwait(false))];
+            await pairs.UpdateAsync(library, shown, stopping).ConfigureAwait(false);
+            List<Id<MediaItem>> all = [.. items.Union(shown)];
             var hidden = await library.Pairs.GetMainItemsAsync(all, CancellationToken.None).ConfigureAwait(false);
             return [.. all.Where(id => !hidden.ContainsKey(id))];
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
+            return [.. items.Union(shown)];
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             // The analysis itself checks again.
             LogPairingFailed(exception);
-            return items;
+            return [.. items.Union(shown)];
         }
     }
 
@@ -280,6 +292,9 @@ public sealed partial class AutoAnalyzeBatcher : IProcessingStopHandler, IDispos
         public IJobScheduler Scheduler { get; } = scheduler;
 
         public List<Id<MediaItem>> Items { get; } = [];
+
+        // Never disposed: it has no timer and no wait handle.
+        public CancellationTokenSource Stopping { get; } = new();
 
         public TaskCompletionSource Sent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

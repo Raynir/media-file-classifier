@@ -69,9 +69,9 @@ public sealed class RawPairingTests
     [InlineData(MediaItemStatus.Indexed, MediaItemStatus.Excluded, false, false)]
     [InlineData(MediaItemStatus.Missing, MediaItemStatus.Indexed, false, true)]
     [InlineData(MediaItemStatus.Excluded, MediaItemStatus.Indexed, false, true)]
-    [InlineData(MediaItemStatus.Missing, MediaItemStatus.Missing, false, true)]
+    [InlineData(MediaItemStatus.Missing, MediaItemStatus.Missing, true, true)]
     [InlineData(MediaItemStatus.Excluded, MediaItemStatus.Excluded, false, true)]
-    [InlineData(MediaItemStatus.Missing, MediaItemStatus.Excluded, false, false)]
+    [InlineData(MediaItemStatus.Missing, MediaItemStatus.Excluded, false, true)]
     public void FindMain_Status_DecidesWhetherAPairStartsAndStays(MediaItemStatus rawStatus, MediaItemStatus pictureStatus, bool starts, bool stays)
     {
         var raw = File("a.cr3", RawPairing.RawFormat, rawStatus);

@@ -17,7 +17,14 @@ internal sealed partial class CollectionRepository
             async (db, token) =>
             {
                 var collections = await db.Collections.AsNoTracking()
-                    .Select(collection => new { collection.Id, collection.CoverItemId, collection.CoverFile })
+                    .Select(collection => new
+                    {
+                        collection.Id,
+
+                        // The picture stands for a pinned RAW file that is hidden behind it (E03-S08-T06).
+                        CoverItemId = db.ItemPairs.Where(pair => pair.ItemId == collection.CoverItemId).Select(pair => (Id<MediaItem>?)pair.MainItemId).FirstOrDefault() ?? collection.CoverItemId,
+                        collection.CoverFile,
+                    })
                     .ToListAsync(token)
                     .ConfigureAwait(false);
                 var covers = new Dictionary<Id<Collection>, CollectionCover>();

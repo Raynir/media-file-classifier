@@ -92,7 +92,8 @@ internal sealed class EmbeddingRepository(LibraryConnectionFactory connections, 
                     .Where(embedding => embedding.ModelId == oldModelId)
                     .Select(embedding => embedding.ItemId)
                     .Distinct()
-                    .Where(itemId => db.MediaItems.Any(item => item.Id == itemId && item.Status != MediaItemStatus.Missing));
+                    .Where(itemId => db.MediaItems.Any(item => item.Id == itemId && item.Status != MediaItemStatus.Missing))
+                    .Where(itemId => !db.ItemPairs.Any(pair => pair.ItemId == itemId)); // Hidden items aren't analyzed again.
                 var old = await withOld.CountAsync(token).ConfigureAwait(false);
                 var both = newModels.Count == 0
                     ? 0

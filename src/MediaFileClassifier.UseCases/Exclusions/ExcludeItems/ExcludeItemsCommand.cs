@@ -16,7 +16,14 @@ namespace MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 /// by a background job for a large one. Files are never touched.
 /// </summary>
 /// <param name="ItemIds">The items.</param>
-public sealed record ExcludeItemsCommand(IReadOnlyCollection<Id<MediaItem>> ItemIds) : IRequest<ExcludeItemsResult>;
+public sealed record ExcludeItemsCommand(IReadOnlyCollection<Id<MediaItem>> ItemIds) : IRequest<ExcludeItemsResult>
+{
+    /// <summary>
+    /// Gets a value indicating whether the RAW files hidden behind the items stay in the library, and are shown on their
+    /// own then (E03-S08-T06). For resolving duplicates: a RAW file isn't removed because its picture has a copy.
+    /// </summary>
+    public bool KeepHidden { get; init; }
+}
 
 /// <summary>
 /// What removing the items did.
@@ -48,7 +55,7 @@ public sealed class ExcludeItemsCommandHandler(
         var library = session.Current ?? throw new InvalidOperationException("No library is open.");
 
         // A pair goes as one (E03-S08-T06). The RAW files first, so the picture never goes while its RAW file stays.
-        var pairs = await PairExpansion.CreateAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
+        var pairs = await PairExpansion.CreateAsync(library, request.ItemIds, cancellationToken, request.KeepHidden).ConfigureAwait(false);
         var removed = await library.Items.ExcludeAsync(pairs.ItemIds, LibraryExclusions.RemovedByUser, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         if (removed.Count == 0)
         {

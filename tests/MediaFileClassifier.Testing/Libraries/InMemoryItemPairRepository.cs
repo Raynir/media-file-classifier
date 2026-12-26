@@ -15,9 +15,17 @@ public sealed class InMemoryItemPairRepository : IItemPairRepository
     /// </summary>
     public List<ItemPair> Pairs { get; } = [];
 
+    /// <summary>
+    /// Gets or sets what reading the queue waits for, for a test that stops an update half way.
+    /// </summary>
+    public Task Reading { get; set; } = Task.CompletedTask;
+
     /// <inheritdoc />
-    public Task<IReadOnlyList<ItemPairChange>> GetQueuedAsync(int limit, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ItemPairChange>>([]);
+    public async Task<IReadOnlyList<ItemPairChange>> GetQueuedAsync(int limit, CancellationToken cancellationToken = default)
+    {
+        await Reading.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return [];
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlySet<Id<MediaItem>>> ApplyAsync(IReadOnlyCollection<ItemPairChange> changes, DateTimeOffset now, CancellationToken cancellationToken = default) =>

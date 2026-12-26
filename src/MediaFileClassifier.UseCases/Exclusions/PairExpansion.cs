@@ -29,9 +29,15 @@ internal sealed class PairExpansion
     /// <param name="library">The library.</param>
     /// <param name="itemIds">The selected items.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="keepHidden">Whether to leave the hidden items out.</param>
     /// <returns>The selection with its hidden items.</returns>
-    public static async Task<PairExpansion> CreateAsync(IOpenLibrary library, IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken)
+    public static async Task<PairExpansion> CreateAsync(IOpenLibrary library, IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken, bool keepHidden = false)
     {
+        if (keepHidden)
+        {
+            return new PairExpansion([.. itemIds], []);
+        }
+
         var pairs = await library.Pairs.GetPairsAsync(itemIds, cancellationToken).ConfigureAwait(false);
         var added = pairs.Select(pair => pair.ItemId).ToHashSet();
         added.ExceptWith(itemIds);

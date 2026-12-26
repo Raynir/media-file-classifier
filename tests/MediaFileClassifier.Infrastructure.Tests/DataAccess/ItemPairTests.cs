@@ -1,15 +1,20 @@
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Tests.Search;
 using MediaFileClassifier.Testing.UseCases;
+using MediaFileClassifier.UseCases.LibraryPackages;
+using MediaFileClassifier.UseCases.LibraryPackages.FlatExport;
 using MediaFileClassifier.UseCases.Pairs;
+using MediaFileClassifier.UseCases.Search.FindSimilar;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -50,9 +55,9 @@ public sealed class ItemPairTests : IAsyncLifetime
     public async Task Pair_IsMade_WhicheverFileIsImportedFirst(bool rawFirst)
     {
         var first = await AddAsync(rawFirst ? "a/IMG_1.CR3" : "a/img_1.jpg");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         var second = await AddAsync(rawFirst ? "a/img_1.jpg" : "a/IMG_1.CR3");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         var (raw, jpeg) = rawFirst ? (first, second) : (second, first);
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
@@ -77,7 +82,7 @@ public sealed class ItemPairTests : IAsyncLifetime
         var changed = 0;
         Library.Items.Changed += (_, _) => Interlocked.Increment(ref changed);
 
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         Assert.NotEqual(0, changed);
         Id<MediaItem>[] shown = [other.Id, jpeg.Id];
@@ -101,6 +106,23 @@ public sealed class ItemPairTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FindSimilar_LeavesOutTheHiddenRaw_AlsoWhenItsJpegIsTheSource()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3", vector: [1, 0.1f, 0, 0]);
+        var jpeg = await AddAsync("a/IMG_1.jpg", vector: [1, 0.1f, 0, 0]);
+        var other = await AddAsync("a/IMG_2.jpg", vector: [1, 0.2f, 0, 0]);
+        var handler = new FindSimilarQueryHandler(bed.Index, bed.Session, SearchTestBed.Filters);
+        Assert.Contains(raw.Id, (await handler.Handle(new FindSimilarQuery(jpeg.Id), Token)).Hits.Select(hit => hit.ItemId));
+
+        await updater.UpdateAsync(Library, [], Token);
+
+        var fromJpeg = await handler.Handle(new FindSimilarQuery(jpeg.Id), Token);
+        Assert.Equal((other.Id, 1), (Assert.Single(fromJpeg.Hits).ItemId, fromJpeg.TotalCount));
+        var fromOther = await handler.Handle(new FindSimilarQuery(other.Id), Token);
+        Assert.Equal((jpeg.Id, 1), (Assert.Single(fromOther.Hits).ItemId, fromOther.TotalCount));
+    }
+
+    [Fact]
     public async Task Pair_StaysOutOfTheSearch_AfterStatusChangesAndARebuild()
     {
         var (raw, jpeg) = await AddPairAsync();
@@ -110,7 +132,7 @@ public sealed class ItemPairTests : IAsyncLifetime
             var stored = (await Library.Items.GetAsync(raw.Id, Token))!;
             stored.ChangeStatus(status, bed.Library.Clock.Tick());
             await Library.Items.UpdateAsync(stored, Token);
-            await updater.UpdateAsync(Library, Token);
+            await updater.UpdateAsync(Library, [], Token);
             Assert.Equal([jpeg.Id], await SearchAsync(new SearchQuery { Text = "IMG" }));
         }
 
@@ -127,7 +149,7 @@ public sealed class ItemPairTests : IAsyncLifetime
         await EditAsync(raw, "keep");
         var jpeg = await AddAsync("a/IMG_1.jpg");
 
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         await AssertEditedAsync(jpeg, "keep");
     }
@@ -138,12 +160,13 @@ public sealed class ItemPairTests : IAsyncLifetime
         var raw = await AddAsync("a/IMG_1.CR3");
         await EditAsync(raw, "removed later");
         var jpeg = await AddAsync("a/IMG_1.jpg");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         await Library.Metadata.UpdateAsync(jpeg.Id, metadata => metadata.RemoveTag(TagName.From("removed later")), Token);
         await EditAsync(jpeg, "added later");
 
         await SetStatusAsync(jpeg, MediaItemStatus.Missing);
-        var toAnalyze = await updater.UpdateAsync(Library, Token);
+        var toAnalyze = new List<Id<MediaItem>>();
+        await updater.UpdateAsync(Library, toAnalyze, Token);
 
         Assert.Equal([raw.Id], toAnalyze);
         Assert.Null(await MainOfAsync(raw));
@@ -151,7 +174,7 @@ public sealed class ItemPairTests : IAsyncLifetime
         Assert.Contains(raw.Id, await SearchAsync(new SearchQuery { Text = "IMG" }));
 
         await SetStatusAsync(jpeg, MediaItemStatus.Pending);
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
         await AssertEditedAsync(jpeg, "added later");
@@ -164,10 +187,106 @@ public sealed class ItemPairTests : IAsyncLifetime
 
         await SetStatusAsync(jpeg, MediaItemStatus.Missing);
         await SetStatusAsync(raw, MediaItemStatus.Missing);
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
         Assert.Equal(1, await Library.Items.CountAsync(new MediaItemFilter { Status = MediaItemStatus.Missing }, Token));
+    }
+
+    [Fact]
+    public async Task BothMissing_BeforeTheyWerePaired_AreOneMissingItem()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await SetStatusAsync(jpeg, MediaItemStatus.Missing);
+        await updater.UpdateAsync(Library, [], Token);
+        Assert.Null(await MainOfAsync(raw));
+
+        await SetStatusAsync(raw, MediaItemStatus.Missing);
+        await updater.UpdateAsync(Library, [], Token);
+
+        Assert.Equal(jpeg.Id, await MainOfAsync(raw));
+    }
+
+    [Fact]
+    public async Task RejectedTags_StayRejectedOnTheRaw_WhenThePairEnds()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        await Library.Metadata.UpdateAsync(raw.Id, metadata => metadata.RejectTag(TagName.From("dog"), bed.Library.Clock.Tick()), Token);
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await updater.UpdateAsync(Library, [], Token);
+        await Library.Metadata.UpdateAsync(jpeg.Id, metadata => metadata.RejectTag(TagName.From("cat"), bed.Library.Clock.Tick()), Token);
+
+        await SetStatusAsync(jpeg, MediaItemStatus.Missing);
+        await updater.UpdateAsync(Library, [], Token);
+
+        var rejections = (await Library.Metadata.GetAsync(raw.Id, Token)).CaptureUserLayer().Rejections;
+        Assert.Equal(["cat", "dog"], rejections.Select(rejection => rejection.Tag.Value).Order());
+        Assert.All(rejections, rejection => Assert.Equal(raw.Id, rejection.ItemId));
+    }
+
+    [Fact]
+    public async Task IndexedRaw_ThatLostItsVectorsWhileHidden_IsAnalyzedAgain()
+    {
+        var (raw, jpeg) = await AddPairAsync();
+        await SetStatusAsync(raw, MediaItemStatus.Indexed);
+        await Library.UpdateSettingsAsync(settings => settings with { ActiveSearchModelId = bed.Library.Model.Id }, Token);
+
+        await SetStatusAsync(jpeg, MediaItemStatus.Missing);
+        var toAnalyze = new List<Id<MediaItem>>();
+        await updater.UpdateAsync(Library, toAnalyze, Token);
+
+        Assert.Equal([raw.Id], toAnalyze);
+    }
+
+    [Fact]
+    public async Task HiddenRaw_IsNeitherOutdatedNorWaitingForAModelChange()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3", vector: [1, 0, 0, 0]);
+        var jpeg = await AddAsync("a/IMG_1.jpg", vector: [1, 0, 0, 0]);
+        AnalyzerProvenance[] current = [new(AnalyzerKeys.Embedding, "other", "newer", null, null)];
+        Assert.Equal(2, (await Library.AnalyzerStates.GetOutdatedAsync(current, Token)).ItemIds.Count);
+
+        await updater.UpdateAsync(Library, [], Token);
+
+        Assert.Equal(jpeg.Id, await MainOfAsync(raw));
+        Assert.Equal([jpeg.Id], (await Library.AnalyzerStates.GetOutdatedAsync(current, Token)).ItemIds);
+        Assert.Equal(1, (await Library.Embeddings.GetMigrationProgressAsync(bed.Library.Model.Id, [], Token)).ItemsWithOldModel);
+    }
+
+    [Fact]
+    public async Task PinnedCover_OfAHiddenRaw_IsItsPicture()
+    {
+        var first = await AddAsync("a/IMG_0.jpg");
+        var raw = await AddAsync("a/IMG_1.CR3");
+        var collection = Collection.Create("Trip", bed.Library.Clock.Tick());
+        await Library.Collections.AddAsync(collection, Token);
+        await Library.Collections.AddMembershipsAsync([new(collection.Id, first.Id), new(collection.Id, raw.Id)], bed.Library.Clock.Tick(), Token);
+        await Library.Collections.SetCoverItemAsync(collection.Id, raw.Id, Token);
+
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await updater.UpdateAsync(Library, [], Token);
+
+        var cover = (await Library.Collections.GetCoversAsync(Token))[collection.Id];
+        Assert.Equal((jpeg.Id, true), (cover.ItemId, cover.IsPinned));
+    }
+
+    [Fact]
+    public async Task ExportOfASelection_HasARowForTheHiddenRawToo()
+    {
+        var (_, jpeg) = await AddPairAsync();
+        await AddAsync("a/IMG_2.jpg");
+        var destination = Path.Combine(bed.Library.Temporary.LibraryDirectory, "export.csv");
+
+        await FlatExportWriter.WriteAsync(Library, ExportFormat.Csv, new LibraryPackageOptions(PackageScope.Selection, ItemIds: [jpeg.Id]), destination, null, Token);
+
+        var text = await File.ReadAllTextAsync(destination, Token);
+        Assert.Contains("IMG_1.CR3", text, StringComparison.Ordinal);
+        Assert.Contains("IMG_1.jpg", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("IMG_2", text, StringComparison.Ordinal);
+
+        var package = await Library.PackageWriter.WriteAsync(new LibraryPackageOptions(PackageScope.Selection, ItemIds: [jpeg.Id]), Path.Combine(bed.Library.Temporary.LibraryDirectory, "export.mfcpkg"), cancellationToken: Token);
+        Assert.Equal(2, package.ItemCount);
     }
 
     [Fact]
@@ -176,11 +295,11 @@ public sealed class ItemPairTests : IAsyncLifetime
         var (raw, jpeg) = await AddPairAsync();
 
         await MoveAsync(jpeg, "b/Sunset.jpg");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         Assert.Null(await MainOfAsync(raw));
 
         await MoveAsync(raw, "b/sunset.CR3");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
     }
 
@@ -190,11 +309,11 @@ public sealed class ItemPairTests : IAsyncLifetime
         var (raw, jpeg) = await AddPairAsync();
 
         await Library.Items.DeleteAsync(jpeg.Id, Token);
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         Assert.Equal([raw.Id], await SearchAsync(new SearchQuery { Text = "IMG" }));
 
         await Library.Items.DeleteAsync(raw.Id, Token);
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         Assert.Empty(await Library.Pairs.GetQueuedAsync(10, Token));
     }
 
@@ -204,11 +323,11 @@ public sealed class ItemPairTests : IAsyncLifetime
         var raw = await AddAsync("a/IMG_1.DNG");
         var second = await AddAsync("a/IMG_1.CR3");
         var heic = await AddAsync("a/IMG_1.HEIC");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         Assert.Equal(heic.Id, await MainOfAsync(raw));
 
         var jpeg = await AddAsync("a/IMG_1.jpg");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
         Assert.Equal(jpeg.Id, await MainOfAsync(second));
@@ -222,7 +341,7 @@ public sealed class ItemPairTests : IAsyncLifetime
         var (raw, jpeg) = await AddPairAsync();
 
         await Library.Items.ReplaceTechnicalMetadataAsync(Metadata(jpeg, "jpeg", Shot.AddHours(1)), Token);
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         Assert.Null(await MainOfAsync(raw));
     }
@@ -233,7 +352,7 @@ public sealed class ItemPairTests : IAsyncLifetime
         var raw = await AddAsync("a/IMG_1.CR3");
         var jpeg = await AddAsync("a/IMG_1.jpg", capturedAt: Shot.AddDays(3), source: DateTakenSource.FileModified);
 
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
     }
@@ -292,7 +411,7 @@ public sealed class ItemPairTests : IAsyncLifetime
         bed.Library.ReleaseConnections();
         await bed.Library.OpenAgainAsync();
         await bed.Session.SetCurrentAsync(Library);
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
 
         Assert.Equal(33, Library.Library.SchemaVersion);
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
@@ -309,7 +428,7 @@ public sealed class ItemPairTests : IAsyncLifetime
     {
         var raw = await AddAsync("a/IMG_1.CR3");
         var jpeg = await AddAsync("a/IMG_1.jpg");
-        await updater.UpdateAsync(Library, Token);
+        await updater.UpdateAsync(Library, [], Token);
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
         return (raw, jpeg);
     }

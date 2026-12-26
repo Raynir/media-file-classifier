@@ -117,11 +117,15 @@ public sealed class GetDuplicateResolutionPreviewQueryHandler(ILibrarySession se
         }
 
         // The merge runs on copies loaded for this query and is never saved: it only finds the conflicts.
-        var metadata = await library.Metadata.GetManyAsync([.. members.Select(member => member.ItemId)], cancellationToken).ConfigureAwait(false);
+        // As MergeMetadataCommand does it: a hidden RAW file's metadata is on its picture, and it has nothing of its own to give.
+        Id<MediaItem>[] memberItems = [.. members.Select(member => member.ItemId)];
+        var mains = await library.Pairs.GetMainItemsAsync(memberItems, cancellationToken).ConfigureAwait(false);
+        var target = mains.GetValueOrDefault(request.KeeperId, request.KeeperId);
+        var metadata = await library.Metadata.GetManyAsync([.. memberItems.Append(target).Distinct()], cancellationToken).ConfigureAwait(false);
         IReadOnlyList<MetadataMergeConflict> conflicts = [];
-        if (metadata.TryGetValue(request.KeeperId, out var keeper))
+        if (metadata.TryGetValue(target, out var keeper))
         {
-            var others = members.Skip(1).Where(member => metadata.ContainsKey(member.ItemId)).Select(member => metadata[member.ItemId]).ToList();
+            var others = memberItems.Skip(1).Where(id => id != target && !mains.ContainsKey(id) && metadata.ContainsKey(id)).Select(id => metadata[id]).ToList();
             if (others.Count > 0)
             {
                 conflicts = MetadataMerge.Apply(keeper, others, clock.GetUtcNow()).Conflicts;

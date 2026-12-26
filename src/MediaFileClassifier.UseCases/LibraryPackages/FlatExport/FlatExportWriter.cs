@@ -188,6 +188,10 @@ public static partial class FlatExportWriter
                 foreach (var ids in (options.ItemIds ?? []).Chunk(PageSize))
                 {
                     items.AddRange(await library.Items.GetByIdsAsync(ids, cancellationToken).ConfigureAwait(false));
+
+                    // The RAW files hidden behind the selected pictures: every file has its own row (E03-S08-T06).
+                    var hidden = await library.Pairs.GetPairsAsync(ids, cancellationToken).ConfigureAwait(false);
+                    items.AddRange(await library.Items.GetByIdsAsync([.. hidden.Select(pair => pair.ItemId)], cancellationToken).ConfigureAwait(false));
                 }
 
                 break;

@@ -8134,4 +8134,169 @@ Destination: {2}</value>
   <data name="QuitRestore_Reason" xml:space="preserve">
     <value>Restoring a backup</value>
   </data>
+  <data name="Command_RestoreLibrary" xml:space="preserve">
+    <value>Restore library…</value>
+  </data>
+  <data name="Restore_Title" xml:space="preserve">
+    <value>Restore library</value>
+  </data>
+  <data name="Restore_List_Heading" xml:space="preserve">
+    <value>Choose a backup of {0}</value>
+  </data>
+  <data name="Restore_Kind_Automatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="Restore_Kind_Automatic_Name" xml:space="preserve">
+    <value>automatic</value>
+  </data>
+  <data name="Restore_Kind_BeforeUpdate" xml:space="preserve">
+    <value>Before update</value>
+  </data>
+  <data name="Restore_Kind_BeforeUpdate_Name" xml:space="preserve">
+    <value>made before an update</value>
+  </data>
+  <data name="Restore_Kind_BeforeImport" xml:space="preserve">
+    <value>Before import</value>
+  </data>
+  <data name="Restore_Kind_BeforeImport_Name" xml:space="preserve">
+    <value>made before an import</value>
+  </data>
+  <data name="Restore_Kind_BeforeRestore" xml:space="preserve">
+    <value>Before restore</value>
+  </data>
+  <data name="Restore_Kind_BeforeRestore_Name" xml:space="preserve">
+    <value>made before a restore</value>
+  </data>
+  <data name="Restore_ChooseFile" xml:space="preserve">
+    <value>Choose a file…</value>
+  </data>
+  <data name="Restore_ChooseFile_Name" xml:space="preserve">
+    <value>Restore from a backup file</value>
+  </data>
+  <data name="Restore_PickFile" xml:space="preserve">
+    <value>Choose a backup file</value>
+  </data>
+  <data name="Restore_FileType" xml:space="preserve">
+    <value>Library backup</value>
+  </data>
+  <data name="Restore_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Restore_Empty_Title" xml:space="preserve">
+    <value>No backups yet</value>
+  </data>
+  <data name="Restore_Empty_Help" xml:space="preserve">
+    <value>Back up this library first, or choose a backup file.</value>
+  </data>
+  <data name="Restore_Checking" xml:space="preserve">
+    <value>Checking the backup…</value>
+  </data>
+  <data name="Restore_Damaged" xml:space="preserve">
+    <value>The backup file is damaged.</value>
+  </data>
+  <data name="Restore_Newer" xml:space="preserve">
+    <value>This backup was made by a newer version of the app. Update the app to restore it.</value>
+  </data>
+  <data name="Restore_NotABackup" xml:space="preserve">
+    <value>This file isn't a library backup.</value>
+  </data>
+  <data name="Restore_MetadataPackage" xml:space="preserve">
+    <value>This is a metadata package. Use Library › Import metadata….</value>
+  </data>
+  <data name="Restore_NotReadable" xml:space="preserve">
+    <value>The backup can't be read now.</value>
+  </data>
+  <data name="Restore_Missing" xml:space="preserve">
+    <value>The backup file can't be found.</value>
+  </data>
+  <data name="Restore_OtherLibrary" xml:space="preserve">
+    <value>This is a backup of {0}, not {1}.</value>
+  </data>
+  <data name="Restore_NoSpace" xml:space="preserve">
+    <value>Needs {0} free on {1}.</value>
+  </data>
+  <data name="Restore_Confirm_Title" xml:space="preserve">
+    <value>Restore {0} to {1}?</value>
+  </data>
+  <data name="Restore_Confirm_Lost" xml:space="preserve">
+    <value>Everything added or changed since then is lost: edits, tags, collections, AI results.</value>
+  </data>
+  <data name="Restore_Confirm_Media" xml:space="preserve">
+    <value>Your photos and videos aren't touched.</value>
+  </data>
+  <data name="Restore_Confirm_Kept" xml:space="preserve">
+    <value>The current data is kept for 14 days, so you can undo this.</value>
+  </data>
+  <data name="Restore_Confirm_Older" xml:space="preserve">
+    <value>It was made by an older version and will be updated.</value>
+  </data>
+  <data name="Restore_Confirm_Processing" xml:space="preserve">
+    <value>Processing stops. What was queued when the backup was made continues afterwards.</value>
+  </data>
+  <data name="Restore_Button" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Restore_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Restore_Running_Title" xml:space="preserve">
+    <value>Restoring {0}…</value>
+  </data>
+  <data name="Restore_Step_Unpack" xml:space="preserve">
+    <value>Unpacking the backup</value>
+  </data>
+  <data name="Restore_Step_Close" xml:space="preserve">
+    <value>Closing the library</value>
+  </data>
+  <data name="Restore_Step_Replace" xml:space="preserve">
+    <value>Replacing the data</value>
+  </data>
+  <data name="Restore_Step_Open" xml:space="preserve">
+    <value>Opening the library</value>
+  </data>
+  <data name="Restore_Done_Toast" xml:space="preserve">
+    <value>{0} was restored to {1}.</value>
+  </data>
+  <data name="Restore_Undo" xml:space="preserve">
+    <value>Undo restore</value>
+  </data>
+  <data name="Restore_Undo_Title" xml:space="preserve">
+    <value>Undo restore</value>
+  </data>
+  <data name="Restore_Undo_Question" xml:space="preserve">
+    <value>Go back to how {0} was before the restore? Changes made since the restore are lost.</value>
+  </data>
+  <data name="Restore_Undone_Toast" xml:space="preserve">
+    <value>{0} is back to how it was before the restore.</value>
+  </data>
+  <data name="Restore_Failed_Title" xml:space="preserve">
+    <value>Couldn't restore the backup</value>
+  </data>
+  <data name="Restore_FileTooLarge" xml:space="preserve">
+    <value>The drive can't hold files of 4 GB or more (FAT32). Move the library to an NTFS drive, then restore again.</value>
+  </data>
+  <data name="Restore_NotWritable" xml:space="preserve">
+    <value>The app can't write to the library folder.</value>
+  </data>
+  <data name="Restore_UndoExpired" xml:space="preserve">
+    <value>This restore can't be undone anymore.</value>
+  </data>
+  <data name="Restore_NotReplaced" xml:space="preserve">
+    <value>The library's data couldn't be replaced.</value>
+  </data>
+  <data name="Restore_OpenFailed" xml:space="preserve">
+    <value>The restored library couldn't be opened.</value>
+  </data>
+  <data name="Restore_NotPutBack" xml:space="preserve">
+    <value>The library couldn't be opened again. Its data is kept in {0}.</value>
+  </data>
+  <data name="Restore_CopyDetails" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
+  <data name="Restore_ChooseAnother" xml:space="preserve">
+    <value>Choose another</value>
+  </data>
+  <data name="Restore_Announce_Started" xml:space="preserve">
+    <value>Restoring {0}.</value>
+  </data>
 </root>

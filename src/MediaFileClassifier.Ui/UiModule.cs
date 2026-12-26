@@ -101,6 +101,7 @@ public static class UiModule
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
             .Register<ViewModels.Backups.BackUpLibraryViewModel, Views.Backups.BackUpLibraryView>()
+            .Register<ViewModels.Backups.RestoreLibraryViewModel, Views.Backups.RestoreLibraryView>()
             .Register<ViewModels.Import.ImportMetadataViewModel, Views.Import.ImportMetadataView>()
             .Register<ViewModels.Import.ImportReportViewModel, Views.Import.ImportReportView>()
             .Register<ViewModels.Import.UndoImportViewModel, Views.Import.UndoImportView>()
@@ -607,8 +608,11 @@ public static class UiModule
         services.TryAddSingleton<Backups.LibraryBackupRunner>();
         services.TryAddSingleton<Backups.RestoreActivity>();
         services.AddTransient<ViewModels.Backups.BackUpLibraryViewModel>();
+        services.AddTransient<ViewModels.Backups.RestoreLibraryViewModel>();
+        services.AddTransient<Func<ViewModels.Backups.RestoreLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>);
         services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.BackupDialogs(
             provider.GetRequiredService<ViewModels.Backups.BackUpLibraryViewModel>,
+            provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>,
             provider.GetRequiredService<Localization.Localizer>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Backups.BackupCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Backups.BackupStatusSegment>());

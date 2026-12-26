@@ -39,4 +39,6 @@ public sealed class InMemoryItemPairRepository : IItemPairRepository
     /// <inheritdoc />
     public Task<IReadOnlyList<ItemPair>> GetPairsAsync(IReadOnlyCollection<Id<MediaItem>> mainItemIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ItemPair>>([.. Pairs.Where(pair => mainItemIds.Contains(pair.MainItemId))]);
+
+    public Task<bool> AnyCountedAsync(CancellationToken cancellationToken = default) => Task.FromResult(Pairs.Count > 0);
 }

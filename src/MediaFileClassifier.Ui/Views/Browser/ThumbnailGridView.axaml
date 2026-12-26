@@ -137,6 +137,10 @@
       <Setter Property="Margin" Value="{DynamicResource Padding.Badge}" />
       <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}" />
     </Style>
+    <Style Selector="Border.TileMarker.ListRaw">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <Style Selector="Border.ListFavorite">
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -238,6 +242,12 @@
               <Border Classes="TileMarker" IsVisible="{Binding DurationText, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Text="{Binding DurationText}" FontSize="{DynamicResource FontSize.Caption}" />
               </Border>
+              <!-- A paired RAW file (MFC-675): only on a photo, which has no duration, so the corner is free. -->
+              <Border x:Name="RawMarker" Classes="TileMarker"
+                      IsVisible="{Binding HasPairedRaw}"
+                      ToolTip.Tip="{l:Loc Tile_RawBadgeTip}">
+                <TextBlock Text="{l:Loc Tile_RawBadge}" FontSize="{DynamicResource FontSize.Caption}" />
+              </Border>
               <!-- Where the search matched (E09-S06-T01, D884); bottom-left, since the duration is bottom-right. -->
               <views:MatchBadgeStrip Badges="{Binding MatchBadges}"
                                      Orientation="Horizontal"
@@ -325,6 +335,11 @@
                                     Orientation="Horizontal"
                                     Spacing="{DynamicResource Space.XS}"
                                     VerticalAlignment="Center" />
+              <Border x:Name="ListRawMarker" Classes="TileMarker ListRaw"
+                      IsVisible="{Binding HasPairedRaw}"
+                      ToolTip.Tip="{l:Loc Tile_RawBadgeTip}">
+                <TextBlock Text="{l:Loc Tile_RawBadge}" FontSize="{DynamicResource FontSize.Caption}" />
+              </Border>
               <TextBlock Classes="Secondary"
                          Text="{Binding StatusText}"
                          VerticalAlignment="Center"

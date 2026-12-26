@@ -168,6 +168,12 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
     public partial string TrashWarning { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether a file to remove has a paired RAW file, which stays (MFC-675).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasPairedRaw { get; private set; }
+
+    /// <summary>
     /// Gets the primary button's text: "Resolve", or "Resolve and move N files to trash".
     /// </summary>
     [ObservableProperty]
@@ -246,6 +252,7 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
     private void Apply(DuplicateResolutionPreview preview)
     {
         Preview = preview;
+        HasPairedRaw = preview.Others.Any(member => member.HasPairedRaw);
         var keeper = preview.Keeper;
         KeeperText = localizer.Format("Duplicates_Resolve_KeeperText", keeper.FileName, keeper.DisplayPath, Format.FileSize(keeper.SizeBytes));
         OthersText = localizer.Format(

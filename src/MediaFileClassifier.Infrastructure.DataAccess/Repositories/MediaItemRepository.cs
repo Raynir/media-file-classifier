@@ -340,6 +340,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                 item.Status,
                 item.StatusReason,
                 item.IsFavorite,
+                HasPairedRaw = db.ItemPairs.Any(pair => pair.MainItemId == item.Id),
                 AwaitsReview = item.ReviewStatus == ReviewStatus.Unreviewed && item.Status == MediaItemStatus.Indexed
                     && db.AnalysisRuns.Any(run => run.ItemId == item.Id && run.IsActive && run.Status == AnalysisRunStatus.Completed && run.RejectedAt == null),
                 Duration = metadata == null ? null : metadata.Duration,
@@ -367,7 +368,8 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             FolderOf(row.FolderPath, row.Path),
             row.FolderOffline,
             row.VolumeLabel,
-            row.AwaitsReview))];
+            row.AwaitsReview,
+            row.HasPairedRaw))];
     }
 
     private static string? FolderOf(string? folderPath, RelativePath path)

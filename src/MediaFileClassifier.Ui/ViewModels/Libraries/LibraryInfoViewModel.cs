@@ -209,6 +209,7 @@ public sealed partial class LibraryInfoViewModel : ViewModelBase, IDisposable
         openDuplicateGroups.Value = Format.Number(monitor.Duplicates.OpenGroups);
         wastedSpace.Value = Format.FileSize(monitor.Duplicates.WastedBytes);
         mediaSize.Value = Format.FileSize(statistics.MediaSizeBytes);
+        mediaSize.Note = statistics.IncludesPairedRaw ? localizer.Get("LibraryInfo_IncludesPairedRaw") : null;
         var calculating = localizer.Get("LibraryInfo_Calculating");
         var usage = ReferenceEquals(measuredLibrary, session.Current) ? diskUsage : null;
         database.Value = usage is null ? calculating : Format.FileSize(usage.DatabaseBytes);

@@ -47,6 +47,8 @@ public sealed record DuplicateGroupDetail(
 /// <param name="TagCount">The tags the user set.</param>
 /// <param name="EditedFieldCount">The descriptive fields the user edited.</param>
 /// <param name="IsFavorite">Whether the user marked it as a favorite.</param>
+/// <param name="PairedWith">For a hidden RAW file, the name of its photo (MFC-675).</param>
+/// <param name="HasPairedRaw">Whether a RAW file is hidden behind the member.</param>
 public sealed record DuplicateMemberDetail(
     Id<MediaItem> ItemId,
     string FileName,
@@ -61,7 +63,9 @@ public sealed record DuplicateMemberDetail(
     bool IsAvailable,
     int TagCount,
     int EditedFieldCount,
-    bool IsFavorite)
+    bool IsFavorite,
+    string? PairedWith = null,
+    bool HasPairedRaw = false)
 {
     /// <summary>
     /// Gets how much the user added: tags, edited fields and the favorite mark.
@@ -133,7 +137,9 @@ public sealed class GetDuplicateGroupQueryHandler(ILibrarySession session) : IRe
                 summary.Status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded) && !summary.IsFolderOffline,
                 itemMetadata?.Tags.Count(tag => tag.Source == MetadataSource.User) ?? 0,
                 itemMetadata?.UserValues.Count ?? 0,
-                holder == id ? summary.IsFavorite : mainSummaries.Any(row => row.Id == holder && row.IsFavorite)));
+                holder == id ? summary.IsFavorite : mainSummaries.Any(row => row.Id == holder && row.IsFavorite),
+                holder == id ? null : mainSummaries.FirstOrDefault(row => row.Id == holder)?.FileName,
+                summary.HasPairedRaw));
         }
 
         return new DuplicateGroupDetail(group.Id, group.Type, details, KeeperSuggester.Suggest([.. details.Select(detail => detail.ToCandidate())], request.KeeperOrder));

@@ -48,6 +48,7 @@ public sealed class GetLibraryStatisticsQueryHandler(ILibrarySession session) : 
             return null;
         }
 
-        return Summarize(await library.Items.CountByTypeAndStatusAsync(cancellationToken).ConfigureAwait(false));
+        var statistics = Summarize(await library.Items.CountByTypeAndStatusAsync(cancellationToken).ConfigureAwait(false));
+        return statistics with { IncludesPairedRaw = await library.Pairs.AnyCountedAsync(cancellationToken).ConfigureAwait(false) };
     }
 }

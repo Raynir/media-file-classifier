@@ -20,12 +20,14 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
     /// </summary>
     /// <param name="plan">The plan.</param>
     /// <param name="localizer">UI strings.</param>
-    public BulkResolveDialogViewModel(BulkResolutionPlan plan, Localizer localizer)
+    /// <param name="hasPairedRaw">Whether a file to remove has a paired RAW file, which stays.</param>
+    public BulkResolveDialogViewModel(BulkResolutionPlan plan, Localizer localizer, bool hasPairedRaw = false)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(localizer);
 
         Plan = plan;
+        HasPairedRaw = hasPairedRaw;
         this.localizer = localizer;
         Paths = [.. plan.Paths];
         SummaryText = localizer.Format("Duplicates_Bulk_Summary", Format.Number(plan.Groups.Count), Format.Number(Paths.Count), Format.FileSize(plan.WastedBytes));
@@ -51,6 +53,9 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
 
     /// <summary>Gets a value indicating whether groups are left out.</summary>
     public bool HasSkipped => SkippedText.Length > 0;
+
+    /// <summary>Gets a value indicating whether the dialog says that paired RAW files stay (MFC-675).</summary>
+    public bool HasPairedRaw { get; }
 
     /// <summary>Gets every file to remove.</summary>
     public IReadOnlyList<string> Paths { get; }

@@ -9,6 +9,7 @@
   <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
     <TextBlock Classes="Title" Text="{Binding Question}" TextWrapping="Wrap" />
     <TextBlock Text="{l:Loc RemoveItems_Explanation}" TextWrapping="Wrap" />
+    <TextBlock x:Name="PairedRawNote" Text="{l:Loc RemoveItems_PairedRaw}" IsVisible="{Binding HasPairedRaw}" TextWrapping="Wrap" />
     <CheckBox Content="{l:Loc RemoveItems_DontAskAgain}" IsChecked="{Binding DontAskAgain}" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
       <Button x:Name="RemoveButton" Content="{l:Loc RemoveItems_Remove}" Command="{Binding RemoveCommand}" />

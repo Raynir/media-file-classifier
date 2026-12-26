@@ -43,4 +43,11 @@ public interface IItemPairRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The pairs.</returns>
     Task<IReadOnlyList<ItemPair>> GetPairsAsync(IReadOnlyCollection<Id<MediaItem>> mainItemIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets whether any hidden file counts into the library's media size: one that is neither Missing nor Excluded.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Whether there is one.</returns>
+    Task<bool> AnyCountedAsync(CancellationToken cancellationToken = default);
 }

@@ -4,6 +4,34 @@ What's new in each version of Media File Classifier, in plain words. These are t
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-27
+
+### New
+
+- **Back up and restore your library.** Library › Back up library… saves everything the app knows about your files, such as tags, descriptions, collections and analysis results, to one backup file. Library › Restore library… brings it back, and you can undo a restore within 14 days. Your photos and videos themselves aren't in the backup.
+- **Automatic backups.** Let the app make a backup daily, weekly or monthly while your library is open, and choose how many to keep. Older automatic backups are deleted, but backups you make yourself never are. This is off until you turn it on in Settings › Library › Backups.
+- **Restore a backup as a separate library**, for example on a new computer. Choose Library › Restore library… while no library is open, or "Restore from a backup…" on the welcome screen. If the setup wizard is showing, use the menu or skip the setup first.
+- **Switch between libraries.** A button above the navigation tree shows the open library and lists your other ones. Switching no longer needs a restart, and imports and analysis continue when you open their library again.
+- **More picture formats:** HEIC and HEIF (iPhone photos), AVIF, TIFF, BMP and RAW files from cameras (CR2, CR3, NEF, ARW, DNG and RAF). HEIC and AVIF may need free or low-cost extensions from the Microsoft Store. The app links to them in Settings › General › App data when they're missing.
+- **More video formats:** MOV, MKV, WebM and AVI.
+- **RAW and JPEG pairs are one item.** When a RAW file and its JPEG or HEIC have the same name in the same folder, you see one picture with a RAW badge. The details panel lists the RAW file and can show it in its folder.
+- **Processing that stays out of your way.** On battery, processing now slows down by itself. In Settings › Processing you can also slow it down or pause AI analysis while you use the computer, or let AI analysis run only at certain hours, for example at night. The status bar says why work is slow or waiting, and "Run now" starts it anyway.
+
+### Improved
+
+- Merging many matches from an import report shows its progress and can be cancelled. What was merged so far is kept.
+- The bar on the import report uses patterns as well as colors.
+- A metadata import that was paused when its library closed is offered again when you open that library.
+
+### Fixed
+
+- Quitting or switching libraries while something was being undone could leave it half undone. The app now finishes the undo first.
+- Files imported just before a library closed were never analyzed on their own.
+- Closing a library while import matches were being merged could leave merged matches listed as "Needs review".
+- After a restored backup, "Needs review" could use values from a different import.
+- Opening another library while an import was being undone, or a damaged library was being repaired from a backup, went back to the first library.
+- The copy of the library that "Undo import" replaced could stay on the disk for good.
+
 ## 1.8.0 — 2026-12-24
 
 ### New

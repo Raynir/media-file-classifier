@@ -4,6 +4,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-27
+
 ### Added
 
 - Restore a backup as a separate library (MFC-193, E02-S09): from the welcome screen's "Restore from a backup…", from Library ▸ Restore library… with no library open, or when the chosen backup is of another library. A library that is on this computer already is offered to open, and a second copy only if it can't be opened. A restored library ends the setup wizard. The delete-library dialog says how many backups of the library are kept.

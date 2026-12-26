@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Collections;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Duplicates.Resolution;
@@ -33,10 +34,36 @@ internal static class DuplicateMergeRevert
         MetadataMergeRecord record,
         DateTimeOffset now)
     {
-        // The merge went to the picture that stands for a hidden RAW file (E03-S08-T06).
-        var mains = await library.Pairs.GetMainItemsAsync([keeperId], CancellationToken.None).ConfigureAwait(false);
-        keeperId = mains.GetValueOrDefault(keeperId, keeperId);
+        // The merge went to the picture that stands for a hidden RAW file (E03-S08-T06). When the pair changed since, the
+        // values are on several files (MFC-675); each is reverted where it still holds them.
+        MetadataMergeRevertOutcome? all = null;
+        foreach (var itemId in await PairedItems.ToShownAsync(library, [keeperId, .. record.PairItems], CancellationToken.None).ConfigureAwait(false))
+        {
+            if (await RevertItemAsync(library, publisher, itemId, record, now).ConfigureAwait(false) is not { } outcome)
+            {
+                continue;
+            }
 
+            List<DescriptiveField> reverted = [.. (all?.RevertedFields ?? []).Union(outcome.RevertedFields)];
+            all = new MetadataMergeRevertOutcome(
+                [.. (all?.RemovedTags ?? []).Union(outcome.RemovedTags)],
+                reverted,
+                [.. (all?.KeptFields ?? []).Union(outcome.KeptFields).Except(reverted)])
+            {
+                RemovedCollections = [.. (all?.RemovedCollections ?? []).Union(outcome.RemovedCollections)],
+            };
+        }
+
+        return all;
+    }
+
+    private static async Task<MetadataMergeRevertOutcome?> RevertItemAsync(
+        IOpenLibrary library,
+        IPublisher publisher,
+        Id<MediaItem> keeperId,
+        MetadataMergeRecord record,
+        DateTimeOffset now)
+    {
         MetadataMergeRevertOutcome outcome;
         try
         {

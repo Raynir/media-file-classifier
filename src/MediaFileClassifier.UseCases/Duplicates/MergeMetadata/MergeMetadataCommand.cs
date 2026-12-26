@@ -91,16 +91,21 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
         // A RAW file's metadata is on the picture of its pair (E03-S08-T06): that is where a merge into the RAW file goes,
         // and a hidden RAW file has nothing of its own to give.
         var mains = await library.Pairs.GetMainItemsAsync([request.KeeperId, .. request.MemberIds], cancellationToken).ConfigureAwait(false);
-        return await MergeAsync(
+        var keeperId = mains.GetValueOrDefault(request.KeeperId, request.KeeperId);
+        var hidden = await library.Pairs.GetPairsAsync([keeperId], cancellationToken).ConfigureAwait(false);
+        var result = await MergeAsync(
             library,
             publisher,
             request with
             {
-                KeeperId = mains.GetValueOrDefault(request.KeeperId, request.KeeperId),
+                KeeperId = keeperId,
                 MemberIds = [.. request.MemberIds.Where(id => !mains.ContainsKey(id))],
             },
             clock.GetUtcNow(),
             cancellationToken).ConfigureAwait(false);
+        return hidden.Count == 0 || result.Record is null
+            ? result
+            : result with { Record = result.Record with { PairItems = [keeperId, .. hidden.Select(pair => pair.ItemId)] } };
     }
 
     /// <summary>

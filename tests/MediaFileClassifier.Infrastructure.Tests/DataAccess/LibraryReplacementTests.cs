@@ -209,6 +209,39 @@ public sealed class LibraryReplacementTests : IDisposable
         AssertRecovered(layout, test, "journal free");
     }
 
+    // MFC-365: killed before its first move, or between the database's two moves.
+    [Theory]
+    [InlineData("put back after a restore", 1)]
+    [InlineData("put back after a restore", 2)]
+    [InlineData("put back a database", 1)]
+    [InlineData("put back a database", 2)]
+    public async Task Recovery_TheDatabaseToPutBackIsGone_LeavesTheOneInPlace(string name, int killedAt)
+    {
+        var (test, layout) = Create(name);
+        await KillAsync(layout, test, killedAt);
+        File.Delete(PartPath(layout, test.From, "library.db"));
+        Assert.Equal("live", File.ReadAllText(LibraryReplacement.FindDatabase(layout)));
+
+        await RecoverAsync(layout);
+
+        AssertPlace(layout, place: null, test.Live, "live");
+        AssertPlace(layout, test.Keep, [], "live");
+        Assert.False(LibraryReplacement.IsPending(layout));
+        Assert.Equal(layout.DatabasePath, LibraryReplacement.FindDatabase(layout));
+    }
+
+    [Fact]
+    public async Task Recovery_NoDatabaseIsLeft_IsReportedEveryTime()
+    {
+        var (test, layout) = Create("put back a database");
+        await KillAsync(layout, test, 1);
+        File.Delete(PartPath(layout, test.From, "library.db"));
+        File.Delete(layout.DatabasePath);
+
+        await Assert.ThrowsAsync<LibraryOpenException>(() => RecoverAsync(layout));
+        await Assert.ThrowsAsync<LibraryOpenException>(() => RecoverAsync(layout));
+    }
+
     [Fact]
     public async Task Swap_TheNewDatabaseDisappears_PutsTheOldBack()
     {

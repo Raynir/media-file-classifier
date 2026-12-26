@@ -189,6 +189,55 @@ public sealed class RestoreAsNewTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RestoreAsNew_AKnownLibraryThatDoesntOpen_CanBeRestoredNextToIt()
+    {
+        var archive = Path.Combine(bed.Temporary.Combine("elsewhere"), "Archive.mfc");
+        bed.Settings.Current = new AppSettings { RecentLibraries = [new RecentLibrary(archive, "Archive", LibraryTestBed.Start)] };
+        Assert.Equal(RestoreLibraryAsNewFailure.AlreadyOnThisComputer, (await RestoreAsync(backup)).Failure);
+
+        Assert.True((await bed.SendAsync(new RestoreLibraryAsNewCommand(backup, Parent, "Work") { AllowSecondCopy = true }, Token)).Succeeded);
+
+        Assert.True(File.Exists(Path.Combine(archive, "library.db")));
+        Assert.Equal("2 items, cover cccc", await bed.DescribeOpenAsync());
+
+        // Never of the open one, which can be restored in place.
+        var again = await bed.SendAsync(new RestoreLibraryAsNewCommand(backup, Parent, "Again") { AllowSecondCopy = true }, Token);
+        Assert.Equal((RestoreLibraryAsNewFailure.AlreadyOnThisComputer, Target), (again.Failure, again.LibraryDirectory));
+        Assert.Equal(["Work.mfc"], Entries(Parent));
+    }
+
+    [Fact]
+    public async Task RestoreAsNew_TheLibraryIsOpenedWhileUnpacking_MakesNoSecondOne()
+    {
+        var archive = Path.Combine(bed.Temporary.Combine("elsewhere"), "Archive.mfc");
+        using var opened = new ManualResetEventSlim();
+
+        var result = await RestoreAsync(backup, step =>
+        {
+            if (step.Fraction is > 0 && !opened.IsSet)
+            {
+                Task.Run(() => bed.SendAsync(new OpenLibraryCommand(archive), Token), Token).GetAwaiter().GetResult();
+                opened.Set();
+            }
+        });
+
+        Assert.Equal((RestoreLibraryAsNewFailure.AlreadyOnThisComputer, archive), (result.Failure, result.LibraryDirectory));
+        open = bed.Session.Current;
+        Assert.Equal(archive, open!.Layout.RootDirectory);
+        AssertNothingLeft();
+    }
+
+    [Fact]
+    public async Task RestoreAsNew_TwiceAtOnce_MakesOneLibrary()
+    {
+        var results = await Task.WhenAll(RestoreAsync(backup), RestoreAsync(backup, name: "Second"));
+
+        Assert.Single(results, result => result.Succeeded);
+        Assert.Single(results, result => result.Failure == RestoreLibraryAsNewFailure.AlreadyOnThisComputer);
+        Assert.Single(Entries(Parent));
+    }
+
+    [Fact]
     public async Task RestoreAsNew_TooLittleRoom_SaysHowMuchIsMissing()
     {
         var required = (await bed.SendAsync(new CheckLibraryBackupQuery(backup), Token)).RequiredBytes;

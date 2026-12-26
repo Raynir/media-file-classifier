@@ -258,7 +258,7 @@ While a journal is there, no other swap starts, the clean-up deletes nothing, an
 - `CheckLibraryBackupQuery` checks the picked file, and says whether it's of the open library, needs an update, how much room is missing, and where its library is if this computer has it already. A file that is gone or can't be opened is `NotReadable`.
 
 **Restoring as a new library** (`RestoreLibraryAsNewCommand`), for a backup of another library or when none is open:
-1. If the open library or a reachable recent one has the backup's ID, nothing is restored, and the result names its folder: two libraries with one ID would be taken for the same.
+1. If the open library or a reachable recent one has the backup's ID, nothing is restored, and the result names its folder: two libraries with one ID would be taken for the same. This is checked again after unpacking, and only one such restore runs at a time. `AllowSecondCopy` skips it for a library that doesn't open, so its backup still works; the damaged library stays as it is.
 2. The name and location follow the rules of a new library ("Creating a library").
 3. The backup is unpacked and checked in `mfcrestore-<library ID>-<32 hex>.partial`, next to the new folder and locked, and gets the new name in its database. A cancel ends here.
 4. The folder is renamed to `<name>.mfc`. A folder or file that has appeared there stays, and the restore fails. An empty folder is used.

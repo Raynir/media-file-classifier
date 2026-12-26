@@ -79,6 +79,20 @@ public sealed class RestorableBackupTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Check_ACopyInWalMode_LeavesNothingNextToIt()
+    {
+        var folder = Directory.CreateDirectory(bed.Temporary.Combine("wal")).FullName;
+        var path = Path.Combine(folder, "library.db");
+        File.Copy(await bed.BackUpAsync("db"), path);
+        await ExecuteAsync(path, "PRAGMA journal_mode = WAL");
+        Assert.Single(Directory.GetFiles(folder));
+
+        Assert.Equal(RestoreSourceState.Ok, (await bed.SendAsync(new CheckLibraryBackupQuery(path), Token)).State);
+
+        Assert.Single(Directory.GetFiles(folder));
+    }
+
+    [Fact]
     public async Task Check_Cancelled_Throws()
     {
         var backup = await bed.BackUpAsync();

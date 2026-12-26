@@ -21,7 +21,14 @@ public sealed record RestoreLibraryAsNewCommand(
     string BackupPath,
     string ParentDirectory,
     string Name,
-    IProgress<RestoreLibraryProgress>? Progress = null) : IRequest<RestoreLibraryAsNewResult>;
+    IProgress<RestoreLibraryProgress>? Progress = null) : IRequest<RestoreLibraryAsNewResult>
+{
+    /// <summary>
+    /// Gets a value indicating whether the backup is restored although its library is on this computer already. For a
+    /// library that doesn't open, which is left as it is; the open library is never restored a second time.
+    /// </summary>
+    public bool AllowSecondCopy { get; init; }
+}
 
 /// <summary>
 /// Why a backup wasn't restored as a new library.
@@ -153,12 +160,28 @@ public sealed class RestoreLibraryAsNewCommandHandler(
     ISender sender,
     ILogger<RestoreLibraryAsNewCommandHandler> logger) : IRequestHandler<RestoreLibraryAsNewCommand, RestoreLibraryAsNewResult>
 {
+    // One at a time: a second restore of the same backup finds the library that the first one made.
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
     /// <inheritdoc />
     public async Task<RestoreLibraryAsNewResult> Handle(RestoreLibraryAsNewCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (await FindExistingAsync(request.BackupPath, cancellationToken).ConfigureAwait(false) is { } existing)
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RunAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    private async Task<RestoreLibraryAsNewResult> RunAsync(RestoreLibraryAsNewCommand request, CancellationToken cancellationToken)
+    {
+        if (await FindExistingAsync(request, cancellationToken).ConfigureAwait(false) is { } existing)
         {
             return new(RestoreLibraryAsNewFailure.AlreadyOnThisComputer) { LibraryDirectory = existing };
         }
@@ -201,13 +224,18 @@ public sealed class RestoreLibraryAsNewCommandHandler(
     };
 
     // What is wrong with the file itself is said by the unpacking.
-    private async Task<string?> FindExistingAsync(string backupPath, CancellationToken cancellationToken)
+    private async Task<string?> FindExistingAsync(RestoreLibraryAsNewCommand request, CancellationToken cancellationToken)
     {
         try
         {
-            return await files.IdentifyAsync(backupPath, cancellationToken).ConfigureAwait(false) is { State: RestoreSourceState.Ok, LibraryId: { } id }
-                ? await KnownLibraries.FindAsync(id, session, settings, store, cancellationToken).ConfigureAwait(false)
-                : null;
+            if (await files.IdentifyAsync(request.BackupPath, cancellationToken).ConfigureAwait(false) is not { State: RestoreSourceState.Ok, LibraryId: { } id })
+            {
+                return null;
+            }
+
+            return request.AllowSecondCopy && session.Current?.Library.Id != id
+                ? null
+                : await KnownLibraries.FindAsync(id, session, settings, store, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -238,6 +266,13 @@ public sealed class RestoreLibraryAsNewCommandHandler(
                 MissingBytes = exception.MissingBytes,
                 LocationError = exception.Problem == LibraryRestoreProblem.AlreadyExists ? LibraryLocationError.AlreadyExists : null,
             };
+        }
+
+        if (await FindExistingAsync(request, CancellationToken.None).ConfigureAwait(false) is { } existing)
+        {
+            // The user opened the library itself while the backup was unpacked.
+            await TryDeleteAsync(directory).ConfigureAwait(false);
+            return new(RestoreLibraryAsNewFailure.AlreadyOnThisComputer) { LibraryDirectory = existing };
         }
 
         OpenLibraryResult? opened = null;
@@ -277,7 +312,7 @@ public sealed class RestoreLibraryAsNewCommandHandler(
         }
         catch (Exception exception) when (exception is LibraryOpenException or IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning(exception, "Couldn't delete the restored library {Library}, which didn't open", directory);
+            logger.LogWarning(exception, "Couldn't delete the restored library {Library}, which isn't used", directory);
             return false;
         }
     }

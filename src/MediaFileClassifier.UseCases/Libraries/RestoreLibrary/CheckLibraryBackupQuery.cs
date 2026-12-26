@@ -69,7 +69,7 @@ public sealed record LibraryBackupCheck(RestoreSourceState State)
 
     /// <summary>
     /// Gets the folder of the library when it isn't open but is on this computer already, so it isn't restored as a new
-    /// one but opened and restored there.
+    /// one but opened and restored there. When it doesn't open, <see cref="RestoreLibraryAsNewCommand.AllowSecondCopy"/> helps.
     /// </summary>
     public string? ExistingLibraryDirectory { get; init; }
 }

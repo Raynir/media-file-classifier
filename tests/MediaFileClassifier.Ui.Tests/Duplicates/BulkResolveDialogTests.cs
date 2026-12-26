@@ -26,7 +26,11 @@ public sealed class BulkResolveDialogTests
     {
         var dialog = new BulkResolveDialogViewModel(Plan(), TestLocalizer.EnUs(), hasPairedRaw);
 
-        Assert.Equal(hasPairedRaw, dialog.HasPairedRaw);
+        Assert.Equal(hasPairedRaw, dialog.ShowsPairedRawNote);
+
+        // Only merging removes no photo, so there is nothing to say.
+        dialog.RemoveFromLibrary = false;
+        Assert.False(dialog.ShowsPairedRawNote);
     }
 
     [Fact]

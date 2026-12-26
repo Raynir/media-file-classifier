@@ -141,7 +141,7 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
     /// Gets or sets a value indicating whether the others are removed from the library.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanMoveToTrash))]
+    [NotifyPropertyChangedFor(nameof(CanMoveToTrash), nameof(ShowsPairedRawNote))]
     public partial bool RemoveFromLibrary { get; set; } = true;
 
     /// <summary>
@@ -155,6 +155,11 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
     /// Gets a value indicating whether the trash option can be ticked: only while the others are removed.
     /// </summary>
     public bool CanMoveToTrash => RemoveFromLibrary;
+
+    /// <summary>
+    /// Gets a value indicating whether the dialog says that paired RAW files stay: only when their photo is removed.
+    /// </summary>
+    public bool ShowsPairedRawNote => HasPairedRaw && RemoveFromLibrary;
 
     /// <summary>
     /// Gets the paths of the files that would go to the trash, every one of them.
@@ -171,6 +176,7 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
     /// Gets a value indicating whether a file to remove has a paired RAW file, which stays (MFC-675).
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPairedRawNote))]
     public partial bool HasPairedRaw { get; private set; }
 
     /// <summary>

@@ -28,6 +28,7 @@ public sealed partial class PairedFilesViewModel(
 {
     private readonly ILogger log = logger ?? (ILogger)NullLogger.Instance;
     private int loads;
+    private Id<MediaItem>? shown;
 
     /// <summary>
     /// Gets the files, empty for an item without a pair.
@@ -55,6 +56,14 @@ public sealed partial class PairedFilesViewModel(
     public async Task LoadAsync(Id<MediaItem>? itemId)
     {
         var load = ++loads;
+
+        // Another item's files must not stay, with their buttons, while the query runs.
+        if (itemId != shown)
+        {
+            shown = itemId;
+            Files = [];
+        }
+
         if (itemId is not { } id)
         {
             Files = [];
@@ -64,13 +73,14 @@ public sealed partial class PairedFilesViewModel(
         try
         {
             var files = await sender.Send(new GetPairedFilesQuery(id));
+            IReadOnlyList<ItemLocation> locations = files.Count == 0 ? [] : await sender.Send(new GetItemLocationsQuery([.. files.Select(file => file.Id)]));
             if (load != loads)
             {
                 return;
             }
 
             Header = localizer.Get(files.Count == 1 ? "Details_PairedRaw_One" : "Details_PairedRaw_Other");
-            Files = [.. files.Select(Row)];
+            Files = [.. files.Select(file => Row(file, locations.FirstOrDefault(location => location.ItemId == file.Id)))];
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -89,24 +99,26 @@ public sealed partial class PairedFilesViewModel(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't show a paired file in its folder")]
     private static partial void LogRevealFailed(ILogger logger, Exception exception);
 
-    private PairedFileRow Row(PairedFile file)
+    private PairedFileRow Row(PairedFile file, ItemLocation? location)
     {
         var size = Format.FileSize(file.SizeBytes);
         var canReveal = platform?.CanRevealInFileExplorer == true;
+
+        // An unplugged drive or a gone file has nothing to show.
+        var available = location is { Availability: ItemAvailability.Available };
         return new PairedFileRow(
             file.FileName,
             file.IsMissing ? $"{size} · {localizer.Get("Tile_Badge_Missing")}" : size,
             canReveal,
-            new AsyncRelayCommand(() => RevealAsync(file.Id), () => canReveal && !file.IsMissing));
+            new AsyncRelayCommand(() => RevealAsync(location!), () => canReveal && available && !file.IsMissing));
     }
 
-    private async Task RevealAsync(Id<MediaItem> id)
+    private async Task RevealAsync(ItemLocation location)
     {
         // Buttons run the command without a caller to catch, so a failure is logged, not thrown.
         try
         {
-            var location = (await sender.Send(new GetItemLocationsQuery([id]))).FirstOrDefault();
-            if (location is not null && platform is not null)
+            if (platform is not null)
             {
                 await platform.RevealInFileExplorerAsync(location.Location);
             }

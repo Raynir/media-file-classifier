@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.UseCases.Browsing.ItemLocation;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Tests.Commands;
@@ -59,6 +60,22 @@ public sealed class PairedFilesViewModelTests
         Assert.Equal("NEW.CR3", Assert.Single(section.Files).Name);
     }
 
+    [Fact]
+    public async Task Load_OfAnotherItem_DropsThePreviousFilesBeforeTheAnswer()
+    {
+        var sender = new PairSender { Files = [new(Id<MediaItem>.New(), "IMG_1.CR3", 1, false)] };
+        var section = new PairedFilesViewModel(sender, TestLocalizer.EnUs());
+        await section.LoadAsync(Jpeg);
+
+        var held = new TaskCompletionSource<IReadOnlyList<PairedFile>>();
+        sender.Held = held;
+        var next = section.LoadAsync(Id<MediaItem>.New());
+
+        Assert.False(section.HasFiles);
+        held.SetResult([]);
+        await next;
+    }
+
     private sealed class PairSender : FakeSender
     {
         public IReadOnlyList<PairedFile> Files { get; init; } = [];
@@ -80,6 +97,7 @@ public sealed class PairedFilesViewModelTests
         protected override object? Handle(object request) => request switch
         {
             GetPairedFilesQuery => Files,
+            GetItemLocationsQuery => (IReadOnlyList<ItemLocation>)[],
             _ => throw new NotSupportedException(request.GetType().Name),
         };
     }

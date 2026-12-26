@@ -189,7 +189,7 @@
       An item whose folder is Offline or whose file is Missing (E14-S07, D025): the thumbnail and text are dimmed, the
       badges stay at full strength so the two states stay apart.
     -->
-    <Style Selector="Border.ThumbnailTile.Unavailable controls|MediaThumbnail, Border.ThumbnailTile.Unavailable StackPanel.TileInfo, Border.ListRow.Unavailable controls|MediaThumbnail, Border.ListRow.Unavailable StackPanel.ListName, Border.ListRow.Unavailable views|ListCellsPanel > TextBlock">
+    <Style Selector="Border.ThumbnailTile.Unavailable controls|MediaThumbnail, Border.ThumbnailTile.Unavailable StackPanel.TileInfo, Border.ListRow.Unavailable controls|MediaThumbnail, Border.ListRow.Unavailable Grid.ListName, Border.ListRow.Unavailable views|ListCellsPanel > TextBlock">
       <Setter Property="Opacity" Value="{DynamicResource Opacity.Unavailable}" />
     </Style>
   </UserControl.Styles>
@@ -298,11 +298,13 @@
                                        IsFailed="{Binding IsThumbnailFailed}"
                                        CornerRadius="{DynamicResource Radius.None}" />
             </Panel>
-            <StackPanel views:ListCellsPanel.Column="Name"
-                        Classes="ListName"
-                        Orientation="Horizontal"
-                        Spacing="{DynamicResource Space.XS}"
-                        VerticalAlignment="Center">
+            <!-- Left-aligned, so the badges follow the name; the star column lets a long name trim instead of pushing them out. -->
+            <Panel views:ListCellsPanel.Column="Name">
+            <Grid Classes="ListName"
+                  ColumnDefinitions="Auto,*,Auto,Auto"
+                  ColumnSpacing="{DynamicResource Space.XS}"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center">
               <!-- The source of a "find similar" search (E09-S03, D053). -->
               <Border Classes="TileMarker"
                       IsVisible="{Binding IsSource}"
@@ -310,22 +312,25 @@
                       AutomationProperties.Name="{l:Loc Search_SourceBadge}">
                 <TextBlock Text="{l:Loc Search_SourceBadge}" FontSize="{DynamicResource FontSize.Caption}" />
               </Border>
-              <TextBlock Text="{Binding FileName}"
+              <TextBlock Grid.Column="1"
+                         Text="{Binding FileName}"
                          FontSize="{DynamicResource FontSize.Body}"
                          FontWeight="{DynamicResource FontWeight.Title}"
                          TextTrimming="CharacterEllipsis"
                          Margin="{DynamicResource Padding.Badge}"
                          VerticalAlignment="Center" />
-              <Border x:Name="ListRawMarker" Classes="TileMarker ListRaw"
+              <Border Grid.Column="2" x:Name="ListRawMarker" Classes="TileMarker ListRaw"
                       IsVisible="{Binding HasPairedRaw}"
                       ToolTip.Tip="{l:Loc Tile_RawBadgeTip}">
                 <TextBlock Text="{l:Loc Tile_RawBadge}" FontSize="{DynamicResource FontSize.Caption}" />
               </Border>
-              <views:MatchBadgeStrip Badges="{Binding ListMatchBadges}"
+              <views:MatchBadgeStrip Grid.Column="3"
+                                     Badges="{Binding ListMatchBadges}"
                                      Orientation="Horizontal"
                                      Spacing="{DynamicResource Space.XS}"
                                      VerticalAlignment="Center" />
-            </StackPanel>
+            </Grid>
+            </Panel>
             <TextBlock views:ListCellsPanel.Column="Type" Classes="Secondary" Text="{Binding TypeText}" />
             <TextBlock views:ListCellsPanel.Column="DateTaken" Classes="Secondary" Text="{Binding DateTakenText}" />
             <TextBlock views:ListCellsPanel.Column="Size" Classes="Secondary" Text="{Binding SizeText}" />

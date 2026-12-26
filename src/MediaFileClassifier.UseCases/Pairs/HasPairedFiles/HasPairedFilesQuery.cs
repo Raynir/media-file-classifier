@@ -28,6 +28,7 @@ public sealed class HasPairedFilesQueryHandler(ILibrarySession session) : IReque
         }
 
         var pairs = await library.Pairs.GetPairsAsync(request.ItemIds, cancellationToken).ConfigureAwait(false);
-        return pairs.Count > 0;
+        var items = await library.Items.GetByIdsAsync([.. pairs.Select(pair => pair.ItemId)], cancellationToken).ConfigureAwait(false);
+        return items.Any(item => item.Status != MediaItemStatus.Excluded);
     }
 }

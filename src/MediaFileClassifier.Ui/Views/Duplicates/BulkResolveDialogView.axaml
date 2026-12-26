@@ -30,7 +30,7 @@
                 IsChecked="{Binding MoveToTrash}"
                 IsEnabled="{Binding CanMoveToTrash}"
                 ToolTip.Tip="{l:Loc Duplicates_Resolve_TrashTip}" />
-      <TextBlock x:Name="BulkPairedRawNote" Classes="Secondary" Text="{l:Loc Duplicates_Resolve_PairedRaw}" IsVisible="{Binding HasPairedRaw}" TextWrapping="Wrap" />
+      <TextBlock x:Name="BulkPairedRawNote" Classes="Secondary" Text="{l:Loc Duplicates_Resolve_PairedRaw}" IsVisible="{Binding ShowsPairedRawNote}" TextWrapping="Wrap" />
       <Border x:Name="BulkTrashWarning"
               IsVisible="{Binding MoveToTrash}"
               Background="{DynamicResource Brush.Status.Error.Background}"

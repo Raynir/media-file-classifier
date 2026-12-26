@@ -72,7 +72,7 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
 
     /// <summary>Gets or sets a value indicating whether the others are removed from the library.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanMoveToTrash))]
+    [NotifyPropertyChangedFor(nameof(CanMoveToTrash), nameof(ShowsPairedRawNote))]
     public partial bool RemoveFromLibrary { get; set; } = true;
 
     /// <summary>Gets or sets a value indicating whether the others' files are moved to the trash.</summary>
@@ -81,6 +81,11 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
 
     /// <summary>Gets a value indicating whether the trash option can be ticked: only with removal (D024).</summary>
     public bool CanMoveToTrash => RemoveFromLibrary;
+
+    /// <summary>
+    /// Gets a value indicating whether the dialog says that paired RAW files stay: only when their photo is removed.
+    /// </summary>
+    public bool ShowsPairedRawNote => HasPairedRaw && RemoveFromLibrary;
 
     /// <summary>Gets or sets a value indicating whether the path list is open; ticking the trash opens it.</summary>
     [ObservableProperty]

@@ -32,7 +32,10 @@ public sealed class ResolveGroupDialogTests
 
         Assert.False(Open(preview).HasPairedRaw);
         Assert.False(Open(preview with { Members = [preview.Members[0] with { HasPairedRaw = true }, .. preview.Members.Skip(1)] }).HasPairedRaw);
-        Assert.True(Open(preview with { Members = [preview.Members[0], .. preview.Members.Skip(1).Select(member => member with { HasPairedRaw = true })] }).HasPairedRaw);
+        var paired = Open(preview with { Members = [preview.Members[0], .. preview.Members.Skip(1).Select(member => member with { HasPairedRaw = true })] });
+        Assert.True(paired.ShowsPairedRawNote);
+        paired.RemoveFromLibrary = false;
+        Assert.False(paired.ShowsPairedRawNote);
     }
 
     [Fact]

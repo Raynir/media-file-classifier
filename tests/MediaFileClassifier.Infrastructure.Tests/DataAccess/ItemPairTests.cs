@@ -20,6 +20,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using MediaFileClassifier.UseCases.Duplicates.Review;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
+using MediaFileClassifier.UseCases.Pairs.GetPairedFiles;
 using MediaFileClassifier.UseCases.Pairs.HasPairedFiles;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
@@ -134,6 +135,22 @@ public sealed partial class ItemPairTests : IAsyncLifetime
         await updater.UpdateAsync(Library, [], Token);
         Assert.True(await handler.Handle(new HasPairedFilesQuery([jpeg.Id]), Token));
         Assert.False((await statistics.Handle(new GetLibraryStatisticsQuery(), Token))!.IncludesPairedRaw);
+    }
+
+    // A RAW removed by itself (a resolved duplicate) keeps its pair, but the UI no longer names it.
+    [Fact]
+    public async Task Pair_WithAnExcludedRaw_IsNotReported()
+    {
+        var raw = await AddAsync("a/IMG_1.CR3");
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await updater.UpdateAsync(Library, [], Token);
+        await SetStatusAsync(raw, MediaItemStatus.Excluded);
+        await updater.UpdateAsync(Library, [], Token);
+
+        Assert.Equal(jpeg.Id, await MainOfAsync(raw));
+        Assert.False(Assert.Single(await Library.Items.GetSummariesByIdsAsync([jpeg.Id], Token)).HasPairedRaw);
+        Assert.False(await new HasPairedFilesQueryHandler(bed.Session).Handle(new HasPairedFilesQuery([jpeg.Id]), Token));
+        Assert.Empty(await new GetPairedFilesQueryHandler(bed.Session).Handle(new GetPairedFilesQuery(jpeg.Id), Token));
     }
 
     [Fact]

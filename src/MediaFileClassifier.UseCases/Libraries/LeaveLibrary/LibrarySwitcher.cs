@@ -36,6 +36,27 @@ public sealed partial class LibrarySwitcher(
 
     private readonly SemaphoreSlim gate = new(1, 1);
 
+    // Taken before the gate, for a whole switch or for work that switches several times.
+    private readonly SemaphoreSlim turn = new(1, 1);
+    private readonly AsyncLocal<Turn?> ownTurn = new();
+
+    /// <summary>
+    /// Runs work that closes the open library and opens it again, such as undoing a metadata import. Any other switch or
+    /// close waits until it has ended; the work's own ones don't, because they run in its asynchronous flow.
+    /// </summary>
+    /// <typeparam name="T">What the work gives.</typeparam>
+    /// <param name="run">The work. It must read the open library itself, since a switch may have been waited for.</param>
+    /// <param name="cancellationToken">Cancels the wait for a switch that is running.</param>
+    /// <returns>The work's result.</returns>
+    public async Task<T> RunUninterruptedAsync<T>(Func<Task<T>> run, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+
+        using var taken = await TakeTurnAsync(cancellationToken).ConfigureAwait(false);
+        ownTurn.Value = taken;
+        return await run().ConfigureAwait(false);
+    }
+
     /// <inheritdoc cref="SwitchAsync(string?, Func{CancellationToken, Task{IOpenLibrary}}, bool, CancellationToken)" />
     public Task<LibrarySwitch> SwitchAsync(string? directory, Func<CancellationToken, Task<IOpenLibrary>> open, CancellationToken cancellationToken) =>
         SwitchAsync(directory, open, keepOther: false, cancellationToken);
@@ -53,6 +74,7 @@ public sealed partial class LibrarySwitcher(
     {
         ArgumentNullException.ThrowIfNull(open);
 
+        using var taken = await TakeTurnAsync(cancellationToken).ConfigureAwait(false);
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -112,16 +134,19 @@ public sealed partial class LibrarySwitcher(
     /// <summary>
     /// Closes the open library, stopping its work, e.g. before it's deleted or its database is replaced.
     /// </summary>
-    /// <param name="library">The library to close. Nothing happens when it isn't the open one any more.</param>
+    /// <param name="library">
+    /// The library to close, also when it was closed and opened again meanwhile. Nothing happens when another one is open.
+    /// </param>
     /// <returns>A task that completes when the library is closed and its lock released.</returns>
     public async Task CloseAsync(IOpenLibrary library)
     {
+        using var taken = await TakeTurnAsync(CancellationToken.None).ConfigureAwait(false);
         await gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (ReferenceEquals(session.Current, library))
+            if (session.Current is { } current && RecentLibraries.SamePath(current.Layout.RootDirectory, library.Layout.RootDirectory))
             {
-                using var stopped = await StopLostWorkAsync(library).ConfigureAwait(false);
+                using var stopped = await StopLostWorkAsync(current).ConfigureAwait(false);
                 await session.SetCurrentAsync(null).ConfigureAwait(false);
             }
         }
@@ -161,7 +186,23 @@ public sealed partial class LibrarySwitcher(
     }
 
     /// <inheritdoc />
-    public void Dispose() => gate.Dispose();
+    public void Dispose()
+    {
+        gate.Dispose();
+        turn.Dispose();
+    }
+
+    // Null in the flow of work that has the turn already. A task it left running keeps the ended turn, which counts for nothing.
+    private async Task<Turn?> TakeTurnAsync(CancellationToken cancellationToken)
+    {
+        if (ownTurn.Value is { HasEnded: false })
+        {
+            return null;
+        }
+
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return new Turn(turn);
+    }
 
     private static LibraryOpenException Unusable(IOpenLibrary library, Exception exception) =>
         exception as LibraryOpenException ?? new LibraryOpenException(LibraryOpenError.NotWritable, library.Layout.RootDirectory, exception);
@@ -308,6 +349,19 @@ public sealed partial class LibrarySwitcher(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Couldn't open {Library} again after the next library failed")]
     private partial void LogNotReturned(Exception exception, string? library);
+
+    private sealed class Turn(SemaphoreSlim turn) : IDisposable
+    {
+        private volatile bool hasEnded;
+
+        public bool HasEnded => hasEnded;
+
+        public void Dispose()
+        {
+            hasEnded = true;
+            turn.Release();
+        }
+    }
 }
 
 /// <summary>

@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
@@ -67,12 +68,14 @@ public sealed record UndoPackageImportResult(UndoImportOutcome Outcome, string? 
 /// Handles <see cref="UndoPackageImportCommand"/>.
 /// </summary>
 /// <param name="session">Holds the open library.</param>
+/// <param name="switcher">Makes a library switch wait for the undo, which closes and opens the library.</param>
 /// <param name="sender">Restores the backup.</param>
 /// <param name="imports">The state of the imports.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
 public sealed class UndoPackageImportCommandHandler(
     ILibrarySession session,
+    LibrarySwitcher switcher,
     ISender sender,
     PackageImports imports,
     TimeProvider clock,
@@ -91,7 +94,8 @@ public sealed class UndoPackageImportCommandHandler(
 
         try
         {
-            return await UndoAsync(request.ImportId, cancellationToken).ConfigureAwait(false);
+            // Another library opened meanwhile would be closed again, or get the last steps of this one (D1094).
+            return await switcher.RunUninterruptedAsync(() => UndoAsync(request.ImportId, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
         finally
         {

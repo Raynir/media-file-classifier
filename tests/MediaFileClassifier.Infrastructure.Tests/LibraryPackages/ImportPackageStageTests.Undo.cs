@@ -31,6 +31,7 @@ using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
+using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
 using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -168,6 +169,67 @@ public sealed partial class ImportPackageStageTests
 
         Assert.Equal(UndoImportOutcome.ImportRunning, (await app.UndoAsync(import.Id)).Outcome);
         Assert.Equal([import.BackupFileName], Backups());
+    }
+
+    // MFC-365: the undo closes and opens the library itself, so it must not wait for the switch that waits for it.
+    [Theory]
+    [InlineData("before the library closes")]
+    [InlineData("while it's closed")]
+    [InlineData("during the check at the end")]
+    public async Task Undo_AnotherLibraryIsOpenedMeanwhile_ThatOneOpensOnceTheUndoHasEnded(string when)
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var first = app.Layout.RootDirectory;
+        var other = await CreateOtherLibraryAsync();
+        Task<OpenLibraryResult>? switching = null;
+        undoStep.Reached = async step =>
+        {
+            if (step == when)
+            {
+                undoStep.Reached = _ => Task.CompletedTask;
+                switching = await ClickAsync(() => app.Sender.Send(new OpenLibraryCommand(other), Token));
+            }
+        };
+
+        var undone = await app.UndoAsync(import.Id).WaitAsync(TimeSpan.FromSeconds(60), Token);
+        Assert.NotNull(switching);
+        var opened = await switching.WaitAsync(TimeSpan.FromSeconds(60), Token);
+
+        Assert.Equal(UndoImportOutcome.Done, undone.Outcome);
+        Assert.True(opened.Succeeded);
+        Assert.Equal(other, app.Layout.RootDirectory);
+        Assert.Empty(await app.ActivityAsync());
+
+        Assert.True((await app.Sender.Send(new OpenLibraryCommand(first), Token)).Succeeded);
+        Assert.False(await app.IsFavoriteAsync(Target("beach").Id));
+        Assert.Null(await app.Library.ImportReport.GetAsync(Token));
+        Assert.Single(await app.ActivityAsync());
+    }
+
+    [Fact]
+    public async Task Undo_TheLibraryIsClosedMeanwhile_ItClosesOnceTheUndoHasEnded()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var library = app.Library;
+        Task? closing = null;
+        undoStep.Reached = async step =>
+        {
+            if (step == "while it's closed")
+            {
+                undoStep.Reached = _ => Task.CompletedTask;
+                closing = await ClickAsync(() => app.Switcher.CloseAsync(library));
+            }
+        };
+
+        var undone = await app.UndoAsync(import.Id).WaitAsync(TimeSpan.FromSeconds(60), Token);
+        Assert.NotNull(closing);
+        await closing.WaitAsync(TimeSpan.FromSeconds(60), Token);
+
+        Assert.Equal(UndoImportOutcome.Done, undone.Outcome);
+        Assert.Null(app.Session.Current);
     }
 
     [Fact]
@@ -456,6 +518,22 @@ public sealed partial class ImportPackageStageTests
         Assert.Empty(details.Items);
     }
 
+    // Starts what the user does meanwhile, which isn't part of the undo's flow, and doesn't wait for its end.
+    private static Task<T> ClickAsync<T>(Func<T> start)
+        where T : Task
+    {
+        using (ExecutionContext.SuppressFlow())
+        {
+            return Task.Factory.StartNew(start, Token, TaskCreationOptions.None, TaskScheduler.Default);
+        }
+    }
+
+    private async Task<string> CreateOtherLibraryAsync()
+    {
+        await using var other = await set.Target.Store.CreateAsync(Path.GetDirectoryName(Layout.RootDirectory)!, "other", Token);
+        return other.Layout.RootDirectory;
+    }
+
     private async Task<PackageImport> ImportAsync()
     {
         await RunAsync();
@@ -489,7 +567,10 @@ public sealed partial class ImportPackageStageTests
             // Without the folder check, which needs the file system services.
             .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(provider => new HookedOpen(
                 new OpenLibraryCommandHandler(set.Target.Store, provider.GetRequiredService<LibrarySwitcher>(), settings, set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance),
-                afterFailedOpen))
+                afterFailedOpen,
+                undoStep))
+            .AddSingleton(undoStep)
+            .AddTransient(typeof(IPipelineBehavior<,>), typeof(UndoSteps<,>))
             .AddTransient<IRequestHandler<CheckFolderAvailabilityCommand, IReadOnlyList<IndexedFolder>>, NoFolderCheck>()
             .BuildServiceProvider();
         return new App(session, services);
@@ -501,10 +582,37 @@ public sealed partial class ImportPackageStageTests
         set.Target.Clock,
         NullLogger<LibraryRestoreFiles>.Instance);
 
-    private sealed class HookedOpen(OpenLibraryCommandHandler inner, Action? afterFailure) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
+    private readonly UndoStep undoStep = new();
+
+    // Tells where an undo is.
+    private sealed class UndoStep
+    {
+        public Func<string, Task> Reached { get; set; } = _ => Task.CompletedTask;
+    }
+
+    private sealed class UndoSteps<TRequest, TResponse>(UndoStep step) : IPipelineBehavior<TRequest, TResponse>
+        where TRequest : notnull
+    {
+        public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+        {
+            if (request is RestoreDatabaseCommand)
+            {
+                await step.Reached("before the library closes");
+            }
+            else if (request is CheckLibraryIntegrityQuery)
+            {
+                await step.Reached("during the check at the end");
+            }
+
+            return await next(cancellationToken);
+        }
+    }
+
+    private sealed class HookedOpen(OpenLibraryCommandHandler inner, Action? afterFailure, UndoStep step) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
     {
         public async Task<OpenLibraryResult> Handle(OpenLibraryCommand request, CancellationToken cancellationToken)
         {
+            await step.Reached("while it's closed");
             var result = await inner.Handle(request, cancellationToken);
             if (!result.Succeeded)
             {

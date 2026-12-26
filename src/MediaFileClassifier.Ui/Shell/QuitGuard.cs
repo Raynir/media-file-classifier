@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
@@ -63,7 +64,7 @@ public sealed partial class QuitGuard(
             if (undoing)
             {
                 // Before this returns: Windows reads the reason as soon as the closing is refused.
-                shutdownBlock ??= shutdownBlocker?.Block(window, localizer["QuitUndo_Reason"]);
+                shutdownBlock ??= shutdownBlocker?.Block(window.TryGetPlatformHandle()?.Handle ?? nint.Zero, localizer["QuitUndo_Reason"]);
             }
 
             if (!readyToClose && unsaved is { HasUnsavedChanges: true })
@@ -144,8 +145,10 @@ public sealed partial class QuitGuard(
     {
         ArgumentNullException.ThrowIfNull(ask);
 
+        // Before the first await: an undo that ends during it must not bring the confirmation up behind the shutdown screen.
+        var skipConfirmation = shuttingDown && work is { HasRunningUndo: true };
         var pending = await jobs.CountPendingAsync().ConfigureAwait(true);
-        if (askBeforeQuitting && !(shuttingDown && work is { HasRunningUndo: true }) && pending > 0 && settings.Get(processing.ConfirmQuitWhileProcessing))
+        if (askBeforeQuitting && !skipConfirmation && pending > 0 && settings.Get(processing.ConfirmQuitWhileProcessing))
         {
             var confirmation = new QuitConfirmationViewModel(pending, localizer);
             if (!await ask(confirmation).ConfigureAwait(true))
@@ -159,23 +162,7 @@ public sealed partial class QuitGuard(
             }
         }
 
-        var undos = work?.FinishUndosAsync() ?? Task.CompletedTask;
-        if (!undos.IsCompleted)
-        {
-            var finishing = FinishAsync(undos);
-            try
-            {
-                await (whileUndoing?.Invoke(finishing) ?? finishing).ConfigureAwait(true);
-            }
-            finally
-            {
-                // Whatever the dialog did, the undo ends before the app does.
-                await undos.ConfigureAwait(true);
-            }
-
-            await finishing.ConfigureAwait(true);
-        }
-
+        await FinishUndosAsync(whileUndoing).ConfigureAwait(true);
         await jobs.StopAsync().ConfigureAwait(true);
         return true;
     }
@@ -193,6 +180,28 @@ public sealed partial class QuitGuard(
         };
         confirmation.Answered += (_, quit) => dialog.Close(quit);
         return dialog.ShowDialog<bool>(owner);
+    }
+
+    private async Task FinishUndosAsync(Func<Task, Task>? whileUndoing)
+    {
+        var undos = work?.FinishUndosAsync() ?? Task.CompletedTask;
+        if (undos.IsCompleted)
+        {
+            return;
+        }
+
+        var finishing = FinishAsync(undos);
+        try
+        {
+            await (whileUndoing?.Invoke(finishing) ?? finishing).ConfigureAwait(true);
+        }
+        finally
+        {
+            // Whatever the dialog did, the undo ends before the app does.
+            await undos.ConfigureAwait(true);
+        }
+
+        await finishing.ConfigureAwait(true);
     }
 
     private async Task FinishAsync(Task undos)
@@ -280,9 +289,14 @@ public sealed partial class QuitGuard(
         {
             // The app must still close; interrupted work is queued again when the library opens (E05-S01-T05).
             LogStopFailed(exception);
-            if (work is not null)
+            try
             {
-                await work.FinishUndosAsync().ConfigureAwait(true);
+                await FinishUndosAsync(finished => ShowUndoDialogAsync(window, finished)).ConfigureAwait(true);
+            }
+            catch (Exception dialogException)
+            {
+                // Only the dialog can fail here; the undo has ended.
+                LogStopFailed(dialogException);
             }
 
             quit = true;

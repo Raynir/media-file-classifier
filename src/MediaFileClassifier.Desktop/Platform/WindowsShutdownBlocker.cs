@@ -1,5 +1,4 @@
-using Avalonia.Controls;
-using MediaFileClassifier.Ui.Shell;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Desktop.Platform;
@@ -12,17 +11,14 @@ namespace MediaFileClassifier.Desktop.Platform;
 internal sealed partial class WindowsShutdownBlocker(ILogger<WindowsShutdownBlocker> logger) : IShutdownBlocker
 {
     /// <inheritdoc />
-    public IDisposable Block(Window window, string reason)
+    public IDisposable Block(nint window, string reason)
     {
-        ArgumentNullException.ThrowIfNull(window);
-
-        var handle = window.TryGetPlatformHandle()?.Handle ?? nint.Zero;
-        if (handle != nint.Zero && !NativeMethods.ShutdownBlockReasonCreate(handle, reason))
+        if (window != nint.Zero && !NativeMethods.ShutdownBlockReasonCreate(window, reason))
         {
             LogNotGiven();
         }
 
-        return new Reason(handle);
+        return new Reason(window);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Windows didn't take the reason for holding its shutdown")]

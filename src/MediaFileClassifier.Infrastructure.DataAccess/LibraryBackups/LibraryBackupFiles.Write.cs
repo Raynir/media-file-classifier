@@ -306,7 +306,8 @@ internal sealed partial class LibraryBackupFiles
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT "name", "schema_version", (SELECT count(*) FROM "media_item" WHERE "status" <> $excluded) FROM "library"
+            SELECT "name", "schema_version", (SELECT count(*) FROM "media_item" i WHERE "status" <> $excluded
+                AND NOT EXISTS (SELECT 1 FROM "item_pair" p WHERE p."item_id" = i."id")) FROM "library"
             """;
         command.Parameters.AddWithValue("$excluded", (int)MediaItemStatus.Excluded);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);

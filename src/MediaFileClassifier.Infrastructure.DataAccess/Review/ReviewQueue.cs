@@ -8,6 +8,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,6 +31,9 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
     private static readonly string Reviewed = ((int)ReviewStatus.Reviewed).ToString(CultureInfo.InvariantCulture);
     private static readonly string Completed = ((int)AnalysisRunStatus.Completed).ToString(CultureInfo.InvariantCulture);
     private static readonly string NoConfidence = LowestConfidence.NoConfidence.ToString(CultureInfo.InvariantCulture);
+
+    // A RAW file hidden behind its picture is reviewed with the picture (E03-S08-T06).
+    private static readonly string Shown = HiddenItems.IsShown("m");
 
     // The item has AI results to review: an active, completed run that isn't rejected (AnalysisRun.ProvidesAiLayer).
     private static readonly string HasAiResults = $"""
@@ -124,7 +128,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
                 await using var command = db.Database.GetDbConnection().CreateCommand();
                 command.CommandText = $"""
                     SELECT EXISTS (SELECT 1 FROM "media_item" m
-                        WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND m."lowest_confidence" < {NoConfidence})
+                        WHERE m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND m."lowest_confidence" < {NoConfidence} AND {Shown})
                     """;
                 return Convert.ToInt64(await command.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture) != 0;
             },
@@ -150,7 +154,7 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
                             count(*) FILTER (WHERE m."review_status" = {Reviewed}),
                             count(*) FILTER (WHERE m."review_status" = {Unreviewed} AND {HasAiResults})
                         FROM "media_item" m
-                        WHERE m."status" = {Indexed}
+                        WHERE m."status" = {Indexed} AND {Shown}
                         """);
                 AppendScope(sql, command, scope);
                 command.CommandText = sql.ToString();
@@ -166,9 +170,9 @@ internal sealed class ReviewQueue(LibraryConnectionFactory connections) : IRevie
     // (only those with a staged run, for the staged part).
     private static string QueueCondition(ReviewQueueScope scope) => scope switch
     {
-        ReviewQueueScope.WithSuggestionsScope { StagedOnly: true } => $"""m."status" = {Indexed} AND {HasStagedRun}""",
-        ReviewQueueScope.WithSuggestionsScope => $"""m."status" = {Indexed} AND {HasSuggestions}""",
-        _ => $"""m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {HasAiResults}""",
+        ReviewQueueScope.WithSuggestionsScope { StagedOnly: true } => $"""m."status" = {Indexed} AND {Shown} AND {HasStagedRun}""",
+        ReviewQueueScope.WithSuggestionsScope => $"""m."status" = {Indexed} AND {Shown} AND {HasSuggestions}""",
+        _ => $"""m."review_status" = {Unreviewed} AND m."status" = {Indexed} AND {Shown} AND {HasAiResults}""",
     };
 
     // Order: scored items by confidence ascending, then unscored ones (stored as LowestConfidence.NoConfidence); ties by

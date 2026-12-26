@@ -72,7 +72,7 @@ internal sealed partial class CollectionRepository
                         FROM "tree" t
                         JOIN "collection_membership" m ON m."collection_id" = t."id"
                         JOIN "media_item" i ON i."id" = m."item_id"
-                        WHERE i."status" <> {(int)MediaItemStatus.Excluded}
+                        WHERE i."status" <> {(int)MediaItemStatus.Excluded} AND NOT EXISTS (SELECT 1 FROM "item_pair" p WHERE p."item_id" = i."id")
                         GROUP BY t."ancestor_id"
                         """)
                     .ToListAsync(token)

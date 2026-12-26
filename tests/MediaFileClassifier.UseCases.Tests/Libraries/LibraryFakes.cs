@@ -170,6 +170,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
+    public IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
+
     public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 
     public IEmbeddingRepository? EmbeddingList { get; set; }

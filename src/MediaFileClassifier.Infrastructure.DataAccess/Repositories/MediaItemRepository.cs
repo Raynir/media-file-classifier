@@ -153,17 +153,17 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         connections.ReadAsync<IReadOnlyList<FolderItemCount>>(
             async (db, token) => (await db.MediaItems
                     .GroupBy(item => new { item.FolderId, item.Status })
-                    .Select(group => new { group.Key.FolderId, group.Key.Status, Count = group.Count() })
+                    .Select(group => new { group.Key.FolderId, group.Key.Status, Count = group.Count(), Hidden = group.Count(item => db.ItemPairs.Any(pair => pair.ItemId == item.Id)) })
                     .ToListAsync(token)
                     .ConfigureAwait(false))
-                .ConvertAll(row => new FolderItemCount(row.FolderId, row.Status, row.Count)),
+                .ConvertAll(row => new FolderItemCount(row.FolderId, row.Status, row.Count) { Hidden = row.Hidden }),
             cancellationToken);
 
     public Task<IReadOnlyList<ItemStatisticsCount>> CountByTypeAndStatusAsync(CancellationToken cancellationToken = default) =>
         connections.ReadAsync<IReadOnlyList<ItemStatisticsCount>>(
             async (db, token) => (await db.MediaItems
                     .GroupBy(item => new { item.MediaType, item.Status })
-                    .Select(group => new { group.Key.MediaType, group.Key.Status, Count = group.Count(), SizeBytes = group.Sum(item => item.SizeBytes) })
+                    .Select(group => new { group.Key.MediaType, group.Key.Status, Count = group.Count(item => !db.ItemPairs.Any(pair => pair.ItemId == item.Id)), SizeBytes = group.Sum(item => item.SizeBytes) })
                     .ToListAsync(token)
                     .ConfigureAwait(false))
                 .ConvertAll(row => new ItemStatisticsCount(row.MediaType, row.Status, row.Count, row.SizeBytes)),
@@ -1213,7 +1213,8 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         return deleted;
     }
 
-    // The items a filter shows; a null filter shows every item, the Excluded ones too.
+    // The items a filter shows; a null filter shows every item, also the Excluded ones and those hidden
+    // behind the main item of their pair.
     private static IQueryable<MediaItem> Filter(LibraryDbContext db, MediaItemFilter? filter, IQueryable<MediaItem>? items = null)
     {
         items ??= db.MediaItems;
@@ -1222,7 +1223,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             return items;
         }
 
-        items = items.Where(item => item.Status != MediaItemStatus.Excluded);
+        items = items.WithoutHidden(db).Where(item => item.Status != MediaItemStatus.Excluded);
         if (filter.FolderId is { } folderId)
         {
             items = items.Where(item => item.FolderId == folderId);

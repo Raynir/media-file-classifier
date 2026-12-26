@@ -65,6 +65,23 @@ internal sealed class MediaItemConfiguration : IEntityTypeConfiguration<MediaIte
 }
 
 /// <summary>
+/// Maps <see cref="ItemPair"/>, keyed by the hidden item. Deleting either item deletes the pair. The queue and the triggers
+/// that keep the pairs current are in the migration of library schema 33.
+/// </summary>
+internal sealed class ItemPairConfiguration : IEntityTypeConfiguration<ItemPair>
+{
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<ItemPair> builder)
+    {
+        builder.HasKey(pair => pair.ItemId);
+        builder.Property(pair => pair.PairedAt);
+        builder.HasOne<MediaItem>().WithOne().HasForeignKey<ItemPair>(pair => pair.ItemId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<MediaItem>().WithMany().HasForeignKey(pair => pair.MainItemId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(pair => pair.MainItemId);
+    }
+}
+
+/// <summary>
 /// Maps <see cref="TechnicalMetadata"/>, one per item.
 /// </summary>
 internal sealed class TechnicalMetadataConfiguration : IEntityTypeConfiguration<TechnicalMetadata>

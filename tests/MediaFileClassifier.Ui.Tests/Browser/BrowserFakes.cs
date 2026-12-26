@@ -189,6 +189,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
+        public IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
+
         public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 
         public MediaFileClassifier.Infrastructure.Abstractions.Repositories.IEmbeddingRepository Embeddings => throw new NotSupportedException();

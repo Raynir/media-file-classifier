@@ -32,7 +32,7 @@ internal sealed partial class CollectionRepository(
                 var collections = await db.Collections.AsNoTracking().ToListAsync(token).ConfigureAwait(false);
                 var counts = await (
                         from membership in db.CollectionMemberships
-                        join item in db.MediaItems on membership.ItemId equals item.Id
+                        join item in db.MediaItems.WithoutHidden(db) on membership.ItemId equals item.Id
                         where item.Status != MediaItemStatus.Excluded
                         group membership by membership.CollectionId into members
                         select new { CollectionId = members.Key, Count = members.Count() })

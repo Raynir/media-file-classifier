@@ -616,10 +616,10 @@ public static class UiModule
         services.AddTransient<ViewModels.Backups.BackUpLibraryViewModel>();
         services.AddTransient<ViewModels.Backups.RestoreLibraryViewModel>();
         services.AddTransient<Func<ViewModels.Backups.RestoreLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>);
-        services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.BackupDialogs(
+        services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.RestoreChoiceDialogs(new Backups.BackupDialogs(
             provider.GetRequiredService<ViewModels.Backups.BackUpLibraryViewModel>,
             provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>,
-            provider.GetRequiredService<Localization.Localizer>()));
+            provider.GetRequiredService<Localization.Localizer>()), provider.GetRequiredService<UseCases.Libraries.ScheduledBackups.RestoreChoice>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Backups.BackupCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Backups.BackupStatusSegment>());
     }

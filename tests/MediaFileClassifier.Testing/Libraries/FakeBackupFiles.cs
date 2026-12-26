@@ -50,7 +50,7 @@ public sealed class FakeBackupFiles : ILibraryBackupFiles
 
         return Failure is { } failure
             ? throw failure
-            : new LibraryBackupFile(WrittenPath, 1, new LibraryBackupInfo(1, library.Library.Id, "backup", DateTimeOffset.UnixEpoch, "1", 1, 0, 0, options.IsAutomatic, options.IncludeThumbnails));
+            : new LibraryBackupFile(WrittenPath, 1, new LibraryBackupInfo(1, library.Library.Id, "backup", WrittenAt, "1", 1, 0, 0, options.IsAutomatic, options.IncludeThumbnails));
     }
 
     /// <inheritdoc />
@@ -91,6 +91,9 @@ public sealed class FakeBackupFiles : ILibraryBackupFiles
 
     /// <summary>Gets or sets where the written backup is.</summary>
     public string WrittenPath { get; set; } = "path";
+
+    /// <summary>Gets or sets when the written backup was made.</summary>
+    public DateTimeOffset WrittenAt { get; set; } = DateTimeOffset.UnixEpoch;
 
     /// <summary>Gets or sets what listing throws.</summary>
     public Exception? ListFailure { get; set; }

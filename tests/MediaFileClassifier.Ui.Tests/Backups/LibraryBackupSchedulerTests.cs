@@ -101,6 +101,13 @@ public sealed class LibraryBackupSchedulerTests
             Assert.Empty(bed.Backups);
         }
 
+        var restoreWindow = new TaskCompletionSource();
+        var shown = new RestoreChoiceDialogs(new HeldDialogs(restoreWindow.Task), bed.Choice).ShowRestoreAsync();
+        bed.Clock.Advance(Delay);
+        Assert.Empty(bed.Backups);
+        restoreWindow.SetResult();
+        await shown;
+
         bed.Runner.IsDialogOpen = true;
         bed.Clock.Advance(Delay);
         Assert.Empty(bed.Backups);
@@ -166,6 +173,51 @@ public sealed class LibraryBackupSchedulerTests
         bed.Fail(BackUpLibraryFailure.NotWritable);
         Assert.Equal(2, bed.Toasts.Count);
         await Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Failed_TryAgainCancelled_TellsTheSameReasonTheNextTime() => RunAsync(BackupInterval.Daily, async bed =>
+    {
+        bed.Clock.Advance(Delay);
+        bed.Fail(BackUpLibraryFailure.NotWritable);
+        _ = bed.Toasts[0].Action!.Run!();
+        await bed.Runner.CancelAndWaitAsync();
+
+        bed.Clock.Advance(TimeSpan.FromDays(1));
+        bed.Fail(BackUpLibraryFailure.NotWritable);
+
+        Assert.Equal(2, bed.Toasts.Count);
+    });
+
+    [Fact]
+    public Task TryAgain_OnAManualBackupsToast_RepeatsThatOne_ThoughAnAutomaticOneRanSince() => RunAsync(BackupInterval.Daily, async bed =>
+    {
+        _ = bed.Runner.StartAsync("Photos", BackupBed.Folder, includeThumbnails: false);
+        bed.Fail(BackUpLibraryFailure.Other);
+        bed.Clock.Advance(Delay);
+        await bed.Runner.CancelAndWaitAsync();
+
+        _ = bed.Toasts[0].Action!.Run!();
+
+        var command = bed.Bed.Sender.Last.Command;
+        Assert.Equal((BackupBed.Folder, false, false), (command.Folder, command.IncludeThumbnails, command.IsAutomatic));
+    });
+
+    [Fact]
+    public Task AnotherLibrary_HasItsOwnToast_AndTryAgainOfTheFirstDoesNothingThere() => RunAsync(BackupInterval.Daily, async bed =>
+    {
+        bed.Clock.Advance(Delay);
+        bed.Fail(BackUpLibraryFailure.NotWritable);
+        var other = await bed.Bed.OpenAsync("Archive");
+        bed.Bed.Settings.SaveAutomatic(other.Library.Id, new AutomaticBackupOptions(BackupInterval.Daily));
+        bed.Clock.Advance(Delay + Minute);
+        Assert.Equal(2, bed.Backups.Count);
+        bed.Fail(BackUpLibraryFailure.NotWritable);
+
+        Assert.Equal(2, bed.Toasts.Count);
+        Assert.NotEqual(bed.Toasts[0].Key, bed.Toasts[1].Key);
+        _ = bed.Toasts[0].Action!.Run!();
+        Assert.Equal(2, bed.Backups.Count);
     });
 
     [Fact]
@@ -297,13 +349,22 @@ public sealed class LibraryBackupSchedulerTests
         await body(bed);
     });
 
+    private sealed class HeldDialogs(Task closed) : IBackupDialogs
+    {
+        public Task ShowBackUpAsync() => closed;
+
+        public Task ShowRestoreAsync() => closed;
+
+        public Task ShowUndoRestoreAsync(string restoreId) => closed;
+    }
+
     private sealed class ScheduleBed : IDisposable
     {
         public ScheduleBed()
         {
             Library = BackupBed.Library();
             Runner = new LibraryBackupRunner(Bed.Sender, Bed.Notifications, Bed.Platform, Bed.Localizer, post: action => action(), session: Session, maintenance: Maintenance, settings: Bed.Settings, clock: Clock);
-            Scheduler = new LibraryBackupScheduler(Session, Runner, Bed.Settings, Bed.Sender, Clock, Restores, post: action => action());
+            Scheduler = new LibraryBackupScheduler(Session, Runner, Bed.Settings, Bed.Sender, Clock, Restores, Choice, post: action => action());
             Bed.Sender.Answer = request =>
             {
                 Assert.IsType<IsBackupDriveConnectedQuery>(request);
@@ -317,6 +378,8 @@ public sealed class LibraryBackupSchedulerTests
         public MaintenanceRunner Maintenance { get; } = new();
 
         public RestoreActivity Restores { get; } = new();
+
+        public RestoreChoice Choice { get; } = new();
 
         public LibraryBackupRunner Runner { get; }
 

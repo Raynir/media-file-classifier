@@ -78,7 +78,6 @@ public sealed partial class LibraryBackupRunner(
     private readonly HashSet<(Id<Library> Library, BackUpLibraryFailure Failure)> told = [];
     private IOpenLibrary? library;
     private int keepLast;
-    private bool isRetry;
     private bool stopped;
     private bool watching;
 
@@ -185,7 +184,7 @@ public sealed partial class LibraryBackupRunner(
             return Task.CompletedTask;
         }
 
-        toasts?.Dismiss(ToastKey);
+        toasts?.Dismiss(KeyFor(session?.Current));
         return Start(libraryName, folder, includeThumbnails, isAutomatic: false);
     }
 
@@ -210,10 +209,11 @@ public sealed partial class LibraryBackupRunner(
 
         var options = settings.Automatic(current.Id);
         keepLast = options.KeepLast;
-        isRetry = retry;
         if (retry)
         {
-            toasts?.Dismiss(ToastKey);
+            // The toast is gone, so the reason is told again, also when only a later try fails for it.
+            told.RemoveWhere(entry => entry.Library == current.Id);
+            toasts?.Dismiss(KeyFor(session.Current));
         }
 
         return Start(current.Name, settings.Folder(current.Id, current.Name), options.IncludeThumbnails, isAutomatic: true);
@@ -241,9 +241,11 @@ public sealed partial class LibraryBackupRunner(
     /// another folder.
     /// </summary>
     /// <returns>A task that completes when it has ended.</returns>
-    public Task RetryAsync()
+    public Task RetryAsync() => RetryAsync(LastAttempt());
+
+    private Task RetryAsync(Attempt attempt)
     {
-        if (Folder.Length == 0 || session?.Current?.Library.Id != library?.Library.Id)
+        if (attempt.Folder.Length == 0 || session?.Current?.Library.Id != attempt.Library)
         {
             return Task.CompletedTask;
         }
@@ -251,11 +253,11 @@ public sealed partial class LibraryBackupRunner(
         // Pressed on the toast while the window is closed: say why nothing starts, and offer it again.
         if (BlockedReason is { } reason && !IsDialogOpen)
         {
-            NotifyFailed(reason);
+            NotifyFailed(reason, attempt);
             return Task.CompletedTask;
         }
 
-        return IsAutomatic ? StartAutomaticAsync(retry: true) : StartAsync(LibraryName, Folder, IncludeThumbnails);
+        return attempt.IsAutomatic ? StartAutomaticAsync(retry: true) : StartAsync(attempt.Name, attempt.Folder, attempt.IncludeThumbnails);
     }
 
     /// <summary>
@@ -388,7 +390,7 @@ public sealed partial class LibraryBackupRunner(
         if (IsAutomatic && state == BackupRunState.Done)
         {
             // Silent, but an earlier "couldn't back up" isn't true any more.
-            toasts?.Dismiss(ToastKey);
+            toasts?.Dismiss(KeyFor(library));
         }
         else if (!tell)
         {
@@ -400,12 +402,12 @@ public sealed partial class LibraryBackupRunner(
                 localizer.Format("Backup_Done_Toast", LibraryName),
                 NotificationSeverity.Success,
                 new NotificationAction(localizer.Get("Backup_ShowInFolder"), RevealAsync),
-                ToastKey,
+                KeyFor(library),
                 AlwaysShow: true));
         }
         else if (state == BackupRunState.Failed)
         {
-            NotifyFailed(BackupTexts.Failure(localizer, Failure, Folder, MissingBytes));
+            NotifyFailed(BackupTexts.Failure(localizer, Failure, Folder, MissingBytes), LastAttempt());
         }
     }
 
@@ -436,13 +438,19 @@ public sealed partial class LibraryBackupRunner(
 
     // The same reason is told once in an app session, until a backup succeeds or the user pressed Try again.
     private bool MustTell(BackupRunState state) =>
-        state == BackupRunState.Failed && library is not null && (told.Add((library.Library.Id, Failure)) || isRetry);
+        state == BackupRunState.Failed && library is not null && told.Add((library.Library.Id, Failure));
 
-    private void NotifyFailed(string reason) => notifications.Notify(new Notification(
-        IsAutomatic ? localizer.Format("Backup_AutomaticFailed_Toast", LibraryName, reason) : localizer.Format("Backup_Failed_Toast", reason),
+    // Each library has its own toast, so a backup of one doesn't take back what was said about another.
+    private static string KeyFor(IOpenLibrary? about) => about is null ? ToastKey : $"{ToastKey}.{about.Library.Id}";
+
+    private Attempt LastAttempt() => new(library?.Library.Id, KeyFor(library), LibraryName, Folder, IncludeThumbnails, IsAutomatic);
+
+    // Try again repeats the backup the toast is about, though another may have run since.
+    private void NotifyFailed(string reason, Attempt attempt) => notifications.Notify(new Notification(
+        attempt.IsAutomatic ? localizer.Format("Backup_AutomaticFailed_Toast", attempt.Name, reason) : localizer.Format("Backup_Failed_Toast", reason),
         NotificationSeverity.Warning,
-        new NotificationAction(localizer.Get("Backup_TryAgain"), RetryAsync),
-        ToastKey,
+        new NotificationAction(localizer.Get("Backup_TryAgain"), () => RetryAsync(attempt)),
+        attempt.Key,
         Sticky: true));
 
     private void OnBlockerChanged(object? sender, EventArgs e) => post(RaiseChanged);
@@ -470,6 +478,8 @@ public sealed partial class LibraryBackupRunner(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't show the backup in its folder")]
     private static partial void LogRevealFailed(ILogger logger, Exception exception);
+
+    private sealed record Attempt(Id<Library>? Library, string Key, string Name, string Folder, bool IncludeThumbnails, bool IsAutomatic);
 
     // Reports come on a background thread, many per second: only a new stage or a new percent is posted on.
     private sealed class ProgressPosts(LibraryBackupRunner owner, CancellationTokenSource source) : IProgress<LibraryBackupProgress>

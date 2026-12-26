@@ -19,6 +19,7 @@ public sealed class AutomaticBackupPruningTests : IAsyncLifetime
 
     private readonly FakeLibrarySession session = new();
     private readonly FakeBackupFiles files = new();
+    private readonly RestoreChoice choice = new();
     private Id<Library> id;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -70,14 +71,28 @@ public sealed class AutomaticBackupPruningTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Prune_OneMadeWhileTheClockWasAhead_DoesntPushOutTheOneJustMade()
+    public async Task Prune_BackupsDatedInTheFuture_StayAndTakeNoPlace()
     {
         var made = Backup("made", 0);
-        files.Listed = [Backup("future", -400), made];
+        files.Listed = [Backup("year", -400), Backup("two days", -2), Backup("day", -1), made, Backup("a", 1), Backup("b", 2)];
 
-        await PruneAsync(made, 1);
+        await PruneAsync(made, 3);
 
-        Assert.Equal([PathOf("future")], files.Deleted);
+        Assert.Equal([PathOf("b")], files.Deleted);
+    }
+
+    [Fact]
+    public async Task Prune_WhileARestoreWindowIsOpen_WaitsForTheNextBackup()
+    {
+        var made = Backup("made", 0);
+        files.Listed = [made, Backup("a", 1)];
+        using (choice.Begin())
+        {
+            Assert.Equal(0, await PruneAsync(made, 1));
+        }
+
+        Assert.Empty(files.Deleted);
+        Assert.Equal(1, await PruneAsync(made, 1));
     }
 
     [Theory]
@@ -140,6 +155,7 @@ public sealed class AutomaticBackupPruningTests : IAsyncLifetime
     private void ListWithTheWritten()
     {
         files.WrittenPath = PathOf("made");
+        files.WrittenAt = Now;
         files.Listed = [Backup("made", 0), Backup("a", 1)];
     }
 
@@ -148,7 +164,7 @@ public sealed class AutomaticBackupPruningTests : IAsyncLifetime
 
     private Task<int> PruneAsync(LibraryBackupFile made, int keepLast) => Pruner().PruneAsync(made, keepLast, Token);
 
-    private AutomaticBackupPruner Pruner() => new(files, NullLogger<AutomaticBackupPruner>.Instance);
+    private AutomaticBackupPruner Pruner() => new(files, choice, NullLogger<AutomaticBackupPruner>.Instance);
 
     private Task<BackUpLibraryResult> BackUpAsync(bool automatic, int? keepLast) =>
         new BackUpLibraryCommandHandler(session, files, new LibraryWorkRegistry(), Pruner(), NullLogger<BackUpLibraryCommandHandler>.Instance)

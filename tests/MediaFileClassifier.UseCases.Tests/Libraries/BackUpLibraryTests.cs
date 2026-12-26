@@ -123,6 +123,6 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
             session,
             files,
             work,
-            new AutomaticBackupPruner(files, NullLogger<AutomaticBackupPruner>.Instance),
+            new AutomaticBackupPruner(files, new RestoreChoice(), NullLogger<AutomaticBackupPruner>.Instance),
             NullLogger<BackUpLibraryCommandHandler>.Instance).Handle(command, Token);
 }

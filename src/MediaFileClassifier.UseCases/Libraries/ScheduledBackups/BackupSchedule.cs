@@ -48,7 +48,7 @@ public static class BackupSchedule
     /// How far ahead of the clock the last backup may be. Further ahead, the clock was wrong then or is now, and the time
     /// tells nothing.
     /// </summary>
-    private static readonly TimeSpan ClockTolerance = TimeSpan.FromDays(1);
+    public static readonly TimeSpan ClockTolerance = TimeSpan.FromDays(1);
 
     /// <summary>
     /// Gets when the next backup is due.

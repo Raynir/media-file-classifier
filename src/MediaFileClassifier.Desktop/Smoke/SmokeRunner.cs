@@ -1,4 +1,4 @@
-#pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
+﻿#pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
 #if DEBUG
 using System.Diagnostics;
 using ActivityEvent = MediaFileClassifier.Domain.Activity.ActivityEvent;

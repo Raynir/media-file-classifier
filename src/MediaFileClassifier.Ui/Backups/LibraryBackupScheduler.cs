@@ -18,6 +18,7 @@ namespace MediaFileClassifier.Ui.Backups;
 /// <param name="sender">Looks for the backup folder's drive.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="restores">The running restore, which a backup waits for.</param>
+/// <param name="choice">The open restore window, which a backup waits for.</param>
 /// <param name="post">Posts to the UI thread; tests replace it.</param>
 /// <param name="logger">Logger.</param>
 public sealed partial class LibraryBackupScheduler(
@@ -27,6 +28,7 @@ public sealed partial class LibraryBackupScheduler(
     ISender sender,
     TimeProvider clock,
     RestoreActivity? restores = null,
+    RestoreChoice? choice = null,
     Action<Action>? post = null,
     ILogger<LibraryBackupScheduler>? logger = null) : IDisposable
 {
@@ -140,6 +142,7 @@ public sealed partial class LibraryBackupScheduler(
             || runner.IsDialogOpen
             || runner.BlockedReason is not null
             || restores is { Finished.IsCompleted: false }
+            || choice is { IsOpen: true }
             || !timing.MayStart(chosen.Options.Interval, settings.LastBackupAt(library.Library.Id)))
         {
             return;

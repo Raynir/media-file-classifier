@@ -50,6 +50,7 @@ public static class UseCasesModule
         services.AddSetting(Updates.UpdateSettings.CheckAutomatically);
         services.AddSetting(Updates.UpdateSettings.Channel);
         services.TryAddSingleton<Libraries.LeaveLibrary.LibraryWorkRegistry>();
+        services.TryAddSingleton<Libraries.ScheduledBackups.RestoreChoice>();
         services.TryAddTransient<Libraries.ScheduledBackups.AutomaticBackupPruner>();
         services.TryAddSingleton<Libraries.LeaveLibrary.LibrarySwitcher>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();

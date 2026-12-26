@@ -1,4 +1,3 @@
-using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using Microsoft.Extensions.Logging;
@@ -8,11 +7,12 @@ namespace MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 /// <summary>
 /// Deletes a library's older automatic backups after a new one was made (D1019, MFC-368). What a file is comes from its
 /// info part, never from its name: manual backups, other libraries' backups and files that can't be read stay, and so do
-/// backups of a newer app version, which aren't counted either.
+/// backups of a newer app version and those dated in the future, made while a clock was wrong. These aren't counted either.
 /// </summary>
 /// <param name="files">Lists and deletes the backups.</param>
+/// <param name="choice">Tells whether the user is choosing a backup to restore, when nothing is deleted.</param>
 /// <param name="logger">Logger.</param>
-public sealed partial class AutomaticBackupPruner(ILibraryBackupFiles files, ILogger<AutomaticBackupPruner> logger)
+public sealed partial class AutomaticBackupPruner(ILibraryBackupFiles files, RestoreChoice choice, ILogger<AutomaticBackupPruner> logger)
 {
     /// <summary>
     /// Deletes what is over the limit. A file that can't be deleted is left for the next time.
@@ -34,7 +34,7 @@ public sealed partial class AutomaticBackupPruner(ILibraryBackupFiles files, ILo
         }
 
         // The one just made must be among them, or the list isn't of the folder it went to.
-        var automatic = listed.Where(backup => CanBePruned(backup.Info, id)).ToList();
+        var automatic = listed.Where(backup => CanBePruned(backup.Info, made.Info)).ToList();
         if (automatic.RemoveAll(backup => string.Equals(backup.Path, made.Path, StringComparison.OrdinalIgnoreCase)) == 0)
         {
             LogNotFound(made.Path);
@@ -45,6 +45,12 @@ public sealed partial class AutomaticBackupPruner(ILibraryBackupFiles files, ILo
         foreach (var backup in automatic.OrderByDescending(backup => backup.Info.CreatedAt).Skip(keep - 1))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (choice.IsOpen)
+            {
+                // It may be the one the user is about to restore. The next backup deletes it.
+                break;
+            }
+
             if (await files.DeleteAutomaticAsync(backup.Path, id, cancellationToken).ConfigureAwait(false))
             {
                 deleted++;
@@ -54,9 +60,10 @@ public sealed partial class AutomaticBackupPruner(ILibraryBackupFiles files, ILo
         return deleted;
     }
 
-    private static bool CanBePruned(LibraryBackupInfo info, Id<Library> id) =>
+    private static bool CanBePruned(LibraryBackupInfo info, LibraryBackupInfo made) =>
         info.IsAutomatic
-        && info.LibraryId == id
+        && info.LibraryId == made.LibraryId
+        && info.CreatedAt - made.CreatedAt <= BackupSchedule.ClockTolerance
         && info.FormatVersion <= LibraryBackupFormat.Version
         && info.SchemaVersion <= Library.CurrentSchemaVersion;
 

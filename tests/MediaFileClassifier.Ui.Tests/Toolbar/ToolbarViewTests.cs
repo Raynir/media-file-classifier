@@ -259,6 +259,7 @@ public sealed class ToolbarViewTests
             .AddLogging()
             .AddSingleton<Infrastructure.Abstractions.Formats.IMediaFormatRegistry>(new Infrastructure.Media.Formats.MediaFormatRegistry([]))
             .AddUseCases()
+            .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
             .AddUi();
 
         // After the app's own contributors, so the View slot gets the placeholder.

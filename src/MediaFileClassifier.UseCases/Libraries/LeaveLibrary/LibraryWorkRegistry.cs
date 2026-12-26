@@ -12,6 +12,22 @@ public sealed class LibraryWorkRegistry
     private readonly Lock gate = new();
     private readonly List<LibraryWork> running = [];
     private IOpenLibrary? closing;
+    private readonly List<TaskCompletionSource> reopening = [];
+    private bool quitting;
+
+    /// <summary>
+    /// Gets a value indicating whether an undo is running on any library.
+    /// </summary>
+    public bool HasRunningUndo
+    {
+        get
+        {
+            lock (gate)
+            {
+                return reopening.Count > 0 || running.Any(work => work.Kind == LibraryWorkKind.Undo);
+            }
+        }
+    }
 
     /// <summary>
     /// Registers work that starts now. Dispose the result when the work has ended, also when it was stopped.
@@ -29,7 +45,7 @@ public sealed class LibraryWorkRegistry
         lock (gate)
         {
             running.Add(work);
-            isClosing = ReferenceEquals(closing, library);
+            isClosing = quitting || ReferenceEquals(closing, library);
         }
 
         if (isClosing)
@@ -80,11 +96,60 @@ public sealed class LibraryWorkRegistry
         return new Closing(this, library);
     }
 
+    /// <summary>
+    /// Registers an undo that closes and reopens its library itself, such as undoing a metadata import. It isn't work on
+    /// one library: <see cref="StopAsync"/> neither cancels nor waits for it, which would make it wait for its own close.
+    /// Only quitting waits for it.
+    /// </summary>
+    /// <returns>Dispose it when the undo has ended; <see langword="null"/> while the app is quitting, when it mustn't start.</returns>
+    public IDisposable? TryBeginReopeningUndo()
+    {
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (gate)
+        {
+            if (quitting)
+            {
+                return null;
+            }
+
+            reopening.Add(ended);
+        }
+
+        return new ReopeningUndo(this, ended);
+    }
+
+    /// <summary>
+    /// For quitting: waits for the undos that are running, on any library, without cancelling them. All work that starts
+    /// from now on is stopped at once, so nothing new begins while the app closes (MFC-1214).
+    /// </summary>
+    /// <returns>A task that completes when those undos have ended.</returns>
+    public Task FinishUndosAsync()
+    {
+        lock (gate)
+        {
+            quitting = true;
+            return Task.WhenAll([.. running.Where(work => work.Kind == LibraryWorkKind.Undo).Select(work => work.Ended), .. reopening.Select(undo => undo.Task)]);
+        }
+    }
+
     internal void Remove(LibraryWork work)
     {
         lock (gate)
         {
             running.Remove(work);
+        }
+    }
+
+    private sealed class ReopeningUndo(LibraryWorkRegistry owner, TaskCompletionSource ended) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (owner.gate)
+            {
+                owner.reopening.Remove(ended);
+            }
+
+            ended.TrySetResult();
         }
     }
 

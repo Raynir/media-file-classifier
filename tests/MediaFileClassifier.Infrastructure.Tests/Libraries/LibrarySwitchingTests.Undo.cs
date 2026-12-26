@@ -1,10 +1,8 @@
-using System.Reflection;
-using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
-using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Jobs;
+using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
@@ -28,7 +26,7 @@ public sealed partial class LibrarySwitchingTests
         using var gate = new ManualResetEventSlim();
         var armed = false;
         var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await PumpAsync(switcher.SwitchAsync(Family, async token => Gate(await family.Store.OpenAsync(Family, token), reached, gate, () => armed), Token));
+        await PumpAsync(switcher.SwitchAsync(Family, async token => HeldLibrary.Wrap(await family.Store.OpenAsync(Family, token), reached, gate, () => armed), Token));
         var library = session.Current!;
         var items = Enumerable.Range(0, UndoItems).Select(family.NewItem).ToList();
         await library.Items.AddRangeAsync(items, Token);
@@ -85,72 +83,6 @@ public sealed partial class LibrarySwitchingTests
         var (entry, open) = Assert.Single(sender.Entries);
         Assert.Same(library, entry.Library);
         Assert.Same(library, open);
-    }
-
-    private static IOpenLibrary Gate(IOpenLibrary library, TaskCompletionSource reached, ManualResetEventSlim gate, Func<bool> armed)
-    {
-        var held = 0;
-        object?[] Hold(MethodInfo method, object?[] args)
-        {
-            if (method.Name is nameof(IItemMetadataRepository.UpdateManyAsync) or nameof(IMediaItemRepository.RestoreReviewAsync)
-                && Array.Find(args, arg => arg is Action<IReadOnlyList<Id<MediaItem>>>) is Action<IReadOnlyList<Id<MediaItem>>> written)
-            {
-                args[Array.IndexOf(args, written)] = new Action<IReadOnlyList<Id<MediaItem>>>(batch =>
-                {
-                    written(batch);
-                    if (armed() && Interlocked.Exchange(ref held, 1) == 0)
-                    {
-                        reached.TrySetResult();
-                        gate.Wait(TestWait.DefaultTimeout);
-                    }
-                });
-            }
-
-            return args;
-        }
-
-        var wrapped = Intercept<IOpenLibrary>.Wrap(library, (_, args) => args);
-        var metadata = Intercept<IItemMetadataRepository>.Wrap(library.Metadata, Hold);
-        var items = Intercept<IMediaItemRepository>.Wrap(library.Items, Hold);
-        ((Intercept<IOpenLibrary>)(object)wrapped).Replace("get_Metadata", metadata);
-        ((Intercept<IOpenLibrary>)(object)wrapped).Replace("get_Items", items);
-        return wrapped;
-    }
-
-    public class Intercept<T> : DispatchProxy
-        where T : class
-    {
-        private readonly Dictionary<string, object> replaced = [];
-        private T target = null!;
-        private Func<MethodInfo, object?[], object?[]> before = null!;
-
-        public static T Wrap(T target, Func<MethodInfo, object?[], object?[]> before)
-        {
-            var proxy = Create<T, Intercept<T>>();
-            var intercept = (Intercept<T>)(object)proxy;
-            (intercept.target, intercept.before) = (target, before);
-            return proxy;
-        }
-
-        public void Replace(string member, object value) => replaced[member] = value;
-
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
-        {
-            ArgumentNullException.ThrowIfNull(targetMethod);
-            if (replaced.TryGetValue(targetMethod.Name, out var value))
-            {
-                return value;
-            }
-
-            try
-            {
-                return targetMethod.Invoke(target, before(targetMethod, args ?? []));
-            }
-            catch (TargetInvocationException exception) when (exception.InnerException is not null)
-            {
-                throw exception.InnerException;
-            }
-        }
     }
 
     private sealed class ActivitySender(Func<IOpenLibrary?> current) : ISender

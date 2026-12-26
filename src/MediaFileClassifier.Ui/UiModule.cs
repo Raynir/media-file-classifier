@@ -92,6 +92,7 @@ public static class UiModule
         services.AddSingleton(new ViewLocator()
             .Register<SettingsViewModel, SettingsView>()
             .Register<QuitConfirmationViewModel, QuitConfirmationView>()
+            .Register<QuitUndoViewModel, QuitUndoView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
             .Register<Updates.UpdateViewModel, UpdateView>()
@@ -382,7 +383,8 @@ public static class UiModule
         services.TryAddSingleton<Import.IUndoImportDialog>(provider => new Import.UndoImportDialog(
             provider.GetRequiredService<ViewModels.Import.UndoImportViewModel>,
             provider.GetRequiredService<Localization.Localizer>(),
-            provider.GetService<Editing.UnsavedChangesGuard>()));
+            provider.GetService<Editing.UnsavedChangesGuard>(),
+            provider.GetService<UseCases.Libraries.LeaveLibrary.LibraryWorkRegistry>()));
         services.TryAddSingleton<Import.IImportMetadataDialog>(provider => new Import.ImportMetadataDialog(
             provider.GetRequiredService<ViewModels.Import.ImportMetadataViewModel>,
             provider.GetRequiredService<Localization.Localizer>()));

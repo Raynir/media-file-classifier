@@ -586,6 +586,15 @@
     <value>{0} TB</value>
     <comment>{0} is a number, formatted for the current culture.</comment>
   </data>
+  <data name="QuitUndo_Title" xml:space="preserve">
+    <value>Finishing an undo</value>
+  </data>
+  <data name="QuitUndo_Message" xml:space="preserve">
+    <value>Finishing an undo. The app closes when it's done.</value>
+  </data>
+  <data name="QuitUndo_Reason" xml:space="preserve">
+    <value>Finishing an undo</value>
+  </data>
   <data name="QuitConfirmation_Title" xml:space="preserve">
     <value>Quit while processing?</value>
   </data>

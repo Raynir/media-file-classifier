@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels"
+             x:Class="MediaFileClassifier.Ui.Views.QuitUndoView"
+             x:DataType="vm:QuitUndoViewModel"
+             Width="420">
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
+    <TextBlock Text="{l:Loc QuitUndo_Message}" TextWrapping="Wrap" />
+    <ProgressBar IsIndeterminate="True" />
+  </StackPanel>
+</UserControl>

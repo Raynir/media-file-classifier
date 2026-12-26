@@ -319,7 +319,7 @@ public sealed partial class RestoreLibraryViewModel(
 
         var info = new FileInfo(path);
         var size = info.Exists ? Format.FileSize(info.Length) : string.Empty;
-        var row = new RestoreBackupRow(path, info.Exists ? info.LastWriteTimeUtc : default, Path.GetFileName(path), string.Empty, string.Empty, size, Path.GetFileName(path));
+        var row = new RestoreBackupRow(path, info.Exists ? new DateTimeOffset(info.LastWriteTimeUtc) : default(DateTimeOffset), Path.GetFileName(path), string.Empty, string.Empty, size, Path.GetFileName(path));
         foreach (var existing in Backups.Where(backup => string.Equals(backup.Path, path, StringComparison.OrdinalIgnoreCase)).ToList())
         {
             Backups.Remove(existing);

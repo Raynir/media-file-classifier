@@ -17,6 +17,21 @@ public static class SampleMedia
     public static string JpegWithExif => Combine("jpeg-exif.jpg");
 
     /// <summary>
+    /// Gets a 128x96 HEIC with a red checker pattern over a gradient.
+    /// </summary>
+    public static string Heic => Combine("heic.heic");
+
+    /// <summary>
+    /// Gets <see cref="Heic"/> with a quarter turn clockwise, in the container and again in the EXIF, as iPhones write it.
+    /// </summary>
+    public static string RotatedHeic => Combine("heic-rotated.heic");
+
+    /// <summary>
+    /// Gets the picture of <see cref="Heic"/> as an AVIF.
+    /// </summary>
+    public static string Avif => Combine("avif.avif");
+
+    /// <summary>
     /// Gets a 200×100 JPEG with an sRGB ICC profile, and EXIF with a lens, a time zone offset and subseconds.
     /// </summary>
     public static string JpegWithIccAndOffset => Combine("jpeg-icc-offset.jpg");
@@ -96,6 +111,31 @@ public static class SampleMedia
     /// creation time of 2026-07-01 10:20:30 UTC.
     /// </summary>
     public static string PortraitVideo => Combine("video-portrait.mp4");
+
+    /// <summary>
+    /// Gets a 3-second 192×108 QuickTime movie, H.264 and AAC, created 2026-07-02 10:20:30 UTC.
+    /// </summary>
+    public static string MovVideo => Combine("video-mov.mov");
+
+    /// <summary>
+    /// Gets the QuickTime movie of a Live Photo: <see cref="MovVideo"/> with Apple's content identifier.
+    /// </summary>
+    public static string LivePhotoMov => Combine("video-live-photo.mov");
+
+    /// <summary>
+    /// Gets a 3-second 176×144 Matroska video, H.264 and Opus.
+    /// </summary>
+    public static string MkvVideo => Combine("video-mkv.mkv");
+
+    /// <summary>
+    /// Gets a 3-second 160×90 WebM video, VP9 and Opus.
+    /// </summary>
+    public static string WebMVideo => Combine("video-webm.webm");
+
+    /// <summary>
+    /// Gets a 3-second 128×96 AVI video, MPEG-4 Part 2 and MP3.
+    /// </summary>
+    public static string AviVideo => Combine("video-avi.avi");
 
     /// <summary>
     /// Gets an MP4 with an AAC audio track and no video track.

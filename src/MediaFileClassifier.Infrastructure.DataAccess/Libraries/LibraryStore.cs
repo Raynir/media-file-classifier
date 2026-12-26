@@ -18,6 +18,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
 /// <param name="loggerFactory">Creates the open libraries' loggers.</param>
 internal sealed partial class LibraryStore(TimeProvider timeProvider, ILogger<LibraryStore> logger, ILoggerFactory loggerFactory) : ILibraryStore
 {
+    private const int SqliteGenericError = 1;
     private const int SqliteNotADatabase = 26;
     private const int SqlitePermission = 3;
     private const int SqliteReadOnly = 8;
@@ -123,6 +124,13 @@ internal sealed partial class LibraryStore(TimeProvider timeProvider, ILogger<Li
     private async Task<IOpenLibrary> OpenCoreAsync(string libraryDirectory, IProgress<LibraryOpenStage>? progress, CancellationToken cancellationToken)
     {
         var layout = LibraryLayout.FromDirectory(libraryDirectory);
+        if (LibraryReplacement.IsPending(layout))
+        {
+            // The app stopped while a restore swapped the files.
+            using var recoveryLock = LibraryLock.Acquire(layout, timeProvider.GetUtcNow());
+            await new LibraryReplacement(layout, logger).RecoverAsync().ConfigureAwait(false);
+        }
+
         if (!File.Exists(layout.DatabasePath))
         {
             throw new LibraryOpenException(LibraryOpenError.NotFound, layout.RootDirectory);

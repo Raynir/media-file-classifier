@@ -22,6 +22,16 @@ public interface ILibraryMaintenance
     Task BackupAsync(string destinationPath, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The same as <see cref="BackupAsync(string, CancellationToken)"/>, with progress. SQLite reports none, so it's
+    /// estimated from the size of the growing copy.
+    /// </summary>
+    /// <param name="destinationPath">Path of the backup file, which must not exist yet.</param>
+    /// <param name="progress">Receives the part done, 0 to 1, on the copying thread.</param>
+    /// <param name="cancellationToken">Stops the copy; the caller removes the unfinished file.</param>
+    /// <returns>A task that completes when the backup is written.</returns>
+    Task BackupAsync(string destinationPath, IProgress<double>? progress, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Reads how much of the database file is free space, and how much room the drive has (MFC-1022). Reads and
     /// writes can continue meanwhile.
     /// </summary>

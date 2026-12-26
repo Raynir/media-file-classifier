@@ -1,3 +1,4 @@
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
@@ -37,6 +38,21 @@ public sealed partial class ReviewActionFlowTests
             Assert.True(progress.LongestGap < TimeSpan.FromSeconds(2), $"Longest gap {progress.LongestGap}");
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"Took {watch.Elapsed}");
         }
+    }
+
+    [Fact]
+    public async Task BulkAccept_IsWorkThatALibrarySwitchStops_AndWaitsFor()
+    {
+        var items = await SeedAsync(3);
+        var work = bed.Services.GetRequiredService<LibraryWorkRegistry>();
+        Task<IDisposable>? closing = null;
+        var progress = new SynchronousProgress(count => closing ??= work.StopAsync(bed.Open));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bed.Sender.Send(new ReviewItemsCommand(items, ReviewAction.Accept, progress), Token));
+
+        using var stopped = await closing!.WaitAsync(TestWait.DefaultTimeout, Token);
+        Assert.Empty(work.GetRunning(bed.Open));
+        Assert.Null((await bed.Open.Items.GetAsync(items[0], Token))!.ReviewOutcome);
     }
 
     [Fact]

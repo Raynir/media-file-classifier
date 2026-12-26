@@ -41,9 +41,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
         this.localizer = localizer;
         var services = new SettingItemServices(store, sender, localizer);
         var sectionList = sections.ToList();
+        var drawnBySections = sectionList.SelectMany(section => section.Settings).ToHashSet();
         Categories = [.. SettingCategories.All.Select(category => new SettingsCategoryViewModel(
             category,
             [.. registry.InCategory(category)
+                .Where(setting => !drawnBySections.Contains(setting))
                 .Select(setting => (setting.Order, Entry: (SettingsEntryViewModel)CreateItem(setting, services)))
                 .Concat(sectionList
                     .Where(section => section.Category == category)

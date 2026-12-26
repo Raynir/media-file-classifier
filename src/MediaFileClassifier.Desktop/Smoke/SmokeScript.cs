@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Avalonia.Input;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 
 namespace MediaFileClassifier.Desktop.Smoke;
 
@@ -39,9 +40,9 @@ internal static class SmokeScript
 
     private static readonly HashSet<string> Verbs = new(StringComparer.Ordinal)
     {
-        "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
+        "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-review", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates",
-        "folder-mode", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy",
+        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy",
     };
 
     /// <summary>
@@ -125,9 +126,10 @@ internal static class SmokeScript
             case "library":
                 var library = SplitTimeout(step.Argument, out var libraryTimeout);
                 step = step with { Timeout = libraryTimeout ?? step.Timeout };
-                error = library is ["sample"] || (library.Length >= 2 && library[0] == "open")
+                error = library is ["sample"] || (library.Length >= 2 && library[0] is ("open" or "switch"))
+                    || (library is ["import", var files] && int.TryParse(files, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                     ? null
-                    : "expected 'library sample' or 'library open <folder>'";
+                    : "expected 'library sample', 'library open <folder>', 'library import <n>' or 'library switch <name>'";
                 break;
             case "window":
             case "dialog-size":
@@ -157,9 +159,9 @@ internal static class SmokeScript
                     : "expected the keyframe's number in the strip, from 1";
                 break;
             case "capability":
-                error = step.Argument is "video-playback on" or "video-playback off"
+                error = step.Argument is "video-playback on" or "video-playback off" or "heic on" or "heic off" or "avif on" or "avif off"
                     ? null
-                    : "expected 'video-playback on' or 'video-playback off'";
+                    : "expected 'video-playback', 'heic' or 'avif', then 'on' or 'off'";
                 break;
             case "setting":
                 error = step.Argument.Contains(' ', StringComparison.Ordinal) ? null : "expected a setting key and a value, e.g. 'appearance.showFileNames false'";
@@ -171,6 +173,23 @@ internal static class SmokeScript
                 break;
             case "dialog-focus":
                 error = step.Argument.Length > 0 ? null : "expected a control name";
+                break;
+            case "overdue-backup":
+                error = step.Argument.Split(' ') is [var interval, var keep]
+                    && Enum.TryParse<BackupInterval>(interval, out var every) && Enum.IsDefined(every)
+                    && int.TryParse(keep, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    ? null
+                    : "expected Daily, Weekly or Monthly and how many to keep, e.g. 'Daily 2'";
+                break;
+            case "expect-backups":
+                error = step.Argument.Split(' ') is [var automatic, var manual]
+                    && int.TryParse(automatic, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    && int.TryParse(manual, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                    ? null
+                    : "expected the number of automatic and of manual backups, e.g. '2 1'";
+                break;
+            case "backup-folder":
+                error = step.Argument.Length > 0 ? null : "expected a folder, or 'default'";
                 break;
             case "nav":
                 error = step.Argument.Length > 0 ? null : "expected a navigation entry key, e.g. duplicates";

@@ -15,10 +15,12 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="createLibrary">Makes a fresh create-library view model.</param>
 /// <param name="indexedFolders">Makes a fresh indexed folders view model.</param>
 /// <param name="logger">Logger, or <c>null</c> for none.</param>
-/// <param name="guard">Asks about staged changes before a new library replaces the open one (E07-S12-T01).</param>
+/// <param name="guard">Asks about staged changes before the open library is deleted (E07-S12-T01).</param>
 /// <param name="deleteLibrary">Makes a fresh delete-library view model, or <c>null</c> where deleting isn't offered.</param>
 /// <param name="localizer">UI strings, for the notice after deleting, or <c>null</c> for none.</param>
 /// <param name="clock">Times the folders refresh, or <c>null</c> for the system clock.</param>
+/// <param name="leave">Asks before a new library replaces the open one (E02-S08-T02).</param>
+/// <param name="notices">Takes a library off the list from the delete dialog, or <see langword="null"/>.</param>
 public sealed class LibraryDialogs(
     Func<CreateLibraryViewModel> createLibrary,
     Func<IndexedFoldersViewModel> indexedFolders,
@@ -26,7 +28,9 @@ public sealed class LibraryDialogs(
     UnsavedChangesGuard? guard = null,
     Func<DeleteLibraryViewModel>? deleteLibrary = null,
     Localizer? localizer = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    LeaveLibraryGuard? leave = null,
+    LibrarySwitchNotices? notices = null)
 {
     /// <summary>
     /// How often the folders dialog lists the folders again, so states and counts follow an import.
@@ -54,7 +58,7 @@ public sealed class LibraryDialogs(
             return;
         }
 
-        if (guard is not null && !await guard.ConfirmLeaveAsync())
+        if (leave is not null && !await leave.ConfirmLeaveAsync())
         {
             return;
         }
@@ -92,6 +96,12 @@ public sealed class LibraryDialogs(
         var window = new DeleteLibraryWindow { DataContext = viewModel };
         viewModel.CloseRequested += (_, _) => window.Close();
         await window.ShowDialog(owner);
+        if (viewModel.RemoveRequested && notices is not null)
+        {
+            await notices.RemoveAsync(libraryDirectory);
+            return false;
+        }
+
         if (viewModel.Result is not { Deleted: true } result)
         {
             return false;

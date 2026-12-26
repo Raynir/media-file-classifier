@@ -50,6 +50,16 @@ internal sealed class FakeLibraryStore : ILibraryStore
 
     public List<(string Library, string Backup)> Restored { get; } = [];
 
+    /// <summary>
+    /// Gets the libraries that folders hold; other folders aren't libraries.
+    /// </summary>
+    public Dictionary<string, LibraryIdentity> Identities { get; } = [];
+
+    public Task<LibraryIdentity> ReadIdentityAsync(string libraryDirectory, CancellationToken cancellationToken = default) =>
+        Identities.TryGetValue(libraryDirectory, out var identity)
+            ? Task.FromResult(identity)
+            : Task.FromException<LibraryIdentity>(new LibraryOpenException(LibraryOpenError.NotALibrary, libraryDirectory));
+
     public Task<IOpenLibrary> OpenAsync(string libraryDirectory, CancellationToken cancellationToken = default)
         => OpenAsync(libraryDirectory, progress: null, cancellationToken);
 
@@ -77,8 +87,6 @@ internal sealed class FakeLibraryStore : ILibraryStore
 
     public Task RemoveUnfinishedJobsAsync(string databasePath, string jobType, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    public string KeepAsReplaced(string damagedPath) => damagedPath;
-
     public LibraryBackup CreateBackupPath(string libraryDirectory, int schemaVersion) =>
         new(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, $"library-v{schemaVersion}-fake.db"), DateTimeOffset.UnixEpoch, schemaVersion);
 
@@ -87,14 +95,22 @@ internal sealed class FakeLibraryStore : ILibraryStore
     public Task<IntegrityCheckResult> CheckBackupAsync(string backupPath, CancellationToken cancellationToken = default) =>
         Task.FromResult(new IntegrityCheckResult([]));
 
-    public Task<string> ReplaceDamagedDatabaseAsync(string libraryDirectory, string backupPath, CancellationToken cancellationToken = default)
+    public Task<string> ReplaceDatabaseAsync(string libraryDirectory, string backupPath, bool isDamaged, CancellationToken cancellationToken = default)
     {
         Restored.Add((libraryDirectory, backupPath));
         return Task.FromResult(Path.Combine(libraryDirectory, LibraryLayout.BackupsFolderName, "library-damaged.db"));
     }
 
-    public Task PutBackDamagedDatabaseAsync(string libraryDirectory, string damagedPath, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+    /// <summary>
+    /// Gets or sets what putting a kept database back does. It can throw.
+    /// </summary>
+    public Action<string> OnPutBack { get; set; } = _ => { };
+
+    public Task PutBackDatabaseAsync(string libraryDirectory, string keptPath, CancellationToken cancellationToken = default)
+    {
+        OnPutBack(keptPath);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>
@@ -153,6 +169,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
     public ISearchHistoryRepository SearchHistory { get; set; } = new FakeSearchHistoryRepository();
 
     public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
+
+    public IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
 
     public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 
@@ -488,6 +506,16 @@ internal sealed class FakeJobRepository : IJobRepository
 
     public Task<IReadOnlyList<WorkItem>> GetFailedWorkItemsAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<WorkItem>>([.. FailedWork.Where(item => item.JobId == jobId)]);
 
+    public Task<IReadOnlyList<WorkItem>> GetQueuedOfAsync(
+        ResourcePool pool,
+        int limit,
+        IReadOnlyCollection<Id<ProcessingJob>> jobIds,
+        IReadOnlyCollection<string> stages,
+        IReadOnlyCollection<Id<WorkItem>> excluding,
+        IReadOnlyCollection<string> excludingStages,
+        DateTimeOffset dueBy,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task<IReadOnlyList<WorkItem>> GetQueuedAsync(ResourcePool pool, int limit, IReadOnlyCollection<Id<WorkItem>> excluding, IReadOnlyCollection<string>? excludingStages = null, DateTimeOffset? dueBy = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<DateTimeOffset?> GetNextRetryAtAsync(DateTimeOffset after, CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -520,7 +548,7 @@ internal sealed class FakeJobRepository : IJobRepository
 
     public Task<int> ResumeAllJobsAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<int> RequeueRunningAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<int> RequeueRunningAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => Task.FromResult(0);
 
     public Task<int> PruneFinishedJobsAsync(int keepLast, DateTimeOffset olderThan, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -12,6 +14,7 @@ using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionPreview;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Review;
+using MediaFileClassifier.UseCases.Pairs.HasPairedFiles;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -417,7 +420,9 @@ public sealed partial class DuplicatesViewModel : ViewModelBase
                 return;
             }
 
-            dialog = new BulkResolveDialogViewModel(plan, localizer);
+            Id<MediaItem>[] removed = [.. plan.Groups.SelectMany(group => (group.MemberIds ?? []).Where(id => id != group.KeeperId))];
+            var hasPairedRaw = await sender.Send(new HasPairedFilesQuery(removed)).ConfigureAwait(true);
+            dialog = new BulkResolveDialogViewModel(plan, localizer, hasPairedRaw);
             if (!await dialogs.ResolveAllAsync(dialog).ConfigureAwait(true))
             {
                 return;

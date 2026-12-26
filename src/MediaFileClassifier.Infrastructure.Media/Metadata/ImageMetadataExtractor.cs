@@ -5,7 +5,9 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Media.Formats;
+using MediaFileClassifier.Infrastructure.Media.Images;
 using MetadataExtractor;
+using MetadataExtractor.Formats.Bmp;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.Gif;
 using MetadataExtractor.Formats.Icc;
@@ -52,9 +54,20 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
             .Select(error => new ExtractionWarning(MetadataWarnings.MetadataPartlyUnreadable, error)));
 
         var ifd0 = directories.OfType<ExifIfd0Directory>().FirstOrDefault();
-        var subIfd = directories.OfType<ExifSubIfdDirectory>().FirstOrDefault();
-        var (width, height) = ReadDimensions(directories);
-        var (dateTaken, dateTakenOffset) = ReadDateTaken(subIfd, warnings);
+
+        // A RAW file has more directories of this kind, for its pictures. A DNG may have the date in the main one.
+        var subIfds = directories.OfType<ExifSubIfdDirectory>().ToList();
+        var subIfd = subIfds.Find(directory => directory.ContainsTag(ExifDirectoryBase.TagDateTimeOriginal)) ?? subIfds.FirstOrDefault();
+        var isHeif = format.Handler is HeicFormatHandler or AvifFormatHandler;
+        var raw = format.Handler is RawFormatHandler or TiffFormatHandler
+            ? await ReadStructureAsync(content, RawFile.TryRead, cancellationToken)
+            : null;
+        var (width, height) = isHeif ? await ReadStructureAsync(content, HeifStructure.ReadSize, cancellationToken) ?? ((int?)null, (int?)null)
+            : raw is not null ? (raw.Width > 0 ? (raw.Width, raw.Height) : (null, null))
+            : ReadDimensions(directories, format);
+        var (dateTaken, dateTakenOffset) = ReadDateTaken(
+            raw is not null && subIfd?.ContainsTag(ExifDirectoryBase.TagDateTimeOriginal) != true ? ifd0 : subIfd,
+            warnings);
         var animation = format.MediaType == MediaType.AnimatedImage
             ? await ReadAnimationAsync(content, format, warnings, cancellationToken)
             : null;
@@ -63,7 +76,10 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
         {
             Width = width,
             Height = height,
-            Orientation = ReadOrientation(ifd0),
+
+            // HEIC and AVIF say in their own structure how to turn the picture, and the decoder does it. Their EXIF
+            // orientation repeats that, so applying it too would turn the picture twice.
+            Orientation = isHeif ? ImageOrientation.Normal : raw?.Orientation ?? ReadOrientation(ifd0),
             FrameCount = animation?.FrameCount,
             Duration = animation?.Duration,
             LoopCount = animation?.LoopCount,
@@ -120,7 +136,7 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
         }
     }
 
-    private static (int? Width, int? Height) ReadDimensions(IReadOnlyList<MetadataDirectory> directories)
+    private static (int? Width, int? Height) ReadDimensions(IReadOnlyList<MetadataDirectory> directories, MediaFormatDetection format)
     {
         foreach (var directory in directories)
         {
@@ -130,19 +146,46 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
                 PngDirectory => (PngDirectory.TagImageWidth, PngDirectory.TagImageHeight),
                 WebPDirectory => (WebPDirectory.TagImageWidth, WebPDirectory.TagImageHeight),
                 GifHeaderDirectory => (GifHeaderDirectory.TagImageWidth, GifHeaderDirectory.TagImageHeight),
+                BmpHeaderDirectory => (BmpHeaderDirectory.TagImageWidth, BmpHeaderDirectory.TagImageHeight),
+
+                // The EXIF of other formats has these tags too, but there they may be out of date.
+                ExifIfd0Directory when format.Handler?.FormatId is "tiff" or "raw" => (ExifDirectoryBase.TagImageWidth, ExifDirectoryBase.TagImageHeight),
                 _ => ((int, int)?)null,
             };
             if (tags is var (widthTag, heightTag)
                 && directory.TryGetInt32(widthTag, out var width)
                 && directory.TryGetInt32(heightTag, out var height)
                 && width > 0
-                && height > 0)
+                && height is not (0 or int.MinValue))
             {
-                return (width, height);
+                // The height of a BMP stored from top to bottom is negative.
+                return (width, Math.Abs(height));
             }
         }
 
         return (null, null);
+    }
+
+    private static async Task<T?> ReadStructureAsync<T>(MediaContent content, Func<Stream, T?> read, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = await content.OpenReadAsync(cancellationToken);
+            if (stream.CanSeek)
+            {
+                return read(stream);
+            }
+
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken);
+            buffer.Position = 0;
+            return read(buffer);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Unreadable: the metadata warning says so already.
+            return default;
+        }
     }
 
     private static ImageOrientation ReadOrientation(ExifIfd0Directory? ifd0)
@@ -156,7 +199,7 @@ public sealed partial class ImageMetadataExtractor(TimeProvider timeProvider, IL
     /// Reads DateTimeOriginal as the local time it was taken, with OffsetTimeOriginal when the camera wrote one
     /// (EXIF 2.31) and SubSecTimeOriginal for the milliseconds.
     /// </summary>
-    private static (DateTime? DateTaken, TimeSpan? Offset) ReadDateTaken(ExifSubIfdDirectory? subIfd, List<ExtractionWarning> warnings)
+    private static (DateTime? DateTaken, TimeSpan? Offset) ReadDateTaken(ExifDirectoryBase? subIfd, List<ExtractionWarning> warnings)
     {
         var text = ReadText(subIfd, ExifDirectoryBase.TagDateTimeOriginal);
         if (text is null)

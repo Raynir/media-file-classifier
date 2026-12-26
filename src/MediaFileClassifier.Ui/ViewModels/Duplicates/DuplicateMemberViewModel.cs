@@ -25,6 +25,7 @@ public sealed partial class DuplicateMemberViewModel : ViewModelBase, IDisposabl
 
         Detail = detail;
         StatusText = detail.IsAvailable ? string.Empty : localizer.Get("Duplicates_Missing");
+        PairedText = detail.PairedWith is { } photo ? localizer.Format("Duplicates_PairedWith", photo) : null;
         AccessibleName = $"{detail.FileName}, {detail.Folder}";
     }
 
@@ -47,6 +48,11 @@ public sealed partial class DuplicateMemberViewModel : ViewModelBase, IDisposabl
     /// Gets the reason the file can't be kept, or an empty text.
     /// </summary>
     public string StatusText { get; }
+
+    /// <summary>
+    /// Gets which photo a hidden RAW file belongs to, e.g. "RAW of IMG_1.JPG", or <see langword="null"/> (MFC-675).
+    /// </summary>
+    public string? PairedText { get; }
 
     /// <summary>
     /// Gets the card's name for screen readers.

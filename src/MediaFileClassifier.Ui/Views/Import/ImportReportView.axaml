@@ -30,35 +30,43 @@
         <TextBlock Classes="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
       </DockPanel>
       <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding HasReport}" />
-      <!-- The counts are in the line above; the bar shows their shares. The legend's shapes tell the parts apart
-           without colour. -->
-      <Grid Height="8" ColumnSpacing="2" IsVisible="{Binding HasReport}">
+      <!-- The counts are in the line above; the bar shows their shares. The patterns, which the legend
+           repeats, tell the parts apart without colour (MFC-1203). -->
+      <Grid x:Name="SharesBar" Height="12" ColumnSpacing="2" IsVisible="{Binding HasReport}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="{Binding MatchedShare}" />
           <ColumnDefinition Width="{Binding ReviewShare}" />
           <ColumnDefinition Width="{Binding UnmatchedShare}" />
         </Grid.ColumnDefinitions>
-        <Border Background="{DynamicResource SystemAccentColor}" />
-        <Border Grid.Column="1" Background="{DynamicResource Brush.Status.Missing.Foreground}" />
-        <Border Grid.Column="2" Background="{DynamicResource Brush.Status.Excluded.Foreground}" />
+        <controls:PatternFill Pattern="Solid" Fill="{DynamicResource SystemAccentColor}" />
+        <controls:PatternFill Grid.Column="1" Pattern="Stripes" Fill="{DynamicResource Brush.Status.Missing.Foreground}" />
+        <controls:PatternFill Grid.Column="2" Pattern="Dots" Fill="{DynamicResource Brush.Status.Excluded.Foreground}" />
       </Grid>
       <StackPanel x:Name="Legend" Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding HasReport}">
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-          <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColor}" />
+          <controls:PatternFill Pattern="Solid" Width="20" Height="12" VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColor}" />
           <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Matched}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-          <Path Data="M5,0 L10,10 L0,10 Z" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Missing.Foreground}" />
+          <controls:PatternFill Pattern="Stripes" Width="20" Height="12" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Missing.Foreground}" />
           <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Review}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-          <Rectangle Width="10" Height="10" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Excluded.Foreground}" />
+          <controls:PatternFill Pattern="Dots" Width="20" Height="12" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Excluded.Foreground}" />
           <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Unmatched}" />
         </StackPanel>
       </StackPanel>
       <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding ShowsBusy}" />
+      <DockPanel x:Name="MergePanel" IsVisible="{Binding IsMerging}" HorizontalSpacing="{DynamicResource Space.M}">
+        <Button x:Name="CancelMergeButton" DockPanel.Dock="Right" Content="{l:Loc Report_Merging_Cancel}" Command="{Binding CancelMergeCommand}"
+                AutomationProperties.HelpText="{l:Loc Report_Merging_Cancel_Help}" ToolTip.Tip="{l:Loc Report_Merging_Cancel_Help}" />
+        <StackPanel Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center">
+          <TextBlock x:Name="MergeText" Text="{Binding MergeText}" />
+          <ProgressBar x:Name="MergeProgress" Minimum="0" Maximum="{Binding MergeTotal}" Value="{Binding MergeDone}" AutomationProperties.Name="{l:Loc Report_Merging_Name}" />
+        </StackPanel>
+      </DockPanel>
     </StackPanel>
     <Panel Grid.Row="1">
       <controls:EmptyStateView IsVisible="{Binding !HasReport}" Title="{l:Loc Report_None}" />

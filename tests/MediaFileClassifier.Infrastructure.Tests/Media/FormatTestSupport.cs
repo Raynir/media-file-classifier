@@ -39,7 +39,7 @@ internal static class FormatTestSupport
     /// <summary>
     /// Creates the still image thumbnailer.
     /// </summary>
-    public static ImageThumbnailer ImageThumbnails() => new(NullLogger<ImageThumbnailer>.Instance);
+    public static ImageThumbnailer ImageThumbnails() => new(TestImages.Converter, NullLogger<ImageThumbnailer>.Instance);
 
     /// <summary>
     /// Detects a file's format, under another name when <paramref name="fileName"/> is given.

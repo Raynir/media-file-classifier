@@ -100,7 +100,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public Task UpdateAsync(MediaItem item, TechnicalMetadata metadata, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<IReadOnlyList<Id<MediaItem>>> GetVideoIdsWithWarningsAsync(IReadOnlyCollection<string> warningCodes, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsWithWarningsAsync(MediaType mediaType, Func<ExtractionWarning, bool> isWanted, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task ReplaceTechnicalMetadataAsync(TechnicalMetadata metadata, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
@@ -134,7 +134,9 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public Task<IReadOnlyList<(string Name, int Count)>> GetSubfoldersAsync(Id<IndexedFolder> folderId, string subfolder, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<IReadOnlyList<FolderItemCount>> CountByFolderAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<IReadOnlyList<FolderItemCount>> CountByFolderAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<FolderItemCount>>(
+            [.. Items.GroupBy(item => (item.FolderId, item.Status)).Select(group => new FolderItemCount(group.Key.FolderId, group.Key.Status, group.Count()))]);
 
     public Task<IReadOnlyList<ItemStatisticsCount>> CountByTypeAndStatusAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ItemStatisticsCount>>(

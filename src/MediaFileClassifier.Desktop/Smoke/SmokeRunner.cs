@@ -12,6 +12,8 @@ using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Infrastructure.Libraries;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
@@ -28,6 +30,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -48,9 +51,13 @@ using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.UseCases.Libraries;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 using MediaFileClassifier.UseCases.Monitoring.ChangeMonitoringMode;
 using MediaFileClassifier.UseCases.Settings;
 using MediatR;
@@ -100,6 +107,15 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// <returns>The failed step and why, or <see langword="null"/> when every step passed.</returns>
     public async Task<string?> RunAsync(IReadOnlyList<SmokeStep> steps)
     {
+        // Backups are suggested in Documents, which a run must not write to.
+        services.GetRequiredService<LibraryBackupSettings>().Documents = Path.Combine(options.DataDirectory, "documents");
+
+        // New libraries are suggested in the user's profile, which a run must not write to either.
+        if (services.GetRequiredService<ILibraryLocations>() is LibraryLocations locations)
+        {
+            locations.DefaultParentDirectory = Path.Combine(options.DataDirectory, "libraries");
+        }
+
         foreach (var step in steps)
         {
             log.CurrentStep = $"line {step.Line}: {step.Text}";
@@ -122,6 +138,61 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         log.CurrentStep = "shutdown";
         return null;
+    }
+
+    // Turns on the open library's automatic backups with a last backup long ago, and lets the overdue one start within
+    // seconds instead of minutes (MFC-368).
+    private Task<string?> MakeBackupOverdueAsync(string argument)
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var words = argument.Split(' ');
+        var settings = services.GetRequiredService<LibraryBackupSettings>();
+        var id = library.Library.Id;
+        var folder = settings.Folder(id, library.Library.Name);
+        settings.RecordBackup(id, services.GetRequiredService<TimeProvider>().GetUtcNow().AddDays(-60), folder, isAutomatic: false);
+        settings.SaveAutomatic(id, new AutomaticBackupOptions(Enum.Parse<BackupInterval>(words[0]), int.Parse(words[1], CultureInfo.InvariantCulture)));
+        services.GetRequiredService<LibraryBackupScheduler>().Hurry(TimeSpan.FromSeconds(1));
+        return Task.FromResult<string?>(folder);
+    }
+
+    // Stands for "Change…" in the system folder dialog, which a script can't drive: "default" is the suggested folder
+    // again, and a folder on a drive that isn't there makes the next backup fail (MFC-368).
+    private string SetBackupFolder(string argument)
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var settings = services.GetRequiredService<LibraryBackupSettings>();
+        var id = library.Library.Id;
+        var folder = argument == "default" ? settings.SuggestedFolder(library.Library.Name) : argument;
+        settings.Save(id, folder, settings.IncludeThumbnails(id));
+        return folder;
+    }
+
+    // Waits until the backup folder holds this many automatic and manual backups, by what is in the files.
+    private async Task<string?> ExpectBackupsAsync(string argument)
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var words = argument.Split(' ').Select(word => int.Parse(word, CultureInfo.InvariantCulture)).ToArray();
+        var id = library.Library.Id;
+        var folder = services.GetRequiredService<LibraryBackupSettings>().Folder(id, library.Library.Name);
+        var runner = services.GetRequiredService<LibraryBackupRunner>();
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            var list = await services.GetRequiredService<ISender>().Send(new GetLibraryBackupFilesQuery(folder, id));
+            var automatic = list.Backups.Count(backup => backup.Info.IsAutomatic);
+            var found = $"{automatic} automatic and {list.Backups.Count - automatic} manual: {string.Join(", ", list.Backups.Select(backup => Path.GetFileName(backup.Path)))}";
+            if (runner.State != BackupRunState.Running && automatic == words[0] && list.Backups.Count - automatic == words[1])
+            {
+                return found;
+            }
+
+            if (watch.Elapsed > TimeSpan.FromSeconds(30))
+            {
+                throw new SmokeStepException($"found {found}");
+            }
+
+            await Task.Delay(200);
+        }
     }
 
     private async Task<string?> RunStepAsync(SmokeStep step)
@@ -157,6 +228,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedKeyframesAsync(step.Argument);
             case "seed-match":
                 return await SeedMatchAsync(step.Argument);
+            case "seed-review":
+                return await SeedReviewAsync(step.Argument);
             case "describe":
                 return await DescribeAsync(step.Argument);
             case "exclude":
@@ -210,14 +283,20 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     await contributor.BackgroundProbes;
                 }
 
-                var playback = services.GetRequiredService<ICapabilityService>();
+                var (capability, missing) = step.Argument.Split(' ')[0] switch
+                {
+                    "heic" => (KnownCapabilities.HeicImages, CapabilityReasons.HeicExtensionsMissing()),
+                    "avif" => (KnownCapabilities.AvifImages, CapabilityReasons.AvifExtensionsMissing()),
+                    _ => (KnownCapabilities.VideoPlayback, CapabilityReasons.FailedToLoad("LibVLC")),
+                };
+                var capabilities = services.GetRequiredService<ICapabilityService>();
                 if (step.Argument.EndsWith("on", StringComparison.Ordinal))
                 {
-                    playback.SetAvailable(KnownCapabilities.VideoPlayback);
+                    capabilities.SetAvailable(capability);
                 }
                 else
                 {
-                    playback.SetUnavailable(KnownCapabilities.VideoPlayback, new CapabilityReason(CapabilityReasons.DependencyFailedToLoad, ["LibVLC"]));
+                    capabilities.SetUnavailable(capability, missing);
                 }
 
                 return null;
@@ -244,7 +323,14 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     return null;
                 }
 
-                WindowsFileDialogs.SmokeOpenPath = Path.Combine(options.DataDirectory, "exports", step.Argument);
+                // "latest-backup" is the newest backup the run made, whose name has the time in it.
+                WindowsFileDialogs.SmokeOpenPath = step.Argument == "latest-backup"
+                    ? new DirectoryInfo(Path.Combine(options.DataDirectory, "documents"))
+                        .EnumerateFiles("*.mfcbackup", SearchOption.AllDirectories)
+                        .OrderByDescending(file => file.LastWriteTimeUtc)
+                        .First()
+                        .FullName
+                    : Path.Combine(options.DataDirectory, "exports", step.Argument);
                 return WindowsFileDialogs.SmokeOpenPath;
             case "block-backups":
                 // Puts a file where the open library's backups folder belongs, so making a backup fails (MFC-494).
@@ -256,6 +342,12 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
                 File.WriteAllText(backups, string.Empty);
                 return backups;
+            case "overdue-backup":
+                return await MakeBackupOverdueAsync(step.Argument);
+            case "expect-backups":
+                return await ExpectBackupsAsync(step.Argument);
+            case "backup-folder":
+                return SetBackupFolder(step.Argument);
             case "command":
                 var command = services.GetRequiredService<CommandRegistry>()[step.Argument];
                 command.Refresh();
@@ -361,7 +453,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 dialogBox.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = step.Argument, Source = dialogBox });
                 return null;
             case "focus":
-                var control = FindVisible(step.Argument) ?? throw new SmokeStepException($"no visible control '{step.Argument}'");
+                var control = FindVisible(step.Argument)
+                    ?? Dialog()?.GetVisualDescendants().OfType<Control>().FirstOrDefault(candidate => candidate.IsEffectivelyVisible && candidate.Name == step.Argument)
+                    ?? throw new SmokeStepException($"no visible control '{step.Argument}'");
                 if (!control.Focus())
                 {
                     throw new SmokeStepException($"'{step.Argument}' can't take the focus");
@@ -595,6 +689,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             return folder;
         }
 
+        var libraries = Path.Combine(options.DataDirectory, "libraries");
+        if (words[0] == "switch")
+        {
+            return await SwitchLibraryAsync(string.Join(' ', words[1..]), libraries);
+        }
+
+        if (words[0] == "import")
+        {
+            return await StartImportAsync(int.Parse(words[1], CultureInfo.InvariantCulture), step.Timeout);
+        }
+
         var samples = options.SampleMediaDirectory ?? throw new SmokeStepException("tests/SampleMedia wasn't found");
         var media = Path.Combine(options.DataDirectory, "media");
         Directory.CreateDirectory(media);
@@ -604,7 +709,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         }
 
         var sender = services.GetRequiredService<ISender>();
-        var created = await sender.Send(new CreateLibraryCommand("Smoke sample", Path.Combine(options.DataDirectory, "libraries")));
+        var created = await sender.Send(new CreateLibraryCommand("Smoke sample", libraries));
         if (!created.Succeeded)
         {
             throw new SmokeStepException($"the library wasn't created: {created.LocationError?.ToString() ?? created.OpenError?.ToString()}");
@@ -614,6 +719,44 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         var grid = services.GetRequiredService<ThumbnailGridViewModel>();
         await PollAsync(async () => grid.Count >= SampleFiles.Count && await IsIdleAsync(), step.Timeout, $"{SampleFiles.Count} items, scanned and idle");
         return $"{grid.Count} items";
+    }
+
+    // Switches as the library list does, and says what the library left behind (E02-S08-T02).
+    private async Task<string> SwitchLibraryAsync(string name, string libraries)
+    {
+        var sender = services.GetRequiredService<ISender>();
+        var folder = Path.Combine(libraries, name + ".mfc");
+        LeftLibrary? left;
+        if (Directory.Exists(folder))
+        {
+            var opened = await sender.Send(new OpenLibraryCommand(folder));
+            left = opened.Succeeded ? opened.Left : throw new SmokeStepException($"the library didn't open: {opened.Error}");
+        }
+        else
+        {
+            var created = await sender.Send(new CreateLibraryCommand(name, libraries));
+            left = created.Succeeded ? created.Left : throw new SmokeStepException($"the library wasn't created: {created.LocationError?.ToString() ?? created.OpenError?.ToString()}");
+        }
+
+        return $"{name}; {left?.ContinuingItems ?? 0} work items of {left?.Name} continue later";
+    }
+
+    // Adds a folder with many copies of a sample image and returns while its import runs.
+    private async Task<string> StartImportAsync(int count, TimeSpan timeout)
+    {
+        var samples = options.SampleMediaDirectory ?? throw new SmokeStepException("tests/SampleMedia wasn't found");
+        var folder = Path.Combine(options.DataDirectory, "many");
+        Directory.CreateDirectory(folder);
+        for (var i = 0; i < count; i++)
+        {
+            File.Copy(Path.Combine(samples, "jpeg-icc-offset.jpg"), Path.Combine(folder, $"copy-{i:D5}.jpg"));
+        }
+
+        var grid = services.GetRequiredService<ThumbnailGridViewModel>();
+        var before = grid.Count;
+        await services.GetRequiredService<ISender>().Send(new AddLibraryFoldersCommand([new FolderHandle(folder, "many")]));
+        await PollAsync(() => Task.FromResult(grid.Count > before), timeout, "the first imported items");
+        return await IsIdleAsync() ? throw new SmokeStepException("the import ended already; use more files") : $"{grid.Count - before} of {count} items so far";
     }
 
     // The file picker is a native dialog, so this copies sample files to a folder of their own and imports them as
@@ -943,6 +1086,80 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         await library.Keyframes.ReplaceAsync(summary.Id, [.. sample.Frames.Select(frame => frame.ToKeyframe(summary.Id))], CancellationToken.None);
         await services.GetRequiredService<IKeyframeThumbnails>().StoreAsync(library.Layout, summary.Id, sample.Frames, CancellationToken.None);
         return $"{sample.Frames.Count} keyframes";
+    }
+
+    // A report with many matches to review, for Merge all (MFC-1202).
+    private async Task<string> SeedReviewAsync(string argument)
+    {
+        if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count == 0)
+        {
+            throw new SmokeStepException("expected how many matches to review");
+        }
+
+        // The package is of this library: its "old" items match the "new" ones, which have no metadata yet. No files exist.
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var folder = (await library.Folders.GetAllAsync(CancellationToken.None))[0];
+        var now = DateTimeOffset.Now;
+        List<MediaItem> Add(string prefix) =>
+        [
+            .. Enumerable.Range(1, count).Select(number =>
+            {
+                var item = MediaItem.Discover(folder.Id, RelativePath.From($"{prefix}/IMG_{number:D5}.jpg"), MediaType.Image, 1_000_000 + number, now, now, null, now);
+                item.ChangeStatus(MediaItemStatus.Pending, now);
+                item.ChangeStatus(MediaItemStatus.Indexed, now);
+                return item;
+            }),
+        ];
+        var old = Add("old");
+        var added = Add("new");
+        await library.Items.AddRangeAsync([.. old, .. added], CancellationToken.None);
+        await library.Metadata.UpdateManyAsync(
+            [.. old.Select(item => item.Id)],
+            metadata =>
+            {
+                metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Harbour at dawn"), now);
+                metadata.EditValue(DescriptiveField.Description, FieldValue.FromText("Fishing boats leaving a harbour at dawn."), now);
+                return true;
+            });
+
+        Directory.CreateDirectory(Path.GetDirectoryName(library.Layout.ImportedPackagePath)!);
+        await library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, library.Layout.ImportedPackagePath);
+        var opened = await services.GetRequiredService<ILibraryPackageReader>().OpenAsync(library.Layout.ImportedPackagePath);
+        await using var package = opened.Package ?? throw new SmokeStepException($"the package can't be read: {opened.Refusal}");
+
+        PackageImportItem Row(MediaItem item, PackageMatchOutcome outcome, PackageMatchKind kind, int? similarity) => new()
+        {
+            PackageItemId = item.Id.Value,
+            FolderLabel = "Archive",
+            RelativePath = item.Path.Value,
+            MediaType = item.MediaType,
+            SizeBytes = item.SizeBytes,
+            FileCreatedAt = now,
+            FileModifiedAt = now,
+            Outcome = outcome,
+            Kind = kind,
+            Similarity = similarity,
+        };
+        await library.ImportReport.ReplaceAsync(new PackageImportReport(
+            new PackageImport
+            {
+                Id = Guid.CreateVersion7(),
+                PackageName = "Archive.mfcpkg",
+                PackageSize = new FileInfo(library.Layout.ImportedPackagePath).Length,
+                PackageCreatedAt = package.Manifest.CreatedAt,
+                StartedAt = now,
+                FinishedAt = now,
+                Summary = new PackageImportSummary(),
+            },
+            [
+                .. old.Select((item, index) => Row(item, PackageMatchOutcome.NeedsReview, PackageMatchKind.LookAlike, 99 - (index % 10))),
+                .. added.Select((item, index) => index % 3 == 0
+                    ? Row(item, PackageMatchOutcome.Unmatched, PackageMatchKind.None, null)
+                    : Row(item, PackageMatchOutcome.Matched, PackageMatchKind.ContentHash, null)),
+            ],
+            [.. old.Select((item, index) => new PackageImportMatch { PackageItemId = item.Id.Value, ItemId = added[index].Id, Rank = 0, Similarity = 99 - (index % 10) })],
+            []));
+        return $"{count} matches to review";
     }
 
     // Embeddings need the AI model. This stores vectors of a small smoke model, as the analysis does, so that "find

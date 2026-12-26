@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
@@ -29,6 +30,7 @@ namespace MediaFileClassifier.UseCases.Embeddings;
 public sealed partial class ItemEmbeddingAnalyzer
 {
     private readonly IAiProviderRegistry registry;
+    private readonly IImageConverter? imageConverter;
     private readonly ItemKeyframeSampler keyframeSampler;
     private readonly IModelStore modelStore;
     private readonly TimeProvider clock;
@@ -44,13 +46,15 @@ public sealed partial class ItemEmbeddingAnalyzer
     /// <param name="clock">Clock.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip, or <see langword="null"/> for none.</param>
+    /// <param name="imageConverter">Converts the picture formats the models can't read, or <see langword="null"/> for none.</param>
     public ItemEmbeddingAnalyzer(
         IAiProviderRegistry registry,
         IFrameSampler frameSampler,
         IModelStore modelStore,
         TimeProvider clock,
         ILogger<ItemEmbeddingAnalyzer>? logger = null,
-        IKeyframeThumbnails? keyframeThumbnails = null)
+        IKeyframeThumbnails? keyframeThumbnails = null,
+        IImageConverter? imageConverter = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(frameSampler);
@@ -58,6 +62,7 @@ public sealed partial class ItemEmbeddingAnalyzer
         ArgumentNullException.ThrowIfNull(clock);
 
         this.registry = registry;
+        this.imageConverter = imageConverter;
         keyframeSampler = new ItemKeyframeSampler(frameSampler, keyframeThumbnails);
         this.modelStore = modelStore;
         this.clock = clock;
@@ -101,7 +106,7 @@ public sealed partial class ItemEmbeddingAnalyzer
         }
 
         var bytes = await ReadAsync(content, cancellationToken).ConfigureAwait(false);
-        return await EmbedStillAsync(library, content.ItemId, new AiImage(bytes, "image/*", Path.GetFileName(content.LocalPath)), cancellationToken).ConfigureAwait(false);
+        return await EmbedStillAsync(library, content.ItemId, new AiImage(imageConverter?.ConvertIfNeeded(bytes, maxLongestEdge: null, cancellationToken) ?? bytes, "image/*", Path.GetFileName(content.LocalPath)), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

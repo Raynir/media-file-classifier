@@ -53,6 +53,13 @@ public sealed partial class StatusBarSegment : ObservableObject
     public partial string? Text { get; set; }
 
     /// <summary>
+    /// Gets or sets words shown after <see cref="Text"/> while the window is wide enough for them. A narrow
+    /// window drops them, so the tooltip has to say them too.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? Extra { get; set; }
+
+    /// <summary>
     /// Gets or sets the resource key of the icon in <c>Theming/Icons.axaml</c>, or <c>null</c>.
     /// </summary>
     [ObservableProperty]

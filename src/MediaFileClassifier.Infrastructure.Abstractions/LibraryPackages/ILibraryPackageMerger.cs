@@ -7,8 +7,9 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 
 /// <summary>
 /// Merges the metadata of matched package items into the open library (E07-S09-T03), by the final merge rules in
-/// <c>docs/library-package-format.md</c>. The whole merge is one write transaction (user's choice, 2026-12-21): a
-/// cancel or a failure rolls it back, so the library stays as it was.
+/// <c>docs/library-package-format.md</c>. Each call is one write transaction (user's choice, 2026-12-21): a
+/// cancel or a failure rolls it back, so the library stays as it was. The import merges in one call; matches confirmed
+/// later are merged in parts, one call each.
 /// </summary>
 public interface ILibraryPackageMerger
 {
@@ -47,7 +48,20 @@ public interface ILibraryPackageMerger
 /// </summary>
 /// <param name="PackageItemId">The item's ID in the package.</param>
 /// <param name="TargetItemId">The library item.</param>
-public sealed record PackageMergePair(Guid PackageItemId, Id<MediaItem> TargetItemId);
+public sealed record PackageMergePair(Guid PackageItemId, Id<MediaItem> TargetItemId)
+{
+    /// <summary>
+    /// Gets a value indicating whether the package item is of a RAW file hidden behind the library item (MFC-675). The facts
+    /// of its file and its review state aren't taken: they are of the other file.
+    /// </summary>
+    public bool IsOfHiddenFile { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether another package item goes first for this library item, so this one only adds what is
+    /// missing and makes no conflicts.
+    /// </summary>
+    public bool FillsOnly { get; init; }
+}
 
 /// <summary>
 /// How a merge treats what isn't an item's own metadata.
@@ -82,7 +96,21 @@ public sealed record PackageMergeOptions
     /// rolled back; after it returns, cancelling has no effect.
     /// </summary>
     public Action? Committing { get; init; }
+
+    /// <summary>
+    /// Gets how the merge is recorded in the import's report, or <see langword="null"/> to leave the report alone, as the
+    /// import does, which writes its own.
+    /// </summary>
+    public PackageMergeDecision? Decision { get; init; }
 }
+
+/// <summary>
+/// Stores the decision to merge in the import's report, in the same transaction as the merge: a merged item is never left
+/// open in the report, whatever happens after the commit (MFC-1202).
+/// </summary>
+/// <param name="At">When the user decided.</param>
+/// <param name="ForReport">Completes what the merge did before it's stored and returned, or <see langword="null"/>.</param>
+public sealed record PackageMergeDecision(DateTimeOffset At, Func<PackageMergeResult, PackageMergeResult>? ForReport = null);
 
 /// <summary>
 /// A saved search's filters rewritten for the library.
@@ -128,6 +156,12 @@ public sealed record PackageMergeResult(
     /// Gets the items that got the package's keyframes. Their pictures aren't in the package, so they're still to be made.
     /// </summary>
     public IReadOnlyList<Id<MediaItem>> ItemsWithNewKeyframes { get; init; } = [];
+
+    /// <summary>
+    /// Gets the package items merged into at least one library item, also when that changed nothing. With
+    /// <see cref="PackageMergeOptions.Decision"/>, these are the ones decided in the report.
+    /// </summary>
+    public IReadOnlyList<Guid> MergedPackageItemIds { get; init; } = [];
 
     /// <summary>
     /// Gets the library items whose data the merge changed.

@@ -15,10 +15,12 @@ public sealed partial class RemoveItemsConfirmationViewModel : ViewModelBase
     /// </summary>
     /// <param name="count">Number of items to remove.</param>
     /// <param name="localizer">UI strings.</param>
-    public RemoveItemsConfirmationViewModel(int count, Localizer localizer)
+    /// <param name="hasPairedRaw">Whether an item has a paired RAW file, which is removed with it.</param>
+    public RemoveItemsConfirmationViewModel(int count, Localizer localizer, bool hasPairedRaw = false)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
+        HasPairedRaw = hasPairedRaw;
         Question = count == 1
             ? localizer["RemoveItems_QuestionOne"]
             : localizer.Format("RemoveItems_Question", Format.Number(count));
@@ -28,6 +30,11 @@ public sealed partial class RemoveItemsConfirmationViewModel : ViewModelBase
     /// Raised when the user chose: <see langword="true"/> to remove, <see langword="false"/> to cancel.
     /// </summary>
     public event EventHandler<bool>? Answered;
+
+    /// <summary>
+    /// Gets a value indicating whether the dialog says that paired RAW files go along (MFC-675).
+    /// </summary>
+    public bool HasPairedRaw { get; }
 
     /// <summary>
     /// Gets the question, with the number of items.

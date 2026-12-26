@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Collections.AddToCollection;
@@ -35,8 +36,9 @@ public sealed class AddToCollectionCommandHandler(ILibrarySession session, TimeP
             return [];
         }
 
+        var shown = await PairedItems.ToShownAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
         var added = await library.Collections
-            .AddMembershipsAsync([.. request.ItemIds.Select(itemId => new MembershipKey(request.CollectionId, itemId))], clock.GetUtcNow(), cancellationToken)
+            .AddMembershipsAsync([.. shown.Select(itemId => new MembershipKey(request.CollectionId, itemId))], clock.GetUtcNow(), cancellationToken)
             .ConfigureAwait(false);
         List<Id<MediaItem>> itemIds = [.. added.Select(membership => membership.ItemId)];
         if (itemIds.Count > 0)

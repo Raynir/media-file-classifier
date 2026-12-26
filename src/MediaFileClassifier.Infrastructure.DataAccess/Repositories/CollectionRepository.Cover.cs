@@ -17,7 +17,14 @@ internal sealed partial class CollectionRepository
             async (db, token) =>
             {
                 var collections = await db.Collections.AsNoTracking()
-                    .Select(collection => new { collection.Id, collection.CoverItemId, collection.CoverFile })
+                    .Select(collection => new
+                    {
+                        collection.Id,
+
+                        // The picture stands for a pinned RAW file that is hidden behind it (E03-S08-T06).
+                        CoverItemId = db.ItemPairs.Where(pair => pair.ItemId == collection.CoverItemId).Select(pair => (Id<MediaItem>?)pair.MainItemId).FirstOrDefault() ?? collection.CoverItemId,
+                        collection.CoverFile,
+                    })
                     .ToListAsync(token)
                     .ConfigureAwait(false);
                 var covers = new Dictionary<Id<Collection>, CollectionCover>();
@@ -26,10 +33,10 @@ internal sealed partial class CollectionRepository
                     covers[collection.Id] = new CollectionCover(collection.CoverFile, null, null, IsPinned: false);
                 }
 
-                // The members in manual order that aren't Excluded; the first of each collection is its default cover. A
+                // The members in manual order that aren't Excluded or hidden; the first of each collection is its default cover. A
                 // collection's pinned item wins while it is still among them.
                 var live = from membership in db.CollectionMemberships
-                           join item in db.MediaItems on membership.ItemId equals item.Id
+                           join item in db.MediaItems.WithoutHidden(db) on membership.ItemId equals item.Id
                            where item.Status != MediaItemStatus.Excluded
                            select new { membership.CollectionId, membership.Position, ItemId = item.Id, item.FileModifiedAt };
                 var firstPositions = from member in live

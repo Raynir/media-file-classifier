@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.UseCases.Libraries.DeleteLibrary;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,8 @@ public sealed class DeleteLibraryTests : IDisposable
             .AddUseCases()
             .AddSingleton<ILibrarySession>(session)
             .AddSingleton<ISettingsService>(settings)
+            .AddSingleton<ISettingsStore>(new InMemorySettingsStore())
+            .AddSingleton<ILibraryStore>(new FakeLibraryStore())
             .AddSingleton<ILibraryDeleter>(deleter)
             .BuildServiceProvider();
         settings.Save(new AppSettings
@@ -107,7 +110,7 @@ public sealed class DeleteLibraryTests : IDisposable
 
         var info = await Sender.Send(new GetLibraryDeletionInfoQuery(Family), Token);
 
-        Assert.Equal(new LibraryDeletionInfo(Family, "Family", 1, IsOpen: true, Error: null), info);
+        Assert.Equal(new LibraryDeletionInfo(Family, "Family", 1, IsOpen: true, Error: null) { LibraryId = open.Library.Id }, info);
         Assert.Empty(deleter.Inspected);
     }
 

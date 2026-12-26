@@ -1,9 +1,12 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
+using MediaFileClassifier.UseCases.Pairs.HasPairedFiles;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -61,7 +64,7 @@ public sealed partial class RemoveItemsCommands(
         try
         {
             var ids = await sender.Send(new ResolveItemSelectionQuery(selection.Snapshot()));
-            if (ids.Count == 0 || !await ConfirmAsync(ids.Count))
+            if (ids.Count == 0 || !await ConfirmAsync(ids))
             {
                 return;
             }
@@ -74,14 +77,15 @@ public sealed partial class RemoveItemsCommands(
         }
     }
 
-    private async Task<bool> ConfirmAsync(int count)
+    private async Task<bool> ConfirmAsync(IReadOnlyList<Id<MediaItem>> ids)
     {
         if (!settings.Get(AskBeforeRemoving))
         {
             return true;
         }
 
-        var confirmation = new RemoveItemsConfirmationViewModel(count, localizer);
+        var hasPairedRaw = await sender.Send(new HasPairedFilesQuery(ids));
+        var confirmation = new RemoveItemsConfirmationViewModel(ids.Count, localizer, hasPairedRaw);
         if (!await dialog.AskAsync(confirmation))
         {
             return false;

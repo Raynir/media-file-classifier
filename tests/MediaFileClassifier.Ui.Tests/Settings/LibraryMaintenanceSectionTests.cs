@@ -40,6 +40,7 @@ public sealed class LibraryMaintenanceSectionTests : IDisposable
             .AddSingleton<Infrastructure.Abstractions.Formats.IMediaFormatRegistry>(new Infrastructure.Media.Formats.MediaFormatRegistry([]))
             .AddLogging()
             .AddUseCases()
+            .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
             .AddUi()
             .BuildServiceProvider();
     }

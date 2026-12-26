@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.Jobs;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
@@ -45,6 +46,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         // Not media: skipped and counted by discovery, never registered (the next scan looks at them again).
         Assert.DoesNotContain("zero-byte.png", items.Keys);
         Assert.DoesNotContain("audio-only.mp4", items.Keys);
+        Assert.DoesNotContain("video-live-photo.mov", items.Keys);
 
         var corrupt = items["corrupt.jpg"];
         Assert.Equal(MediaItemStatus.Error, corrupt.Status);
@@ -52,7 +54,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
         Assert.NotNull(corrupt.StatusReason);
 
         var imported = items.Values.Where(item => item != corrupt).ToList();
-        Assert.Equal(CountMediaFiles() - 3, imported.Count);
+        Assert.Equal(CountMediaFiles() - 4, imported.Count);
         foreach (var item in imported)
         {
             Assert.True(item.Status == MediaItemStatus.Pending, $"{item.Path} is {item.Status}: {item.StatusReason}");
@@ -60,7 +62,12 @@ public sealed class ImportPipelineTests : IAsyncLifetime
             Assert.NotNull(item.Hashes.ContentHash);
             var metadata = await bed.Library.Items.GetTechnicalMetadataAsync(item.Id, Token);
             Assert.NotNull(metadata);
-            if (item.MediaType != MediaType.Video || ThumbnailTestSupport.HasFfmpeg)
+            if (Path.GetExtension(item.Path.Value) is ".heic" or ".avif")
+            {
+                // These tests have no platform codec.
+                Assert.Contains(metadata.Warnings, warning => warning.Code == ThumbnailWarnings.ThumbnailDecoderUnavailable);
+            }
+            else if (item.MediaType != MediaType.Video || ThumbnailTestSupport.HasFfmpeg)
             {
                 Assert.True(File.Exists(bed.Library.Layout.GetThumbnailPath(item.Id, ThumbnailSize.Small)), $"{item.Path} has no thumbnail");
             }
@@ -85,6 +92,31 @@ public sealed class ImportPipelineTests : IAsyncLifetime
             .Order(StringComparer.Ordinal);
         Assert.Contains("robustness/moved/deeper/renamed-photo-a.jpg|robustness/photo-a.jpg", groups);
         Assert.Equal(expected, groups);
+    }
+
+    [Fact]
+    public async Task Import_TiffAndBmp_AreIndexedOncePerFile()
+    {
+        using var first = TiffSamples.Pattern(320, 200);
+        using var second = TiffSamples.Pattern(90, 140);
+        await File.WriteAllBytesAsync(Path.Combine(bed.Root, "pages.tif"), TiffSamples.Tiff([first, second, second]), Token);
+        await File.WriteAllBytesAsync(Path.Combine(bed.Root, "drawing.bmp"), TiffSamples.Bmp(second), Token);
+
+        await bed.ImportAsync();
+        await bed.WaitUntilIdleAsync();
+
+        var items = (await bed.ItemsAsync()).ToDictionary(item => item.Path.Value, StringComparer.Ordinal);
+        Assert.Equal(["drawing.bmp", "pages.tif"], items.Keys.Order(StringComparer.Ordinal));
+        foreach (var (name, size) in new[] { ("pages.tif", (320, 200)), ("drawing.bmp", (90, 140)) })
+        {
+            var item = items[name];
+            Assert.True(item.Status == MediaItemStatus.Pending, $"{name} is {item.Status}: {item.StatusReason}");
+            Assert.Equal(MediaType.Image, item.MediaType);
+            Assert.NotNull(item.Hashes.PerceptualHash);
+            Assert.True(File.Exists(bed.Library.Layout.GetThumbnailPath(item.Id, ThumbnailSize.Large)));
+            var metadata = await bed.Library.Items.GetTechnicalMetadataAsync(item.Id, Token);
+            Assert.Equal(size, (metadata!.Width!.Value, metadata.Height!.Value));
+        }
     }
 
     [Fact]
@@ -308,7 +340,7 @@ public sealed class ImportPipelineTests : IAsyncLifetime
 
     private int CountMediaFiles() =>
         Directory.EnumerateFiles(bed.Root, "*", SearchOption.AllDirectories)
-            .Count(file => Path.GetExtension(file).ToUpperInvariant() is ".JPG" or ".PNG" or ".WEBP" or ".GIF" or ".MP4");
+            .Count(file => Path.GetExtension(file).ToUpperInvariant() is ".JPG" or ".PNG" or ".WEBP" or ".GIF" or ".MP4" or ".MOV" or ".MKV" or ".WEBM" or ".AVI" or ".HEIC" or ".AVIF");
 
     private async Task RecreateAsync(int cpu)
     {

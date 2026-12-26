@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.Ui.Controls;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.Ui.Views.Import;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
@@ -371,6 +372,45 @@ public sealed class ImportReportViewTests : IAsyncLifetime
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("MatchedTab", Focused());
+    });
+
+    [Fact]
+    public Task Shares_HaveAPatternEach_AndTheLegendRepeatsThem() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(3);
+        await ShowAsync();
+
+        FillPattern[] patterns = [FillPattern.Solid, FillPattern.Stripes, FillPattern.Dots];
+        Assert.Equal(patterns, Patterns(Find<Grid>("SharesBar")));
+        Assert.Equal(patterns, Patterns(Find<StackPanel>("Legend")));
+
+        static IEnumerable<FillPattern> Patterns(Control parent) => parent.GetVisualDescendants().OfType<PatternFill>().Select(fill => fill.Pattern);
+    });
+
+    [Fact]
+    public Task Merging_ShowsTheCancelButton_ThatStopsIt() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(3);
+        bed.Sender.Merge = async (_, token) =>
+        {
+            var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = token.Register(() => cancelled.TrySetResult());
+            await cancelled.Task;
+            return new PackageResolveResult(PackageResolveOutcome.Stopped);
+        };
+        var page = await ShowAsync();
+        Assert.False(Find<Button>("CancelMergeButton").IsEffectivelyVisible);
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+
+        var applying = page.Review.ApplyCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Find<Button>("CancelMergeButton").IsEffectivelyVisible);
+        Find<Button>("CancelMergeButton").Focus(NavigationMethod.Tab);
+        Press(PhysicalKey.Space);
+        await applying;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(Find<Button>("CancelMergeButton").IsEffectivelyVisible);
     });
 
     private Task SkipAsync(Guid item) =>

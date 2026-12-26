@@ -26,6 +26,8 @@ namespace MediaFileClassifier.Infrastructure.Jobs;
 /// <param name="retryPolicy">When transient failures are retried, or <see langword="null"/> for the default.</param>
 /// <param name="breaker">Pauses unavailable AI providers (E05-S04-T03).</param>
 /// <param name="retention">How long finished jobs are kept, or <see langword="null"/> for the default (E05-S03-T04).</param>
+/// <param name="limiter">Chooses the processing level, or <see langword="null"/> for always full speed (E05-S06).</param>
+/// <param name="stopHandlers">Gets who still queues work when the jobs have stopped. It's a function because they depend on the open library too.</param>
 public sealed partial class JobSystem(
     IEnumerable<IStageHandler> handlers,
     Func<ISettingsStore> settingsStore,
@@ -37,7 +39,9 @@ public sealed partial class JobSystem(
     IErrorClassifier? classifier = null,
     RetryPolicy? retryPolicy = null,
     IProviderCircuitBreaker? breaker = null,
-    JobRetention? retention = null) : IJobSystem, IDisposable
+    JobRetention? retention = null,
+    IProcessingLimiter? limiter = null,
+    Func<IEnumerable<IProcessingStopHandler>>? stopHandlers = null) : IJobSystem, IDisposable
 {
     /// <summary>
     /// Default concurrency limit of the I/O pool.
@@ -51,6 +55,7 @@ public sealed partial class JobSystem(
 
     private readonly SemaphoreSlim lifecycle = new(1, 1);
     private readonly HashSet<Task> pendingSaves = [];
+    private readonly Lock limitsLock = new();
     private ISettingsStore? subscribedTo;
     [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Stopped by StopAsync, before the library closes; Dispose can't wait for it.")]
     private volatile JobScheduler? current;
@@ -59,7 +64,7 @@ public sealed partial class JobSystem(
     public IJobScheduler? Current => current;
 
     /// <summary>
-    /// Gets the concurrency limit of each pool from the settings.
+    /// Gets the concurrency limit of each pool: the user's settings, without the processing level.
     /// </summary>
     /// <returns>The limit of each pool.</returns>
     public IReadOnlyDictionary<ResourcePool, int> GetPoolLimits() => new Dictionary<ResourcePool, int>
@@ -83,8 +88,14 @@ public sealed partial class JobSystem(
             {
                 subscribedTo = settingsStore();
                 subscribedTo.Changed += OnSettingChanged;
+                if (limiter is not null)
+                {
+                    limiter.Changed += OnLevelChanged;
+                    limiter.Resumed += OnResumed;
+                }
             }
 
+            progress.Library = library;
             var requeued = await library.Jobs.RequeueRunningAsync(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             try
             {
@@ -114,7 +125,9 @@ public sealed partial class JobSystem(
                 progress.Reset(unfinished, counts);
             }
 
-            var scheduler = new JobScheduler(library, handlers, GetPoolLimits(), progress, clock, logger, models, classifier, retryPolicy, breaker, retention);
+            limiter?.Start();
+            var state = CurrentLimit;
+            var scheduler = new JobScheduler(library, handlers, GetPoolLimits(), progress, clock, logger, models, classifier, retryPolicy, breaker, retention, state.Level, state.FilesAtFullSpeed);
             if (keepPaused)
             {
                 foreach (var pool in saved.PausedPools)
@@ -124,6 +137,7 @@ public sealed partial class JobSystem(
             }
 
             scheduler.PauseChanged += OnPauseChanged;
+            scheduler.QueueEmpty += OnQueueEmpty;
             scheduler.Start(startPaused, pausedByUser: restorePaused);
             current = scheduler;
             if (startPaused)
@@ -132,8 +146,8 @@ public sealed partial class JobSystem(
                 progress.Reset(unfinished, counts);
             }
 
-            // A limit changed after it was read above and before the scheduler was current is applied now.
-            ApplyPoolLimits();
+            // A limit or level changed after it was read above and before the scheduler was current is applied now.
+            ApplyLimits();
             LogStarted(library.Layout.RootDirectory, pending, requeued, startPaused);
             return scheduler;
         }
@@ -169,6 +183,11 @@ public sealed partial class JobSystem(
         if (subscribedTo is not null)
         {
             subscribedTo.Changed -= OnSettingChanged;
+            if (limiter is not null)
+            {
+                limiter.Changed -= OnLevelChanged;
+                limiter.Resumed -= OnResumed;
+            }
         }
 
         lifecycle.Dispose();
@@ -179,22 +198,45 @@ public sealed partial class JobSystem(
     {
         if (e.Setting == processing.IoConcurrency || e.Setting == processing.CpuConcurrency || e.Setting == processing.AiConcurrency)
         {
-            ApplyPoolLimits();
+            ApplyLimits();
         }
     }
 
-    private void ApplyPoolLimits()
+    private void OnLevelChanged(object? sender, EventArgs e) => ApplyLimits();
+
+    private void OnResumed(object? sender, EventArgs e) => current?.OnResumed();
+
+    // "Ignore the limits" lasts until no work is left that can run (D1025).
+    private void OnQueueEmpty(object? sender, EventArgs e)
     {
-        if (current is not { } scheduler)
+        if (limiter is not null && sender == current && limiter.Current.IsIgnored)
         {
-            return;
-        }
-
-        foreach (var (pool, limit) in GetPoolLimits())
-        {
-            scheduler.SetPoolLimit(pool, limit);
+            limiter.UseLimitsAgain();
         }
     }
+
+    // Settings, power and timer events come on different threads. The limits are read and set in one step, so an
+    // earlier change can't overwrite a later one.
+    private void ApplyLimits()
+    {
+        lock (limitsLock)
+        {
+            if (current is not { } scheduler)
+            {
+                return;
+            }
+
+            foreach (var (pool, limit) in GetPoolLimits())
+            {
+                scheduler.SetPoolLimit(pool, limit);
+            }
+
+            var state = CurrentLimit;
+            scheduler.SetLevel(state.Level, state.FilesAtFullSpeed);
+        }
+    }
+
+    private ProcessingLimitState CurrentLimit => limiter?.Current ?? ProcessingLimitState.FullSpeed;
 
     /// <summary>
     /// Opens a library with nothing paused: resumes its paused jobs, and clears the stored pause.
@@ -276,8 +318,18 @@ public sealed partial class JobSystem(
         if (current is { } scheduler)
         {
             scheduler.PauseChanged -= OnPauseChanged;
-            current = null;
+            scheduler.QueueEmpty -= OnQueueEmpty;
+
+            // Not while limits are being applied: the stopped limiter would lift them for the closing library.
+            lock (limitsLock)
+            {
+                current = null;
+            }
+
+            limiter?.Stop();
+
             await scheduler.DisposeAsync().ConfigureAwait(false);
+            await QueueHeldWorkAsync(scheduler).ConfigureAwait(false);
 
             // A pause made just before the library closes is still stored. SavePauseAsync doesn't throw.
             Task[] saves;
@@ -288,9 +340,28 @@ public sealed partial class JobSystem(
 
             await Task.WhenAll(saves).ConfigureAwait(false);
             progress.Clear();
+            progress.Library = null;
             LogStopped(scheduler.Library.Layout.RootDirectory);
         }
     }
+
+    // Work that isn't in the queue yet goes there now: no job adds more, and the library is still open.
+    private async Task QueueHeldWorkAsync(JobScheduler scheduler)
+    {
+        try
+        {
+            // One that fails doesn't keep the others from storing theirs.
+            await Task.WhenAll([.. (stopHandlers?.Invoke() ?? []).Select(async handler => await handler.OnStoppedAsync(scheduler).ConfigureAwait(false))]).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            // The library still closes.
+            LogHeldWorkNotQueued(exception, scheduler.Library.Layout.RootDirectory);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "What was still held for {Directory} couldn't be stored before it closed")]
+    private partial void LogHeldWorkNotQueued(Exception exception, string directory);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Started processing for {Directory}: {Pending} work items pending, {Requeued} put back after an interruption, paused: {Paused}")]
     private partial void LogStarted(string directory, int pending, int requeued, bool paused);

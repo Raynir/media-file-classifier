@@ -1,4 +1,5 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Libraries.CreateLibrary;
@@ -27,4 +28,10 @@ public sealed record CreateLibraryResult(LibraryLocationError? LocationError, Li
     /// Gets a value indicating whether the library was created and opened.
     /// </summary>
     public bool Succeeded => LocationError is null && OpenError is null;
+
+    /// <summary>
+    /// Gets the library that was open before, with the work that continues when it's opened again (D1009), or
+    /// <see langword="null"/> when none was open.
+    /// </summary>
+    public LeftLibrary? Left { get; init; }
 }

@@ -1,0 +1,46 @@
+# UI smoke script for Merge all on the import report's Needs review tab: progress, Cancel and going on (MFC-1202), and the
+# patterns of the bar in light and dark (MFC-1203). Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/import-report-merge-all.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+library sample
+wait-for idle 60s
+seed-review 5000
+command import.open-report
+wait-for visible MergeAllButton
+wait 1000ms
+shot light-01-report
+command view.theme-dark
+wait 500ms
+shot dark-02-report
+
+# Merge all asks first above 50 rows.
+focus MergeAllButton
+key Space
+wait-for dialog
+dialog-key Enter
+wait-for no-dialog
+focus ApplyButton
+key Space
+wait-for visible CancelMergeButton
+wait 1500ms
+shot dark-03-merging
+focus CancelMergeButton
+key Space
+wait-for hidden CancelMergeButton 30s
+wait 1500ms
+shot dark-04-stopped
+
+# The picks of the others are still there.
+command view.theme-light
+focus ApplyButton
+key Space
+wait-for visible CancelMergeButton
+wait 1000ms
+shot light-05-merging-the-rest
+wait-for hidden CancelMergeButton 60s
+wait 1500ms
+shot light-06-done

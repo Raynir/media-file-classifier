@@ -24,7 +24,12 @@ public static class JobsModule
     {
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<Func<ISettingsStore>>(provider => () => provider.GetRequiredService<ISettingsStore>());
+        services.TryAddSingleton<Func<IEnumerable<IProcessingStopHandler>>>(provider => () => provider.GetServices<IProcessingStopHandler>());
         services.TryAddSingleton<IJobSystem, JobSystem>();
+
+        // The limits on battery and while the computer is in use, which the user can ignore for now (E05-S06).
+        services.TryAddSingleton<IProcessingLimiter, ProcessingLimiter>();
+        services.TryAddSingleton<IProcessingLimits>(provider => provider.GetRequiredService<IProcessingLimiter>());
 
         // The CPU pool's default limit comes from the hardware; AddInfrastructure registers the settings for the window.
         services.TryAddSingleton(provider => new ProcessingSettings(provider.GetRequiredService<IHardwareInfo>().DefaultParallelism));

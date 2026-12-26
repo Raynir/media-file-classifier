@@ -11,6 +11,7 @@ namespace MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
 /// <param name="Errors">Items with status Error.</param>
 /// <param name="Missing">Items whose file is missing.</param>
 /// <param name="MediaSizeBytes">The summed file size of the items whose file is there, i.e. all but Missing.</param>
+/// <param name="IncludesPairedRaw">Whether <paramref name="MediaSizeBytes"/> includes hidden RAW files (MFC-675).</param>
 public sealed record LibraryStatistics(
     int Images,
     int AnimatedImages,
@@ -19,7 +20,8 @@ public sealed record LibraryStatistics(
     int Pending,
     int Errors,
     int Missing,
-    long MediaSizeBytes)
+    long MediaSizeBytes,
+    bool IncludesPairedRaw = false)
 {
     /// <summary>
     /// Gets the statistics of an empty library.

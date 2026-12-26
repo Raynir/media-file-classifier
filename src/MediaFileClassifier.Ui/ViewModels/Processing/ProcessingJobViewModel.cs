@@ -21,6 +21,7 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
     private readonly ProcessingPanelViewModel? panel;
     private QueueJob job;
     private JobProgress? live;
+    private string? waits;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ProcessingJobViewModel"/> class.
@@ -50,6 +51,11 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
     /// Gets the job's state.
     /// </summary>
     public ProcessingJobState State => job.State;
+
+    /// <summary>
+    /// Gets the kind of job.
+    /// </summary>
+    public string Type => job.Type;
 
     /// <summary>
     /// Gets the work items the job still has to do, queued or running.
@@ -219,6 +225,19 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Sets why the job waits for a processing limit, which replaces its state (E05-S06).
+    /// </summary>
+    /// <param name="wait">E.g. "Waits until 22:00", or <see langword="null"/> when no limit holds the job.</param>
+    public void SetWait(string? wait)
+    {
+        if (waits != wait)
+        {
+            waits = wait;
+            Refresh();
+        }
+    }
+
+    /// <summary>
     /// Cancels the job at once, or asks first when it still has a lot of work (D-draft: 100 items or more).
     /// </summary>
     [RelayCommand]
@@ -305,6 +324,14 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
             IsIndeterminate = false;
             var when = job.FinishedAt is { } finished ? Format.DateTime(finished.ToLocalTime()) : Items(job.Total);
             Detail = localizer.Format("Processing_StateDetail", StateName(), when);
+            return;
+        }
+
+        if (waits is not null)
+        {
+            IsIndeterminate = false;
+            Progress = job.Total > 0 ? 100.0 * job.Done / job.Total : 0;
+            Detail = localizer.Format("Processing_StateDetail", waits, Items(live?.Pending ?? job.Pending));
             return;
         }
 

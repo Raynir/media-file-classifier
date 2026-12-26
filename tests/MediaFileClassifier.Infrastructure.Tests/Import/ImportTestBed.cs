@@ -15,6 +15,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Hashing;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.AI;
@@ -31,6 +32,7 @@ using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Hardware;
+using MediaFileClassifier.Testing.Platform;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases;
@@ -86,6 +88,8 @@ internal sealed class ImportTestBed : IAsyncDisposable
 
     public ISender Sender => services.GetRequiredService<ISender>();
 
+    public IServiceProvider Services => services;
+
     public RegisteredRecorder Registered => services.GetRequiredService<RegisteredRecorder>();
 
     public T Get<T>()
@@ -120,9 +124,7 @@ internal sealed class ImportTestBed : IAsyncDisposable
         collection.TryAddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], library.Clock));
         collection.TryAddSingleton<IAnalysisImageDecoder, SkiaAnalysisImageDecoder>();
         collection.TryAddSingleton<IModelStore>(new Siglip2StubStore(null));
-        // Automatic analysis (E06-S06) would queue analysis jobs after every import; these tests only look at the import.
         var analysisSettings = new InMemorySettingsStore { IsLibraryOpen = true };
-        analysisSettings.SetValue(KnownSettings.AnalyzeAutomatically, false);
         collection.TryAddSingleton<ISettingsStore>(analysisSettings);
         collection.TryAddSingleton(processing);
         collection.TryAddSingleton(TimeProvider.System);
@@ -143,11 +145,17 @@ internal sealed class ImportTestBed : IAsyncDisposable
 
             // Retries of transient failures (E05-S04) don't wait in tests.
             .AddSingleton(new RetryPolicy(5, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40)))
+            .AddSingleton<IPowerStatus>(new FakePowerStatus())
+            .AddSingleton<IFullScreenMonitor>(new FakeFullScreenMonitor())
+            .AddSingleton<IUserActivityMonitor>(new FakeUserActivityMonitor(new ManualClock()))
             .AddJobs()
             .AddMedia()
             .AddUseCases()
             .BuildServiceProvider();
         var bed = new ImportTestBed(library, root, folder, services, settings) { ownedRoot = ownedRoot, Store = analysisSettings, Processing = processing };
+
+        // Automatic analysis (E06-S06) would queue analysis jobs after every import; these tests only look at the import.
+        await library.Library.UpdateSettingsAsync(current => current with { AnalyzeAutomatically = false }, Token);
         await bed.Jobs.StartAsync(library.Library, Token);
         return bed;
     }

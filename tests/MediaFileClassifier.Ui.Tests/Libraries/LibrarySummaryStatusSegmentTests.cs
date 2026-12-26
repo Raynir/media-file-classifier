@@ -34,18 +34,18 @@ public sealed class LibrarySummaryStatusSegmentTests : IAsyncDisposable
         Assert.NotNull(segment.Command);
 
         await CreateLibraryAsync();
+
+        // The tooltip is set last, on another thread, so it's what to wait for.
+        var toolTip = $"{Format.Number(1)} indexed, {Format.Number(2)} pending, {Format.Number(0)} with errors, {Format.Number(0)} missing. Click for library information.";
         await TestWait.UntilAsync(
             () =>
             {
                 clock.Advance(LibraryStatisticsMonitor.RefreshInterval);
-                return segment.IsVisible && segment.Text?.StartsWith(Format.Number(3), StringComparison.Ordinal) == true;
+                return segment.IsVisible && segment.ToolTip == toolTip;
             },
-            () => $"the segment to show 3 items; it shows {segment.Text}");
+            () => $"the segment to show 3 items; it shows {segment.Text} and {segment.ToolTip}");
 
         Assert.Equal($"{Format.Number(3)} in library · {Format.Number(2)} pending", segment.Text);
-        Assert.Equal(
-            $"{Format.Number(1)} indexed, {Format.Number(2)} pending, {Format.Number(0)} with errors, {Format.Number(0)} missing. Click for library information.",
-            segment.ToolTip);
 
         await app.Services.GetRequiredService<ILibrarySession>().SetCurrentAsync(null);
         await TestWait.UntilAsync(() => !segment.IsVisible, () => "!segment.IsVisible");

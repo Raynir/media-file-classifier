@@ -363,8 +363,24 @@ public sealed partial class ReviewTabViewModel : ReportTabViewModel
             // One call for all of them, so the package copy is opened once; each comes with all the files it matches (D076).
             if (merges.Count > 0)
             {
-                var result = await Context.Sender.Send(new MergePackageMatchesCommand(
-                    [.. merges.SelectMany(merge => merge.Value.Candidates.Select(id => new PackageMergePair(merge.Key, id)))]));
+                var result = await report.MergeAsync([.. merges.SelectMany(merge => merge.Value.Candidates.Select(id => new PackageMergePair(merge.Key, id)))]);
+                if (result.Outcome is PackageResolveOutcome.Stopped or PackageResolveOutcome.Interrupted)
+                {
+                    // The picks of the others stay, so Apply goes on with them.
+                    foreach (var id in result.MergedPackageItemIds)
+                    {
+                        picks.Remove(id);
+                    }
+
+                    report.ShowMessage(
+                        Context.Localizer.Format(
+                            result.Outcome == PackageResolveOutcome.Stopped ? "Resolve_Stopped" : "Resolve_Interrupted",
+                            Format.Number(result.MergedPackageItemIds.Count),
+                            Format.Number(merges.Count)),
+                        isProblem: result.Outcome == PackageResolveOutcome.Interrupted);
+                    return;
+                }
+
                 var done = report.ShowResult(result);
 
                 // With files gone the others were merged all the same, so no pick is left to apply.

@@ -20,6 +20,12 @@
     -StallTests tests from at least two projects, none in the allowlist, were over -FailSeconds and running at the same moment. It is a warning instead, and
     the summary lists the stall.
 
+    A shorter pause (MFC-1217) gives no 3 tests over the line, so it is seen another way: a stretch of at least
+    -PauseSeconds (10 s) in which no test finished in any project while at least -PauseTests (3) tests ran right through
+    it. That time is taken off each test that ran then, and a test over -FailSeconds does not fail the run when the rest
+    of its time is within it. A test over -PauseCapSeconds (60 s) is never excused this way, since tests that hang every
+    thread look like a pause too. It is a warning instead, and the summary lists the pauses.
+
     -WriteAllowlist rewrites the allowlist from the TRX files: every test over the budget, one name per line.
 
     Allowlist format (tools/test-budget-allowlist.txt): one full test name per line as in the TRX, '#' starts a comment,
@@ -33,6 +39,9 @@ param(
     [double] $TestBudgetSeconds = 5,
     [double] $FailSeconds = 30,
     [int] $StallTests = 3,
+    [double] $PauseSeconds = 10,
+    [int] $PauseTests = 3,
+    [double] $PauseCapSeconds = 60,
     [switch] $Enforce,
     [switch] $WriteAllowlist
 )
@@ -119,7 +128,36 @@ function Get-Stall($test) {
     return @()
 }
 
+# The runner pauses (MFC-1217): the stretches of at least $PauseSeconds between two test ends, across every project, that
+# at least $PauseTests tests ran right through. With fewer, a test that is slow by itself would make its own pause. The
+# half second allows for the tests that ended or started as the pause did.
+$timed = @($projects.Tests | Where-Object { $_.Start -and $_.End })
+$ends = @($timed | ForEach-Object { $_.End } | Sort-Object)
+$pauses = @(for ($i = 1; $i -lt $ends.Count; $i++) {
+    $from = $ends[$i - 1]
+    $to = $ends[$i]
+    if (($to - $from).TotalSeconds -lt $PauseSeconds) { continue }
+    $latestStart = $from.AddSeconds(0.5)
+    $earliestEnd = $to.AddSeconds(-0.5)
+    $running = @($timed | Where-Object { $_.Start -le $latestStart -and $_.End -ge $earliestEnd }).Count
+    if ($running -ge $PauseTests) {
+        [pscustomobject] @{ Start = $from; End = $to; Seconds = ($to - $from).TotalSeconds; Running = $running }
+    }
+})
+# How much of $test's time passed in runner pauses.
+function Get-PausedSeconds($test) {
+    $paused = 0.0
+    if (-not ($test.Start -and $test.End)) { return $paused }
+    foreach ($pause in $pauses) {
+        $from = if ($pause.Start -gt $test.Start) { $pause.Start } else { $test.Start }
+        $to = if ($pause.End -lt $test.End) { $pause.End } else { $test.End }
+        if ($to -gt $from) { $paused += ($to - $from).TotalSeconds }
+    }
+    return $paused
+}
+
 $violations = [Collections.Generic.List[string]]::new()
+$pausedTests = 0
 $stalled = [Collections.Generic.List[object]]::new()
 $failures = [Collections.Generic.List[string]]::new()
 $report = [Text.StringBuilder]::new()
@@ -138,12 +176,21 @@ foreach ($project in $projects) {
         $overBudgetTests.Add([pscustomobject] @{ Project = $project.Name; Name = $test.Name; Seconds = $test.Seconds })
         $message = '{0}: {1} took {2:N1} s (budget {3:N0} s, not in the allowlist)' -f $project.Name, $test.Name, $test.Seconds, $TestBudgetSeconds
         $stall = if ($test.Seconds -gt $FailSeconds) { @(Get-Stall $test) } else { @() }
+        $paused = 0.0
+        if ($test.Seconds -gt $FailSeconds -and $test.Seconds -le $PauseCapSeconds -and $stall.Count -eq 0) {
+            $paused = Get-PausedSeconds $test
+        }
+        $excusedByPause = $paused -gt 0 -and $test.Seconds - $paused -le $FailSeconds
+        if ($excusedByPause) {
+            $pausedTests++
+            $message += (', {0:N1} s of it in a runner pause, so it does not fail the run' -f $paused)
+        }
         if ($stall.Count -gt 0) {
             $message += (' during a runner stall ({0} tests over {1:N0} s at once), so it does not fail the run' -f $stall.Count, $FailSeconds)
             foreach ($other in $stall) { if (-not $stalled.Contains($other)) { $stalled.Add($other) } }
         }
         $violations.Add($message)
-        if ($test.Seconds -gt $FailSeconds -and $stall.Count -eq 0) { $failures.Add($message) }
+        if ($test.Seconds -gt $FailSeconds -and $stall.Count -eq 0 -and -not $excusedByPause) { $failures.Add($message) }
     }
     $wallOver = $project.Wall -gt $project.Budget
     if ($wallOver) {
@@ -186,6 +233,16 @@ if ($stalled.Count -gt 0) {
     [void] $report.AppendLine('|---:|---|---|---|')
     foreach ($test in ($stalled | Sort-Object Start)) {
         [void] $report.AppendLine(('| {0:N1} | {1:HH:mm:ss} | `{2}` | {3} |' -f $test.Seconds, $test.Start, $test.Name, $test.Project))
+    }
+}
+if ($pausedTests -gt 0) {
+    [void] $report.AppendLine()
+    [void] $report.AppendLine('### Runner pauses: no test finished in any project')
+    [void] $report.AppendLine()
+    [void] $report.AppendLine('| Seconds | Started | Tests running through it |')
+    [void] $report.AppendLine('|---:|---|---:|')
+    foreach ($pause in $pauses) {
+        [void] $report.AppendLine(('| {0:N1} | {1:HH:mm:ss} | {2} |' -f $pause.Seconds, $pause.Start, $pause.Running))
     }
 }
 if ($stale.Count -gt 0) {

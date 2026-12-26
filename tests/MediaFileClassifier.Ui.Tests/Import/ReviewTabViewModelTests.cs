@@ -335,6 +335,59 @@ public sealed class ReviewTabViewModelTests : IAsyncLifetime
     });
 
     [Fact]
+    public Task Apply_WhileMerging_ShowsProgress_AndCancelKeepsThePicksNotMerged() => TestApp.RunAsync(async () =>
+    {
+        var (package, _) = await bed.ReviewReportAsync(3);
+        IProgress<PackageResolveProgress>? progress = null;
+        bed.Sender.Merge = async (command, token) =>
+        {
+            progress = command.Progress;
+            var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = token.Register(() => cancelled.TrySetResult());
+            await cancelled.Task;
+            return new PackageResolveResult(PackageResolveOutcome.Stopped, 1) { MergedPackageItemIds = [package[0].PackageItemId] };
+        };
+        var page = await bed.OpenAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Review, 3);
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+        Assert.False(page.CancelMergeCommand.CanExecute(null));
+
+        var applying = page.Review.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal((true, true, false), (page.IsBusy, page.IsMerging, page.ShowsBusy));
+        Assert.Equal("Merging 0 of 3 matches…", page.MergeText);
+        progress!.Report(new(1, 3));
+        await TestWait.UntilAsync(() => page.MergeDone == 1, () => "the progress");
+        Assert.Equal(("Merging 1 of 3 matches…", 3), (page.MergeText, page.MergeTotal));
+
+        page.CancelMergeCommand.Execute(null);
+        Assert.False(page.CancelMergeCommand.CanExecute(null));
+        await applying;
+
+        Assert.Equal((false, false), (page.IsBusy, page.IsMerging));
+        Assert.Equal(("Stopped. Merged 1 of 3 matches; the others still need review.", false), (page.Message, page.IsProblem));
+        Assert.Equal("Apply 2 decisions", page.Review.ApplyText);
+    });
+
+    [Fact]
+    public Task Apply_WhenALaterPartFails_SaysWhatWasKept() => TestApp.RunAsync(async () =>
+    {
+        var (package, _) = await bed.ReviewReportAsync(3);
+        bed.Sender.Resolve = _ => new PackageResolveResult(PackageResolveOutcome.Interrupted, 2)
+        {
+            MergedPackageItemIds = [package[0].PackageItemId, package[1].PackageItemId],
+        };
+        var page = await bed.OpenAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Review, 3);
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+
+        await page.Review.ApplyCommand.ExecuteAsync(null);
+
+        Assert.Equal(("Merging failed after 2 of 3 matches. Those are kept; apply again for the others.", true), (page.Message, page.IsProblem));
+        Assert.Equal("Apply 1 decision", page.Review.ApplyText);
+    });
+
+    [Fact]
     public Task Open_AsksTheLibraryViewForTheFirstMatch() => TestApp.RunAsync(async () =>
     {
         var (_, targets) = await bed.ReviewReportAsync(1);

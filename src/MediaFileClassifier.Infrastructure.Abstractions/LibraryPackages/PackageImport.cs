@@ -22,6 +22,15 @@ public sealed record PackageImport
     /// <summary>Gets when the package was exported.</summary>
     public required DateTimeOffset PackageCreatedAt { get; init; }
 
+    /// <summary>
+    /// Tells whether a package with this export time is the imported one. A restore brings back an older report, but not
+    /// its package copy, and two packages can have the same size (MFC-365).
+    /// </summary>
+    /// <param name="createdAt">The export time in the package's manifest.</param>
+    /// <returns><see langword="true"/> for the same time to the millisecond, which is what the library stores.</returns>
+    public bool IsOfPackageFrom(DateTimeOffset createdAt) =>
+        createdAt.ToUnixTimeMilliseconds() == PackageCreatedAt.ToUnixTimeMilliseconds();
+
     /// <summary>Gets when the import started.</summary>
     public required DateTimeOffset StartedAt { get; init; }
 

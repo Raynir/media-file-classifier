@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
@@ -48,7 +49,7 @@ public sealed class CollectionCoversTests : IAsyncDisposable
         {
             services.AddSingleton<ICollectionDialogs>(dialogs);
             services.AddSingleton<ICoverImagePicker>(picker);
-            services.AddSingleton<ICollectionCoverStore>(new CollectionCoverStore(NullLogger<CollectionCoverStore>.Instance));
+            services.AddSingleton<ICollectionCoverStore>(new CollectionCoverStore(new ImageConverter([new TiffImageDecoder()]), NullLogger<CollectionCoverStore>.Instance));
             services.AddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], TimeProvider.System));
             services.AddSingleton<IMediaResultSource>(provider => provider.GetRequiredService<LibraryItemsSource>());
         });

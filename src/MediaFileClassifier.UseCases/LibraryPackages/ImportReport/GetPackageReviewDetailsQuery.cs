@@ -76,7 +76,7 @@ public sealed class GetPackageReviewDetailsQueryHandler(ILibrarySession session,
         }
 
         if (copy.Length != overview.Import.PackageSize
-            || await reader.ReadItemDetailsAsync(copy.FullName, request.PackageItemIds, cancellationToken).ConfigureAwait(false) is not { } items)
+            || await reader.ReadItemDetailsAsync(copy.FullName, overview.Import, request.PackageItemIds, cancellationToken).ConfigureAwait(false) is not { } items)
         {
             return PackageReviewDetails.Failed(ResolveImport.PackageResolveOutcome.PackageCopyChanged);
         }

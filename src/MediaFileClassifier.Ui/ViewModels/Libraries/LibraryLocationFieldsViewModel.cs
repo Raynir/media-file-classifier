@@ -73,12 +73,17 @@ public sealed partial class LibraryLocationFieldsViewModel : ViewModelBase
     public partial bool IsEditable { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets the room the location needs, when that's more than a new library's: a backup to unpack.
+    /// </summary>
+    public long RequiredBytes { get; set; }
+
+    /// <summary>
     /// Checks the name and location, and shows what's wrong.
     /// </summary>
     /// <returns>A task that completes when checked.</returns>
     public async Task ValidateAsync()
     {
-        var error = await sender.Send(new ValidateLibraryLocationQuery(Name, Location));
+        var error = await sender.Send(new ValidateLibraryLocationQuery(Name, Location) { RequiredBytes = RequiredBytes });
         IsValid = error is null;
 
         // Don't greet the user with "enter a name" before they've typed one.
@@ -91,7 +96,7 @@ public sealed partial class LibraryLocationFieldsViewModel : ViewModelBase
     /// <param name="error">The error.</param>
     /// <returns>The message.</returns>
     public string Message(LibraryLocationError error) => error == LibraryLocationError.NotEnoughSpace
-        ? localizer.Format("LibraryLocationError_NotEnoughSpace", Format.FileSize(LibraryLocationRules.MinimumFreeBytes))
+        ? localizer.Format("LibraryLocationError_NotEnoughSpace", Format.FileSize(Math.Max(RequiredBytes, LibraryLocationRules.MinimumFreeBytes)))
         : localizer.Get("LibraryLocationError_" + error);
 
     partial void OnNameChanged(string value)

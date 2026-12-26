@@ -7,7 +7,7 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Settings;
 /// <summary>
 /// A setting that a feature registers (E17-S01): its key, value type, default, scope, category, texts,
 /// validation and apply mode. The settings window builds a control for it from its type: see
-/// <see cref="BooleanSetting"/>, <see cref="IntegerSetting"/>, <see cref="TextSetting"/> and
+/// <see cref="BooleanSetting"/>, <see cref="IntegerSetting"/>, <see cref="TextSetting"/>, <see cref="TimeSetting"/> and
 /// <see cref="ChoiceSetting{TEnum}"/>.
 /// </summary>
 public abstract class SettingDefinition

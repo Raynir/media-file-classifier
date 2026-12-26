@@ -1,0 +1,29 @@
+# HEIC and AVIF pictures, and the notice about missing Windows extensions (E03-S08). Steps are described in docs/testing.md.
+# The pictures get thumbnails only where the Microsoft Store extensions are installed.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/heic-avif.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+library sample
+
+import-files heic.heic heic-rotated.heic avif.avif
+wait-for dialog
+dialog-click Close
+wait-for idle
+shot 01-grid
+select heic-rotated.heic
+command view.details-expanded
+wait-for visible Preview
+wait 600ms
+shot 02-details-rotated
+
+# Settings › App data names what to install.
+capability heic off
+capability avif off
+start tools.settings
+wait-for dialog
+dialog-size 1000x900
+dialog-scroll RemoveAppDataButton
+wait 500ms
+dialog-shot 03-missing-extensions
+dialog-key Escape
+wait-for no-dialog

@@ -246,18 +246,25 @@ public sealed class PackageImportReportStoreTests : IAsyncLifetime
     [Fact]
     public async Task Decisions_ForMoreIdsThanSqliteTakesParameters_AreStored()
     {
+        // Only the first and last ids name stored items, so the first and last batches both write and the test stays cheap.
         const int Count = 33_000;
-        var items = Enumerable.Range(1, Count).Select(number => Item(number, PackageMatchOutcome.NeedsReview)).ToList();
+        const int Stored = 100;
+        var items = Enumerable.Range(1, Stored).Select(number => Item(number, PackageMatchOutcome.NeedsReview)).ToList();
         await Store.ReplaceAsync(Report(items, [.. items.Select(Match)], [Conflict(items[0])]), Token);
-        var ids = items.ConvertAll(item => item.PackageItemId);
+        List<Guid> ids =
+        [
+            .. items.Take(Stored / 2).Select(item => item.PackageItemId),
+            .. Enumerable.Range(Stored + 1, Count - Stored).Select(number => Item(number, PackageMatchOutcome.NeedsReview).PackageItemId),
+            .. items.Skip(Stored / 2).Select(item => item.PackageItemId),
+        ];
 
         await Store.DecideItemsAsync(ids, PackageItemDecision.Skip, T0, cancellationToken: Token);
         await Store.DecideConflictsAsync([.. Enumerable.Range(1, Count).Select(id => (long)id)], PackageConflictDecision.KeepLibrary, T0, Token);
 
-        Assert.Equal(Count, (await Store.GetAsync(Token))!.UnmatchedCount);
+        Assert.Equal(Stored, (await Store.GetAsync(Token))!.UnmatchedCount);
         Assert.Equal(PackageConflictDecision.KeepLibrary, (await Store.GetConflictsAsync(Token)).Single().Decision);
         var entries = await Store.GetItemsAsync(ids, Token);
-        Assert.Equal(Count, entries.Count);
+        Assert.Equal(Stored, entries.Count);
         Assert.All(entries, entry => Assert.Single(entry.Matches));
     }
 

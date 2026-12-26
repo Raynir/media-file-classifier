@@ -49,7 +49,7 @@ public sealed class RemoveFolderCommandHandler(
         if (jobs?.Current is not { } scheduler)
         {
             var removed = await RemoveFolderStage.RemoveAsync(library, thumbnails, folder.Id, cancellationToken).ConfigureAwait(false);
-            await RemoveFolderStage.RecordAsync(sender, folder.DisplayPath, removed).ConfigureAwait(false);
+            await RemoveFolderStage.RecordAsync(sender, library, folder.DisplayPath, removed).ConfigureAwait(false);
             logger.LogInformation("Removed {Folder} from the library", folder.DisplayPath);
             return true;
         }

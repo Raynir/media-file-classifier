@@ -140,7 +140,7 @@ public sealed class FrameSamplerTests
     {
         var sample = await SampleAsync(SampleMedia.AnimatedGif);
 
-        var hasher = new SkiaPerceptualHasher();
+        var hasher = new SkiaPerceptualHasher(TestImages.Converter);
         Assert.All(sample.Frames, frame => Assert.Equal(hasher.ComputeFromPixels(frame.Pixels.Span, frame.Width, frame.Height), frame.PerceptualHash));
     }
 

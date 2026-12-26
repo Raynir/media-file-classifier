@@ -1,0 +1,136 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.PowerScheduleSettingsView"
+             x:DataType="vm:PowerScheduleSettingsViewModel">
+  <UserControl.Styles>
+    <Style Selector="ComboBox">
+      <Setter Property="Width" Value="{DynamicResource Size.SettingControl}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.Inline">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.L}">
+    <!-- On battery -->
+    <StackPanel x:Name="BatteryRow" IsVisible="{Binding HasBattery}" Spacing="{DynamicResource Space.XS}">
+      <DockPanel>
+        <ComboBox x:Name="BatteryChoice"
+                  DockPanel.Dock="Right"
+                  ItemsSource="{Binding BatteryOptions}"
+                  SelectedItem="{Binding Battery}"
+                  AutomationProperties.Name="{l:Loc PowerSchedule_Name_Battery}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChoiceOptionViewModel">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="Inline" Text="{l:Loc Setting_LevelOnBattery}" TextWrapping="Wrap" />
+      </DockPanel>
+      <TextBlock Classes="Tertiary Caption" Text="{Binding BatteryHelp}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <!-- While the computer is in use -->
+    <StackPanel Spacing="{DynamicResource Space.XS}">
+      <DockPanel>
+        <ComboBox x:Name="InUseChoice"
+                  DockPanel.Dock="Right"
+                  ItemsSource="{Binding InUseOptions}"
+                  SelectedItem="{Binding InUse}"
+                  AutomationProperties.Name="{l:Loc PowerSchedule_Name_InUse}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChoiceOptionViewModel">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="Inline" Text="{l:Loc Setting_LevelWhileInUse}" TextWrapping="Wrap" />
+      </DockPanel>
+      <TextBlock Classes="Tertiary Caption" Text="{Binding InUseHelp}" TextWrapping="Wrap" />
+
+      <StackPanel x:Name="InUseDetails"
+                  IsVisible="{Binding ShowsInUseDetails}"
+                  Margin="{DynamicResource Padding.Control}"
+                  Spacing="{DynamicResource Space.XS}">
+        <TextBlock Text="{l:Loc PowerSchedule_CountsAsUsing}" />
+        <CheckBox x:Name="InputTick"
+                  IsChecked="{Binding InputCounts}"
+                  IsEnabled="{Binding CanChangeInput}"
+                  ToolTip.Tip="{Binding InputTip}"
+                  ToolTip.ShowOnDisabled="True"
+                  Content="{l:Loc Setting_InputCounts}"
+                  AutomationProperties.Name="{l:Loc PowerSchedule_Name_Input}" />
+        <CheckBox x:Name="FullScreenTick"
+                  IsChecked="{Binding FullScreenCounts}"
+                  IsEnabled="{Binding CanChangeFullScreen}"
+                  ToolTip.Tip="{Binding FullScreenTip}"
+                  ToolTip.ShowOnDisabled="True"
+                  Content="{l:Loc Setting_FullScreenCounts}"
+                  AutomationProperties.Name="{l:Loc PowerSchedule_Name_FullScreen}" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Inline" Text="{l:Loc Setting_FullSpeedAfter}" />
+          <ComboBox x:Name="DelayChoice"
+                    ItemsSource="{Binding DelayOptions}"
+                    SelectedItem="{Binding Delay}"
+                    AutomationProperties.Name="{l:Loc PowerSchedule_Name_Minutes}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ChoiceOptionViewModel">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBlock Classes="Inline" Text="{Binding WithoutText}" />
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Schedule -->
+    <StackPanel Spacing="{DynamicResource Space.S}">
+      <DockPanel>
+        <ToggleSwitch x:Name="ScheduleSwitch"
+                      DockPanel.Dock="Right"
+                      IsChecked="{Binding ScheduleOn}"
+                      OnContent="{l:Loc Settings_On}"
+                      OffContent="{l:Loc Settings_Off}"
+                      AutomationProperties.Name="{l:Loc Setting_ScheduleOn}" />
+        <TextBlock Classes="Inline" Text="{l:Loc Setting_ScheduleOn}" TextWrapping="Wrap" />
+      </DockPanel>
+      <StackPanel x:Name="TimesRow"
+                  IsVisible="{Binding ScheduleOn}"
+                  Margin="{DynamicResource Padding.Control}"
+                  Spacing="{DynamicResource Space.XS}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Inline" Text="{l:Loc Setting_ScheduleFrom}" />
+          <c:TimeBox x:Name="FromBox"
+                     Time="{Binding From}"
+                     AutomationProperties.Name="{l:Loc PowerSchedule_Name_Start}"
+                     AutomationProperties.HelpText="{Binding TimeError}" />
+          <TextBlock Classes="Inline" Text="{l:Loc Setting_ScheduleTo}" />
+          <c:TimeBox x:Name="ToBox"
+                     Time="{Binding To}"
+                     AutomationProperties.Name="{l:Loc PowerSchedule_Name_End}"
+                     AutomationProperties.HelpText="{Binding TimeError}" />
+        </StackPanel>
+        <StackPanel x:Name="TimeErrorRow"
+                    Orientation="Horizontal"
+                    Spacing="{DynamicResource Space.XS}"
+                    IsVisible="{Binding TimeError, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+          <TextBlock Classes="Error" Text="{Binding TimeError}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <TextBlock x:Name="ScheduleNoteText" Classes="Tertiary Caption" Text="{Binding ScheduleNote}" TextWrapping="Wrap" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- What applies now. The hidden text is what a screen reader hears, at most once a minute. -->
+    <Panel>
+      <TextBlock x:Name="NowLine" Text="{Binding NowText}" TextWrapping="Wrap" />
+      <TextBlock Opacity="0" IsHitTestVisible="False" Text="{Binding Announcement}" AutomationProperties.LiveSetting="Polite" />
+    </Panel>
+  </StackPanel>
+</UserControl>

@@ -33,7 +33,7 @@ public sealed class FolderScanGateTests
         Assert.False(exclusive.IsCompleted);
 
         second.Dispose();
-        (await exclusive.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
+        (await exclusive.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token)).Dispose();
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class FolderScanGateTests
         Assert.False(shared.IsCompleted);
 
         exclusive.Dispose();
-        (await shared.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
+        (await shared.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token)).Dispose();
     }
 
     [Fact]
@@ -56,11 +56,11 @@ public sealed class FolderScanGateTests
         Assert.False(later.IsCompleted);
 
         first.Dispose();
-        var hold = await exclusive.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token);
+        var hold = await exclusive.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
         Assert.False(later.IsCompleted);
 
         hold.Dispose();
-        (await later.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
+        (await later.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token)).Dispose();
     }
 
     [Fact]
@@ -76,8 +76,8 @@ public sealed class FolderScanGateTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => other);
 
         exclusive.Dispose();
-        (await gate.EnterSharedAsync(Token).WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
-        (await gate.EnterExclusiveAsync(Token).WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
+        (await gate.EnterSharedAsync(Token).WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token)).Dispose();
+        (await gate.EnterExclusiveAsync(Token).WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token)).Dispose();
     }
 
     [Fact]
@@ -92,6 +92,6 @@ public sealed class FolderScanGateTests
 
         Assert.False(exclusive.IsCompleted);
         second.Dispose();
-        (await exclusive.WaitAsync(TestWait.Scale(TimeSpan.FromSeconds(5)), Token)).Dispose();
+        (await exclusive.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token)).Dispose();
     }
 }

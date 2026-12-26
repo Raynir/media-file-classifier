@@ -84,6 +84,7 @@ public sealed class RescanCommandTests
             .AddLogging()
             .AddSingleton<Infrastructure.Abstractions.Formats.IMediaFormatRegistry>(new Infrastructure.Media.Formats.MediaFormatRegistry([]))
             .AddUseCases()
+            .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
             .AddUi()
             .BuildServiceProvider();
 

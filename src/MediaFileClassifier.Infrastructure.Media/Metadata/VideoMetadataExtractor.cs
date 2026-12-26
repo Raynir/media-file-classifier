@@ -75,8 +75,8 @@ public sealed partial class VideoMetadataExtractor(
             HasAudio = analysis.AudioStreams.Count > 0,
             BitRate = analysis.Format.BitRate > 0 ? (long)analysis.Format.BitRate : null,
             ColorSpace = video?.ColorSpace is { Length: > 0 } colorSpace && colorSpace != "unknown" ? colorSpace : null,
-            DateTaken = creationTime is { } instant ? DateTakenFallback.ToWallClock(instant) : null,
-            DateTakenOffset = creationTime is null ? null : TimeSpan.Zero,
+            DateTaken = creationTime?.DateTime,
+            DateTakenOffset = creationTime?.Offset,
             DateTakenSource = creationTime is null ? null : DateTakenSource.VideoCreationTime,
             RawMetadataJson = ToRawJson(analysis),
             Warnings = warnings,
@@ -117,13 +117,19 @@ public sealed partial class VideoMetadataExtractor(
     }
 
     /// <summary>
-    /// Reads the container's <c>creation_time</c>, an ISO 8601 UTC instant. Muxers write 1904-01-01 or 1970-01-01 when
-    /// they don't know it, so dates before 1971 are ignored.
+    /// Reads when the video was taken. Apple's own date comes first, since it has the local time and its offset, like a
+    /// photo's EXIF; the container's <c>creation_time</c> is an ISO 8601 UTC instant. Muxers write 1904-01-01 or
+    /// 1970-01-01 when they don't know it, so dates before 1971 are ignored.
     /// </summary>
-    private static DateTimeOffset? ReadCreationTime(IReadOnlyDictionary<string, string>? tags)
+    /// <param name="tags">The container's tags.</param>
+    /// <returns>The date with its offset, or <see langword="null"/> without one.</returns>
+    internal static DateTimeOffset? ReadCreationTime(IReadOnlyDictionary<string, string>? tags)
+        => ReadDate(tags, "com.apple.quicktime.creationdate") ?? ReadDate(tags, "creation_time");
+
+    private static DateTimeOffset? ReadDate(IReadOnlyDictionary<string, string>? tags, string name)
         => tags is not null
-            && tags.TryGetValue("creation_time", out var text)
-            && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var value)
+            && tags.TryGetValue(name, out var text)
+            && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value)
             && value.Year > 1970
                 ? value
                 : null;

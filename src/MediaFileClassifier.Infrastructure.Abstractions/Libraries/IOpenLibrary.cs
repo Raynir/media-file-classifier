@@ -107,6 +107,11 @@ public interface IOpenLibrary : IAsyncDisposable
     IVisualDuplicateRepository VisualDuplicates { get; }
 
     /// <summary>
+    /// Gets the RAW files hidden behind their JPEG or HEIC (E03-S08-T06).
+    /// </summary>
+    IItemPairRepository Pairs { get; }
+
+    /// <summary>
     /// Gets the review queue and progress (E08-S01).
     /// </summary>
     Review.IReviewQueue ReviewQueue { get; }

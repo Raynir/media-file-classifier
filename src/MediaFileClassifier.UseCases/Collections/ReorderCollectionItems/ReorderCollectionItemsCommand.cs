@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Collections.ReorderCollectionItems;
@@ -35,12 +36,14 @@ public sealed class ReorderCollectionItemsCommandHandler(ILibrarySession session
             return null;
         }
 
+        var shown = await PairedItems.ToShownAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
+        Id<MediaItem>? before = request.Before is { } next ? (await PairedItems.ToShownAsync(library, [next], cancellationToken).ConfigureAwait(false))[0] : null;
         var previous = await library.Collections
-            .MoveInOrderAsync(request.CollectionId, request.ItemIds, request.Before, cancellationToken)
+            .MoveInOrderAsync(request.CollectionId, shown, before, cancellationToken)
             .ConfigureAwait(false);
         if (previous is not null)
         {
-            await publisher.Publish(new CollectionsChanged(CollectionChange.Memberships, [request.CollectionId], request.ItemIds), CancellationToken.None).ConfigureAwait(false);
+            await publisher.Publish(new CollectionsChanged(CollectionChange.Memberships, [request.CollectionId], shown), CancellationToken.None).ConfigureAwait(false);
         }
 
         return previous;

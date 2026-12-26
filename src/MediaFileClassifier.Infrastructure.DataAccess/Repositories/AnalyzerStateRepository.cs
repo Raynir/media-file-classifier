@@ -271,6 +271,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             .Where(run => run.Analyzer == analyzer && run.IsActive)
             .Where(run => !currentModels.Contains(run.ModelId) || run.PromptVersion != promptVersion)
             .Where(run => db.MediaItems.Any(item => item.Id == run.ItemId && item.Status != MediaItemStatus.Missing))
+            .Where(run => !db.ItemPairs.Any(pair => pair.ItemId == run.ItemId))
             .Select(run => run.ItemId)
             .Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -298,6 +299,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             .Distinct()
             .Where(itemId => !db.Embeddings.Any(embedding => embedding.ItemId == itemId && currentModels.Contains(embedding.ModelId)))
             .Where(itemId => db.MediaItems.Any(item => item.Id == itemId && item.Status != MediaItemStatus.Missing))
+            .Where(itemId => !db.ItemPairs.Any(pair => pair.ItemId == itemId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     // E08-S01-T03 (D021): a run that changed the effective values puts a reviewed item back in the review queue. It's

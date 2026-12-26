@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Favorites.ToggleFavorite;
@@ -38,7 +39,10 @@ public sealed class ToggleFavoriteCommandHandler(ILibrarySession session, IPubli
         }
 
         var value = !allFavorite;
-        var changed = await library.Items.SetFavoriteAsync(request.ItemIds, value, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+
+        // The picture of a RAW file hidden since the caller read it gets the mark too: it is the one shown (MFC-675).
+        var shown = await PairedItems.ToShownAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
+        var changed = await library.Items.SetFavoriteAsync([.. request.ItemIds.Union(shown)], value, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         if (changed.Count > 0)
         {
             await publisher.Publish(new ItemsMetadataChanged(changed, ItemMetadataChange.Favorite, value), cancellationToken).ConfigureAwait(false);

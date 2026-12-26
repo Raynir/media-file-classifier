@@ -1,5 +1,7 @@
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
+using SkiaSharp;
 using static MediaFileClassifier.Infrastructure.Tests.Media.FormatTestSupport;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Search;
@@ -9,7 +11,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Search;
 /// </summary>
 public sealed class LoadReferenceImageQueryHandlerTests
 {
-    private readonly LoadReferenceImageQueryHandler handler = new(CreateRegistry());
+    private readonly LoadReferenceImageQueryHandler handler = new(CreateRegistry(), TestImages.Converter);
 
     [Theory]
     [InlineData("jpeg-exif.jpg", "image/jpeg")]
@@ -30,6 +32,22 @@ public sealed class LoadReferenceImageQueryHandlerTests
         Assert.Equal(mimeType, load.Image.Image.MediaType);
         Assert.Equal(bytes, load.Image.Image.Data.ToArray());
     }
+
+    [Fact]
+    public async Task Load_Tiff_IsConvertedAndScaledDown()
+    {
+        using var picture = TiffSamples.Pattern(3000, 1500);
+
+        var load = await LoadAsync(TiffSamples.Tiff(picture, new TiffOptions { RowsPerStrip = 100 }), "scan.tif");
+
+        Assert.Equal(ReferenceImageProblem.None, load.Problem);
+        using var image = SKBitmap.Decode(load.Image!.Image.Data.Span);
+        Assert.Equal((2048, 1024), (image.Width, image.Height));
+    }
+
+    [Fact]
+    public async Task Load_DamagedTiff_IsUnreadable()
+        => Assert.Equal(ReferenceImageProblem.Unreadable, (await LoadAsync("II*\0damaged, so there is no picture"u8.ToArray(), "scan.tif")).Problem);
 
     [Theory]
     [InlineData("image.jfif")]

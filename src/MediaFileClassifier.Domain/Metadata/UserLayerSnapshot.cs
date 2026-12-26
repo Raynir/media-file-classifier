@@ -13,4 +13,38 @@ public sealed record UserLayerSnapshot(
     IReadOnlyList<UserFieldValue> UserValues,
     IReadOnlyList<TagAssignment> UserTags,
     IReadOnlyList<TagRejection> Rejections,
-    IReadOnlyList<TagSuggestion> TagSuggestions);
+    IReadOnlyList<TagSuggestion> TagSuggestions)
+{
+    /// <summary>
+    /// Copies the layer for another item of the same photo (MFC-675), e.g. the picture a RAW file is hidden behind.
+    /// Suggestions belong to an item's own AI runs, so the other item keeps the ones it has.
+    /// </summary>
+    /// <param name="target">The other item, as it is now.</param>
+    /// <returns>The layer, to restore on that item.</returns>
+    public UserLayerSnapshot For(ItemMetadata target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        return new UserLayerSnapshot(
+            [.. UserValues.Select(value => new UserFieldValue(target.ItemId, value.Field, value.Value, value.Origin, value.AcceptedFrom, value.UpdatedAt, null))],
+            [.. UserTags.Select(tag => new TagAssignment(target.ItemId, tag.Tag, tag.Source, null, null, null, tag.Origin, tag.AcceptedFrom, tag.CreatedAt, tag.OtherForm, tag.IsOtherFormDerived))],
+            [.. Rejections.Select(rejection => rejection with { ItemId = target.ItemId })],
+            [.. target.CaptureUserLayer().TagSuggestions]);
+    }
+
+    /// <summary>
+    /// Adds what only another item's layer has, for a photo with several files: this layer's values win.
+    /// </summary>
+    /// <param name="other">The other layer.</param>
+    /// <returns>Both layers.</returns>
+    public UserLayerSnapshot FilledFrom(UserLayerSnapshot other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return this with
+        {
+            UserValues = [.. UserValues, .. other.UserValues.Where(value => UserValues.All(own => own.Field != value.Field))],
+            UserTags = [.. UserTags, .. other.UserTags.Where(tag => UserTags.All(own => own.Tag != tag.Tag) && Rejections.All(own => own.Tag != tag.Tag))],
+        };
+    }
+}

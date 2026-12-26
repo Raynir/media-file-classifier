@@ -3,6 +3,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Files;
 using MediaFileClassifier.Infrastructure.Hashing;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 
@@ -14,7 +15,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Hashing;
 public sealed class MediaHasherTests : IAsyncLifetime
 {
     private readonly TemporaryFolder temp = new();
-    private readonly MediaHasher hasher = new(new FileSystemMediaFileSource(), new XxHashFileHasher(), new SkiaPerceptualHasher());
+    private readonly MediaHasher hasher = new(new FileSystemMediaFileSource(), new XxHashFileHasher(), new SkiaPerceptualHasher(TestImages.Converter));
     private LibraryTestBed bed = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

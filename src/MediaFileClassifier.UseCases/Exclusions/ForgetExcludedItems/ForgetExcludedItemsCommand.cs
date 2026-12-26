@@ -32,7 +32,8 @@ public sealed class ForgetExcludedItemsCommandHandler(
         ArgumentNullException.ThrowIfNull(request);
 
         var library = session.Current ?? throw new InvalidOperationException("No library is open.");
-        List<Id<MediaItem>> removed = [.. (await library.Items.GetByIdsAsync(request.ItemIds, cancellationToken).ConfigureAwait(false))
+        var pairs = await PairExpansion.CreateAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
+        List<Id<MediaItem>> removed = [.. (await library.Items.GetByIdsAsync(pairs.ItemIds, cancellationToken).ConfigureAwait(false))
             .Where(LibraryExclusions.IsListedAsRemoved)
             .Select(item => item.Id)];
         if (removed.Count == 0)
@@ -46,8 +47,8 @@ public sealed class ForgetExcludedItemsCommandHandler(
             thumbnails.Invalidate(library.Layout, itemId);
         }
 
-        var deleted = (await library.Items.DeleteExcludedAsync(removed, LibraryExclusions.RemovedByUser, cancellationToken).ConfigureAwait(false)).Count
-            + (await library.Items.DeleteExcludedAsync(removed, LibraryExclusions.RestoreRequested, cancellationToken).ConfigureAwait(false)).Count;
+        var deleted = pairs.CountShown(await library.Items.DeleteExcludedAsync(removed, LibraryExclusions.RemovedByUser, cancellationToken).ConfigureAwait(false))
+            + pairs.CountShown(await library.Items.DeleteExcludedAsync(removed, LibraryExclusions.RestoreRequested, cancellationToken).ConfigureAwait(false));
         logger.LogInformation("Forgot {Count} items removed from the library", deleted);
         return deleted;
     }

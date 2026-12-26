@@ -33,7 +33,14 @@ public sealed partial class LibraryInfoRow : ObservableObject
     public partial string Value { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets a line under the row that says more about the number, or <see langword="null"/> for none.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
+    public partial string? Note { get; set; }
+
+    /// <summary>
     /// Gets the name read by screen readers, e.g. "Images: 10,000".
     /// </summary>
-    public string AccessibleName => $"{Label}: {Value}";
+    public string AccessibleName => Note is null ? $"{Label}: {Value}" : $"{Label}: {Value}. {Note}";
 }

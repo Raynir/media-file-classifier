@@ -106,6 +106,10 @@ internal sealed class RecordingScheduler : IJobScheduler
 
     public bool IsPoolHeld(ResourcePool pool) => Holds.Contains(pool);
 
+    public Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+    public bool IsRunNow(Id<ProcessingJob> jobId) => false;
+
     /// <summary>
     /// Gets the holds that aren't released, one entry each.
     /// </summary>

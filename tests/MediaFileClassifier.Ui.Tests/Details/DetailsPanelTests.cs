@@ -19,6 +19,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
@@ -776,6 +777,17 @@ public sealed class DetailsPanelTests : IDisposable
     });
 
     [Fact]
+    public Task Preview_OfAPictureWithoutItsCodec_KeepsTheThumbnail() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 3) { AnimatedFile = SampleMedia.Heic };
+
+        bed.Select(0, SelectionGesture.Replace);
+
+        Assert.Equal(PreviewKind.Thumbnail, bed.Panel.PreviewKind);
+        Assert.Equal("Showing the thumbnail: the file couldn't be read.", bed.Panel.PreviewNote);
+    });
+
+    [Fact]
     public Task Reselecting_TheSameItem_KeepsItsPreview() => TestApp.RunAsync(() =>
     {
         var bed = new Bed(this, 3);
@@ -1365,7 +1377,7 @@ public sealed class DetailsPanelTests : IDisposable
     /// </summary>
     private sealed class CountingDecoder : IPreviewDecoder
     {
-        private readonly SkiaPreviewDecoder inner = new();
+        private readonly SkiaPreviewDecoder inner = new(new ImageConverter([new TiffImageDecoder(), new HeicImageDecoder(new NoPlatformImageCodec())]));
 
         public int Decodes { get; private set; }
 

@@ -201,6 +201,9 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
         /// <summary>Gets or sets what a resolve command answers.</summary>
         public Func<object, PackageResolveResult> Resolve { get; set; } = _ => new PackageResolveResult(PackageResolveOutcome.Done);
 
+        /// <summary>Gets or sets how a merge runs, instead of <see cref="Resolve"/>.</summary>
+        public Func<MergePackageMatchesCommand, CancellationToken, Task<PackageResolveResult>>? Merge { get; set; }
+
         /// <summary>Gets or sets what the undo command answers.</summary>
         public Func<UndoPackageImportResult> Undo { get; set; } = () => new UndoPackageImportResult(UndoImportOutcome.Done);
 
@@ -214,6 +217,10 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
         {
             switch (request)
             {
+                case MergePackageMatchesCommand merge when Merge is { } run:
+                    Commands.Add(request);
+                    return (Task<TResponse>)(object)run(merge, cancellationToken);
+
                 case MergePackageMatchesCommand or DecidePackageMatchesCommand or ResolvePackageConflictsCommand:
                     Commands.Add(request);
                     try

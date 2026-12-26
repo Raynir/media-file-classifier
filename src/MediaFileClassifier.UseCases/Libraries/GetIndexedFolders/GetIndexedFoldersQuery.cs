@@ -69,8 +69,8 @@ public sealed class GetIndexedFoldersQueryHandler(ILibrarySession session) : IRe
                 folder.Status == FolderStatus.Offline ? IndexedFolderState.Offline
                     : importing.Contains(folder.Id) ? IndexedFolderState.Scanning
                     : IndexedFolderState.Online,
-                counts[folder.Id].Where(count => count.Status != MediaItemStatus.Excluded).Sum(count => count.Count),
-                counts[folder.Id].Where(count => count.Status == MediaItemStatus.Excluded).Sum(count => count.Count))),
+                counts[folder.Id].Where(count => count.Status != MediaItemStatus.Excluded).Sum(count => count.Count - count.Hidden),
+                counts[folder.Id].Where(count => count.Status == MediaItemStatus.Excluded).Sum(count => count.Count - count.Hidden))),
         ];
     }
 }

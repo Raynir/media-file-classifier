@@ -61,6 +61,17 @@ internal sealed class PausedJobSystem : IJobSystem, IJobScheduler
 
     public bool IsPoolHeld(ResourcePool pool) => IsHeld && pool == ResourcePool.Ai;
 
+    public List<Id<ProcessingJob>> RunNowJobs { get; } = [];
+
+    public Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default)
+    {
+        RunNowJobs.Add(jobId);
+        PauseChanged?.Invoke(this, EventArgs.Empty);
+        return Task.FromResult(true);
+    }
+
+    public bool IsRunNow(Id<ProcessingJob> jobId) => RunNowJobs.Contains(jobId);
+
     public void SetHeld(bool held)
     {
         IsHeld = held;

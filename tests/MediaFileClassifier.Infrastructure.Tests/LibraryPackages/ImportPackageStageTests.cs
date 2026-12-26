@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
@@ -31,6 +32,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 /// Tests for <see cref="ImportPackageStage"/> on the import test set: real package, reader, matcher, merger, report
 /// store, backup and scheduler.
 /// </summary>
+[Collection(PackageResolveLockCollection.Name)]
 public sealed partial class ImportPackageStageTests : IAsyncLifetime
 {
     private readonly PackageImports imports = new();
@@ -628,10 +630,12 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
         return jobId;
     }
 
-    private JobScheduler CreateScheduler(params IStageHandler[] handlers)
+    private JobScheduler CreateScheduler(params IStageHandler[] handlers) => CreateScheduler(Library, handlers);
+
+    private JobScheduler CreateScheduler(IOpenLibrary library, params IStageHandler[] handlers)
     {
         var limits = new Dictionary<ResourcePool, int> { [ResourcePool.Io] = 1, [ResourcePool.Cpu] = 1, [ResourcePool.Ai] = 1 };
-        var created = new JobScheduler(Library, handlers, limits, new JobProgressTracker(set.Target.Clock), set.Target.Clock, NullLogger.Instance);
+        var created = new JobScheduler(library, handlers, limits, new JobProgressTracker(set.Target.Clock), set.Target.Clock, NullLogger.Instance);
         created.Start(startPaused: false);
         return created;
     }
@@ -727,7 +731,9 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
         // Returns also when the token isn't cancelled in time, so a merge that isn't stopped commits and fails the test.
         public void WaitForCancel(Action? repeat = null)
         {
-            for (var i = 0; i < 100 && !token.WaitHandle.WaitOne(50); i++)
+            var limit = TestWait.Scale(TestWait.DefaultTimeout);
+            var startedAt = Stopwatch.GetTimestamp();
+            while (Stopwatch.GetElapsedTime(startedAt) < limit && !token.WaitHandle.WaitOne(50))
             {
                 repeat?.Invoke();
             }

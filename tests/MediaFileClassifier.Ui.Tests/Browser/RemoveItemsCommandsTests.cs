@@ -10,6 +10,7 @@ using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
+using MediaFileClassifier.UseCases.Pairs.HasPairedFiles;
 
 namespace MediaFileClassifier.Ui.Tests.Browser;
 
@@ -60,6 +61,19 @@ public sealed class RemoveItemsCommandsTests
         var sent = Assert.Single(bed.Removals);
         Assert.Equal(bed.Source.Ids.Take(3).ToHashSet(), sent.ItemIds.ToHashSet());
         Assert.True(bed.Settings.Get(RemoveItemsCommands.AskBeforeRemoving));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Execute_SaysThatPairedRawFilesGoAlong_OnlyWhenThereAreSome(bool hasPairedRaw)
+    {
+        var bed = new Bed(5) { HasPairedRaw = hasPairedRaw };
+        await bed.Selection.ApplyAsync(1, SelectionGesture.Replace);
+
+        await bed.Registry[RemoveItemsCommands.Remove].ExecuteAsync();
+
+        Assert.Equal(hasPairedRaw, Assert.Single(bed.Dialog.Asked).HasPairedRaw);
     }
 
     [Fact]
@@ -157,6 +171,8 @@ public sealed class RemoveItemsCommandsTests
 
         public Exception? Failure { get; init; }
 
+        public bool HasPairedRaw { get; init; }
+
         public List<ExcludeItemsCommand> Removals { get; } = [];
     }
 
@@ -182,6 +198,7 @@ public sealed class RemoveItemsCommandsTests
         {
             ResolveItemSelectionQuery query => (IReadOnlyList<Id<MediaItem>>)[.. bed.Source.Ids.Where(query.Selection.Contains)],
             ExcludeItemsCommand command => Remove(command),
+            HasPairedFilesQuery => bed.HasPairedRaw,
             _ => throw new NotSupportedException(request.GetType().Name),
         };
 

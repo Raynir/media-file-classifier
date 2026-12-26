@@ -64,6 +64,8 @@ using MediaFileClassifier.UseCases.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Collections;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -90,6 +92,7 @@ public static class UiModule
         services.AddSingleton(new ViewLocator()
             .Register<SettingsViewModel, SettingsView>()
             .Register<QuitConfirmationViewModel, QuitConfirmationView>()
+            .Register<QuitUndoViewModel, QuitUndoView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
             .Register<Updates.UpdateViewModel, UpdateView>()
@@ -97,6 +100,9 @@ public static class UiModule
             .Register<Updates.UpdatesStatusSectionViewModel, Views.Settings.UpdatesStatusSectionView>()
             .Register<RemoveItemsConfirmationViewModel, RemoveItemsConfirmationView>()
             .Register<ViewModels.Export.ExportMetadataViewModel, Views.Export.ExportMetadataView>()
+            .Register<ViewModels.Backups.BackUpLibraryViewModel, Views.Backups.BackUpLibraryView>()
+            .Register<ViewModels.Backups.RestoreLibraryViewModel, Views.Backups.RestoreLibraryView>()
+            .Register<ViewModels.Backups.RestoreAsNewLibraryViewModel, Views.Backups.RestoreAsNewLibraryView>()
             .Register<ViewModels.Import.ImportMetadataViewModel, Views.Import.ImportMetadataView>()
             .Register<ViewModels.Import.ImportReportViewModel, Views.Import.ImportReportView>()
             .Register<ViewModels.Import.UndoImportViewModel, Views.Import.UndoImportView>()
@@ -142,8 +148,10 @@ public static class UiModule
             .Register<EndpointsViewModel, EndpointsView>()
             .Register<LibraryInformationSectionViewModel, LibraryInformationSectionView>()
             .Register<LibraryMaintenanceSectionViewModel, LibraryMaintenanceSectionView>()
+            .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
-            .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>());
+            .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
+            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>());
         services.AddSingleton(Localizer.Current);
         services.AddSingleton<ThemeService>();
         services.AddSetting(ThemeService.ThemeSetting);
@@ -171,6 +179,33 @@ public static class UiModule
         services.AddSingleton<SettingsWindowPresenter>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SettingsCommands>());
 
+        // Power and schedule (E05-S06): the settings draw themselves as one group after the jobs at once.
+        services.AddSingleton(provider => new ProcessingLimitStatus(
+            provider.GetService<IProcessingLimits>(),
+            provider.GetService<IJobSystem>(),
+            provider.GetService<IJobProgress>() is null ? null : provider.GetService<ProgressFeed>(),
+            provider.GetService<TimeProvider>(),
+            power: provider.GetService<IPowerStatus>(),
+            settings: provider.GetService<ISettingsStore>()));
+        services.AddSingleton<HeldAnalysisNotifier>();
+        SettingDefinition[] throttling =
+        [
+            ThrottlingSettings.OnBattery, ThrottlingSettings.WhileInUse, ThrottlingSettings.InputCounts, ThrottlingSettings.FullScreenCounts,
+            ThrottlingSettings.FullSpeedAfter, ThrottlingSettings.ScheduleOn, ThrottlingSettings.ScheduleFrom, ThrottlingSettings.ScheduleTo,
+        ];
+        foreach (var setting in throttling)
+        {
+            services.AddSetting(setting);
+        }
+
+        services.AddSingleton<PowerScheduleSettingsViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Processing, "PowerSchedule_Heading", provider.GetRequiredService<PowerScheduleSettingsViewModel>)
+        {
+            Order = ThrottlingSettings.OnBattery.Order,
+            Settings = throttling,
+        });
+
         // App data (MFC-865, D832): the last section of General, after every generated setting.
         services.TryAddSingleton<IAppExit, AppExit>();
         services.TryAddSingleton<IRemoveAppDataDialog, RemoveAppDataDialog>();
@@ -187,6 +222,14 @@ public static class UiModule
         services.AddSingleton<Func<ExcludedItemsViewModel>>(provider => provider.GetRequiredService<ExcludedItemsViewModel>);
         services.AddTransient<DeleteLibraryViewModel>();
         services.AddSingleton<Func<DeleteLibraryViewModel>>(provider => provider.GetRequiredService<DeleteLibraryViewModel>);
+        services.AddSingleton<LeaveLibraryGuard>();
+        services.AddSingleton<LibrarySwitchNotices>();
+        services.AddSingleton<LibrarySwitcherViewModel>();
+        services.AddSingleton(provider => new Lazy<LibrarySwitcherViewModel>(provider.GetRequiredService<LibrarySwitcherViewModel>));
+        services.AddSingleton(provider => new Lazy<LibrarySwitchNotices>(provider.GetRequiredService<LibrarySwitchNotices>));
+        services.AddSingleton(provider => new Lazy<LibraryOpener>(provider.GetRequiredService<LibraryOpener>));
+        services.AddSingleton(provider => new Lazy<CommandRegistry>(provider.GetRequiredService<CommandRegistry>));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, LibrarySwitcherCommands>());
         services.AddSingleton<LibraryDialogs>();
         services.TryAddSingleton<IModelDialogs, ModelDialogs>();
         services.AddSingleton<ModelBannerViewModel>();
@@ -214,6 +257,9 @@ public static class UiModule
         services.AddSingleton<LibraryFoldersSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_FoldersHeading", provider.GetRequiredService<LibraryFoldersSectionViewModel>) { Order = 20 });
+        services.AddSingleton<LibraryBackupsSectionViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Library, "LibrarySection_BackupsHeading", provider.GetRequiredService<LibraryBackupsSectionViewModel>) { Order = 350 });
         services.AddSingleton<LibraryMaintenanceSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_MaintenanceHeading", provider.GetRequiredService<LibraryMaintenanceSectionViewModel>) { Order = 300 });
@@ -274,7 +320,8 @@ public static class UiModule
             provider.GetRequiredService<LibraryDialogs>().AddDroppedFoldersAsync,
             provider.GetRequiredService<INotificationService>(),
             provider.GetRequiredService<Localizer>(),
-            provider.GetService<ILibrarySession>()));
+            provider.GetService<ILibrarySession>(),
+            provider.GetService<LibraryOpener>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ExcludedItemsCommands>());
         services.AddSingleton<PendingReviewCount>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ReviewCommands>());
@@ -286,6 +333,7 @@ public static class UiModule
         services.TryAddSingleton<MaintenanceDialogs>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, MaintenanceCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, MaintenanceStatusSegment>());
+        AddBackups(services);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RetryCommands>());
         services.TryAddSingleton<IAnalysisDialogs, AnalysisDialogs>();
         services.TryAddSingleton<AnalysisRunner>();
@@ -343,7 +391,8 @@ public static class UiModule
         services.TryAddSingleton<Import.IUndoImportDialog>(provider => new Import.UndoImportDialog(
             provider.GetRequiredService<ViewModels.Import.UndoImportViewModel>,
             provider.GetRequiredService<Localization.Localizer>(),
-            provider.GetService<Editing.UnsavedChangesGuard>()));
+            provider.GetService<Editing.UnsavedChangesGuard>(),
+            provider.GetService<UseCases.Libraries.LeaveLibrary.LibraryWorkRegistry>()));
         services.TryAddSingleton<Import.IImportMetadataDialog>(provider => new Import.ImportMetadataDialog(
             provider.GetRequiredService<ViewModels.Import.ImportMetadataViewModel>,
             provider.GetRequiredService<Localization.Localizer>()));
@@ -373,6 +422,7 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ILogger<KeyframeStripViewModel>>()));
         services.AddSingleton<TranscriptTabViewModel>();
+        services.AddSingleton<PairedFilesViewModel>();
         services.AddSingleton<DetailsPanelViewModel>();
         services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
             provider.GetRequiredService<DetailsPanelViewModel>(),
@@ -555,5 +605,26 @@ public static class UiModule
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
         return services;
+    }
+
+    private static void AddBackups(IServiceCollection services)
+    {
+        // Back up and restore (E02-S09).
+        services.TryAddSingleton<Backups.LibraryBackupSettings>();
+        services.TryAddSingleton<Backups.LibraryBackupRunner>();
+        services.TryAddSingleton<Backups.LibraryBackupScheduler>();
+        services.TryAddSingleton<Backups.RestoreActivity>();
+        services.AddTransient<ViewModels.Backups.BackUpLibraryViewModel>();
+        services.AddTransient<ViewModels.Backups.RestoreLibraryViewModel>();
+        services.AddTransient<Func<ViewModels.Backups.RestoreLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>);
+        services.AddTransient<ViewModels.Backups.RestoreAsNewLibraryViewModel>();
+        services.AddTransient<Func<ViewModels.Backups.RestoreAsNewLibraryViewModel>>(provider => provider.GetRequiredService<ViewModels.Backups.RestoreAsNewLibraryViewModel>);
+        services.TryAddSingleton<Backups.IBackupDialogs>(provider => new Backups.RestoreChoiceDialogs(new Backups.BackupDialogs(
+            provider.GetRequiredService<ViewModels.Backups.BackUpLibraryViewModel>,
+            provider.GetRequiredService<ViewModels.Backups.RestoreLibraryViewModel>,
+            provider.GetRequiredService<ViewModels.Backups.RestoreAsNewLibraryViewModel>,
+            provider.GetRequiredService<Localization.Localizer>()), provider.GetRequiredService<UseCases.Libraries.ScheduledBackups.RestoreChoice>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Backups.BackupCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, Backups.BackupStatusSegment>());
     }
 }

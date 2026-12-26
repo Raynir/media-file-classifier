@@ -49,6 +49,10 @@ public static class UseCasesModule
         services.TryAddSingleton<Models.DownloadModel.ModelDownloadActivity>();
         services.AddSetting(Updates.UpdateSettings.CheckAutomatically);
         services.AddSetting(Updates.UpdateSettings.Channel);
+        services.TryAddSingleton<Libraries.LeaveLibrary.LibraryWorkRegistry>();
+        services.TryAddSingleton<Libraries.ScheduledBackups.RestoreChoice>();
+        services.TryAddTransient<Libraries.ScheduledBackups.AutomaticBackupPruner>();
+        services.TryAddSingleton<Libraries.LeaveLibrary.LibrarySwitcher>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderAvailabilityMonitor>();
         services.TryAddSingleton<Monitoring.MonitoringPause>();
@@ -71,6 +75,9 @@ public static class UseCasesModule
         services.TryAddSingleton<Review.UndoReviewAction.ReviewUndoStack>();
         services.TryAddSingleton<Activity.ActivityChanges>();
         services.TryAddSingleton<Activity.ActivityJobRecorder>();
+        services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Activity.ActivityJobRecorder>());
+        services.TryAddSingleton<Pairs.ItemPairUpdater>();
+        services.TryAddSingleton<Pairs.ItemPairMaintainer>();
         services.TryAddSingleton<Duplicates.Visual.VisualDuplicateDetector>();
         services.TryAddSingleton<Duplicates.DuplicateGroupMaintainer>();
         services.TryAddSingleton<Embeddings.ItemEmbeddingAnalyzer>();
@@ -85,6 +92,7 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);
         services.TryAddSingleton<Analysis.AutoAnalyze.AutoAnalyzeBatcher>();
+        services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Analysis.AutoAnalyze.AutoAnalyzeBatcher>());
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 
@@ -115,11 +123,14 @@ public static class UseCasesModule
 
         // Library package import (E07-S09-T03).
         services.TryAddSingleton<LibraryPackages.PackageImports>();
+        services.TryAddSingleton<Libraries.RestoreLibrary.KeptLibraryCleanup>();
+        services.TryAddSingleton<Libraries.RestoreLibrary.LibraryRestorer>();
         services.TryAddSingleton<LibraryPackages.ImportPackage.PackageItemMatcher>();
         services.TryAddSingleton<LibraryPackages.ImportPackage.PackageMergeSupport>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, LibraryPackages.ImportPackage.ImportPackageStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoVideos.RedoVideoStage>());
-        services.TryAddSingleton<Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoPictures.RedoPictureStage>());
+        services.TryAddSingleton<Maintenance.RedoOnDecoderAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Analysis.Pipeline.AnalysisStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExceptionClassifier, ImportExceptionClassifier>());

@@ -153,17 +153,17 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         connections.ReadAsync<IReadOnlyList<FolderItemCount>>(
             async (db, token) => (await db.MediaItems
                     .GroupBy(item => new { item.FolderId, item.Status })
-                    .Select(group => new { group.Key.FolderId, group.Key.Status, Count = group.Count() })
+                    .Select(group => new { group.Key.FolderId, group.Key.Status, Count = group.Count(), Hidden = group.Count(item => db.ItemPairs.Any(pair => pair.ItemId == item.Id)) })
                     .ToListAsync(token)
                     .ConfigureAwait(false))
-                .ConvertAll(row => new FolderItemCount(row.FolderId, row.Status, row.Count)),
+                .ConvertAll(row => new FolderItemCount(row.FolderId, row.Status, row.Count) { Hidden = row.Hidden }),
             cancellationToken);
 
     public Task<IReadOnlyList<ItemStatisticsCount>> CountByTypeAndStatusAsync(CancellationToken cancellationToken = default) =>
         connections.ReadAsync<IReadOnlyList<ItemStatisticsCount>>(
             async (db, token) => (await db.MediaItems
                     .GroupBy(item => new { item.MediaType, item.Status })
-                    .Select(group => new { group.Key.MediaType, group.Key.Status, Count = group.Count(), SizeBytes = group.Sum(item => item.SizeBytes) })
+                    .Select(group => new { group.Key.MediaType, group.Key.Status, Count = group.Count(item => !db.ItemPairs.Any(pair => pair.ItemId == item.Id)), SizeBytes = group.Sum(item => item.SizeBytes) })
                     .ToListAsync(token)
                     .ConfigureAwait(false))
                 .ConvertAll(row => new ItemStatisticsCount(row.MediaType, row.Status, row.Count, row.SizeBytes)),
@@ -202,22 +202,22 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     public Task<TechnicalMetadata?> GetTechnicalMetadataAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>
         connections.ReadAsync((db, token) => db.TechnicalMetadata.SingleOrDefaultAsync(metadata => metadata.ItemId == itemId, token), cancellationToken);
 
-    public Task<IReadOnlyList<Id<MediaItem>>> GetVideoIdsWithWarningsAsync(IReadOnlyCollection<string> warningCodes, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsWithWarningsAsync(MediaType mediaType, Func<ExtractionWarning, bool> isWanted, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(warningCodes);
+        ArgumentNullException.ThrowIfNull(isWanted);
 
         return connections.ReadAsync<IReadOnlyList<Id<MediaItem>>>(
             async (db, token) =>
             {
-                // The warnings are a stored list, so they're filtered here; only videos are read.
+                // The warnings are a stored list, so they're filtered here; only items of the kind are read.
                 var rows = await (
                     from item in db.MediaItems.AsNoTracking()
-                    where item.MediaType == MediaType.Video
+                    where item.MediaType == mediaType
                         && (item.Status == MediaItemStatus.Pending || item.Status == MediaItemStatus.Indexed || item.Status == MediaItemStatus.Error)
                     join metadata in db.TechnicalMetadata.AsNoTracking() on item.Id equals metadata.ItemId
                     orderby item.Id
                     select new { item.Id, metadata.Warnings }).ToListAsync(token).ConfigureAwait(false);
-                return [.. rows.Where(row => row.Warnings?.Any(warning => warningCodes.Contains(warning.Code)) ?? false).Select(row => row.Id)];
+                return [.. rows.Where(row => row.Warnings?.Any(isWanted) ?? false).Select(row => row.Id)];
             },
             cancellationToken);
     }
@@ -340,6 +340,8 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                 item.Status,
                 item.StatusReason,
                 item.IsFavorite,
+                HasPairedRaw = db.ItemPairs.Any(pair => pair.MainItemId == item.Id
+                    && db.MediaItems.Any(raw => raw.Id == pair.ItemId && raw.Status != MediaItemStatus.Excluded)),
                 AwaitsReview = item.ReviewStatus == ReviewStatus.Unreviewed && item.Status == MediaItemStatus.Indexed
                     && db.AnalysisRuns.Any(run => run.ItemId == item.Id && run.IsActive && run.Status == AnalysisRunStatus.Completed && run.RejectedAt == null),
                 Duration = metadata == null ? null : metadata.Duration,
@@ -359,7 +361,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             row.Status,
             row.StatusReason,
             row.Duration,
-            row.Warnings?.Any(warning => warning.Code is ThumbnailWarnings.ThumbnailFailed or ThumbnailWarnings.ThumbnailFfmpegUnavailable) ?? false,
+            row.Warnings?.Any(warning => warning.Code is ThumbnailWarnings.ThumbnailFailed or ThumbnailWarnings.ThumbnailFfmpegUnavailable or ThumbnailWarnings.ThumbnailDecoderUnavailable) ?? false,
             row.IsFavorite,
             row.DateTaken,
             row.Orientation >= ImageOrientation.Transpose ? row.Height : row.Width,
@@ -367,7 +369,8 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             FolderOf(row.FolderPath, row.Path),
             row.FolderOffline,
             row.VolumeLabel,
-            row.AwaitsReview))];
+            row.AwaitsReview,
+            row.HasPairedRaw))];
     }
 
     private static string? FolderOf(string? folderPath, RelativePath path)
@@ -1213,7 +1216,8 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         return deleted;
     }
 
-    // The items a filter shows; a null filter shows every item, the Excluded ones too.
+    // The items a filter shows; a null filter shows every item, also the Excluded ones and those hidden
+    // behind the main item of their pair.
     private static IQueryable<MediaItem> Filter(LibraryDbContext db, MediaItemFilter? filter, IQueryable<MediaItem>? items = null)
     {
         items ??= db.MediaItems;
@@ -1222,7 +1226,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
             return items;
         }
 
-        items = items.Where(item => item.Status != MediaItemStatus.Excluded);
+        items = items.WithoutHidden(db).Where(item => item.Status != MediaItemStatus.Excluded);
         if (filter.FolderId is { } folderId)
         {
             items = items.Where(item => item.FolderId == folderId);

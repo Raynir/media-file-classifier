@@ -26,8 +26,8 @@ public static class MediaFormatIssues
     public const string ExtensionMismatch = nameof(ExtensionMismatch);
 
     /// <summary>
-    /// The container is a relative of a supported format that the MVP doesn't support (D010), such as QuickTime or
-    /// HEIF. Detail: the brand.
+    /// The container is a relative of a supported format that isn't supported itself (D010), such as 3GPP.
+    /// Detail: the brand.
     /// </summary>
     public const string UnsupportedContainer = nameof(UnsupportedContainer);
 
@@ -35,6 +35,11 @@ public static class MediaFormatIssues
     /// A video container without a video track, such as an audio-only MP4.
     /// </summary>
     public const string NoVideoTrack = nameof(NoVideoTrack);
+
+    /// <summary>
+    /// The video of a Live Photo, which belongs to its picture and isn't a library item of its own.
+    /// </summary>
+    public const string LivePhotoVideo = nameof(LivePhotoVideo);
 
     /// <summary>
     /// The structure the format needs is missing or broken, such as an MP4 without a <c>moov</c> box. Detail: what is wrong.

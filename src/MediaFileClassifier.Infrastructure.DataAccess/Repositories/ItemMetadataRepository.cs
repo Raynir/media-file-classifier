@@ -167,7 +167,7 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
         var key = string.IsNullOrWhiteSpace(prefix) ? string.Empty : TagKeyGenerator.KeyOf(TagName.From(prefix));
 
         // Only numbers and SQL the code writes itself go into the text; the prefix and the limit are parameters.
-        // Excluded items never reach the results, so their tags aren't offered.
+        // Excluded and hidden items never reach the results, so their tags aren't offered.
         // A tag is offered by its own text and by its other-language form (other_form_key), each through its index; the
         // filter matches either, so the counts agree with the results the offered tag gives.
         var sql = $"""
@@ -176,12 +176,12 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
                 SELECT a."tag_key" AS "key", a."tag" AS "label", a."item_id"
                 FROM "tag_assignment" a
                 JOIN "media_item" m ON m."id" = a."item_id"
-                WHERE a."tag_key" >= $from AND a."tag_key" < $to AND m."status" <> {(int)MediaItemStatus.Excluded} AND {EffectiveTagSql.Condition("a")}
+                WHERE a."tag_key" >= $from AND a."tag_key" < $to AND m."status" <> {(int)MediaItemStatus.Excluded} AND {HiddenItems.IsShown("m")} AND {EffectiveTagSql.Condition("a")}
                 UNION ALL
                 SELECT a."other_form_key", a."other_form", a."item_id"
                 FROM "tag_assignment" a
                 JOIN "media_item" m ON m."id" = a."item_id"
-                WHERE a."other_form_key" >= $from AND a."other_form_key" < $to AND m."status" <> {(int)MediaItemStatus.Excluded} AND {EffectiveTagSql.Condition("a")}
+                WHERE a."other_form_key" >= $from AND a."other_form_key" < $to AND m."status" <> {(int)MediaItemStatus.Excluded} AND {HiddenItems.IsShown("m")} AND {EffectiveTagSql.Condition("a")}
             ) t
             GROUP BY t."key"
             ORDER BY ItemCount DESC, t."key"

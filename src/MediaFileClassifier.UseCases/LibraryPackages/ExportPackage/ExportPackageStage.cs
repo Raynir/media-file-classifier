@@ -13,7 +13,7 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ExportPackage;
 /// </summary>
 /// <param name="exports">The requests and progress of this app run's exports.</param>
 /// <param name="logger">Logger.</param>
-public sealed class ExportPackageStage(PackageExports exports, ILogger<ExportPackageStage> logger) : IStageHandler
+public sealed class ExportPackageStage(PackageExports exports, ILogger<ExportPackageStage> logger) : ILimitExemptStage
 {
     /// <inheritdoc />
     public string Stage => PackageExportJobs.Stage;

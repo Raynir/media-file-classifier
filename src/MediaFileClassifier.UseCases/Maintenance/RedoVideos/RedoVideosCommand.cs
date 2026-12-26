@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediatR;
@@ -89,7 +90,7 @@ public sealed class RedoVideosCommandHandler(ICapabilityService capabilities, IL
                 return new(RedoVideosOutcome.Busy);
             }
 
-            var ids = await library.Items.GetVideoIdsWithWarningsAsync(RedoVideoStage.WarningCodes, cancellationToken).ConfigureAwait(false);
+            var ids = await library.Items.GetIdsWithWarningsAsync(MediaType.Video, RedoVideoStage.IsFfmpegMissing, cancellationToken).ConfigureAwait(false);
             if (ids.Count == 0)
             {
                 return new(RedoVideosOutcome.NothingToDo);

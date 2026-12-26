@@ -14,14 +14,14 @@ namespace MediaFileClassifier.Infrastructure.Tests.Media;
 public sealed class MediaFormatRegistryTests
 {
     [Fact]
-    public void AddMedia_RegistersTheMvpFormats()
+    public void AddMedia_RegistersTheFormats()
     {
         var registry = CreateRegistry();
 
-        Assert.Equal(["jpeg", "png", "webp", "gif", "mp4"], registry.Handlers.Select(handler => handler.FormatId));
+        Assert.Equal(["jpeg", "png", "webp", "gif", "tiff", "raw", "bmp", "heic", "avif", "mp4", "mov", "mkv", "webm", "avi"], registry.Handlers.Select(handler => handler.FormatId));
         Assert.Equal("image/jpeg", registry.FindByFormatId("jpeg")?.MimeType);
         Assert.Equal("video/mp4", registry.FindByFormatId("MP4")?.MimeType);
-        Assert.Null(registry.FindByFormatId("heic"));
+        Assert.Null(registry.FindByFormatId("wmv"));
     }
 
     [Theory]
@@ -29,9 +29,22 @@ public sealed class MediaFormatRegistryTests
     [InlineData("photo.JPEG", true)]
     [InlineData("dir/sub/clip.m4v", true)]
     [InlineData("anim.webp", true)]
+    [InlineData("scan.TIF", true)]
+    [InlineData("scan.tiff", true)]
+    [InlineData("drawing.bmp", true)]
+    [InlineData("drawing.dib", true)]
     [InlineData("notes.txt", false)]
-    [InlineData("photo.heic", false)]
-    [InlineData("clip.mov", false)]
+    [InlineData("IMG_1034.HEIC", true)]
+    [InlineData("DSC01234.HIF", true)]
+    [InlineData("burst.heics", true)]
+    [InlineData("picture.avif", true)]
+    [InlineData("anim.avifs", true)]
+    [InlineData("photo.jxl", false)]
+    [InlineData("IMG_0001.MOV", true)]
+    [InlineData("clip.mkv", true)]
+    [InlineData("clip.webm", true)]
+    [InlineData("clip.avi", true)]
+    [InlineData("clip.wmv", false)]
     [InlineData("no-extension", false)]
     public void IsCandidate_FiltersByExtension(string fileName, bool expected)
     {

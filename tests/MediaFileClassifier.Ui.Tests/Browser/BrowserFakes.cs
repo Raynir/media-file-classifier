@@ -189,6 +189,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
+        public IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
+
         public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 
         public MediaFileClassifier.Infrastructure.Abstractions.Repositories.IEmbeddingRepository Embeddings => throw new NotSupportedException();
@@ -283,6 +285,10 @@ internal sealed class FakeJobSystem : IJobSystem
         public IDisposable HoldPool(ResourcePool pool) => throw new NotSupportedException();
 
         public bool IsPoolHeld(ResourcePool pool) => false;
+
+        public Task<bool> RunNowAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public bool IsRunNow(Id<ProcessingJob> jobId) => false;
 
         public Task<bool> PauseJobAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 

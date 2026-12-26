@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using MediaFileClassifier.Testing.Timing;
 
 namespace MediaFileClassifier.Infrastructure.Tests.TestSupport;
@@ -57,15 +56,17 @@ public sealed class TestWaitTests
     public async Task UntilAsync_RestartOnChange_MovingValueOutlivesTimeoutAndStallFails()
     {
         // Each read returns a new value, so only a stall counts against the timeout: this wait runs past it.
-        var timeout = TimeSpan.FromMilliseconds(500);
-        var running = Stopwatch.StartNew();
+        var clock = new ManualClock();
         var reads = 0;
-        await TestWait.UntilAsync(
+        var moving = TestWait.UntilAsync(
             _ => Task.FromResult(++reads),
-            _ => running.Elapsed > TestWait.Scale(timeout) * 1.5,
+            _ => clock.GetElapsedTime(0) > TestWait.Scale(Short) * 1.5,
             read => $"time to pass; {read} reads",
-            timeout,
-            restartOnChange: true);
+            Short,
+            restartOnChange: true,
+            clock);
+        await AdvanceUntilDoneAsync(clock, moving);
+        await moving;
 
         var error = await Assert.ThrowsAsync<TimeoutException>(() => TestWait.UntilAsync(_ => Task.FromResult(7), read => read == 0, read => $"0 pending, saw {read}", Short, restartOnChange: true));
 
@@ -98,21 +99,45 @@ public sealed class TestWaitTests
     [Fact]
     public async Task UntilAsync_RestartOnChange_ValueThatChangesOnceThenStalls_TimesOut()
     {
+        // On a fake clock: on the real one, a slow machine used up the timeout before the third read (MFC-1219).
+        var clock = new ManualClock();
         var calls = 0;
 
-        var error = await Assert.ThrowsAsync<TimeoutException>(() => TestWait.UntilAsync(
+        var wait = TestWait.UntilAsync(
             _ => Task.FromResult(Math.Min(Interlocked.Increment(ref calls), 3)),
             value => value < 0,
             value => $"stalled at {value}",
             Short,
-            restartOnChange: true));
+            restartOnChange: true,
+            clock);
+        await AdvanceUntilDoneAsync(clock, wait);
+        var error = await Assert.ThrowsAsync<TimeoutException>(() => wait);
 
         Assert.Contains("stalled at 3", error.Message, StringComparison.Ordinal);
+
+        // The value last changed on the third read, two poll steps of 1 ms after the start.
+        Assert.Equal(TestWait.Scale(Short) + TimeSpan.FromMilliseconds(2), clock.GetElapsedTime(0));
     }
 
     [Fact]
     public async Task UntilAsync_NonPositiveTimeout_IsRejected()
     {
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => TestWait.UntilAsync(() => true, () => "x", Timeout.InfiniteTimeSpan));
+    }
+
+    /// <summary>
+    /// Advances the clock 1 ms at a time, each time only once the wait is between two reads: its timeout and its poll step
+    /// are both armed then, so no time passes while it reads.
+    /// </summary>
+    private static async Task AdvanceUntilDoneAsync(ManualClock clock, Task wait)
+    {
+        while (!wait.IsCompleted)
+        {
+            await TestWait.UntilAsync(() => wait.IsCompleted || clock.ActiveTimerCount == 2, () => $"the next poll step; {clock.ActiveTimerCount} timers");
+            if (!wait.IsCompleted)
+            {
+                clock.Advance(1);
+            }
+        }
     }
 }

@@ -165,8 +165,8 @@ internal sealed class SearchSql : IFilterSql
     public string EscapeLike(string text) => SqlLike.Escape(text);
 
     /// <summary>
-    /// Builds the condition of a filter. Excluded items never pass (D048, D024); <c>search_document</c> mirrors the flag,
-    /// so that check needs no join.
+    /// Builds the condition of a filter. Excluded items never pass (D048, D024), nor items hidden behind the main item
+    /// of their pair (E03-S08-T06); <c>search_document</c> mirrors both in one flag, so that check needs no join.
     /// </summary>
     /// <param name="filter">The filter.</param>
     /// <returns>The condition, for a <c>WHERE</c> clause.</returns>

@@ -502,17 +502,50 @@
   <data name="Capability_RevealInFileExplorer" xml:space="preserve">
     <value>Show in file explorer</value>
   </data>
+  <data name="Capability_TiffImages" xml:space="preserve">
+    <value>TIFF pictures</value>
+  </data>
+  <data name="Capability_RawImages" xml:space="preserve">
+    <value>RAW pictures</value>
+  </data>
+  <data name="Capability_HeicImages" xml:space="preserve">
+    <value>HEIC pictures</value>
+  </data>
+  <data name="Capability_AvifImages" xml:space="preserve">
+    <value>AVIF pictures</value>
+  </data>
   <data name="Capability_VideoPlayback" xml:space="preserve">
     <value>Video playback</value>
   </data>
   <data name="Capability_VideoAnalysis" xml:space="preserve">
     <value>Video analysis</value>
   </data>
+  <data name="Capability_PowerStatus" xml:space="preserve">
+    <value>Battery detection</value>
+  </data>
+  <data name="Capability_UserActivity" xml:space="preserve">
+    <value>Idle detection</value>
+  </data>
+  <data name="Capability_FullScreen" xml:space="preserve">
+    <value>Full-screen detection</value>
+  </data>
   <data name="CapabilityReason_NotChecked" xml:space="preserve">
     <value>not checked yet.</value>
   </data>
   <data name="CapabilityReason_NoFileExplorer" xml:space="preserve">
     <value>this platform has no file explorer.</value>
+  </data>
+  <data name="CapabilityReason_NotOnPlatform" xml:space="preserve">
+    <value>this platform doesn't report it.</value>
+  </data>
+  <data name="CapabilityReason_HeicExtensionsNotFound" xml:space="preserve">
+    <value>Windows needs "HEIF Image Extension" and "HEVC Video Extensions" from the Microsoft Store. Install them, then restart.</value>
+  </data>
+  <data name="CapabilityReason_AvifExtensionsNotFound" xml:space="preserve">
+    <value>Windows needs "HEIF Image Extension" and "AV1 Video Extension" from the Microsoft Store. Install them, then restart.</value>
+  </data>
+  <data name="CapabilityReason_NoImageCodec" xml:space="preserve">
+    <value>the app can't decode this format on this platform yet.</value>
   </data>
   <data name="CapabilityReason_FfmpegNotFound" xml:space="preserve">
     <value>FFmpeg not found. Install it with "winget install --id Gyan.FFmpeg.Essentials", or put ffmpeg and ffprobe in the ffmpeg folder in the app data folder (Settings › General › App data › Open folder), then restart.</value>
@@ -552,6 +585,15 @@
   <data name="FileSize_Terabytes" xml:space="preserve">
     <value>{0} TB</value>
     <comment>{0} is a number, formatted for the current culture.</comment>
+  </data>
+  <data name="QuitUndo_Title" xml:space="preserve">
+    <value>Finishing an undo</value>
+  </data>
+  <data name="QuitUndo_Message" xml:space="preserve">
+    <value>Finishing an undo. The app closes when it's done.</value>
+  </data>
+  <data name="QuitUndo_Reason" xml:space="preserve">
+    <value>Finishing an undo</value>
   </data>
   <data name="QuitConfirmation_Title" xml:space="preserve">
     <value>Quit while processing?</value>
@@ -652,6 +694,9 @@
   <data name="SettingError_Range" xml:space="preserve">
     <value>Enter a whole number from {0} to {1}.</value>
     <comment>{0} and {1} are the smallest and largest allowed numbers.</comment>
+  </data>
+  <data name="SettingError_WholeMinutes" xml:space="preserve">
+    <value>Enter a time in hours and minutes.</value>
   </data>
   <data name="SettingError_HttpUrl" xml:space="preserve">
     <value>Enter a URL that starts with http:// or https://, or leave it empty.</value>
@@ -1932,7 +1977,7 @@
     <value>Remove the image</value>
   </data>
   <data name="Search_ImageError_Unsupported" xml:space="preserve">
-    <value>This file isn't a supported image. Use a JPEG, PNG, WebP or GIF.</value>
+    <value>This file isn't a supported image. Use a JPEG, PNG, WebP, GIF, TIFF, BMP, HEIC, AVIF or RAW file.</value>
   </data>
   <data name="Search_ImageError_TooLarge" xml:space="preserve">
     <value>This image is too large to search with.</value>
@@ -3433,10 +3478,10 @@
     <value>View failed items</value>
   </data>
   <data name="Notification_ImportDone_One" xml:space="preserve">
-    <value>Imported {0} item</value>
+    <value>Imported {0} file</value>
   </data>
   <data name="Notification_ImportDone_Other" xml:space="preserve">
-    <value>Imported {0} items</value>
+    <value>Imported {0} files</value>
   </data>
   <data name="Notification_ImportPartial" xml:space="preserve">
     <value>Import finished: {0} imported, {1} failed</value>
@@ -3555,6 +3600,9 @@
   <data name="Stage_video.redo.item" xml:space="preserve">
     <value>Redoing videos after FFmpeg install</value>
   </data>
+  <data name="Stage_picture.redo.item" xml:space="preserve">
+    <value>Redoing pictures after codec install</value>
+  </data>
   <data name="Stage_thumbnails.regenerate" xml:space="preserve">
     <value>Regenerating thumbnails</value>
   </data>
@@ -3582,11 +3630,17 @@
   <data name="Integrity_RestoredDamaged" xml:space="preserve">
     <value>The backup from {0:g} was restored, but the integrity check still found problems. The damaged database is kept in the backups folder.</value>
   </data>
+  <data name="Integrity_RestoredUnchecked" xml:space="preserve">
+    <value>The backup from {0:g} was restored, but it couldn't be checked. Changes made after that date are lost. The old database is kept as {1}.</value>
+  </data>
   <data name="Integrity_RestoreFailed" xml:space="preserve">
     <value>The backup couldn't be restored: {0}. The library wasn't changed.</value>
   </data>
   <data name="Integrity_NotPutBack" xml:space="preserve">
     <value>The backup couldn't be restored, and the damaged database couldn't be put back. It's kept as {0}.</value>
+  </data>
+  <data name="Integrity_Reason_BackupNotReadable" xml:space="preserve">
+    <value>the backup can't be read right now</value>
   </data>
   <data name="Integrity_Reason_NoLibrary" xml:space="preserve">
     <value>no library is open</value>
@@ -5612,6 +5666,24 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="AppData_LibrariesNote" xml:space="preserve">
     <value>Libraries are stored where you created them and are never removed.</value>
   </data>
+  <data name="AppData_HeicNote" xml:space="preserve">
+    <value>Windows can't read HEIC pictures, such as iPhone photos, on this PC. They are imported and wait. Install both extensions from the Microsoft Store (HEVC Video Extensions costs a small fee), then restart the app.</value>
+  </data>
+  <data name="AppData_AvifNote" xml:space="preserve">
+    <value>Windows can't read AVIF pictures on this PC. They are imported and wait. Install both extensions from the Microsoft Store, then restart the app.</value>
+  </data>
+  <data name="AppData_HeifExtension" xml:space="preserve">
+    <value>HEIF Image Extension</value>
+    <comment>Name of a Microsoft Store extension</comment>
+  </data>
+  <data name="AppData_HevcExtension" xml:space="preserve">
+    <value>HEVC Video Extensions</value>
+    <comment>Name of a Microsoft Store extension</comment>
+  </data>
+  <data name="AppData_Av1Extension" xml:space="preserve">
+    <value>AV1 Video Extension</value>
+    <comment>Name of a Microsoft Store extension</comment>
+  </data>
   <data name="AppData_OpenFolder" xml:space="preserve">
     <value>Open folder</value>
   </data>
@@ -7270,6 +7342,24 @@ Destination: {2}</value>
   <data name="Resolve_NotStored" xml:space="preserve">
     <value>Your library changed, but the report couldn't record it.</value>
   </data>
+  <data name="Resolve_Stopped" xml:space="preserve">
+    <value>Stopped. Merged {0} of {1} matches; the others still need review.</value>
+  </data>
+  <data name="Resolve_Interrupted" xml:space="preserve">
+    <value>Merging failed after {0} of {1} matches. Those are kept; apply again for the others.</value>
+  </data>
+  <data name="Report_Merging" xml:space="preserve">
+    <value>Merging {0} of {1} matches…</value>
+  </data>
+  <data name="Report_Merging_Name" xml:space="preserve">
+    <value>Merging matches</value>
+  </data>
+  <data name="Report_Merging_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Report_Merging_Cancel_Help" xml:space="preserve">
+    <value>Stops merging. Matches merged so far stay merged.</value>
+  </data>
   <data name="Report_Footer_Merged" xml:space="preserve">
     <value>{0} and {1} merged</value>
   </data>
@@ -7485,5 +7575,878 @@ Destination: {2}</value>
   </data>
   <data name="Conflicts_IncomingName" xml:space="preserve">
     <value>Take incoming: {0}</value>
+  </data>
+  <data name="Command_SwitchLibrary" xml:space="preserve">
+    <value>_Switch library…</value>
+  </data>
+  <data name="Switcher_ButtonName" xml:space="preserve">
+    <value>Library: {0}, switch library</value>
+  </data>
+  <data name="Switcher_NoneName" xml:space="preserve">
+    <value>No library open, choose a library</value>
+  </data>
+  <data name="Switcher_NoneOpen" xml:space="preserve">
+    <value>No library open</value>
+  </data>
+  <data name="Switcher_RailToolTip" xml:space="preserve">
+    <value>Library: {0}</value>
+  </data>
+  <data name="Switcher_Opening" xml:space="preserve">
+    <value>Opening {0}…</value>
+  </data>
+  <data name="Switcher_ListName" xml:space="preserve">
+    <value>Libraries</value>
+  </data>
+  <data name="Switcher_Empty" xml:space="preserve">
+    <value>No libraries yet</value>
+  </data>
+  <data name="Switcher_Create" xml:space="preserve">
+    <value>Create library…</value>
+  </data>
+  <data name="Switcher_Open" xml:space="preserve">
+    <value>Open library…</value>
+  </data>
+  <data name="Switcher_Row" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Switcher_RowOpenNow" xml:space="preserve">
+    <value>{0}, open now, {1}</value>
+  </data>
+  <data name="Switcher_RowUnavailable" xml:space="preserve">
+    <value>{0}, unavailable, {1}</value>
+  </data>
+  <data name="Switcher_MoreActions" xml:space="preserve">
+    <value>More actions for {0}</value>
+  </data>
+  <data name="Switcher_MenuOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Switcher_ShowInFolder" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="Switcher_RemoveFromList" xml:space="preserve">
+    <value>Remove from list</value>
+  </data>
+  <data name="Switcher_RemoveHelp" xml:space="preserve">
+    <value>Keeps the library on disk</value>
+  </data>
+  <data name="Switcher_Delete" xml:space="preserve">
+    <value>Delete library from disk…</value>
+  </data>
+  <data name="Switcher_DeleteHelp" xml:space="preserve">
+    <value>Deletes its data and backups. Your photos and videos stay</value>
+  </data>
+  <data name="Switcher_DeleteName" xml:space="preserve">
+    <value>Delete library from disk. Deletes its data and backups. Your photos and videos stay</value>
+  </data>
+  <data name="Switcher_IsOpen" xml:space="preserve">
+    <value>This library is open</value>
+  </data>
+  <data name="Switcher_NotFound" xml:space="preserve">
+    <value>Folder not found</value>
+  </data>
+  <data name="Switcher_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Switcher_FindFolder" xml:space="preserve">
+    <value>Find folder…</value>
+  </data>
+  <data name="Switcher_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Switcher_CheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Switcher_Reason_NotFound" xml:space="preserve">
+    <value>Folder not found. Is its drive connected?</value>
+  </data>
+  <data name="Switcher_Reason_InUse" xml:space="preserve">
+    <value>Open in another window of the app.</value>
+  </data>
+  <data name="Switcher_Reason_NewerVersion" xml:space="preserve">
+    <value>Made by a newer version of the app. Update the app to open it.</value>
+  </data>
+  <data name="Switcher_Reason_NotWritable" xml:space="preserve">
+    <value>The app can't write to its folder. Check that the drive is connected and not read-only.</value>
+  </data>
+  <data name="Switcher_Reason_NotALibrary" xml:space="preserve">
+    <value>This folder isn't a Media File Classifier library anymore.</value>
+  </data>
+  <data name="Switcher_Reason_MigrationFailed" xml:space="preserve">
+    <value>It couldn't be updated to this version of the app.</value>
+  </data>
+  <data name="Switcher_Reason_AlreadyExists" xml:space="preserve">
+    <value>The app can't open this folder.</value>
+  </data>
+  <data name="Switcher_OtherLibrary" xml:space="preserve">
+    <value>That folder holds another library, {0}.</value>
+  </data>
+  <data name="Switcher_OpenAnyway" xml:space="preserve">
+    <value>Open it anyway</value>
+  </data>
+  <data name="Switcher_FindPick" xml:space="preserve">
+    <value>Find the library's folder</value>
+  </data>
+  <data name="Switcher_Failed" xml:space="preserve">
+    <value>{0} couldn't be opened. {1}</value>
+  </data>
+  <data name="Switcher_ShowLibraries" xml:space="preserve">
+    <value>Show libraries</value>
+  </data>
+  <data name="Switcher_Removed" xml:space="preserve">
+    <value>{0} was removed from the list. Its files are still on disk.</value>
+  </data>
+  <data name="Switcher_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Switcher_AnnounceOpening" xml:space="preserve">
+    <value>Opening {0}.</value>
+  </data>
+  <data name="Switcher_AnnounceOpened" xml:space="preserve">
+    <value>{0} is open.</value>
+  </data>
+  <data name="DeleteLibrary_JustRemove" xml:space="preserve">
+    <value>Just remove it from the list</value>
+  </data>
+  <data name="SwitchLibrary_Title" xml:space="preserve">
+    <value>Switch library?</value>
+  </data>
+  <data name="SwitchLibrary_MetadataExport" xml:space="preserve">
+    <value>Exporting metadata will be cancelled.</value>
+  </data>
+  <data name="SwitchLibrary_BulkAction" xml:space="preserve">
+    <value>The bulk action will stop. Changes made so far are kept.</value>
+  </data>
+  <data name="SwitchLibrary_ImportMerge" xml:space="preserve">
+    <value>Merging the imported matches will stop. Matches merged so far are kept.</value>
+  </data>
+  <data name="SwitchLibrary_Backup" xml:space="preserve">
+    <value>The backup will be cancelled.</value>
+  </data>
+  <data name="SwitchLibrary_Stay" xml:space="preserve">
+    <value>Stay</value>
+  </data>
+  <data name="SwitchLibrary_Switch" xml:space="preserve">
+    <value>Switch</value>
+  </data>
+  <data name="LibrarySwitch_Continues_One" xml:space="preserve">
+    <value>1 item in {0} will continue when you open it again.</value>
+  </data>
+  <data name="LibrarySwitch_Continues_Other" xml:space="preserve">
+    <value>{0} items in {1} will continue when you open it again.</value>
+  </data>
+  <data name="LibrarySwitch_SwitchBack" xml:space="preserve">
+    <value>Switch back</value>
+  </data>
+  <data name="LibrarySwitch_ImportWaiting" xml:space="preserve">
+    <value>A metadata import is waiting because processing is paused.</value>
+  </data>
+  <data name="LibrarySwitch_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Limit_Status_SlowBattery" xml:space="preserve">
+    <value>slower on battery</value>
+  </data>
+  <data name="Limit_Status_SlowInUse" xml:space="preserve">
+    <value>slower while you work</value>
+  </data>
+  <data name="Limit_Status_HeldBattery" xml:space="preserve">
+    <value>AI analysis paused on battery</value>
+  </data>
+  <data name="Limit_Status_HeldInUse" xml:space="preserve">
+    <value>AI analysis paused while you work</value>
+  </data>
+  <data name="Limit_Status_HeldSchedule" xml:space="preserve">
+    <value>AI analysis waits until {0}</value>
+  </data>
+  <data name="Limit_Status_HeldScheduleNoTime" xml:space="preserve">
+    <value>AI analysis waits for the scheduled hours</value>
+  </data>
+  <data name="Limit_Status_Join_Sentences" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Limit_Status_Join" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Limit_Status_Items_One" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="Limit_Status_Items_Other" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Limit_Status_Click" xml:space="preserve">
+    <value>Click for the processing queue.</value>
+  </data>
+  <data name="Limit_Banner_HeldBattery" xml:space="preserve">
+    <value>AI analysis is paused on battery.</value>
+  </data>
+  <data name="Limit_Banner_HeldInUse" xml:space="preserve">
+    <value>AI analysis is paused while you use the computer.</value>
+  </data>
+  <data name="Limit_Banner_HeldSchedule" xml:space="preserve">
+    <value>AI analysis waits until {0}.</value>
+  </data>
+  <data name="Limit_Banner_HeldScheduleNoTime" xml:space="preserve">
+    <value>AI analysis waits for the scheduled hours.</value>
+  </data>
+  <data name="Limit_Banner_SlowBattery" xml:space="preserve">
+    <value>Processing is slower on battery.</value>
+  </data>
+  <data name="Limit_Banner_SlowInUse" xml:space="preserve">
+    <value>Processing is slower while you use the computer.</value>
+  </data>
+  <data name="Limit_Banner_Ignored" xml:space="preserve">
+    <value>Running at full speed until the queue is empty.</value>
+  </data>
+  <data name="Limit_RunNow" xml:space="preserve">
+    <value>Run now</value>
+  </data>
+  <data name="Limit_RunNow_Name" xml:space="preserve">
+    <value>Run AI analysis now</value>
+  </data>
+  <data name="Limit_FullSpeed" xml:space="preserve">
+    <value>Full speed now</value>
+  </data>
+  <data name="Limit_FullSpeed_Name" xml:space="preserve">
+    <value>Process at full speed now</value>
+  </data>
+  <data name="Limit_UseAgain" xml:space="preserve">
+    <value>Use limits again</value>
+  </data>
+  <data name="Limit_Settings" xml:space="preserve">
+    <value>Processing settings</value>
+  </data>
+  <data name="Limit_Job_Battery" xml:space="preserve">
+    <value>Waits: on battery</value>
+  </data>
+  <data name="Limit_Job_InUse" xml:space="preserve">
+    <value>Waits: computer in use</value>
+  </data>
+  <data name="Limit_Job_Schedule" xml:space="preserve">
+    <value>Waits until {0}</value>
+  </data>
+  <data name="Limit_Job_ScheduleNoTime" xml:space="preserve">
+    <value>Waits for the scheduled hours</value>
+  </data>
+  <data name="Limit_Now" xml:space="preserve">
+    <value>Now: {0}</value>
+  </data>
+  <data name="Limit_Now_Full" xml:space="preserve">
+    <value>full speed</value>
+  </data>
+  <data name="Limit_Now_SlowBattery" xml:space="preserve">
+    <value>slowed, on battery</value>
+  </data>
+  <data name="Limit_Now_SlowInUse" xml:space="preserve">
+    <value>slowed, computer in use</value>
+  </data>
+  <data name="Limit_Now_Ignored" xml:space="preserve">
+    <value>ignoring these limits until the queue is empty</value>
+  </data>
+  <data name="Limit_Now_Paused" xml:space="preserve">
+    <value>paused by you</value>
+  </data>
+  <data name="Limit_Toast_Battery_One" xml:space="preserve">
+    <value>Analysis of 1 item will start when you're on mains power.</value>
+  </data>
+  <data name="Limit_Toast_Battery_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start when you're on mains power.</value>
+  </data>
+  <data name="Limit_Toast_InUse_One" xml:space="preserve">
+    <value>Analysis of 1 item will start when you're not using the computer.</value>
+  </data>
+  <data name="Limit_Toast_InUse_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start when you're not using the computer.</value>
+  </data>
+  <data name="Limit_Toast_Schedule_One" xml:space="preserve">
+    <value>Analysis of 1 item will start at {1}.</value>
+  </data>
+  <data name="Limit_Toast_Schedule_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start at {1}.</value>
+  </data>
+  <data name="Limit_Toast_ScheduleNoTime_One" xml:space="preserve">
+    <value>Analysis of 1 item will start in the scheduled hours.</value>
+  </data>
+  <data name="Limit_Toast_ScheduleNoTime_Other" xml:space="preserve">
+    <value>Analysis of {0} items will start in the scheduled hours.</value>
+  </data>
+  <data name="Setting_LevelOnBattery" xml:space="preserve">
+    <value>On battery</value>
+  </data>
+  <data name="Setting_LevelWhileInUse" xml:space="preserve">
+    <value>While I'm using the computer</value>
+  </data>
+  <data name="Setting_LevelOnBattery_FullSpeed" xml:space="preserve">
+    <value>Full speed</value>
+  </data>
+  <data name="Setting_LevelOnBattery_SlowDown" xml:space="preserve">
+    <value>Slow down</value>
+  </data>
+  <data name="Setting_LevelOnBattery_PauseAi" xml:space="preserve">
+    <value>Pause AI analysis</value>
+  </data>
+  <data name="Setting_LevelOnBattery_Help" xml:space="preserve">
+    <value>Slow down: fewer file jobs, and AI rests between items (about half speed)</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_FullSpeed" xml:space="preserve">
+    <value>Full speed</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_SlowDown" xml:space="preserve">
+    <value>Slow down</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_PauseAi" xml:space="preserve">
+    <value>Pause AI analysis</value>
+  </data>
+  <data name="Setting_LevelWhileInUse_Help" xml:space="preserve">
+    <value>Slow down: fewer file jobs, and AI rests between items (about half speed)</value>
+  </data>
+  <data name="Setting_InputCounts" xml:space="preserve">
+    <value>Mouse or keyboard input</value>
+  </data>
+  <data name="Setting_FullScreenCounts" xml:space="preserve">
+    <value>An app in full screen (game, film)</value>
+  </data>
+  <data name="Setting_FullSpeedAfter" xml:space="preserve">
+    <value>Full speed again after</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_OneMinute" xml:space="preserve">
+    <value>1 minute</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_FiveMinutes" xml:space="preserve">
+    <value>5 minutes</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_TenMinutes" xml:space="preserve">
+    <value>10 minutes</value>
+  </data>
+  <data name="Setting_FullSpeedAfter_ThirtyMinutes" xml:space="preserve">
+    <value>30 minutes</value>
+  </data>
+  <data name="Setting_ScheduleOn" xml:space="preserve">
+    <value>Run AI analysis only at certain hours</value>
+  </data>
+  <data name="Setting_ScheduleFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Setting_ScheduleTo" xml:space="preserve">
+    <value>to</value>
+  </data>
+  <data name="PowerSchedule_Heading" xml:space="preserve">
+    <value>Power and schedule</value>
+  </data>
+  <data name="PowerSchedule_Help_FullSpeed" xml:space="preserve">
+    <value>No limits.</value>
+  </data>
+  <data name="PowerSchedule_Help_SlowDown" xml:space="preserve">
+    <value>Slow down: fewer file jobs, and AI rests between items (about half speed)</value>
+  </data>
+  <data name="PowerSchedule_Help_PauseAi" xml:space="preserve">
+    <value>AI waits. Imports and thumbnails go on, slower.</value>
+  </data>
+  <data name="PowerSchedule_CountsAsUsing" xml:space="preserve">
+    <value>Counts as using it:</value>
+  </data>
+  <data name="PowerSchedule_WithoutEither" xml:space="preserve">
+    <value>without either</value>
+  </data>
+  <data name="PowerSchedule_WithoutInput" xml:space="preserve">
+    <value>without input</value>
+  </data>
+  <data name="PowerSchedule_AfterFullScreen" xml:space="preserve">
+    <value>after leaving full screen</value>
+  </data>
+  <data name="PowerSchedule_LastTick" xml:space="preserve">
+    <value>At least one is needed. Choose Full speed to turn this off.</value>
+  </data>
+  <data name="PowerSchedule_NextDay" xml:space="preserve">
+    <value>Ends the next day.</value>
+  </data>
+  <data name="PowerSchedule_ImportsRun" xml:space="preserve">
+    <value>Imports and thumbnails always run.</value>
+  </data>
+  <data name="PowerSchedule_SameTimes" xml:space="preserve">
+    <value>Choose two different times.</value>
+  </data>
+  <data name="PowerSchedule_Name_Battery" xml:space="preserve">
+    <value>Processing speed on battery</value>
+  </data>
+  <data name="PowerSchedule_Name_InUse" xml:space="preserve">
+    <value>Processing speed while I'm using the computer</value>
+  </data>
+  <data name="PowerSchedule_Name_Input" xml:space="preserve">
+    <value>Mouse or keyboard input counts as using the computer</value>
+  </data>
+  <data name="PowerSchedule_Name_FullScreen" xml:space="preserve">
+    <value>An app in full screen counts as using the computer</value>
+  </data>
+  <data name="PowerSchedule_Name_Minutes" xml:space="preserve">
+    <value>Minutes until full speed again</value>
+  </data>
+  <data name="PowerSchedule_Name_Start" xml:space="preserve">
+    <value>Start time</value>
+  </data>
+  <data name="PowerSchedule_Name_End" xml:space="preserve">
+    <value>End time</value>
+  </data>
+  <data name="Command_BackUpLibrary" xml:space="preserve">
+    <value>Back up library…</value>
+  </data>
+  <data name="Backup_Title" xml:space="preserve">
+    <value>Back up library</value>
+  </data>
+  <data name="Backup_Heading" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Backup_Contents" xml:space="preserve">
+    <value>Includes the database, your edits, AI results, custom covers and the pictures used for search. Your photos and videos aren't included.</value>
+  </data>
+  <data name="Backup_Thumbnails" xml:space="preserve">
+    <value>Include thumbnails</value>
+  </data>
+  <data name="Backup_Thumbnails_Extra" xml:space="preserve">
+    <value>+ {0}</value>
+  </data>
+  <data name="Backup_Thumbnails_Name" xml:space="preserve">
+    <value>Include thumbnails, adds {0}</value>
+  </data>
+  <data name="Backup_Thumbnails_Help" xml:space="preserve">
+    <value>Without them, the app makes them again after a restore.</value>
+  </data>
+  <data name="Backup_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Backup_Change" xml:space="preserve">
+    <value>Change…</value>
+  </data>
+  <data name="Backup_Change_Name" xml:space="preserve">
+    <value>Change backup folder</value>
+  </data>
+  <data name="Backup_PickFolder" xml:space="preserve">
+    <value>Choose a backup folder</value>
+  </data>
+  <data name="Backup_SameDrive" xml:space="preserve">
+    <value>Same drive as the library. If the drive fails, both are lost.</value>
+  </data>
+  <data name="Backup_Size" xml:space="preserve">
+    <value>About {0} · needs {1} free on {2}</value>
+  </data>
+  <data name="Backup_Size_Short" xml:space="preserve">
+    <value>Needs {0}, but {1} has {2} free. Choose another folder.</value>
+  </data>
+  <data name="Backup_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Backup_Start" xml:space="preserve">
+    <value>Back up</value>
+  </data>
+  <data name="Backup_Running_Title" xml:space="preserve">
+    <value>Backing up {0}</value>
+  </data>
+  <data name="Backup_Step_Copy" xml:space="preserve">
+    <value>Copying the database</value>
+  </data>
+  <data name="Backup_Step_Pack" xml:space="preserve">
+    <value>Packing</value>
+  </data>
+  <data name="Backup_Step_Check" xml:space="preserve">
+    <value>Checking the backup</value>
+  </data>
+  <data name="Backup_Step_Done" xml:space="preserve">
+    <value>{0}, done</value>
+  </data>
+  <data name="Backup_Step_Current" xml:space="preserve">
+    <value>{0}, {1} percent</value>
+  </data>
+  <data name="Backup_Step_Pending" xml:space="preserve">
+    <value>{0}, not started</value>
+  </data>
+  <data name="Backup_Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="Backup_Running_Help" xml:space="preserve">
+    <value>You can close this window; the backup keeps running.</value>
+  </data>
+  <data name="Backup_CancelRunning" xml:space="preserve">
+    <value>Cancel backup</value>
+  </data>
+  <data name="Backup_RunInBackground" xml:space="preserve">
+    <value>Run in background</value>
+  </data>
+  <data name="Backup_Done_Title" xml:space="preserve">
+    <value>Backup made · {0}</value>
+  </data>
+  <data name="Backup_ShowInFolder" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="Backup_ShowInFolder_Name" xml:space="preserve">
+    <value>Show backup in folder</value>
+  </data>
+  <data name="Backup_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Backup_Failed_Title" xml:space="preserve">
+    <value>Couldn't back up the library</value>
+  </data>
+  <data name="Backup_Failed_FolderNotFound" xml:space="preserve">
+    <value>The backup folder can't be found. Is its drive connected?</value>
+  </data>
+  <data name="Backup_Failed_NotWritable" xml:space="preserve">
+    <value>The app can't write to the backup folder.</value>
+  </data>
+  <data name="Backup_Failed_NoSpace" xml:space="preserve">
+    <value>The drive {0} is full. Free {1} or choose another folder.</value>
+  </data>
+  <data name="Backup_Failed_Full" xml:space="preserve">
+    <value>The drive {0} is full. Free some space or choose another folder.</value>
+  </data>
+  <data name="Backup_Failed_Check" xml:space="preserve">
+    <value>The finished backup didn't pass its check. Try again, or check the library in Settings › Library.</value>
+  </data>
+  <data name="Backup_Failed_Other" xml:space="preserve">
+    <value>Something went wrong. The log has the details.</value>
+  </data>
+  <data name="Backup_Failed_Unchanged" xml:space="preserve">
+    <value>Your library is unchanged.</value>
+  </data>
+  <data name="Backup_ChangeFolder" xml:space="preserve">
+    <value>Change folder…</value>
+  </data>
+  <data name="Backup_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Backup_Done_Toast" xml:space="preserve">
+    <value>{0} was backed up.</value>
+  </data>
+  <data name="Backup_Failed_Toast" xml:space="preserve">
+    <value>Couldn't back up the library. {0}</value>
+  </data>
+  <data name="Backup_AutomaticFailed_Toast" xml:space="preserve">
+    <value>Couldn't make the automatic backup of {0}. {1}</value>
+  </data>
+  <data name="Backup_Status" xml:space="preserve">
+    <value>Backing up library…</value>
+  </data>
+  <data name="Backup_Status_Percent" xml:space="preserve">
+    <value>Backing up library… {0}%</value>
+  </data>
+  <data name="Backup_Announce_Started" xml:space="preserve">
+    <value>Backup started.</value>
+  </data>
+  <data name="Backup_Announce_Done" xml:space="preserve">
+    <value>Backup made.</value>
+  </data>
+  <data name="Backup_Announce_Failed" xml:space="preserve">
+    <value>Backup failed. {0}</value>
+  </data>
+  <data name="Backup_Disabled_Import" xml:space="preserve">
+    <value>Wait until the metadata import is done</value>
+  </data>
+  <data name="Backup_Disabled_Task" xml:space="preserve">
+    <value>Another library task is running</value>
+  </data>
+  <data name="QuitBackup_Title" xml:space="preserve">
+    <value>Quit Media File Classifier</value>
+  </data>
+  <data name="QuitBackup_Message" xml:space="preserve">
+    <value>A backup is running. Quit and cancel it?</value>
+  </data>
+  <data name="QuitBackup_Stay" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="QuitBackup_Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="QuitRestore_Reason" xml:space="preserve">
+    <value>Restoring a backup</value>
+  </data>
+  <data name="Command_RestoreLibrary" xml:space="preserve">
+    <value>Restore library…</value>
+  </data>
+  <data name="Restore_Title" xml:space="preserve">
+    <value>Restore library</value>
+  </data>
+  <data name="Restore_List_Heading" xml:space="preserve">
+    <value>Choose a backup of {0}</value>
+  </data>
+  <data name="Restore_Kind_Automatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="Restore_Kind_Automatic_Name" xml:space="preserve">
+    <value>automatic</value>
+  </data>
+  <data name="Restore_Kind_BeforeUpdate" xml:space="preserve">
+    <value>Before update</value>
+  </data>
+  <data name="Restore_Kind_BeforeUpdate_Name" xml:space="preserve">
+    <value>made before an update</value>
+  </data>
+  <data name="Restore_Kind_BeforeImport" xml:space="preserve">
+    <value>Before import</value>
+  </data>
+  <data name="Restore_Kind_BeforeImport_Name" xml:space="preserve">
+    <value>made before an import</value>
+  </data>
+  <data name="Restore_Kind_BeforeRestore" xml:space="preserve">
+    <value>Before restore</value>
+  </data>
+  <data name="Restore_Kind_BeforeRestore_Name" xml:space="preserve">
+    <value>made before a restore</value>
+  </data>
+  <data name="Restore_ChooseFile" xml:space="preserve">
+    <value>Choose a file…</value>
+  </data>
+  <data name="Restore_ChooseFile_Name" xml:space="preserve">
+    <value>Restore from a backup file</value>
+  </data>
+  <data name="Restore_PickFile" xml:space="preserve">
+    <value>Choose a backup file</value>
+  </data>
+  <data name="Restore_FileType" xml:space="preserve">
+    <value>Library backup</value>
+  </data>
+  <data name="Restore_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Restore_Empty_Title" xml:space="preserve">
+    <value>No backups yet</value>
+  </data>
+  <data name="Restore_Empty_Help" xml:space="preserve">
+    <value>Back up this library first, or choose a backup file.</value>
+  </data>
+  <data name="Restore_Checking" xml:space="preserve">
+    <value>Checking the backup…</value>
+  </data>
+  <data name="Restore_Damaged" xml:space="preserve">
+    <value>The backup file is damaged.</value>
+  </data>
+  <data name="Restore_Newer" xml:space="preserve">
+    <value>This backup was made by a newer version of the app. Update the app to restore it.</value>
+  </data>
+  <data name="Restore_NotABackup" xml:space="preserve">
+    <value>This file isn't a library backup.</value>
+  </data>
+  <data name="Restore_MetadataPackage" xml:space="preserve">
+    <value>This is a metadata package. Use Library › Import metadata….</value>
+  </data>
+  <data name="Restore_NotReadable" xml:space="preserve">
+    <value>The backup can't be read now.</value>
+  </data>
+  <data name="Restore_Missing" xml:space="preserve">
+    <value>The backup file can't be found.</value>
+  </data>
+  <data name="Restore_OtherLibrary" xml:space="preserve">
+    <value>This is a backup of {0}, not {1}.</value>
+  </data>
+  <data name="Restore_NoSpace" xml:space="preserve">
+    <value>Needs {0} free on {1}.</value>
+  </data>
+  <data name="Restore_Confirm_Title" xml:space="preserve">
+    <value>Restore {0} to {1}?</value>
+  </data>
+  <data name="Restore_Confirm_Lost" xml:space="preserve">
+    <value>Everything added or changed since then is lost: edits, tags, collections, AI results.</value>
+  </data>
+  <data name="Restore_Confirm_Media" xml:space="preserve">
+    <value>Your photos and videos aren't touched.</value>
+  </data>
+  <data name="Restore_Confirm_Kept" xml:space="preserve">
+    <value>The current data is kept for 14 days, so you can undo this.</value>
+  </data>
+  <data name="Restore_Confirm_Older" xml:space="preserve">
+    <value>It was made by an older version and will be updated.</value>
+  </data>
+  <data name="Restore_Confirm_Processing" xml:space="preserve">
+    <value>Processing stops. What was queued when the backup was made continues afterwards.</value>
+  </data>
+  <data name="Restore_Button" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Restore_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Restore_Running_Title" xml:space="preserve">
+    <value>Restoring {0}…</value>
+  </data>
+  <data name="Restore_Step_Unpack" xml:space="preserve">
+    <value>Unpacking the backup</value>
+  </data>
+  <data name="Restore_Step_Close" xml:space="preserve">
+    <value>Closing the library</value>
+  </data>
+  <data name="Restore_Step_Replace" xml:space="preserve">
+    <value>Replacing the data</value>
+  </data>
+  <data name="Restore_Step_Open" xml:space="preserve">
+    <value>Opening the library</value>
+  </data>
+  <data name="Restore_Done_Toast" xml:space="preserve">
+    <value>{0} was restored to {1}.</value>
+  </data>
+  <data name="Restore_Undo" xml:space="preserve">
+    <value>Undo restore</value>
+  </data>
+  <data name="Restore_Undo_Title" xml:space="preserve">
+    <value>Undo restore</value>
+  </data>
+  <data name="Restore_Undo_Question" xml:space="preserve">
+    <value>Go back to how {0} was before the restore? Changes made since the restore are lost.</value>
+  </data>
+  <data name="Restore_Undone_Toast" xml:space="preserve">
+    <value>{0} is back to how it was before the restore.</value>
+  </data>
+  <data name="Restore_Failed_Title" xml:space="preserve">
+    <value>Couldn't restore the backup</value>
+  </data>
+  <data name="RestoreNew_FileTooLarge" xml:space="preserve">
+    <value>The drive can't hold files of 4 GB or more (FAT32). Choose a folder on an NTFS drive.</value>
+  </data>
+  <data name="Restore_FileTooLarge" xml:space="preserve">
+    <value>The drive can't hold files of 4 GB or more (FAT32). Move the library to an NTFS drive, then restore again.</value>
+  </data>
+  <data name="Restore_NotWritable" xml:space="preserve">
+    <value>The app can't write to the library folder.</value>
+  </data>
+  <data name="Restore_UndoExpired" xml:space="preserve">
+    <value>This restore can't be undone anymore.</value>
+  </data>
+  <data name="Restore_NotReplaced" xml:space="preserve">
+    <value>The library's data couldn't be replaced.</value>
+  </data>
+  <data name="Restore_OpenFailed" xml:space="preserve">
+    <value>The restored library couldn't be opened.</value>
+  </data>
+  <data name="Restore_NotPutBack" xml:space="preserve">
+    <value>The library couldn't be opened again. Its data is kept in {0}.</value>
+  </data>
+  <data name="Restore_CopyDetails" xml:space="preserve">
+    <value>Copy details</value>
+  </data>
+  <data name="Restore_ChooseAnother" xml:space="preserve">
+    <value>Choose another</value>
+  </data>
+  <data name="Restore_Announce_Started" xml:space="preserve">
+    <value>Restoring {0}.</value>
+  </data>
+  <data name="LibrarySection_BackupsHeading" xml:space="preserve">
+    <value>Backups</value>
+  </data>
+  <data name="Backups_Last" xml:space="preserve">
+    <value>Last backup: {0}, {1}</value>
+  </data>
+  <data name="Backups_None" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="Backups_BackUpNow" xml:space="preserve">
+    <value>Back up now…</value>
+  </data>
+  <data name="Backups_Restore" xml:space="preserve">
+    <value>Restore…</value>
+  </data>
+  <data name="Backups_Automatic" xml:space="preserve">
+    <value>Back up automatically</value>
+  </data>
+  <data name="Backups_Interval_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Backups_Interval_Daily" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="Backups_Interval_Weekly" xml:space="preserve">
+    <value>Weekly</value>
+  </data>
+  <data name="Backups_Interval_Monthly" xml:space="preserve">
+    <value>Monthly</value>
+  </data>
+  <data name="Backups_KeepLast" xml:space="preserve">
+    <value>Keep the last</value>
+  </data>
+  <data name="Backups_KeepLast_Name" xml:space="preserve">
+    <value>Automatic backups to keep</value>
+  </data>
+  <data name="Backups_Deletes" xml:space="preserve">
+    <value>Older automatic backups are deleted. Backups you make yourself never are.</value>
+  </data>
+  <data name="Backups_OnlyOpen" xml:space="preserve">
+    <value>Made only while this library is open.</value>
+  </data>
+  <data name="Backups_Due" xml:space="preserve">
+    <value>A backup is due. It starts in a few minutes.</value>
+  </data>
+  <data name="Backups_Failed" xml:space="preserve">
+    <value>The last automatic backup failed on {0}. {1}</value>
+  </data>
+  <data name="Backup_Offer_Question" xml:space="preserve">
+    <value>Back up every week?</value>
+  </data>
+  <data name="Backup_Offer_TurnOn" xml:space="preserve">
+    <value>Turn on weekly backups</value>
+  </data>
+  <data name="Backup_Offer_Done" xml:space="preserve">
+    <value>Weekly backups are on. Change this in Settings.</value>
+  </data>
+  <data name="Backups_EarlierStay" xml:space="preserve">
+    <value>Earlier backups stay in the old folder.</value>
+  </data>
+  <data name="Backups_Restored" xml:space="preserve">
+    <value>Restored to {0}</value>
+  </data>
+  <data name="Tile_RawBadge" xml:space="preserve">
+    <value>RAW</value>
+  </data>
+  <data name="Tile_RawBadgeTip" xml:space="preserve">
+    <value>Has a paired RAW file</value>
+  </data>
+  <data name="Details_PairedRaw_One" xml:space="preserve">
+    <value>Paired RAW file</value>
+  </data>
+  <data name="Details_PairedRaw_Other" xml:space="preserve">
+    <value>Paired RAW files</value>
+  </data>
+  <data name="Duplicates_PairedWith" xml:space="preserve">
+    <value>RAW of {0}</value>
+  </data>
+  <data name="Duplicates_Resolve_PairedRaw" xml:space="preserve">
+    <value>Paired RAW files aren't removed with their photo: they stay in the library and show by themselves.</value>
+  </data>
+  <data name="RemoveItems_PairedRaw" xml:space="preserve">
+    <value>Paired RAW files are removed from the library too. The files stay on disk.</value>
+  </data>
+  <data name="LibraryInfo_IncludesPairedRaw" xml:space="preserve">
+    <value>Includes paired RAW files.</value>
+  </data>
+  <data name="RestoreNew_Title" xml:space="preserve">
+    <value>Restore as a new library</value>
+  </data>
+  <data name="RestoreNew_Button" xml:space="preserve">
+    <value>Restore as a new library…</value>
+  </data>
+  <data name="RestoreNew_Heading" xml:space="preserve">
+    <value>Backup of {0}</value>
+  </data>
+  <data name="RestoreNew_Folders" xml:space="preserve">
+    <value>The library remembers its folders. Connect their drives to see the photos and videos.</value>
+  </data>
+  <data name="RestoreNew_Already" xml:space="preserve">
+    <value>{0} is already on this computer, in {1}.</value>
+  </data>
+  <data name="RestoreNew_OpenIt" xml:space="preserve">
+    <value>Open it</value>
+  </data>
+  <data name="RestoreNew_CouldNotOpen" xml:space="preserve">
+    <value>{0} couldn't be opened. You can restore this backup as a new library; the one in {1} stays as it is.</value>
+  </data>
+  <data name="RestoreNew_SecondName" xml:space="preserve">
+    <value>{0} (restored)</value>
+  </data>
+  <data name="RestoreNew_Done_Toast" xml:space="preserve">
+    <value>{0} was restored and is open.</value>
+  </data>
+  <data name="Welcome_RestoreBackup" xml:space="preserve">
+    <value>Restore from a backup…</value>
+  </data>
+  <data name="DeleteLibrary_BackupsKept_One" xml:space="preserve">
+    <value>1 backup in {0} is kept.</value>
+  </data>
+  <data name="DeleteLibrary_BackupsKept_Other" xml:space="preserve">
+    <value>{0} backups in {1} are kept.</value>
   </data>
 </root>

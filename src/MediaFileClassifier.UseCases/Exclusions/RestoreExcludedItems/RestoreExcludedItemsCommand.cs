@@ -50,7 +50,8 @@ public sealed class RestoreExcludedItemsCommandHandler(
         var scheduler = jobs.Current ?? throw new InvalidOperationException("No library is open.");
         var library = scheduler.Library;
         var now = clock.GetUtcNow();
-        var items = (await library.Items.GetByIdsAsync(request.ItemIds, cancellationToken).ConfigureAwait(false))
+        var pairs = await PairExpansion.CreateAsync(library, request.ItemIds, cancellationToken).ConfigureAwait(false);
+        var items = (await library.Items.GetByIdsAsync(pairs.ItemIds, cancellationToken).ConfigureAwait(false))
             .Where(LibraryExclusions.IsListedAsRemoved);
         var (imported, missing, ruled) = (0, 0, 0);
         foreach (var byFolder in items.GroupBy(item => item.FolderId))
@@ -70,12 +71,12 @@ public sealed class RestoreExcludedItemsCommandHandler(
                 if (stat is null)
                 {
                     item.ChangeStatus(MediaItemStatus.Missing, now);
-                    missing++;
+                    missing += pairs.CountShown([item.Id]);
                 }
                 else if (!rules.IsIncluded(item.Path.Value))
                 {
                     item.ChangeExclusionReason(IndexedFolders.ExcludedByRules);
-                    ruled++;
+                    ruled += pairs.CountShown([item.Id]);
                 }
                 else
                 {
@@ -87,7 +88,7 @@ public sealed class RestoreExcludedItemsCommandHandler(
 
                     item.ChangeExclusionReason(LibraryExclusions.RestoreRequested);
                     import.Add(item.Id);
-                    imported++;
+                    imported += pairs.CountShown([item.Id]);
                 }
 
                 changed.Add(item);

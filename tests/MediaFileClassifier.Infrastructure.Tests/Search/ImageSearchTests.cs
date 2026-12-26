@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.AI.Imaging;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
@@ -11,6 +12,7 @@ using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.AI.Embeddings;
 using MediaFileClassifier.Infrastructure.AI.Onnx;
 using MediaFileClassifier.Infrastructure.Tests.AI.Embeddings;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Embeddings;
@@ -166,7 +168,7 @@ public sealed class ImageSearchTests : IAsyncLifetime
 
         using var encoder = new SemanticQueryEncoder(registry, bed.Session, bed.Library.Clock);
         var handler = new SearchMediaQueryHandler(bed.Index, encoder, SearchTestBed.Filters, SearchTestBed.Operators, NullLogger<SearchMediaQueryHandler>.Instance);
-        var load = new LoadReferenceImageQueryHandler(CreateRegistry());
+        var load = new LoadReferenceImageQueryHandler(CreateRegistry(), TestImages.Converter);
         for (var i = 0; i < files.Count; i++)
         {
             // A screenshot: smaller, inside a window frame, saved as PNG under another name.
@@ -177,6 +179,39 @@ public sealed class ImageSearchTests : IAsyncLifetime
 
             Assert.Equal(SemanticSearchStatus.Used, results.Semantic);
             Assert.True(items[i].Id == results.Hits[0].ItemId, $"{files[i]}: the original is at {results.Hits.Select(hit => hit.ItemId).ToList().IndexOf(items[i].Id)}, similarity {results.Hits[0].Similarity}");
+        }
+    }
+
+    [Theory]
+    [InlineData("tif")]
+    [InlineData("bmp")]
+    public async Task Search_TiffAndBmp_RealModel_AreFoundLikeTheirJpeg(string extension)
+    {
+        var directory = Siglip2TestModel.RequireDirectory();
+        using var provider = new Siglip2EmbeddingProvider(new Siglip2StubStore(Siglip2TestModel.CreateInstalled(directory)), new OnnxSessionFactory(), new Siglip2Options());
+        var registry = new AiProviderRegistry([provider], bed.Library.Clock);
+        var analyzer = new ItemEmbeddingAnalyzer(registry, new StillsOnlySampler(), new Siglip2StubStore(null), bed.Library.Clock);
+        var files = Siglip2TestModel.Reference.Images.Select(image => Path.Combine(SampleMedia.Directory, image.File)).ToList();
+        var items = new List<MediaItem>();
+        foreach (var file in files)
+        {
+            using var picture = SKBitmap.Decode(file);
+            var copy = extension == "tif" ? TiffSamples.Tiff(picture, new TiffOptions { RowsPerStrip = 64 }) : TiffSamples.Bmp(picture);
+            var decoded = new SkiaAnalysisImageDecoder(TestImages.Converter).Decode(copy, 256, 256);
+            var item = await bed.AddItemAsync(items.Count + 1);
+            items.Add(item);
+            await analyzer.EmbedStillAsync(bed.Library.Library, item.Id, decoded.ToAiImage(file), Token);
+        }
+
+        using var encoder = new SemanticQueryEncoder(registry, bed.Session, bed.Library.Clock);
+        var handler = new SearchMediaQueryHandler(bed.Index, encoder, SearchTestBed.Filters, SearchTestBed.Operators, NullLogger<SearchMediaQueryHandler>.Instance);
+        for (var i = 0; i < files.Count; i++)
+        {
+            var reference = new ReferenceImage(new AiImage(await File.ReadAllBytesAsync(files[i], Token), "image/*", files[i]), files[i]);
+
+            var results = await handler.Handle(new SearchMediaQuery { ReferenceImage = reference }, Token);
+
+            Assert.Equal(items[i].Id, results.Hits[0].ItemId);
         }
     }
 

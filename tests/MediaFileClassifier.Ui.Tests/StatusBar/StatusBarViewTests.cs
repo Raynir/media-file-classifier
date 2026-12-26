@@ -94,6 +94,7 @@ public sealed class StatusBarViewTests
             .AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress())
             .AddSingleton<Infrastructure.Abstractions.Libraries.ILibrarySession>(new Browser.FakeBrowserSession(open: false))
             .AddUseCases()
+            .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
             .AddUi()
             .BuildServiceProvider();
         var locator = services.GetRequiredService<ViewLocator>().Register<IndicatorViewModel, IndicatorView>();

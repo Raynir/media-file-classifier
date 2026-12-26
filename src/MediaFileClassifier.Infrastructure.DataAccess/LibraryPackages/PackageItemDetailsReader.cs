@@ -15,15 +15,13 @@ internal static class PackageItemDetailsReader
 {
     private const int ChunkSize = 500;
 
-    internal static bool IsCurrentMajor(string path)
-    {
-        using var connection = Open(path);
-        using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT value FROM {T.Manifest} WHERE key = '{Keys.FormatVersion}';";
-        return command.ExecuteScalar() is string text
-            && PackageFormatVersion.TryParse(text, out var version)
-            && version.Major == LibraryPackageFormat.CurrentVersion.Major;
-    }
+    internal static bool IsCurrentMajor(string path) =>
+        ManifestValue(path, Keys.FormatVersion) is { } text
+        && PackageFormatVersion.TryParse(text, out var version)
+        && version.Major == LibraryPackageFormat.CurrentVersion.Major;
+
+    internal static DateTimeOffset CreatedAt(string path) =>
+        PackageEncoding.ReadTime(ManifestValue(path, Keys.CreatedAt) ?? string.Empty);
 
     internal static IReadOnlyDictionary<Guid, PackageItemDetails> Read(string path, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken)
     {
@@ -36,6 +34,15 @@ internal static class PackageItemDetailsReader
         }
 
         return details;
+    }
+
+    private static string? ManifestValue(string path, string key)
+    {
+        using var connection = Open(path);
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT value FROM {T.Manifest} WHERE key = $key;";
+        command.Parameters.AddWithValue("$key", key);
+        return command.ExecuteScalar() as string;
     }
 
     private static void ReadChunk(SqliteConnection connection, Guid[] ids, Dictionary<Guid, PackageItemDetails> details)

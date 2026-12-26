@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
 using MediaFileClassifier.UseCases.Review.UndoReviewAction;
 using MediatR;
@@ -48,6 +49,12 @@ public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItem
     /// changed; empty for an edit outside review.
     /// </summary>
     public IReadOnlyList<Id<MediaItem>> ReviewedItemIds { get; init; } = [];
+
+    /// <summary>
+    /// Gets the changed RAW files hidden behind a picture (MFC-675), also those <see cref="ChangedItemIds"/> leaves out
+    /// because their picture counts for them.
+    /// </summary>
+    public IReadOnlyList<Id<MediaItem>> HiddenItemIds { get; init; } = [];
 }
 
 /// <summary>
@@ -59,13 +66,15 @@ public sealed record EditMetadataResult(IReadOnlyList<Id<MediaItem>> ChangedItem
 /// <param name="undoStore">Keeps what a bulk edit changed, for Undo.</param>
 /// <param name="sender">Records the event in the activity log, or <see langword="null"/> for none.</param>
 /// <param name="reviewUndo">Keeps review actions for their undo (E08-S03-T04), or <see langword="null"/> for none.</param>
+/// <param name="work">The running work a library switch stops, or <see langword="null"/> for none.</param>
 public sealed class EditMetadataCommandHandler(
     ILibrarySession session,
     TimeProvider clock,
     IPublisher publisher,
     BulkUndoStore? undoStore = null,
     ISender? sender = null,
-    ReviewUndoStack? reviewUndo = null)
+    ReviewUndoStack? reviewUndo = null,
+    LibraryWorkRegistry? work = null)
     : IRequestHandler<EditMetadataCommand, EditMetadataResult>
 {
     private const int TagCheckBatchSize = 100;
@@ -78,16 +87,36 @@ public sealed class EditMetadataCommandHandler(
             return new EditMetadataResult([]);
         }
 
+        // A bulk action, which a library switch stops: held until the end, so its last notification and activity entry
+        // are stored before the library closes.
+        using var running = request.ItemIds.Count > 1 ? work?.Begin(library, LibraryWorkKind.BulkAction, cancellationToken) : null;
+        var token = running?.Token ?? cancellationToken;
+
         var (edits, error) = MetadataValidator.Validate(request.Edits);
+
+        // A RAW file hidden since the caller read it: the edits go to its picture too, which is the one shown (MFC-675).
+        var mains = await library.Pairs.GetMainItemsAsync(request.ItemIds, token).ConfigureAwait(false);
+        IReadOnlyDictionary<Id<MediaItem>, IReadOnlyList<MetadataEdit>> carried = error is null
+            ? await CarryAsync(library, request.ItemIds, mains, edits, token).ConfigureAwait(false)
+            : new Dictionary<Id<MediaItem>, IReadOnlyList<MetadataEdit>>();
         if (error is null)
         {
-            error = await CheckTagLimitAsync(library, request.ItemIds, edits, cancellationToken).ConfigureAwait(false);
+            error = await CheckTagLimitAsync(library, request.ItemIds, edits, token).ConfigureAwait(false);
+            foreach (var (pictureId, own) in carried)
+            {
+                error ??= await CheckTagLimitAsync(library, [pictureId], own, token).ConfigureAwait(false);
+            }
         }
 
         if (error is not null)
         {
             return new EditMetadataResult([], error);
         }
+
+        // The files behind the edited items, whose copies an undo must find if their pair ends before it.
+        var hidden = request.CaptureUndo || request.Review is not null
+            ? await library.Pairs.GetPairsAsync([.. request.ItemIds.Union(mains.Values)], token).ConfigureAwait(false)
+            : [];
 
         // Batches already written stay written if a later one fails, so the views hear about them either way. What
         // changed is kept per item, so the notification names only fields and tags that really changed.
@@ -109,13 +138,16 @@ public sealed class EditMetadataCommandHandler(
                 var now = clock.GetUtcNow();
                 var fields = new HashSet<DescriptiveField>();
                 var tags = false;
-                var snapshot = request.CaptureUndo ? metadata.CaptureUserLayer() : null;
-                if (request.Review is not null)
+                var isCarried = carried.TryGetValue(metadata.ItemId, out var pictureEdits);
+
+                // Undo sets the picture back, and a hidden file follows its picture when it is shown again.
+                var snapshot = (request.CaptureUndo && !mains.ContainsKey(metadata.ItemId)) || (isCarried && request.Review is not null) ? metadata.CaptureUserLayer() : null;
+                if (request.Review is not null && !isCarried)
                 {
                     reviewLayers[metadata.ItemId] = metadata.CaptureReviewLayer();
                 }
 
-                foreach (var edit in edits)
+                foreach (var edit in pictureEdits ?? edits)
                 {
                     if (edit.ApplyTo(metadata, now))
                     {
@@ -142,9 +174,18 @@ public sealed class EditMetadataCommandHandler(
                     before[metadata.ItemId] = snapshot;
                 }
 
-                request.Progress?.Report(++handled);
+                if (!isCarried)
+                {
+                    request.Progress?.Report(++handled);
+                }
+
                 return changed;
             };
+            if (carried.Count > 0)
+            {
+                await library.Metadata.UpdateManyAsync([.. carried.Keys], change, written.AddRange, token).ConfigureAwait(false);
+            }
+
             if (request.Review is { } outcome)
             {
                 reviewed = await library.Items.ReviewAsync(
@@ -160,27 +201,28 @@ public sealed class EditMetadataCommandHandler(
                             reviewStates[id] = state;
                         }
                     },
-                    cancellationToken).ConfigureAwait(false);
+                    token).ConfigureAwait(false);
             }
             else
             {
-                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, cancellationToken).ConfigureAwait(false);
+                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, token).ConfigureAwait(false);
             }
 
             completed = true;
         }
         finally
         {
-            if (request.CaptureUndo && undoStore is not null && written.Count > 0)
+            if (request.CaptureUndo && undoStore is not null && written.Any(before.ContainsKey))
             {
                 // Only what really got written can be put back; a batch that failed rolled back. An edit that wrote nothing
                 // leaves the earlier operation alone.
-                undoStore.Set(written.Where(before.ContainsKey).ToDictionary(id => id, id => before[id]));
+                undoStore.Set(written.Where(before.ContainsKey).ToDictionary(id => id, id => before[id]), hidden);
             }
 
-            if (request.Review is { } done && reviewStates.Count > 0)
+            if (request.Review is { } done && (reviewStates.Count > 0 || written.Any(carried.ContainsKey)))
             {
-                await RecordReviewAsync(request, done, reviewLayers, reviewStates).ConfigureAwait(false);
+                var pictures = written.Where(carried.ContainsKey).ToDictionary(id => id, id => before[id]);
+                await RecordReviewAsync(library, request, done, reviewLayers, reviewStates, pictures, hidden).ConfigureAwait(false);
             }
 
             if (written.Count > 0)
@@ -201,13 +243,46 @@ public sealed class EditMetadataCommandHandler(
                     await sender.Send(
                         new RecordActivityCommand(
                             ActivityEventType.BulkEdit,
-                            Counts: new Dictionary<string, long> { [ActivityCounts.Edited] = written.Count }),
+                            Counts: new Dictionary<string, long> { [ActivityCounts.Edited] = Shown().Count }) { Library = library },
                         CancellationToken.None).ConfigureAwait(false);
                 }
             }
         }
 
-        return new EditMetadataResult(written) { ReviewedItemIds = reviewed };
+        return new EditMetadataResult(Shown()) { ReviewedItemIds = reviewed, HiddenItemIds = [.. written.Where(mains.ContainsKey)] };
+
+        // A pair counts once: a hidden file is left out when its picture was changed too.
+        List<Id<MediaItem>> Shown()
+        {
+            var all = written.ToHashSet();
+            return [.. written.Where(id => !mains.TryGetValue(id, out var main) || !all.Contains(main))];
+        }
+    }
+
+    // The edits each picture gets for its hidden files. A picture that is edited itself needs none.
+    private async Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlyList<MetadataEdit>>> CarryAsync(
+        IOpenLibrary library,
+        IReadOnlyCollection<Id<MediaItem>> itemIds,
+        IReadOnlyDictionary<Id<MediaItem>, Id<MediaItem>> mains,
+        IReadOnlyList<MetadataEdit> edits,
+        CancellationToken cancellationToken)
+    {
+        var requested = itemIds.ToHashSet();
+        var carried = new Dictionary<Id<MediaItem>, IReadOnlyList<MetadataEdit>>();
+        foreach (var batch in mains.Where(pair => !requested.Contains(pair.Value)).Chunk(TagCheckBatchSize))
+        {
+            var loaded = await library.Metadata.GetManyAsync([.. batch.Select(pair => pair.Key)], cancellationToken).ConfigureAwait(false);
+            foreach (var (rawId, pictureId) in batch)
+            {
+                List<MetadataEdit> own = [.. MetadataEdit.Carry(edits, loaded[rawId], clock.GetUtcNow())];
+                if (own.Count > 0)
+                {
+                    carried[pictureId] = [.. carried.GetValueOrDefault(pictureId, []), .. own];
+                }
+            }
+        }
+
+        return carried;
     }
 
     private static ReviewUndoAction ToUndoAction(ReviewOutcome outcome) => outcome switch
@@ -220,17 +295,23 @@ public sealed class EditMetadataCommandHandler(
     // E08-S03-T04 (D630): the review action goes on the undo stack as one entry, also a bulk one stopped half way, and
     // into the activity log under Review.
     private async Task RecordReviewAsync(
+        IOpenLibrary library,
         EditMetadataCommand request,
         ReviewOutcome outcome,
         Dictionary<Id<MediaItem>, ReviewLayerSnapshot> layers,
-        Dictionary<Id<MediaItem>, ReviewState> states)
+        Dictionary<Id<MediaItem>, ReviewState> states,
+        IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> pictures,
+        IReadOnlyCollection<ItemPair> hidden)
     {
         var itemIds = request.ItemIds.Distinct().Where(states.ContainsKey).ToList();
-        reviewUndo?.Push(new ReviewUndoEntry(ToUndoAction(outcome), itemIds)
+        // Only pictures of hidden files were written when the review itself failed or had nothing to review.
+        reviewUndo?.Push(new ReviewUndoEntry(ToUndoAction(outcome), itemIds.Count > 0 ? itemIds : [.. pictures.Keys])
         {
             Snapshots = itemIds.ToDictionary(id => id, id => new ReviewItemSnapshot(layers[id], states[id])),
+            Pictures = pictures,
+            Hidden = hidden,
         });
-        if (sender is not null)
+        if (sender is not null && itemIds.Count > 0)
         {
             var count = outcome switch
             {
@@ -242,7 +323,7 @@ public sealed class EditMetadataCommandHandler(
                 new RecordActivityCommand(
                     ActivityEventType.Review,
                     Counts: new Dictionary<string, long> { [count] = itemIds.Count },
-                    ItemId: itemIds.Count == 1 ? itemIds[0] : null),
+                    ItemId: itemIds.Count == 1 ? itemIds[0] : null) { Library = library },
                 CancellationToken.None).ConfigureAwait(false);
         }
     }
@@ -255,7 +336,7 @@ public sealed class EditMetadataCommandHandler(
         IReadOnlyList<MetadataEdit> edits,
         CancellationToken cancellationToken)
     {
-        if (!edits.Any(edit => edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion or MetadataEdit.AcceptRunTag
+        if (!edits.Any(edit => edit.MayAddTags || edit is MetadataEdit.AddTag or MetadataEdit.ConfirmTag or MetadataEdit.AcceptTagSuggestion or MetadataEdit.AcceptRunTag
             or MetadataEdit.ResolveStagedRun or MetadataEdit.AcceptAllSuggestions or MetadataEdit.AcceptAiResults))
         {
             return null;

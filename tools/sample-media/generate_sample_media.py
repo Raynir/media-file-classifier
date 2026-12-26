@@ -305,6 +305,53 @@ def audio_only_mp4(path: Path) -> None:
     encode_video(path, ["-f", "lavfi", "-i", "sine=frequency=440:duration=1"], ["-c:a", "aac", "-b:a", "32k"])
 
 
+def container_video(path: Path, size: str, codec: list[str], metadata: list[str]) -> None:
+    # 3 s at 10 fps with a tone: the left half is red for the first 1.5 s and blue after that, so a keyframe tells where it
+    # was taken.
+    subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", f"testsrc=size={size}:rate=10:duration=1.5",
+            "-f", "lavfi", "-i", f"smptebars=size={size}:rate=10:duration=1.5",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=3:sample_rate=48000",
+            "-filter_complex", "[0:v]setsar=1,drawbox=w=iw/2:h=ih:color=red:t=fill[a];[1:v]setsar=1,drawbox=w=iw/2:h=ih:color=blue:t=fill[b];[a][b]concat=n=2:v=1[v]",
+            "-map", "[v]", "-map", "2:a",
+            "-pix_fmt", "yuv420p", "-g", "5", *codec, "-map_metadata", "-1", *metadata,
+            "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact",
+            str(path),
+        ],
+        check=True,
+    )
+
+
+def mov_video(path: Path) -> None:
+    container_video(
+        path, "192x108", ["-c:v", "libx264", "-crf", "35", "-c:a", "aac", "-b:a", "32k"],
+        ["-metadata", "creation_time=2026-07-02T10:20:30.000000Z"],
+    )
+
+
+def live_photo_mov(path: Path) -> None:
+    # Apple's content identifier is what links the video of a Live Photo to its picture.
+    container_video(
+        path, "192x108", ["-c:v", "libx264", "-crf", "35", "-c:a", "aac", "-b:a", "32k"],
+        ["-metadata", "com.apple.quicktime.content.identifier=00000000-0000-4000-8000-000000000001",
+         "-movflags", "use_metadata_tags"],
+    )
+
+
+def mkv_video(path: Path) -> None:
+    container_video(path, "176x144", ["-c:v", "libx264", "-crf", "35", "-c:a", "libopus", "-b:a", "24k"], [])
+
+
+def webm_video(path: Path) -> None:
+    container_video(path, "160x90", ["-c:v", "libvpx-vp9", "-crf", "45", "-b:v", "0", "-c:a", "libopus", "-b:a", "24k"], [])
+
+
+def avi_video(path: Path) -> None:
+    container_video(path, "128x96", ["-c:v", "mpeg4", "-q:v", "10", "-c:a", "libmp3lame", "-b:a", "32k"], [])
+
+
 GENERATORS = {
     "jpeg-exif.jpg": jpeg_with_exif,
     "jpeg-icc-offset.jpg": jpeg_with_icc_and_offset,
@@ -319,6 +366,11 @@ GENERATORS = {
     "video-av1.mp4": av1_video,
     "video-portrait.mp4": portrait_video,
     "video-black-intro.mp4": black_intro_video,
+    "video-mov.mov": mov_video,
+    "video-live-photo.mov": live_photo_mov,
+    "video-mkv.mkv": mkv_video,
+    "video-webm.webm": webm_video,
+    "video-avi.avi": avi_video,
     "audio-only.mp4": audio_only_mp4,
     "video-static-camera.mp4": static_camera_video,
     "video-action.mp4": action_video,

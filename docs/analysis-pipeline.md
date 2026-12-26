@@ -47,7 +47,7 @@ The pipeline runs the library's analyzers on items and stores what they find. An
 ## Partial success and the item's status
 
 - **Indexed:** the run included the embedding, and the embedding is done, or skipped for good (disabled, no provider, unsupported platform). The other analyzers' outcome doesn't matter, so an OCR failure alone leaves the item Indexed with a retryable OCR failure.
-- **Pending:** the embedding's model is missing, or the video can't be sampled because FFmpeg is missing (the embedding is Failed with `FrameSamplingFfmpegUnavailable`, retryable, and the work item still completes).
+- **Pending:** the embedding's model is missing, or the video can't be sampled because FFmpeg is missing (the embedding is Failed with `FrameSamplingFfmpegUnavailable`, retryable, and the work item still completes), or the picture's format can't be decoded on this device yet (`DecoderUnavailable`, E03-S08, docs/thumbnails.md).
 - **Error (`analysis.embedding`):** the embedding failed for good, including a video whose stream can't be read. The scheduler marks it through `IFailureAwareStage.OnFailedAsync`, so a transient failure that's still being retried doesn't flip the item to Error.
 - A run without the embedding, e.g. a retry of only OCR, leaves the status alone.
 

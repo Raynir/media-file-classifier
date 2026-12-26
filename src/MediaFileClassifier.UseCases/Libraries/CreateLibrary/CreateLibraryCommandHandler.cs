@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -10,14 +11,14 @@ namespace MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 /// </summary>
 /// <param name="store">Creates library folders.</param>
 /// <param name="locations">Checks the location.</param>
-/// <param name="session">Holds the open library.</param>
+/// <param name="switcher">Makes it the open library.</param>
 /// <param name="settings">App settings, with the recent-libraries list.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">Logger.</param>
 public sealed class CreateLibraryCommandHandler(
     ILibraryStore store,
     ILibraryLocations locations,
-    ILibrarySession session,
+    LibrarySwitcher switcher,
     ISettingsService settings,
     TimeProvider timeProvider,
     ILogger<CreateLibraryCommandHandler> logger) : IRequestHandler<CreateLibraryCommand, CreateLibraryResult>
@@ -30,10 +31,11 @@ public sealed class CreateLibraryCommandHandler(
             return new CreateLibraryResult(locationError, OpenError: null);
         }
 
-        IOpenLibrary library;
+        LibrarySwitch created;
         try
         {
-            library = await store.CreateAsync(request.ParentDirectory, request.Name.Trim(), cancellationToken).ConfigureAwait(false);
+            created = await switcher.SwitchAsync(
+                directory: null, token => store.CreateAsync(request.ParentDirectory, request.Name.Trim(), token), cancellationToken).ConfigureAwait(false);
         }
         catch (LibraryOpenException ex)
         {
@@ -46,8 +48,8 @@ public sealed class CreateLibraryCommandHandler(
             return new CreateLibraryResult(LibraryLocationError.NotWritable, OpenError: null);
         }
 
+        var library = created.Library;
         logger.LogInformation("Created library {Library}", library.Layout.RootDirectory);
-        await session.SetCurrentAsync(library).ConfigureAwait(false);
         try
         {
             RecentLibraries.Record(settings, library, timeProvider.GetUtcNow());
@@ -58,6 +60,6 @@ public sealed class CreateLibraryCommandHandler(
             logger.LogWarning(ex, "Couldn't add library {Library} to the recent libraries", library.Layout.RootDirectory);
         }
 
-        return CreateLibraryResult.Created;
+        return CreateLibraryResult.Created with { Left = created.Left };
     }
 }

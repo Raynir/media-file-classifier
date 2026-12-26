@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
 namespace MediaFileClassifier.Infrastructure.Jobs;
@@ -48,6 +49,11 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
 
     /// <inheritdoc />
     public event EventHandler<JobFinishedEventArgs>? JobCancelled;
+
+    /// <summary>
+    /// Gets or sets the library the tracked jobs run in. The job system sets it before it starts them.
+    /// </summary>
+    internal IOpenLibrary? Library { get; set; }
 
     /// <inheritdoc />
     public ProgressSummary Current
@@ -121,7 +127,7 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         lock (gate)
         {
             var now = clock.GetUtcNow();
-            cancelled = [.. jobs.Select(job => new JobFinishedEventArgs(job.ToProgress(now, () => null), ProcessingJobState.Cancelled))];
+            cancelled = [.. jobs.Select(job => new JobFinishedEventArgs(job.ToProgress(now, () => null), ProcessingJobState.Cancelled) { Library = Library })];
             jobs.Clear();
         }
 
@@ -325,7 +331,7 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         jobs.Remove(counters);
 
         // A cancelled job too: its last work can end before RemoveJob, which then finds nothing to report (MFC-1194).
-        return new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), counters.FinalState);
+        return new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), counters.FinalState) { Library = Library };
     }
 
     private void RaiseChanges(JobFinishedEventArgs? finished)
@@ -376,7 +382,7 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
             }
 
             jobs.Remove(counters);
-            cancelled = new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), ProcessingJobState.Cancelled);
+            cancelled = new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), ProcessingJobState.Cancelled) { Library = Library };
         }
 
         try

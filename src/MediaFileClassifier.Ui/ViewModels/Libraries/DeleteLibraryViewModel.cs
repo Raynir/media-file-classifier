@@ -1,7 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Libraries.DeleteLibrary;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.ViewModels.Libraries;
@@ -12,7 +16,8 @@ namespace MediaFileClassifier.Ui.ViewModels.Libraries;
 /// </summary>
 /// <param name="sender">Sends the use cases.</param>
 /// <param name="localizer">UI strings.</param>
-public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer localizer) : ViewModelBase
+/// <param name="backups">Where the library's backups go.</param>
+public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer localizer, LibraryBackupSettings backups) : ViewModelBase
 {
     private string? directory;
     private bool loadFailed;
@@ -36,6 +41,8 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
 
     /// <summary>Gets a value indicating whether it's the open library, which deleting closes first.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanJustRemove))]
+    [NotifyCanExecuteChangedFor(nameof(JustRemoveCommand))]
     public partial bool IsOpen { get; private set; }
 
     /// <summary>Gets the prompt above the name box.</summary>
@@ -55,10 +62,21 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
 
     /// <summary>Gets a value indicating whether the library is being deleted.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanConfirm))]
+    [NotifyPropertyChangedFor(nameof(CanConfirm), nameof(CanJustRemove))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(JustRemoveCommand))]
     public partial bool IsBusy { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the user chose to only take the library off the list (E02-S08).
+    /// </summary>
+    public bool RemoveRequested { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether it can be taken off the list instead: the open library can't.
+    /// </summary>
+    public bool CanJustRemove => !IsOpen && !IsBusy;
 
     /// <summary>Gets a value indicating whether the name can be typed: the library was read, can be deleted, and isn't
     /// being deleted.</summary>
@@ -69,6 +87,17 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
 
     /// <summary>Gets the library folder.</summary>
     public string? LibraryDirectory => directory;
+
+    /// <summary>
+    /// Gets how many backups of the library stay after the delete, or <see langword="null"/> (D1092).
+    /// </summary>
+    [ObservableProperty]
+    public partial string? KeptBackups { get; private set; }
+
+    /// <summary>
+    /// Gets the task that looks for the backups.
+    /// </summary>
+    internal Task KeptBackupsChecked { get; private set; } = Task.CompletedTask;
 
     /// <summary>
     /// Reads the library: its name and item count, or why it can't be deleted.
@@ -90,6 +119,35 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
         loadFailed = info.Error is not null;
         Error = info.Error is { } error ? localizer.Get("LibraryOpenError_" + error) : null;
         OnPropertyChanged(nameof(CanConfirm));
+
+        // Not awaited: the folder may be on a drive that takes long to answer, and deleting doesn't wait for it.
+        KeptBackupsChecked = info.LibraryId is { } id ? ShowKeptBackupsAsync(id) : Task.CompletedTask;
+    }
+
+    // Said only for backups that are found: a folder that can't be read says nothing.
+    private async Task ShowKeptBackupsAsync(Id<Library> libraryId)
+    {
+        if (backups.ChosenFolder(libraryId) is not { } folder)
+        {
+            return;
+        }
+
+        LibraryBackupFileList list;
+        try
+        {
+            list = await Task.Run(() => sender.Send(new GetLibraryBackupFilesQuery(folder, libraryId)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        if (list.Backups.Count > 0)
+        {
+            KeptBackups = list.Backups.Count == 1
+                ? localizer.Format("DeleteLibrary_BackupsKept_One", folder)
+                : localizer.Format("DeleteLibrary_BackupsKept_Other", Format.Number((long)list.Backups.Count), folder);
+        }
     }
 
     // A failed delete can be tried again: typing clears its message. Why the library can't be deleted at all stays.
@@ -137,4 +195,11 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
     private void Cancel() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     private bool IsIdle() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanJustRemove))]
+    private void JustRemove()
+    {
+        RemoveRequested = true;
+        CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
 }

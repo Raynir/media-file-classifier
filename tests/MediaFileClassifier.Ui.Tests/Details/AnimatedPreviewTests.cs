@@ -3,6 +3,7 @@ using Avalonia.Labs.AnimatedImage;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
@@ -244,7 +245,7 @@ public sealed class AnimatedPreviewTests : IDisposable
     private static PreviewLoader Loader(string path)
     {
         var thumbnails = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
-        return new PreviewLoader(thumbnails, new PathFiles(path), new SkiaPreviewDecoder());
+        return new PreviewLoader(thumbnails, new PathFiles(path), new SkiaPreviewDecoder(new ImageConverter([new TiffImageDecoder()])));
     }
 
     private ItemDetails Details(string file)

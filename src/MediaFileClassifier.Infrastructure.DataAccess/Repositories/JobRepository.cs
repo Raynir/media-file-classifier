@@ -185,13 +185,37 @@ internal sealed class JobRepository(LibraryConnectionFactory connections, Librar
         var excluded = excluding.ToList();
         var excludedStages = excludingStages?.ToList() ?? [];
         return connections.ReadAsync<IReadOnlyList<WorkItem>>(
-            async (db, token) => await db.WorkItems
-                .Where(item => item.State == WorkItemState.Queued && item.Pool == pool && !excluded.Contains(item.Id) && !excludedStages.Contains(item.Stage))
-                .Where(item => !db.ProcessingJobs.Any(job => job.Id == item.JobId && job.State == ProcessingJobState.Paused))
-                .Where(item => dueBy == null || item.RetryAt == null || item.RetryAt <= dueBy)
-                .OrderByDescending(item => item.Priority)
-                .ThenBy(item => item.CreatedAt)
-                .ThenBy(item => item.Id)
+            async (db, token) => await Queued(db, pool, excluded, excludedStages, dueBy)
+                .Take(limit)
+                .ToListAsync(token)
+                .ConfigureAwait(false),
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<WorkItem>> GetQueuedOfAsync(
+        ResourcePool pool,
+        int limit,
+        IReadOnlyCollection<Id<ProcessingJob>> jobIds,
+        IReadOnlyCollection<string> stages,
+        IReadOnlyCollection<Id<WorkItem>> excluding,
+        IReadOnlyCollection<string> excludingStages,
+        DateTimeOffset dueBy,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentNullException.ThrowIfNull(jobIds);
+        ArgumentNullException.ThrowIfNull(stages);
+        ArgumentNullException.ThrowIfNull(excluding);
+        ArgumentNullException.ThrowIfNull(excludingStages);
+
+        var includedJobs = jobIds.ToList();
+        var includedStages = stages.ToList();
+        var excluded = excluding.ToList();
+        var excludedStages = excludingStages.ToList();
+        return connections.ReadAsync<IReadOnlyList<WorkItem>>(
+            async (db, token) => await Queued(db, pool, excluded, excludedStages, dueBy)
+                .Where(item => includedJobs.Contains(item.JobId) || includedStages.Contains(item.Stage))
                 .Take(limit)
                 .ToListAsync(token)
                 .ConfigureAwait(false),
@@ -553,4 +577,19 @@ internal sealed class JobRepository(LibraryConnectionFactory connections, Librar
                 return jobs.Count;
             },
             cancellationToken);
+
+    // The queue of a pool in the order it runs, without the work of paused jobs.
+    private static IQueryable<WorkItem> Queued(
+        LibraryDbContext db,
+        ResourcePool pool,
+        List<Id<WorkItem>> excluded,
+        List<string> excludedStages,
+        DateTimeOffset? dueBy) =>
+        db.WorkItems
+            .Where(item => item.State == WorkItemState.Queued && item.Pool == pool && !excluded.Contains(item.Id) && !excludedStages.Contains(item.Stage))
+            .Where(item => !db.ProcessingJobs.Any(job => job.Id == item.JobId && job.State == ProcessingJobState.Paused))
+            .Where(item => dueBy == null || item.RetryAt == null || item.RetryAt <= dueBy)
+            .OrderByDescending(item => item.Priority)
+            .ThenBy(item => item.CreatedAt)
+            .ThenBy(item => item.Id);
 }

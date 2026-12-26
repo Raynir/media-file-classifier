@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.DataAccess;
@@ -136,8 +137,11 @@ internal static partial class Program
             // Finished imports, rescans and analysis jobs are recorded in the activity log (E15-S04).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Activity.ActivityJobRecorder>().Start();
 
-            // Videos imported while FFmpeg was missing are redone once it is available (MFC-1157).
-            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Maintenance.RedoVideos.RedoVideosOnFfmpegAvailable>().Start();
+            // Videos and pictures imported while their decoder was missing are redone once it is available (MFC-1157, E03-S08).
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Maintenance.RedoOnDecoderAvailable>().Start();
+
+            // RAW files are paired with their JPEG or HEIC as files are imported, moved and removed (E03-S08-T06).
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Pairs.ItemPairMaintainer>().Start();
 
             // Exact duplicate groups follow the items as they are imported, changed and removed (E12-S01-T02).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Duplicates.DuplicateGroupMaintainer>().Start();
@@ -175,8 +179,16 @@ internal static partial class Program
                     SimulateCrashIfRequested(lifetime, args);
                     host.Services.GetRequiredService<WindowsVolumeWatcher>().Attach(lifetime);
                     host.Services.GetRequiredService<WindowsEjectNotifications>().Attach(lifetime);
+
+                    // Before the power status: both hear of a wake-up, and the time asleep must not count as idle by then.
+                    host.Services.GetRequiredService<WindowsUserActivityMonitor>().Attach(lifetime);
+                    host.Services.GetRequiredService<WindowsPowerStatus>().Attach(lifetime);
                     AttachSmoke(lifetime, host.Services);
                 });
+
+            // Before the services are disposed: new items that still wait to be analyzed are queued with them. Quitting has
+            // stopped the jobs already, but a shutdown that skips its confirmation hasn't. Not on this thread, which would wait for itself.
+            Task.Run(() => host.Services.GetRequiredService<IJobSystem>().StopAsync()).GetAwaiter().GetResult();
             host.StopAsync().GetAwaiter().GetResult();
 
             // A clean exit: the next start offers no crash report. The update restart (E19-S05) is one too (D851). A

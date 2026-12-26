@@ -23,6 +23,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Libraries;
     Justification = "A settings change may still wait on or release the gate while the library closes; the semaphore holds no handle that needs disposing.")]
 internal sealed class OpenLibrary : IOpenLibrary
 {
+    private readonly LibraryMaintenance maintenance;
     private readonly LibraryConnectionFactory connections;
     private readonly LibraryWriter writer;
     private readonly LibraryLock heldLock;
@@ -48,6 +49,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         Folders = new FolderRepository(connections, writer);
         var items = new MediaItemRepository(connections, writer, loggerFactory.CreateLogger<MediaItemRepository>());
         Items = items;
+        Pairs = new ItemPairRepository(connections, writer, items);
         var metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Metadata = metadata;
         Models = new ModelRegistrationRepository(connections, writer);
@@ -70,9 +72,10 @@ internal sealed class OpenLibrary : IOpenLibrary
         var embeddings = new EmbeddingRepository(connections, writer);
         Embeddings = embeddings;
         Search = new SearchStore(connections, writer);
-        Maintenance = new LibraryMaintenance(connections, writer);
+        maintenance = new LibraryMaintenance(connections, writer);
         PackageWriter = new LibraryPackageWriter(connections, timeProvider);
-        ImportReport = new PackageImportReportStore(connections, writer, loggerFactory.CreateLogger<PackageImportReportStore>());
+        var importReport = new PackageImportReportStore(connections, writer, loggerFactory.CreateLogger<PackageImportReportStore>());
+        ImportReport = importReport;
         PackageMerger = new LibraryPackageMerger(
             writer,
             timeProvider,
@@ -90,6 +93,11 @@ internal sealed class OpenLibrary : IOpenLibrary
                 if (commit.SavedSearches)
                 {
                     savedSearches.RaiseChanged();
+                }
+
+                if (commit.Report)
+                {
+                    importReport.RaiseChanged();
                 }
 
                 try
@@ -156,6 +164,9 @@ internal sealed class OpenLibrary : IOpenLibrary
     public IVisualDuplicateRepository VisualDuplicates { get; }
 
     /// <inheritdoc />
+    public IItemPairRepository Pairs { get; }
+
+    /// <inheritdoc />
     public IReviewQueue ReviewQueue { get; }
 
     /// <inheritdoc />
@@ -174,7 +185,7 @@ internal sealed class OpenLibrary : IOpenLibrary
     public ISearchStore Search { get; }
 
     /// <inheritdoc />
-    public ILibraryMaintenance Maintenance { get; }
+    public ILibraryMaintenance Maintenance => maintenance;
 
     /// <summary>
     /// Starts the writer of a library whose lock is held and whose schema is current.
@@ -254,8 +265,16 @@ internal sealed class OpenLibrary : IOpenLibrary
             return;
         }
 
-        await writer.DisposeAsync().ConfigureAwait(false);
-        connections.Close();
-        heldLock.Dispose();
+        try
+        {
+            await maintenance.StopBackupsAsync().ConfigureAwait(false);
+            await writer.DisposeAsync().ConfigureAwait(false);
+            connections.Close();
+        }
+        finally
+        {
+            // Also when something above fails, or the library couldn't be opened again until the app restarts.
+            heldLock.Dispose();
+        }
     }
 }

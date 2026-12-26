@@ -50,7 +50,7 @@ public abstract class SettingsEntryViewModel : ViewModelBase
     /// </summary>
     /// <param name="search">The search text, trimmed and not empty.</param>
     /// <returns><c>true</c> if the label contains the text, ignoring case.</returns>
-    public bool Matches(string search) => Label.Contains(search, StringComparison.CurrentCultureIgnoreCase);
+    public virtual bool Matches(string search) => Label.Contains(search, StringComparison.CurrentCultureIgnoreCase);
 
     /// <summary>
     /// Updates the texts after a culture or pseudo-localisation switch.

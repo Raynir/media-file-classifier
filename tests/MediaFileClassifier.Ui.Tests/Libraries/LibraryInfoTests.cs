@@ -156,6 +156,23 @@ public sealed class LibraryInfoTests : IAsyncDisposable
         Assert.Equal("4", viewModel.Groups[0].Rows[0].Value);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ViewModel_SaysThatTheMediaSizeIncludesPairedRawFiles_OnlyWhenItDoes(bool includes)
+    {
+        await CreateLibraryAsync();
+        var sender = new PairedStatisticsSender(includes);
+        using var monitor = new LibraryStatisticsMonitor(sender, app.Services.GetRequiredService<ILibrarySession>(), clock, action => action());
+        using var viewModel = new LibraryInfoViewModel(monitor, app.Services.GetRequiredService<ILibrarySession>(), TestLocalizer.EnUs(), sender, clock, action => action());
+
+        viewModel.Attach();
+        await TestWait.UntilAsync(() => viewModel.HasLibrary, () => "viewModel.HasLibrary");
+
+        var mediaFiles = viewModel.Groups[3].Rows[0];
+        Assert.Equal(includes ? "Includes paired RAW files." : null, mediaFiles.Note);
+    }
+
     [Fact]
     public Task Window_ShowsTheRows_AndCloseClosesIt() => TestApp.RunAsync(() =>
     {
@@ -225,6 +242,17 @@ public sealed class LibraryInfoTests : IAsyncDisposable
         excluded.ChangeStatus(MediaItemStatus.Excluded, DateTimeOffset.UtcNow);
         await Library.Items.AddRangeAsync([indexed, Item(folder, "b.jpg", MediaType.Image), Item(folder, "v.mp4", MediaType.Video), excluded], Token);
         return folder;
+    }
+
+    private sealed class PairedStatisticsSender(bool includes) : FakeSender
+    {
+        protected override object? Handle(object request) => request switch
+        {
+            GetLibraryStatisticsQuery => new LibraryStatistics(1, 0, 0, 1, 0, 0, 0, 100, includes),
+            GetDuplicateStatisticsQuery => new DuplicateStatistics(0, 0),
+            GetLibraryDiskUsageQuery => null,
+            _ => throw new NotSupportedException(request.GetType().Name),
+        };
     }
 
     /// <summary>

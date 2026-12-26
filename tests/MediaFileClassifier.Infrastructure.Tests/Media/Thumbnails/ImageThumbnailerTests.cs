@@ -97,7 +97,7 @@ public sealed class ImageThumbnailerTests
     public async Task GenerateAsync_BrokenFile_GivesNoImagesAndAWarning(string sample)
     {
         var path = Path.Combine(SampleMedia.Directory, sample);
-        var thumbnailer = new ImageThumbnailer(NullLogger<ImageThumbnailer>.Instance);
+        var thumbnailer = new ImageThumbnailer(TestImages.Converter, NullLogger<ImageThumbnailer>.Instance);
         var content = Content(path);
         var format = MediaFormatDetection.Supported(FormatTestSupport.CreateRegistry().FindByFormatId("jpeg")!, MediaType.Image, []);
 
@@ -112,7 +112,7 @@ public sealed class ImageThumbnailerTests
     [Fact]
     public async Task GenerateAsync_Cancelled_Throws()
     {
-        var thumbnailer = new ImageThumbnailer(NullLogger<ImageThumbnailer>.Instance);
+        var thumbnailer = new ImageThumbnailer(TestImages.Converter, NullLogger<ImageThumbnailer>.Instance);
         var content = Content(SampleMedia.WebP);
         var format = MediaFormatDetection.Supported(FormatTestSupport.CreateRegistry().FindByFormatId("webp")!, MediaType.Image, []);
 

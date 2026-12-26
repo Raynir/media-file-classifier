@@ -7,6 +7,7 @@ using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.LibraryPackages.WaitingImport;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -135,7 +136,7 @@ public sealed partial class MetadataImportRunner(
             session.CurrentChanged += (_, _) => post(() =>
             {
                 Reset();
-                _ = SyncAsync();
+                _ = SyncAsync(libraryOpened: true);
             });
         }
     }
@@ -257,7 +258,7 @@ public sealed partial class MetadataImportRunner(
         RaiseChanged();
     }
 
-    private async Task SyncAsync(JobFinishedEventArgs? finished = null)
+    private async Task SyncAsync(JobFinishedEventArgs? finished = null, bool libraryOpened = false)
     {
         try
         {
@@ -267,11 +268,11 @@ public sealed partial class MetadataImportRunner(
                 // Read before the lookup: the job can end during it, and its outcome must not count as an earlier one.
                 var prior = imports.LastOutcome;
                 var asked = runs;
-                if (State == ImportRunState.Idle && !starting && imports.Progress is not null && await FindJobAsync() is { } found
-                    && asked == runs && State == ImportRunState.Idle)
+                if (State == ImportRunState.Idle && !starting && (libraryOpened || imports.Progress is not null)
+                    && await FindJobAsync(libraryOpened) is { } found && asked == runs && State == ImportRunState.Idle)
                 {
                     before = prior;
-                    Begin(string.Empty, found);
+                    Begin(found.PackagePath, found.Id);
                     await SyncAsync();
                 }
 
@@ -310,15 +311,22 @@ public sealed partial class MetadataImportRunner(
             ? await unfinished()
             : [.. (await scheduler.Library.Jobs.GetUnfinishedJobsAsync()).Select(job => (job.Id, job.Type))];
 
-    private async Task<Id<ProcessingJob>?> FindJobAsync()
+    private async Task<(Id<ProcessingJob> Id, string PackagePath)?> FindJobAsync(bool libraryOpened)
     {
         if (jobSystem?.Current is not { } scheduler)
         {
             return null;
         }
 
+        if (libraryOpened && imports.Progress is null)
+        {
+            // Nothing reported yet, e.g. because processing is paused (MFC-1204). One left over from an earlier run of
+            // the app can't run any more, so it isn't shown.
+            return await UnfinishedMetadataImport.FindAsync(scheduler.Library, imports) is { } waiting ? (waiting.Job.Id, waiting.PackagePath) : null;
+        }
+
         var found = (await UnfinishedAsync(scheduler)).Where(job => job.Type == PackageImportJobs.Job).ToList();
-        return found.Count > 0 ? found[0].Id : null;
+        return found.Count > 0 ? (found[0].Id, string.Empty) : null;
     }
 
     private bool EndWithOutcome()

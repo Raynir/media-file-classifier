@@ -37,6 +37,23 @@ internal sealed class PendingImportBackups(LibraryLayout layout, ILogger logger)
             names.RemoveAll(name => !IsDeletable(name) || TryDelete(Path.Combine(layout.BackupsDirectory, name)));
         });
 
+    /// <summary>
+    /// Checks whether a backup is listed.
+    /// </summary>
+    /// <param name="backupPath">The backup.</param>
+    /// <returns><c>true</c> if an import made it and didn't end properly.</returns>
+    public bool Contains(string backupPath)
+    {
+        try
+        {
+            return Read().Exists(name => IsSame(name, Path.GetFileName(backupPath)));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static bool IsSame(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsDeletable(string name) => Path.GetFileName(name) == name && LibraryLayout.IsBackupFileName(name);

@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 
@@ -21,6 +22,12 @@ public sealed record MetadataMergeRecord(
     /// Gets the collections the merge added the keeper to (E11-S02-T06); undo takes it out of them again.
     /// </summary>
     public IReadOnlyList<Id<Collection>> AddedCollections { get; init; } = [];
+
+    /// <summary>
+    /// Gets the item the merge went to and the files hidden behind it at the time, when the keeper was part of a RAW and JPEG
+    /// pair (MFC-675): an undo must find them if the pair changes. Empty for any other keeper.
+    /// </summary>
+    public IReadOnlyList<Id<MediaItem>> PairItems { get; init; } = [];
 
     /// <summary>Gets a value indicating whether the merge changed anything.</summary>
     public bool IsEmpty => AddedTags.Count == 0 && Fields.Count == 0 && !FavoriteAdded && AddedCollections.Count == 0;

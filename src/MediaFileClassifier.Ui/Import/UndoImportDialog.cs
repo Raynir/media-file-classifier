@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Import;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 
 namespace MediaFileClassifier.Ui.Import;
 
@@ -25,7 +26,8 @@ public interface IUndoImportDialog
 /// <param name="create">Makes the dialog's view model.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="guard">Asks about staged edits first: undo closes the library.</param>
-public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer localizer, UnsavedChangesGuard? guard = null) : IUndoImportDialog
+/// <param name="work">Says whether the undo has registered for quitting to wait, or <see langword="null"/> for none.</param>
+public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer localizer, UnsavedChangesGuard? guard = null, LibraryWorkRegistry? work = null) : IUndoImportDialog
 {
     private bool shown;
 
@@ -53,7 +55,12 @@ public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer
         }
     }
 
-    private async Task ShowOverAsync(Window main)
+    /// <summary>
+    /// Shows the window over another one.
+    /// </summary>
+    /// <param name="main">The window it belongs to.</param>
+    /// <returns>A task that completes when it has closed.</returns>
+    public async Task ShowOverAsync(Window main)
     {
         var viewModel = create();
         var dialog = new Window
@@ -67,8 +74,12 @@ public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer
         };
         viewModel.CloseRequested += (_, _) => dialog.Close();
 
-        // Closing it half-way would leave a closed library with nothing to say why.
-        dialog.Closing += (_, e) => e.Cancel = viewModel.IsRestoring;
+        // Closing it half-way would leave a closed library with nothing to say why. When the whole app closes, the main
+        // window has to be asked instead: the quit guard waits for the undo and says so (MFC-1214).
+        // Until the undo has registered, the guard can't see it, so the window stays then.
+        dialog.Closing += (_, e) => e.Cancel = viewModel.IsRestoring
+            && (work is not { HasRunningUndo: true } || e.CloseReason is not
+                (WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown));
 
         // Over the main window even when the activity log asked: the main one must not open another library meanwhile.
         var reading = viewModel.InitializeAsync();

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Setup;
@@ -21,6 +22,7 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     private readonly ISender sender;
     private readonly Localizer localizer;
     private readonly SetupWizardHost? setup;
+    private readonly IBackupDialogs? backups;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WelcomeViewModel"/> class.
@@ -30,14 +32,23 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     /// <param name="sender">Sends the recent-list requests.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="setup">Shows the setup wizard, for the "Finish setting up" banner (E19-S07), or <see langword="null"/>.</param>
-    public WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer, SetupWizardHost? setup = null)
+    /// <param name="notices">Tells when the recent libraries changed, or <see langword="null"/>.</param>
+    /// <param name="backups">Restores a backup as a new library.</param>
+    public WelcomeViewModel(LibraryDialogs dialogs, LibraryOpener opener, ISender sender, Localizer localizer, SetupWizardHost? setup = null, LibrarySwitchNotices? notices = null, IBackupDialogs? backups = null)
     {
         this.setup = setup;
+        this.backups = backups;
         this.dialogs = dialogs;
         this.opener = opener;
         this.sender = sender;
         this.localizer = localizer;
         IsOpening = opener.IsOpening;
+        if (notices is not null)
+        {
+            // A library removed or put back from a toast or the delete dialog.
+            notices.ListChanged += async (_, _) => await RefreshAsync();
+        }
+
         opener.IsOpeningChanged += (_, _) =>
         {
             IsOpening = opener.IsOpening;
@@ -84,7 +95,7 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     /// <returns>A task that completes when the list is loaded.</returns>
     public async Task RefreshAsync()
     {
-        var items = await sender.Send(new GetRecentLibrariesQuery());
+        var items = await sender.Send(new ListRecentLibrariesQuery());
         Recent.Clear();
         foreach (var item in items)
         {
@@ -92,7 +103,17 @@ public sealed partial class WelcomeViewModel : ViewModelBase
         }
 
         ShowFinishSetup = setup is { HasUnfinishedRun: true, Current: null };
+        Checking = Task.WhenAll(Recent.Select(CheckAsync));
     }
+
+    /// <summary>
+    /// Gets the availability checks of the rows: each row changes when its own drive has answered.
+    /// </summary>
+    internal Task Checking { get; private set; } = Task.CompletedTask;
+
+    // The new library opens itself, and the shell leaves this screen with it.
+    [RelayCommand]
+    private Task RestoreBackupAsync() => backups?.ShowRestoreAsNewAsync(null) ?? Task.CompletedTask;
 
     [RelayCommand]
     private void ContinueSetup()
@@ -115,6 +136,9 @@ public sealed partial class WelcomeViewModel : ViewModelBase
     private Task OpenLibraryAsync() => opener.PickAndOpenAsync();
 
     private Task OpenRecentAsync(RecentLibraryViewModel library) => opener.OpenAsync(library.Path);
+
+    private async Task CheckAsync(RecentLibraryViewModel library) =>
+        library.IsAvailable = await sender.Send(new CheckRecentLibraryCommand(library.Path));
 
     private async Task DeleteRecentAsync(RecentLibraryViewModel library)
     {

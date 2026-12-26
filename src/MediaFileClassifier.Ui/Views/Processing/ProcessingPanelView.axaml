@@ -127,6 +127,30 @@
       </DockPanel>
     </Border>
 
+    <!-- Why work is slow or waiting (E05-S06), and the way past it. -->
+    <Border x:Name="LimitBanner" Grid.Row="1" Classes="Panel" Padding="{DynamicResource Padding.Control}" IsVisible="{Binding ShowLimitBanner}">
+      <StackPanel Spacing="{DynamicResource Space.S}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <PathIcon Classes="Small" Data="{StaticResource Icon.Info}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding LimitSentence}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+        <DockPanel>
+          <Button x:Name="LimitSettingsButton"
+                  DockPanel.Dock="Right"
+                  Content="{l:Loc Limit_Settings}"
+                  Command="{Binding OpenProcessingSettingsCommand}"
+                  IsVisible="{Binding CanOpenSettings}" />
+          <Button x:Name="LimitButton"
+                  Classes="accent"
+                  HorizontalAlignment="Left"
+                  Content="{Binding LimitButtonText}"
+                  Command="{Binding ToggleLimitsCommand}"
+                  AutomationProperties.Name="{Binding LimitButtonName}" />
+        </DockPanel>
+      </StackPanel>
+    </Border>
+    <TextBlock Grid.Row="1" Opacity="0" IsHitTestVisible="False" Text="{Binding LimitAnnouncement}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Top" />
+
     <Panel Grid.Row="2">
       <TextBlock Classes="Secondary"
                  Text="{l:Loc Processing_Empty}"

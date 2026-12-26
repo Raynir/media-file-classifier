@@ -18,15 +18,19 @@ namespace MediaFileClassifier.Infrastructure.Tests.Search;
 /// </summary>
 public sealed class CoreFilterCorpusTests(CoreFilterCorpusTests.Corpus corpus) : IClassFixture<CoreFilterCorpusTests.Corpus>
 {
-    private static readonly string[] Videos =
+    private static readonly string[] Mp4Videos =
         ["video-action.mp4", "video-av1.mp4", "video-black-intro.mp4", "video-hevc.mp4", "video-music.mp4", "video-portrait.mp4", "video-short.mp4", "video-speech-en.mp4",
         "video-speech-ru.mp4", "video-static-camera.mp4"];
+
+    // video-live-photo.mov is missing: the video of a Live Photo isn't an item.
+    private static readonly string[] Videos = [.. Mp4Videos, "video-avi.avi", "video-mkv.mkv", "video-mov.mov", "video-webm.webm"];
 
     private static readonly string[] AnimatedImages =
         ["gif-animated.gif", "gif-blank-first-frame.gif", "gif-three-frames.gif", "gif-variable-delays.gif", "webp-animated.webp"];
 
     private static readonly string[] StillImages =
-        ["corrupt.jpg", "gif-static.gif", "jpeg-exif.jpg", "jpeg-icc-offset.jpg", "ocr-text.png", "png-alpha.png", "webp.webp", "фото с пробелом.jpg"];
+        ["avif.avif", "corrupt.jpg", "gif-static.gif", "heic-rotated.heic", "heic.heic", "jpeg-exif.jpg", "jpeg-icc-offset.jpg", "ocr-text.png", "png-alpha.png", "webp.webp",
+        "фото с пробелом.jpg"];
 
     private static MediaTypeFilter Types { get; } = new();
 
@@ -49,7 +53,12 @@ public sealed class CoreFilterCorpusTests(CoreFilterCorpusTests.Corpus corpus) :
         { ["png"], ["ocr-text.png", "png-alpha.png"] },
         { ["webp"], ["webp.webp", "webp-animated.webp"] },
         { ["gif"], ["gif-animated.gif", "gif-blank-first-frame.gif", "gif-static.gif", "gif-three-frames.gif", "gif-variable-delays.gif"] },
-        { ["mp4"], Videos },
+        { ["mp4"], Mp4Videos },
+        { ["mov"], ["video-mov.mov"] },
+        { ["mkv", "webm"], ["video-mkv.mkv", "video-webm.webm"] },
+        { ["avi"], ["video-avi.avi"] },
+        { ["heic"], ["heic-rotated.heic", "heic.heic"] },
+        { ["avif"], ["avif.avif"] },
         { ["gif", "webp"], ["gif-animated.gif", "gif-blank-first-frame.gif", "gif-static.gif", "gif-three-frames.gif", "gif-variable-delays.gif", "webp.webp", "webp-animated.webp"] },
     };
 

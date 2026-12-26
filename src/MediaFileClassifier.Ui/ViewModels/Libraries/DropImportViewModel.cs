@@ -25,12 +25,14 @@ public readonly record struct DroppedPath(string Path, bool IsFolder);
 /// <param name="notifications">Shows the summary.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="session">Holds the open library: nothing can be dropped without one, or <c>null</c> for none checked.</param>
+/// <param name="opener">Says when a library is opening, while the old one is still current and mustn't take files.</param>
 public sealed partial class DropImportViewModel(
     Func<IReadOnlyList<FileLocation>, Task<ImportFilesResult>> importFiles,
     Func<IReadOnlyList<FolderHandle>, Task<int>> addFolders,
     INotificationService notifications,
     Localizer localizer,
-    ILibrarySession? session = null) : ViewModelBase
+    ILibrarySession? session = null,
+    LibraryOpener? opener = null) : ViewModelBase
 {
     /// <summary>
     /// Gets or sets a value indicating whether items are being dragged over the window, so the overlay shows.
@@ -41,7 +43,7 @@ public sealed partial class DropImportViewModel(
     /// <summary>
     /// Gets a value indicating whether a drop can be accepted: it needs an open library.
     /// </summary>
-    public bool CanAccept => session is null || session.Current is not null;
+    public bool CanAccept => opener?.IsOpening != true && (session is null || session.Current is not null);
 
     /// <summary>
     /// Splits dropped paths into the folders to add and the files to import. Repeated paths count once.

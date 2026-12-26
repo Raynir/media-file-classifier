@@ -34,6 +34,16 @@ public static class MaintenanceJobs
     public const string VideoRedoStage = "video.redo.item";
 
     /// <summary>
+    /// The job type of redoing the pictures that were imported while their decoder was missing (E03-S08).
+    /// </summary>
+    public const string PictureRedoJob = "picture.redo";
+
+    /// <summary>
+    /// The stage that redoes one such picture's thumbnail, technical metadata and perceptual hash, then queues its analysis.
+    /// </summary>
+    public const string PictureRedoStage = "picture.redo.item";
+
+    /// <summary>
     /// Tells whether an item has thumbnails to keep: it's imported and its file is still in the library's folders.
     /// Discovered items get theirs from the import, and missing or excluded ones show none.
     /// </summary>

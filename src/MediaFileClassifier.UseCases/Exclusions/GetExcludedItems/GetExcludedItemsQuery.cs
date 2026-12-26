@@ -36,8 +36,12 @@ public sealed class GetExcludedItemsQueryHandler(ILibrarySession session) : IReq
 
         var folders = (await library.Folders.GetAllAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(folder => folder.Id);
         var items = await library.Items.GetByStatusAsync(MediaItemStatus.Excluded, cancellationToken: cancellationToken).ConfigureAwait(false);
-        return [.. items
-            .Where(LibraryExclusions.IsListedAsRemoved)
+        var removed = items.Where(LibraryExclusions.IsListedAsRemoved).ToDictionary(item => item.Id);
+
+        // A pair that was removed is listed once, as its picture, and is restored or forgotten as one (E03-S08-T06).
+        var mains = await library.Pairs.GetMainItemsAsync(removed.Keys, cancellationToken).ConfigureAwait(false);
+        return [.. removed.Values
+            .Where(item => !mains.TryGetValue(item.Id, out var main) || !removed.ContainsKey(main))
             .OrderByDescending(item => item.StatusChangedAt)
             .ThenBy(item => item.FileName, StringComparer.CurrentCultureIgnoreCase)
             .Select(item => new ExcludedItem(item.Id, item.FileName, FolderPath(folders.GetValueOrDefault(item.FolderId)?.DisplayPath, item.Path.Value), item.StatusChangedAt))];

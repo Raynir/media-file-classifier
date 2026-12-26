@@ -49,6 +49,9 @@ public static class InfrastructureModule
         services.TryAddSingleton<Abstractions.Platform.IVolumeWatcher, Files.NoVolumeWatcher>();
         services.TryAddSingleton<Abstractions.Platform.IVolumeLocator, Files.NoVolumeLocator>();
         services.TryAddSingleton<Abstractions.Platform.IFolderLocationProbe, Files.PathFolderLocationProbe>();
+        services.TryAddSingleton<Abstractions.Platform.IPowerStatus, Platform.NoPowerStatus>();
+        services.TryAddSingleton<Abstractions.Platform.IUserActivityMonitor, Platform.NoUserActivityMonitor>();
+        services.TryAddSingleton<Abstractions.Platform.IFullScreenMonitor, Platform.NoFullScreenMonitor>();
         services.TryAddSingleton<ILibraryLocations, LibraryLocations>();
         services.TryAddSingleton<ILibraryDiskUsage, LibraryDiskUsageMeter>();
         services.TryAddSingleton<IAppDataUsage, AppDataUsageMeter>();

@@ -45,6 +45,7 @@ public sealed class ReportRedactorTests
     [InlineData(@"Setting ""appearance.theme"" changed", @"Setting ""appearance.theme"" changed")]
     [InlineData(@"Native dependency ""FFmpeg"": version ""7.1.1-full_build-www.gyan.dev""", @"Native dependency ""FFmpeg"": version ""7.1.1-full_build-www.gyan.dev""")]
     [InlineData(@"Couldn't read ""holiday.HEIC""", @"Couldn't read ""<file 1>.HEIC""")]
+    [InlineData(@"Couldn't read ""holiday.hif""", @"Couldn't read ""<file 1>.hif""")]
     [InlineData(@"   at MediaFileClassifier.Ui.App.Run() in /_/src/MediaFileClassifier.Ui/App.axaml.cs:line 42", @"   at MediaFileClassifier.Ui.App.Run() in /_/src/MediaFileClassifier.Ui/App.axaml.cs:line 42")]
     [InlineData(@"Scanning ""/storage/emulated/0/DCIM/Camera/IMG_1.jpg""", @"Scanning ""/<folder 1>/<folder 2>/<folder 3>/<folder 4>/<folder 5>/<file 1>.jpg""")]
     [InlineData(@"Running analyzer ""describer"" on ""Italy/2024/IMG 1.jpg""", @"Running analyzer ""describer"" on ""<path 1>""")]

@@ -1,8 +1,11 @@
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.UseCases.Libraries;
+using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.RecentLibraryList;
 using MediatR;
@@ -21,6 +24,7 @@ public sealed class OpenLibraryTests : IDisposable
     private readonly FakeLibraryLocations locations = new();
     private readonly InMemorySettingsStore settingValues = new();
     private readonly ServiceProvider services;
+    private Exception? folderCheckFailure;
 
     public OpenLibraryTests()
     {
@@ -33,6 +37,8 @@ public sealed class OpenLibraryTests : IDisposable
             .AddSingleton<ILibraryLocations>(locations)
             .AddSingleton<ISettingsStore>(settingValues)
             .AddSingleton<IMediaFileSource>(new FakeFolderSource())
+            .AddSingleton<ILibraryRestoreFiles>(new FakeLibraryRestoreFiles())
+            .AddSingleton<IPipelineBehavior<CheckFolderAvailabilityCommand, IReadOnlyList<IndexedFolder>>>(new FailingFolderCheck(() => folderCheckFailure))
             .BuildServiceProvider();
     }
 
@@ -58,6 +64,19 @@ public sealed class OpenLibraryTests : IDisposable
 
         Assert.True(result.Succeeded);
         Assert.Single(store.Opened);
+    }
+
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(OperationCanceledException))]
+    public async Task Open_TheFolderCheckFails_TheLibraryIsOpen(Type failure)
+    {
+        folderCheckFailure = (Exception)Activator.CreateInstance(failure)!;
+
+        var result = await Sender.Send(new OpenLibraryCommand(@"D:\Family.mfc"), TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(@"D:\Family.mfc", session.Current?.Layout.RootDirectory);
     }
 
     [Theory]
@@ -144,4 +163,13 @@ public sealed class OpenLibraryTests : IDisposable
     }
 
     public void Dispose() => services.Dispose();
+
+    private sealed class FailingFolderCheck(Func<Exception?> failure) : IPipelineBehavior<CheckFolderAvailabilityCommand, IReadOnlyList<IndexedFolder>>
+    {
+        public Task<IReadOnlyList<IndexedFolder>> Handle(
+            CheckFolderAvailabilityCommand request,
+            RequestHandlerDelegate<IReadOnlyList<IndexedFolder>> next,
+            CancellationToken cancellationToken) =>
+            failure() is { } exception ? Task.FromException<IReadOnlyList<IndexedFolder>>(exception) : next();
+    }
 }

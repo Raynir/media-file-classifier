@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Analysis.GetAnalysisProfile;
 using MediaFileClassifier.UseCases.Analysis.Outdated;
@@ -24,6 +25,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Analysis;
 public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposable
 {
     private readonly ISender sender;
+    private readonly HeldAnalysisNotifier? held;
     private readonly ISettingsStore store;
     private readonly Localizer localizer;
     private readonly IAiEndpointService? endpoints;
@@ -40,13 +42,16 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
     /// <param name="localizer">UI strings.</param>
     /// <param name="endpoints">Tells when endpoints change, or <see langword="null"/>.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="held">Says when the analysis will run, when a limit holds it.</param>
     public AnalysisProfileViewModel(
         ISender sender,
         ISettingsStore store,
         Localizer localizer,
         IAiEndpointService? endpoints = null,
-        ILogger<AnalysisProfileViewModel>? logger = null)
+        ILogger<AnalysisProfileViewModel>? logger = null,
+        HeldAnalysisNotifier? held = null)
     {
+        this.held = held;
         this.sender = sender;
         this.store = store;
         this.localizer = localizer;
@@ -238,6 +243,7 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
                 return;
             }
 
+            held?.Queued(result.JobId.Value, result.ItemCount);
             OutdatedCount = 0;
             StageResults = false;
         }

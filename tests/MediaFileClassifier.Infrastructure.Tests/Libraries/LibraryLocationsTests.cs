@@ -141,6 +141,8 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public Abstractions.Repositories.IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
+        public Abstractions.Repositories.IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
+
         public Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 
         public Abstractions.Repositories.IEmbeddingRepository Embeddings => throw new NotSupportedException();

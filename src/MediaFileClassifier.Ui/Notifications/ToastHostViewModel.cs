@@ -47,6 +47,7 @@ public sealed class ToastHostViewModel : ViewModelBase
         this.post = post ?? (action => Dispatcher.UIThread.Post(action));
         Toasts = new ReadOnlyObservableCollection<ToastViewModel>(toasts);
         service.Raised += (_, notification) => Show(notification);
+        service.Dismissed += (_, key) => Discard(key);
         jobs.Start();
     }
 
@@ -65,12 +66,7 @@ public sealed class ToastHostViewModel : ViewModelBase
         if (notification.Key is { } key)
         {
             // The same condition again replaces the earlier toast instead of piling up.
-            foreach (var same in toasts.Where(toast => toast.Notification.Key == key).ToList())
-            {
-                Remove(same);
-            }
-
-            waiting.RemoveAll(other => other.Key == key);
+            Discard(key);
         }
 
         if (toasts.Count >= MaxVisible)
@@ -87,6 +83,16 @@ public sealed class ToastHostViewModel : ViewModelBase
         }
 
         toasts.Add(new ToastViewModel(notification, clock, post, OnDismissed, RunActionAsync));
+    }
+
+    private void Discard(string key)
+    {
+        foreach (var same in toasts.Where(toast => toast.Notification.Key == key).ToList())
+        {
+            Remove(same);
+        }
+
+        waiting.RemoveAll(other => other.Key == key);
     }
 
     private void OnDismissed(ToastViewModel toast)
@@ -111,7 +117,16 @@ public sealed class ToastHostViewModel : ViewModelBase
 
     private async Task RunActionAsync(ToastViewModel toast)
     {
-        if (toast.Notification.Action is { } action && commands.TryGet(action.CommandId, out var command))
+        if (toast.Notification.Action is not { } action)
+        {
+            return;
+        }
+
+        if (action.Run is { } run)
+        {
+            await run();
+        }
+        else if (commands.TryGet(action.CommandId, out var command))
         {
             await command.ExecuteAsync();
         }

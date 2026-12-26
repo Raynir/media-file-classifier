@@ -49,13 +49,15 @@ public sealed record DuplicateResolutionPreview(
 /// <param name="DisplayPath">The path shown to the user.</param>
 /// <param name="FullPath">The full path, or <see langword="null"/> where folders aren't paths; such a file can't go to the trash.</param>
 /// <param name="IsAvailable">Whether the file can be kept: it isn't Missing or Excluded and its folder isn't offline.</param>
+/// <param name="HasPairedRaw">Whether a RAW file is hidden behind the file (MFC-675).</param>
 public sealed record DuplicateResolutionPreviewMember(
     Id<MediaItem> ItemId,
     string FileName,
     long SizeBytes,
     string DisplayPath,
     string? FullPath,
-    bool IsAvailable);
+    bool IsAvailable,
+    bool HasPairedRaw = false);
 
 /// <summary>
 /// Handles <see cref="GetDuplicateResolutionPreviewQuery"/>.
@@ -108,7 +110,8 @@ public sealed class GetDuplicateResolutionPreviewQueryHandler(ILibrarySession se
                 summary.SizeBytes,
                 path.DisplayPath,
                 path.FullPath,
-                summary.Status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded) && !summary.IsFolderOffline));
+                summary.Status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded) && !summary.IsFolderOffline,
+                summary.HasPairedRaw));
         }
 
         if (members.Count < 2 || members[0].ItemId != request.KeeperId)
@@ -117,11 +120,15 @@ public sealed class GetDuplicateResolutionPreviewQueryHandler(ILibrarySession se
         }
 
         // The merge runs on copies loaded for this query and is never saved: it only finds the conflicts.
-        var metadata = await library.Metadata.GetManyAsync([.. members.Select(member => member.ItemId)], cancellationToken).ConfigureAwait(false);
+        // As MergeMetadataCommand does it: a hidden RAW file's metadata is on its picture, and it has nothing of its own to give.
+        Id<MediaItem>[] memberItems = [.. members.Select(member => member.ItemId)];
+        var mains = await library.Pairs.GetMainItemsAsync(memberItems, cancellationToken).ConfigureAwait(false);
+        var target = mains.GetValueOrDefault(request.KeeperId, request.KeeperId);
+        var metadata = await library.Metadata.GetManyAsync([.. memberItems.Append(target).Distinct()], cancellationToken).ConfigureAwait(false);
         IReadOnlyList<MetadataMergeConflict> conflicts = [];
-        if (metadata.TryGetValue(request.KeeperId, out var keeper))
+        if (metadata.TryGetValue(target, out var keeper))
         {
-            var others = members.Skip(1).Where(member => metadata.ContainsKey(member.ItemId)).Select(member => metadata[member.ItemId]).ToList();
+            var others = memberItems.Skip(1).Where(id => id != target && !mains.ContainsKey(id) && metadata.ContainsKey(id)).Select(id => metadata[id]).ToList();
             if (others.Count > 0)
             {
                 conflicts = MetadataMerge.Apply(keeper, others, clock.GetUtcNow()).Conflicts;

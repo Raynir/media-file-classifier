@@ -1,6 +1,7 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
-using MediaFileClassifier.UseCases.Libraries.RecentLibraryList;
 
 namespace MediaFileClassifier.Ui.ViewModels.Libraries;
 
@@ -12,17 +13,19 @@ public sealed partial class RecentLibraryViewModel : ViewModelBase
     private readonly Func<RecentLibraryViewModel, Task> open;
     private readonly Func<RecentLibraryViewModel, Task> remove;
     private readonly Func<RecentLibraryViewModel, Task>? delete;
+    private readonly Localizer localizer;
+    private readonly DateTimeOffset lastOpenedAt;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RecentLibraryViewModel"/> class.
     /// </summary>
-    /// <param name="item">The list entry.</param>
+    /// <param name="library">The list entry. It counts as available until the check in the background says otherwise.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="open">Opens the library.</param>
     /// <param name="remove">Removes it from the list.</param>
     /// <param name="delete">Deletes the library after a confirmation (E02-S07), or <c>null</c> where that isn't offered.</param>
     public RecentLibraryViewModel(
-        RecentLibraryItem item,
+        RecentLibrary library,
         Localizer localizer,
         Func<RecentLibraryViewModel, Task> open,
         Func<RecentLibraryViewModel, Task> remove,
@@ -31,12 +34,11 @@ public sealed partial class RecentLibraryViewModel : ViewModelBase
         this.open = open;
         this.remove = remove;
         this.delete = delete;
-        Name = item.Library.Name;
-        Path = item.Library.Path;
-        IsAvailable = item.IsAvailable;
-        Details = IsAvailable
-            ? localizer.Format("Welcome_LastOpened", Format.Date(item.Library.LastOpenedAt.ToLocalTime()))
-            : localizer.Get("Welcome_Unavailable");
+        this.localizer = localizer;
+        lastOpenedAt = library.LastOpenedAt;
+        Name = library.Name;
+        Path = library.Path;
+        IsAvailable = true;
         RemoveLabel = localizer.Format("Welcome_RemoveRecent", Name);
         DeleteLabel = localizer.Format("Welcome_DeleteLibrary", Name);
     }
@@ -47,11 +49,16 @@ public sealed partial class RecentLibraryViewModel : ViewModelBase
     /// <summary>Gets the library folder.</summary>
     public string Path { get; }
 
-    /// <summary>Gets a value indicating whether the library can be opened now.</summary>
-    public bool IsAvailable { get; }
+    /// <summary>Gets or sets a value indicating whether the library can be opened now.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Details), nameof(CanDelete))]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommand), nameof(DeleteCommand))]
+    public partial bool IsAvailable { get; set; }
 
     /// <summary>Gets when it was last opened, or that it's unavailable.</summary>
-    public string Details { get; }
+    public string Details => IsAvailable
+        ? localizer.Format("Welcome_LastOpened", Format.Date(lastOpenedAt.ToLocalTime()))
+        : localizer.Get("Welcome_Unavailable");
 
     /// <summary>Gets the accessible name of the remove button.</summary>
     public string RemoveLabel { get; }

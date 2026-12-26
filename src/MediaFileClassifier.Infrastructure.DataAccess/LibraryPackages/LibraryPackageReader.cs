@@ -110,15 +110,22 @@ internal sealed partial class LibraryPackageReader : ILibraryPackageReader
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(
         string packagePath,
+        PackageImport import,
         IReadOnlyCollection<Guid> packageItemIds,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentNullException.ThrowIfNull(import);
         ArgumentNullException.ThrowIfNull(packageItemIds);
 
         var path = Path.GetFullPath(packagePath);
         try
         {
+            if (!import.IsOfPackageFrom(await Task.Run(() => PackageItemDetailsReader.CreatedAt(path), cancellationToken).ConfigureAwait(false)))
+            {
+                return null;
+            }
+
             if (await Task.Run(() => PackageItemDetailsReader.IsCurrentMajor(path), cancellationToken).ConfigureAwait(false))
             {
                 return await Task.Run(() => PackageItemDetailsReader.Read(path, packageItemIds, cancellationToken), cancellationToken).ConfigureAwait(false);

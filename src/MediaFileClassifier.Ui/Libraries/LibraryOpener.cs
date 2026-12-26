@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
-using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Views.Libraries;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
@@ -18,8 +17,9 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="sender">Sends the library commands.</param>
 /// <param name="platform">Folder picker.</param>
 /// <param name="localizer">UI strings.</param>
-/// <param name="guard">Asks about staged changes before another library replaces the open one (E07-S12-T01).</param>
-public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Localizer localizer, UnsavedChangesGuard? guard = null)
+/// <param name="guard">Asks before another library replaces the open one (E07-S12-T01, E02-S08-T02).</param>
+/// <param name="notices">Says what continues later and what waits after a switch, or <see langword="null"/> for no toasts.</param>
+public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Localizer localizer, LeaveLibraryGuard? guard = null, LibrarySwitchNotices? notices = null)
 {
     /// <summary>
     /// Raised with a message when a library couldn't be opened; the welcome screen shows it.
@@ -35,6 +35,12 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     /// Gets a value indicating whether a library is being opened. Another open waits for it to end (MFC-1162).
     /// </summary>
     public bool IsOpening { get; private set; }
+
+    /// <summary>
+    /// Gets the folder name, without its extension, of the library that is opening, or <see langword="null"/> for none or
+    /// for the last library at startup.
+    /// </summary>
+    public string? OpeningName { get; private set; }
 
     /// <summary>
     /// Gets or sets how the user is asked to restore a backup after a failed migration. Tests replace it.
@@ -58,18 +64,21 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     /// </summary>
     /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
     /// <returns>A task that completes when the library is open, or the attempt failed.</returns>
-    public async Task OpenAsync(string libraryDirectory)
+    public async Task<OpenLibraryResult?> OpenAsync(string libraryDirectory)
     {
         if (IsOpening || !await CanLeaveAsync() || IsOpening)
         {
-            return;
+            return null;
         }
 
+        OpeningName = NameOf(libraryDirectory);
         SetOpening(true);
         try
         {
             using var progress = new MigrationProgress();
-            await HandleAsync(await sender.Send(new OpenLibraryCommand(libraryDirectory, progress)));
+            var result = await sender.Send(new OpenLibraryCommand(libraryDirectory, progress));
+            await HandleAsync(result);
+            return result;
         }
         finally
         {
@@ -106,10 +115,11 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     private void SetOpening(bool value)
     {
         IsOpening = value;
+        OpeningName = value ? OpeningName : null;
         IsOpeningChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // Switching library drops what the editor holds, so staged changes are asked about first (E07-S12-T01).
+    // Switching library drops what the editor holds and stops work that can't continue later, so both are asked about.
     private Task<bool> CanLeaveAsync() => guard?.ConfirmLeaveAsync() ?? Task.FromResult(true);
 
     private static async Task<bool> ShowRestoreDialogAsync(string message)
@@ -127,10 +137,11 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     {
         if (result.Succeeded)
         {
+            notices?.Opened(result.Left, result.WaitingImport);
             return;
         }
 
-        var name = Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(result.LibraryDirectory));
+        var name = NameOf(result.LibraryDirectory);
         if (result is { Error: LibraryOpenError.MigrationFailed, BackupPath: { } backup }
             && await ConfirmRestore(localizer.Format("MigrationFailed_Question", name)))
         {
@@ -141,6 +152,9 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
 
         Failed?.Invoke(this, localizer.Format("OpenLibrary_Failed", name, localizer.Get("LibraryOpenError_" + result.Error)));
     }
+
+    private static string NameOf(string libraryDirectory) =>
+        Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(libraryDirectory));
 
     /// <summary>
     /// Shows the modal "Updating library" window from the first migration report until disposed.

@@ -174,44 +174,7 @@ internal sealed partial class PackageImportReportStore(
             throw new ArgumentException("Only a merge has a result.", nameof(merge));
         }
 
-        var ids = packageItemIds.Distinct().ToList();
-        DateTimeOffset? decidedAt = decision == PackageItemDecision.None ? null : at;
-        await writer.ExecuteAsync(
-            async (db, token) =>
-            {
-                // A merged item stays merged: its data is in the library already, and repeating the merge must not
-                // overwrite its changes or add its conflicts again.
-                var decided = new HashSet<Guid>();
-                foreach (var batch in ids.Chunk(IdBatchSize))
-                {
-                    var open = await db.PackageImportItems
-                        .Where(item => batch.Contains(item.PackageItemId)
-                            && item.Outcome == PackageMatchOutcome.NeedsReview
-                            && item.Decision != PackageItemDecision.Merge)
-                        .Select(item => item.PackageItemId)
-                        .ToListAsync(token)
-                        .ConfigureAwait(false);
-                    await db.PackageImportItems
-                        .Where(item => open.Contains(item.PackageItemId))
-                        .ExecuteUpdateAsync(
-                            setters => setters
-                                .SetProperty(item => item.Decision, decision)
-                                .SetProperty(item => item.DecidedAt, decidedAt),
-                            token)
-                        .ConfigureAwait(false);
-                    decided.UnionWith(open);
-                }
-
-                if (merge is null)
-                {
-                    return;
-                }
-
-                UpdateMatches(db, [.. merge.Changes.Where(change => decided.Contains(change.PackageItemId))], token);
-                db.PackageImportConflicts.AddRange(merge.Conflicts.Where(conflict => decided.Contains(conflict.PackageItemId)).Select(PackageImportConflict.From));
-                await db.SaveChangesAsync(token).ConfigureAwait(false);
-            },
-            cancellationToken).ConfigureAwait(false);
+        await writer.ExecuteAsync((db, token) => DecideAsync(db, packageItemIds, decision, at, merge, token), cancellationToken).ConfigureAwait(false);
         RaiseChanged();
     }
 
@@ -474,7 +437,63 @@ internal sealed partial class PackageImportReportStore(
         command.ExecuteNonQuery();
     }
 
-    private void RaiseChanged()
+    /// <summary>
+    /// Stores a decision as part of a write that is running, such as the merge it is about. The caller raises
+    /// <see cref="Changed"/> after the commit.
+    /// </summary>
+    /// <param name="db">The write's context.</param>
+    /// <param name="packageItemIds">The package items.</param>
+    /// <param name="decision">The decision.</param>
+    /// <param name="at">When it was made.</param>
+    /// <param name="merge">What merging the items did, or <c>null</c>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when it's stored in the transaction.</returns>
+    internal static async Task DecideAsync(
+        LibraryDbContext db,
+        IReadOnlyCollection<Guid> packageItemIds,
+        PackageItemDecision decision,
+        DateTimeOffset at,
+        PackageMergeResult? merge,
+        CancellationToken cancellationToken)
+    {
+        var ids = packageItemIds.Distinct().ToList();
+        DateTimeOffset? decidedAt = decision == PackageItemDecision.None ? null : at;
+
+        // A merged item stays merged: its data is in the library already, and repeating the merge must not
+        // overwrite its changes or add its conflicts again.
+        var decided = new HashSet<Guid>();
+        foreach (var batch in ids.Chunk(IdBatchSize))
+        {
+            var open = await db.PackageImportItems
+                .Where(item => batch.Contains(item.PackageItemId)
+                    && item.Outcome == PackageMatchOutcome.NeedsReview
+                    && item.Decision != PackageItemDecision.Merge)
+                .Select(item => item.PackageItemId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            await db.PackageImportItems
+                .Where(item => open.Contains(item.PackageItemId))
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(item => item.Decision, decision)
+                        .SetProperty(item => item.DecidedAt, decidedAt),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            decided.UnionWith(open);
+        }
+
+        if (merge is null)
+        {
+            return;
+        }
+
+        UpdateMatches(db, [.. merge.Changes.Where(change => decided.Contains(change.PackageItemId))], cancellationToken);
+        db.PackageImportConflicts.AddRange(merge.Conflicts.Where(conflict => decided.Contains(conflict.PackageItemId)).Select(PackageImportConflict.From));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // Listeners are told after the commit, so a failing one must not look like a failed write.
+    internal void RaiseChanged()
     {
         try
         {

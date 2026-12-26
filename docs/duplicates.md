@@ -6,6 +6,8 @@ How duplicate groups are found (E12). Storage, triggers and queues are in [libra
 
 Items that share a full content hash form an exact group (D575–D578).
 
+A RAW file hidden behind its picture (E03-S08-T06, [import-pipeline.md](import-pipeline.md#raw-and-jpeg-pairs-e03-s08-t06)) joins exact groups as its own file, but never a visual group: it would always match its own picture. Its user metadata is on the picture, so a merge into it goes there, and so does the undo. Removing or trashing the picture of a pair here leaves the RAW file, which is then shown on its own.
+
 ## Visual near-duplicates (E12-S02)
 
 The same picture saved differently: re-encoded, resized, converted, a thumbnail, or at the loose sensitivity also cropped, edited or shot in a burst.

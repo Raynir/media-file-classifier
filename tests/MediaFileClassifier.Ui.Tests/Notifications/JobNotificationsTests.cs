@@ -38,7 +38,7 @@ public sealed class JobNotificationsTests
         progress.Finish(Finished(ImportStages.ImportJob, ProcessingJobState.Completed, Stage("discover", 1, 1, 0, whole: true), Stage("fingerprint", 1_000, 1_000, 0), Stage("media", 1_000, 1_000, 0)));
 
         var notification = Assert.Single(raised);
-        Assert.Equal($"Imported {Format.Number(1_000)} items", notification.Message);
+        Assert.Equal($"Imported {Format.Number(1_000)} files", notification.Message);
         Assert.Equal(NotificationSeverity.Success, notification.Severity);
         Assert.Equal(new NotificationAction("Show imported items", JobNotifications.ImportedItemsCommand), notification.Action);
     }
@@ -48,7 +48,7 @@ public sealed class JobNotificationsTests
     {
         progress.Finish(Finished(ImportStages.ImportJob, ProcessingJobState.Completed, Stage("fingerprint", 1, 1, 0)));
 
-        Assert.Equal("Imported 1 item", Assert.Single(raised).Message);
+        Assert.Equal("Imported 1 file", Assert.Single(raised).Message);
     }
 
     [Fact]

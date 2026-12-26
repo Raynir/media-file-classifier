@@ -14,7 +14,7 @@ public sealed class AutoAnalyzeHandler(AutoAnalyzeBatcher batcher) : INotificati
     public Task Handle(MediaItemRegistered notification, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        batcher.Add(notification.ItemId);
+        batcher.Add(notification.Scheduler, notification.ItemId);
         return Task.CompletedTask;
     }
 }

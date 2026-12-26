@@ -47,6 +47,7 @@ The third-party libraries, native binaries and AI models that Media File Classif
 | System.IO.Hashing | 10.0.14 | MIT | https://github.com/dotnet/runtime | XxHash128 fingerprints and content hashes (E01-S06) |
 | System.Numerics.Tensors | 10.0.14 | MIT | https://github.com/dotnet/runtime | Vector search (D067) |
 | MetadataExtractor | 2.9.3 | Apache-2.0 | https://github.com/drewnoakes/metadata-extractor-dotnet | Image metadata (E03-S03) |
+| BitMiracle.LibTiff.NET | 2.4.660 | BSD-3-Clause (Copyright Bit Miracle), with the libtiff licence (Copyright Sam Leffler and Silicon Graphics, Inc.) | https://github.com/BitMiracle/libtiff.net | TIFF decoding (E03-S08-T04) |
 | FFMpegCore | 5.5.0 | MIT | https://github.com/rosenbjerg/FFMpegCore | Runs the locally installed `ffprobe` and `ffmpeg` for video metadata and keyframes (D068, E03-S03). FFmpeg itself is not shipped |
 | Instances | 3.1.0 | MIT | https://github.com/rosenbjerg/Instances | Process runner, through FFMpegCore |
 | XmpCore | 6.1.10.1 | BSD-3-Clause (Adobe XMP Toolkit) | https://github.com/drewnoakes/xmp-core-dotnet | XMP parsing, through MetadataExtractor |

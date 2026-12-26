@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
@@ -67,18 +68,22 @@ public sealed record UndoPackageImportResult(UndoImportOutcome Outcome, string? 
 /// Handles <see cref="UndoPackageImportCommand"/>.
 /// </summary>
 /// <param name="session">Holds the open library.</param>
-/// <param name="store">Keeps the replaced database.</param>
+/// <param name="switcher">Makes a library switch wait for the undo, which closes and opens the library.</param>
 /// <param name="sender">Restores the backup.</param>
 /// <param name="imports">The state of the imports.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="cleanup">Paused meanwhile, or <c>null</c> when there is none.</param>
+/// <param name="work">Where the undo registers for quitting to wait, or <see langword="null"/> for none.</param>
 public sealed class UndoPackageImportCommandHandler(
     ILibrarySession session,
-    ILibraryStore store,
+    LibrarySwitcher switcher,
     ISender sender,
     PackageImports imports,
     TimeProvider clock,
-    ILogger<UndoPackageImportCommandHandler> logger) : IRequestHandler<UndoPackageImportCommand, UndoPackageImportResult>
+    ILogger<UndoPackageImportCommandHandler> logger,
+    KeptLibraryCleanup? cleanup = null,
+    LibraryWorkRegistry? work = null) : IRequestHandler<UndoPackageImportCommand, UndoPackageImportResult>
 {
     /// <inheritdoc />
     public async Task<UndoPackageImportResult> Handle(UndoPackageImportCommand request, CancellationToken cancellationToken)
@@ -93,7 +98,18 @@ public sealed class UndoPackageImportCommandHandler(
 
         try
         {
-            return await UndoAsync(request.ImportId, cancellationToken).ConfigureAwait(false);
+            // Quitting waits for it from here (MFC-1214). One asked for while the app closes doesn't start.
+            using var running = work?.TryBeginReopeningUndo();
+            if (work is not null && running is null)
+            {
+                return new(UndoImportOutcome.Busy);
+            }
+
+            // The clean-up first, as in every restore: in the other order, the two could wait for each other for good.
+            using var paused = cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false);
+
+            // Another library opened meanwhile would be closed again, or get the last steps of this one (D1094).
+            return await switcher.RunUninterruptedAsync(() => UndoAsync(request.ImportId, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -129,14 +145,14 @@ public sealed class UndoPackageImportCommandHandler(
 
         // From the restore on, this backup has served: the record has the next import delete it if this run can't.
         new PendingImportBackups(layout, logger).Add(backup);
-        var restored = await sender.Send(new RestoreLibraryFromBackupCommand(backup), cancellationToken).ConfigureAwait(false);
+        var restored = await sender.Send(new RestoreDatabaseCommand(backup, IsDamaged: false) { IsCleanupPaused = cleanup is not null }, cancellationToken).ConfigureAwait(false);
         if (restored.Failure is { } failure)
         {
             return failure switch
             {
                 RestoreLibraryFailure.BackupDamaged => new(UndoImportOutcome.BackupDamaged),
                 RestoreLibraryFailure.BackupMissing => new(UndoImportOutcome.Expired),
-                RestoreLibraryFailure.NotReplaced => new(UndoImportOutcome.NotReplaced),
+                RestoreLibraryFailure.NotReplaced or RestoreLibraryFailure.BackupNotReadable => new(UndoImportOutcome.NotReplaced),
                 RestoreLibraryFailure.OpenFailed => new(UndoImportOutcome.OpenFailed),
                 RestoreLibraryFailure.NotPutBack => new(UndoImportOutcome.NotPutBack, restored.DamagedPath),
                 _ => new(UndoImportOutcome.Unavailable),
@@ -144,7 +160,6 @@ public sealed class UndoPackageImportCommandHandler(
         }
 
         logger.LogInformation("Undid a metadata import into {Library}", layout.RootDirectory);
-        var kept = KeepReplaced(restored.DamagedPath);
         await ForgetUndoneImportAsync(layout, backup).ConfigureAwait(false);
 
         // Into the restored library, which has no row of the import: the backup is older than it.
@@ -154,26 +169,7 @@ public sealed class UndoPackageImportCommandHandler(
             [ActivityCounts.MetadataImport] = import.FinishedAt.ToUnixTimeMilliseconds(),
         };
         await sender.Send(new RecordActivityCommand(ActivityEventType.LibraryImport, Counts: counts), CancellationToken.None).ConfigureAwait(false);
-        return new(UndoImportOutcome.Done, kept);
-    }
-
-    private string? KeepReplaced(string? damagedPath)
-    {
-        if (damagedPath is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return store.KeepAsReplaced(damagedPath);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // It stays under the damaged name, which is never deleted by itself.
-            logger.LogWarning(exception, "Couldn't rename the replaced database {Path}", damagedPath);
-            return damagedPath;
-        }
+        return new(UndoImportOutcome.Done, restored.DamagedPath);
     }
 
     // The library is restored; what follows only clears files and the report's claim to an undo, so it isn't cancelled.

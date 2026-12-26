@@ -6,6 +6,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.Metadata;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Review.CompareRuns;
 using MediaFileClassifier.UseCases.Review.GetSuggestionQueue;
@@ -311,6 +312,23 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
 
         Assert.Equal("The edit stopped part-way.", thrown.Message);
         Assert.False((await bed.GetAsync()).HasStagedRun);
+    }
+
+    [Fact]
+    public async Task BulkApproval_StoppedBecauseTheLibraryCloses_SendsItsItemsBackToReviewFirst()
+    {
+        await bed.ApplyRunAsync("Beach", []);
+        await StageAsync("Beach day", []);
+        var work = new LibraryWorkRegistry();
+        var handler = new ResolveSuggestionsCommandHandler(new FixedSession(bed.Open), new FailingAfterSend(bed.Sender), TimeProvider.System, work: work);
+        var action = handler.Handle(new ResolveSuggestionsCommand([bed.Item.Id], SuggestionBulkAction.ApproveStaged), Token);
+        Assert.True(action.IsCompleted || work.GetRunning(bed.Open).SequenceEqual([LibraryWorkKind.BulkAction]));
+
+        using var stopped = await work.StopAsync(bed.Open);
+
+        // The action has ended completely, so nothing of it writes to the library any more.
+        Assert.Empty(work.GetRunning(bed.Open));
+        await Assert.ThrowsAnyAsync<Exception>(() => action);
     }
 
     [Fact]

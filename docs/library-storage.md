@@ -17,6 +17,12 @@ A library is one self-contained folder, so it can be backed up or moved as a uni
       019a3b2c-...-0000000000a7.webp
   backups/
     library-v1-20261030-120000-000.db   taken before a schema migration or a metadata import
+    library-damaged-<time>.db           a damaged database, never deleted by the app
+    library-replaced-<time>.db          what Undo import replaced, kept for 14 days
+    before-restore-<time>/              what a restore or Undo restore replaced, kept for 14 days
+      library.db, covers/, search-images/, restore.json
+    restoring-<32 hex>/                 an unpacked backup, only while a restore runs
+    restoring.json                      the journal, only while files are swapped
   imports/
     last.mfcpkg      copy of the last imported metadata package
 ```
@@ -62,7 +68,8 @@ Every import makes a backup first, and at most one is kept for Undo (D931). A ba
   |---|---|
   | `<name>.mfc/` | `library.db`, `library.db-wal`, `library.db-shm`, `library.db-journal`, `library.db.restoring`, `library.lock` |
   | `thumbnails/<2 hex digits>/` | `<item-id>-<size>.webp`, `<item-id>-frame-<n>.webp`, and either with `.<32 hex>.tmp` |
-  | `backups/` | `library-v<n>-<time>.db`, `library-damaged-<time>.db`, and either with `-wal`, `-shm` or `-journal` |
+  | `backups/` | `library-v<n>-<time>.db`, `library-damaged-<time>.db`, `library-replaced-<time>.db`, and each with `-wal`, `-shm` or `-journal`; `restoring.json`, `restoring.json.tmp` |
+  | `backups/before-restore-<time>/`, `backups/restoring-<32 hex>/` | `restore.json`, and the files of `<name>.mfc/`, `covers/`, `search-images/` and `thumbnails/` as in this table |
   | `imports/` | `last.mfcpkg`, `last.mfcpkg.partial`, and either with `-wal`, `-shm` or `-journal`; `pending-backups.txt` |
   | `covers/` | `<32 hex>.webp` (a custom collection cover), and with `.tmp` |
   | `search-images/` | `<32 hex>.webp` (the picture of an image search), and with `.tmp` |
@@ -165,6 +172,12 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
 - **Staged runs (E08-S06-T03, schema 25):** `analysis_run.is_staged` marks a completed run stored for review: neither active nor a previous run, never pruned by retention, and replaced when a newer run of its analyzer is applied. The partial index `ix_analysis_run_staged` (on `item_id`, where staged) serves the New suggestions scope. The Down migration uses a plain `ALTER TABLE … DROP COLUMN`, like schema 23.
 - **Search history (E09-S08, schema 29):** `search_history_entry` has one row per search the user ran: mode (Text 0, Similar 1, Image 2), the trimmed text, the filters as filter-state JSON, the similar items (a JSON array, no foreign key: an entry outlives its items), the name shown (first similar item or picture file name), the stored picture's file name for an image search, the time and `match_key` (mode, upper-cased text, filters, items or the picture's SHA-256), unique. Recording deletes the row with the same key, inserts the new one and trims to the newest 50 in one write. The pictures are 512 px WebP copies in the library's `search-images` folder; copies no row uses are deleted after each change.
 - **Metadata import report (E07-S09, schema 32):** the report of the last import only (D935). `package_import` has at most one row: the package, the times, the pre-import backup's file name (null when Undo is over) and the footer's numbers as JSON. `package_import_item` has one row per package item with how it matched and the user's decision; its `package_import_match` and `package_import_conflict` rows are deleted with it. A tag conflict keeps the incoming tag's other-language form (`incoming_other_form`, `incoming_is_other_form_derived`), so taking it keeps a form the dictionary doesn't know. Library items aren't foreign keys, so the report still lists a match whose item was removed.
+- **RAW and JPEG pairs (E03-S08-T06, schema 33):** `item_pair` has one row per hidden item: the item, the main item that stands for it, and the time. Both files keep their own `media_item`; deleting either deletes the row. It's a table and not a column, so rewriting an item can't lose the link.
+  - Triggers on `technical_metadata`, `media_item` and `item_pair` add the RAW files whose pair may have changed to `item_pair_dirty`, in the same transaction: when a RAW, JPEG or HEIC file gets its metadata, its format or capture date changes, it's moved or renamed, or it becomes Missing or Excluded or comes back. A picture without a RAW file next to it queues nothing.
+  - `ix_media_item_path_nocase` on (`folder_id`, `path` ignoring case) finds the files with the same path up to the last dot. `NOCASE` folds only A–Z, so names in other alphabets must have the same case.
+  - `ItemPairUpdater` works the queue off outside the write; `IItemPairRepository.ApplyAsync` checks each change again in the write, and one that no longer fits the files stays queued.
+  - Lists and counts leave hidden items out with `HiddenItems.WithoutHidden` or `IsShown`, and `search_document.excluded` is 1 for them too. A new query that lists or counts items for the user must do the same. The metadata export, the backup and the maintenance read every file.
+  - The migration queues all RAW files, so they are paired when the library opens. Its Down deletes the pairs, and the hidden items show again.
 - **Metadata updates:** `IItemMetadataRepository.UpdateAsync` loads the item's rows into an `ItemMetadata`, applies the domain change, and replaces the item's rows, all in one write.
 
 ### Schema versions and migrations
@@ -192,6 +205,8 @@ A read of several queries that must agree (the activity page, a transcript, the 
 
 ## Integrity check and backup (D073)
 
+Backups the user or the schedule makes are `.mfcbackup` files: see [library-backup-format.md](library-backup-format.md).
+
 `IOpenLibrary.Maintenance` provides three operations:
 
 - **`CheckIntegrityAsync`:** runs `PRAGMA integrity_check` on its own connection; writes can continue.
@@ -199,7 +214,74 @@ A read of several queries that must agree (the activity page, a transcript, the 
   - It reads one consistent snapshot, so writes can continue.
   - The copy is compacted and self-contained, in rollback-journal mode with no `-wal` file. Put it in a `<name>.mfc` folder and it opens as a library.
   - A test takes a backup during a 10,000-item import and opens it.
+  - It can report progress, estimated from the size of the copy. Cancelling stops the copy, and also the integrity check, in the middle. An unfinished copy is deleted. Closing the library cancels a running copy.
 - **`OptimizeAsync(vacuum)`:** runs `ANALYZE`, and optionally `VACUUM` first. It's queued on the writer.
+
+## Restoring a library (MFC-365)
+
+`RestoreLibraryFromBackupCommand` replaces the data of the open library with a backup of it: a `.mfcbackup` file, one of the app's own `.db` copies, or data an earlier restore replaced. `UndoLibraryRestoreCommand` takes the last restore back.
+
+1. **Unpack and check**, while the library is open: the backup goes to `backups/restoring-<32 hex>/`, on the library's own drive, and its database is checked. A cancel, a full drive or a bad file ends here and changes nothing.
+2. **Close** the library through `LibrarySwitcher`. From here nothing cancels the restore.
+3. **Swap** (`LibraryReplacement`): the library's database, WAL, covers and search pictures are moved to `backups/before-restore-<time>/`, and the unpacked ones into the library. Only renames on one volume. Thumbnails the library lacks are added.
+4. **Open** the library, which updates an older schema. If it doesn't open, the old data is put back.
+
+**The journal:** `backups/restoring.json` is written and flushed to the disk before the first rename and deleted after the last. It names both places and which files each side had, so every step can be repeated.
+
+| What happens | Result |
+|---|---|
+| A rename fails | Everything is moved back, and the old library opens |
+| Moving back fails too | The journal stays, and the next open moves the files back |
+| The app is killed during the swap | The next open gives the old library back |
+| The app is killed while old data is put back | The next open finishes putting it back |
+| The app is killed during that recovery | The open after it goes on |
+| The old database disappears before it's put back | The next open keeps the database the library has, and logs it |
+| The journal can't be deleted | The old files are in place. The library doesn't open (`NotWritable`) until the journal can be deleted |
+
+While a journal is there, no other swap starts, the clean-up deletes nothing, and `FindDatabase` names the database that the next open puts in place, also when the backup's one is still in the library folder. Failures say which case it was; with `NotPutBack`, `DataPath` is the old database.
+
+**Another library opened meanwhile** stays open. The restored data is in place, and the result has `OtherIsOpen`.
+
+**Undo** swaps the kept data back, and keeps what it replaces for 14 days too. It's offered for the last restore only. After an undo, the restore before it is the last one.
+
+**Clean-up** (`KeptLibraryCleanup`) runs in the background after a library opens:
+- It deletes `restoring-*` folders that a killed restore left, and `before-restore-*` folders and `library-replaced-*` files that are 14 days old, by known file names only.
+- Each expired database is checked first. A damaged one is renamed to `library-damaged-<time>.db` and stays for good; its covers and search pictures are deleted. One that can't be read at the moment stays as it is until the next clean-up.
+- A restore or undo stops it, and it starts again when the library is opened again.
+
+**A backup that can't be read**, because its drive is gone or another program holds it, gives `BackupNotReadable` (`RestoreSourceState.NotReadable`), never "damaged".
+
+**A restored library that doesn't open:** the copy that updating its older schema made is deleted when the old data is put back. Otherwise the backup's older data would be the library's newest `library-v*` copy.
+
+**The import report after a restore:** the imported package's copy (`imports/last.mfcpkg`) isn't in a backup and isn't swapped. The report uses it only if its size and export time match; otherwise the package has to be imported again.
+
+**FAT32** can't hold a database of 4 GB or more. A restore to such a drive is refused before unpacking (`FileTooLarge`).
+
+**Restoring only the database**, after a failed integrity check or for Undo import, uses the same swap (`ILibraryStore.ReplaceDatabaseAsync`). The replaced database is kept as `library-damaged-*` in the first case and as `library-replaced-*` in the second (MFC-1196). If the check after it can't run, the result has no `Report`, but still says where the old database is. A library switch or close during the swap of either waits until it has ended, for Undo import until the whole undo has (`LibrarySwitcher.RunUninterruptedAsync`). Whatever needs both pauses the clean-up (`KeptLibraryCleanup.PauseAsync`) before it takes the switcher's turn; the other order can deadlock. Before 1.9.0, Undo import could leave its database as `library-damaged-*`; those can't be told from damaged ones, so they stay.
+
+**Before a restore:**
+- `GetRestorableBackupsQuery` lists what the open library can be restored from: its `.mfcbackup` files in the backup folder (by library ID), the `library-v*` copies and the `before-restore-*` data. A `library-v*` copy was made before an import if the import report or `pending-backups.txt` names it, or its schema is the current one; otherwise before an update. Damaged databases aren't listed. The content isn't checked.
+- `CheckLibraryBackupQuery` checks the picked file, and says whether it's of the open library, needs an update, how much room is missing, and where its library is if this computer has it already. A file that is gone or can't be opened is `NotReadable`.
+
+**Restoring as a new library** (`RestoreLibraryAsNewCommand`), for a backup of another library or when none is open:
+1. If the open library or a reachable recent one has the backup's ID, nothing is restored, and the result names its folder: two libraries with one ID would be taken for the same. This is checked again after unpacking, and only one such restore runs at a time. `AllowSecondCopy` skips it for a library that doesn't open, so its backup still works; the damaged library stays as it is.
+2. The name and location follow the rules of a new library ("Creating a library").
+3. The backup is unpacked and checked in `mfcrestore-<library ID>-<32 hex>.partial`, next to the new folder and locked, and gets the new name in its database. A cancel ends here.
+4. The folder is renamed to `<name>.mfc`. A folder or file that has appeared there stays, and the restore fails. An empty folder is used.
+5. `OpenLibraryCommand` opens it, and the library open before is left as in any switch. If it doesn't open, `ILibraryDeleter` deletes the new library, by known file names, and the open library stays open.
+
+A failure or cancel also deletes the folders it made above the library, if they're empty, and leaves an empty folder that was there. After a kill while unpacking, the next restore of the same library into that folder deletes the `.partial` one, unless it's locked. After a kill before step 5, the library is whole and can be opened.
+
+## Automatic backups (MFC-368)
+
+Off unless the user turns them on, per library, in the app settings under `backups.<library ID>` (`LibraryBackupSettings`).
+
+- **Controls:** Settings ▸ Library ▸ Backups (`LibraryBackupsSectionViewModel`), and the offer of weekly backups in the backup window, made once per library after a backup by hand, when it has been on screen. The section shows that a backup is due only when nothing is putting it off (`LibraryBackupScheduler.IsPutOff`), and a failure only while the schedule is on.
+
+- **When:** `BackupSchedule` says when one is due: a day, seven days or a calendar month after the last successful backup of any kind. That time is remembered in the app settings, not read from the folder. A last backup more than a day in the future counts as unknown.
+- **Start:** `LibraryBackupScheduler` looks once a minute while a library is open and `AutomaticBackupTiming` decides: five minutes after opening or after a changed choice, a day after a failed or cancelled try. When the folder's drive wasn't connected, it looks for it every five minutes and starts once it's back. It waits for a metadata import, another library task, a restore, and an open backup or restore window.
+- **Run:** `LibraryBackupRunner` makes manual and automatic backups, one at a time, so the status bar and the quit guard see both. A cancel by the user, a restore, a switch or quitting isn't a failure.
+- **Pruning:** `BackUpLibraryCommand` with `KeepLast` deletes older ones once the new backup is made (`AutomaticBackupPruner`). Only the info part counts: the library ID and the automatic mark. Manual backups, other libraries' backups, damaged files, backups of a newer app version and those dated more than a day after the new one stay and aren't counted. `DeleteAutomaticAsync` reads the info part again before it deletes; a file in use is tried again after the next backup. Nothing is deleted while a restore window is open (`RestoreChoice`): show such windows through `RestoreChoiceDialogs`.
 
 ## Android notes (D004)
 

@@ -1,0 +1,16 @@
+# Switching libraries during an import (E02-S08-T02): nothing is lost, and the import goes on when the library is
+# opened again. Also quickly back and forth.
+window 1400x900
+library sample
+library import 1500
+library switch Second
+wait-for idle
+wait-for items 0
+shot 01-second-library
+library switch Smoke sample
+shot 02-import-goes-on
+library switch Second
+library switch Smoke sample
+wait-for idle 100s
+wait-for items 1508
+shot 03-import-done

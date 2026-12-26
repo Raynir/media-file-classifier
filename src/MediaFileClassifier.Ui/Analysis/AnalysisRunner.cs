@@ -13,7 +13,8 @@ namespace MediaFileClassifier.Ui.Analysis;
 /// <param name="sender">Sends the scope query and command.</param>
 /// <param name="dialogs">The confirmation and notices.</param>
 /// <param name="localizer">UI strings.</param>
-public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Localizer localizer)
+    /// <param name="held">Says when the analysis will run, when a limit holds it.</param>
+public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Localizer localizer, HeldAnalysisNotifier? held = null)
 {
     /// <summary>
     /// The number of items from which a run asks first.
@@ -67,6 +68,7 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
             return null;
         }
 
+        held?.Queued(result.JobId.Value, result.ItemCount);
         return result;
     }
 

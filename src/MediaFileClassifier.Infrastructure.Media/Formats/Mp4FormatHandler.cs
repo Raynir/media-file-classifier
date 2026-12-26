@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Infrastructure.Media.Metadata;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 
@@ -10,7 +11,8 @@ namespace MediaFileClassifier.Infrastructure.Media.Formats;
 /// <summary>
 /// MP4 video. Any video track makes a file a video, whatever its codec: H.264, HEVC and AV1 are the common ones, and
 /// whether FFmpeg can decode a file shows later, when its metadata and frames are read. Audio-only files and the
-/// relatives that share the container (QuickTime, 3GPP, HEIF) are skipped (D010).
+/// 3GPP relatives that share the container are skipped (D010); QuickTime, HEIC, AVIF and Canon's CR3 have their own
+/// handlers.
 /// </summary>
 /// <param name="metadataExtractor">Reads the metadata.</param>
 /// <param name="thumbnailGenerator">Makes the thumbnails.</param>
@@ -21,20 +23,8 @@ public sealed class Mp4FormatHandler(VideoMetadataExtractor metadataExtractor, V
     /// </summary>
     private static readonly string[] UnsupportedBrandPrefixes =
     [
-        "qt",   // QuickTime
         "3gp",  // 3GPP
         "3g2",  // 3GPP2
-        "heic", // HEIF image and sequence brands
-        "heix",
-        "heim",
-        "heis",
-        "hevc",
-        "hevx",
-        "mif1",
-        "msf1",
-        "avif", // AVIF image and sequence
-        "avis",
-        "crx",  // Canon raw
     ];
 
     /// <inheritdoc />
@@ -53,10 +43,14 @@ public sealed class Mp4FormatHandler(VideoMetadataExtractor metadataExtractor, V
     public IThumbnailGenerator ThumbnailGenerator => thumbnailGenerator;
 
     /// <inheritdoc />
-    public int SignatureLength => 8;
+    public int SignatureLength => HeifBrands.HeaderLength;
 
     /// <inheritdoc />
-    public bool MatchesSignature(ReadOnlySpan<byte> header) => header.Length >= 8 && header[4..8].SequenceEqual("ftyp"u8);
+    public bool MatchesSignature(ReadOnlySpan<byte> header)
+        => header.Length >= 8 && header[4..8].SequenceEqual("ftyp"u8)
+            && HeifBrands.Detect(header) is null
+            && !RawFile.IsCr3(header)
+            && !MovFormatHandler.HasQuickTimeBrand(header);
 
     /// <inheritdoc />
     public async ValueTask<FormatInspection> InspectAsync(Stream content, CancellationToken cancellationToken)

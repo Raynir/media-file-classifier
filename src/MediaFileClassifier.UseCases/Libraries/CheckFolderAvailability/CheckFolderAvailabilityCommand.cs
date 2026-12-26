@@ -240,7 +240,7 @@ public sealed class CheckFolderAvailabilityCommandHandler(
         if (sender is not null)
         {
             await sender.Send(
-                new RecordActivityCommand(ActivityEventType.FolderRelinked, Subject: $"{oldPath} → {folder.DisplayPath}", FolderId: folder.Id),
+                new RecordActivityCommand(ActivityEventType.FolderRelinked, Subject: $"{oldPath} → {folder.DisplayPath}", FolderId: folder.Id) { Library = library },
                 CancellationToken.None).ConfigureAwait(false);
         }
 

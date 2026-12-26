@@ -106,6 +106,10 @@ public sealed class LibraryShell
             browserBeforeOpening = regions.Browser;
             regions.Browser = welcome;
         }
+        else if (!opener.IsOpening && session.Current is not null && regions.Browser == welcome && welcome.Message is null)
+        {
+            Update();
+        }
     }
 
     private void OpenFailed(string message)
@@ -166,14 +170,20 @@ public sealed class LibraryShell
         }
         else
         {
-            browserBeforeOpening = null;
             welcome.Message = null;
             regions.Navigation = navigation;
             regions.Toolbar = toolbar;
             shownGrid ??= grid();
-            if (regions.Browser == welcome || regions.Browser is null)
+
+            // The session holds the new library while the old one's jobs still stop: the opening message stays until
+            // the switch has ended (E02-S08).
+            if (!opener.IsOpening)
             {
-                regions.Browser = shownGrid;
+                browserBeforeOpening = null;
+                if (regions.Browser == welcome || regions.Browser is null)
+                {
+                    regions.Browser = shownGrid;
+                }
             }
 
             shownGrid.Deactivate();

@@ -20,12 +20,14 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
     /// </summary>
     /// <param name="plan">The plan.</param>
     /// <param name="localizer">UI strings.</param>
-    public BulkResolveDialogViewModel(BulkResolutionPlan plan, Localizer localizer)
+    /// <param name="hasPairedRaw">Whether a file to remove has a paired RAW file, which stays.</param>
+    public BulkResolveDialogViewModel(BulkResolutionPlan plan, Localizer localizer, bool hasPairedRaw = false)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(localizer);
 
         Plan = plan;
+        HasPairedRaw = hasPairedRaw;
         this.localizer = localizer;
         Paths = [.. plan.Paths];
         SummaryText = localizer.Format("Duplicates_Bulk_Summary", Format.Number(plan.Groups.Count), Format.Number(Paths.Count), Format.FileSize(plan.WastedBytes));
@@ -52,6 +54,9 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
     /// <summary>Gets a value indicating whether groups are left out.</summary>
     public bool HasSkipped => SkippedText.Length > 0;
 
+    /// <summary>Gets a value indicating whether the dialog says that paired RAW files stay (MFC-675).</summary>
+    public bool HasPairedRaw { get; }
+
     /// <summary>Gets every file to remove.</summary>
     public IReadOnlyList<string> Paths { get; }
 
@@ -67,7 +72,7 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
 
     /// <summary>Gets or sets a value indicating whether the others are removed from the library.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanMoveToTrash))]
+    [NotifyPropertyChangedFor(nameof(CanMoveToTrash), nameof(ShowsPairedRawNote))]
     public partial bool RemoveFromLibrary { get; set; } = true;
 
     /// <summary>Gets or sets a value indicating whether the others' files are moved to the trash.</summary>
@@ -76,6 +81,11 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
 
     /// <summary>Gets a value indicating whether the trash option can be ticked: only with removal (D024).</summary>
     public bool CanMoveToTrash => RemoveFromLibrary;
+
+    /// <summary>
+    /// Gets a value indicating whether the dialog says that paired RAW files stay: only when their photo is removed.
+    /// </summary>
+    public bool ShowsPairedRawNote => HasPairedRaw && RemoveFromLibrary;
 
     /// <summary>Gets or sets a value indicating whether the path list is open; ticking the trash opens it.</summary>
     [ObservableProperty]

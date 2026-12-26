@@ -22,7 +22,7 @@ The interfaces are in `Infrastructure.Abstractions/Hashing` and `Infrastructure.
 
 ### Perceptual hash
 
-`SkiaPerceptualHasher` decodes with SkiaSharp, the version Avalonia ships, so it needs no other native library and works on Android.
+`SkiaPerceptualHasher` decodes with SkiaSharp, the version Avalonia ships, so it needs no other native library and works on Android. Formats SkiaSharp can't read, such as TIFF, go through `IImageConverter` first (see `docs/thumbnails.md`).
 
 1. Decode the first frame. Animated GIFs and WebPs are hashed by their first frame. JPEGs are decoded at reduced scale, to at least 128 px on the shorter side.
 2. Composite over white, and convert to luma (Rec. 601).
@@ -31,7 +31,7 @@ The interfaces are in `Infrastructure.Abstractions/Hashing` and `Infrastructure.
 5. Take the 2-D DCT, and keep the 8×8 lowest frequencies without the DC row and column.
 6. Each coefficient above their median is a 1 bit, row-major from the most significant bit.
 
-Files Skia can't decode, e.g. truncated JPEGs, get no perceptual hash. HEIC decodes on Android only.
+Files Skia can't decode, e.g. truncated JPEGs, get no perceptual hash. Neither do HEIC and AVIF while the device has no codec for them; the redo job adds it later (docs/thumbnails.md).
 
 **Threshold:** two images are the same picture when their hashes are at most `PerceptualHash.SamePictureThreshold` = 8 bits apart. On the robustness test set, copies are 0 to 2 bits from their original, and unrelated images at least 10 (median 34). E12 can add a looser setting for visual duplicates.
 

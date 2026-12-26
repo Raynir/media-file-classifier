@@ -1,0 +1,93 @@
+# Restore a backup as a new library, and the delete dialog's kept-backups line (MFC-193), in both themes.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/restore-as-new.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+library sample
+wait 2s
+start library.back-up
+wait-for dialog-visible BackUpButton
+wait 500ms
+dialog-click BackUpButton
+wait-for dialog-visible ShowInFolderButton
+dialog-click DoneCloseButton
+wait-for no-dialog
+
+# From another library's backup: the offer, and the library that is here already.
+library switch Other
+wait 2s
+open-file latest-backup
+start library.restore
+wait-for dialog-visible ChooseFileButton
+wait 500ms
+dialog-click ChooseFileButton
+wait 500ms
+dialog-click NextButton
+wait-for dialog-visible RestoreAsNewButton
+dialog-shot 01-other-library
+dialog-click RestoreAsNewButton
+wait 1s
+wait-for dialog-visible OpenExistingButton
+dialog-shot 02-already-here
+dialog-click OpenExistingButton
+wait-for no-dialog
+wait 2s
+shot 03-opened
+
+start library.delete
+wait-for dialog
+wait 1s
+dialog-shot 04-delete-kept-line
+dialog-type Smoke sample
+wait 300ms
+dialog-click DeleteButton
+wait-for no-dialog
+wait 1s
+# Welcome, with its Restore from a backup button.
+shot 05-welcome
+
+# From Welcome, with no library open.
+open-file latest-backup
+start library.restore
+wait-for dialog-visible RestoreButton
+wait 500ms
+dialog-shot 06-form
+dialog-click RestoreButton
+wait-for no-dialog
+wait 2s
+shot 07-restored
+
+command view.theme-dark
+start library.delete
+wait-for dialog
+wait 1s
+dialog-shot 08-delete-kept-line-dark
+dialog-type Smoke sample
+wait 300ms
+dialog-click DeleteButton
+wait-for no-dialog
+wait 1s
+shot 09-welcome-dark
+start library.restore
+wait-for dialog-visible RestoreButton
+wait 500ms
+dialog-shot 10-form-dark
+dialog-click RestoreButton
+wait-for no-dialog
+wait 2s
+library switch Other
+wait 2s
+open-file latest-backup
+start library.restore
+wait-for dialog-visible ChooseFileButton
+wait 500ms
+dialog-click ChooseFileButton
+wait 500ms
+dialog-click NextButton
+wait-for dialog-visible RestoreAsNewButton
+dialog-shot 11-other-library-dark
+dialog-click RestoreAsNewButton
+wait 1s
+wait-for dialog-visible OpenExistingButton
+dialog-shot 12-already-here-dark
+dialog-click AlreadyCancelButton
+wait-for no-dialog

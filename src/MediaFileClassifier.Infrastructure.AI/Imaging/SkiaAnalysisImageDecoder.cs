@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.AI.Embeddings;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using SkiaSharp;
 
 namespace MediaFileClassifier.Infrastructure.AI.Imaging;
@@ -8,7 +10,8 @@ namespace MediaFileClassifier.Infrastructure.AI.Imaging;
 /// Decodes with SkiaSharp the way the SigLIP 2 preprocessing does (D244), but at the size the item's analyzers need
 /// together, and shrinks with high-quality sampling.
 /// </summary>
-internal sealed class SkiaAnalysisImageDecoder : IAnalysisImageDecoder
+/// <param name="converter">Converts the formats SkiaSharp can't read.</param>
+internal sealed class SkiaAnalysisImageDecoder(IImageConverter converter) : IAnalysisImageDecoder
 {
     /// <inheritdoc />
     public DecodedImage Decode(ReadOnlyMemory<byte> encoded, int minShortSide, int minLongestEdge, string? name = null)
@@ -16,7 +19,7 @@ internal sealed class SkiaAnalysisImageDecoder : IAnalysisImageDecoder
         ArgumentOutOfRangeException.ThrowIfNegative(minShortSide);
         ArgumentOutOfRangeException.ThrowIfNegative(minLongestEdge);
 
-        using var data = SKData.CreateCopy(encoded.Span);
+        using var data = ToData(converter.ConvertIfNeeded(encoded, maxLongestEdge: null, CancellationToken.None));
         using var codec = SKCodec.Create(data) ?? throw new InvalidDataException($"The picture {name} can't be decoded.");
         var size = DecodeSize(codec, minShortSide, minLongestEdge);
         var info = new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
@@ -47,7 +50,7 @@ internal sealed class SkiaAnalysisImageDecoder : IAnalysisImageDecoder
         var sourceInfo = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         using var source = new SKBitmap();
         var pixels = image.Pixels.ToArray();
-        var handle = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+        var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
         try
         {
             source.InstallPixels(sourceInfo, handle.AddrOfPinnedObject(), sourceInfo.RowBytes);
@@ -83,5 +86,17 @@ internal sealed class SkiaAnalysisImageDecoder : IAnalysisImageDecoder
         }
 
         return size;
+    }
+
+    // Pinned rather than copied: a converted picture can take hundreds of megabytes.
+    private static SKData ToData(ReadOnlyMemory<byte> image)
+    {
+        if (!MemoryMarshal.TryGetArray(image, out var segment) || segment.Count == 0)
+        {
+            return SKData.CreateCopy(image.Span);
+        }
+
+        var handle = GCHandle.Alloc(segment.Array, GCHandleType.Pinned);
+        return SKData.Create(handle.AddrOfPinnedObject() + segment.Offset, segment.Count, (_, _) => handle.Free());
     }
 }

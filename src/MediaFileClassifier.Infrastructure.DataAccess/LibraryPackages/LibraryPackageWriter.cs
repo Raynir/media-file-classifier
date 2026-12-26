@@ -311,10 +311,11 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
                     var found = new List<Id<MediaItem>>();
                     foreach (var chunk in options.ItemIds!.Distinct().Chunk(PageSize))
                     {
-                        found.AddRange(await live.Where(item => chunk.Contains(item.Id)).Select(item => item.Id).ToListAsync(cancellationToken).ConfigureAwait(false));
+                        // With the RAW files hidden behind the selected pictures: every file has its own row.
+                        found.AddRange(await live.Where(item => chunk.Contains(item.Id) || db.ItemPairs.Any(pair => pair.ItemId == item.Id && chunk.Contains(pair.MainItemId))).Select(item => item.Id).ToListAsync(cancellationToken).ConfigureAwait(false));
                     }
 
-                    return found;
+                    return [.. found.Distinct()];
             }
         }
 

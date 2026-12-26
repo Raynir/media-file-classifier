@@ -107,5 +107,7 @@ public sealed class CompactDatabaseHandlerTests
         public Task<IntegrityCheckResult> CheckIntegrityAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task BackupAsync(string destinationPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task BackupAsync(string destinationPath, IProgress<double>? progress, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

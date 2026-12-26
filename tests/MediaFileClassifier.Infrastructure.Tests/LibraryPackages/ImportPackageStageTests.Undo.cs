@@ -8,8 +8,10 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.DataAccess.LibraryBackups;
 using MediaFileClassifier.Infrastructure.Jobs;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
@@ -18,12 +20,18 @@ using MediaFileClassifier.Infrastructure.Tests.Jobs;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
+using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
+using MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
+using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ExpireImportBackups;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportChanges;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
+using MediaFileClassifier.UseCases.Maintenance.CheckIntegrity;
 using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -161,6 +169,97 @@ public sealed partial class ImportPackageStageTests
 
         Assert.Equal(UndoImportOutcome.ImportRunning, (await app.UndoAsync(import.Id)).Outcome);
         Assert.Equal([import.BackupFileName], Backups());
+    }
+
+    // MFC-365: the undo closes and opens the library itself, so it must not wait for the switch that waits for it.
+    [Theory]
+    [InlineData("before the library closes")]
+    [InlineData("while it's closed")]
+    [InlineData("during the check at the end")]
+    public async Task Undo_AnotherLibraryIsOpenedMeanwhile_ThatOneOpensOnceTheUndoHasEnded(string when)
+    {
+        await FavoriteInPackageAsync("album/beach.jpg");
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var first = app.Layout.RootDirectory;
+        var other = await CreateOtherLibraryAsync();
+        Task<OpenLibraryResult>? switching = null;
+        undoStep.Reached = async step =>
+        {
+            if (step == when)
+            {
+                undoStep.Reached = _ => Task.CompletedTask;
+                switching = await ClickAsync(() => app.Sender.Send(new OpenLibraryCommand(other), Token));
+            }
+        };
+
+        var undone = await app.UndoAsync(import.Id).WaitAsync(TimeSpan.FromSeconds(60), Token);
+        Assert.NotNull(switching);
+        var opened = await switching.WaitAsync(TimeSpan.FromSeconds(60), Token);
+
+        Assert.Equal(UndoImportOutcome.Done, undone.Outcome);
+        Assert.True(opened.Succeeded);
+        Assert.Equal(other, app.Layout.RootDirectory);
+        Assert.Empty(await app.ActivityAsync());
+
+        Assert.True((await app.Sender.Send(new OpenLibraryCommand(first), Token)).Succeeded);
+        Assert.False(await app.IsFavoriteAsync(Target("beach").Id));
+        Assert.Null(await app.Library.ImportReport.GetAsync(Token));
+        Assert.Single(await app.ActivityAsync());
+    }
+
+    [Fact]
+    public async Task Undo_TheLibraryIsClosedMeanwhile_ItClosesOnceTheUndoHasEnded()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var library = app.Library;
+        Task? closing = null;
+        undoStep.Reached = async step =>
+        {
+            if (step == "while it's closed")
+            {
+                undoStep.Reached = _ => Task.CompletedTask;
+                closing = await ClickAsync(() => app.Switcher.CloseAsync(library));
+            }
+        };
+
+        var undone = await app.UndoAsync(import.Id).WaitAsync(TimeSpan.FromSeconds(60), Token);
+        Assert.NotNull(closing);
+        await closing.WaitAsync(TimeSpan.FromSeconds(60), Token);
+
+        Assert.Equal(UndoImportOutcome.Done, undone.Outcome);
+        Assert.Null(app.Session.Current);
+    }
+
+    // A restore takes the clean-up's gate first and the switcher's turn second. An undo in the other order never ends.
+    [Fact]
+    public async Task Undo_ARestoreStartsMeanwhile_BothEnd()
+    {
+        var import = await ImportAsync();
+        await using var app = await OpenInAppAsync();
+        var library = app.Library;
+        Task? restoring = null;
+        undoStep.Reached = async step =>
+        {
+            if (step == "before the library closes")
+            {
+                undoStep.Reached = _ => Task.CompletedTask;
+                restoring = await ClickAsync(async () =>
+                {
+                    using (await app.Cleanup.PauseAsync(Token))
+                    {
+                        await app.Switcher.CloseAsync(library);
+                    }
+                });
+            }
+        };
+
+        var undone = await app.UndoAsync(import.Id).WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Assert.NotNull(restoring);
+        await restoring.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        Assert.Equal(UndoImportOutcome.Done, undone.Outcome);
     }
 
     [Fact]
@@ -312,7 +411,7 @@ public sealed partial class ImportPackageStageTests
 
         // Once the restored file fails to open, the database that was moved aside is held, so it can't be moved back.
         await using var app = await OpenInAppAsync(() =>
-            held ??= new FileStream(Assert.Single(Directory.GetFiles(backups, "library-damaged-*.db")), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            held ??= new FileStream(Assert.Single(Directory.GetFiles(backups, "library-replaced-*.db")), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
         try
         {
             var result = await app.UndoAsync(id);
@@ -334,7 +433,7 @@ public sealed partial class ImportPackageStageTests
         await using var app = await OpenInAppAsync();
         set.Target.Clock.Advance(PackageImport.UndoPeriod);
         var opener = new OpenLibraryCommandHandler(
-            set.Target.Store, app.Session, new ImportTestSettings(), set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance, app.Sender);
+            set.Target.Store, app.Switcher, new ImportTestSettings(), set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance, app.Sender);
         var directory = app.Layout.RootDirectory;
         await app.Session.SetCurrentAsync(null);
 
@@ -419,6 +518,52 @@ public sealed partial class ImportPackageStageTests
         Assert.Equal(1, (await app.ChangesAsync(import.Id))!.ItemsRemoved);
     }
 
+    // MFC-365: the package copy isn't part of a backup, so the older report meets the newer import's package.
+    [Fact]
+    public async Task Review_AfterARestoreToBeforeASecondImport_DoesNotUseTheSecondPackage()
+    {
+        await RunAsync();
+        var size = new FileInfo(set.PackagePath).Length;
+        sender.Tick();
+        var backup = (await sender.Send(new CreateLibraryBackupCommand { Library = Library }, Token)).Backup!.Path;
+
+        sender.Tick();
+
+        // Another export of the same items a moment later: other values, the same size.
+        await FavoriteInPackageAsync("album/name.jpg");
+        await ExecuteAsync(set.PackagePath, "UPDATE manifest SET value = replace(value, substr(value, 1, 23), strftime('%Y-%m-%dT%H:%M:%f', substr(value, 1, 23), '+0.001 seconds')) WHERE key = 'created_at'");
+        Assert.Equal(size, new FileInfo(set.PackagePath).Length);
+        await RunAsync();
+        await using var app = await OpenInAppAsync();
+        Assert.True((await app.Sender.Send(new RestoreLibraryFromBackupCommand(backup), Token)).Succeeded);
+
+        await using var restored = CreateScheduler(app.Library);
+        var merged = await new ResolvePackageImportHandler(CreateSupport(), set.Target.Clock, NullLogger<ResolvePackageImportHandler>.Instance, new CurrentJobSystem(restored), set.Reader())
+            .Handle(new MergePackageMatchesCommand([new PackageMergePair(Package("name.jpg"), Target("name").Id)]), Token);
+        var details = await new GetPackageReviewDetailsQueryHandler(app.Session, set.Reader()).Handle(new GetPackageReviewDetailsQuery([Package("name.jpg")]), Token);
+
+        Assert.Equal(PackageResolveOutcome.PackageCopyChanged, merged.Outcome);
+        Assert.False(await app.IsFavoriteAsync(Target("name").Id));
+        Assert.Equal(PackageResolveOutcome.PackageCopyChanged, details.Outcome);
+        Assert.Empty(details.Items);
+    }
+
+    // Starts what the user does meanwhile, which isn't part of the undo's flow, and doesn't wait for its end.
+    private static Task<T> ClickAsync<T>(Func<T> start)
+        where T : Task
+    {
+        using (ExecutionContext.SuppressFlow())
+        {
+            return Task.Factory.StartNew(start, Token, TaskCreationOptions.None, TaskScheduler.Default);
+        }
+    }
+
+    private async Task<string> CreateOtherLibraryAsync()
+    {
+        await using var other = await set.Target.Store.CreateAsync(Path.GetDirectoryName(Layout.RootDirectory)!, "other", Token);
+        return other.Layout.RootDirectory;
+    }
+
     private async Task<PackageImport> ImportAsync()
     {
         await RunAsync();
@@ -439,23 +584,65 @@ public sealed partial class ImportPackageStageTests
             .AddSingleton<TimeProvider>(set.Target.Clock)
             .AddSingleton<ILibraryStore>(set.Target.Store)
             .AddSingleton<ILibrarySession>(session)
+            .AddSingleton<LibraryWorkRegistry>()
+            .AddSingleton<PackageExports>()
+            .AddSingleton<LibrarySwitcher>()
             .AddSingleton(imports)
             .AddSingleton<ActivityChanges>()
+            .AddSingleton<ILibraryRestoreFiles>(CreateRestoreFiles())
+            .AddSingleton<KeptLibraryCleanup>()
+            .AddSingleton<LibraryRestorer>()
             .AddMediatR(config => config.RegisterServicesFromAssembly(typeof(UseCasesModule).Assembly))
 
             // Without the folder check, which needs the file system services.
-            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(_ => new HookedOpen(
-                new OpenLibraryCommandHandler(set.Target.Store, session, settings, set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance),
-                afterFailedOpen))
+            .AddTransient<IRequestHandler<OpenLibraryCommand, OpenLibraryResult>>(provider => new HookedOpen(
+                new OpenLibraryCommandHandler(set.Target.Store, provider.GetRequiredService<LibrarySwitcher>(), settings, set.Target.Clock, NullLogger<OpenLibraryCommandHandler>.Instance),
+                afterFailedOpen,
+                undoStep))
+            .AddSingleton(undoStep)
+            .AddTransient(typeof(IPipelineBehavior<,>), typeof(UndoSteps<,>))
             .AddTransient<IRequestHandler<CheckFolderAvailabilityCommand, IReadOnlyList<IndexedFolder>>, NoFolderCheck>()
             .BuildServiceProvider();
         return new App(session, services);
     }
 
-    private sealed class HookedOpen(OpenLibraryCommandHandler inner, Action? afterFailure) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
+    private LibraryRestoreFiles CreateRestoreFiles() => new(
+        new LibraryBackupFiles(set.Target.Store, set.Target.Clock, NullLogger<LibraryBackupFiles>.Instance),
+        set.Target.Store,
+        set.Target.Clock,
+        NullLogger<LibraryRestoreFiles>.Instance);
+
+    private readonly UndoStep undoStep = new();
+
+    // Tells where an undo is.
+    private sealed class UndoStep
+    {
+        public Func<string, Task> Reached { get; set; } = _ => Task.CompletedTask;
+    }
+
+    private sealed class UndoSteps<TRequest, TResponse>(UndoStep step) : IPipelineBehavior<TRequest, TResponse>
+        where TRequest : notnull
+    {
+        public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+        {
+            if (request is RestoreDatabaseCommand)
+            {
+                await step.Reached("before the library closes");
+            }
+            else if (request is CheckLibraryIntegrityQuery)
+            {
+                await step.Reached("during the check at the end");
+            }
+
+            return await next(cancellationToken);
+        }
+    }
+
+    private sealed class HookedOpen(OpenLibraryCommandHandler inner, Action? afterFailure, UndoStep step) : IRequestHandler<OpenLibraryCommand, OpenLibraryResult>
     {
         public async Task<OpenLibraryResult> Handle(OpenLibraryCommand request, CancellationToken cancellationToken)
         {
+            await step.Reached("while it's closed");
             var result = await inner.Handle(request, cancellationToken);
             if (!result.Succeeded)
             {
@@ -478,6 +665,10 @@ public sealed partial class ImportPackageStageTests
 
         public ILibrarySession Session => session;
 
+        public KeptLibraryCleanup Cleanup => services.GetRequiredService<KeptLibraryCleanup>();
+
+        public LibrarySwitcher Switcher => services.GetRequiredService<LibrarySwitcher>();
+
         public ISender Sender => services.GetRequiredService<ISender>();
 
         public LibraryLayout Layout => Library.Layout;
@@ -495,7 +686,14 @@ public sealed partial class ImportPackageStageTests
             new ActivityJobRecorder(new JobProgressTracker(services.GetRequiredService<TimeProvider>()), session, services.GetRequiredService<ISender>(), NullLogger<ActivityJobRecorder>.Instance)
                 .RecordAsync(new JobFinishedEventArgs(new JobProgress(Id<ProcessingJob>.New(), type, "Import", [], null), state), Token);
 
-        public Task ExpireAsync() => services.GetRequiredService<ISender>().Send(new ExpireImportBackupsCommand(), Token);
+        // What opening the library does.
+        public async Task ExpireAsync()
+        {
+            await services.GetRequiredService<ISender>().Send(new ExpireImportBackupsCommand(), Token);
+            var cleanup = services.GetRequiredService<KeptLibraryCleanup>();
+            cleanup.Start(Library);
+            await cleanup.Running;
+        }
 
         public async Task<bool> IsFavoriteAsync(Id<Domain.Media.MediaItem> id) => (await Library.Items.GetAsync(id, Token))!.IsFavorite;
 

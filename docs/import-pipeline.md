@@ -43,6 +43,7 @@ What happens to each problem file in the sample corpus:
 | `corrupt.jpg` (damaged) | Error in `import.media`, permanent |
 | `zero-byte.png` | Not registered: discovery skips it as unsupported (`EmptyFile`) and counts it |
 | `audio-only.mp4` (no video track) | Not registered: skipped as unsupported (`NoVideoTrack`) |
+| `video-live-photo.mov` (the video of a Live Photo) | Not registered: skipped as unsupported (`LivePhotoVideo`) |
 | A file locked when discovery reads it | Not registered: counted as unreadable; the next import finds it again |
 | A file locked later | Error in its stage, transient; a retry succeeds once it's unlocked |
 | A missing folder | Not queued: the folder is marked Offline (a folder that goes missing during its import fails the job and is marked Offline too) |
@@ -56,6 +57,21 @@ What happens to each problem file in the sample corpus:
 - **No duplicates:** discovery never registers a path the folder already has, and each stage skips work that's done: a fingerprint or content hash that's there, an item that's already registered.
 - **Interrupted:** work that was running goes back to the queue when the library opens again (D152). When `import.discover` finishes, it also queues every item of the folder still Discovered without work in the job, e.g. a batch written just before the app was killed.
 - **Cancelled:** finished items keep their state, and the rest stay Discovered. The next import of the folder, or the rescan (E02-S04), picks them up.
+
+## RAW and JPEG pairs (E03-S08-T06)
+
+A RAW file and the picture next to it are one item in the app: the picture is shown, searched and analyzed, and the RAW file is hidden behind it. Storage and triggers are in [library-storage.md](library-storage.md).
+
+- **Rules (`RawPairing`):** the same folder and base name ignoring case, and capture dates at most 2 seconds apart when both files have one from EXIF. The picture is the JPEG, or the HEIC when there is no JPEG. With both `.jpg` and `.jpeg`, the `.jpg` is used and the other stays an item of its own. Several RAW files can share one picture.
+- **When:** `ItemPairMaintainer` runs `ItemPairUpdater` one second after the items change, and when a library opens. The order in which the two files are imported doesn't matter.
+- **Analysis:** automatic analysis pairs new files before it queues them, and `AnalysisStage` skips a hidden RAW file. A RAW file that is shown on its own again is analyzed like a new item.
+- **User metadata** is on the picture. Pairing merges what the RAW file has into it, by the rules of a duplicate merge. A RAW file that is shown again gets a copy, and tags rejected on either file stay rejected.
+- **Writes with a hidden RAW file's ID** (`PairedItems`), e.g. from details that were open when its JPEG arrived, go to the picture: fields, tags, favorite and collections. Accepting the RAW file's AI results gives the picture the accepted values, but each file keeps its own review state. New commands that write user metadata by item ID must follow the same rule.
+- **Undo when the pair changed in between:** undoing a bulk edit or a review action also sets back the picture a file is hidden behind now, and a RAW file that was hidden then and is shown now. They get exactly what the edited item had before. Undoing a duplicate merge reverts only what the merge added, on all of these files (`MetadataMergeRecord.PairItems`).
+- **Metadata package import:** an item that matches a hidden RAW file is merged into its picture, and the report shows the picture. The file's technical data and review state aren't taken. If the package has the picture too, that one goes first, and the RAW file's only adds what is missing, without conflicts (`PairedPackageItems`).
+- **Manual order of collections:** both files have the same place (`SharePlaceAsync`). The picture takes the RAW file's place when it joins a collection with it, and a RAW file that is shown again takes the picture's.
+- **A pair starts** when both files are there, or both Missing. It stays while the RAW file is Missing or Excluded. When only the picture is gone, the RAW file is shown.
+- **Remove, restore and forget** act on both files and count them as one. Resolving duplicates removes or trashes only the copy itself: the RAW file behind it stays, and is shown on its own.
 
 ## Duplicate candidates
 

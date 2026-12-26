@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.AI.Imaging;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
@@ -73,7 +74,7 @@ public sealed class AnalysisInputsTests : IAsyncLifetime
         // A 2560 x 1920 JPEG: DCT scaling gives 320 x 240, 640 x 480 or 1280 x 960, or the full size.
         var jpeg = Jpeg(2560, 1920);
 
-        var image = new SkiaAnalysisImageDecoder().Decode(jpeg, minShortSide, minLongestEdge);
+        var image = new SkiaAnalysisImageDecoder(TestImages.Converter).Decode(jpeg, minShortSide, minLongestEdge);
 
         Assert.Equal(expectedShortSide, Math.Min(image.Width, image.Height));
     }
@@ -105,7 +106,7 @@ public sealed class AnalysisInputsTests : IAsyncLifetime
 
     private sealed class CountingDecoder : IAnalysisImageDecoder
     {
-        private readonly SkiaAnalysisImageDecoder inner = new();
+        private readonly SkiaAnalysisImageDecoder inner = new(TestImages.Converter);
 
         public int Decodes { get; private set; }
 

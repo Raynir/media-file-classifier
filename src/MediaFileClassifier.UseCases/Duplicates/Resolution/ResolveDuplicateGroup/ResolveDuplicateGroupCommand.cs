@@ -172,7 +172,9 @@ public sealed class ResolveDuplicateGroupCommandHandler(
 
         if (plan.ToRemove.Count > 0)
         {
-            await sender.Send(new ExcludeItemsCommand(plan.ToRemove), CancellationToken.None).ConfigureAwait(false);
+            // The RAW file hidden behind a removed copy isn't a duplicate, and the user wasn't shown it: it stays, and is
+            // shown on its own.
+            await sender.Send(new ExcludeItemsCommand(plan.ToRemove) { KeepHidden = true }, CancellationToken.None).ConfigureAwait(false);
         }
 
         if (plan.ToTrash.Count > 0)

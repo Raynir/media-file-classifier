@@ -5,7 +5,9 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Pairs;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Review.UndoReviewAction;
@@ -34,18 +36,27 @@ public sealed record UndoReviewActionResult(ReviewUndoAction? Action, IReadOnlyL
 /// <param name="publisher">Publishes the metadata change.</param>
 /// <param name="jobs">Runs the jobs, to cancel a re-analysis, or <see langword="null"/> without background processing.</param>
 /// <param name="sender">Records the event in the activity log, or <see langword="null"/> for none.</param>
+/// <param name="work">The running work a library switch waits for, or <see langword="null"/> for none.</param>
 public sealed class UndoReviewActionCommandHandler(
     ILibrarySession session,
     ReviewUndoStack stack,
     IPublisher publisher,
     IJobSystem? jobs = null,
-    ISender? sender = null)
+    ISender? sender = null,
+    LibraryWorkRegistry? work = null)
     : IRequestHandler<UndoReviewActionCommand, UndoReviewActionResult>
 {
     /// <inheritdoc />
     public async Task<UndoReviewActionResult> Handle(UndoReviewActionCommand request, CancellationToken cancellationToken)
     {
-        if (session.Current is not { } library || stack.Pop() is not { } entry)
+        if (session.Current is not { } library)
+        {
+            return new UndoReviewActionResult(null, []);
+        }
+
+        // A library switch waits for the undo; one that is already closing the library leaves the action to be undone later.
+        using var running = work?.Begin(library, LibraryWorkKind.Undo, cancellationToken);
+        if (running?.Token.IsCancellationRequested == true || stack.Pop() is not { } entry)
         {
             return new UndoReviewActionResult(null, []);
         }
@@ -75,9 +86,35 @@ public sealed class UndoReviewActionCommandHandler(
         }
 
         var restored = new List<Id<MediaItem>>();
+        var others = new List<Id<MediaItem>>();
         var failed = false;
         try
         {
+            // First the other files the values went to when a pair changed (MFC-675): their review state isn't touched.
+            var before = entry.Snapshots.ToDictionary(pair => pair.Key, pair => pair.Value.Metadata.UserLayer);
+            foreach (var (id, layer) in entry.Pictures)
+            {
+                before.TryAdd(id, layer);
+            }
+
+            var followers = await PairedItems.FindFollowersAsync(library, before, entry.Hidden).ConfigureAwait(false);
+            if (entry.Pictures.Count > 0)
+            {
+                // The pictures' own layers, so with their suggestions.
+                await library.Metadata.UpdateManyAsync(
+                    [.. entry.Pictures.Keys],
+                    metadata =>
+                    {
+                        metadata.RestoreUserLayer(entry.Pictures[metadata.ItemId]);
+                        return true;
+                    },
+                    others.AddRange,
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+
+            await PairedItems.RestoreAsync(library, followers, others.AddRange).ConfigureAwait(false);
+            entry = entry with { Hidden = null, Pictures = new Dictionary<Id<MediaItem>, UserLayerSnapshot>() };
+
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
             await library.Items.RestoreReviewAsync(
                 entry.Snapshots.ToDictionary(pair => pair.Key, pair => pair.Value.Review),
@@ -105,17 +142,20 @@ public sealed class UndoReviewActionCommandHandler(
         }
         finally
         {
-            if (restored.Count > 0)
+            if (restored.Count + others.Count > 0)
             {
                 try
                 {
                     await publisher.Publish(
-                        new ItemsMetadataChanged(restored, ItemMetadataChange.Fields | ItemMetadataChange.Tags)
+                        new ItemsMetadataChanged([.. restored, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags)
                         {
                             Fields = Enum.GetValues<DescriptiveField>().ToHashSet(),
                         },
                         CancellationToken.None).ConfigureAwait(false);
-                    await RecordAsync(restored.Count).ConfigureAwait(false);
+                    if (restored.Count > 0)
+                    {
+                        await RecordAsync(restored.Count).ConfigureAwait(false);
+                    }
                 }
                 catch (Exception) when (failed)
                 {
@@ -125,7 +165,7 @@ public sealed class UndoReviewActionCommandHandler(
         }
 
         // Only the items that were put back: one removed since is not shown again.
-        var restoredSet = restored.ToHashSet();
+        var restoredSet = restored.Concat(others).ToHashSet();
         return new UndoReviewActionResult(entry.Action, [.. entry.ItemIds.Where(restoredSet.Contains)]);
 
         async Task RecordAsync(int count)
@@ -136,7 +176,7 @@ public sealed class UndoReviewActionCommandHandler(
                     new RecordActivityCommand(
                         ActivityEventType.Review,
                         Counts: new Dictionary<string, long> { [ActivityCounts.Restored] = count },
-                        ItemId: entry.ItemIds.Count == 1 ? entry.ItemIds[0] : null),
+                        ItemId: entry.ItemIds.Count == 1 ? entry.ItemIds[0] : null) { Library = library },
                     CancellationToken.None).ConfigureAwait(false);
             }
         }

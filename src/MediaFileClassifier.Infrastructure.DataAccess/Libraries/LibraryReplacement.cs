@@ -178,7 +178,7 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
                 {
                     await ForwardAsync(journal).ConfigureAwait(false);
                 }
-                else
+                else if (!journal.FinishAfterCrash || !File.Exists(layout.DatabasePath))
                 {
                     await BackwardAsync(journal).ConfigureAwait(false);
                     if (journal.FinishAfterCrash && !File.Exists(layout.DatabasePath))
@@ -360,8 +360,8 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
         }
     }
 
-    // Gone since the swap began, not moved into the library: then the database that was there would be in the other place.
-    // The database is the first part, so no other one has been moved either.
+    // Not where it was, and not known to be in the library: then the database that was there would be in the other place.
+    // A database in the library can be either one, if the other place was emptied, so nothing next to it may be moved.
     private bool IsSourceGone(SwapJournal journal) =>
         !Exists(PathOf(layout, journal.Source, LibraryLayout.DatabaseFileName))
         && !(Exists(layout.DatabasePath) && Exists(PathOf(layout, journal.Keep, LibraryLayout.DatabaseFileName)));
@@ -397,7 +397,7 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
     [LoggerMessage(Level = LogLevel.Warning, Message = "Replacing the data of library {Directory} was cut short; it was {Outcome}")]
     private partial void LogRecovered(string directory, string outcome);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "{Path}, which was being put back into library {Directory}, is gone; the library keeps the database it has")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Path}, which was being put back into library {Directory}, is gone; the library keeps the files it has")]
     private partial void LogSourceGone(string path, string directory);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} can't be read and is ignored")]

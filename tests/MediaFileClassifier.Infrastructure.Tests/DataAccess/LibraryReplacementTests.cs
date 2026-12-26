@@ -231,6 +231,19 @@ public sealed class LibraryReplacementTests : IDisposable
     }
 
     [Fact]
+    public async Task Recovery_PutBackAlready_AndTheReplacedDatabaseIsGone_KeepsTheWal()
+    {
+        var (test, layout) = Create("put back a database");
+        await KillAsync(layout, test, await CountStepsAsync("put back a database"));
+        File.Delete(PartPath(layout, test.Keep, "library.db"));
+
+        await RecoverAsync(layout);
+
+        AssertPlace(layout, place: null, test.Source, "source");
+        Assert.False(LibraryReplacement.IsPending(layout));
+    }
+
+    [Fact]
     public async Task Recovery_NoDatabaseIsLeft_IsReportedEveryTime()
     {
         var (test, layout) = Create("put back a database");

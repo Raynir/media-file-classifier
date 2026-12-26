@@ -1,7 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Libraries.DeleteLibrary;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.ViewModels.Libraries;
@@ -12,7 +16,8 @@ namespace MediaFileClassifier.Ui.ViewModels.Libraries;
 /// </summary>
 /// <param name="sender">Sends the use cases.</param>
 /// <param name="localizer">UI strings.</param>
-public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer localizer) : ViewModelBase
+/// <param name="backups">Where the library's backups go.</param>
+public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer localizer, LibraryBackupSettings backups) : ViewModelBase
 {
     private string? directory;
     private bool loadFailed;
@@ -84,6 +89,17 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
     public string? LibraryDirectory => directory;
 
     /// <summary>
+    /// Gets how many backups of the library stay after the delete, or <see langword="null"/> (D1092).
+    /// </summary>
+    [ObservableProperty]
+    public partial string? KeptBackups { get; private set; }
+
+    /// <summary>
+    /// Gets the task that looks for the backups.
+    /// </summary>
+    internal Task KeptBackupsChecked { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
     /// Reads the library: its name and item count, or why it can't be deleted.
     /// </summary>
     /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
@@ -103,6 +119,35 @@ public sealed partial class DeleteLibraryViewModel(ISender sender, Localizer loc
         loadFailed = info.Error is not null;
         Error = info.Error is { } error ? localizer.Get("LibraryOpenError_" + error) : null;
         OnPropertyChanged(nameof(CanConfirm));
+
+        // Not awaited: the folder may be on a drive that takes long to answer, and deleting doesn't wait for it.
+        KeptBackupsChecked = info.LibraryId is { } id ? ShowKeptBackupsAsync(id) : Task.CompletedTask;
+    }
+
+    // Said only for backups that are found: a folder that can't be read says nothing.
+    private async Task ShowKeptBackupsAsync(Id<Library> libraryId)
+    {
+        if (backups.ChosenFolder(libraryId) is not { } folder)
+        {
+            return;
+        }
+
+        LibraryBackupFileList list;
+        try
+        {
+            list = await Task.Run(() => sender.Send(new GetLibraryBackupFilesQuery(folder, libraryId)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        if (list.Backups.Count > 0)
+        {
+            KeptBackups = list.Backups.Count == 1
+                ? localizer.Format("DeleteLibrary_BackupsKept_One", folder)
+                : localizer.Format("DeleteLibrary_BackupsKept_Other", Format.Number((long)list.Backups.Count), folder);
+        }
     }
 
     // A failed delete can be tried again: typing clears its message. Why the library can't be deleted at all stays.

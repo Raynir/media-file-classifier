@@ -23,4 +23,11 @@ public interface IBackupDialogs
     /// <param name="restoreId">The restore.</param>
     /// <returns>A task that completes when the window is closed.</returns>
     Task ShowUndoRestoreAsync(string restoreId);
+
+    /// <summary>
+    /// Restores a backup as a new library (design section 5).
+    /// </summary>
+    /// <param name="backupPath">The backup, or <see langword="null"/> to ask for a file first.</param>
+    /// <returns>A task that completes when the window is closed, or no file was chosen.</returns>
+    Task ShowRestoreAsNewAsync(string? backupPath);
 }

@@ -8365,4 +8365,40 @@ Destination: {2}</value>
   <data name="LibraryInfo_IncludesPairedRaw" xml:space="preserve">
     <value>Includes paired RAW files.</value>
   </data>
+  <data name="RestoreNew_Title" xml:space="preserve">
+    <value>Restore as a new library</value>
+  </data>
+  <data name="RestoreNew_Button" xml:space="preserve">
+    <value>Restore as a new library…</value>
+  </data>
+  <data name="RestoreNew_Heading" xml:space="preserve">
+    <value>Backup of {0}</value>
+  </data>
+  <data name="RestoreNew_Folders" xml:space="preserve">
+    <value>The library remembers its folders. Connect their drives to see the photos and videos.</value>
+  </data>
+  <data name="RestoreNew_Already" xml:space="preserve">
+    <value>{0} is already on this computer, in {1}.</value>
+  </data>
+  <data name="RestoreNew_OpenIt" xml:space="preserve">
+    <value>Open it</value>
+  </data>
+  <data name="RestoreNew_CouldNotOpen" xml:space="preserve">
+    <value>{0} couldn't be opened. You can restore this backup as a new library; the one in {1} stays as it is.</value>
+  </data>
+  <data name="RestoreNew_SecondName" xml:space="preserve">
+    <value>{0} (restored)</value>
+  </data>
+  <data name="RestoreNew_Done_Toast" xml:space="preserve">
+    <value>{0} was restored and is open.</value>
+  </data>
+  <data name="Welcome_RestoreBackup" xml:space="preserve">
+    <value>Restore from a backup…</value>
+  </data>
+  <data name="DeleteLibrary_BackupsKept_One" xml:space="preserve">
+    <value>1 backup in {0} is kept.</value>
+  </data>
+  <data name="DeleteLibrary_BackupsKept_Other" xml:space="preserve">
+    <value>{0} backups in {1} are kept.</value>
+  </data>
 </root>

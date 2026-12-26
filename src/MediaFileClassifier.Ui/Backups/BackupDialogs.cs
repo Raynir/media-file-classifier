@@ -11,10 +11,16 @@ namespace MediaFileClassifier.Ui.Backups;
 /// </summary>
 /// <param name="backUp">Makes the Back up window's view model.</param>
 /// <param name="restore">Makes the Restore window's view model.</param>
+/// <param name="restoreAsNew">Makes the Restore as a new library window's view model.</param>
 /// <param name="localizer">UI strings.</param>
-public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<RestoreLibraryViewModel> restore, Localizer localizer) : IBackupDialogs
+public sealed class BackupDialogs(
+    Func<BackUpLibraryViewModel> backUp,
+    Func<RestoreLibraryViewModel> restore,
+    Func<RestoreAsNewLibraryViewModel> restoreAsNew,
+    Localizer localizer) : IBackupDialogs
 {
     private Window? backUpWindow;
+    private bool restoringAsNew;
 
     /// <inheritdoc />
     public async Task ShowBackUpAsync()
@@ -63,6 +69,46 @@ public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<Rest
         return Task.CompletedTask;
     });
 
+    /// <inheritdoc />
+    public async Task ShowRestoreAsNewAsync(string? backupPath)
+    {
+        if (restoringAsNew || Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
+        {
+            return;
+        }
+
+        restoringAsNew = true;
+        try
+        {
+            var viewModel = restoreAsNew();
+            if ((backupPath ?? await viewModel.PickBackupAsync()) is not { } path)
+            {
+                return;
+            }
+
+            var dialog = CreateWindow(localizer["RestoreNew_Title"], viewModel);
+            viewModel.CloseRequested += (_, _) => dialog.Close();
+
+            var owner = main.OwnedWindows.LastOrDefault() ?? main;
+            using var held = HoldWhileRunning(dialog, owner, main, () => viewModel.IsRunning);
+            try
+            {
+                var initialized = viewModel.InitializeAsync(path);
+                var shown = dialog.ShowDialog(owner);
+                await initialized;
+                await shown;
+            }
+            finally
+            {
+                viewModel.WindowClosed();
+            }
+        }
+        finally
+        {
+            restoringAsNew = false;
+        }
+    }
+
     private async Task ShowAsync(Func<RestoreLibraryViewModel, Task> initialize)
     {
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
@@ -72,6 +118,7 @@ public sealed class BackupDialogs(Func<BackUpLibraryViewModel> backUp, Func<Rest
 
         var viewModel = restore();
         viewModel.BackUp = ShowBackUpAsync;
+        viewModel.RestoreAsNew = ShowRestoreAsNewAsync;
         viewModel.Undo = ShowUndoRestoreAsync;
         var dialog = CreateWindow(localizer["Restore_Title"], viewModel);
         viewModel.CloseRequested += (_, _) => dialog.Close();

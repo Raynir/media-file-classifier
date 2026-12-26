@@ -19,6 +19,26 @@ public sealed class RestoreLibraryViewModelTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public Task Next_OnAnotherLibrarysBackup_OffersANewLibrary() => TestApp.RunAsync(async () =>
+    {
+        restore.Check = _ => new LibraryBackupCheck(RestoreSourceState.Ok) { LibraryName = "Trips" };
+        var window = await restore.OpenAsync();
+        string? asked = null;
+        window.RestoreAsNew = path =>
+        {
+            asked = path;
+            return Task.CompletedTask;
+        };
+
+        await window.NextCommand.ExecuteAsync(null);
+
+        Assert.True(window.HasOtherLibraryBackup);
+        await window.RestoreAsNewLibraryCommand.ExecuteAsync(null);
+        Assert.Equal(@"E:\Backups\a.mfcbackup", asked);
+        Assert.True(restore.Closed);
+    });
+
+    [Fact]
     public async Task Initialize_ListsTheBackups_NewestChosen()
     {
         restore.List = new(true,

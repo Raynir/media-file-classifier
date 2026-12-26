@@ -132,6 +132,27 @@ public sealed class LibraryWorkRegistry
         }
     }
 
+    /// <summary>
+    /// For quitting, after <see cref="FinishUndosAsync"/>: stops the merges of an import's confirmed matches and waits
+    /// until what they merged is stored and queued for embedding (MFC-1202). That takes a moment, not the whole merge.
+    /// </summary>
+    /// <returns>A task that completes when they have ended.</returns>
+    public Task StopImportMergesAsync()
+    {
+        LibraryWork[] stopping;
+        lock (gate)
+        {
+            stopping = [.. running.Where(work => work.Kind == LibraryWorkKind.ImportMerge)];
+        }
+
+        foreach (var work in stopping)
+        {
+            work.Cancel();
+        }
+
+        return Task.WhenAll(stopping.Select(work => work.Ended));
+    }
+
     internal void Remove(LibraryWork work)
     {
         lock (gate)

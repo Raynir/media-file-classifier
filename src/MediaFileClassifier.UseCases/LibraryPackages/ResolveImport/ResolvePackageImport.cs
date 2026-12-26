@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -14,12 +15,26 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 /// pair is a package item and the library item it merges into. The items merge from the package copy kept in the library
 /// (<c>imports/last.mfcpkg</c>), without the package's collections and saved searches, which the import merged already.
 /// Items that are merged already are left alone (and counted in <see cref="PackageResolveResult.IgnoredCount"/>), so
-/// repeating a choice changes nothing. All the pairs given are merged in one write transaction, with the copy opened
-/// once: a cancel or a failure leaves the library as it was. Pairs whose library item is gone are left out, and the
-/// others are merged.
+/// repeating a choice changes nothing. The copy is opened once, and the pairs are merged in parts of about 200, each one
+/// write transaction together with its decisions (MFC-1202). So a cancel, a failure or the library closing keeps the parts
+/// merged so far, and the report lists only the others as open. Pairs whose library item is gone are left out, and the others
+/// are merged.
 /// </summary>
 /// <param name="Pairs">The confirmed pairs; a package item may come with several library items.</param>
-public sealed record MergePackageMatchesCommand(IReadOnlyList<PackageMergePair> Pairs) : IRequest<PackageResolveResult>;
+public sealed record MergePackageMatchesCommand(IReadOnlyList<PackageMergePair> Pairs) : IRequest<PackageResolveResult>
+{
+    /// <summary>
+    /// Gets what is told how many of the package items are merged and stored so far, after each part, or <c>null</c>.
+    /// </summary>
+    public IProgress<PackageResolveProgress>? Progress { get; init; }
+}
+
+/// <summary>
+/// How far a merge of confirmed matches is.
+/// </summary>
+/// <param name="Done">Package items merged and stored.</param>
+/// <param name="Total">Package items to merge.</param>
+public sealed record PackageResolveProgress(int Done, int Total);
 
 /// <summary>
 /// Stores that Needs review items were skipped (they're listed as unmatched then), or that they are to be reviewed again.
@@ -52,6 +67,11 @@ public sealed record PackageResolveResult(PackageResolveOutcome Outcome, int Mer
     /// Gets whether the library changed. After <see cref="PackageResolveOutcome.DecisionNotStored"/> it did.
     /// </summary>
     public bool LibraryChanged => MergedCount > 0 || Outcome == PackageResolveOutcome.DecisionNotStored;
+
+    /// <summary>
+    /// Gets the package items a merge stored as merged in the report.
+    /// </summary>
+    public IReadOnlyList<Guid> MergedPackageItemIds { get; init; } = [];
 }
 
 /// <summary>
@@ -102,10 +122,22 @@ public enum PackageResolveOutcome
     UnknownChoice,
 
     /// <summary>
-    /// The library was changed, but the choice couldn't be stored, so the report still shows it as open. Choosing again is
-    /// harmless.
+    /// The library took a conflict's value, but the choice couldn't be stored, so the report still shows it as open.
+    /// Choosing again is harmless.
     /// </summary>
     DecisionNotStored,
+
+    /// <summary>
+    /// The merge was cancelled, or its library closed. What was merged until then is kept and stored
+    /// (<see cref="PackageResolveResult.MergedPackageItemIds"/>); the others are still open.
+    /// </summary>
+    Stopped,
+
+    /// <summary>
+    /// The merge failed after a part of it was stored (<see cref="PackageResolveResult.MergedPackageItemIds"/>); the others
+    /// are still open. A failure before that is thrown.
+    /// </summary>
+    Interrupted,
 }
 
 /// <summary>
@@ -120,29 +152,41 @@ internal static class PackageResolveLock
 
 /// <summary>
 /// Handles <see cref="MergePackageMatchesCommand"/>, <see cref="DecidePackageMatchesCommand"/> and
-/// <see cref="ResolvePackageConflictsCommand"/>. Resolving isn't a job, so it can't be cancelled by the job system; a
-/// cancelled token rolls an unfinished merge back.
+/// <see cref="ResolvePackageConflictsCommand"/>. Resolving isn't a job, so it can't be cancelled by the job system: a merge
+/// registers as work on its library, which closing the library stops.
 /// </summary>
 /// <param name="support">Builds the merge options and announces the changes.</param>
 /// <param name="clock">Clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="jobs">The job system, or <c>null</c> where there's none.</param>
 /// <param name="reader">Opens the package copy, or <c>null</c> where packages can't be read.</param>
+/// <param name="work">Where a merge registers while it runs, or <c>null</c> where nothing closes the library.</param>
 public sealed class ResolvePackageImportHandler(
     PackageMergeSupport support,
     TimeProvider clock,
     ILogger<ResolvePackageImportHandler> logger,
     IJobSystem? jobs = null,
-    ILibraryPackageReader? reader = null) :
+    ILibraryPackageReader? reader = null,
+    LibraryWorkRegistry? work = null) :
     IRequestHandler<MergePackageMatchesCommand, PackageResolveResult>,
     IRequestHandler<DecidePackageMatchesCommand, PackageResolveResult>,
     IRequestHandler<ResolvePackageConflictsCommand, PackageResolveResult>
 {
+    // Small enough that another write or a close waits well under a second; each part costs one commit.
+    internal int PartSize { get; init; } = 200;
+
     /// <inheritdoc />
-    public Task<PackageResolveResult> Handle(MergePackageMatchesCommand request, CancellationToken cancellationToken)
+    public async Task<PackageResolveResult> Handle(MergePackageMatchesCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return RunAsync((scheduler, token) => MergeAsync(scheduler, request.Pairs, token), cancellationToken);
+        try
+        {
+            return await RunAsync((scheduler, token) => MergeAsync(scheduler, request, token), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new(PackageResolveOutcome.Stopped);
+        }
     }
 
     /// <inheritdoc />
@@ -204,7 +248,22 @@ public sealed class ResolvePackageImportHandler(
         return new(PackageResolveOutcome.Done);
     }
 
-    private async Task<PackageResolveResult> MergeAsync(IJobScheduler scheduler, IReadOnlyList<PackageMergePair> requested, CancellationToken cancellationToken)
+    private async Task<PackageResolveResult> MergeAsync(IJobScheduler scheduler, MergePackageMatchesCommand request, CancellationToken cancellationToken)
+    {
+        using var running = work?.Begin(scheduler.Library, LibraryWorkKind.ImportMerge, cancellationToken);
+        var token = running?.Token ?? cancellationToken;
+        try
+        {
+            return await MergeRegisteredAsync(scheduler, request, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Nothing was merged yet.
+            return new(PackageResolveOutcome.Stopped);
+        }
+    }
+
+    private async Task<PackageResolveResult> MergeRegisteredAsync(IJobScheduler scheduler, MergePackageMatchesCommand request, CancellationToken cancellationToken)
     {
         var library = scheduler.Library;
         var overview = await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false);
@@ -213,11 +272,11 @@ public sealed class ResolvePackageImportHandler(
             return new(PackageResolveOutcome.NoReport);
         }
 
-        var packageIds = requested.Select(pair => pair.PackageItemId).Distinct().ToList();
+        var packageIds = request.Pairs.Select(pair => pair.PackageItemId).Distinct().ToList();
         var entries = (await library.ImportReport.GetItemsAsync(packageIds, cancellationToken).ConfigureAwait(false)).ToDictionary(entry => entry.Item.PackageItemId);
         var pairs = new List<PackageMergePair>();
         var ignored = 0;
-        foreach (var pair in requested.Distinct())
+        foreach (var pair in request.Pairs.Distinct())
         {
             if (!entries.TryGetValue(pair.PackageItemId, out var entry)
                 || entry.Item.Outcome != PackageMatchOutcome.NeedsReview
@@ -271,7 +330,6 @@ public sealed class ResolvePackageImportHandler(
             return new(PackageResolveOutcome.PackageCopyChanged);
         }
 
-        PackageMergeResult merge;
         await using (package.ConfigureAwait(false))
         {
             // After a restore, the copy can be of a later import, and merging its values can't be undone.
@@ -293,39 +351,118 @@ public sealed class ResolvePackageImportHandler(
                         : pair with { IsOfHiddenFile = ofHidden.Contains(pair) }).Distinct(),
                 ],
                 pair => pair.IsOfHiddenFile);
-            merge = await library.PackageMerger.MergeAsync(package.ReadPath, targets, setup.Options, null, cancellationToken).ConfigureAwait(false);
 
             // The report's row has the file that was matched.
-            var matched = pairs.Where(pair => mains.ContainsKey(pair.TargetItemId)).ToLookup(pair => (pair.PackageItemId, mains[pair.TargetItemId]), pair => pair.TargetItemId);
-            merge = merge with
+            var matched = pairs.Where(pair => mains.ContainsKey(pair.TargetItemId))
+                .GroupBy(pair => (pair.PackageItemId, mains[pair.TargetItemId]), pair => pair.TargetItemId)
+                .ToDictionary(group => group.Key, group => group.ToList());
+            var options = setup.Options with
             {
-                Changes = [.. merge.Changes.SelectMany(change => matched[(change.PackageItemId, change.TargetItemId)].Select(id => change with { TargetItemId = id }).Prepend(change))],
+                Decision = new(clock.GetUtcNow(), merge => merge with
+                {
+                    Changes = [.. merge.Changes.SelectMany(change => matched.GetValueOrDefault((change.PackageItemId, change.TargetItemId), []).Select(id => change with { TargetItemId = id }).Prepend(change))],
+                }),
             };
-        }
+            var (merges, stop) = await MergePartsAsync(library, package.ReadPath, targets, matched, options, request.Progress, cancellationToken).ConfigureAwait(false);
 
-        // The merge is saved. Whatever happens to the report, the views and the embedding queue must hear of it.
-        try
-        {
-            await library.ImportReport.DecideItemsAsync(
-                [.. pairs.Select(pair => pair.PackageItemId).Distinct()],
-                PackageItemDecision.Merge,
-                clock.GetUtcNow(),
-                merge,
-                CancellationToken.None).ConfigureAwait(false);
-            return new(outcome, merge.MergedCount, goneIds, ignored);
-        }
-#pragma warning disable CA1031
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-#pragma warning restore CA1031
-        {
-            logger.LogError(exception, "Merged {Count} confirmed matches, but couldn't store the decision", merge.MergedCount);
-            return new(PackageResolveOutcome.DecisionNotStored, merge.MergedCount, goneIds, ignored);
-        }
-        finally
-        {
+            // The parts are saved. However the merge ended, the views and the embedding queue must hear of them.
+            var merge = Combine(merges);
             await support.AnnounceAsync(merge, scheduler).ConfigureAwait(false);
+
+            // A file removed while the parts before it were merged took no merge, and its package item is still open.
+            var isComplete = merge.MergedPackageItemIds.Count == targets.Select(pair => pair.PackageItemId).Distinct().Count();
+            return new(stop ?? (isComplete ? outcome : PackageResolveOutcome.ItemGone), merge.MergedCount, goneIds, ignored) { MergedPackageItemIds = merge.MergedPackageItemIds };
         }
     }
+
+    // Merges part by part, until all are merged or something stops it.
+    private async Task<(IReadOnlyList<PackageMergeResult> Merges, PackageResolveOutcome? Stop)> MergePartsAsync(
+        IOpenLibrary library,
+        string packagePath,
+        IReadOnlyList<PackageMergePair> pairs,
+        Dictionary<(Guid PackageItemId, Id<MediaItem> PictureId), List<Id<MediaItem>>> matched,
+        PackageMergeOptions options,
+        IProgress<PackageResolveProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var merges = new List<PackageMergeResult>();
+        var total = pairs.Select(pair => pair.PackageItemId).Distinct().Count();
+        var done = 0;
+        progress?.Report(new(done, total));
+        foreach (var part in PackageMergeParts.Split(pairs, PartSize))
+        {
+            try
+            {
+                // Other writes ran since the last part, so a file can have got its picture meanwhile.
+                var current = merges.Count == 0 ? part : await RedirectAsync(library, part, matched, cancellationToken).ConfigureAwait(false);
+                merges.Add(await library.PackageMerger.MergeAsync(packagePath, current, options, null, cancellationToken).ConfigureAwait(false));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return (merges, PackageResolveOutcome.Stopped);
+            }
+            catch (ObjectDisposedException) when (merges.Count > 0)
+            {
+                // The library closed without stopping this first.
+                return (merges, PackageResolveOutcome.Stopped);
+            }
+#pragma warning disable CA1031
+            catch (Exception exception) when (merges.Count > 0 && exception is not OutOfMemoryException)
+#pragma warning restore CA1031
+            {
+                logger.LogError(exception, "Merging the confirmed matches failed after {Done} of {Total}", done, total);
+                return (merges, PackageResolveOutcome.Interrupted);
+            }
+
+            done += part.Select(pair => pair.PackageItemId).Distinct().Count();
+            progress?.Report(new(done, total));
+        }
+
+        return (merges, null);
+    }
+
+    // Sends what a part has for files that are hidden behind a picture by now to the picture, as before the first part.
+    private static async Task<IReadOnlyList<PackageMergePair>> RedirectAsync(
+        IOpenLibrary library,
+        IReadOnlyList<PackageMergePair> part,
+        Dictionary<(Guid PackageItemId, Id<MediaItem> PictureId), List<Id<MediaItem>>> matched,
+        CancellationToken cancellationToken)
+    {
+        var mains = await library.Pairs.GetMainItemsAsync([.. part.Select(pair => pair.TargetItemId)], cancellationToken).ConfigureAwait(false);
+        if (mains.Count == 0)
+        {
+            return part;
+        }
+
+        foreach (var pair in part)
+        {
+            if (mains.TryGetValue(pair.TargetItemId, out var main))
+            {
+                if (!matched.TryGetValue((pair.PackageItemId, main), out var files))
+                {
+                    matched[(pair.PackageItemId, main)] = files = [];
+                }
+
+                files.Add(pair.TargetItemId);
+            }
+        }
+
+        return PairedPackageItems.Order(
+            [.. part.Select(pair => mains.TryGetValue(pair.TargetItemId, out var main) ? pair with { TargetItemId = main, IsOfHiddenFile = true } : pair)],
+            pair => pair.IsOfHiddenFile);
+    }
+
+    // What the parts did together, as far as announcing it needs.
+    private static PackageMergeResult Combine(IReadOnlyList<PackageMergeResult> merges) =>
+        new(
+            merges.Sum(merge => merge.MergedCount),
+            [.. merges.SelectMany(merge => merge.Changes)],
+            [.. merges.SelectMany(merge => merge.Conflicts)],
+            merges.Sum(merge => merge.SkippedRows))
+        {
+            ItemsToEmbed = [.. merges.SelectMany(merge => merge.ItemsToEmbed).Distinct()],
+            MergedPackageItemIds = [.. merges.SelectMany(merge => merge.MergedPackageItemIds)],
+        };
 
     private async Task<PackageResolveResult> ResolveConflictsAsync(IOpenLibrary library, ResolvePackageConflictsCommand request, CancellationToken cancellationToken)
     {

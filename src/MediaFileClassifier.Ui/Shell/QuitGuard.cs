@@ -185,6 +185,9 @@ public sealed partial class QuitGuard(
     private async Task FinishUndosAsync(Func<Task, Task>? whileUndoing)
     {
         var undos = work?.FinishUndosAsync() ?? Task.CompletedTask;
+
+        // Before the wait for the undos, whose writes would queue behind each part of a merge.
+        await (work?.StopImportMergesAsync() ?? Task.CompletedTask).ConfigureAwait(true);
         if (undos.IsCompleted)
         {
             return;

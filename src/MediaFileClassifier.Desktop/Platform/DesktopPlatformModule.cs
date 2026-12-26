@@ -46,6 +46,7 @@ internal static class DesktopPlatformModule
         services.TryAddSingleton<WindowsUserActivityMonitor>();
         services.TryAddSingleton<IUserActivityMonitor>(provider => provider.GetRequiredService<WindowsUserActivityMonitor>());
         services.TryAddSingleton<IFullScreenMonitor, WindowsFullScreenMonitor>();
+        services.TryAddSingleton<IShutdownBlocker, WindowsShutdownBlocker>();
         return services;
     }
 }

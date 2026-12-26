@@ -4,7 +4,8 @@ namespace MediaFileClassifier.Desktop.Platform;
 
 /// <summary>
 /// Windows functions used by <see cref="WindowsKeyboardLayout"/>, <see cref="WindowsPowerStatus"/>,
-/// <see cref="WindowsUserActivityMonitor"/>, <see cref="WindowsFullScreenMonitor"/> and the <c>--benchmark</c> console output.
+/// <see cref="WindowsUserActivityMonitor"/>, <see cref="WindowsFullScreenMonitor"/>,
+/// <see cref="WindowsShutdownBlocker"/> and the <c>--benchmark</c> console output.
 /// </summary>
 internal static unsafe partial class NativeMethods
 {
@@ -27,6 +28,20 @@ internal static unsafe partial class NativeMethods
     /// <c>GWL_EXSTYLE</c>.
     /// </summary>
     internal const int WindowExtendedStyle = -20;
+
+    /// <summary>
+    /// Says why a window holds up a shutdown.
+    /// </summary>
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ShutdownBlockReasonCreate(nint window, string reason);
+
+    /// <summary>
+    /// Takes the reason back.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ShutdownBlockReasonDestroy(nint window);
 
     /// <summary>
     /// Gets the keyboard layout of a thread; 0 is the calling thread.

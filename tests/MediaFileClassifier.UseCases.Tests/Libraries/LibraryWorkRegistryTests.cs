@@ -71,6 +71,32 @@ public sealed class LibraryWorkRegistryTests : IAsyncDisposable
         Assert.True(work.Token.IsCancellationRequested);
     }
 
+    [Fact]
+    public async Task ReopeningUndo_ClosingDoesNotWaitForIt_ButQuittingDoes()
+    {
+        var undo = registry.TryBeginReopeningUndo();
+
+        // It closes the library itself: waiting for it here would wait for itself.
+        using (await registry.StopAsync(library).WaitAsync(TestWait.DefaultTimeout, Token))
+        {
+        }
+
+        Assert.True(registry.HasRunningUndo);
+        var finishing = registry.FinishUndosAsync();
+        Assert.False(finishing.IsCompleted);
+        undo!.Dispose();
+        await finishing.WaitAsync(TestWait.DefaultTimeout, Token);
+        Assert.False(registry.HasRunningUndo);
+    }
+
+    [Fact]
+    public async Task TryBeginReopeningUndo_WhileQuitting_Refuses()
+    {
+        await registry.FinishUndosAsync();
+
+        Assert.Null(registry.TryBeginReopeningUndo());
+    }
+
     public async ValueTask DisposeAsync()
     {
         await library.DisposeAsync();

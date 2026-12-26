@@ -72,15 +72,16 @@ public sealed class UndoDuplicateResolutionCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (session.Current is not { } library
-            || await library.DuplicateResolutions.GetAsync(request.ResolutionId, cancellationToken).ConfigureAwait(false) is not { } entry)
+        if (session.Current is not { } library)
         {
             return new UndoDuplicateResolutionResult(UndoDuplicateResolutionStatus.NotFound);
         }
 
-        // A library switch waits for the undo; one that is already closing the library leaves the entry as it is.
+        // A library switch or quitting waits for the undo, so it registers before the first await. One that is already
+        // closing the library leaves the entry as it is.
         using var running = work?.Begin(library, LibraryWorkKind.Undo, cancellationToken);
-        if (running?.Token.IsCancellationRequested == true)
+        if (running?.Token.IsCancellationRequested == true
+            || await library.DuplicateResolutions.GetAsync(request.ResolutionId, cancellationToken).ConfigureAwait(false) is not { } entry)
         {
             return new UndoDuplicateResolutionResult(UndoDuplicateResolutionStatus.NotFound);
         }

@@ -7966,4 +7966,172 @@ Destination: {2}</value>
   <data name="PowerSchedule_Name_End" xml:space="preserve">
     <value>End time</value>
   </data>
+  <data name="Command_BackUpLibrary" xml:space="preserve">
+    <value>Back up library…</value>
+  </data>
+  <data name="Backup_Title" xml:space="preserve">
+    <value>Back up library</value>
+  </data>
+  <data name="Backup_Heading" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Backup_Contents" xml:space="preserve">
+    <value>Includes the database, your edits, AI results, custom covers and the pictures used for search. Your photos and videos aren't included.</value>
+  </data>
+  <data name="Backup_Thumbnails" xml:space="preserve">
+    <value>Include thumbnails</value>
+  </data>
+  <data name="Backup_Thumbnails_Extra" xml:space="preserve">
+    <value>+ {0}</value>
+  </data>
+  <data name="Backup_Thumbnails_Name" xml:space="preserve">
+    <value>Include thumbnails, adds {0}</value>
+  </data>
+  <data name="Backup_Thumbnails_Help" xml:space="preserve">
+    <value>Without them, the app makes them again after a restore.</value>
+  </data>
+  <data name="Backup_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Backup_Change" xml:space="preserve">
+    <value>Change…</value>
+  </data>
+  <data name="Backup_Change_Name" xml:space="preserve">
+    <value>Change backup folder</value>
+  </data>
+  <data name="Backup_PickFolder" xml:space="preserve">
+    <value>Choose a backup folder</value>
+  </data>
+  <data name="Backup_SameDrive" xml:space="preserve">
+    <value>Same drive as the library. If the drive fails, both are lost.</value>
+  </data>
+  <data name="Backup_Size" xml:space="preserve">
+    <value>About {0} · needs {1} free on {2}</value>
+  </data>
+  <data name="Backup_Size_Short" xml:space="preserve">
+    <value>Needs {0}, but {1} has {2} free. Choose another folder.</value>
+  </data>
+  <data name="Backup_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Backup_Start" xml:space="preserve">
+    <value>Back up</value>
+  </data>
+  <data name="Backup_Running_Title" xml:space="preserve">
+    <value>Backing up {0}</value>
+  </data>
+  <data name="Backup_Step_Copy" xml:space="preserve">
+    <value>Copying the database</value>
+  </data>
+  <data name="Backup_Step_Pack" xml:space="preserve">
+    <value>Packing</value>
+  </data>
+  <data name="Backup_Step_Check" xml:space="preserve">
+    <value>Checking the backup</value>
+  </data>
+  <data name="Backup_Step_Done" xml:space="preserve">
+    <value>{0}, done</value>
+  </data>
+  <data name="Backup_Step_Current" xml:space="preserve">
+    <value>{0}, {1} percent</value>
+  </data>
+  <data name="Backup_Step_Pending" xml:space="preserve">
+    <value>{0}, not started</value>
+  </data>
+  <data name="Backup_Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="Backup_Running_Help" xml:space="preserve">
+    <value>You can close this window; the backup keeps running.</value>
+  </data>
+  <data name="Backup_CancelRunning" xml:space="preserve">
+    <value>Cancel backup</value>
+  </data>
+  <data name="Backup_RunInBackground" xml:space="preserve">
+    <value>Run in background</value>
+  </data>
+  <data name="Backup_Done_Title" xml:space="preserve">
+    <value>Backup made · {0}</value>
+  </data>
+  <data name="Backup_ShowInFolder" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="Backup_ShowInFolder_Name" xml:space="preserve">
+    <value>Show backup in folder</value>
+  </data>
+  <data name="Backup_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Backup_Failed_Title" xml:space="preserve">
+    <value>Couldn't back up the library</value>
+  </data>
+  <data name="Backup_Failed_FolderNotFound" xml:space="preserve">
+    <value>The backup folder can't be found. Is its drive connected?</value>
+  </data>
+  <data name="Backup_Failed_NotWritable" xml:space="preserve">
+    <value>The app can't write to the backup folder.</value>
+  </data>
+  <data name="Backup_Failed_NoSpace" xml:space="preserve">
+    <value>The drive {0} is full. Free {1} or choose another folder.</value>
+  </data>
+  <data name="Backup_Failed_Full" xml:space="preserve">
+    <value>The drive {0} is full. Free some space or choose another folder.</value>
+  </data>
+  <data name="Backup_Failed_Check" xml:space="preserve">
+    <value>The finished backup didn't pass its check. Try again, or check the library in Settings › Library.</value>
+  </data>
+  <data name="Backup_Failed_Other" xml:space="preserve">
+    <value>Something went wrong. The log has the details.</value>
+  </data>
+  <data name="Backup_Failed_Unchanged" xml:space="preserve">
+    <value>Your library is unchanged.</value>
+  </data>
+  <data name="Backup_ChangeFolder" xml:space="preserve">
+    <value>Change folder…</value>
+  </data>
+  <data name="Backup_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Backup_Done_Toast" xml:space="preserve">
+    <value>{0} was backed up.</value>
+  </data>
+  <data name="Backup_Failed_Toast" xml:space="preserve">
+    <value>Couldn't back up the library. {0}</value>
+  </data>
+  <data name="Backup_Status" xml:space="preserve">
+    <value>Backing up library…</value>
+  </data>
+  <data name="Backup_Status_Percent" xml:space="preserve">
+    <value>Backing up library… {0}%</value>
+  </data>
+  <data name="Backup_Announce_Started" xml:space="preserve">
+    <value>Backup started.</value>
+  </data>
+  <data name="Backup_Announce_Done" xml:space="preserve">
+    <value>Backup made.</value>
+  </data>
+  <data name="Backup_Announce_Failed" xml:space="preserve">
+    <value>Backup failed. {0}</value>
+  </data>
+  <data name="Backup_Disabled_Import" xml:space="preserve">
+    <value>Wait until the metadata import is done</value>
+  </data>
+  <data name="Backup_Disabled_Task" xml:space="preserve">
+    <value>Another library task is running</value>
+  </data>
+  <data name="QuitBackup_Title" xml:space="preserve">
+    <value>Quit Media File Classifier</value>
+  </data>
+  <data name="QuitBackup_Message" xml:space="preserve">
+    <value>A backup is running. Quit and cancel it?</value>
+  </data>
+  <data name="QuitBackup_Stay" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="QuitBackup_Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="QuitRestore_Reason" xml:space="preserve">
+    <value>Restoring a backup</value>
+  </data>
 </root>

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
@@ -25,6 +26,8 @@ namespace MediaFileClassifier.Ui.Shell;
 /// <param name="work">The running undos, or <see langword="null"/> for none.</param>
 /// <param name="shutdownBlocker">Holds a Windows shutdown, or <see langword="null"/> where there is none.</param>
 /// <param name="clock">The clock, or <see langword="null"/> for the system's.</param>
+/// <param name="backups">The manual backup, which quitting cancels after asking.</param>
+/// <param name="restores">A running restore, which the app waits for.</param>
 public sealed partial class QuitGuard(
     IJobSystem jobs,
     ISettingsStore settings,
@@ -34,7 +37,9 @@ public sealed partial class QuitGuard(
     UnsavedChangesGuard? unsaved = null,
     LibraryWorkRegistry? work = null,
     IShutdownBlocker? shutdownBlocker = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    LibraryBackupRunner? backups = null,
+    RestoreActivity? restores = null)
 {
     // A shorter undo closes the app without a dialog flashing up.
     private static readonly TimeSpan UndoDialogDelay = TimeSpan.FromMilliseconds(500);
@@ -61,6 +66,13 @@ public sealed partial class QuitGuard(
         window.Closing += (_, e) =>
         {
             var undoing = !readyToClose && work is { HasRunningUndo: true };
+            var restoring = !readyToClose && restores is { Finished.IsCompleted: false };
+            var backingUp = !readyToClose && backups is { State: BackupRunState.Running };
+            if (restoring)
+            {
+                shutdownBlock ??= shutdownBlocker?.Block(window.TryGetPlatformHandle()?.Handle ?? nint.Zero, localizer["QuitRestore_Reason"]);
+            }
+
             if (undoing)
             {
                 // Before this returns: Windows reads the reason as soon as the closing is refused.
@@ -77,7 +89,7 @@ public sealed partial class QuitGuard(
                 return;
             }
 
-            if (readyToClose || (jobs.Current is null && !undoing))
+            if (readyToClose || (jobs.Current is null && !undoing && !restoring && !backingUp))
             {
                 exitOutcome?.TrySetResult(true);
                 return;
@@ -139,9 +151,13 @@ public sealed partial class QuitGuard(
     /// <param name="whileUndoing">Shown while an undo is waited for; it gets the task that ends with the wait.</param>
     /// <param name="shuttingDown">Whether Windows is shutting down: with an undo running, the confirmation is skipped then,
     /// because it would hold the shutdown with nobody able to see it.</param>
+    /// <param name="askAboutBackup">Asks whether to quit while a backup runs, which cancels it.</param>
     /// <returns><see langword="true"/> when the jobs are stopped and the app can close.</returns>
     public async Task<bool> ConfirmAndStopAsync(
-        Func<QuitConfirmationViewModel, Task<bool>> ask, Func<Task, Task>? whileUndoing = null, bool shuttingDown = false)
+        Func<QuitConfirmationViewModel, Task<bool>> ask,
+        Func<Task, Task>? whileUndoing = null,
+        bool shuttingDown = false,
+        Func<Task<bool>>? askAboutBackup = null)
     {
         ArgumentNullException.ThrowIfNull(ask);
 
@@ -160,6 +176,22 @@ public sealed partial class QuitGuard(
             {
                 settings.SetValue(processing.ConfirmQuitWhileProcessing, false);
             }
+        }
+
+        // Windows doesn't wait for an answer while it shuts down.
+        if (backups is { State: BackupRunState.Running })
+        {
+            if (askBeforeQuitting && !shuttingDown && askAboutBackup is not null && !await askAboutBackup().ConfigureAwait(true))
+            {
+                return false;
+            }
+
+            await backups.CancelAndWaitAsync().ConfigureAwait(true);
+        }
+
+        if (restores is not null)
+        {
+            await restores.Finished.ConfigureAwait(true);
         }
 
         await FinishUndosAsync(whileUndoing).ConfigureAwait(true);
@@ -283,7 +315,8 @@ public sealed partial class QuitGuard(
             quit = await ConfirmAndStopAsync(
                 confirmation => ShowDialogAsync(window, confirmation, localizer["QuitConfirmation_Title"]),
                 finished => ShowUndoDialogAsync(window, finished),
-                shuttingDown).ConfigureAwait(true);
+                shuttingDown,
+                () => QuitBackupPrompt.ShowAsync(window, localizer)).ConfigureAwait(true);
         }
         catch (Exception exception)
         {

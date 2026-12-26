@@ -120,6 +120,25 @@ internal sealed partial class LibraryBackupFiles(ILibraryStore store, TimeProvid
             cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<LibraryBackupEstimate> EstimateAsync(IOpenLibrary library, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+
+        return Task.Run(
+            async () =>
+            {
+                var space = await library.Maintenance.GetSpaceAsync(cancellationToken).ConfigureAwait(false);
+                var layout = library.Layout;
+                var pictures = new[] { layout.CoversDirectory, layout.SearchImagesDirectory }
+                    .Sum(directory => ListFolder(directory, folder => folder.EnumerateFiles().Where(file => LibraryBackupNames.IsPicture(file.Name)))
+                        .Sum(file => file.Length));
+                var thumbnails = FindThumbnails(layout, cancellationToken).Sum(thumbnail => thumbnail.Length);
+                return new LibraryBackupEstimate(space.FileBytes - space.FreeBytes, pictures, thumbnails);
+            },
+            cancellationToken);
+    }
+
     // Other programs may read the backup meanwhile, but not change it.
     private static FileStream OpenBackup(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0);

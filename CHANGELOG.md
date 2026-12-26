@@ -22,6 +22,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- Merging the confirmed matches of an import report shows its progress and can be cancelled, which keeps what was merged so far (MFC-1202). Closing the library or quitting during the merge no longer leaves merged matches listed under Needs review, and stops the merge instead of waiting for all of it.
 - RAW and JPEG pairs keep edits and undo together (MFC-675): what is saved for a RAW file whose JPEG arrived meanwhile, or imported from a metadata package for it, goes to the JPEG. Undoing a bulk edit, a review action or a duplicate merge also reverts the other file when the pair changed in between. In a manually ordered collection the JPEG takes the RAW file's place, and the other way round.
 - Quitting while a bulk edit, review action, duplicate resolution or metadata import is being undone finishes the undo first (MFC-1214), so it can't be left half applied. A "Finishing an undo" dialog shows when that takes a moment, and Windows shutting down or signing out is told why it has to wait.
 - Files imported in the last seconds before a library closed, by a switch or by quitting, were never analyzed on their own and stayed Pending (MFC-356). They are now queued in their own library before it closes, and analyzed when it is opened again.

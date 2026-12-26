@@ -163,6 +163,7 @@ public sealed partial class QuitGuard(
         }
 
         await FinishUndosAsync(whileUndoing).ConfigureAwait(true);
+        await (work?.StopImportMergesAsync() ?? Task.CompletedTask).ConfigureAwait(true);
         await jobs.StopAsync().ConfigureAwait(true);
         return true;
     }

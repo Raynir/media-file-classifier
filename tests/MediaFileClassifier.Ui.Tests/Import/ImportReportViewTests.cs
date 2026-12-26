@@ -373,6 +373,32 @@ public sealed class ImportReportViewTests : IAsyncLifetime
         Assert.Equal("MatchedTab", Focused());
     });
 
+    [Fact]
+    public Task Merging_ShowsTheCancelButton_ThatStopsIt() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(3);
+        bed.Sender.Merge = async (_, token) =>
+        {
+            var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var registration = token.Register(() => cancelled.TrySetResult());
+            await cancelled.Task;
+            return new PackageResolveResult(PackageResolveOutcome.Stopped);
+        };
+        var page = await ShowAsync();
+        Assert.False(Find<Button>("CancelMergeButton").IsEffectivelyVisible);
+        await page.Review.MergeAllCommand.ExecuteAsync(null);
+
+        var applying = page.Review.ApplyCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Find<Button>("CancelMergeButton").IsEffectivelyVisible);
+        Find<Button>("CancelMergeButton").Focus(NavigationMethod.Tab);
+        Press(PhysicalKey.Space);
+        await applying;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(Find<Button>("CancelMergeButton").IsEffectivelyVisible);
+    });
+
     private Task SkipAsync(Guid item) =>
         bed.Library.ImportReport.DecideItemsAsync([item], PackageItemDecision.Skip, ImportReportTestBed.T0, cancellationToken: TestContext.Current.CancellationToken);
 

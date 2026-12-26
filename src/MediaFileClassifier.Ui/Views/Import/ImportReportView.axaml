@@ -58,7 +58,15 @@
       </StackPanel>
       <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                  IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding ShowsBusy}" />
+      <DockPanel x:Name="MergePanel" IsVisible="{Binding IsMerging}" HorizontalSpacing="{DynamicResource Space.M}">
+        <Button x:Name="CancelMergeButton" DockPanel.Dock="Right" Content="{l:Loc Report_Merging_Cancel}" Command="{Binding CancelMergeCommand}"
+                AutomationProperties.HelpText="{l:Loc Report_Merging_Cancel_Help}" ToolTip.Tip="{l:Loc Report_Merging_Cancel_Help}" />
+        <StackPanel Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center">
+          <TextBlock x:Name="MergeText" Text="{Binding MergeText}" />
+          <ProgressBar x:Name="MergeProgress" Minimum="0" Maximum="{Binding MergeTotal}" Value="{Binding MergeDone}" AutomationProperties.Name="{l:Loc Report_Merging_Name}" />
+        </StackPanel>
+      </DockPanel>
     </StackPanel>
     <Panel Grid.Row="1">
       <controls:EmptyStateView IsVisible="{Binding !HasReport}" Title="{l:Loc Report_None}" />

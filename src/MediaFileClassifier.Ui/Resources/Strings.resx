@@ -7342,6 +7342,24 @@ Destination: {2}</value>
   <data name="Resolve_NotStored" xml:space="preserve">
     <value>Your library changed, but the report couldn't record it.</value>
   </data>
+  <data name="Resolve_Stopped" xml:space="preserve">
+    <value>Stopped. Merged {0} of {1} matches; the others still need review.</value>
+  </data>
+  <data name="Resolve_Interrupted" xml:space="preserve">
+    <value>Merging failed after {0} of {1} matches. Those are kept; apply again for the others.</value>
+  </data>
+  <data name="Report_Merging" xml:space="preserve">
+    <value>Merging {0} of {1} matches…</value>
+  </data>
+  <data name="Report_Merging_Name" xml:space="preserve">
+    <value>Merging matches</value>
+  </data>
+  <data name="Report_Merging_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Report_Merging_Cancel_Help" xml:space="preserve">
+    <value>Stops merging. Matches merged so far stay merged.</value>
+  </data>
   <data name="Report_Footer_Merged" xml:space="preserve">
     <value>{0} and {1} merged</value>
   </data>
@@ -7698,6 +7716,9 @@ Destination: {2}</value>
   </data>
   <data name="SwitchLibrary_BulkAction" xml:space="preserve">
     <value>The bulk action will stop. Changes made so far are kept.</value>
+  </data>
+  <data name="SwitchLibrary_ImportMerge" xml:space="preserve">
+    <value>Merging the imported matches will stop. Matches merged so far are kept.</value>
   </data>
   <data name="SwitchLibrary_Backup" xml:space="preserve">
     <value>The backup will be cancelled.</value>

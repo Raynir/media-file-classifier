@@ -37,6 +37,7 @@ public sealed partial class ImportReportViewModel : ViewModelBase
     private IPackageImportReportStore? watched;
     private Guid? shownImport;
     private bool busyHere;
+    private CancellationTokenSource? merging;
 
     /// <summary>Initializes a new instance of the <see cref="ImportReportViewModel"/> class.</summary>
     /// <param name="context">What the page needs from the app.</param>
@@ -163,7 +164,28 @@ public sealed partial class ImportReportViewModel : ViewModelBase
 
     /// <summary>Gets whether decisions are being applied.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBusy))]
     public partial bool IsBusy { get; private set; }
+
+    /// <summary>Gets whether confirmed matches are being merged, which has progress and can be cancelled (MFC-1202).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBusy))]
+    public partial bool IsMerging { get; private set; }
+
+    /// <summary>Gets whether something short is running, without progress.</summary>
+    public bool ShowsBusy => IsBusy && !IsMerging;
+
+    /// <summary>Gets how many matches are merged so far.</summary>
+    [ObservableProperty]
+    public partial int MergeDone { get; private set; }
+
+    /// <summary>Gets how many matches are being merged.</summary>
+    [ObservableProperty]
+    public partial int MergeTotal { get; private set; }
+
+    /// <summary>Gets the progress in words.</summary>
+    [ObservableProperty]
+    public partial string MergeText { get; private set; } = string.Empty;
 
     /// <summary>Gets whether the footer offers the processing queue.</summary>
     [ObservableProperty]
@@ -286,6 +308,54 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         }
 
         await RefreshAsync();
+    }
+
+    /// <summary>
+    /// Merges confirmed matches, with progress and Cancel on the page. Call it within <see cref="RunAsync"/>.
+    /// </summary>
+    /// <param name="pairs">The matches.</param>
+    /// <returns>What it came to.</returns>
+    public async Task<PackageResolveResult> MergeAsync(IReadOnlyList<PackageMergePair> pairs)
+    {
+        using var stop = new CancellationTokenSource();
+        merging = stop;
+        ShowMergeProgress(new(0, pairs.Select(pair => pair.PackageItemId).Distinct().Count()));
+        IsMerging = true;
+        CancelMergeCommand.NotifyCanExecuteChanged();
+        try
+        {
+            // A report can arrive after the merge has ended.
+            var progress = new Progress<PackageResolveProgress>(value =>
+            {
+                if (ReferenceEquals(merging, stop))
+                {
+                    ShowMergeProgress(value);
+                }
+            });
+            return await context.Sender.Send(new MergePackageMatchesCommand(pairs) { Progress = progress }, stop.Token);
+        }
+        finally
+        {
+            merging = null;
+            IsMerging = false;
+            CancelMergeCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private bool CanCancelMerge() => merging is { IsCancellationRequested: false };
+
+    [RelayCommand(CanExecute = nameof(CanCancelMerge))]
+    private void CancelMerge()
+    {
+        merging?.Cancel();
+        CancelMergeCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ShowMergeProgress(PackageResolveProgress progress)
+    {
+        MergeTotal = progress.Total;
+        MergeDone = progress.Done;
+        MergeText = context.Localizer.Format("Report_Merging", Format.Number(progress.Done), Format.Number(progress.Total));
     }
 
     private IEnumerable<ReportTabViewModel> Tabs() => [Matched, Review, Unmatched, Conflicts];

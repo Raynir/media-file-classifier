@@ -288,14 +288,18 @@ public sealed class JobSchedulerTests : IAsyncLifetime
     [Fact]
     public async Task CancelJobAsync_ATokenCallbackThrows_StillStopsAllWorkAndStoresTheCancel()
     {
+        var registered = 0;
         var handler = new TestStageHandler("stage", ResourcePool.Cpu, async (_, token) =>
         {
             await using var registration = token.Register(() => throw new InvalidOperationException("Simulated failure."));
+            Interlocked.Increment(ref registered);
             await Task.Delay(TimeSpan.FromMinutes(1), token);
         });
         Start([handler], cpu: 2);
         var jobId = await scheduler!.EnqueueJobAsync(Job(JobPriority.Import, Enumerable.Repeat(new WorkItemRequest("stage"), 2)), Token);
-        await TestWait.UntilAsync(() => handler.Started.Count == 2, () => "both to start");
+
+        // Not Started: a cancel before Register would run the callback inside the handler, and fail the work instead.
+        await TestWait.UntilAsync(() => Volatile.Read(ref registered) == 2, () => $"2 registered callbacks, saw {registered}");
 
         Assert.True(await scheduler.CancelJobAsync(jobId, Token));
 

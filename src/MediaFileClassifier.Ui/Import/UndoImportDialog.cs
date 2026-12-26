@@ -26,6 +26,7 @@ public interface IUndoImportDialog
 /// <param name="create">Makes the dialog's view model.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="guard">Asks about staged edits first: undo closes the library.</param>
+/// <param name="work">Says whether the undo has registered for quitting to wait, or <see langword="null"/> for none.</param>
 public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer localizer, UnsavedChangesGuard? guard = null, LibraryWorkRegistry? work = null) : IUndoImportDialog
 {
     private bool shown;

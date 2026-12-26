@@ -61,7 +61,15 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
     {
         if (IsPending(layout) && TryRead(layout) is { } journal)
         {
-            var kept = PathOf(layout, journal.FinishAfterCrash ? journal.Source : journal.Keep, LibraryLayout.DatabaseFileName);
+            var kept = PathOf(layout, journal.Keep, LibraryLayout.DatabaseFileName);
+            var source = PathOf(layout, journal.Source, LibraryLayout.DatabaseFileName);
+            if (journal.FinishAfterCrash)
+            {
+                return File.Exists(source) ? source
+                    : File.Exists(layout.DatabasePath) || !File.Exists(kept) ? layout.DatabasePath
+                    : kept;
+            }
+
             return File.Exists(kept) ? kept : layout.DatabasePath;
         }
 
@@ -158,16 +166,28 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
             else
             {
                 File.Delete(layout.DatabasePath + "-shm");
-                if (journal.FinishAfterCrash)
+                var finish = journal.FinishAfterCrash;
+                if (finish && IsSourceGone(journal))
+                {
+                    // Finishing would leave the library without a database, at every open.
+                    LogSourceGone(PathOf(layout, journal.Source, LibraryLayout.DatabaseFileName), layout.RootDirectory);
+                    finish = false;
+                }
+
+                if (finish)
                 {
                     await ForwardAsync(journal).ConfigureAwait(false);
                 }
-                else
+                else if (!journal.FinishAfterCrash || !File.Exists(layout.DatabasePath))
                 {
                     await BackwardAsync(journal).ConfigureAwait(false);
+                    if (journal.FinishAfterCrash && !File.Exists(layout.DatabasePath))
+                    {
+                        throw new FileNotFoundException("The library has no database.", layout.DatabasePath);
+                    }
                 }
 
-                LogRecovered(layout.RootDirectory, journal.FinishAfterCrash ? "finished" : "turned back");
+                LogRecovered(layout.RootDirectory, finish ? "finished" : "turned back");
             }
 
             await DeleteJournalAsync().ConfigureAwait(false);
@@ -340,6 +360,12 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
         }
     }
 
+    // Not where it was, and not known to be in the library: then the database that was there would be in the other place.
+    // A database in the library can be either one, if the other place was emptied, so nothing next to it may be moved.
+    private bool IsSourceGone(SwapJournal journal) =>
+        !Exists(PathOf(layout, journal.Source, LibraryLayout.DatabaseFileName))
+        && !(Exists(layout.DatabasePath) && Exists(PathOf(layout, journal.Keep, LibraryLayout.DatabaseFileName)));
+
     private async Task BackwardAsync(SwapJournal journal)
     {
         foreach (var part in journal.Parts)
@@ -370,6 +396,9 @@ internal sealed partial class LibraryReplacement(LibraryLayout layout, ILogger l
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Replacing the data of library {Directory} was cut short; it was {Outcome}")]
     private partial void LogRecovered(string directory, string outcome);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Path}, which was being put back into library {Directory}, is gone; the library keeps the files it has")]
+    private partial void LogSourceGone(string path, string directory);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} can't be read and is ignored")]
     private partial void LogJournalUnreadable(string path);

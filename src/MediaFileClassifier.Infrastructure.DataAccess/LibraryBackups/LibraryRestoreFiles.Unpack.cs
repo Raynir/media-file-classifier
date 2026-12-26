@@ -20,6 +20,11 @@ internal sealed partial class LibraryRestoreFiles
     private const int SqliteHeaderLength = 100;
     private const int ApplicationIdOffset = 68;
     private const int SqliteGenericError = 1;
+    private const int SqliteCorrupt = 11;
+    private const int SqliteNotADatabase = 26;
+
+    // ERROR_CRC, ERROR_SECTOR_NOT_FOUND and ERROR_READ_FAULT: only reading gives these.
+    private static readonly int[] ReadFaults = [unchecked((int)0x80070017), unchecked((int)0x8007001B), unchecked((int)0x8007001E)];
 
     /// <inheritdoc />
     public Task<string> CreateLibraryAsync(
@@ -171,7 +176,12 @@ internal sealed partial class LibraryRestoreFiles
         catch (SqliteException exception)
         {
             return new RestoreSource(
-                exception.SqliteErrorCode == SqliteGenericError ? RestoreSourceState.NotABackup : RestoreSourceState.Damaged,
+                exception.SqliteErrorCode switch
+                {
+                    SqliteGenericError => RestoreSourceState.NotABackup,
+                    SqliteCorrupt or SqliteNotADatabase => RestoreSourceState.Damaged,
+                    _ => RestoreSourceState.NotReadable,
+                },
                 Problem: exception.Message);
         }
     }
@@ -255,6 +265,7 @@ internal sealed partial class LibraryRestoreFiles
             RestoreSourceState.Damaged => LibraryRestoreProblem.Damaged,
             RestoreSourceState.NewerVersion => LibraryRestoreProblem.NewerVersion,
             RestoreSourceState.MetadataPackage => LibraryRestoreProblem.MetadataPackage,
+            RestoreSourceState.NotReadable => LibraryRestoreProblem.NotReadable,
             _ => LibraryRestoreProblem.NotABackup,
         },
         source.Problem ?? source.State.ToString());
@@ -351,7 +362,7 @@ internal sealed partial class LibraryRestoreFiles
 
             // What the info part says is only trusted as far as the database agrees.
             var restored = await ReadDatabaseAsync(database, file.Source.CreatedAt ?? timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-            if (restored.State == RestoreSourceState.NewerVersion)
+            if (restored.State is RestoreSourceState.NewerVersion or RestoreSourceState.NotReadable)
             {
                 throw Refused(restored);
             }
@@ -365,7 +376,10 @@ internal sealed partial class LibraryRestoreFiles
         }
         catch (Exception exception) when (IsWriteFailure(exception))
         {
-            throw WriteFailed(exception);
+            var failed = WriteFailed(exception);
+            throw failed.Problem != LibraryRestoreProblem.NoSpace && (ReadFaults.Contains(exception.HResult) || !CanRead(file.Path))
+                ? new LibraryRestoreException(LibraryRestoreProblem.NotReadable, exception.Message, exception)
+                : failed;
         }
     }
 

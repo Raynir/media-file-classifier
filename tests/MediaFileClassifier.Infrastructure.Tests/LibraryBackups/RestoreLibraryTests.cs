@@ -160,6 +160,93 @@ public sealed class RestoreLibraryTests : IAsyncLifetime
         Assert.True((await bed.RestoreAsync(backup)).Succeeded);
     }
 
+    [Fact]
+    public async Task RestoreDatabase_ABackupThatCantBeReadNow_IsntCalledDamaged()
+    {
+        var open = bed.Session.Current;
+        var backup = await bed.BackUpAsync("db");
+        await using (new FileStream(backup, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(RestoreLibraryFailure.BackupNotReadable, (await bed.SendAsync(new RestoreDatabaseCommand(backup, IsDamaged: true), Token)).Failure);
+        }
+
+        await AssertUntouchedAsync(open, [Path.GetFileName(backup)]);
+    }
+
+    [Fact]
+    public async Task Inspect_ADatabaseThatCantBeReadNow_IsntCalledDamaged()
+    {
+        var path = bed.Temporary.Combine("held.db");
+        File.Copy(await bed.BackUpAsync("db"), path);
+        await ExecuteAsync(path, "PRAGMA journal_mode = WAL");
+        await using (new FileStream(path + "-wal", FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Equal(RestoreSourceState.NotReadable, (await bed.Files.InspectAsync(path, bed.Layout, cancellationToken: Token)).State);
+            Assert.Equal(RestoreFromBackupFailure.BackupNotReadable, (await bed.RestoreAsync(path)).Failure);
+        }
+
+        File.Delete(path + "-wal");
+        Assert.Equal(RestoreSourceState.Ok, (await bed.Files.InspectAsync(path, bed.Layout, cancellationToken: Token)).State);
+    }
+
+    [Theory]
+    [InlineData("mfcbackup", 0x15)] // ERROR_NOT_READY, and the backup can't be opened any more.
+    [InlineData("db", 0x15)]
+    [InlineData("mfcbackup", 0x17)] // ERROR_CRC: only a part can't be read.
+    [InlineData("db", 0x17)]
+    public async Task Restore_TheBackupsDriveFailsWhileUnpacking_SaysItCantBeRead(string kind, int error)
+    {
+        var open = bed.Session.Current;
+        var backup = await bed.BackUpAsync(kind);
+        bed.Files.CanRead = _ => error != 0x15;
+
+        var result = await bed.RestoreAsync(backup, step =>
+        {
+            if (step is { Stage: RestoreLibraryStage.Unpacking, Fraction: > 0 })
+            {
+                throw new IOException("The drive is gone.", unchecked((int)0x80070000) | error);
+            }
+        });
+
+        Assert.Equal(RestoreFromBackupFailure.BackupNotReadable, result.Failure);
+        await AssertUntouchedAsync(open, kind == "db" ? [Path.GetFileName(backup)] : []);
+    }
+
+    // MFC-365: else the backup's older data would be offered as the library's newest backup.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_OpeningFailsAfterTheUpdate_LeavesNoCopyOfTheBackup(bool databaseOnly)
+    {
+        var older = bed.Temporary.Combine("older.db");
+        File.Copy(await bed.BackUpAsync("db"), older);
+        await DowngradeAsync(older);
+        var before = bed.BackupFolderNames();
+        var updated = false;
+        bed.BeforeOpen = async () =>
+        {
+            if (!updated)
+            {
+                await (await bed.Bed.Store.OpenAsync(bed.Layout.RootDirectory, null, Token)).DisposeAsync();
+                updated = bed.BackupFolderNames().Any(name => name.StartsWith($"library-v{Library.CurrentSchemaVersion - 1}-", StringComparison.Ordinal));
+                throw new IOException("It doesn't open.");
+            }
+        };
+
+        if (databaseOnly)
+        {
+            Assert.Equal(RestoreLibraryFailure.OpenFailed, (await bed.SendAsync(new RestoreDatabaseCommand(older, IsDamaged: true), Token)).Failure);
+        }
+        else
+        {
+            Assert.Equal(RestoreFromBackupFailure.OpenFailed, (await bed.RestoreAsync(older)).Failure);
+        }
+
+        Assert.True(updated);
+        Assert.Equal(before, bed.BackupFolderNames());
+        Assert.Equal(RestoreTestBed.After, await bed.DescribeAsync());
+    }
+
     [Theory]
     [InlineData("mfcbackup")]
     [InlineData("db")]

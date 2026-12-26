@@ -18,6 +18,7 @@ namespace MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 /// <param name="session">Holds the open library.</param>
 /// <param name="switcher">Closes the open library, stopping its work.</param>
 /// <param name="files">Moves the files.</param>
+/// <param name="store">Lists the library's backups.</param>
 /// <param name="cleanup">Keeps off the unpacked files meanwhile.</param>
 /// <param name="imports">The state of the metadata imports, which belongs to the replaced data.</param>
 /// <param name="logger">Logger.</param>
@@ -25,6 +26,7 @@ public sealed class LibraryRestorer(
     ILibrarySession session,
     LibrarySwitcher switcher,
     ILibraryRestoreFiles files,
+    ILibraryStore store,
     KeptLibraryCleanup cleanup,
     PackageImports imports,
     ILogger<LibraryRestorer> logger)
@@ -115,6 +117,7 @@ public sealed class LibraryRestorer(
             logger.LogError(exception, "Couldn't replace the data of {Library}", layout.RootDirectory);
         }
 
+        var copies = new UpdateCopies(store, layout.RootDirectory, logger);
         Report(progress, RestoreLibraryStage.Opening);
         var opened = await OpenAsync(layout.RootDirectory, sender).ConfigureAwait(false);
         if (kept is null)
@@ -133,7 +136,7 @@ public sealed class LibraryRestorer(
         try
         {
             await files.PutBackAsync(layout, kept, returnTo).ConfigureAwait(false);
-            DeleteUpdateCopy(opened.BackupPath);
+            copies.DeleteNew();
         }
 #pragma warning disable CA1031 // The result says where the data is.
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -181,24 +184,6 @@ public sealed class LibraryRestorer(
         {
             logger.LogError(exception, "The library {Library} didn't open after its data was replaced", directory);
             return new OpenLibraryResult(directory, LibraryOpenError.NotWritable);
-        }
-    }
-
-    // The copy that the failed update of the restored database made; the backup itself is still there.
-    private void DeleteUpdateCopy(string? path)
-    {
-        if (path is null)
-        {
-            return;
-        }
-
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(exception, "Couldn't delete {Path}", path);
         }
     }
 

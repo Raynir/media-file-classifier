@@ -24,7 +24,9 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - The activity log entry of a job that ended while its library was closing went to the next library or was lost (MFC-356). It is now stored in the job's own library before that closes.
 - A metadata import that was paused when its library closed is found again when that library is opened (MFC-1204): a toast says it is waiting, with Resume.
 - Switching libraries while a bulk edit, review action or duplicate resolution was being undone closed the library half way through the undo (MFC-1213). The switch now waits for the undo.
-
+- Opening another library during Undo import closed that library again and went back to the first one (MFC-365). The other library now opens once the undo has ended.
+- After a restored backup, "Needs review" could merge values from a later import's package (MFC-365). It now asks for the package to be imported again.
+- When the integrity check after restoring a damaged database couldn't run, the restore looked failed (MFC-365). The message now says that the backup was restored but not checked, and where the old database is.
 - The database that Undo import replaced could stay in the library folder for good, named like a damaged one (MFC-1196). It's now deleted after 14 days, once a check shows it isn't damaged. Damaged databases are still kept.
 
 ## 1.8.0 — 2026-12-24

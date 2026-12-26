@@ -629,10 +629,12 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
         return jobId;
     }
 
-    private JobScheduler CreateScheduler(params IStageHandler[] handlers)
+    private JobScheduler CreateScheduler(params IStageHandler[] handlers) => CreateScheduler(Library, handlers);
+
+    private JobScheduler CreateScheduler(IOpenLibrary library, params IStageHandler[] handlers)
     {
         var limits = new Dictionary<ResourcePool, int> { [ResourcePool.Io] = 1, [ResourcePool.Cpu] = 1, [ResourcePool.Ai] = 1 };
-        var created = new JobScheduler(Library, handlers, limits, new JobProgressTracker(set.Target.Clock), set.Target.Clock, NullLogger.Instance);
+        var created = new JobScheduler(library, handlers, limits, new JobProgressTracker(set.Target.Clock), set.Target.Clock, NullLogger.Instance);
         created.Start(startPaused: false);
         return created;
     }

@@ -18,7 +18,13 @@ namespace MediaFileClassifier.UseCases.Libraries.RestoreLibrary;
 /// <param name="IsDamaged">
 /// Whether the present database is damaged, and kept for good (D449). Otherwise it's deleted after 14 days (D979).
 /// </param>
-public sealed record RestoreDatabaseCommand(string BackupPath, bool IsDamaged) : IRequest<RestoreLibraryResult>;
+public sealed record RestoreDatabaseCommand(string BackupPath, bool IsDamaged) : IRequest<RestoreLibraryResult>
+{
+    /// <summary>
+    /// Gets a value indicating whether the caller has paused the clean-up already (<see cref="KeptLibraryCleanup"/>).
+    /// </summary>
+    internal bool IsCleanupPaused { get; init; }
+}
 
 /// <summary>
 /// Why a backup wasn't restored.
@@ -34,6 +40,11 @@ public enum RestoreLibraryFailure
     /// The backup failed its own integrity check. Nothing was changed.
     /// </summary>
     BackupDamaged,
+
+    /// <summary>
+    /// The backup can't be read now, e.g. because another program uses it. It may be sound. Nothing was changed.
+    /// </summary>
+    BackupNotReadable,
 
     /// <summary>
     /// The backup file doesn't exist, e.g. it was removed. Nothing was changed.
@@ -61,7 +72,7 @@ public enum RestoreLibraryFailure
 /// The result of <see cref="RestoreDatabaseCommand"/>.
 /// </summary>
 /// <param name="Failure">Why it wasn't restored, or <c>null</c> when it was.</param>
-/// <param name="Report">After a restore, the integrity check of the restored library.</param>
+/// <param name="Report">After a restore, the integrity check of the restored library, or <c>null</c> when it couldn't run.</param>
 /// <param name="DamagedPath">Where the damaged database is kept, once it was moved.</param>
 public sealed record RestoreLibraryResult(RestoreLibraryFailure? Failure, IntegrityReport? Report = null, string? DamagedPath = null)
 {
@@ -107,6 +118,12 @@ public sealed class RestoreDatabaseCommandHandler(
         }
 
         var check = await store.CheckBackupAsync(backup, cancellationToken).ConfigureAwait(false);
+        if (check.CouldNotRun)
+        {
+            logger.LogError("The backup {BackupPath} of {Library} can't be read: {Problems}", backup, directory, string.Join(" | ", check.Problems));
+            return new RestoreLibraryResult(RestoreLibraryFailure.BackupNotReadable);
+        }
+
         if (!check.IsOk)
         {
             logger.LogError(
@@ -121,8 +138,14 @@ public sealed class RestoreDatabaseCommandHandler(
 
         // Its clean-up would take the copy that is put in place for a leftover. It needn't wait for the check below, which
         // takes long on a large library.
-        using (cleanup is null ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false))
+        using (cleanup is null || request.IsCleanupPaused ? null : await cleanup.PauseAsync(cancellationToken).ConfigureAwait(false))
         {
+            if (!ReferenceEquals(session.Current, library))
+            {
+                // Another library was opened, or this one was closed or restored, while the backup was checked.
+                return new RestoreLibraryResult(RestoreLibraryFailure.NoLibrary);
+            }
+
             replaced = await ReplaceAsync(library, backup, request.IsDamaged).ConfigureAwait(false);
         }
 
@@ -131,8 +154,31 @@ public sealed class RestoreDatabaseCommandHandler(
             return replaced;
         }
 
-        var report = await sender.Send(new CheckLibraryIntegrityQuery(), CancellationToken.None).ConfigureAwait(false);
-        return replaced with { Report = report };
+        return replaced with { Report = await CheckAsync(library.Layout.RootDirectory).ConfigureAwait(false) };
+    }
+
+    // The database is replaced whether the check runs or not, and the caller must hear where the old one is.
+    private async Task<IntegrityReport?> CheckAsync(string directory)
+    {
+        try
+        {
+            var report = await sender.Send(new CheckLibraryIntegrityQuery(), CancellationToken.None).ConfigureAwait(false);
+            if (session.Current is { } library && RecentLibraries.SamePath(library.Layout.RootDirectory, directory))
+            {
+                return report;
+            }
+
+            // It may be the check of the library that was opened meanwhile.
+            logger.LogWarning("{Library} was closed before its check after a restore ended", directory);
+        }
+#pragma warning disable CA1031 // E.g. the library was closed during the check.
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+#pragma warning restore CA1031
+        {
+            logger.LogError(exception, "Couldn't check {Library} after its database was replaced", directory);
+        }
+
+        return null;
     }
 
     private async Task<RestoreLibraryResult> ReplaceAsync(IOpenLibrary library, string backup, bool isDamaged)
@@ -153,6 +199,7 @@ public sealed class RestoreDatabaseCommandHandler(
             return new RestoreLibraryResult(RestoreLibraryFailure.NotReplaced);
         }
 
+        var copies = new UpdateCopies(store, directory, logger);
         var opened = await OpenAsync(directory).ConfigureAwait(false);
         if (!opened.Succeeded)
         {
@@ -160,6 +207,7 @@ public sealed class RestoreDatabaseCommandHandler(
             try
             {
                 await store.PutBackDatabaseAsync(directory, damagedPath, CancellationToken.None).ConfigureAwait(false);
+                copies.DeleteNew();
             }
             catch (Exception ex) when (ex is LibraryOpenException or IOException or UnauthorizedAccessException)
             {

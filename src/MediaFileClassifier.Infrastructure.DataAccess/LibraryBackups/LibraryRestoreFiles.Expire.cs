@@ -31,14 +31,21 @@ internal sealed partial class LibraryRestoreFiles
         {
             var name = Path.GetFileName(folder);
             var database = Path.Combine(folder, LibraryLayout.DatabaseFileName);
-            if (!File.Exists(database))
+            if (!LibraryLayout.TryParseBeforeRestoreFolderName(name, out var keptAt) || now < keptAt + period)
             {
-                // An undo moved the data out.
-                DeleteEmptied(library, name);
+                if (!File.Exists(database))
+                {
+                    // An undo moved the data out.
+                    DeleteEmptied(library, name);
+                }
+
+                continue;
             }
-            else if (LibraryLayout.TryParseBeforeRestoreFolderName(name, out var keptAt)
-                && now >= keptAt + period
-                && await IsSoundAsync(library, database, keptAt, cancellationToken).ConfigureAwait(false)
+
+            // Once a damaged database is moved out, its pictures are deleted like those of the others.
+            if ((!File.Exists(database)
+                    || await IsSoundAsync(library, database, keptAt, cancellationToken).ConfigureAwait(false)
+                    || !File.Exists(database))
                 && RestoreFolders.TryDelete(folder, logger))
             {
                 LogExpiredDeleted(folder);

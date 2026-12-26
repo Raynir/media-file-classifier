@@ -281,8 +281,9 @@ public sealed partial class ImportPackageStageTests
 
         public Task<IReadOnlyDictionary<Guid, PackageItemDetails>?> ReadItemDetailsAsync(
             string packagePath,
+            PackageImport import,
             IReadOnlyCollection<Guid> packageItemIds,
-            CancellationToken cancellationToken = default) => inner.ReadItemDetailsAsync(packagePath, packageItemIds, cancellationToken);
+            CancellationToken cancellationToken = default) => inner.ReadItemDetailsAsync(packagePath, import, packageItemIds, cancellationToken);
     }
 
     [Fact]

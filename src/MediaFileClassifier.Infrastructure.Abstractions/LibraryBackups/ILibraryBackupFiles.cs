@@ -96,6 +96,24 @@ public interface ILibraryBackupFiles
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The sizes; nothing is written.</returns>
     Task<LibraryBackupEstimate> EstimateAsync(IOpenLibrary library, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes an automatic backup for good. It reads the info part again first, so a file that was put in its place, a
+    /// manual backup, another library's, and one this version can't read all stay.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="libraryId">The library it must be of.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><c>false</c> when it wasn't deleted: it's another kind of file, it's in use, or it's write-protected.</returns>
+    Task<bool> DeleteAutomaticAsync(string path, Id<Library> libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tells whether the drive or network share a folder is on is there; the folder itself may be missing.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns><c>true</c> when it is.</returns>
+    Task<bool> IsDriveConnectedAsync(string folder, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

@@ -6,6 +6,8 @@ using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.UseCases.Tests.Libraries;
 
@@ -117,5 +119,10 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
     }
 
     private Task<BackUpLibraryResult> BackUpAsync(BackUpLibraryCommand command) =>
-        new BackUpLibraryCommandHandler(session, files, work).Handle(command, Token);
+        new BackUpLibraryCommandHandler(
+            session,
+            files,
+            work,
+            new AutomaticBackupPruner(files, NullLogger<AutomaticBackupPruner>.Instance),
+            NullLogger<BackUpLibraryCommandHandler>.Instance).Handle(command, Token);
 }

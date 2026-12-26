@@ -85,6 +85,7 @@ internal sealed class RestoreTestBed : IAsyncDisposable
             .AddSingleton<ILibraryLocations, LibraryLocations>()
             .AddSingleton<ILibraryDeleter, LibraryDeleter>()
             .AddSingleton<LibraryWorkRegistry>()
+            .AddTransient<MediaFileClassifier.UseCases.Libraries.ScheduledBackups.AutomaticBackupPruner>()
             .AddSingleton<PackageExports>()
             .AddSingleton<PackageImports>()
             .AddSingleton<LibrarySwitcher>()

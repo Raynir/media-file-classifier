@@ -50,14 +50,14 @@ public sealed class FakeBackupFiles : ILibraryBackupFiles
 
         return Failure is { } failure
             ? throw failure
-            : new LibraryBackupFile("path", 1, new LibraryBackupInfo(1, library.Library.Id, "backup", DateTimeOffset.UnixEpoch, "1", 1, 0, 0, options.IsAutomatic, options.IncludeThumbnails));
+            : new LibraryBackupFile(WrittenPath, 1, new LibraryBackupInfo(1, library.Library.Id, "backup", DateTimeOffset.UnixEpoch, "1", 1, 0, 0, options.IsAutomatic, options.IncludeThumbnails));
     }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<LibraryBackupFile>?> ListAsync(string folder, Id<Library>? libraryId = null, CancellationToken cancellationToken = default)
     {
         ListedFor = (folder, libraryId);
-        return Task.FromResult(Listed);
+        return ListFailure is { } failure ? Task.FromException<IReadOnlyList<LibraryBackupFile>?>(failure) : Task.FromResult(Listed);
     }
 
     /// <inheritdoc />
@@ -88,4 +88,29 @@ public sealed class FakeBackupFiles : ILibraryBackupFiles
 
     /// <inheritdoc />
     public Task<long> MeasureAsync(string path, Func<string, bool>? skip = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+    /// <summary>Gets or sets where the written backup is.</summary>
+    public string WrittenPath { get; set; } = "path";
+
+    /// <summary>Gets or sets what listing throws.</summary>
+    public Exception? ListFailure { get; set; }
+
+    /// <summary>Gets the files asked to be deleted.</summary>
+    public List<string> Deleted { get; } = [];
+
+    /// <summary>Gets the files that can't be deleted.</summary>
+    public HashSet<string> Locked { get; } = [];
+
+    /// <summary>Gets or sets a value indicating whether the backup folder's drive is there.</summary>
+    public bool DriveConnected { get; set; } = true;
+
+    /// <inheritdoc />
+    public Task<bool> DeleteAutomaticAsync(string path, Id<Library> libraryId, CancellationToken cancellationToken = default)
+    {
+        Deleted.Add(path);
+        return Task.FromResult(!Locked.Contains(path));
+    }
+
+    /// <inheritdoc />
+    public Task<bool> IsDriveConnectedAsync(string folder, CancellationToken cancellationToken = default) => Task.FromResult(DriveConnected);
 }

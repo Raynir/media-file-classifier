@@ -12,11 +12,13 @@ namespace MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 /// <param name="Folder">The folder, which is created when it's missing.</param>
 /// <param name="IncludeThumbnails">Whether to include the thumbnails.</param>
 /// <param name="IsAutomatic">Whether the schedule makes it; only such backups are deleted later (D1019).</param>
+/// <param name="KeepLast">How many automatic backups stay once this one is made, or <c>null</c> to delete none. Only for an automatic one.</param>
 /// <param name="Progress">Receives the progress on a background thread, or <c>null</c>.</param>
 public sealed record BackUpLibraryCommand(
     string Folder,
     bool IncludeThumbnails = false,
     bool IsAutomatic = false,
+    int? KeepLast = null,
     IProgress<LibraryBackupProgress>? Progress = null) : IRequest<BackUpLibraryResult>;
 
 /// <summary>

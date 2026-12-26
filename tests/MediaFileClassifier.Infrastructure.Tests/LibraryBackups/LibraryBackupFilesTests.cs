@@ -539,7 +539,7 @@ public sealed class LibraryBackupFilesTests : IAsyncLifetime
     }
 
     // A small valid backup with any info part, whose checksums match.
-    private static void WriteArchive(string path, LibraryBackupInfo info, params string[] extraEntries)
+    internal static void WriteArchive(string path, LibraryBackupInfo info, params string[] extraEntries)
     {
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         var checksums = new System.Text.StringBuilder();

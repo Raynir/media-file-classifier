@@ -51,5 +51,13 @@ public sealed class PackageMergePartsTests
         Assert.Equal([[.. pairs]], PackageMergeParts.Split(pairs, 1));
     }
 
+    [Fact]
+    public void Split_SeveralPackageItemsOfOneLibraryItem_AreInOnePart()
+    {
+        PackageMergePair[] pairs = [Pair(0, 0), Pair(1, 1), Pair(2, 0)];
+
+        Assert.Equal([[pairs[0], pairs[2]], [pairs[1]]], PackageMergeParts.Split(pairs, 1));
+    }
+
     private static PackageMergePair Pair(int package, int library) => new(Package[package], Library[library]);
 }

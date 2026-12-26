@@ -353,15 +353,17 @@ public sealed class ResolvePackageImportHandler(
                 pair => pair.IsOfHiddenFile);
 
             // The report's row has the file that was matched.
-            var matched = pairs.Where(pair => mains.ContainsKey(pair.TargetItemId)).ToLookup(pair => (pair.PackageItemId, mains[pair.TargetItemId]), pair => pair.TargetItemId);
+            var matched = pairs.Where(pair => mains.ContainsKey(pair.TargetItemId))
+                .GroupBy(pair => (pair.PackageItemId, mains[pair.TargetItemId]), pair => pair.TargetItemId)
+                .ToDictionary(group => group.Key, group => group.ToList());
             var options = setup.Options with
             {
                 Decision = new(clock.GetUtcNow(), merge => merge with
                 {
-                    Changes = [.. merge.Changes.SelectMany(change => matched[(change.PackageItemId, change.TargetItemId)].Select(id => change with { TargetItemId = id }).Prepend(change))],
+                    Changes = [.. merge.Changes.SelectMany(change => matched.GetValueOrDefault((change.PackageItemId, change.TargetItemId), []).Select(id => change with { TargetItemId = id }).Prepend(change))],
                 }),
             };
-            var (merges, stop) = await MergePartsAsync(library, package.ReadPath, targets, options, request.Progress, cancellationToken).ConfigureAwait(false);
+            var (merges, stop) = await MergePartsAsync(library, package.ReadPath, targets, matched, options, request.Progress, cancellationToken).ConfigureAwait(false);
 
             // The parts are saved. However the merge ended, the views and the embedding queue must hear of them.
             var merge = Combine(merges);
@@ -378,6 +380,7 @@ public sealed class ResolvePackageImportHandler(
         IOpenLibrary library,
         string packagePath,
         IReadOnlyList<PackageMergePair> pairs,
+        Dictionary<(Guid PackageItemId, Id<MediaItem> PictureId), List<Id<MediaItem>>> matched,
         PackageMergeOptions options,
         IProgress<PackageResolveProgress>? progress,
         CancellationToken cancellationToken)
@@ -390,7 +393,9 @@ public sealed class ResolvePackageImportHandler(
         {
             try
             {
-                merges.Add(await library.PackageMerger.MergeAsync(packagePath, part, options, null, cancellationToken).ConfigureAwait(false));
+                // Other writes ran since the last part, so a file can have got its picture meanwhile.
+                var current = merges.Count == 0 ? part : await RedirectAsync(library, part, matched, cancellationToken).ConfigureAwait(false);
+                merges.Add(await library.PackageMerger.MergeAsync(packagePath, current, options, null, cancellationToken).ConfigureAwait(false));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -414,6 +419,37 @@ public sealed class ResolvePackageImportHandler(
         }
 
         return (merges, null);
+    }
+
+    // Sends what a part has for files that are hidden behind a picture by now to the picture, as before the first part.
+    private static async Task<IReadOnlyList<PackageMergePair>> RedirectAsync(
+        IOpenLibrary library,
+        IReadOnlyList<PackageMergePair> part,
+        Dictionary<(Guid PackageItemId, Id<MediaItem> PictureId), List<Id<MediaItem>>> matched,
+        CancellationToken cancellationToken)
+    {
+        var mains = await library.Pairs.GetMainItemsAsync([.. part.Select(pair => pair.TargetItemId)], cancellationToken).ConfigureAwait(false);
+        if (mains.Count == 0)
+        {
+            return part;
+        }
+
+        foreach (var pair in part)
+        {
+            if (mains.TryGetValue(pair.TargetItemId, out var main))
+            {
+                if (!matched.TryGetValue((pair.PackageItemId, main), out var files))
+                {
+                    matched[(pair.PackageItemId, main)] = files = [];
+                }
+
+                files.Add(pair.TargetItemId);
+            }
+        }
+
+        return PairedPackageItems.Order(
+            [.. part.Select(pair => mains.TryGetValue(pair.TargetItemId, out var main) ? pair with { TargetItemId = main, IsOfHiddenFile = true } : pair)],
+            pair => pair.IsOfHiddenFile);
     }
 
     // What the parts did together, as far as announcing it needs.

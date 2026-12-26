@@ -1007,9 +1007,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{sample.Frames.Count} keyframes";
     }
 
-    // Embeddings need the AI model. This stores vectors of a small smoke model, as the analysis does, so that "find
-    // similar" from the image finds the video at its last keyframe (E09-S06-T03): the image's vector is the last
-    // keyframe's, the other keyframes point elsewhere, and the whole-video vector is their mean.
+    // A report with many matches to review, for Merge all (MFC-1202).
     private async Task<string> SeedReviewAsync(string argument)
     {
         if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count == 0)
@@ -1083,6 +1081,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{count} matches to review";
     }
 
+    // Embeddings need the AI model. This stores vectors of a small smoke model, as the analysis does, so that "find
+    // similar" from the image finds the video at its last keyframe (E09-S06-T03): the image's vector is the last
+    // keyframe's, the other keyframes point elsewhere, and the whole-video vector is their mean.
     private async Task<string> SeedMatchAsync(string argument)
     {
         var names = argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);

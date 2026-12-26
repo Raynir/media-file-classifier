@@ -111,7 +111,7 @@ $cases = @(
         # The known limit of the pause rule: tests that are slow by themselves and fill every busy thread look like a pause.
         Case  = 'known limit: three slow tests at once with nothing else running'
         Fails = $false
-        Tests = @(1..3 | ForEach-Object { New-Test 'Infrastructure' "Slow$_" 0 40 })
+        Tests = @(New-Lanes 'Ui' 0 5) + @(1..3 | ForEach-Object { New-Test 'Infrastructure' "Slow$_" 0 40 })
     }
 )
 

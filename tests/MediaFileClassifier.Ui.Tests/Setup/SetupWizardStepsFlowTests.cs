@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
@@ -80,7 +81,10 @@ public sealed class SetupWizardStepsFlowTests : IAsyncDisposable
         await library.AddFolderCommand.ExecuteAsync(null);
         await NextAsync(wizard, WizardStepId.Done);
 
-        await TestWait.UntilAsync(() => models.Installed.Contains(ModelPurpose.Embedding), () => "the search model downloads");
+        // The two downloads run side by side, so either may finish last.
+        await TestWait.UntilAsync(
+            () => models.Installed.Contains(ModelPurpose.Embedding) && models.Installed.Contains(ModelPurpose.Ocr),
+            () => $"installed: {string.Join(",", models.Installed)}");
         Assert.Contains("Hardware: Standard tier", wizard.Current!.Lines);
         Assert.Contains("Local server: LM Studio will describe your pictures", wizard.Current.Lines);
         Assert.Contains("Library \"My photos\": importing your folders…", wizard.Current.Lines);
@@ -114,14 +118,15 @@ public sealed class SetupWizardStepsFlowTests : IAsyncDisposable
     {
         public event EventHandler? Changed;
 
-        public List<ModelPurpose> Installed { get; } = [];
+        // A queue: a download may add on a pool thread while the test or the other download is at it.
+        public ConcurrentQueue<ModelPurpose> Installed { get; } = [];
 
         public Task<bool> IsInstalledAsync(ModelPurpose purpose, CancellationToken cancellationToken) =>
             Task.FromResult(Installed.Contains(purpose));
 
         public Task<InstalledModel> DownloadAsync(ModelCatalogEntry entry, string tierId, IProgress<ModelDownloadProgress>? progress, CancellationToken cancellationToken)
         {
-            Installed.Add(entry.Purpose);
+            Installed.Enqueue(entry.Purpose);
             Changed?.Invoke(this, EventArgs.Empty);
             return Task.FromResult(new InstalledModel(entry.ModelId, entry.Version, tierId, entry.ModelId, "MIT", null, @"C:\models", [], "hash", DateTimeOffset.UnixEpoch));
         }

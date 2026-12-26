@@ -8293,6 +8293,9 @@ Destination: {2}</value>
   <data name="Restore_Failed_Title" xml:space="preserve">
     <value>Couldn't restore the backup</value>
   </data>
+  <data name="RestoreNew_FileTooLarge" xml:space="preserve">
+    <value>The drive can't hold files of 4 GB or more (FAT32). Choose a folder on an NTFS drive.</value>
+  </data>
   <data name="Restore_FileTooLarge" xml:space="preserve">
     <value>The drive can't hold files of 4 GB or more (FAT32). Move the library to an NTFS drive, then restore again.</value>
   </data>

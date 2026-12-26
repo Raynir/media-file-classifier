@@ -129,7 +129,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
     /// Gets why a second copy is offered, or <see langword="null"/>.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSecondCopyMessage))]
+    [NotifyPropertyChangedFor(nameof(HasSecondCopyMessage), nameof(Announcement))]
     public partial string? SecondCopyMessage { get; private set; }
 
     /// <summary>
@@ -189,6 +189,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
     {
         RestoreAsNewState.Running => localizer.Format("Restore_Announce_Started", fields.Name),
         RestoreAsNewState.Problem or RestoreAsNewState.AlreadyHere or RestoreAsNewState.Failed => Message,
+        RestoreAsNewState.Form => fields.Error ?? SecondCopyMessage ?? string.Empty,
         _ => string.Empty,
     };
 
@@ -213,6 +214,13 @@ public sealed partial class RestoreAsNewLibraryViewModel(
         {
             followingFields = true;
             fields.ValidityChanged += (_, _) => RestoreCommand.NotifyCanExecuteChanged();
+            fields.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(LibraryLocationFieldsViewModel.Error))
+                {
+                    OnPropertyChanged(nameof(Announcement));
+                }
+            };
         }
 
         backupPath = path;
@@ -286,7 +294,11 @@ public sealed partial class RestoreAsNewLibraryViewModel(
         Heading = string.Join(" · ", parts);
         fields.RequiredBytes = check.RequiredBytes;
         fields.Name = libraryName;
-        if (check.ExistingLibraryDirectory is { } directory)
+        if (check.IsOpenLibrary && session.Current is { } open)
+        {
+            ShowExisting(open.Layout.RootDirectory);
+        }
+        else if (check.ExistingLibraryDirectory is { } directory)
         {
             ShowExisting(directory);
         }
@@ -351,7 +363,8 @@ public sealed partial class RestoreAsNewLibraryViewModel(
         }
 
         secondCopy = true;
-        SecondCopyMessage = localizer.Format("RestoreNew_CouldNotOpen", libraryName, ParentOf(directory));
+        SecondCopyMessage = localizer.Format("RestoreNew_CouldNotOpen", libraryName, ParentOf(directory))
+            + (result.Error is { } error ? " " + localizer.Get("LibraryOpenError_" + error) : string.Empty);
         fields.Name = localizer.Format("RestoreNew_SecondName", libraryName);
         State = RestoreAsNewState.Form;
     }
@@ -427,7 +440,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
         }
 
         var drive = BackupTexts.Drive(fields.Location);
-        Message = result.Failure switch
+        var message = result.Failure switch
         {
             RestoreLibraryAsNewFailure.BackupMissing => localizer["Restore_Missing"],
             RestoreLibraryAsNewFailure.BackupNotReadable => localizer["Restore_NotReadable"],
@@ -437,13 +450,23 @@ public sealed partial class RestoreAsNewLibraryViewModel(
             RestoreLibraryAsNewFailure.NewerVersion => localizer["Restore_Newer"],
             RestoreLibraryAsNewFailure.NoSpace when result.MissingBytes is { } missing => localizer.Format("Backup_Failed_NoSpace", drive, Format.FileSize(missing)),
             RestoreLibraryAsNewFailure.NoSpace => localizer.Format("Backup_Failed_Full", drive),
-            RestoreLibraryAsNewFailure.FileTooLarge => localizer["Restore_FileTooLarge"],
+            RestoreLibraryAsNewFailure.FileTooLarge => localizer["RestoreNew_FileTooLarge"],
             RestoreLibraryAsNewFailure.NotWritable => localizer["Restore_NotWritable"],
             RestoreLibraryAsNewFailure.OpenFailed => result.OpenError is { } openError
                 ? localizer["Restore_OpenFailed"] + " " + localizer.Get("LibraryOpenError_" + openError)
                 : localizer["Restore_OpenFailed"],
             _ => localizer["Backup_Failed_Other"],
         };
+
+        // Another folder solves these, so the form comes back to choose one.
+        if (result is { LibraryDirectory: null, Failure: RestoreLibraryAsNewFailure.NoSpace or RestoreLibraryAsNewFailure.FileTooLarge or RestoreLibraryAsNewFailure.NotWritable })
+        {
+            State = RestoreAsNewState.Form;
+            fields.Error = message;
+            return;
+        }
+
+        Message = message;
         leftOver = result.LibraryDirectory;
         HasLeftOver = leftOver is not null;
         State = RestoreAsNewState.Failed;

@@ -102,8 +102,10 @@ public sealed class RestoreAsNewLibraryViewModelTests
         Assert.True(window.IsForm);
         Assert.Equal("Work archive (restored)", window.Fields.Name);
         Assert.Equal(
-            @"Work archive couldn't be opened. You can restore this backup as a new library; the one in D:\Libraries stays as it is.",
+            @"Work archive couldn't be opened. You can restore this backup as a new library; the one in D:\Libraries stays as it is."
+                + " " + bed.Localizer.Get("LibraryOpenError_NotWritable"),
             window.SecondCopyMessage);
+        Assert.Equal(window.SecondCopyMessage, window.Announcement);
 
         var run = await RestoreAsync(window);
         var (request, result) = Assert.Single(restores);
@@ -137,13 +139,43 @@ public sealed class RestoreAsNewLibraryViewModelTests
         var window = await OpenAsync();
         var run = await RestoreAsync(window);
 
-        Assert.Single(restores).Result.SetResult(new RestoreLibraryAsNewResult(RestoreLibraryAsNewFailure.NotWritable));
+        Assert.Single(restores).Result.SetResult(new RestoreLibraryAsNewResult(RestoreLibraryAsNewFailure.Other));
         await run;
 
         Assert.True(window.IsFailed);
         Assert.False(closed);
         Assert.False(window.HasLeftOver);
         Assert.True(activity.Finished.IsCompleted);
+    });
+
+    [Theory]
+    [InlineData(RestoreLibraryAsNewFailure.NoSpace)]
+    [InlineData(RestoreLibraryAsNewFailure.FileTooLarge)]
+    [InlineData(RestoreLibraryAsNewFailure.NotWritable)]
+    public Task AFailureAnotherFolderSolves_ComesBackToTheForm(RestoreLibraryAsNewFailure failure) => TestApp.RunAsync(async () =>
+    {
+        var window = await OpenAsync();
+        var run = await RestoreAsync(window);
+
+        Assert.Single(restores).Result.SetResult(new RestoreLibraryAsNewResult(failure));
+        await run;
+
+        Assert.True(window.IsForm);
+        Assert.NotNull(window.Fields.Error);
+        Assert.Equal(window.Fields.Error, window.Announcement);
+    });
+
+    [Fact]
+    public Task ABackupOfTheOpenLibrary_SaysItIsHere_WithoutOfferingToOpenIt() => TestApp.RunAsync(async () =>
+    {
+        await bed.OpenAsync("Work archive");
+        check = check with { IsOpenLibrary = true };
+
+        var window = await OpenAsync();
+
+        Assert.True(window.IsAlreadyHere);
+        Assert.False(window.CanOpenExisting);
+        Assert.Equal(@"Work archive is already on this computer, in D:\Libraries.", window.Message);
     });
 
     [Fact]

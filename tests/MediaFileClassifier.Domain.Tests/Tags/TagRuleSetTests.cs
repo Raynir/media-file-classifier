@@ -22,6 +22,18 @@ public sealed class TagRuleSetTests
     }
 
     [Fact]
+    public void Apply_FollowsAChainThatTakingARuleBackLeft_AndEndsInACircle()
+    {
+        var chain = new TagRuleSet([Rule("puppy", "dog"), Rule("dog", "beast")]);
+        var circle = new TagRuleSet([Rule("puppy", "dog"), Rule("dog", "puppy")]);
+
+        Assert.Equal("beast", Apply(chain, "puppy"));
+        Assert.NotNull(Apply(circle, "puppy"));
+
+        static TagRule Rule(string source, string target) => new(TagName.From(source), TagName.From(target), Now);
+    }
+
+    [Fact]
     public void RenamingBack_RemovesTheFirstRule()
     {
         var rules = Merge(Merge(TagRuleSet.Empty, "dog", "puppy"), "puppy", "dog");

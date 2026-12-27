@@ -54,13 +54,15 @@ public sealed class TagRuleSet
             return (tag, otherForm);
         }
 
-        // Blocking a name blocks what leads to it. The merge rule stays, so it works again after unblocking.
-        if (rule.Target is not { } target || (rules.TryGetValue(target, out var next) && next.IsBlock))
+        // Rules are stored with their last name, but taking one back can leave a chain, or even a circle.
+        var passed = new HashSet<TagName> { tag };
+        while (rule.Target is { } name && rules.TryGetValue(name, out var next) && passed.Add(name))
         {
-            return null;
+            rule = next;
         }
 
-        return target == tag ? (target, otherForm) : (target, rule.OtherForm);
+        // Blocking a name blocks what leads to it. The merge rule stays, so it works again after unblocking.
+        return rule.Target is not { } target ? null : target == tag ? (target, otherForm) : (target, rule.OtherForm);
     }
 
     /// <summary>

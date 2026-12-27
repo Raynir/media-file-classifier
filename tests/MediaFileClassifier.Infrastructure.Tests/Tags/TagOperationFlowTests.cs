@@ -201,6 +201,29 @@ public sealed class TagOperationFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Stop_OfAPausedOperation_StartsTheNextOne()
+    {
+        await AddPuppiesAsync(130);
+        await bed.AddAsync("kitten");
+        var paused = new TaskCompletionSource<TagOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bed.OnceWritten(async progress =>
+        {
+            var next = await MergeAsync("cat", "kitten");
+            await bed.InterruptAsync(progress.OperationId);
+            paused.SetResult(next);
+        });
+        var asked = await MergeAsync("dog", "puppy");
+        var next = await paused.Task.WaitAsync(Token);
+        await TestWait.UntilAsync(() => bed.Queue.Progress is null, () => "the paused job to end its work");
+
+        Assert.True(await bed.Sender.Send(new StopTagOperationCommand(asked.OperationId!.Value), Token));
+
+        var stopped = await bed.UntilAsync(asked, TagOperationState.Stopped);
+        Assert.Equal(100, stopped.ChangedItems);
+        await bed.UntilAsync(next, TagOperationState.Completed);
+    }
+
+    [Fact]
     public async Task CancellingTheJob_StopsTheOperation_AndTheNextOneRuns()
     {
         await AddPuppiesAsync(130);

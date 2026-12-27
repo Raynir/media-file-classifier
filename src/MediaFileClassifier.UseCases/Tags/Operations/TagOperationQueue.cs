@@ -141,7 +141,11 @@ public sealed partial class TagOperationQueue : IDisposable
         {
             // Its job is paused, or about to start: with the operation ended, the job finds nothing to do.
             await EndWithoutJobAsync(open, operation, cancellationToken).ConfigureAwait(false);
-            RequestStop(id);
+            if (!RequestStop(id) && lastScheduler is { } scheduler && ReferenceEquals(scheduler.Library, open))
+            {
+                // A paused job doesn't start the next operation.
+                await DispatchSafelyAsync(scheduler).ConfigureAwait(false);
+            }
         }
 
         return true;

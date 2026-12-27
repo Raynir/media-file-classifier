@@ -362,19 +362,23 @@ public sealed class FacetCountTests : IAsyncLifetime
         clock.Advance(CountFacetsQuery.TimeLimit);
 
         Assert.Equal("first", Assert.Single((await counting.WaitAsync(TimeSpan.FromSeconds(30), Token)).Filters).Key);
+        Assert.True(index.Token.IsCancellationRequested);
     }
 
-    [Fact]
-    public async Task Cancelling_IsNotTakenForTheTimeLimit()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancelling_IsNotTakenForTheTimeLimit(bool stepIgnoresIt)
     {
-        var index = new StuckIndex();
+        var index = new StuckIndex { IgnoresCancelling = stepIgnoresIt };
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var counting = Handler(index).Handle(new CountFacetsQuery(new SearchMediaQuery(), AllGroups), cancellation.Token);
         await index.Stuck.Task.WaitAsync(Token);
 
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => counting);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => counting.WaitAsync(TimeSpan.FromSeconds(30), Token));
+        Assert.True(index.Token.IsCancellationRequested);
     }
 
     [Fact]
@@ -492,6 +496,8 @@ public sealed class FacetCountTests : IAsyncLifetime
 
         public bool IgnoresCancelling { get; init; }
 
+        public CancellationToken Token { get; private set; }
+
         public TaskCompletionSource Stuck { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public VectorIndexState VectorState => VectorIndexState.Ready;
@@ -505,6 +511,7 @@ public sealed class FacetCountTests : IAsyncLifetime
             IReadOnlyList<FacetRequest> facets,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
+            Token = cancellationToken;
             yield return new FacetCounts("first", new Dictionary<string, int> { ["found"] = 2, ["none"] = 0 }, LimitReached: true);
             Stuck.TrySetResult();
             if (!EndsAtOnce)

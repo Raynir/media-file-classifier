@@ -53,9 +53,10 @@ public sealed class CountFacetsQueryHandler(
         _ = counting.ContinueWith(static left => left.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         try
         {
-            // Not every step stops at once when it's cancelled, but the limit holds: what still runs ends on its own, and
-            // its result isn't used.
-            await counting.WaitAsync(limit.Token).ConfigureAwait(false);
+            // Not every step stops at once when it's cancelled, but the limit holds: the running step ends on its own, and
+            // its result isn't used. This waits on the count's own token: waiting on the limit's would end first, and
+            // disposing the linked source would then leave the count running to its end.
+            await counting.WaitAsync(token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && limit.IsCancellationRequested)
         {

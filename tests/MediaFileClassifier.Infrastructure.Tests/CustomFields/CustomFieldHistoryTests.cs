@@ -56,5 +56,26 @@ public sealed class CustomFieldHistoryTests : CustomFieldTestBase
         Assert.Empty((await Bed.Open.MetadataHistory.RestoreAsync(Bed.Item.Id, entries[0].Operation.OperationId, HistoryRestoreTarget.All, Token))!.Keys);
     }
 
+    [Fact]
+    public async Task Prune_RemovesDeletedFieldsAndChoices_AlsoOnesNoItemUsed_AndLeavesTheOthers()
+    {
+        Bed.Library.PrunesHistory = true;
+        var kept = await CreateAsync("Place", CustomFieldType.Choice, "Beach", "Forest");
+        await SetAsync(Bed.Item, kept, await ChoiceAsync(kept, "Beach"));
+        await SendAsync(new DeleteCustomFieldChoiceCommand((await ChoiceAsync(kept, "Beach")).ChoiceId!.Value));
+        await SetAsync(Bed.Item, kept, await ChoiceAsync(kept, "Forest"));
+        var used = await CreateAsync("Event", CustomFieldType.Text);
+        await SetAsync(Bed.Item, used, "Wedding");
+        await SendAsync(new DeleteCustomFieldCommand(used));
+        await SendAsync(new DeleteCustomFieldCommand(await CreateAsync("Unused", CustomFieldType.Text)));
+        Assert.Equal(2, (await Fields.GetDeletedAsync(Token)).Count);
+
+        await Bed.Open.MetadataHistory.PruneAsync(null, Token);
+
+        Assert.Empty(await Fields.GetDeletedAsync(Token));
+        Assert.Equal(["Forest"], (await FieldAsync(kept)).Choices.Select(choice => choice.Name));
+        Assert.Equal("Forest", (await GetAsync(Bed.Item, kept))!.ChoiceName);
+    }
+
     private async Task<IReadOnlyList<ItemHistoryEntry>> EntriesAsync() => (await Bed.Open.MetadataHistory.GetItemHistoryAsync(Bed.Item.Id, null, 50, Token)).Entries;
 }

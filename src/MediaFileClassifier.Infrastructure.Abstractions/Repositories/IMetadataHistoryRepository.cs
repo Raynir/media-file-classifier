@@ -97,6 +97,32 @@ public interface IMetadataHistoryRepository
         Action<IReadOnlyList<Id<MediaItem>>>? written = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts the changes <see cref="PruneAsync"/> would delete now.
+    /// </summary>
+    /// <param name="cutoff">The time, or <see langword="null"/> for the whole history.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of changed values.</returns>
+    Task<int> CountPrunableAsync(DateTimeOffset? cutoff, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes whole operations whose last change is before a time (D1170), with the tag operations and deleted custom
+    /// fields that only they could bring back. An operation stays as long as one that started before its end stays, so
+    /// what is kept has no gaps. Running tag operations and undos stay. One short transaction takes the operations out
+    /// of the history; their rows are deleted in small batches, and a stopped deletion goes on with the next call.
+    /// </summary>
+    /// <param name="cutoff">The time, or <see langword="null"/> to clear the history: everything but what is running.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of changed values deleted.</returns>
+    Task<int> PruneAsync(DateTimeOffset? cutoff, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Works out the space the history takes in the library file, to about a tenth. It reads the whole history.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The size in bytes.</returns>
+    Task<long> GetSizeAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>

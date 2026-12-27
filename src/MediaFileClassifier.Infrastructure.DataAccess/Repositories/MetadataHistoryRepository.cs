@@ -86,6 +86,7 @@ internal sealed partial class MetadataHistoryRepository(
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        using var running = BeginUndo(operationId);
         var counts = MetadataUndoCounts.None;
         var handled = 0;
         string? last = string.Empty;

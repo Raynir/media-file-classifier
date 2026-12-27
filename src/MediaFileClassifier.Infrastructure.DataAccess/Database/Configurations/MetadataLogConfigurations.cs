@@ -17,6 +17,7 @@ internal sealed class MetadataLogOperationConfiguration : IEntityTypeConfigurati
         builder.HasKey(operation => operation.Id);
         builder.Property(operation => operation.Detail).HasConversion(new OperationDetailConverter());
         builder.HasIndex(operation => operation.OperationId).IsUnique();
+        builder.HasQueryFilter(operation => !operation.IsPruned);
         builder.HasIndex(operation => operation.StartedAt);
         builder.HasIndex(operation => operation.Undoes).HasFilter("\"undoes\" IS NOT NULL");
     }

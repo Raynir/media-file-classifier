@@ -1089,6 +1089,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("detail");
 
+                    b.Property<bool>("IsPruned")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_pruned");
+
                     b.Property<int>("ItemCount")
                         .HasColumnType("INTEGER")
                         .HasColumnName("item_count");

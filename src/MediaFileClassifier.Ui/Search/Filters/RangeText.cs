@@ -13,6 +13,10 @@ public static class RangeText
     private const double Megabyte = Kilobyte * 1024;
     private const double Gigabyte = Megabyte * 1024;
 
+    // No file is longer or larger than these; more than this can't be shown as a time.
+    private const double MaxSeconds = 1_000_000d * 3600;
+    private const double MaxBytes = 1_000_000d * Gigabyte;
+
     /// <summary>
     /// Reads what was typed into a box.
     /// </summary>
@@ -30,7 +34,7 @@ public static class RangeText
             RangeFormat.FileSize => Bytes(text, culture),
             _ => Number(text, culture),
         };
-        return value is { } number && double.IsFinite(number) && (format == RangeFormat.Number || number >= 0) ? number : null;
+        return value is { } number && double.IsFinite(number) && (format == RangeFormat.Number || (number >= 0 && number <= Limit(format))) ? number : null;
     }
 
     /// <summary>
@@ -42,7 +46,7 @@ public static class RangeText
     /// <returns>The text.</returns>
     public static string Box(double value, RangeFormat format, CultureInfo culture) => format switch
     {
-        RangeFormat.Duration => Format.Duration(TimeSpan.FromSeconds(Math.Round(value)), culture),
+        RangeFormat.Duration => Length(TimeSpan.FromSeconds(Math.Clamp(Math.Round(value), 0, MaxSeconds)), culture),
         RangeFormat.FileSize => (value / Megabyte).ToString("0.##", culture),
         _ => value.ToString("0.##", culture),
     };
@@ -70,6 +74,12 @@ public static class RangeText
         var text = Box(value, format, culture);
         return unit is null || format == RangeFormat.Duration ? text : text + " " + unit;
     }
+
+    private static double Limit(RangeFormat format) => format == RangeFormat.Duration ? MaxSeconds : MaxBytes;
+
+    // From a day on, the hours go on counting: 25:00:00, not 1:00:00.
+    private static string Length(TimeSpan value, CultureInfo culture) =>
+        value.TotalDays >= 1 ? Format.Timestamp(value, culture) : Format.Duration(value, culture);
 
     private static double? Number(string text, CultureInfo culture) =>
         double.TryParse(text, NumberStyles.Float, culture, out var number) ? number : null;

@@ -82,6 +82,26 @@ public sealed class RangeFilterTests
     public void AChip_NamesThePreset_OrTheEnds(double? min, double? max, string expected) =>
         Assert.Equal(expected, new RangeFilterViewModel(new Lengths(), localizer).Describe(new RangeValue(min, max)));
 
+    [Theory]
+    [InlineData(true, "99999999999")]
+    [InlineData(true, "1e30")]
+    [InlineData(false, "1e30 GB")]
+    public void ANumberTooLargeToBeReal_IsNotApplied(bool length, string text)
+    {
+        var editor = new RangeFilterViewModel(length ? new Lengths() : new Sizes(), localizer) { MinText = text };
+
+        editor.Apply();
+
+        Assert.NotNull(editor.Error);
+        Assert.Null(editor.Value);
+    }
+
+    [Theory]
+    [InlineData(90_000d, "over 25:00:00")]
+    [InlineData(1e30, "over 1000000:00:00")]
+    public void ALengthOfADayOrMore_KeepsCountingHours(double seconds, string expected) =>
+        Assert.Equal(expected, new RangeFilterViewModel(new Lengths(), localizer).Describe(new RangeValue(seconds, null)));
+
     [Fact]
     public void ABoxNotTypedIn_KeepsItsExactValue()
     {

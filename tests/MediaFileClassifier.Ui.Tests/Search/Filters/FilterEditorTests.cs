@@ -294,11 +294,44 @@ public sealed class FilterEditorTests
         Assert.Equal(1, changes);
     }
 
+    [Fact]
+    public void Date_CustomAfterAPreset_AppliesTheDaysShown()
+    {
+        var editor = new DateRangeFilterViewModel(new DatedPresets(), localizer);
+        editor.SelectedPreset = editor.Presets.First(preset => preset.Id == "last-7-days");
+        var changes = 0;
+        editor.ValueChanged += (_, _) => changes++;
+
+        editor.SelectedPreset = editor.Presets.First(preset => preset.Id == FilterPresetList.Custom);
+
+        Assert.Equal(1, changes);
+        var value = Assert.IsType<DateRangeValue>(editor.Value);
+        Assert.Null(value.Preset);
+        Assert.NotNull(value.From);
+    }
+
     [Theory]
     [InlineData("file-format", "Search formats…")]
     [InlineData("collection", "Search collections…")]
     public void AListSearchBox_SaysWhatItSearches(string id, string prompt) =>
         Assert.Equal(prompt, new MultiSelectFilterViewModel(new FilterGroupTests.Fact(id, 1, FilterGroup.Media), localizer).SearchPrompt);
+
+    private sealed class DatedPresets : FilterDefinition<DateRangeValue>, IFilterPresets, IFilterPresetDates
+    {
+        public override string Id => "dated";
+
+        public override string DisplayNameKey => "Filter_Test_date";
+
+        public override int Order => 1;
+
+        public override FilterValueKind Kind => FilterValueKind.DateRange;
+
+        public IReadOnlyList<FilterPreset> Presets { get; } = [new("last-7-days", "Filter_Test_last7")];
+
+        public (DateTime First, DateTime Last)? DaysOf(string preset) => (new DateTime(2026, 3, 1), new DateTime(2026, 3, 7));
+
+        protected override string? ToSql(DateRangeValue value, IFilterSql sql) => "1";
+    }
 
     private sealed class UnknownKindFilter : FilterDefinition<BooleanValue>
     {

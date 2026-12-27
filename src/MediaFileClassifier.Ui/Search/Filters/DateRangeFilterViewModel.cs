@@ -130,8 +130,15 @@ public sealed partial class DateRangeFilterViewModel : FilterEditorViewModel
     partial void OnSelectedPresetChanged(DatePresetViewModel value)
     {
         // A drop-down writes null back while its list is replaced; an own range is chosen by picking its dates.
-        if (syncing || value is null || value.Id == FilterPresetList.Custom)
+        if (syncing || value is null)
         {
+            return;
+        }
+
+        // Custom keeps the days shown and applies them as an own range.
+        if (value.Id == FilterPresetList.Custom)
+        {
+            NotifyChanged();
             return;
         }
 

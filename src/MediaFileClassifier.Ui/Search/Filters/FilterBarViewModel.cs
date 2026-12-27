@@ -43,6 +43,10 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     private readonly LibraryItemsSource? browse;
     private readonly ILibrarySession? session;
     private readonly SearchQuerySync? sync;
+
+    // The state this panel set last and the one it showed last, to tell a state set from outside.
+    private FilterState? ownState;
+    private FilterState? shownState;
     private readonly ISettingsStore? settings;
     private readonly TimeProvider? clock;
     private readonly HashSet<FilterGroup> openGroups;
@@ -172,7 +176,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             editor.Load(null);
         }
 
-        source.SetFilters(Editors.Aggregate(source.Filters, (state, editor) => state.Remove(editor.Id)));
+        SetOwnFilters(Editors.Aggregate(source.Filters, (state, editor) => state.Remove(editor.Id)));
     }
 
     partial void OnActiveCountChanged(int value) => OnPropertyChanged(nameof(ButtonText));
@@ -205,7 +209,13 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         }
     }
 
-    private void Apply(Func<FilterState, FilterState> change) => source.SetFilters(change(source.Filters));
+    private void Apply(Func<FilterState, FilterState> change) => SetOwnFilters(change(source.Filters));
+
+    private void SetOwnFilters(FilterState state)
+    {
+        ownState = state;
+        source.SetFilters(state);
+    }
 
     /// <summary>
     /// Loads the lists of filters whose values stand for things that can go away, such as collections, again (E11-S02-T05):
@@ -237,7 +247,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             {
                 if (source.Filters.Get(filter.Id) is not null)
                 {
-                    source.SetFilters(source.Filters.Remove(filter.Id));
+                    SetOwnFilters(source.Filters.Remove(filter.Id));
                 }
             }
         }
@@ -245,7 +255,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         Rebuild();
     }
 
-    private void OnEditorChanged(FilterEditorViewModel editor) => source.SetFilters(source.Filters.Set(editor.Id, editor.Value));
+    private void OnEditorChanged(FilterEditorViewModel editor) => SetOwnFilters(source.Filters.Set(editor.Id, editor.Value));
 
     private void Rebuild()
     {
@@ -319,7 +329,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             var kept = current.Values.Where(value => MultiSelectFilterViewModel.IsOffered(value, offered)).ToList();
             if (kept.Count != current.Values.Count)
             {
-                source.SetFilters(kept.Count == 0 ? source.Filters.Remove(editor.Id) : source.Filters.Set(editor.Id, new MultiSelectValue(kept)));
+                SetOwnFilters(kept.Count == 0 ? source.Filters.Remove(editor.Id) : source.Filters.Set(editor.Id, new MultiSelectValue(kept)));
             }
         }
     }
@@ -337,10 +347,14 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     private void Sync()
     {
         var state = source.Filters;
+
+        // Filters set from outside, such as a saved search, also drop what was typed into a range and not applied.
+        var outside = shownState is not null && !ReferenceEquals(state, shownState) && !ReferenceEquals(state, ownState);
+        shownState = state;
         foreach (var editor in Editors)
         {
             var value = state.Get(editor.Id);
-            if (!Equals(editor.Value, value))
+            if (!Equals(editor.Value, value) || (outside && editor is RangeFilterViewModel))
             {
                 editor.Load(value);
             }

@@ -25,6 +25,12 @@ public sealed class MetadataHistoryTests
         Assert.Equal(Cat, MetadataKey.Of(TagName.From("Cat")));
     }
 
+    // The names are stored in libraries. Add new ones; never rename these.
+    [Fact]
+    public void FieldKeys_AreTheStoredNames() => Assert.Equal(
+        ["field:Title", "field:Description", "field:Summary", "field:Notes", "field:OcrText", "field:Transcript", "field:Objects", "field:Scenes", "field:Actions", "field:Emotions", "field:People"],
+        Enum.GetValues<DescriptiveField>().Select(field => MetadataKey.Of(field).Value));
+
     // Stored in libraries, so these numbers may never change.
     [Fact]
     public void Fingerprint_IsTheSameOnEveryRun_AndTellsStatesApart()

@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
@@ -122,6 +123,80 @@ public sealed partial class MetadataHistoryTests
 
         Assert.Empty((await bed.Library.Metadata.GetAsync(items[0].Id, Token)).GetEffectiveTags());
         Assert.Equal(Cat, Assert.Single((await bed.Library.Metadata.GetAsync(items[1].Id, Token)).GetEffectiveTags()).Tag);
+    }
+
+    [Fact]
+    public async Task Undo_ThatIsCancelled_StillTellsWhatItChanged()
+    {
+        var items = await AddItemsAsync(150);
+        var operation = await BulkEditAsync(items, new MetadataEdit.AddTag("trip"));
+        using var cancel = new CancellationTokenSource();
+        var publisher = new FakePublisher();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new UndoMetadataOperationCommandHandler(new TestSession(bed.Library), publisher)
+            .Handle(new UndoMetadataOperationCommand(operation, new Reporter(_ => cancel.Cancel())), cancel.Token));
+
+        Assert.Equal(100, Assert.Single(publisher.Of<ItemsMetadataChanged>()).ItemIds.Count);
+    }
+
+    [Fact]
+    public async Task Undo_OfAnOperationThatWentOnAfterItsUndo_PutsBackWhatItChangedSince()
+    {
+        var items = await AddItemsAsync(3);
+        var operation = new MetadataOperation(MetadataOperationKind.BulkEdit);
+        await bed.Library.Metadata.AddTagAsync([items[0].Id, items[1].Id], operation, Cat, Token);
+        Assert.Equal(new MetadataUndoCounts(2, 0, 0), await bed.Library.MetadataHistory.UndoAsync(operation.Id, cancellationToken: Token));
+
+        await bed.Library.Metadata.AddTagAsync([items[1].Id, items[2].Id], operation, Cat, Token);
+        Assert.Null((await bed.Library.MetadataHistory.GetOperationAsync(operation.Id, Token))?.UndoneAt);
+        Assert.Equal(new MetadataUndoCounts(2, 0, 0), await bed.Library.MetadataHistory.UndoAsync(operation.Id, cancellationToken: Token));
+
+        var metadata = await bed.Library.Metadata.GetManyAsync([.. items.Select(item => item.Id)], Token);
+        Assert.All(metadata.Values, item => Assert.Empty(item.GetEffectiveTags()));
+    }
+
+    [Fact]
+    public async Task Undo_OfAnUndo_DoesNothing()
+    {
+        var items = await AddItemsAsync(2);
+        var operation = await BulkEditAsync(items, new MetadataEdit.AddTag("trip"));
+        await bed.Library.MetadataHistory.UndoAsync(operation, cancellationToken: Token);
+        var undo = (await OperationsAsync(MetadataOperationKind.Undo)).Single();
+
+        Assert.Equal(MetadataUndoCounts.None, await bed.Library.MetadataHistory.PreviewUndoAsync(undo.OperationId, Token));
+        Assert.Equal(MetadataUndoCounts.None, await bed.Library.MetadataHistory.UndoAsync(undo.OperationId, cancellationToken: Token));
+    }
+
+    [Fact]
+    public async Task Undo_OfAFirstImport_SaysThatItPutsNothingBack()
+    {
+        var item = await AddItemAsync();
+        var import = new MetadataOperation(MetadataOperationKind.Import);
+        await bed.Library.Metadata.AddTagAsync([item.Id], import, Cat, Token);
+
+        // Two items of a package can be merged into the same item: both belong to its first values.
+        await bed.Library.Metadata.AddTagAsync([item.Id], import, Dog, Token);
+
+        Assert.Equal(MetadataKey.FirstValues, Assert.Single(await ChangesAsync(MetadataOperationKind.Import)).Key);
+        Assert.Equal(new MetadataUndoCounts(0, 1, 1), await bed.Library.MetadataHistory.UndoAsync(import.Id, cancellationToken: Token));
+        Assert.Null((await bed.Library.MetadataHistory.GetOperationAsync(import.Id, Token))?.UndoneAt);
+        Assert.Equal(2, (await bed.Library.Metadata.GetAsync(item.Id, Token)).GetEffectiveTags().Count);
+    }
+
+    [Fact]
+    public async Task Undo_OfATagMerge_GivesNoTagToANewerRunThatDidntFindIt()
+    {
+        var item = await AddItemAsync();
+        await AnalyzeAsync(item, "One", [Cat]);
+        await EditAsync([item], new MetadataEdit.ConfirmTag(Cat));
+        var operation = await MergeAsync([item], Cat, Dog);
+        await AnalyzeAsync(item, "Two", []);
+
+        Assert.Equal(new MetadataUndoCounts(1, 0, 0), await bed.Library.MetadataHistory.UndoAsync(operation, cancellationToken: Token));
+
+        var after = await bed.Library.Metadata.GetAsync(item.Id, Token);
+        Assert.Equal(Cat, Assert.Single(after.GetEffectiveTags()).Tag);
+        Assert.DoesNotContain(after.Tags, tag => tag.RunId == after.GetActiveRun(AnalyzerKeys.Describer)!.Id);
     }
 
     [Fact]

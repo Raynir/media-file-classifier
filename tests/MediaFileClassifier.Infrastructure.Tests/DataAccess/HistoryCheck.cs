@@ -34,6 +34,8 @@ internal static class HistoryCheck
         }
 
         var ids = await db.MediaItems.AsNoTracking().Where(item => item.Status != MediaItemStatus.Excluded).Select(item => item.Id).ToListAsync(cancellationToken);
+        var imports = (await db.MetadataLogOperations.AsNoTracking().Where(operation => operation.Kind == MetadataOperationKind.Import)
+            .Select(operation => operation.Id).ToListAsync(cancellationToken)).ToHashSet();
         List<string> gaps = [];
         foreach (var chunk in ids.Chunk(500))
         {
@@ -46,10 +48,15 @@ internal static class HistoryCheck
                 gaps.AddRange(logged.Values
                     .Where(change => change.Key != MetadataKey.FirstValues && shown[change.Key].Fingerprint != change.NewFingerprint)
                     .Select(change => $"{metadata.ItemId} {change.Key} is {shown[change.Key]}, not as its last change left it"));
-                if (!logged.ContainsKey(MetadataKey.FirstValues))
+
+                // What came with a first analysis or import isn't logged value by value. An analysis brings no user values,
+                // though.
+                var first = changes[metadata.ItemId].Where(change => change.Key == MetadataKey.FirstValues).Select(change => change.OperationRowId).ToList();
+                if (!first.Exists(imports.Contains))
                 {
                     gaps.AddRange(MetadataSnapshot.Of(new Domain.Metadata.ItemMetadata(metadata.ItemId)).ChangesTo(shown)
-                        .Where(change => !logged.ContainsKey(change.Key))
+                        .Where(change => !logged.ContainsKey(change.Key)
+                            && (first.Count == 0 || change.After.Source is not (MetadataChangeSource.AI or MetadataChangeSource.Technical)))
                         .Select(change => $"{metadata.ItemId} {change.Key} is {change.After}, which was never logged"));
                 }
             }

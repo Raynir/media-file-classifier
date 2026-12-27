@@ -89,6 +89,17 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                 table: "metadata_log_operation",
                 column: "operation_id",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_metadata_log_operation_started_at",
+                table: "metadata_log_operation",
+                column: "started_at");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_metadata_log_operation_undoes",
+                table: "metadata_log_operation",
+                column: "undoes",
+                filter: "\"undoes\" IS NOT NULL");
         }
 
         /// <inheritdoc />

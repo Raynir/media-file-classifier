@@ -41,12 +41,13 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         await running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var operation = new MetadataOperation(MetadataOperationKind.Pairing);
             while (await library.Pairs.GetQueuedAsync(BatchSize, cancellationToken).ConfigureAwait(false) is { Count: > 0 } queued)
             {
                 List<ItemPairChange> changed = [.. queued.Where(change => change.IsChanged)];
                 if (changed.Count > 0)
                 {
-                    await MoveMetadataAsync(library, changed, cancellationToken).ConfigureAwait(false);
+                    await MoveMetadataAsync(library, changed, operation, cancellationToken).ConfigureAwait(false);
                 }
 
                 var written = await library.Pairs.ApplyAsync(queued, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
@@ -81,7 +82,7 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         library.Library.Settings.ActiveSearchModelId is not null
         && (await library.Embeddings.GetAsync(itemId, cancellationToken).ConfigureAwait(false)).Count == 0;
 
-    private async Task MoveMetadataAsync(IOpenLibrary library, List<ItemPairChange> changes, CancellationToken cancellationToken)
+    private async Task MoveMetadataAsync(IOpenLibrary library, List<ItemPairChange> changes, MetadataOperation operation, CancellationToken cancellationToken)
     {
         // Most files have no user metadata, so what there is gets read for the whole batch first.
         Id<MediaItem>[] ids =
@@ -95,7 +96,6 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         edited.UnionWith((await library.Items.GetSummariesByIdsAsync(ids, cancellationToken).ConfigureAwait(false)).Where(summary => summary.IsFavorite).Select(summary => summary.Id));
         edited.UnionWith((await library.Collections.GetMembershipsAsync(ids, cancellationToken).ConfigureAwait(false)).Select(membership => membership.ItemId));
 
-        var operation = new MetadataOperation(MetadataOperationKind.Pairing);
         foreach (var change in changes)
         {
             if (change.OldMainId is { } oldMain && (edited.Contains(oldMain) || edited.Contains(change.ItemId)))

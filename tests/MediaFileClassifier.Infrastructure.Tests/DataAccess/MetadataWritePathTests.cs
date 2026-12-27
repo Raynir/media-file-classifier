@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
@@ -45,10 +46,11 @@ public sealed partial class MetadataWritePathTests
     [InlineData(typeof(IItemMetadataRepository))]
     [InlineData(typeof(IMediaItemRepository))]
     [InlineData(typeof(IAnalyzerStateRepository))]
+    [InlineData(typeof(ILibraryPackageMerger))]
     public void RepositoryMethodsThatChangeMetadata_TakeTheOperation(Type repository)
     {
         var writers = repository.GetMethods().Where(method => method.GetParameters().Any(parameter =>
-            parameter.Name == "change" || parameter.ParameterType == typeof(TagName) || parameter.ParameterType == typeof(IReadOnlyCollection<AiFieldValue>))).ToList();
+            repository == typeof(ILibraryPackageMerger) || parameter.Name == "change" || parameter.ParameterType == typeof(TagName) || parameter.ParameterType == typeof(IReadOnlyCollection<AiFieldValue>))).ToList();
 
         Assert.NotEmpty(writers);
         Assert.All(writers.Where(method => method.Name != nameof(IAnalyzerStateRepository.StageRunAsync)), method => Assert.Contains(method.GetParameters(), TakesOperation));

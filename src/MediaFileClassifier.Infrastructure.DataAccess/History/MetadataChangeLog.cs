@@ -16,13 +16,15 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.History;
 /// </summary>
 internal static class MetadataChangeLog
 {
-    // The entry comes with its first change and grows with every batch, item by item.
+    // The entry comes with its first change and grows with every batch, item by item. An operation that goes on after it
+    // was undone can be undone again, for what it changed since.
     private const string UpsertOperation = """
         INSERT INTO "metadata_log_operation"
             ("operation_id", "kind", "started_at", "last_changed_at", "item_count", "job_id", "detail", "undoes", "keeps_tag_layers")
         VALUES ($operation, $kind, $now, $now, 1, $job, $detail, $undoes, $keeps)
         ON CONFLICT ("operation_id") DO UPDATE SET
             "last_changed_at" = max("last_changed_at", excluded."last_changed_at"),
+            "undone_at" = NULL,
             "item_count" = "item_count" + NOT EXISTS (
                 SELECT 1 FROM "metadata_log_change" c WHERE c."operation_row_id" = "metadata_log_operation"."id" AND c."item_id" = $item)
         RETURNING "id";
@@ -46,19 +48,24 @@ internal static class MetadataChangeLog
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var changes = before.ChangesTo(MetadataSnapshot.Of(metadata, operation.KeepsTagLayers));
-        var isFirstRun = operation.Kind == MetadataOperationKind.Analysis && !before.HasRuns;
-        var isFirst = isFirstRun
-            || (operation.Kind == MetadataOperationKind.Import && before.IsEmpty && changes.Count > 0)
-            || (changes.Count > 0 && await BelongsToFirstAnalysisAsync(db, metadata.ItemId, operation, cancellationToken).ConfigureAwait(false));
-        if (isFirst)
+        var after = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
+        var changes = before.ChangesTo(after);
+
+        // A first analysis, also one approved in Review, or an import into an item that showed nothing.
+        var startsItem = operation.Kind switch
+        {
+            MetadataOperationKind.Analysis or MetadataOperationKind.Review => !before.HasRuns && after.HasRuns,
+            MetadataOperationKind.Import => before.IsEmpty && changes.Count > 0,
+            _ => false,
+        };
+        if (startsItem || (changes.Count > 0 && await BelongsToFirstValuesAsync(db, metadata.ItemId, operation, cancellationToken).ConfigureAwait(false)))
         {
             // One line without values. Only what has a history already gets its own change, so that the value after a
             // logged change can always be found: it's the old value of the next one.
             var known = (await db.MetadataLogChanges.Where(change => change.ItemId == metadata.ItemId).Select(change => change.Key).Distinct()
                 .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
             changes = [.. changes.Where(change => known.Contains(change.Key))];
-            if (isFirstRun || operation.Kind == MetadataOperationKind.Import)
+            if (startsItem)
             {
                 changes = [new MetadataChange(MetadataKey.FirstValues, MetadataState.None, MetadataState.None, null), .. changes];
             }
@@ -97,16 +104,19 @@ internal static class MetadataChangeLog
                 && db.MediaItems.Any(item => item.Id == change.ItemId && item.Status == MediaItemStatus.Excluded))
             .ExecuteDeleteAsync(cancellationToken);
 
-    // The analyzers of one job each store their own run; together they are the item's first analysis.
-    private static async Task<bool> BelongsToFirstAnalysisAsync(
+    // The analyzers of one job each store their own run; together they are the item's first analysis. An import can merge
+    // several package items into one item.
+    private static async Task<bool> BelongsToFirstValuesAsync(
         LibraryDbContext db,
         Id<MediaItem> itemId,
         MetadataOperation operation,
         CancellationToken cancellationToken) =>
-        operation is { Kind: MetadataOperationKind.Analysis, JobId: { } jobId }
+        operation.Kind is MetadataOperationKind.Analysis or MetadataOperationKind.Import
         && await db.MetadataLogChanges.AnyAsync(
             change => change.ItemId == itemId && change.Key == MetadataKey.FirstValues
-                && db.MetadataLogOperations.Any(logged => logged.Id == change.OperationRowId && logged.JobId == jobId),
+                && db.MetadataLogOperations.Any(logged => logged.Id == change.OperationRowId
+                    && (logged.OperationId == operation.Id
+                        || (logged.Kind == MetadataOperationKind.Analysis && operation.JobId != null && logged.JobId == operation.JobId))),
             cancellationToken).ConfigureAwait(false);
 
     private static async Task<long> AddOperationAsync(

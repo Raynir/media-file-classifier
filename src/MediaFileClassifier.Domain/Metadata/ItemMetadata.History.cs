@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Domain.Metadata;
@@ -58,8 +60,9 @@ public sealed partial class ItemMetadata
     /// </summary>
     /// <param name="key">The tag.</param>
     /// <param name="layers">The rows, or <see langword="null"/> if there were none.</param>
+    /// <param name="newerRuns">The newer runs a row may move to, or <see langword="null"/> for any.</param>
     /// <exception cref="ArgumentException">The key names no tag.</exception>
-    public void RestoreTagLayers(MetadataKey key, TagLayers? layers)
+    public void RestoreTagLayers(MetadataKey key, TagLayers? layers, IReadOnlySet<Id<AnalysisRun>>? newerRuns = null)
     {
         ArgumentNullException.ThrowIfNull(key);
         var tag = key.Tag ?? throw new ArgumentException($"'{key}' is no tag.", nameof(key));
@@ -86,6 +89,7 @@ public sealed partial class ItemMetadata
             }
 
             if (isOfActiveRun && analyzer is not null && GetActiveRun(analyzer) is { } active && active.Id != runId
+                && newerRuns?.Contains(active.Id) != false
                 && !tags.Any(existing => existing.RunId == active.Id && existing.Tag == tag))
             {
                 tags.Add(new TagAssignment(

@@ -24,7 +24,7 @@ public sealed record UndoMetadataOperationCommand(Id<MetadataOperation> Operatio
 /// </summary>
 /// <param name="session">The library session.</param>
 /// <param name="publisher">Publishes the change notification.</param>
-/// <param name="work">Tells a library switch about the undo, so it waits for the batch being written.</param>
+/// <param name="work">Tells a library switch about the undo: it asks first, and an undo it stops can go on later.</param>
 public sealed class UndoMetadataOperationCommandHandler(ILibrarySession session, IPublisher publisher, LibraryWorkRegistry? work = null)
     : IRequestHandler<UndoMetadataOperationCommand, MetadataUndoCounts>
 {
@@ -37,7 +37,7 @@ public sealed class UndoMetadataOperationCommandHandler(ILibrarySession session,
             return MetadataUndoCounts.None;
         }
 
-        using var running = work?.Begin(library, LibraryWorkKind.Undo, cancellationToken);
+        using var running = work?.Begin(library, LibraryWorkKind.BulkAction, cancellationToken);
         var written = new List<Id<MediaItem>>();
         try
         {

@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
@@ -40,6 +41,9 @@ internal sealed class MetadataHistoryRepository(
         return connections.ReadAsync<IReadOnlyList<MetadataLogOperation>>(
             async (db, token) => await db.MetadataLogOperations.AsNoTracking()
                 .Where(operation => kinds.Contains(operation.Kind))
+
+                // An entry whose items were all removed has nothing to show.
+                .Where(operation => db.MetadataLogChanges.Any(change => change.OperationRowId == operation.Id))
                 .OrderByDescending(operation => operation.StartedAt).ThenByDescending(operation => operation.Id)
                 .Skip(offset).Take(limit)
                 .ToListAsync(token).ConfigureAwait(false),
@@ -57,7 +61,7 @@ internal sealed class MetadataHistoryRepository(
                 async (db, token) =>
                 {
                     await using var snapshot = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
-                    if (await FindAsync(db, operationId, token).ConfigureAwait(false) is not { UndoneAt: null } logged)
+                    if (await FindAsync(db, operationId, token).ConfigureAwait(false) is not { UndoneAt: null, Kind: not MetadataOperationKind.Undo } logged)
                     {
                         return (counts, null);
                     }
@@ -90,7 +94,7 @@ internal sealed class MetadataHistoryRepository(
                 async (db, token) =>
                 {
                     List<Id<MediaItem>> restored = [];
-                    if (await FindAsync(db, operationId, token).ConfigureAwait(false) is not { UndoneAt: null } logged)
+                    if (await FindAsync(db, operationId, token).ConfigureAwait(false) is not { UndoneAt: null, Kind: not MetadataOperationKind.Undo } logged)
                     {
                         return (new Batch([], 0, null), restored);
                     }
@@ -108,11 +112,12 @@ internal sealed class MetadataHistoryRepository(
                     var batch = await ReadBatchAsync(db, logged, earlier?.Id, last, token).ConfigureAwait(false);
                     foreach (var item in batch.Items.Where(item => item.ToRestore.Count > 0))
                     {
+                        var newerRuns = logged.KeepsTagLayers ? FindRunsToRestore(item) : null;
                         foreach (var change in item.ToRestore)
                         {
                             if (logged.KeepsTagLayers && change.Key.Tag is not null)
                             {
-                                item.Metadata.RestoreTagLayers(change.Key, change.TagLayers);
+                                item.Metadata.RestoreTagLayers(change.Key, change.TagLayers, newerRuns);
                             }
                             else
                             {
@@ -124,7 +129,8 @@ internal sealed class MetadataHistoryRepository(
                         restored.Add(item.Metadata.ItemId);
                     }
 
-                    if (batch.Last is null)
+                    // With every value skipped nothing was undone.
+                    if (batch.Last is null && (earlier is not null || restored.Count > 0))
                     {
                         await db.MetadataLogOperations.Where(operation => operation.Id == logged.Id)
                             .ExecuteUpdateAsync(setters => setters.SetProperty(operation => operation.UndoneAt, now), token).ConfigureAwait(false);
@@ -174,20 +180,33 @@ internal sealed class MetadataHistoryRepository(
             ORDER BY "item_id" LIMIT {MediaItemRepository.BatchSize}
             """).ToListAsync(cancellationToken).ConfigureAwait(false);
         var ids = page.ConvertAll(Id<MediaItem>.Parse);
-        if (undoRow is { } row)
-        {
-            var done = (await db.MetadataLogChanges.Where(change => change.OperationRowId == row && ids.Contains(change.ItemId))
-                .Select(change => change.ItemId).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
-            ids.RemoveAll(done.Contains);
-        }
-
         var changes = (await db.MetadataLogChanges.AsNoTracking().Where(change => change.OperationRowId == logged.Id && ids.Contains(change.ItemId))
             .OrderBy(change => change.Id).ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(change => change.ItemId);
+        if (undoRow is { } row)
+        {
+            // Put back already, unless the operation went on and changed the item again.
+            var done = await db.MetadataLogChanges.Where(change => change.OperationRowId == row && ids.Contains(change.ItemId))
+                .GroupBy(change => change.ItemId).Select(group => new { ItemId = group.Key, Last = group.Max(change => change.Id) })
+                .ToDictionaryAsync(item => item.ItemId, item => item.Last, cancellationToken).ConfigureAwait(false);
+            ids.RemoveAll(id => done.TryGetValue(id, out var last) && last > changes[id].Last().Id);
+        }
+
         var loaded = await ItemMetadataRepository.LoadManyAsync(db, ids, cancellationToken).ConfigureAwait(false);
         return new Batch(
             [.. ids.Select(id => Plan(loaded[id], logged, changes[id]))],
             page.Count,
             page.Count < MediaItemRepository.BatchSize ? null : page[^1]);
+    }
+
+    // The newer runs that may take over a tag of the run they replaced: those that hold the tag the operation gave in its
+    // place, or any if it only took tags away. Otherwise the newer run never found the tag.
+    private static HashSet<Id<AnalysisRun>>? FindRunsToRestore(UndoItem item)
+    {
+        var given = item.ToRestore.Where(change => item.Current[change.Key].Value is not null && item.Current[change.Key].Source != MetadataChangeSource.Rejected)
+            .Select(change => change.Key.Tag).ToHashSet();
+        return given.Count == 0
+            ? null
+            : [.. item.Metadata.Tags.Where(tag => tag.RunId is not null && given.Contains(tag.Tag)).Select(tag => tag.RunId!.Value)];
     }
 
     // An operation can have changed the same value of an item twice: what counts is the first old and the last new state.
@@ -197,8 +216,16 @@ internal sealed class MetadataHistoryRepository(
         List<MetadataLogChange> toRestore = [];
         var skipped = 0;
         var total = 0;
-        foreach (var group in changes.Where(change => change.Key != MetadataKey.FirstValues).GroupBy(change => change.Key))
+        foreach (var group in changes.GroupBy(change => change.Key))
         {
+            if (group.Key == MetadataKey.FirstValues)
+            {
+                // Values that weren't logged can't be put back, and the counts say so.
+                total++;
+                skipped++;
+                continue;
+            }
+
             if (group.Key.Field is null && group.Key.Tag is null)
             {
                 throw new NotSupportedException($"'{group.Key}' can't be put back from the history.");

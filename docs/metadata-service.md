@@ -92,16 +92,17 @@ Every write of descriptive metadata is logged in the transaction that writes it,
 - `Kind` says what the operation is. Kinds for tag management (`TagRename`, `TagMerge`, `TagDelete`) and custom fields (`CustomFieldChange`, `CustomFieldDelete`, `CustomFieldChoiceDelete`) exist already. The numbers are stored, so never renumber them.
 - `Id` is new by default. An operation that can be stopped and continued must store its ID and use it again. An analysis derives its ID from job, analyzer and model.
 - `JobId` is the job that ran it. `Detail` holds the names the title needs (`Name`, `NewName`) and `Data`, free text for what the undo of a rule or field definition needs.
-- `KeepsTagLayers` is on for the three tag kinds. The log then keeps every stored row of a changed tag, also of the AI's and the file's layer, and the undo puts each row back in its layer. `ItemMetadata.CaptureTagLayers` and `RestoreTagLayers` are the domain side.
+- `KeepsTagLayers` is on for the three tag kinds. The log then keeps every stored row of a changed tag, also of the AI's and the file's layer, and the undo puts each row back in its layer. A tag of an AI run that was replaced since moves to the newer run, if that run holds the tag the operation gave in its place. `ItemMetadata.CaptureTagLayers` and `RestoreTagLayers` are the domain side.
 
 An item's first analysis, and an import into an item that showed nothing before, are one line without values (`MetadataKey.FirstValues`).
 
-A change's new value isn't stored, only a fingerprint: the new value is the old value of the next change of the same item and key, or the current one if there is none. So a write that isn't logged would make the history wrong. `MetadataWritePathTests` fails when code outside the two logging methods writes the metadata tables, and `LibraryTestBed` checks every test's library for values that differ from what their last change left.
+A change's new value isn't stored, only a fingerprint: the new value is the old value of the next change of the same item and key, or the current one if there is none. So a write that isn't logged would make the history wrong. `MetadataWritePathTests` fails when code outside the two logging methods writes the metadata tables, and `LibraryTestBed` checks each test's library for values that differ from what their last change left. AI and file values of an item whose first analysis is one line, and everything that came with a first import, can't be checked that way.
 
 **Undo:** `UndoMetadataOperationCommand(OperationId, Progress)` undoes one logged operation, also after a restart. `IMetadataHistoryRepository.PreviewUndoAsync` gives the counts beforehand without changing anything, and `GetOperationsAsync` lists entries by kind, newest first.
 
 - A value that changed since stays as it is and is counted in `MetadataUndoCounts` (D1172). For an operation with `KeepsTagLayers` an item is undone whole or skipped whole, so a merge never comes back by half.
-- The undo is an operation of its own (`Undoes` names the undone one), written in batches of 100 items. A stopped undo goes on under the same entry when it's called again. `UndoneAt` is set with the last batch, and undoing twice does nothing.
+- The undo is an operation of its own (`Undoes` names the undone one), written in batches of 100 items. A stopped undo goes on under the same entry when it's called again. `UndoneAt` is set with the last batch, and undoing twice does nothing. An operation that goes on after its undo can be undone again for what it changed since. `Undo` entries can't be undone.
+- Values behind a line without values can't be put back; the item counts as skipped. If every value was skipped, the operation isn't marked as undone.
 - Undo restores items only. Rules, tag definitions and field definitions are up to the feature's own command, which calls this for the items.
 - Bulk edits keep their session undo (D415), logged as an `Undo` entry.
 

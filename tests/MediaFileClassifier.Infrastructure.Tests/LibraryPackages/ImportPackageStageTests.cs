@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI.Models;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -9,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Jobs;
+using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Matching;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -73,6 +75,14 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
     public async Task Handle_RealPackage_MergesAndStoresAReportThatSurvivesReopening()
     {
         await FavoriteInPackageAsync("album/beach.jpg");
+        foreach (var tag in new[] { "sea", "sand" })
+        {
+            await ExecuteAsync(
+                set.PackagePath,
+                "INSERT INTO tag_assignments (item_id, tag, source, run_id, other_form_derived, created_at) "
+                + FormattableString.Invariant($"SELECT id, '{tag}', 'User', NULL, 0, '2026-11-01T00:00:00.0000000Z' FROM items WHERE path = 'album/beach.jpg'"));
+        }
+
         var before = await File.ReadAllBytesAsync(set.PackagePath, Token);
         var stages = new List<PackageImportStage>();
         var held = new List<bool>();
@@ -119,6 +129,13 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
         Assert.True(Assert.Single(entry.Matches).Changes.HasFlag(PackageItemChangeKinds.Favorite));
         var twice = Assert.Single(await Library.ImportReport.GetItemsAsync([set.SourceIds["Photos:album/dup.jpg"]], Token));
         Assert.Equal([0, 1], twice.Matches.Select(match => match.Rank));
+
+        // The import is one entry of the edit history, and what came into an item without values is one line in it.
+        var logged = Assert.Single(await Library.MetadataHistory.GetOperationsAsync([MetadataOperationKind.Import], 0, 10, Token));
+        Assert.Equal(1, logged.ItemCount);
+        Assert.NotNull(logged.JobId);
+        await using var db = await new LibraryConnectionFactory(Layout.DatabasePath).CreateContextAsync(cancellationToken: Token);
+        Assert.Equal((beach.Id, MetadataKey.FirstValues), Assert.Single(db.MetadataLogChanges.AsEnumerable().Select(change => (change.ItemId, change.Key))));
     }
 
     [Fact]

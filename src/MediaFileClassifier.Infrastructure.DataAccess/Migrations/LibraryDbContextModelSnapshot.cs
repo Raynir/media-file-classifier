@@ -1040,6 +1040,11 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.HasIndex("OperationId")
                         .IsUnique();
 
+                    b.HasIndex("StartedAt");
+
+                    b.HasIndex("Undoes")
+                        .HasFilter("\"undoes\" IS NOT NULL");
+
                     b.ToTable("metadata_log_operation");
                 });
 

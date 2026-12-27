@@ -9,7 +9,9 @@ using MediaFileClassifier.Infrastructure.Tests.Search;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
+using MediaFileClassifier.UseCases.Review.ResolveSuggestions;
 using MediaFileClassifier.UseCases.Review.UndoReviewAction;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -228,6 +230,24 @@ public sealed partial class MetadataHistoryTests : IAsyncLifetime
     [Fact]
     public void NewLibrary_HistoryStartsWhenItWasCreated() => Assert.Equal(bed.Library.Library.CreatedAt, bed.Library.Library.HistoryStartedAt);
 
+    [Fact]
+    public async Task ARunStagedForReview_IsLoggedOnlyWhenItsApproved_AsTheFirstAnalysis()
+    {
+        var item = await AddItemAsync();
+        var run = AnalysisRun.Start(item.Id, AnalyzerKeys.Describer, bed.Model, null, bed.Clock.Tick());
+        run.Complete(bed.Clock.Tick());
+        var now = bed.Clock.GetUtcNow();
+        await bed.Library.AnalyzerStates.StageRunAsync(
+            run, [AiFieldValue.For(run, DescriptiveField.Title, Text("Staged"), null, now)], [], AnalyzerState.Done(item.Id, AnalyzerKeys.Describer, run.Id, now), Token);
+        Assert.Empty(await OperationsAsync(Enum.GetValues<MetadataOperationKind>()));
+
+        await new ResolveSuggestionsCommandHandler(new TestSession(bed.Library), new EditSender(bed), bed.Clock)
+            .Handle(new ResolveSuggestionsCommand([item.Id], SuggestionBulkAction.ApproveStaged), Token);
+
+        Assert.Equal("Staged", (await bed.Library.Metadata.GetAsync(item.Id, Token)).GetEffectiveValue(DescriptiveField.Title)?.Value.Text);
+        Assert.Equal(MetadataKey.FirstValues, Assert.Single(await ChangesAsync(MetadataOperationKind.Review)).Key);
+    }
+
     private static FieldValue Text(string text) => FieldValue.FromText(text);
 
     private async Task AssertLoggedAsWrittenAsync(IReadOnlyList<MediaItem> items, int count)
@@ -293,5 +313,12 @@ public sealed partial class MetadataHistoryTests : IAsyncLifetime
     {
         await using var db = await ContextAsync();
         return await db.MetadataLogChanges.AsNoTracking().Where(change => change.OperationRowId == operation.Id).OrderBy(change => change.Id).ToListAsync(Token);
+    }
+
+    private sealed class EditSender(LibraryTestBed bed) : FakeSender
+    {
+        public override async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            (TResponse)(object)await new EditMetadataCommandHandler(new TestSession(bed.Library), bed.Clock, new FakePublisher())
+                .Handle((EditMetadataCommand)(object)request, cancellationToken);
     }
 }

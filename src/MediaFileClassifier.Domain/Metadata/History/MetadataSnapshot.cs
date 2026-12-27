@@ -11,7 +11,7 @@ public sealed class MetadataSnapshot
 
     private MetadataSnapshot(ItemMetadata metadata, bool keepTagLayers)
     {
-        HasRuns = metadata.Runs.Count > 0;
+        HasRuns = metadata.Runs.Any(run => !run.IsStaged);
         foreach (var value in metadata.GetEffectiveValues())
         {
             states[MetadataKey.Of(value.Field)] = new MetadataState(SourceOf(value.Source, value.Origin), value.Value);
@@ -33,7 +33,7 @@ public sealed class MetadataSnapshot
     }
 
     /// <summary>
-    /// Gets a value indicating whether the item had AI runs.
+    /// Gets a value indicating whether the item had AI runs, without those staged for review, which show nothing yet.
     /// </summary>
     public bool HasRuns { get; }
 

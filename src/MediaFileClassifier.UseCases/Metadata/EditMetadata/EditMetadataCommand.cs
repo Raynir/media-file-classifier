@@ -29,12 +29,15 @@ namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
 /// Accept, Rejected for Reject, Edited for a save from the editor in review mode. <see langword="null"/> (an edit outside
 /// review) leaves the review state alone. With an outcome, every existing item is reviewed, also when the edits change
 /// nothing.</param>
+/// <param name="Operation">The entry of the edit history, or <see langword="null"/> for an edit or, with an outcome, a
+/// review.</param>
 public sealed record EditMetadataCommand(
     IReadOnlyCollection<Id<MediaItem>> ItemIds,
     IReadOnlyList<MetadataEdit> Edits,
     bool CaptureUndo = false,
     IProgress<int>? Progress = null,
-    ReviewOutcome? Review = null)
+    ReviewOutcome? Review = null,
+    MetadataOperation? Operation = null)
     : IRequest<EditMetadataResult>;
 
 /// <summary>
@@ -131,9 +134,9 @@ public sealed class EditMetadataCommandHandler(
         var reviewStates = new Dictionary<Id<MediaItem>, ReviewState>();
         var handled = 0;
         var completed = false;
-        var operation = request.Review is null
+        var operation = request.Operation ?? (request.Review is null
             ? MetadataOperation.Edit(request.ItemIds.Distinct().Count())
-            : new MetadataOperation(MetadataOperationKind.Review);
+            : new MetadataOperation(MetadataOperationKind.Review));
         IReadOnlyList<Id<MediaItem>> reviewed = [];
         try
         {

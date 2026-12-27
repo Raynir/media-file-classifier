@@ -72,6 +72,11 @@ public interface IOpenLibrary : IAsyncDisposable
     IMetadataHistoryRepository MetadataHistory { get; }
 
     /// <summary>
+    /// Gets the tag rules (E07-S05).
+    /// </summary>
+    ITagRuleRepository TagRules { get; }
+
+    /// <summary>
     /// Gets the activity log (E15-S04).
     /// </summary>
     IActivityRepository Activity { get; }

@@ -152,6 +152,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public IMetadataHistoryRepository MetadataHistory => throw new NotSupportedException();
 
+    public ITagRuleRepository TagRules { get; } = new MediaFileClassifier.Testing.FakeTagRules();
+
     public IActivityRepository Activity => ActivityList;
 
     public IDuplicateGroupRepository? DuplicateList { get; set; }

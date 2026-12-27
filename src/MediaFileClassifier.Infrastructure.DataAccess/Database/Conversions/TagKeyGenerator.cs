@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.ValueGeneration;
 
@@ -33,6 +34,7 @@ internal sealed class TagKeyGenerator : ValueGenerator<string>
         TagAssignment assignment => KeyOf(assignment.Tag),
         TagRejection rejection => KeyOf(rejection.Tag),
         TagSuggestion suggestion => KeyOf(suggestion.Tag),
+        TagRule rule => KeyOf(rule.Source),
         _ => throw new InvalidOperationException($"{entry.Metadata.ClrType.Name} has no tag."),
     };
 }

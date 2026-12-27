@@ -3,6 +3,7 @@ using System.Reflection;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.Metadata;
@@ -259,7 +260,7 @@ public sealed class ComparisonResolutionFlowTests : IAsyncLifetime
     [Fact]
     public async Task RemovedTag_AcceptOnATagTheFileStillGives_LeavesNoTombstone()
     {
-        await bed.Open.Metadata.UpdateAsync(bed.Item.Id, metadata => metadata.SetTechnicalTags([TagName.From("sea")], bed.Library.Clock.Tick()), Token);
+        await bed.Open.Metadata.UpdateAsync(bed.Item.Id, metadata => metadata.SetTechnicalTags([TagName.From("sea")], TagRuleSet.Empty, bed.Library.Clock.Tick()), Token);
         await bed.ApplyRunAsync("Beach", ["beach", "sea"]);
         await bed.ApplyRunAsync("Beach", ["beach"]);
 

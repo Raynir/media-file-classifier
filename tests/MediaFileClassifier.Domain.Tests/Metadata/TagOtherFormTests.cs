@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 
 namespace MediaFileClassifier.Domain.Tests.Metadata;
 
@@ -52,7 +53,7 @@ public sealed class TagOtherFormTests
     [Fact]
     public void FileTag_GetsADerivedForm()
     {
-        Metadata.SetTechnicalTags([TagName.From("beach")], fixture.Tick());
+        Metadata.SetTechnicalTags([TagName.From("beach")], TagRuleSet.Empty, fixture.Tick());
 
         var tag = Assert.Single(Metadata.GetEffectiveTags());
         Assert.Equal("пляж", tag.OtherForm);

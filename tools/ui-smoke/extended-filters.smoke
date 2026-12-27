@@ -1,4 +1,4 @@
-# The Filters flyout (MFC-207): groups, range presets and Any / Yes / No, in dark and light.
+# The Filters flyout (MFC-207): groups, range presets and Any / Yes / No, in the dark theme.
 window 1400x1000
 command view.theme-dark
 wait-for visible SetupWizardView

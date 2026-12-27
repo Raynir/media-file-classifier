@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Fixed
+
+- Tests: the restore-during-work tests fail at once with the backup's or restore's own error when it ends early, instead of timing out after 30 seconds (MFC-1224).
+
 ## 1.9.0 — 2026-12-27
 
 ### Added

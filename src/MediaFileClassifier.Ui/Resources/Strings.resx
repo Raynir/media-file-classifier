@@ -8479,8 +8479,14 @@ Destination: {2}</value>
   <data name="Filter_Group_Custom" xml:space="preserve">
     <value>My fields</value>
   </data>
+  <data name="Filter_GroupExpandedName_One" xml:space="preserve">
+    <value>{0}, {1} filter set, expanded</value>
+  </data>
   <data name="Filter_GroupExpandedName" xml:space="preserve">
     <value>{0}, {1} filters set, expanded</value>
+  </data>
+  <data name="Filter_GroupCollapsedName_One" xml:space="preserve">
+    <value>{0}, {1} filter set, collapsed</value>
   </data>
   <data name="Filter_GroupCollapsedName" xml:space="preserve">
     <value>{0}, {1} filters set, collapsed</value>

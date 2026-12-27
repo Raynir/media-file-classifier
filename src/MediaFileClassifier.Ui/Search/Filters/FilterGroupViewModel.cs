@@ -74,7 +74,7 @@ public sealed partial class FilterGroupViewModel : ViewModelBase
     /// Gets the heading's accessible name, such as "Media, 2 filters set, expanded".
     /// </summary>
     public string AccessibleName => localizer.Format(
-        IsExpanded ? "Filter_GroupExpandedName" : "Filter_GroupCollapsedName",
+        (IsExpanded ? "Filter_GroupExpandedName" : "Filter_GroupCollapsedName") + (SetCount == 1 ? "_One" : string.Empty),
         Title,
         SetCount);
 

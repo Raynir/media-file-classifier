@@ -47,6 +47,17 @@ public sealed class FilterGroupTests
     });
 
     [Fact]
+    public Task AGroupWithOneFilterSet_SaysFilter_NotFilters() => TestApp.RunAsync(() =>
+    {
+        var bar = Create(out var source, null, Fact1);
+
+        source.SetFilters(FilterState.Empty.Set("fact", new BooleanValue(true)));
+        Pump.Until(() => bar.Groups[0].SetCount == 1);
+
+        Assert.Equal("Content, 1 filter set, expanded", bar.Groups[0].AccessibleName);
+    });
+
+    [Fact]
     public Task TheGroupsLeftOpen_AreRemembered() => TestApp.RunAsync(() =>
     {
         var settings = new InMemorySettingsStore();
@@ -122,6 +133,26 @@ public sealed class FilterGroupTests
         range.Apply();
 
         bar.ClearAll();
+
+        Assert.Equal(string.Empty, range.MinText);
+        Assert.False(range.HasError);
+    });
+
+    [Fact]
+    public Task FiltersSetFromOutside_DropWhatWasTypedAndNotApplied() => TestApp.RunAsync(() =>
+    {
+        var bar = Create(out var source, null, TestFilters.Megapixels, Fact1);
+        var range = Assert.Single(bar.Editors.OfType<RangeFilterViewModel>());
+        range.MinText = "abc";
+        range.Apply();
+
+        // The panel's own switch leaves the text alone.
+        Assert.Single(bar.Editors.OfType<YesNoFilterViewModel>()).IsYes = true;
+        Pump.Until(() => bar.ActiveCount == 1);
+        Assert.Equal("abc", range.MinText);
+
+        source.SetFilters(FilterState.Empty);
+        Pump.Until(() => bar.ActiveCount == 0);
 
         Assert.Equal(string.Empty, range.MinText);
         Assert.False(range.HasError);

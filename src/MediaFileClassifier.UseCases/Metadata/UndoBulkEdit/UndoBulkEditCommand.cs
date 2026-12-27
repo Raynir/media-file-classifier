@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
@@ -56,16 +57,18 @@ public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndo
 
         var written = new List<Id<MediaItem>>();
         var others = new List<Id<MediaItem>>();
+        var operation = MetadataOperation.UndoOf(MetadataOperationKind.BulkEdit);
         try
         {
             // First the other files the values went to when a pair changed (MFC-675), so a failure leaves the edit undoable.
             var followers = await PairedItems.FindFollowersAsync(library, snapshots, hidden).ConfigureAwait(false);
-            await PairedItems.RestoreAsync(library, followers, others.AddRange).ConfigureAwait(false);
+            await PairedItems.RestoreAsync(library, followers, operation, others.AddRange).ConfigureAwait(false);
             hidden = null;
 
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
             await library.Metadata.UpdateManyAsync(
                 [.. snapshots.Keys],
+                operation,
                 metadata =>
                 {
                     metadata.RestoreUserLayer(snapshots[metadata.ItemId]);

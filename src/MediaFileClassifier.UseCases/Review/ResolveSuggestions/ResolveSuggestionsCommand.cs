@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -101,7 +102,8 @@ public sealed partial class ResolveSuggestionsCommandHandler(
         EditMetadataResult result;
         try
         {
-            result = await sender.Send(new EditMetadataCommand(request.ItemIds, [edit], Progress: request.Progress), token).ConfigureAwait(false);
+            result = await sender.Send(
+                new EditMetadataCommand(request.ItemIds, [edit], Progress: request.Progress, Operation: new MetadataOperation(MetadataOperationKind.Review)), token).ConfigureAwait(false);
         }
         catch (Exception) when (Snapshot(valuesChanged, null) is { Count: > 0 } touched)
         {

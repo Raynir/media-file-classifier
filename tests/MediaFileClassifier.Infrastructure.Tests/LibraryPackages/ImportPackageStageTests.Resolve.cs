@@ -430,7 +430,7 @@ public sealed partial class ImportPackageStageTests
             {
                 if (method.Name == nameof(ILibraryPackageMerger.MergeAsync) && ++calls == call)
                 {
-                    args[3] = this;
+                    args[4] = this;
                 }
 
                 return args;

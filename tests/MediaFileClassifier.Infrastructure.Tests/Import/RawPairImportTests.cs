@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Media;
@@ -162,6 +163,7 @@ public sealed class RawPairImportTests : IAsyncLifetime
     [Fact]
     public async Task ResolvingCopiesOfTheRaw_MergesIntoTheJpeg_AndUndoTakesItBack()
     {
+        bed.LibraryBed.ChecksHistory = false; // A removed item loses its history (D1173) and comes back with its user values.
         var (raw, jpeg) = await ImportPairAsync();
         Write("copy/IMG_1.CR2", Raw);
         await ImportAndPairAsync();
@@ -183,6 +185,9 @@ public sealed class RawPairImportTests : IAsyncLifetime
 
         Assert.Empty(await TagsAsync(jpeg));
         Assert.Equal(["sea"], await TagsAsync(copy));
+
+        var undone = Assert.Single(await bed.Library.MetadataHistory.GetOperationsAsync([MetadataOperationKind.Undo], 0, 10, Token));
+        Assert.Equal(MetadataOperationKind.DuplicateMerge, undone.Detail?.UndoneKind);
     }
 
     [Theory]
@@ -207,6 +212,8 @@ public sealed class RawPairImportTests : IAsyncLifetime
         Assert.Equal(MediaItemStatus.Excluded, (await ItemAsync("IMG_1.jpg")).Status);
         Assert.Equal(new[] { raw.Id, copy.Id }.ToHashSet(), (await bed.Library.Items.GetFilteredIdsAsync(MediaItemFilter.All, Token)).ToHashSet());
         Assert.Equal(["sea"], await TagsAsync(raw));
+
+        Assert.NotEmpty(await bed.Library.MetadataHistory.GetOperationsAsync([MetadataOperationKind.Pairing], 0, 10, Token));
     }
 
     [Fact]

@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="MediaFileClassifier.Testing.Libraries.Unlogged" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/MediaFileClassifier.Desktop/MediaFileClassifier.Desktop.csproj" />
     <ProjectReference Include="../MediaFileClassifier.Testing/MediaFileClassifier.Testing.csproj" />
     <PackageReference Include="xunit.v3" />

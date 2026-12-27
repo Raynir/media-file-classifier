@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Errors;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
@@ -105,6 +106,11 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         var models = await bed!.Library.Models.GetAllAsync(Token);
         Assert.Contains(models, model => describer.Model.Matches(model));
         Assert.Contains(models, model => ocr.Model.Matches(model));
+
+        // One entry of the edit history per analyzer, with the job that ran them.
+        var logged = await bed.Library.MetadataHistory.GetOperationsAsync([MetadataOperationKind.Analysis], 0, 100, Token);
+        Assert.NotNull(Assert.Single(logged.Select(operation => operation.JobId).Distinct()));
+        Assert.Single(logged, operation => operation.Detail?.Analyzer == AnalyzerKeys.Describer || operation.ItemCount == items.Count);
     }
 
     [Fact]

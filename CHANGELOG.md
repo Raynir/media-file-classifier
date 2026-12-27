@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- Edit history, without windows yet (MFC-527, MFC-1226, E07-S07): the library logs every change of an item's fields and tags with the old value and what caused it: edits, bulk edits, reviews, analysis, imports and merges. A logged operation can be undone later, also after a restart; values changed since then stay as they are. The history starts when the library is created or upgraded to schema 34.
 - XMP sidecar writer and lookup (MFC-206, E07-S10), not used by the app yet: titles, descriptions and tags are merged into an existing `photo.jpg.xmp` or `photo.xmp`, keeping everything other tools stored there, or written to a new `photo.jpg.xmp`. A `photo.xmp` that several files could share is never changed, and a damaged, locked or read-only sidecar is left as it is and reported.
 - New filters: duration, file size, orientation, contains text, import date and has location (MFC-765).
 - The Filters panel is in groups that collapse, and each yes/no filter can be set to Any, Yes or No (MFC-1229).

@@ -42,7 +42,11 @@ public sealed class PackageExportPerformanceTests : IAsyncLifetime
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync() => source = await LibraryTestBed.CreateAsync();
+    public async ValueTask InitializeAsync()
+    {
+        source = await LibraryTestBed.CreateAsync();
+        source.ChecksHistory = false; // The rows are written straight into the tables.
+    }
 
     public async ValueTask DisposeAsync()
     {

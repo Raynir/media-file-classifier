@@ -9,6 +9,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
@@ -57,6 +58,16 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
     /// Gets the tag suggestions.
     /// </summary>
     public DbSet<TagSuggestion> TagSuggestions => Set<TagSuggestion>();
+
+    /// <summary>
+    /// Gets the operations of the edit history (E07-S07).
+    /// </summary>
+    public DbSet<MetadataLogOperation> MetadataLogOperations => Set<MetadataLogOperation>();
+
+    /// <summary>
+    /// Gets the changes of the edit history, written by <see cref="History.MetadataChangeLog"/> only.
+    /// </summary>
+    public DbSet<MetadataLogChange> MetadataLogChanges => Set<MetadataLogChange>();
 
     public DbSet<ModelRegistration> Models => Set<ModelRegistration>();
 
@@ -177,6 +188,7 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
         configurationBuilder.Properties<Id<ActivityEvent>>().HaveConversion<IdConverter<ActivityEvent>>();
         configurationBuilder.Properties<Id<DuplicateGroup>>().HaveConversion<IdConverter<DuplicateGroup>>();
         configurationBuilder.Properties<Id<DuplicateResolution>>().HaveConversion<IdConverter<DuplicateResolution>>();
+        configurationBuilder.Properties<Id<MetadataOperation>>().HaveConversion<IdConverter<MetadataOperation>>();
         configurationBuilder.Properties<Id<SearchHistoryEntry>>().HaveConversion<IdConverter<SearchHistoryEntry>>();
 
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UnixMillisecondsConverter>();

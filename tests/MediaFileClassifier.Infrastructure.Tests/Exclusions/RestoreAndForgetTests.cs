@@ -54,6 +54,7 @@ public sealed class RestoreAndForgetTests : IAsyncLifetime
     [Fact]
     public async Task Restore_FileStillThere_ImportsItAgain_WithItsUserValuesAndThumbnail()
     {
+        bed.LibraryBed.ChecksHistory = false; // A removed item loses its history (D1173) and comes back with its user values.
         var item = await ItemAsync("a/photo.jpg");
         await bed.Library.Metadata.UpdateAsync(item.Id, metadata => metadata.AddTag(TagName.From("holiday"), DateTimeOffset.UtcNow), Token);
         await bed.Library.Items.SetFavoriteAsync([item.Id], true, DateTimeOffset.UtcNow, Token);

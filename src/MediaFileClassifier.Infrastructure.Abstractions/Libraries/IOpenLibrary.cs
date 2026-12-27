@@ -77,6 +77,11 @@ public interface IOpenLibrary : IAsyncDisposable
     ITagRuleRepository TagRules { get; }
 
     /// <summary>
+    /// Gets the tags of the whole library with their counts (E07-S05).
+    /// </summary>
+    ITagRepository Tags { get; }
+
+    /// <summary>
     /// Gets the activity log (E15-S04).
     /// </summary>
     IActivityRepository Activity { get; }

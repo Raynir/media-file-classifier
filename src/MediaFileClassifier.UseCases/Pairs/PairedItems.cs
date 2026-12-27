@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 
 namespace MediaFileClassifier.UseCases.Pairs;
@@ -65,13 +66,15 @@ internal static class PairedItems
     /// </summary>
     /// <param name="library">The library.</param>
     /// <param name="layers">The layer of each item.</param>
+    /// <param name="operation">The undo this belongs to, for the edit history.</param>
     /// <param name="written">Receives the items written, batch by batch.</param>
     /// <returns>The task.</returns>
-    public static Task RestoreAsync(IOpenLibrary library, IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> layers, Action<IReadOnlyList<Id<MediaItem>>> written) =>
+    public static Task RestoreAsync(IOpenLibrary library, IReadOnlyDictionary<Id<MediaItem>, UserLayerSnapshot> layers, MetadataOperation operation, Action<IReadOnlyList<Id<MediaItem>>> written) =>
         layers.Count == 0
             ? Task.CompletedTask
             : library.Metadata.UpdateManyAsync(
                 [.. layers.Keys],
+                operation,
                 metadata =>
                 {
                     metadata.RestoreUserLayer(layers[metadata.ItemId].For(metadata));

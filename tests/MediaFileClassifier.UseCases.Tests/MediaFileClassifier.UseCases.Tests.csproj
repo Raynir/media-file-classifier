@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="MediaFileClassifier.Testing.Libraries.Unlogged" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/MediaFileClassifier.UseCases/MediaFileClassifier.UseCases.csproj" />
     <ProjectReference Include="../MediaFileClassifier.Testing/MediaFileClassifier.Testing.csproj" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />

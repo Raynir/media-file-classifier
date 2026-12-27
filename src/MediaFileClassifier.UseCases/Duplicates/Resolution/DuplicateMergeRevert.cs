@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Collections;
@@ -67,7 +68,7 @@ internal static class DuplicateMergeRevert
         MetadataMergeRevertOutcome outcome;
         try
         {
-            (_, outcome) = await library.Metadata.UpdateAsync(keeperId, keeper => MetadataMergeRevert.Apply(keeper, record, now), CancellationToken.None)
+            (_, outcome) = await library.Metadata.UpdateAsync(keeperId, MetadataOperation.UndoOf(MetadataOperationKind.DuplicateMerge), keeper => MetadataMergeRevert.Apply(keeper, record, now), CancellationToken.None)
                 .ConfigureAwait(false);
         }
         catch (KeyNotFoundException)

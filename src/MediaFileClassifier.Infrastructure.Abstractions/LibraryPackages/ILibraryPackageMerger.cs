@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 
@@ -20,6 +21,7 @@ public interface ILibraryPackageMerger
     /// <param name="pairs">The package item and the library item it merges into. A package item matched to several
     /// library items comes once per library item; several package items for one library item merge one after the
     /// other.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="options">Whether to merge the library's own data too, and which embeddings to take.</param>
     /// <param name="progress">Gets the number of pairs merged so far, now and then.</param>
     /// <param name="cancellationToken">Cancels the merge, which rolls it back.</param>
@@ -27,6 +29,7 @@ public interface ILibraryPackageMerger
     Task<PackageMergeResult> MergeAsync(
         string packagePath,
         IReadOnlyList<PackageMergePair> pairs,
+        MetadataOperation operation,
         PackageMergeOptions? options = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
@@ -36,10 +39,12 @@ public interface ILibraryPackageMerger
     /// action, so the values count as changed now, like an edit.
     /// </summary>
     /// <param name="conflicts">The conflicts whose incoming value replaces the library's.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="cancellationToken">Cancels the write, which rolls it back.</param>
     /// <returns>The library items that changed; an item no longer in the library is left out.</returns>
     Task<IReadOnlyList<Id<MediaItem>>> TakeIncomingAsync(
         IReadOnlyList<PackageMergeConflict> conflicts,
+        MetadataOperation operation,
         CancellationToken cancellationToken = default);
 }
 

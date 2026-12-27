@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Transcripts;
@@ -70,6 +71,7 @@ public interface IAnalyzerStateRepository
     /// <param name="tags">AI tag assignments the run produced.</param>
     /// <param name="retainedPreviousRuns">How many previous runs of the analyzer to keep.</param>
     /// <param name="state">The analyzer's new state.</param>
+    /// <param name="jobId">The job that analyzed the item, for the edit history; <see langword="null"/> if none did.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The pruned runs, and whether the effective values changed.</returns>
     /// <exception cref="KeyNotFoundException">The item doesn't exist.</exception>
@@ -79,6 +81,7 @@ public interface IAnalyzerStateRepository
         IReadOnlyCollection<TagAssignment> tags,
         int retainedPreviousRuns,
         AnalyzerState state,
+        Id<ProcessingJob>? jobId,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -112,6 +115,7 @@ public interface IAnalyzerStateRepository
     /// <param name="state">The analyzer's new state.</param>
     /// <param name="transcript">The run's transcript.</param>
     /// <param name="staged">Whether the run is staged for review instead of applied.</param>
+    /// <param name="jobId">The job that analyzed the item, for the edit history; <see langword="null"/> if none did.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>As <see cref="ApplyRunAsync"/> or <see cref="StageRunAsync"/>.</returns>
     /// <exception cref="KeyNotFoundException">The item doesn't exist.</exception>
@@ -122,5 +126,6 @@ public interface IAnalyzerStateRepository
         AnalyzerState state,
         ItemTranscript transcript,
         bool staged,
+        Id<ProcessingJob>? jobId,
         CancellationToken cancellationToken = default);
 }

@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
@@ -130,6 +131,9 @@ public sealed class EditMetadataCommandHandler(
         var reviewStates = new Dictionary<Id<MediaItem>, ReviewState>();
         var handled = 0;
         var completed = false;
+        var operation = request.Review is null
+            ? MetadataOperation.Edit(request.ItemIds.Distinct().Count())
+            : new MetadataOperation(MetadataOperationKind.Review);
         IReadOnlyList<Id<MediaItem>> reviewed = [];
         try
         {
@@ -183,13 +187,14 @@ public sealed class EditMetadataCommandHandler(
             };
             if (carried.Count > 0)
             {
-                await library.Metadata.UpdateManyAsync([.. carried.Keys], change, written.AddRange, token).ConfigureAwait(false);
+                await library.Metadata.UpdateManyAsync([.. carried.Keys], operation, change, written.AddRange, token).ConfigureAwait(false);
             }
 
             if (request.Review is { } outcome)
             {
                 reviewed = await library.Items.ReviewAsync(
                     request.ItemIds,
+                    operation,
                     change,
                     outcome,
                     clock.GetUtcNow(),
@@ -205,7 +210,7 @@ public sealed class EditMetadataCommandHandler(
             }
             else
             {
-                await library.Metadata.UpdateManyAsync(request.ItemIds, change, written.AddRange, token).ConfigureAwait(false);
+                await library.Metadata.UpdateManyAsync(request.ItemIds, operation, change, written.AddRange, token).ConfigureAwait(false);
             }
 
             completed = true;

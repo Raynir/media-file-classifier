@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
@@ -94,29 +95,31 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         edited.UnionWith((await library.Items.GetSummariesByIdsAsync(ids, cancellationToken).ConfigureAwait(false)).Where(summary => summary.IsFavorite).Select(summary => summary.Id));
         edited.UnionWith((await library.Collections.GetMembershipsAsync(ids, cancellationToken).ConfigureAwait(false)).Select(membership => membership.ItemId));
 
+        var operation = new MetadataOperation(MetadataOperationKind.Pairing);
         foreach (var change in changes)
         {
             if (change.OldMainId is { } oldMain && (edited.Contains(oldMain) || edited.Contains(change.ItemId)))
             {
-                await CopyAsync(library, oldMain, change.ItemId, cancellationToken).ConfigureAwait(false);
+                await CopyAsync(library, oldMain, change.ItemId, operation, cancellationToken).ConfigureAwait(false);
                 edited.Add(change.ItemId);
             }
 
             if (change.NewMainId is { } newMain && edited.Contains(change.ItemId))
             {
-                await MergeAsync(library, change.ItemId, newMain, cancellationToken).ConfigureAwait(false);
+                await MergeAsync(library, change.ItemId, newMain, operation, cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
     // Gives an item exactly the user metadata of another. What it had itself was merged into the other when they were
     // paired, and may have been changed there since.
-    private async Task CopyAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, CancellationToken cancellationToken)
+    private async Task CopyAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, MetadataOperation operation, CancellationToken cancellationToken)
     {
         // The tags the user rejected stay rejected, on either file: a merge doesn't carry them.
         var rejected = (await library.Metadata.GetAsync(from, cancellationToken).ConfigureAwait(false)).CaptureUserLayer().Rejections;
         await library.Metadata.UpdateAsync(
             to,
+            operation,
             item => item.RestoreUserLayer(new UserLayerSnapshot([], [], [.. item.CaptureUserLayer().Rejections, .. rejected.Select(rejection => rejection with { ItemId = to, RejectedFrom = null })], [])),
             cancellationToken).ConfigureAwait(false);
         await library.Items.SetFavoriteAsync([to], false, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
@@ -132,16 +135,16 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
             await library.Collections.RemoveMembershipsAsync(stale, cancellationToken).ConfigureAwait(false);
         }
 
-        await MergeAsync(library, from, to, cancellationToken).ConfigureAwait(false);
+        await MergeAsync(library, from, to, operation, cancellationToken).ConfigureAwait(false);
 
         // Also where it was a member already: the user may have moved the picture since.
         await library.Collections.SharePlaceAsync(kept, to, from, CancellationToken.None).ConfigureAwait(false);
     }
 
     // Where the other file joins a collection, it takes the place of the first one.
-    private async Task MergeAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, CancellationToken cancellationToken)
+    private async Task MergeAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, MetadataOperation operation, CancellationToken cancellationToken)
     {
-        var result = await MergeMetadataCommandHandler.MergeAsync(library, publisher, new MergeMetadataCommand(to, [from]), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var result = await MergeMetadataCommandHandler.MergeAsync(library, publisher, new MergeMetadataCommand(to, [from]) { Operation = operation }, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await library.Collections.SharePlaceAsync(result.AddedCollections, to, from, CancellationToken.None).ConfigureAwait(false);
     }
 }

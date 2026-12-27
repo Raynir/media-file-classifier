@@ -1,0 +1,131 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace MediaFileClassifier.Infrastructure.DataAccess.History;
+
+/// <summary>
+/// Writes the edit history (E07-S07): one entry per operation and below it one change per item and field or tag whose
+/// visible value or source changed (D1165). It runs inside the write it describes, so neither is stored without the
+/// other.
+/// </summary>
+internal static class MetadataChangeLog
+{
+    // The entry comes with its first change and grows with every batch, item by item.
+    private const string UpsertOperation = """
+        INSERT INTO "metadata_log_operation"
+            ("operation_id", "kind", "started_at", "last_changed_at", "item_count", "job_id", "detail", "undoes", "keeps_tag_layers")
+        VALUES ($operation, $kind, $now, $now, 1, $job, $detail, $undoes, $keeps)
+        ON CONFLICT ("operation_id") DO UPDATE SET
+            "last_changed_at" = max("last_changed_at", excluded."last_changed_at"),
+            "item_count" = "item_count" + NOT EXISTS (
+                SELECT 1 FROM "metadata_log_change" c WHERE c."operation_row_id" = "metadata_log_operation"."id" AND c."item_id" = $item)
+        RETURNING "id";
+        """;
+
+    /// <summary>
+    /// Logs what a write changed on one item. The changes are added to the context; the caller saves them.
+    /// </summary>
+    /// <param name="db">The writer's context.</param>
+    /// <param name="metadata">The item's metadata as it's written.</param>
+    /// <param name="before">What the item showed before.</param>
+    /// <param name="operation">The operation.</param>
+    /// <param name="now">The time of the change.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the changes are added.</returns>
+    public static async Task AddAsync(
+        LibraryDbContext db,
+        ItemMetadata metadata,
+        MetadataSnapshot before,
+        MetadataOperation operation,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var changes = before.ChangesTo(MetadataSnapshot.Of(metadata, operation.KeepsTagLayers));
+        var isFirstRun = operation.Kind == MetadataOperationKind.Analysis && !before.HasRuns;
+        var isFirst = isFirstRun
+            || (operation.Kind == MetadataOperationKind.Import && before.IsEmpty && changes.Count > 0)
+            || (changes.Count > 0 && await BelongsToFirstAnalysisAsync(db, metadata.ItemId, operation, cancellationToken).ConfigureAwait(false));
+        if (isFirst)
+        {
+            // One line without values. Only what has a history already gets its own change, so that the value after a
+            // logged change can always be found: it's the old value of the next one.
+            var known = (await db.MetadataLogChanges.Where(change => change.ItemId == metadata.ItemId).Select(change => change.Key).Distinct()
+                .ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
+            changes = [.. changes.Where(change => known.Contains(change.Key))];
+            if (isFirstRun || operation.Kind == MetadataOperationKind.Import)
+            {
+                changes = [new MetadataChange(MetadataKey.FirstValues, MetadataState.None, MetadataState.None, null), .. changes];
+            }
+        }
+
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        var row = await AddOperationAsync(db, metadata.ItemId, operation, now, cancellationToken).ConfigureAwait(false);
+        db.MetadataLogChanges.AddRange(changes.Select(change => new MetadataLogChange
+        {
+            OperationRowId = row,
+            ItemId = metadata.ItemId,
+            Key = change.Key,
+            ChangedAt = now,
+            OldSource = change.Before.Source,
+            OldValue = change.Before.Value,
+            NewFingerprint = change.After.Fingerprint,
+            TagLayers = change.TagLayers,
+        }));
+    }
+
+    /// <summary>
+    /// Deletes the history of the given items that were removed from the library. A removed item keeps its row, so the
+    /// foreign key doesn't do it.
+    /// </summary>
+    /// <param name="db">The writer's context.</param>
+    /// <param name="itemIds">The items.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the history is deleted.</returns>
+    public static Task DeleteForRemovedItemsAsync(LibraryDbContext db, IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken) =>
+        db.MetadataLogChanges
+            .Where(change => itemIds.Contains(change.ItemId)
+                && db.MediaItems.Any(item => item.Id == change.ItemId && item.Status == MediaItemStatus.Excluded))
+            .ExecuteDeleteAsync(cancellationToken);
+
+    // The analyzers of one job each store their own run; together they are the item's first analysis.
+    private static async Task<bool> BelongsToFirstAnalysisAsync(
+        LibraryDbContext db,
+        Id<MediaItem> itemId,
+        MetadataOperation operation,
+        CancellationToken cancellationToken) =>
+        operation is { Kind: MetadataOperationKind.Analysis, JobId: { } jobId }
+        && await db.MetadataLogChanges.AnyAsync(
+            change => change.ItemId == itemId && change.Key == MetadataKey.FirstValues
+                && db.MetadataLogOperations.Any(logged => logged.Id == change.OperationRowId && logged.JobId == jobId),
+            cancellationToken).ConfigureAwait(false);
+
+    private static async Task<long> AddOperationAsync(
+        LibraryDbContext db,
+        Id<MediaItem> itemId,
+        MetadataOperation operation,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var command = ((SqliteConnection)db.Database.GetDbConnection()).CreateCommand();
+        command.CommandText = UpsertOperation;
+        command.Parameters.AddWithValue("$operation", operation.Id.ToString());
+        command.Parameters.AddWithValue("$kind", (int)operation.Kind);
+        command.Parameters.AddWithValue("$now", now.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$job", (object?)operation.JobId?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$detail", (object?)OperationDetailConverter.ToJson(operation.Detail) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$undoes", (object?)operation.Undoes?.ToString() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$keeps", operation.KeepsTagLayers);
+        command.Parameters.AddWithValue("$item", itemId.ToString());
+        return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+}

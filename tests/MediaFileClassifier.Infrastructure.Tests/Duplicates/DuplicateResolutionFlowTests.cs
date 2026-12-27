@@ -344,6 +344,7 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     [Fact]
     public async Task Undo_Resolved_RemovedMembersComeBack_TheMergeIsReverted_AndTheEntryIsUndone()
     {
+        bed.LibraryBed.ChecksHistory = false; // A removed item loses its history (D1173) and comes back with its user values.
         var items = await AddCopiesAsync(3, hash: 7);
         await TagAsync([items[1]], "terrier");
         await SetTitleAsync(items[2], "Beach");
@@ -399,6 +400,7 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     [Fact]
     public async Task Undo_EditsMadeAfterTheMerge_Stay()
     {
+        bed.LibraryBed.ChecksHistory = false; // A removed item loses its history (D1173) and comes back with its user values.
         var items = await AddCopiesAsync(2, hash: 7);
         await SetTitleAsync(items[1], "Beach");
         await TagAsync([items[1]], "terrier");

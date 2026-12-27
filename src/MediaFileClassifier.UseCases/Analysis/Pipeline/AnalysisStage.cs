@@ -203,7 +203,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
             inputs ??= await PrepareAsync(library, item, requested, cancellationToken).ConfigureAwait(false);
             try
             {
-                var result = await analyzers[key].RunAsync(new AnalyzerContext(library, item, inputs, settings) { Staged = staged }, cancellationToken).ConfigureAwait(false);
+                var result = await analyzers[key].RunAsync(new AnalyzerContext(library, item, inputs, settings) { Staged = staged, JobId = context.WorkItem.JobId }, cancellationToken).ConfigureAwait(false);
                 states[key] = result.IsStored ? result.State : await SetAsync(library, result.State, cancellationToken).ConfigureAwait(false);
                 if (result.Failure is { } failure)
                 {

@@ -67,6 +67,11 @@ public interface IOpenLibrary : IAsyncDisposable
     IAnalyzerStateRepository AnalyzerStates { get; }
 
     /// <summary>
+    /// Gets the edit history (E07-S07).
+    /// </summary>
+    IMetadataHistoryRepository MetadataHistory { get; }
+
+    /// <summary>
     /// Gets the activity log (E15-S04).
     /// </summary>
     IActivityRepository Activity { get; }

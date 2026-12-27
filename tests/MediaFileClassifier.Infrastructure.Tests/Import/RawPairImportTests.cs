@@ -162,6 +162,7 @@ public sealed class RawPairImportTests : IAsyncLifetime
     [Fact]
     public async Task ResolvingCopiesOfTheRaw_MergesIntoTheJpeg_AndUndoTakesItBack()
     {
+        bed.LibraryBed.ChecksHistory = false; // A removed item loses its history (D1173) and comes back with its user values.
         var (raw, jpeg) = await ImportPairAsync();
         Write("copy/IMG_1.CR2", Raw);
         await ImportAndPairAsync();

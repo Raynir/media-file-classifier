@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
@@ -35,12 +36,14 @@ internal sealed partial class LibraryPackageMerger(
     public async Task<PackageMergeResult> MergeAsync(
         string packagePath,
         IReadOnlyList<PackageMergePair> pairs,
+        MetadataOperation operation,
         PackageMergeOptions? options = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
         ArgumentNullException.ThrowIfNull(pairs);
+        ArgumentNullException.ThrowIfNull(operation);
 
         await using var package = new SqliteConnection(
             new SqliteConnectionStringBuilder { DataSource = packagePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
@@ -50,7 +53,7 @@ internal sealed partial class LibraryPackageMerger(
             {
                 var rows = new PackageRows(package);
                 rows.Prepare();
-                var merge = new Merge(db, rows, options ?? new PackageMergeOptions(), timeProvider.GetUtcNow(), retainedPreviousRuns());
+                var merge = new Merge(db, rows, options ?? new PackageMergeOptions(), operation, timeProvider.GetUtcNow(), retainedPreviousRuns());
                 await merge.LoadModelsAsync(token).ConfigureAwait(false);
                 var done = 0;
                 foreach (var pair in pairs)
@@ -103,7 +106,7 @@ internal sealed partial class LibraryPackageMerger(
     private static bool IsNewer(DateTimeOffset? incoming, DateTimeOffset? target) =>
         incoming is { } time && (target is not { } other || time > other);
 
-    private sealed partial class Merge(LibraryDbContext db, PackageRows rows, PackageMergeOptions options, DateTimeOffset now, int retained)
+    private sealed partial class Merge(LibraryDbContext db, PackageRows rows, PackageMergeOptions options, MetadataOperation operation, DateTimeOffset now, int retained)
     {
         private readonly Dictionary<Id<ModelRegistration>, ModelRegistration> packageModels = [];
         private readonly Dictionary<Id<ModelRegistration>, Id<ModelRegistration>> modelMap = [];
@@ -171,6 +174,7 @@ internal sealed partial class LibraryPackageMerger(
 
             var metadata = await ItemMetadataRepository.LoadExistingAsync(db, target, cancellationToken).ConfigureAwait(false);
             var before = Effective(metadata);
+            var snapshot = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
             var signature = Signature(metadata);
 
             // Read once: an unknown source is counted once, however many steps use the tags.
@@ -199,7 +203,7 @@ internal sealed partial class LibraryPackageMerger(
             var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, suggestions);
             if (Signature(result) != signature)
             {
-                await ItemMetadataRepository.ReplaceAsync(db, result, cancellationToken).ConfigureAwait(false);
+                await ItemMetadataRepository.ReplaceAsync(db, result, snapshot, operation, now, cancellationToken).ConfigureAwait(false);
             }
 
             if (!pair.IsOfHiddenFile)

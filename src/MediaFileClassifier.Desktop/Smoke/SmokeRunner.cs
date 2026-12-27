@@ -1,4 +1,4 @@
-﻿#pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
+#pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
 #if DEBUG
 using System.Diagnostics;
 using ActivityEvent = MediaFileClassifier.Domain.Activity.ActivityEvent;
@@ -50,6 +50,7 @@ using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
@@ -1115,6 +1116,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         await library.Items.AddRangeAsync([.. old, .. added], CancellationToken.None);
         await library.Metadata.UpdateManyAsync(
             [.. old.Select(item => item.Id)],
+            new MetadataOperation(MetadataOperationKind.BulkEdit),
             metadata =>
             {
                 metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Harbour at dawn"), now);
@@ -1256,7 +1258,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             : before;
         string[] tagsBefore = ["beach", "sea", "sunset"];
         string[] tagsAfter = differ ? ["beach", "dog", "sunset"] : tagsBefore;
-        await library.Metadata.UpdateAsync(summary.Id, metadata =>
+        await library.Metadata.UpdateAsync(summary.Id, new MetadataOperation(MetadataOperationKind.Edit), metadata =>
         {
             Apply(metadata, older, first, before, tagsBefore);
             if (differ)
@@ -1356,7 +1358,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         var transcript = ItemTranscript.For(run, kind, "en", segments, now);
         List<AiFieldValue> values = kind == TranscriptKind.Speech ? [AiFieldValue.For(run, DescriptiveField.Transcript, FieldValue.FromText(transcript.Text), null, now)] : [];
         var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Transcript, run.Id, now);
-        await library.AnalyzerStates.StoreTranscriptRunAsync(run, values, library.Library.Settings.RetainedPreviousRuns, state, transcript, false, CancellationToken.None);
+        await library.AnalyzerStates.StoreTranscriptRunAsync(run, values, library.Library.Settings.RetainedPreviousRuns, state, transcript, false, null, CancellationToken.None);
         return $"{kind}, {segments.Count} segments";
     }
 
@@ -1389,7 +1391,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             TagAssignment.Ai(run, TagName.From("sea"), null, now, null),
         ];
         var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Describer, run.Id, now);
-        await library.AnalyzerStates.ApplyRunAsync(run, values, tags, library.Library.Settings.RetainedPreviousRuns, state, CancellationToken.None);
+        await library.AnalyzerStates.ApplyRunAsync(run, values, tags, library.Library.Settings.RetainedPreviousRuns, state, null, CancellationToken.None);
 
         // An analysed item is Indexed, so it is in the review queue too (E08-S01, D623).
         var item = await library.Items.GetAsync(summary.Id, CancellationToken.None) ?? throw new SmokeStepException($"item '{fileName}' is gone");

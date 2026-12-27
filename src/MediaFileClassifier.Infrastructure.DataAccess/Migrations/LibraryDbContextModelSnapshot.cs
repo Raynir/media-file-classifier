@@ -689,6 +689,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("created_at");
 
+                    b.Property<long>("HistoryStartedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("history_started_at");
+
                     b.Property<long>("ModifiedAt")
                         .HasColumnType("INTEGER")
                         .HasColumnName("modified_at");
@@ -931,6 +935,112 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.HasIndex("ModelId");
 
                     b.ToTable("ai_field_value");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.History.MetadataLogChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<long>("ChangedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<long>("NewFingerprint")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("new_fingerprint");
+
+                    b.Property<int>("OldSource")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("old_source");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("old_value");
+
+                    b.Property<long>("OperationRowId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("operation_row_id");
+
+                    b.Property<string>("TagLayers")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tag_layers");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("OperationRowId", "ItemId");
+
+                    b.ToTable("metadata_log_change");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.History.MetadataLogOperation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("detail");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("item_count");
+
+                    b.Property<string>("JobId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("job_id");
+
+                    b.Property<bool>("KeepsTagLayers")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("keeps_tag_layers");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
+                    b.Property<long>("LastChangedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("last_changed_at");
+
+                    b.Property<string>("OperationId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("operation_id");
+
+                    b.Property<long>("StartedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Undoes")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("undoes");
+
+                    b.Property<long?>("UndoneAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("undone_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationId")
+                        .IsUnique();
+
+                    b.ToTable("metadata_log_operation");
                 });
 
             modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.TagAssignment", b =>
@@ -1889,6 +1999,21 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.HasOne("MediaFileClassifier.Domain.Analysis.AnalysisRun", null)
                         .WithMany()
                         .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.History.MetadataLogChange", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MediaFileClassifier.Domain.Metadata.History.MetadataLogOperation", null)
+                        .WithMany()
+                        .HasForeignKey("OperationRowId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

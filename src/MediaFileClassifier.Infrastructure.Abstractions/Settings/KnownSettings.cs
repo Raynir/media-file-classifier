@@ -95,4 +95,10 @@ public static class KnownSettings
     /// </summary>
     public static readonly TextSetting CollectionsExpanded = new(
         "collections.expanded", SettingScope.Library, SettingCategories.Library, "Setting_CollectionsExpanded", defaultValue: string.Empty);
+
+    /// <summary>
+    /// The order of the Tags page's list (E07-S05-T01). It isn't registered, so the settings window doesn't list it.
+    /// </summary>
+    public static readonly TextSetting TagsSort = new(
+        "tags.sort", SettingScope.Library, SettingCategories.Library, "Setting_TagsSort", defaultValue: string.Empty);
 }

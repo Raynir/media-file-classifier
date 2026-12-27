@@ -4,6 +4,7 @@ using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Duplicates;
+using MediaFileClassifier.Ui.Tags;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Libraries.Statistics;
@@ -38,6 +39,7 @@ using MediaFileClassifier.Ui.ViewModels.Models;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Activity;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
+using MediaFileClassifier.Ui.ViewModels.Tags;
 using MediaFileClassifier.Ui.ViewModels.Processing;
 using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.Ui.ViewModels.Settings;
@@ -52,6 +54,7 @@ using MediaFileClassifier.Ui.Views.Models;
 using MediaFileClassifier.Ui.Views.Navigation;
 using MediaFileClassifier.Ui.Views.Activity;
 using MediaFileClassifier.Ui.Views.Duplicates;
+using MediaFileClassifier.Ui.Views.Tags;
 using MediaFileClassifier.Ui.Views.Processing;
 using MediaFileClassifier.Ui.Views.Review;
 using MediaFileClassifier.Ui.Views.SavedSearches;
@@ -125,6 +128,7 @@ public static class UiModule
             .Register<ProcessingPanelViewModel, ProcessingPanelView>()
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
+            .Register<TagsViewModel, TagsView>()
             .Register<ReviewPageViewModel, ReviewPageView>()
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
@@ -549,6 +553,11 @@ public static class UiModule
         services.AddSingleton<KeeperRuleSettings>();
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
+
+        // Tags page (E07-S05).
+        services.TryAddSingleton<ITagItemsNavigator>(provider => new TagItemsNavigator(provider));
+        services.AddSingleton<TagsViewModel>();
+        services.AddSingleton(provider => new Lazy<TagsViewModel>(provider.GetRequiredService<TagsViewModel>));
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
         // The grid needs the thumbnail cache; a host without one (some headless tests) has no grid and Review shows only Single review.

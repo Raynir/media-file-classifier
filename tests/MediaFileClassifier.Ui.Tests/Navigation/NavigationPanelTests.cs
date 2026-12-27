@@ -42,8 +42,8 @@ public sealed class NavigationPanelTests : IAsyncDisposable
 
         Assert.Equal(["Library", "Collections", "Saved searches", "Folders"], panel.Sections.Select(section => section.Title));
         var library = panel.Sections[0];
-        Assert.Equal(["All media", "Recently imported", "Favorites", "Pending review", "New suggestions", "Duplicates"], library.Entries.Select(entry => entry.Label));
-        Assert.Equal([6, 5, 0, 0, 0, 0], library.Entries.Select(entry => entry.Count));
+        Assert.Equal(["All media", "Recently imported", "Favorites", "Pending review", "New suggestions", "Duplicates", "Tags"], library.Entries.Select(entry => entry.Label));
+        Assert.Equal([6, 5, 0, 0, 0, 0, (int?)null], library.Entries.Select(entry => entry.Count));
         Assert.Null(library.Entries[3].CountText);
         Assert.Null(library.Entries[4].CountText);
         Assert.Null(library.Entries[5].CountText);
@@ -158,7 +158,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         await app.Services.GetRequiredService<ISender>().Send(new RemoveFolderCommand(videos.Id), Token);
         await panel.RefreshAsync();
 
-        Assert.Equal([6, 5, 0, 0, 0, 0], panel.Sections[0].Entries.Select(entry => entry.Count));
+        Assert.Equal([6, 5, 0, 0, 0, 0, (int?)null], panel.Sections[0].Entries.Select(entry => entry.Count));
         var entry = Assert.Single(panel.Sections[3].Entries);
         Assert.Same(photosEntry, entry);
         Assert.Equal(6, entry.Count);

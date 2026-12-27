@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Embeddings;
@@ -18,7 +19,8 @@ namespace MediaFileClassifier.UseCases.Analysis.Keyframes;
 /// </summary>
 /// <param name="frameSampler">Samples the keyframes.</param>
 /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip, or <see langword="null"/> for none.</param>
-public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThumbnails? keyframeThumbnails = null)
+/// <param name="settings">Tells how to detect scenes (<see cref="KeyframeSettings"/>), or <see langword="null"/> for the defaults.</param>
+public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThumbnails? keyframeThumbnails = null, ISettingsStore? settings = null)
 {
     private readonly IFrameSampler frameSampler = frameSampler ?? throw new ArgumentNullException(nameof(frameSampler));
 
@@ -44,7 +46,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
         ArgumentNullException.ThrowIfNull(format);
         ArgumentNullException.ThrowIfNull(metadata);
 
-        var sample = await frameSampler.SampleAsync(content, format, metadata, FrameSamplingOptions.Default, cancellationToken).ConfigureAwait(false);
+        var sample = await frameSampler.SampleAsync(content, format, metadata, Options(), cancellationToken).ConfigureAwait(false);
         if (sample.Frames.Count == 0)
         {
             return new FrameInputs([], sample.Warnings);
@@ -61,4 +63,11 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
             [.. keyframes.Zip(sample.Frames, (keyframe, frame) => new KeyframeImage(keyframe, AiImage.FromRgba(frame.Pixels, frame.Width, frame.Height, $"frame {frame.Index}")))],
             sample.Warnings);
     }
+
+    // Read for each item, so a changed setting applies to the next one.
+    private FrameSamplingOptions Options() => FrameSamplingOptions.Default with
+    {
+        DetectScenes = settings?.Get(KeyframeSettings.DetectScenes) ?? true,
+        FullSceneDetectionLimit = TimeSpan.FromMinutes(settings?.Get(KeyframeSettings.FullDetectionMinutes) ?? KeyframeSettings.DefaultFullDetectionMinutes),
+    };
 }

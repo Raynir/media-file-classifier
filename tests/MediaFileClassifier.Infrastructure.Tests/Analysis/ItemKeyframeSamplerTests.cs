@@ -4,8 +4,10 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -89,6 +91,34 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
         Assert.Empty(Pictures(item));
     }
 
+    [Fact]
+    public async Task SampleAndStore_WithoutSettings_DetectsScenes_WithTheDefaultLimit()
+    {
+        var item = await AddItemAsync();
+
+        await Create().SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+
+        Assert.True(sampler.Options!.DetectScenes);
+        Assert.Equal(TimeSpan.FromMinutes(10), sampler.Options.FullSceneDetectionLimit);
+    }
+
+    [Fact]
+    public async Task SampleAndStore_ChangedSettings_ApplyToTheNextItem()
+    {
+        var item = await AddItemAsync();
+        var settings = new InMemorySettingsStore();
+        var keyframeSampler = new ItemKeyframeSampler(sampler, settings: settings);
+        await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        Assert.True(sampler.Options!.DetectScenes);
+        settings.SetValue(KeyframeSettings.DetectScenes, false);
+        settings.SetValue(KeyframeSettings.FullDetectionMinutes, 45);
+
+        await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+
+        Assert.False(sampler.Options.DetectScenes);
+        Assert.Equal(TimeSpan.FromMinutes(45), sampler.Options.FullSceneDetectionLimit);
+    }
+
     private static MediaFormatDetection Format => new() { MediaType = MediaType.Video };
 
     private static MediaContent Content(MediaItem item) =>
@@ -115,6 +145,8 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         public int Calls { get; private set; }
 
+        public FrameSamplingOptions? Options { get; private set; }
+
         public bool Fail { get; set; }
 
         public bool Cancel { get; set; }
@@ -122,6 +154,7 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
         public Task<FrameSample> SampleAsync(MediaContent content, MediaFormatDetection format, TechnicalMetadata metadata, FrameSamplingOptions options, CancellationToken cancellationToken)
         {
             Calls++;
+            Options = options;
             if (Cancel)
             {
                 throw new OperationCanceledException();

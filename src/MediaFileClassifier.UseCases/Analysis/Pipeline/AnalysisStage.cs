@@ -14,6 +14,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.Import;
@@ -74,6 +75,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
     /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip (E14-S13), if registered.</param>
     /// <param name="publisher">Announces that an item's analysis ran (D370), so the open views refresh.</param>
     /// <param name="audio">Reads videos' audio for their transcript (E06-S09), if registered.</param>
+    /// <param name="settings">The settings, for how keyframes are chosen (E06-S13); the defaults if <c>null</c>.</param>
     public AnalysisStage(
         IMediaFileSource files,
         IMediaFormatRegistry formats,
@@ -87,7 +89,8 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         TagNormalizer? tagNormalizer = null,
         IKeyframeThumbnails? keyframeThumbnails = null,
         IPublisher? publisher = null,
-        IAudioExtractor? audio = null)
+        IAudioExtractor? audio = null,
+        ISettingsStore? settings = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(formats);
@@ -100,7 +103,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         this.files = files;
         this.formats = formats;
         this.decoder = decoder;
-        keyframeSampler = new ItemKeyframeSampler(frameSampler, keyframeThumbnails);
+        keyframeSampler = new ItemKeyframeSampler(frameSampler, keyframeThumbnails, settings);
         this.publisher = publisher;
         this.clock = clock;
         this.logger = logger ?? NullLogger<AnalysisStage>.Instance;

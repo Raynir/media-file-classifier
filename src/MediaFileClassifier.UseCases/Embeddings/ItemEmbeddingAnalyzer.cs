@@ -12,6 +12,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -47,6 +48,7 @@ public sealed partial class ItemEmbeddingAnalyzer
     /// <param name="logger">Logger.</param>
     /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip, or <see langword="null"/> for none.</param>
     /// <param name="imageConverter">Converts the picture formats the models can't read, or <see langword="null"/> for none.</param>
+    /// <param name="settings">The settings, for how keyframes are chosen (E06-S13), or <see langword="null"/> for the defaults.</param>
     public ItemEmbeddingAnalyzer(
         IAiProviderRegistry registry,
         IFrameSampler frameSampler,
@@ -54,7 +56,8 @@ public sealed partial class ItemEmbeddingAnalyzer
         TimeProvider clock,
         ILogger<ItemEmbeddingAnalyzer>? logger = null,
         IKeyframeThumbnails? keyframeThumbnails = null,
-        IImageConverter? imageConverter = null)
+        IImageConverter? imageConverter = null,
+        ISettingsStore? settings = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(frameSampler);
@@ -63,7 +66,7 @@ public sealed partial class ItemEmbeddingAnalyzer
 
         this.registry = registry;
         this.imageConverter = imageConverter;
-        keyframeSampler = new ItemKeyframeSampler(frameSampler, keyframeThumbnails);
+        keyframeSampler = new ItemKeyframeSampler(frameSampler, keyframeThumbnails, settings);
         this.modelStore = modelStore;
         this.clock = clock;
         this.logger = logger ?? NullLogger<ItemEmbeddingAnalyzer>.Instance;

@@ -34,7 +34,7 @@ public sealed class ReviewConfidenceMigrationTests
         var migrations = probe.Database.GetMigrations().ToList();
         await using (var db = await new LibraryConnectionFactory(bed.Temporary.DatabasePath).CreateContextAsync(cancellationToken: Token))
         {
-            await db.GetService<IMigrator>().MigrateAsync(migrations[^2], cancellationToken: Token);
+            await db.GetService<IMigrator>().MigrateAsync(migrations[migrations.FindIndex(name => name.EndsWith("_ReviewConfidenceOrder", StringComparison.Ordinal)) - 1], cancellationToken: Token);
         }
 
         bed.ReleaseConnections();

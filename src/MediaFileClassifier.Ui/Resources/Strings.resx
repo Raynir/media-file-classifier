@@ -8524,4 +8524,73 @@ Destination: {2}</value>
   <data name="Setting_FilterGroups" xml:space="preserve">
     <value>Open filter groups</value>
   </data>
+  <data name="Filter_Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Filter_Duration_Any" xml:space="preserve">
+    <value>Any length</value>
+  </data>
+  <data name="Filter_Duration_Under10Seconds" xml:space="preserve">
+    <value>Under 10 s</value>
+  </data>
+  <data name="Filter_Duration_To1Minute" xml:space="preserve">
+    <value>10 s – 1 min</value>
+  </data>
+  <data name="Filter_Duration_To5Minutes" xml:space="preserve">
+    <value>1 – 5 min</value>
+  </data>
+  <data name="Filter_Duration_To30Minutes" xml:space="preserve">
+    <value>5 – 30 min</value>
+  </data>
+  <data name="Filter_Duration_Over30Minutes" xml:space="preserve">
+    <value>Over 30 min</value>
+  </data>
+  <data name="Filter_FileSize" xml:space="preserve">
+    <value>File size</value>
+  </data>
+  <data name="Filter_FileSize_Any" xml:space="preserve">
+    <value>Any size</value>
+  </data>
+  <data name="Filter_FileSize_Under1Mb" xml:space="preserve">
+    <value>Under 1 MB</value>
+  </data>
+  <data name="Filter_FileSize_To10Mb" xml:space="preserve">
+    <value>1 – 10 MB</value>
+  </data>
+  <data name="Filter_FileSize_To100Mb" xml:space="preserve">
+    <value>10 – 100 MB</value>
+  </data>
+  <data name="Filter_FileSize_To1Gb" xml:space="preserve">
+    <value>100 MB – 1 GB</value>
+  </data>
+  <data name="Filter_FileSize_Over1Gb" xml:space="preserve">
+    <value>Over 1 GB</value>
+  </data>
+  <data name="Filter_Orientation" xml:space="preserve">
+    <value>Orientation</value>
+  </data>
+  <data name="Filter_Orientation_Landscape" xml:space="preserve">
+    <value>Landscape</value>
+  </data>
+  <data name="Filter_Orientation_Portrait" xml:space="preserve">
+    <value>Portrait</value>
+  </data>
+  <data name="Filter_Orientation_Square" xml:space="preserve">
+    <value>Square</value>
+  </data>
+  <data name="Filter_HasText" xml:space="preserve">
+    <value>Contains text</value>
+  </data>
+  <data name="Filter_ImportDate" xml:space="preserve">
+    <value>Import date</value>
+  </data>
+  <data name="Filter_HasLocation" xml:space="preserve">
+    <value>Has location</value>
+  </data>
+  <data name="Filter_Unit_Min" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="Filter_Unit_Mb" xml:space="preserve">
+    <value>MB</value>
+  </data>
 </root>

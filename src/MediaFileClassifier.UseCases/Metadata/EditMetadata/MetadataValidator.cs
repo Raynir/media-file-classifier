@@ -68,7 +68,12 @@ public static class MetadataValidator
             : null;
     }
 
-    private static (string Tag, MetadataValidationError? Error) CleanTag(string? text)
+    /// <summary>
+    /// Cleans a tag the user typed and checks it (D399), also for a new name of a tag in the whole library.
+    /// </summary>
+    /// <param name="text">The text as typed.</param>
+    /// <returns>The cleaned tag and what is wrong with it, if anything.</returns>
+    public static (string Tag, MetadataValidationError? Error) CleanTag(string? text)
     {
         var tag = TagNormalizer.CleanUserTag(text);
         if (tag.Length == 0)

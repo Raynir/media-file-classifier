@@ -4179,6 +4179,15 @@
   <data name="Activity_Title_ReviewUndone" xml:space="preserve">
     <value>Review action undone</value>
   </data>
+  <data name="Activity_Title_TagChange" xml:space="preserve">
+    <value>Tags changed</value>
+  </data>
+  <data name="Activity_Title_TagChangeFailed" xml:space="preserve">
+    <value>Tag change failed</value>
+  </data>
+  <data name="Activity_Title_TagChangeUndone" xml:space="preserve">
+    <value>Tag change undone</value>
+  </data>
   <data name="Activity_Title_DuplicateResolution" xml:space="preserve">
     <value>Duplicates resolved</value>
   </data>

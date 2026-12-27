@@ -82,6 +82,11 @@ public interface IOpenLibrary : IAsyncDisposable
     ITagRepository Tags { get; }
 
     /// <summary>
+    /// Gets the library-wide tag operations (E07-S05).
+    /// </summary>
+    ITagOperationRepository TagOperations { get; }
+
+    /// <summary>
     /// Gets the activity log (E15-S04).
     /// </summary>
     IActivityRepository Activity { get; }

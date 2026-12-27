@@ -156,6 +156,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public ITagRepository Tags => throw new NotSupportedException();
 
+    public ITagOperationRepository TagOperations => throw new NotSupportedException();
+
     public IActivityRepository Activity => ActivityList;
 
     public IDuplicateGroupRepository? DuplicateList { get; set; }

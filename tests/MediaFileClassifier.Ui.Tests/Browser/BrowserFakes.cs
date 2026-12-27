@@ -178,6 +178,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public ITagRepository Tags => null!;
 
+        public ITagOperationRepository TagOperations => null!;
+
         public IActivityRepository Activity { get; } = new MediaFileClassifier.Testing.Activity.InMemoryActivityRepository();
 
         // LibraryStatisticsMonitor reads this to watch for group changes; nothing here changes.

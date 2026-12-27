@@ -131,6 +131,8 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public Abstractions.Repositories.ITagRepository Tags => throw new NotSupportedException();
 
+        public Abstractions.Repositories.ITagOperationRepository TagOperations => throw new NotSupportedException();
+
         public Abstractions.Repositories.IActivityRepository Activity => throw new NotSupportedException();
 
         public Abstractions.Repositories.IDuplicateGroupRepository Duplicates => throw new NotSupportedException();

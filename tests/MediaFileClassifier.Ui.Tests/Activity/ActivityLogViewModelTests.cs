@@ -6,6 +6,7 @@ using MediaFileClassifier.Testing.Activity;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Activity;
+using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Activity;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Activity.GetActivityPage;
@@ -193,6 +194,18 @@ public sealed class ActivityLogViewModelTests
         changes.Raise();
 
         Assert.Empty(posted);
+    }
+
+    [Theory]
+    [InlineData(ActivitySeverity.Info, ActivityCounts.Items, "Tags changed")]
+    [InlineData(ActivitySeverity.Error, ActivityCounts.Items, "Tag change failed")]
+    [InlineData(ActivitySeverity.Info, ActivityCounts.Restored, "Tag change undone")]
+    public void TagChange_HasATitlePerOutcome(ActivitySeverity severity, string count, string title)
+    {
+        var row = new ActivityEvent(
+            Id<ActivityEvent>.New(), ActivityEventType.TagChange, severity, Now, "puppy → dog", new Dictionary<string, long> { [count] = 0 }, null, null);
+
+        Assert.Equal(title, new ActivityPresentation(Localizer.Current).Title(row));
     }
 
     [Fact]

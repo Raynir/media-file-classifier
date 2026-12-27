@@ -25,6 +25,7 @@ using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
 using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Tags.Operations;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -46,6 +47,7 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
     private JobScheduler scheduler = null!;
 
     private readonly Killing killing = new();
+    private readonly TagOperationQueue tagOperations = new(new ManualClock(), NullLogger<TagOperationQueue>.Instance);
     private bool reopened;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -68,7 +70,32 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
             await scheduler.DisposeAsync();
         }
 
+        tagOperations.Dispose();
         await set.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Handle_WaitsForARunningTagOperation_AndHoldsOffTheNextOne()
+    {
+        var held = await tagOperations.HoldAsync(Token);
+        var import = RunAsync();
+        await TestWait.UntilAsync(() => imports.Progress is not null, () => "the import to start");
+        Assert.Equal(PackageImportStage.Backup, imports.Progress!.Stage);
+        Assert.Empty(Directory.Exists(Layout.BackupsDirectory) ? Directory.GetFiles(Layout.BackupsDirectory) : []);
+
+        Task<IDisposable>? next = null;
+        var ranDuringTheMerge = true;
+        OnceInTheMerge(() =>
+        {
+            next = tagOperations.HoldAsync(Token);
+            ranDuringTheMerge = next.IsCompleted;
+        });
+        held.Dispose();
+        await import;
+
+        Assert.True(imports.LastOutcome!.Succeeded, imports.LastOutcome.Error);
+        Assert.False(ranDuringTheMerge);
+        (await next!).Dispose();
     }
 
     [Fact]
@@ -601,7 +628,8 @@ public sealed partial class ImportPackageStageTests : IAsyncLifetime
             killing.Clock(set.Target.Clock),
             NullLogger<ImportPackageStage>.Instance,
             set.Reader(),
-            killing.Matchers(new FileMatcherFactory()));
+            killing.Matchers(new FileMatcherFactory()),
+            tagOperations);
 
     private PackageMergeSupport CreateSupport() =>
         new(new AiProviderRegistry(providers, set.Target.Clock), sender, publisher, NullLogger<PackageMergeSupport>.Instance, availability);

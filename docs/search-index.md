@@ -209,7 +209,12 @@ Every Russian row is within the 200 ms budget (D031). The English rows of the sa
 
 `CountFacetsQuery` says how many items each value of a filter would find (D1196 to D1200). `SearchResultSource.CountFacetsAsync` runs it for the results on show: after their first page, and cancelled by new results.
 
-- **A filter joins by implementing `IFacetFilter`**, usually through `IListFacet` (a list of values) or `IYesNoFacet` (Yes and No); nothing else has to be registered. Counts use the filter's own `ToSql`, so they can't differ from the results of picking the value. A filter with many values that each match few items adds `IItemsFacet`, one query of the items per value, as tags and collections do.
+- **A filter joins by implementing `IFacetFilter`**, usually through `IListFacet` (a list of values) or `IYesNoFacet` (Yes and No); nothing else has to be registered. Counts use the filter's own `ToSql`, so they can't differ from the results of picking the value. A filter with many values that each match few items adds `IItemsFacet`, one query of the items per value, as tags and collections do. Those two are counted only for the values the caller names, the ones it shows: finding the most used tags alone takes about 10 seconds at 100,000 items.
 - **One pass** over the results counts all filters that aren't set. Each set filter needs the results without it, so it takes one more search.
 - **During a search**, `FacetCounts.LimitReached` means "at least" (`12+`), and values not found are left out. It's set when the keyword list is full, or the similar list is full and its last hit would still show.
-- **A failed filter** is logged and left out. After 5 seconds the counts finished so far are returned.
+- **A failed filter** is logged and left out. After 5 seconds the counts finished so far are returned, even if a step doesn't stop at once.
+- **Ask for one group at a time.** Each group's numbers then show when they're ready, and the limit is each group's own.
+
+Median ms at 100,000 items (`benchmarks ... facets`, 28 CPUs, 700,000 tag assignments, 20 tags of about 16,000 items each): Media 306, Places 413, Status 1,548, Content 2,614, all groups in one request 4,462. That misses the 500 ms target; the user accepted it, as the results never wait for counts.
+
+SQLite's planner statistics exist only in a library the user has compacted (`LibraryMaintenance.OptimizeAsync`), so measure without them, which is the benchmark's default. "Has duplicates" took over 15 seconds without them until its join order was fixed.

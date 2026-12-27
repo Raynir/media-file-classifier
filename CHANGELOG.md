@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- XMP sidecar writer and lookup (MFC-206, E07-S10), not used by the app yet: titles, descriptions and tags are merged into an existing `photo.jpg.xmp` or `photo.xmp`, keeping everything other tools stored there, or written to a new `photo.jpg.xmp`. A `photo.xmp` that several files could share is never changed, and a damaged, locked or read-only sidecar is left as it is and reported.
+
 ### Fixed
 
 - Tests: the restore-during-work tests fail at once with the backup's or restore's own error when it ends early, instead of timing out after 30 seconds (MFC-1224).

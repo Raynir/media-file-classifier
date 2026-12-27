@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 
@@ -216,7 +217,10 @@ public sealed record PackageImportConflict
     /// <summary>Gets the tag, for a tag.</summary>
     public TagName? Tag { get; init; }
 
-    /// <summary>Gets the incoming user value.</summary>
+    /// <summary>Gets the library's custom field, for a custom field value.</summary>
+    public Id<CustomField>? CustomFieldId { get; init; }
+
+    /// <summary>Gets the incoming user value, or <see cref="CustomFieldValue.ToLogValue"/> of a custom field value.</summary>
     public FieldValue? Incoming { get; init; }
 
     /// <summary>Gets the incoming mark; see <see cref="PackageMergeConflict.IncomingFlag"/>.</summary>
@@ -256,6 +260,7 @@ public sealed record PackageImportConflict
             Kind = conflict.Kind,
             Field = conflict.Field,
             Tag = conflict.Tag,
+            CustomFieldId = conflict.CustomFieldId,
             Incoming = conflict.Incoming,
             IncomingFlag = conflict.IncomingFlag,
             IncomingOutcome = conflict.IncomingOutcome,
@@ -270,7 +275,7 @@ public sealed record PackageImportConflict
     /// </summary>
     /// <returns>The conflict.</returns>
     public PackageMergeConflict ToMergeConflict() =>
-        new(ItemId, PackageItemId, Kind, Field, Tag, Incoming, IncomingFlag, IncomingOutcome, IncomingChangedAt, IncomingOtherForm, IncomingIsOtherFormDerived ?? false);
+        new(ItemId, PackageItemId, Kind, Field, Tag, Incoming, IncomingFlag, IncomingOutcome, IncomingChangedAt, IncomingOtherForm, IncomingIsOtherFormDerived ?? false, CustomFieldId);
 }
 
 /// <summary>

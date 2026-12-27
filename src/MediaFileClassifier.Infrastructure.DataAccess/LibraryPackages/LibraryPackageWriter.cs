@@ -7,7 +7,9 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.DataAccess.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using Microsoft.Data.Sqlite;
@@ -250,6 +252,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
         private readonly HashSet<Id<ModelRegistration>> models = [];
         private readonly HashSet<Id<ModelRegistration>> embeddingModels = [];
         private readonly HashSet<Id<Collection>> collections = [];
+        private readonly HashSet<Id<CustomField>> usedCustomFields = [];
 
         public async Task<(int ItemCount, IReadOnlyList<Id<ModelRegistration>> Models)> RunAsync(
             Guid packageId,
@@ -278,6 +281,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
             await WriteFoldersAsync(cancellationToken).ConfigureAwait(false);
             await WriteCollectionsAsync(cancellationToken).ConfigureAwait(false);
             await WriteSavedSearchesAsync(cancellationToken).ConfigureAwait(false);
+            await WriteCustomFieldsAsync(cancellationToken).ConfigureAwait(false);
 
             if (library.Settings.ActiveSearchModelId is { } active)
             {
@@ -465,6 +469,18 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
                     PackageEncoding.Run(value.AcceptedFrom),
                     value.SuggestionRunId is { } suggestion && runs.Contains(suggestion) ? PackageEncoding.Id(suggestion) : null,
                     PackageEncoding.Time(value.UpdatedAt));
+            }
+
+            foreach (var (itemId, entry) in (await CustomValueStore.LoadAsync(db, page, cancellationToken).ConfigureAwait(false))
+                .SelectMany(item => item.Select(entry => (item.Key, entry))))
+            {
+                tables.CustomFieldValues.Insert(
+                    PackageEncoding.Id(itemId),
+                    PackageEncoding.Id(entry.FieldId),
+                    PackageEncoding.CustomValue(entry.Value),
+                    PackageEncoding.Id(entry.Value.ChoiceId),
+                    PackageEncoding.Time(entry.UpdatedAt));
+                usedCustomFields.Add(entry.FieldId);
             }
 
             // Technical and user tags, and the AI tags of the included runs.
@@ -683,6 +699,37 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
             }
         }
 
+        // Every field of a whole library, otherwise those with a value on an included item; each with all its choices.
+        private async Task WriteCustomFieldsAsync(CancellationToken cancellationToken)
+        {
+            var all = await db.CustomFields.Where(field => field.DeletedAt == null).OrderBy(field => field.Position).ToListAsync(cancellationToken).ConfigureAwait(false);
+            var chosen = all.FindAll(field => options.Scope == PackageScope.Library || usedCustomFields.Contains(field.Id));
+            using (var table = new PackageTable(package, transaction, T.CustomFields, "id", "name", "type", "unit", "position", "created_at"))
+            {
+                foreach (var field in chosen)
+                {
+                    table.Insert(
+                        PackageEncoding.Id(field.Id),
+                        field.Name,
+                        PackageEncoding.Name<CustomFieldType>(field.Type),
+                        field.Unit,
+                        field.Position,
+                        PackageEncoding.Time(field.CreatedAt));
+                }
+            }
+
+            var ids = chosen.ConvertAll(field => field.Id);
+            var choices = await db.CustomFieldChoices.Where(choice => choice.DeletedAt == null && ids.Contains(choice.FieldId))
+                .OrderBy(choice => choice.Position)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            using var choiceTable = new PackageTable(package, transaction, T.CustomFieldChoices, "id", "field_id", "name", "position");
+            foreach (var choice in choices)
+            {
+                choiceTable.Insert(PackageEncoding.Id(choice.Id), PackageEncoding.Id(choice.FieldId), choice.Name, choice.Position);
+            }
+        }
+
         private async Task<HashSet<Id<ModelRegistration>>> WriteModelsAsync(CancellationToken cancellationToken)
         {
             var wanted = models.ToList();
@@ -829,6 +876,16 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
             "suggestion_run_id",
             "updated_at");
 
+        public PackageTable CustomFieldValues { get; } = new(
+            package,
+            transaction,
+            T.CustomFieldValues,
+            "item_id",
+            "field_id",
+            "value",
+            "choice_id",
+            "updated_at");
+
         public PackageTable TagAssignments { get; } = new(
             package,
             transaction,
@@ -870,7 +927,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
         {
             foreach (var table in new[]
             {
-                Items, TechnicalMetadata, TechnicalFieldValues, Keyframes, AnalysisRuns, AiFieldValues, UserFieldValues,
+                Items, TechnicalMetadata, TechnicalFieldValues, Keyframes, AnalysisRuns, AiFieldValues, UserFieldValues, CustomFieldValues,
                 TagAssignments, TagRejections, Transcripts, TranscriptSegments, CollectionMemberships, Embeddings,
             })
             {

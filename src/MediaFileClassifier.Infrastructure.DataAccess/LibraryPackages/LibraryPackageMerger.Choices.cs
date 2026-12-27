@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
@@ -40,7 +41,7 @@ internal sealed partial class LibraryPackageMerger
                         continue;
                     }
 
-                    if (group.Any(conflict => conflict.Kind is PackageConflictKind.UserValue or PackageConflictKind.Tag))
+                    if (group.Any(conflict => conflict.Kind is PackageConflictKind.UserValue or PackageConflictKind.Tag or PackageConflictKind.CustomField))
                     {
                         var metadata = await ItemMetadataRepository.LoadExistingAsync(db, target, token).ConfigureAwait(false);
                         var before = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
@@ -49,6 +50,11 @@ internal sealed partial class LibraryPackageMerger
                             if (conflict is { Kind: PackageConflictKind.UserValue, Field: { } field, Incoming: { } value })
                             {
                                 metadata.EditValue(field, value, now);
+                            }
+                            else if (conflict is { Kind: PackageConflictKind.CustomField, CustomFieldId: { } customField }
+                                && CustomFieldValue.FromLogValue(conflict.Incoming) is { } customValue)
+                            {
+                                metadata.SetCustomValue(customField, customValue, now);
                             }
                             else if (conflict is { Kind: PackageConflictKind.Tag, Tag: { } tag })
                             {

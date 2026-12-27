@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
@@ -232,6 +233,9 @@ public enum PackageItemChangeKinds
 
     /// <summary>The item was added to a collection.</summary>
     Collections = 256,
+
+    /// <summary>A custom field value was added.</summary>
+    CustomFields = 512,
 }
 
 /// <summary>
@@ -262,6 +266,18 @@ public sealed record PackageLibraryDataResult
 
     /// <summary>Gets the added saved searches that lost a folder or collection of their filters.</summary>
     public int SavedSearchesWithDroppedFilters { get; init; }
+
+    /// <summary>Gets the custom fields added.</summary>
+    public int CustomFieldsAdded { get; init; }
+
+    /// <summary>Gets the added custom fields that got another name, because theirs is in use with another type or unit.</summary>
+    public int CustomFieldsRenamed { get; init; }
+
+    /// <summary>Gets the package's custom fields that joined one of the library's.</summary>
+    public int CustomFieldsMatched { get; init; }
+
+    /// <summary>Gets the choices added to the library's own custom fields.</summary>
+    public int CustomFieldChoicesAdded { get; init; }
 }
 
 /// <summary>
@@ -280,6 +296,7 @@ public sealed record PackageLibraryDataResult
 /// <param name="IncomingOtherForm">The incoming tag's form in the other language, for a taken <see cref="PackageConflictKind.Tag"/>;
 /// missing when it has none or the conflict was stored before the forms were.</param>
 /// <param name="IncomingIsOtherFormDerived">Whether <paramref name="IncomingOtherForm"/> was derived from the dictionary.</param>
+/// <param name="CustomFieldId">The library's custom field, for a custom field value; <paramref name="Incoming"/> is then its <see cref="CustomFieldValue.ToLogValue"/>.</param>
 public sealed record PackageMergeConflict(
     Id<MediaItem> TargetItemId,
     Guid PackageItemId,
@@ -291,7 +308,8 @@ public sealed record PackageMergeConflict(
     ReviewOutcome? IncomingOutcome = null,
     DateTimeOffset? IncomingChangedAt = null,
     string? IncomingOtherForm = null,
-    bool IncomingIsOtherFormDerived = false);
+    bool IncomingIsOtherFormDerived = false,
+    Id<CustomField>? CustomFieldId = null);
 
 /// <summary>
 /// What a <see cref="PackageMergeConflict"/> is about.
@@ -317,4 +335,9 @@ public enum PackageConflictKind
     /// A review status or outcome that differs, with equal or no change times.
     /// </summary>
     ReviewStatus,
+
+    /// <summary>
+    /// A custom field value that differs on both sides.
+    /// </summary>
+    CustomField,
 }

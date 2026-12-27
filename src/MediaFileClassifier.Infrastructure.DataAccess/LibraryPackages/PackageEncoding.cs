@@ -4,6 +4,7 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
@@ -211,6 +212,37 @@ internal static class PackageEncoding
 
         return value.IsList ? List(value.Items) : value.Items[0];
     }
+
+    /// <summary>
+    /// A custom field value: the text, a number with a dot, a date as 2026-12-24 or the stars. A choice is stored by its ID
+    /// in its own column.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The text, or <see langword="null"/> for a choice.</returns>
+    public static string? CustomValue(CustomFieldValue value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return value.Type == CustomFieldType.Choice ? null : CustomFieldFormat.ToInvariantText(value);
+    }
+
+    /// <summary>
+    /// Reads <see cref="CustomValue"/> back.
+    /// </summary>
+    /// <param name="type">The field's type.</param>
+    /// <param name="text">The stored text.</param>
+    /// <param name="choice">The choice, for a Choice field.</param>
+    /// <returns>The value, or <see langword="null"/> when it isn't one of the type.</returns>
+    public static CustomFieldValue? ReadCustomValue(CustomFieldType type, string? text, Id<CustomFieldChoice>? choice) => type switch
+    {
+        CustomFieldType.Text when !string.IsNullOrWhiteSpace(text) => CustomFieldValue.FromText(text),
+        CustomFieldType.Number when CustomFieldFormat.TryReadNumber(text, CultureInfo.InvariantCulture, out var number) => number,
+        CustomFieldType.Date when CustomFieldFormat.TryReadDate(text, CultureInfo.InvariantCulture, out var date) => date,
+        CustomFieldType.Choice when choice is { } id => CustomFieldValue.FromChoice(id),
+        CustomFieldType.Rating when int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var stars) =>
+            CustomFieldValue.FromStored(type, null, stars, null, null),
+        _ => null,
+    };
 
     /// <summary>
     /// A list of strings as a JSON array.

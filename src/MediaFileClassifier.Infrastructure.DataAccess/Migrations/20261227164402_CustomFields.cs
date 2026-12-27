@@ -10,6 +10,12 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<string>(
+                name: "custom_field_id",
+                table: "package_import_conflict",
+                type: "TEXT",
+                nullable: true);
+
             migrationBuilder.CreateTable(
                 name: "custom_field",
                 columns: table => new
@@ -124,6 +130,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 
             migrationBuilder.DropTable(
                 name: "custom_field");
+
+            migrationBuilder.DropColumn(
+                name: "custom_field_id",
+                table: "package_import_conflict");
         }
     }
 }

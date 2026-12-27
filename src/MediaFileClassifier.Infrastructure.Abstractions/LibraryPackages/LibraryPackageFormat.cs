@@ -25,7 +25,7 @@ public static class LibraryPackageFormat
     /// <summary>
     /// Gets the format version this app writes and reads natively.
     /// </summary>
-    public static PackageFormatVersion CurrentVersion { get; } = new(1, 0);
+    public static PackageFormatVersion CurrentVersion { get; } = new(1, 1);
 
     /// <summary>
     /// Table names of format 1.x.
@@ -88,6 +88,15 @@ public static class LibraryPackageFormat
 
         /// <summary>Embeddings of the chosen models.</summary>
         public const string Embeddings = "embeddings";
+
+        /// <summary>Custom fields; since 1.1.</summary>
+        public const string CustomFields = "custom_fields";
+
+        /// <summary>The choices of the Choice fields; since 1.1.</summary>
+        public const string CustomFieldChoices = "custom_field_choices";
+
+        /// <summary>The items' values of custom fields; since 1.1.</summary>
+        public const string CustomFieldValues = "custom_field_values";
     }
 
     /// <summary>

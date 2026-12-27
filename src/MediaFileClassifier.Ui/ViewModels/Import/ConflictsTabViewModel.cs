@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Ui.Localization;
@@ -187,7 +188,7 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
         {
             open = found;
             files = known;
-            incoming.IntersectWith(open.Where(entry => entry.Item is not null).Select(entry => entry.Conflict.Id));
+            incoming.IntersectWith(open.Where(entry => entry.CanTakeIncoming).Select(entry => entry.Conflict.Id));
             Header = Context.Localizer.Counted("Conflicts_Header", open.Count);
             IsNone = open.Count == 0;
             Pager.SetCount(cards.Count);
@@ -246,6 +247,10 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
                 localizer.Get("Conflicts_Filter_Review"),
                 Review(entry.CurrentFlag == true, entry.CurrentOutcome),
                 Review(conflict.IncomingFlag == true, conflict.IncomingOutcome)),
+            PackageConflictKind.CustomField => (
+                entry.CustomField?.Name ?? string.Empty,
+                Custom(entry.CurrentCustomValue),
+                Custom(entry.IncomingCustomValue)),
             _ => (
                 conflict.Field is { } field ? FieldNames.Of(localizer, field) : string.Empty,
                 entry.CurrentValue?.Text ?? string.Empty,
@@ -255,7 +260,7 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
         return new ConflictFieldViewModel(incoming.Contains(conflict.Id), Picked)
         {
             ConflictId = conflict.Id,
-            CanTakeIncoming = entry.Item is not null,
+            CanTakeIncoming = entry.CanTakeIncoming,
             Label = label,
             Yours = yours,
             Incoming = theirs,
@@ -264,6 +269,9 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
             IncomingChanged = conflict.IncomingChangedAt is { } at ? localizer.Format("Conflicts_Changed", Format.Date(at)) : string.Empty,
         };
     }
+
+    private static string Custom(CustomFieldValue? value) =>
+        value is null ? string.Empty : CustomFieldFormat.ToText(value, System.Globalization.CultureInfo.CurrentCulture);
 
     private string Review(bool reviewed, ReviewOutcome? outcome) => Context.Localizer.Get(
         !reviewed ? "Conflicts_Unreviewed" : outcome == ReviewOutcome.Edited ? "Conflicts_Reviewed_Edited" : "Conflicts_Reviewed");
@@ -322,8 +330,8 @@ public sealed partial class ConflictsTabViewModel : ReportTabViewModel
     {
         foreach (var entry in Filtered(open, files))
         {
-            // A removed file takes nothing, and one in a pick would have the whole batch refused.
-            if (entry.Item is not null && take(entry))
+            // A removed file or custom field takes nothing, and a removed file in a pick would have the whole batch refused.
+            if (entry.CanTakeIncoming && take(entry))
             {
                 incoming.Add(entry.Conflict.Id);
             }

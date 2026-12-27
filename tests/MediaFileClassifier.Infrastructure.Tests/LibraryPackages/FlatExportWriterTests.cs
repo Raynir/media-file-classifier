@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.Json;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.UseCases.LibraryPackages;
@@ -66,12 +68,43 @@ public sealed class FlatExportWriterTests : IAsyncLifetime
         using var document = JsonDocument.Parse(await File.ReadAllBytesAsync(destination, Token));
         var items = document.RootElement.EnumerateArray().ToList();
         Assert.Equal(3, items.Count);
-        Assert.All(items, item => Assert.Equal(FlatExportWriter.Columns, item.EnumerateObject().Select(property => property.Name)));
+        Assert.All(items, item => Assert.Equal([.. FlatExportWriter.Columns, FlatExportWriter.CustomFieldsProperty], item.EnumerateObject().Select(property => property.Name)));
         var photo = items.Single(item => item.GetProperty("relative_path").GetString() == sample.Photo.Path.Value);
         Assert.Equal("A dog", photo.GetProperty("description").GetString());
         Assert.Contains("dog", photo.GetProperty("objects").EnumerateArray().Select(entry => entry.GetString()));
         Assert.True(photo.GetProperty("favorite").GetBoolean());
         Assert.Equal(JsonValueKind.Array, photo.GetProperty("tags").ValueKind);
+    }
+
+    [Fact]
+    public async Task Write_CustomFields_AreColumnsInCsvAndAnObjectInJson()
+    {
+        await SetCustomAsync("Distance", CustomFieldValue.FromNumber(-1234.56789));
+        await SetCustomAsync("=Taken, on", CustomFieldValue.FromDate(new DateOnly(1999, 12, 31)));
+        await SetCustomAsync("Stars", CustomFieldValue.FromRating(4));
+        await SetCustomAsync("Note", CustomFieldValue.FromText("=1+1"));
+
+        await WriteAsync(ExportFormat.Csv, LibraryPackageOptions.Default, output.Combine("fields.csv"));
+        await WriteAsync(ExportFormat.Json, LibraryPackageOptions.Default, output.Combine("fields.json"));
+
+        // A field's name is guarded like a cell; a negative number isn't, so a spreadsheet can count with it.
+        var lines = (await File.ReadAllTextAsync(output.Combine("fields.csv"), Token)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.EndsWith(",collections,Distance,\"'=Taken, on\",Stars,Note", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith(",-1234.56789,1999-12-31,4,'=1+1", lines.Single(line => line.Contains(sample.Photo.Path.Value, StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Equal(2, lines.Count(line => line.EndsWith(",,,,", StringComparison.Ordinal)));
+        using var document = JsonDocument.Parse(await File.ReadAllBytesAsync(output.Combine("fields.json"), Token));
+        var items = document.RootElement.EnumerateArray().ToDictionary(item => item.GetProperty("relative_path").GetString()!, item => item.GetProperty("customFields"));
+        Assert.Equal(
+            """{"Distance":-1234.56789,"=Taken, on":"1999-12-31","Stars":4,"Note":"=1+1"}""",
+            JsonSerializer.Serialize(items[sample.Photo.Path.Value], new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        Assert.All(items.Where(item => item.Key != sample.Photo.Path.Value), item => Assert.All(item.Value.EnumerateObject(), value => Assert.Equal(JsonValueKind.Null, value.Value.ValueKind)));
+    }
+
+    private async Task SetCustomAsync(string name, CustomFieldValue value)
+    {
+        var field = new CustomField { Id = Id<CustomField>.New(), Name = name, Type = value.Type };
+        await sample.Bed.Library.CustomFields.AddAsync(field, [], Token);
+        await sample.Bed.Library.Metadata.UpdateAsync(sample.Photo.Id, metadata => metadata.SetCustomValue(field.Id, value, DateTimeOffset.UnixEpoch), Token);
     }
 
     [Fact]

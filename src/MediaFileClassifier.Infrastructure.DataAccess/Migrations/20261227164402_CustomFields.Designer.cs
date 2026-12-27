@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 {
     [DbContext(typeof(LibraryDbContext))]
-    [Migration("20261227161743_CustomFields")]
+    [Migration("20261227164402_CustomFields")]
     partial class CustomFields
     {
         /// <inheritdoc />
@@ -1758,6 +1758,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
+
+                    b.Property<string>("CustomFieldId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("custom_field_id");
 
                     b.Property<long?>("DecidedAt")
                         .HasColumnType("INTEGER")

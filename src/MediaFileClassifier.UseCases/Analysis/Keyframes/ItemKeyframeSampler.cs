@@ -19,8 +19,8 @@ namespace MediaFileClassifier.UseCases.Analysis.Keyframes;
 /// </summary>
 /// <param name="frameSampler">Samples the keyframes.</param>
 /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip, or <see langword="null"/> for none.</param>
-/// <param name="settings">Tells how to detect scenes (<see cref="KeyframeSettings"/>), or <see langword="null"/> for the defaults.</param>
-public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThumbnails? keyframeThumbnails = null, ISettingsStore? settings = null)
+/// <param name="settings">Gets the settings that tell how to detect scenes (<see cref="KeyframeSettings"/>), or <see langword="null"/> for the defaults.</param>
+public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThumbnails? keyframeThumbnails = null, Func<ISettingsStore>? settings = null)
 {
     private readonly IFrameSampler frameSampler = frameSampler ?? throw new ArgumentNullException(nameof(frameSampler));
 
@@ -65,9 +65,13 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
     }
 
     // Read for each item, so a changed setting applies to the next one.
-    private FrameSamplingOptions Options() => FrameSamplingOptions.Default with
+    private FrameSamplingOptions Options()
     {
-        DetectScenes = settings?.Get(KeyframeSettings.DetectScenes) ?? true,
-        FullSceneDetectionLimit = TimeSpan.FromMinutes(settings?.Get(KeyframeSettings.FullDetectionMinutes) ?? KeyframeSettings.DefaultFullDetectionMinutes),
-    };
+        var store = settings?.Invoke();
+        return FrameSamplingOptions.Default with
+        {
+            DetectScenes = store?.Get(KeyframeSettings.DetectScenes) ?? true,
+            FullSceneDetectionLimit = TimeSpan.FromMinutes(store?.Get(KeyframeSettings.FullDetectionMinutes) ?? KeyframeSettings.DefaultFullDetectionMinutes),
+        };
+    }
 }

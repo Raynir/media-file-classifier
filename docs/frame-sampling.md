@@ -20,9 +20,13 @@ Videos are sampled by scene (E06-S13) unless Settings ▸ Processing ▸ "Choose
 - **Time limit:** 60 seconds, and when every frame is checked, 60 seconds per started 10 minutes of video.
 - **Fallback:** uniform positions when there is no scene change, FFmpeg fails, the time limit passes, or the duration is unknown. The log says so when detection failed.
 - **Cancelling** (a pause, a cancelled job, closing the library) stops FFmpeg and its child processes before the item goes back to the queue.
+- **Priority:** FFmpeg runs below normal priority while it looks for scenes, so the user's programs go first.
 - **Animated images** aren't checked for scenes.
+- **The evaluation tool** (`tools/MediaFileClassifier.Evaluation`) still samples uniformly, so its stored baseline stays comparable.
 
 The analysis estimate counts the uniform positions, because the scenes aren't known before the video is read. Changing the setting doesn't mark analyzed videos as outdated.
+
+Visual duplicates of videos compare keyframes (`docs/duplicates.md`). A video sampled uniformly and a copy sampled by scene are read at different moments, so with much motion they may not match until both are analyzed the same way.
 
 Measured on an i7-14700HX with generated H.264 clips, on top of reading the frames:
 

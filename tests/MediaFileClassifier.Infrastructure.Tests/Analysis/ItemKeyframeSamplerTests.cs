@@ -107,7 +107,7 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         var item = await AddItemAsync();
         var settings = new InMemorySettingsStore();
-        var keyframeSampler = new ItemKeyframeSampler(sampler, settings: settings);
+        var keyframeSampler = new ItemKeyframeSampler(sampler, settings: () => settings);
         await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
         Assert.True(sampler.Options!.DetectScenes);
         settings.SetValue(KeyframeSettings.DetectScenes, false);

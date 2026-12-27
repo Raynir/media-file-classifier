@@ -75,7 +75,8 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
     /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip (E14-S13), if registered.</param>
     /// <param name="publisher">Announces that an item's analysis ran (D370), so the open views refresh.</param>
     /// <param name="audio">Reads videos' audio for their transcript (E06-S09), if registered.</param>
-    /// <param name="settings">The settings, for how keyframes are chosen (E06-S13); the defaults if <c>null</c>.</param>
+    /// <param name="settings">Gets the settings, for how keyframes are chosen (E06-S13); the defaults if <c>null</c>. A function,
+    /// because the settings store depends on the job system and so on its stages (docs/testing.md, the DI-cycle rule).</param>
     public AnalysisStage(
         IMediaFileSource files,
         IMediaFormatRegistry formats,
@@ -90,7 +91,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         IKeyframeThumbnails? keyframeThumbnails = null,
         IPublisher? publisher = null,
         IAudioExtractor? audio = null,
-        ISettingsStore? settings = null)
+        Func<ISettingsStore>? settings = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(formats);

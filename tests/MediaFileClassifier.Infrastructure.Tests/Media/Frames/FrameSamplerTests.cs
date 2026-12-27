@@ -134,6 +134,18 @@ public sealed class FrameSamplerTests
     }
 
     [Fact]
+    public async Task SampleAsync_CancelledInSceneDetection_Throws_InsteadOfFallingBack()
+    {
+        RequireFfmpeg();
+        using var services = CreateServices();
+        var content = Content(SampleMedia.ActionVideo);
+        var (format, metadata) = await InspectAsync(services, content, "video-action.mp4");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => services.GetRequiredService<IFrameSampler>()
+            .SampleAsync(content, format, metadata, Scenes, new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
     public async Task SampleAsync_DetectScenes_VideoAnalysisUnavailable_GivesAWarning()
     {
         var sample = await SampleAsync(SampleMedia.ActionVideo, Scenes, videoAnalysis: false);

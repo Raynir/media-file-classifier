@@ -48,7 +48,8 @@ public sealed partial class ItemEmbeddingAnalyzer
     /// <param name="logger">Logger.</param>
     /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip, or <see langword="null"/> for none.</param>
     /// <param name="imageConverter">Converts the picture formats the models can't read, or <see langword="null"/> for none.</param>
-    /// <param name="settings">The settings, for how keyframes are chosen (E06-S13), or <see langword="null"/> for the defaults.</param>
+    /// <param name="settings">Gets the settings, for how keyframes are chosen (E06-S13), or <see langword="null"/> for the defaults.
+    /// A function, because the settings store depends on the job system and so on this class.</param>
     public ItemEmbeddingAnalyzer(
         IAiProviderRegistry registry,
         IFrameSampler frameSampler,
@@ -57,7 +58,7 @@ public sealed partial class ItemEmbeddingAnalyzer
         ILogger<ItemEmbeddingAnalyzer>? logger = null,
         IKeyframeThumbnails? keyframeThumbnails = null,
         IImageConverter? imageConverter = null,
-        ISettingsStore? settings = null)
+        Func<ISettingsStore>? settings = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(frameSampler);

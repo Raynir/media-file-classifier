@@ -105,6 +105,7 @@ internal static class SceneDetector
             RedirectStandardError = true,
         };
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("FFmpeg didn't start.");
+        LowerPriority(process);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(timeLimit);
 
@@ -129,6 +130,20 @@ internal static class SceneDetector
         }
 
         return await output.ConfigureAwait(false);
+    }
+
+    // Decoding keeps every core busy, for up to minutes in a long video, so the user's programs go first. A child that a
+    // package-manager shim starts afterwards inherits the priority.
+    private static void LowerPriority(Process process)
+    {
+        try
+        {
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+        {
+            // It has exited already, or the system doesn't allow it.
+        }
     }
 
     // Waits for the exit too, so the file is free again when the caller deletes its temporary copy.

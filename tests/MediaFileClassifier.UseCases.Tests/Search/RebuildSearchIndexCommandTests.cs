@@ -49,6 +49,9 @@ public sealed class RebuildSearchIndexCommandTests
 
         public Task<SearchResults> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default) => Task.FromResult(SearchResults.Empty);
 
+        public IAsyncEnumerable<FacetCounts> CountFacetsAsync(SearchQuery query, IReadOnlyList<FacetRequest> facets, CancellationToken cancellationToken = default) =>
+            AsyncEnumerable.Empty<FacetCounts>();
+
         public Task RebuildAsync(IProgress<double>? progress = null, CancellationToken cancellationToken = default)
         {
             Rebuilds.Add(progress);

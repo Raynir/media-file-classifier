@@ -5,7 +5,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// <summary>
 /// The items whose effective text in the picture (OCR, as the user left it) isn't empty; not the transcript (D1195).
 /// </summary>
-internal sealed class ContainsTextFilter : FilterDefinition<BooleanValue>, IFilterNoNote
+internal sealed class ContainsTextFilter : FilterDefinition<BooleanValue>, IYesNoFacet, IFilterNoNote
 {
     /// <summary>The filter ID.</summary>
     public const string FilterId = "has-text";

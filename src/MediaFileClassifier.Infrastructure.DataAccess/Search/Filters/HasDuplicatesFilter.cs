@@ -7,7 +7,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// filters nothing, so the filter is a plain on/off checkbox in the filter panel. The lookup uses the member table's
 /// item index, so it stays fast on a large library.
 /// </summary>
-internal sealed class HasDuplicatesFilter : FilterDefinition<BooleanValue>
+internal sealed class HasDuplicatesFilter : FilterDefinition<BooleanValue>, IYesNoFacet
 {
     /// <summary>The filter ID.</summary>
     public const string FilterId = "has-duplicates";

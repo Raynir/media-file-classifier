@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
@@ -11,7 +12,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// a rejected or inactive run, never matches. Tags compare ignoring case and extra white space.
 /// </summary>
 /// <param name="session">The open library, whose tags the filter offers.</param>
-internal sealed class TagsFilter(ILibrarySession session) : FilterDefinition<IncludeExcludeValue>, IFilterOptions
+internal sealed class TagsFilter(ILibrarySession session) : FilterDefinition<IncludeExcludeValue>, IListFacet, IItemsFacet
 {
     /// <summary>
     /// The filter's ID.
@@ -54,6 +55,30 @@ internal sealed class TagsFilter(ILibrarySession session) : FilterDefinition<Inc
 
         var tags = await library.Metadata.GetEffectiveTagsAsync(prefix, OptionLimit, cancellationToken).ConfigureAwait(false);
         return [.. tags.Select(tag => new FilterOption(tag.Tag.Value, DisplayName: tag.Tag.Value))];
+    }
+
+    /// <inheritdoc />
+    public FilterValue GetFacetValue(string value, FilterValue? current) => new IncludeExcludeValue([value], null, matchAll: false);
+
+    /// <inheritdoc />
+    public FilterValue? GetFixedPart(FilterValue current) =>
+        current is IncludeExcludeValue tags ? new IncludeExcludeValue(tags.MatchAll ? tags.Include : null, tags.Exclude, tags.MatchAll) : null;
+
+    /// <inheritdoc />
+    public string ToItemsSql(IReadOnlyList<string> values, IFilterSql sql)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(sql);
+
+        // One index lookup per key and per tag form, as the condition below matches either.
+        return string.Join(
+            " UNION ALL ",
+            values.SelectMany((tag, index) =>
+            {
+                var key = sql.Parameter(TagKeyGenerator.KeyOf(TagName.From(tag)));
+                return new[] { "tag_key", "other_form_key" }.Select(column =>
+                    $"""SELECT a."item_id", {index.ToString(CultureInfo.InvariantCulture)} FROM "tag_assignment" a WHERE a."{column}" = {key} AND {EffectiveTagSql.Condition("a")}""");
+            }));
     }
 
     /// <inheritdoc />

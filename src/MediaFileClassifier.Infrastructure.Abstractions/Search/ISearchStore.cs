@@ -49,6 +49,16 @@ public interface ISearchStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Counts the values of filters among documents (E10-S06), all in one read. Cancelling stops a running query.
+    /// </summary>
+    /// <param name="scope">The documents to count among.</param>
+    /// <param name="facets">The values to count. The filters' own conditions aren't in <paramref name="scope"/>, but for
+    /// their <see cref="Filters.IFacetFilter.GetFixedPart"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The counts of each request, in its order of values.</returns>
+    Task<IReadOnlyList<int[]>> CountFacetsAsync(FacetScope scope, IReadOnlyList<FacetRequest> facets, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds which fields of some documents match any of the terms, for highlighting.
     /// </summary>
     /// <param name="documentIds">The documents.</param>

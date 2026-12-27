@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -11,7 +12,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// nothing. Missing and offline items match, and items removed from the library never pass the search filter (D048).
 /// </summary>
 /// <param name="session">The open library, whose collections the filter offers.</param>
-internal sealed class CollectionFilter(ILibrarySession session) : FilterDefinition<MultiSelectValue>, IFilterOptions
+internal sealed class CollectionFilter(ILibrarySession session) : FilterDefinition<MultiSelectValue>, IListFacet, IItemsFacet
 {
     /// <summary>
     /// The filter's ID.
@@ -79,6 +80,29 @@ internal sealed class CollectionFilter(ILibrarySession session) : FilterDefiniti
         }
 
         return options;
+    }
+
+    /// <inheritdoc />
+    public string ToItemsSql(IReadOnlyList<string> values, IFilterSql sql)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(sql);
+
+        // Every value's collection, with its descendants when the value includes them, as the condition below has them.
+        var roots = values
+            .Select((text, index) => (Text: text, Index: index))
+            .Where(value => Guid.TryParse(SubOptionValue.Of(value.Text), out _))
+            .Select(value => $"SELECT {sql.Parameter(Guid.Parse(SubOptionValue.Of(value.Text)).ToString())}, {value.Index.ToString(CultureInfo.InvariantCulture)}, {(SubOptionValue.Includes(value.Text) ? 1 : 0)}")
+            .ToList();
+        return roots.Count == 0
+            ? "SELECT NULL, 0 WHERE 0"
+            : $"""
+              WITH RECURSIVE "subtree"("id", "value", "deep") AS (
+                  SELECT * FROM ({string.Join(" UNION ALL ", roots)})
+                  UNION
+                  SELECT k."id", s."value", 1 FROM "subtree" s JOIN "collection" k ON k."parent_id" = s."id" WHERE s."deep" = 1)
+              SELECT c."item_id", s."value" FROM "subtree" s JOIN "collection_membership" c ON c."collection_id" = s."id"
+              """;
     }
 
     /// <inheritdoc />

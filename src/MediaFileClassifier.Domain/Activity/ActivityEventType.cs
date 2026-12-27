@@ -46,4 +46,7 @@ public enum ActivityEventType
 
     /// <summary>The user took a review action, or undid one (E08-S03-T04, D630).</summary>
     Review = 14,
+
+    /// <summary>Tags were renamed, merged or deleted in the whole library, or that was undone (E07-S05). The subject names them.</summary>
+    TagChange = 15,
 }

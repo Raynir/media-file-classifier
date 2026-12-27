@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Tags;
 using MediaFileClassifier.UseCases.Tests.Libraries;
@@ -175,4 +177,17 @@ public sealed class TagNormalizerTests
     }
 
     private static string[] Values(IEnumerable<Domain.Metadata.TagName> tags) => [.. tags.Select(tag => tag.Value)];
+
+    [Fact]
+    public void LibraryRules_ApplyAfterTheBuiltInOnes_AndGiveTheTargetsForm()
+    {
+        var now = new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+        var rules = TagRuleSet.Empty.Merge([TagName.From("puppy")], TagName.From("dog"), null, now).Block([TagName.From("cat")], now);
+        var forms = new Dictionary<string, string> { ["Puppies"] = "щенки", ["grass"] = "трава" };
+
+        // "Puppies" is made singular first, and the synonym "kitty" becomes "cat" before that is blocked.
+        var tags = new TagNormalizer().Normalize(["Puppies", "grass", "Dogs", "kitty"], forms, rules);
+
+        Assert.Equal([new NormalizedTag(TagName.From("dog"), null), new NormalizedTag(TagName.From("grass"), "трава")], tags);
+    }
 }

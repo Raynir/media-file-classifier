@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
@@ -164,7 +165,7 @@ public sealed class TagsFilterTests(TagsFilterTests.Library library) : IClassFix
                 Apply(metadata, "caption", "forest");
                 Apply(metadata, "caption", "lake");
             });
-            await AddAsync("technical", metadata => metadata.SetTechnicalTags([TagName.From("sea"), TagName.From("Пляж")], Now()));
+            await AddAsync("technical", metadata => metadata.SetTechnicalTags([TagName.From("sea"), TagName.From("Пляж")], TagRuleSet.Empty, Now()));
             await AddAsync("untagged", _ => { });
 
             // Tags in the dictionary have a form in the other language: "giraffe" has "жираф", and the user's "Жираф" has "giraffe".

@@ -53,6 +53,10 @@ internal sealed class OpenLibrary : IOpenLibrary
         var metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Metadata = metadata;
         MetadataHistory = new MetadataHistoryRepository(connections, writer, metadata, timeProvider);
+        var tagRules = new TagRuleRepository(connections, writer, loggerFactory.CreateLogger<TagRuleRepository>());
+        TagRules = tagRules;
+        TagOperations = new TagOperationRepository(connections, writer, tagRules);
+        Tags = new TagRepository(connections);
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);
@@ -130,6 +134,15 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IMetadataHistoryRepository MetadataHistory { get; }
+
+    /// <inheritdoc />
+    public ITagRuleRepository TagRules { get; }
+
+    /// <inheritdoc />
+    public ITagRepository Tags { get; }
+
+    /// <inheritdoc />
+    public ITagOperationRepository TagOperations { get; }
 
     /// <inheritdoc />
     public IModelRegistrationRepository Models { get; }

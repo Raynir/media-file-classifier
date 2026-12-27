@@ -134,6 +134,9 @@ internal static partial class Program
             // Folder statuses follow drives and shares coming and going (E14-S07-T04).
             host.Services.GetRequiredService<FolderAvailabilityMonitor>().Start();
 
+            // Tells how a tag operation ended, also one that a restart goes on with (MFC-500).
+            host.Services.GetRequiredService<MediaFileClassifier.Ui.Tags.TagOperationMonitor>();
+
             // Finished imports, rescans and analysis jobs are recorded in the activity log (E15-S04).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Activity.ActivityJobRecorder>().Start();
 

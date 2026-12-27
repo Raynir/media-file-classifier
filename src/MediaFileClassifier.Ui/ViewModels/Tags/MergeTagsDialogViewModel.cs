@@ -48,10 +48,10 @@ public sealed partial class MergeTagsDialogViewModel : TagDialogViewModel
         }
         else
         {
-            other = new TagChoiceViewModel(null, localizer.Get("Tags_Merge_Other"), null, _ => Read());
+            other = new TagChoiceViewModel(null, localizer.Get("Tags_Merge_Other"), null, Choose);
             Choices =
             [
-                .. ordered.Select(usage => new TagChoiceViewModel(usage.Tag, usage.Tag.Value, TagTexts.Items(localizer, usage.Counts.Items), _ => Read())),
+                .. ordered.Select(usage => new TagChoiceViewModel(usage.Tag, usage.Tag.Value, TagTexts.Items(localizer, usage.Counts.Items), Choose)),
                 other,
             ];
             Choices[0].IsChosen = true;
@@ -106,6 +106,16 @@ public sealed partial class MergeTagsDialogViewModel : TagDialogViewModel
         if (other is not null && !string.IsNullOrEmpty(value))
         {
             other.IsChosen = true;
+        }
+
+        Read();
+    }
+
+    private void Choose(TagChoiceViewModel chosen)
+    {
+        foreach (var choice in Choices ?? [])
+        {
+            choice.IsChosen = choice == chosen;
         }
 
         Read();

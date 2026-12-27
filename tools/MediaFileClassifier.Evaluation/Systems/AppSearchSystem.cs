@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Evaluation.Data;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -128,7 +129,7 @@ public sealed class AppSearchSystem : IRetrievalSystem, IAsyncDisposable
             corpusIds[item.Id] = corpusItem.Id;
             if (analysis.Items.TryGetValue(corpusItem.Id, out var described))
             {
-                await library.Metadata.UpdateAsync(item.Id, metadata => Apply(metadata, described), cancellationToken).ConfigureAwait(false);
+                await library.Metadata.UpdateAsync(item.Id, new MetadataOperation(MetadataOperationKind.FileRead), metadata => Apply(metadata, described), cancellationToken).ConfigureAwait(false);
                 if (described.TagsRu is not null)
                 {
                     await ApplyTagsWithFormsAsync(library, item.Id, describerModel, analysis.PromptVersion, described, cancellationToken).ConfigureAwait(false);
@@ -281,7 +282,7 @@ public sealed class AppSearchSystem : IRetrievalSystem, IAsyncDisposable
         var run = AnalysisRun.Start(itemId, AnalyzerKeys.Describer, describer, promptVersion, Now);
         run.Complete(Now);
         var tags = TagsOf(described, forms).Select(tag => TagAssignment.Ai(run, tag.Tag, null, Now, tag.OtherForm)).ToList();
-        await library.AnalyzerStates.ApplyRunAsync(run, [], tags, 0, AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, Now), cancellationToken)
+        await library.AnalyzerStates.ApplyRunAsync(run, [], tags, 0, AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, Now), null, cancellationToken)
             .ConfigureAwait(false);
     }
 

@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Discovery;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -362,7 +363,7 @@ public sealed partial class ApplyChangesStage(
             // The copy's derived data goes first: its vectors leave the search index only while their rows are there.
             thumbnails.Invalidate(library.Layout, copy.Id);
             await library.Embeddings.RemoveForItemsAsync([copy.Id], cancellationToken).ConfigureAwait(false);
-            await library.Metadata.RemoveAiResultsAsync([copy.Id], cancellationToken).ConfigureAwait(false);
+            await library.Metadata.RemoveAiResultsAsync([copy.Id], new MetadataOperation(MetadataOperationKind.AiResultsRemoved), cancellationToken).ConfigureAwait(false);
 
             item.Relocate(folder.Id, copy.Path);
             item.UpdateFile(copy.SizeBytes, copy.FileCreatedAt, copy.FileModifiedAt, item.Hashes);

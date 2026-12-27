@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -210,7 +211,13 @@ public sealed class ImportPackageStage(
             searchModel = setup.SearchModel;
             imports.Report(new PackageImportProgress(PackageImportStage.Merging, 0, pairs.Count));
             merge = await library.PackageMerger
-                .MergeAsync(package.ReadPath, pairs, options, new Progress(imports, PackageImportStage.Merging, pairs.Count), cancellationToken)
+                .MergeAsync(
+                    package.ReadPath,
+                    pairs,
+                    new MetadataOperation(MetadataOperationKind.Import) { JobId = context.WorkItem.JobId, Detail = new MetadataOperationDetail { Name = summary.LibraryName } },
+                    options,
+                    new Progress(imports, PackageImportStage.Merging, pairs.Count),
+                    cancellationToken)
                 .ConfigureAwait(false);
             run.Merged = true;
         }

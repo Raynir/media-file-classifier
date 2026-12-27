@@ -375,6 +375,7 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
             IReadOnlyCollection<TagAssignment> tags,
             int retainedPreviousRuns,
             AnalyzerState state,
+            Id<ProcessingJob>? jobId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
@@ -393,6 +394,7 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
             AnalyzerState state,
             Domain.Transcripts.ItemTranscript transcript,
             bool staged,
+            Id<ProcessingJob>? jobId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

@@ -178,6 +178,9 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
   - `ItemPairUpdater` works the queue off outside the write; `IItemPairRepository.ApplyAsync` checks each change again in the write, and one that no longer fits the files stays queued.
   - Lists and counts leave hidden items out with `HiddenItems.WithoutHidden` or `IsShown`, and `search_document.excluded` is 1 for them too. A new query that lists or counts items for the user must do the same. The metadata export, the backup and the maintenance read every file.
   - The migration queues all RAW files, so they are paired when the library opens. Its Down deletes the pairs, and the hidden items show again.
+- **Edit history (E07-S07, schema 34):** `metadata_log_operation` has one row per operation: its ID (unique), kind, start and last change, number of items, job, the names for its title as JSON, the operation it undoes and when it was undone. `metadata_log_change` has one row per item and field or tag it changed: the key (`field:Title`, `tag:CAT`, `custom:<id>`, or `first` for a first analysis or import, without values), the time, the old value and source, a fingerprint of the new state and, for operations on tags across the library, the tag's old rows as JSON. Changes are deleted with their operation and with their item. A change takes about 190 bytes with its indexes.
+  - `library.history_started_at` is when the history begins: the library's creation, or its upgrade to schema 34. Nothing is made up for earlier edits.
+  - The log is in backups, which copy the whole database, and not in packages. See [metadata-service.md](metadata-service.md).
 - **Metadata updates:** `IItemMetadataRepository.UpdateAsync` loads the item's rows into an `ItemMetadata`, applies the domain change, and replaces the item's rows, all in one write.
 
 ### Schema versions and migrations

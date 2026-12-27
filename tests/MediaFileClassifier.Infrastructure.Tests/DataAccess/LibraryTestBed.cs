@@ -63,6 +63,12 @@ internal sealed class LibraryTestBed : IAsyncDisposable
     public ModelRegistration Model { get; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the end of the test checks that the edit history accounts for everything
+    /// the items show. A test that writes metadata tables itself, past the repositories, switches it off.
+    /// </summary>
+    public bool ChecksHistory { get; set; } = true;
+
+    /// <summary>
     /// Creates a library named <c>test</c> with a folder and an embedding model.
     /// </summary>
     /// <param name="loggers">Creates the open library's loggers, or <c>null</c> for no logging.</param>
@@ -143,10 +149,16 @@ internal sealed class LibraryTestBed : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Library.DisposeAsync();
+        IReadOnlyList<string> gaps = [];
+        if (ChecksHistory && File.Exists(Temporary.DatabasePath))
+        {
+            gaps = await HistoryCheck.FindGapsAsync(Temporary.DatabasePath, CancellationToken.None);
+        }
 
         // A test may have opened the file through a factory of its own; its pooled connection would keep the file locked.
         ReleaseConnections();
         Temporary.Dispose();
+        Assert.True(gaps.Count == 0, "Metadata was written without the edit history (MFC-527), see MetadataChangeLog:\n" + string.Join('\n', gaps));
     }
 }
 

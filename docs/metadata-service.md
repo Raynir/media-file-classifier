@@ -82,3 +82,30 @@ With several items selected the details panel shows the bulk editor. `GetBulkMet
 Save sends one `EditMetadataCommand` for the whole selection, so the writes, the 200-tag check and the single `ItemsMetadataChanged` work as described above. More than 20 items ask for a confirmation in the Save bar first. More than 500 items show progress (`EditMetadataCommand.Progress`, reported after each item and shown once per batch) and a Stop button; stopping keeps the batches already written. Tagging 10,000 items takes about 6 s in 100 batches and keeps the UI thread free; the undo of that takes about 2 s.
 
 Undo is kept in memory for the session only (D038). With `CaptureUndo`, the handler takes `ItemMetadata.CaptureUserLayer()` (the user's field values, user tags, tombstones and tag suggestions) of each item before applying the edits and keeps those of the items that changed in `BulkUndoStore`, replacing the previous operation. `UndoBulkEditCommand` writes them back with `RestoreUserLayer` through `UpdateManyAsync` and publishes one change; items edited in between are overwritten. The store is emptied after an undo and when another library is opened. The undo is offered in the bar under the editor and as Edit, Undo (any time there is something to undo) and as `Ctrl+Z` while several items are selected (not in text fields).
+
+## Edit history and undo of an operation (E07-S07)
+
+Every write of descriptive metadata is logged in the transaction that writes it, so a cancelled or failed write leaves neither the value nor its log entry. `ItemMetadataRepository` compares what the item showed before and after (`MetadataSnapshot`) and stores one change per field or tag whose visible value or source changed (D1165). A cancelled bulk write keeps the batches already written, with their entries. The tables are described in [library-storage.md](library-storage.md).
+
+**A new write path** passes a `MetadataOperation` to the repository; the compiler asks for it. All writes with the same operation `Id` share one entry, whose item count grows with each batch.
+
+- `Kind` says what the operation is. Kinds for tag management (`TagRename`, `TagMerge`, `TagDelete`) and custom fields (`CustomFieldChange`, `CustomFieldDelete`, `CustomFieldChoiceDelete`) exist already. The numbers are stored, so never renumber them.
+- `Id` is new by default. An operation that can be stopped and continued must store its ID and use it again. An analysis derives its ID from job, analyzer and model.
+- `JobId` is the job that ran it. `Detail` holds the names the title needs (`Name`, `NewName`) and `Data`, free text for what the undo of a rule or field definition needs.
+- `KeepsTagLayers` is on for the three tag kinds. The log then keeps every stored row of a changed tag, also of the AI's and the file's layer, and the undo puts each row back in its layer. A tag of an AI run that was replaced since moves to the newer run, if that run holds the tag the operation gave in its place. `ItemMetadata.CaptureTagLayers` and `RestoreTagLayers` are the domain side.
+
+An item's first analysis, and an import into an item that showed nothing before, are one line without values (`MetadataKey.FirstValues`).
+
+A change's new value isn't stored, only a fingerprint: the new value is the old value of the next change of the same item and key, or the current one if there is none. So a write that isn't logged would make the history wrong. `MetadataWritePathTests` fails when code outside the two logging methods writes the metadata tables, and `LibraryTestBed` checks each test's library for values that differ from what their last change left. AI and file values of an item whose first analysis is one line, and everything that came with a first import, can't be checked that way.
+
+**Undo:** `UndoMetadataOperationCommand(OperationId, Progress)` undoes one logged operation, also after a restart. `IMetadataHistoryRepository.PreviewUndoAsync` gives the counts beforehand without changing anything, and `GetOperationsAsync` lists entries by kind, newest first.
+
+- A value that changed since stays as it is and is counted in `MetadataUndoCounts` (D1172). For an operation with `KeepsTagLayers` an item is undone whole or skipped whole, so a merge never comes back by half.
+- The undo is an operation of its own (`Undoes` names the undone one), written in batches of 100 items. A stopped undo goes on under the same entry when it's called again. `UndoneAt` is set with the last batch, and undoing twice does nothing. An operation that goes on after its undo can be undone again for what it changed since. `Undo` entries can't be undone.
+- Values behind a line without values can't be put back; the item counts as skipped. If every value was skipped, the operation isn't marked as undone.
+- Undo restores items only. Rules, tag definitions and field definitions are up to the feature's own command, which calls this for the items.
+- Bulk edits keep their session undo (D415), logged as an `Undo` entry.
+
+**Custom fields (MFC-204)** use the key `MetadataKey.OfCustomField(id)`. To have them logged and undone, add their values to `MetadataSnapshot` and handle the key in `ItemMetadata.RestoreState`; until then an undo that meets such a key throws `NotSupportedException`.
+
+An item removed from the library loses its history when its AI results are cleaned up; its user values stay.

@@ -2,6 +2,7 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
@@ -68,7 +69,7 @@ public sealed class ExclusionCleanupStage(IThumbnailCache thumbnails) : IStageHa
         }
 
         await library.Embeddings.RemoveForItemsAsync(removed, cancellationToken).ConfigureAwait(false);
-        await library.Metadata.RemoveAiResultsAsync(removed, cancellationToken).ConfigureAwait(false);
+        await library.Metadata.RemoveAiResultsAsync(removed, new MetadataOperation(MetadataOperationKind.AiResultsRemoved), cancellationToken).ConfigureAwait(false);
         return removed.Count;
     }
 

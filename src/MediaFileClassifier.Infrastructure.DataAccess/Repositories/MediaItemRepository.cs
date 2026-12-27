@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
@@ -20,8 +21,9 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 /// </summary>
 /// <param name="connections">Connection factory of the library.</param>
 /// <param name="writer">Writer of the library.</param>
+/// <param name="timeProvider">Clock.</param>
 /// <param name="logger">Logs listeners of <see cref="Changed"/> that fail.</param>
-internal sealed partial class MediaItemRepository(LibraryConnectionFactory connections, LibraryWriter writer, ILogger<MediaItemRepository> logger)
+internal sealed partial class MediaItemRepository(LibraryConnectionFactory connections, LibraryWriter writer, TimeProvider timeProvider, ILogger<MediaItemRepository> logger)
     : IMediaItemRepository
 {
     /// <summary>
@@ -774,6 +776,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     /// <inheritdoc />
     public async Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
         IReadOnlyCollection<Id<MediaItem>> ids,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         ReviewOutcome outcome,
         DateTimeOffset now,
@@ -782,6 +785,7 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(change);
         if (!Enum.IsDefined(outcome))
         {
@@ -806,9 +810,10 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                     var written = new List<Id<MediaItem>>();
                     foreach (var id in existing)
                     {
+                        var snapshot = MetadataSnapshot.Of(loaded[id], operation.KeepsTagLayers);
                         if (change(loaded[id]))
                         {
-                            await ItemMetadataRepository.ReplaceAsync(db, loaded[id], token).ConfigureAwait(false);
+                            await ItemMetadataRepository.ReplaceAsync(db, loaded[id], snapshot, operation, now, token).ConfigureAwait(false);
                             written.Add(id);
                         }
                     }
@@ -850,11 +855,13 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     /// <inheritdoc />
     public async Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
         IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(change);
 
         var handled = new List<Id<MediaItem>>();
@@ -868,9 +875,10 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                     var loaded = await ItemMetadataRepository.LoadManyAsync(db, existing, token).ConfigureAwait(false);
                     foreach (var id in existing)
                     {
+                        var snapshot = MetadataSnapshot.Of(loaded[id], operation.KeepsTagLayers);
                         if (change(loaded[id]))
                         {
-                            await ItemMetadataRepository.ReplaceAsync(db, loaded[id], token).ConfigureAwait(false);
+                            await ItemMetadataRepository.ReplaceAsync(db, loaded[id], snapshot, operation, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                         }
 
                         var state = states[id];

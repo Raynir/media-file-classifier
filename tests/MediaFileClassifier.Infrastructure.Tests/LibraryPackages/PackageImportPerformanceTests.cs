@@ -75,6 +75,10 @@ public sealed class PackageImportPerformanceTests : IAsyncLifetime
     {
         source = await LibraryTestBed.CreateAsync();
         target = await LibraryTestBed.CreateAsync();
+
+        // The rows are written straight into the tables.
+        source.ChecksHistory = false;
+        target.ChecksHistory = false;
     }
 
     public async ValueTask DisposeAsync()

@@ -111,6 +111,7 @@ internal sealed class TranscriptItemAnalyzer(IAiProviderRegistry registry, IAudi
             state,
             transcript,
             context.Staged,
+            context.JobId,
             cancellationToken).ConfigureAwait(false);
         return new AnalyzerResult(state, IsStored: true);
     }

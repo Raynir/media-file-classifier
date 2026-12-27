@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
@@ -97,6 +98,13 @@ public sealed class EditMetadataCommandHandler(
         var token = running?.Token ?? cancellationToken;
 
         var (edits, error) = MetadataValidator.Validate(request.Edits);
+        error ??= await CustomFieldEdits.CheckAsync(library, edits, token).ConfigureAwait(false);
+        error ??= await CheckTagLimitAsync(library, request.ItemIds, edits, token).ConfigureAwait(false);
+        if (error is null)
+        {
+            // Not before the checks: a refused edit leaves no new choice behind.
+            edits = await CustomFieldEdits.ResolveChoicesAsync(library, edits, publisher, token).ConfigureAwait(false);
+        }
 
         // A RAW file hidden since the caller read it: the edits go to its picture too, which is the one shown (MFC-675).
         var mains = await library.Pairs.GetMainItemsAsync(request.ItemIds, token).ConfigureAwait(false);
@@ -105,7 +113,6 @@ public sealed class EditMetadataCommandHandler(
             : new Dictionary<Id<MediaItem>, IReadOnlyList<MetadataEdit>>();
         if (error is null)
         {
-            error = await CheckTagLimitAsync(library, request.ItemIds, edits, token).ConfigureAwait(false);
             foreach (var (pictureId, own) in carried)
             {
                 error ??= await CheckTagLimitAsync(library, [pictureId], own, token).ConfigureAwait(false);
@@ -125,7 +132,7 @@ public sealed class EditMetadataCommandHandler(
         // Batches already written stay written if a later one fails, so the views hear about them either way. What
         // changed is kept per item, so the notification names only fields and tags that really changed.
         var written = new List<Id<MediaItem>>();
-        var changes = new Dictionary<Id<MediaItem>, (HashSet<DescriptiveField> Fields, bool Tags)>();
+        var changes = new Dictionary<Id<MediaItem>, (HashSet<DescriptiveField> Fields, HashSet<Id<CustomField>> Custom, bool Tags)>();
         var before = new Dictionary<Id<MediaItem>, UserLayerSnapshot>();
 
         // A review action keeps every reviewed item as it was, for its undo: the metadata layer is taken as each item is
@@ -144,6 +151,7 @@ public sealed class EditMetadataCommandHandler(
             {
                 var now = clock.GetUtcNow();
                 var fields = new HashSet<DescriptiveField>();
+                var custom = new HashSet<Id<CustomField>>();
                 var tags = false;
                 var isCarried = carried.TryGetValue(metadata.ItemId, out var pictureEdits);
 
@@ -167,6 +175,10 @@ public sealed class EditMetadataCommandHandler(
                         {
                             fields.Add(field);
                         }
+                        else if (edit.ChangedCustomField is { } customField)
+                        {
+                            custom.Add(customField);
+                        }
                         else
                         {
                             tags = true;
@@ -174,8 +186,8 @@ public sealed class EditMetadataCommandHandler(
                     }
                 }
 
-                changes[metadata.ItemId] = (fields, tags);
-                var changed = fields.Count > 0 || tags;
+                changes[metadata.ItemId] = (fields, custom, tags);
+                var changed = fields.Count > 0 || custom.Count > 0 || tags;
                 if (snapshot is not null && changed)
                 {
                     before[metadata.ItemId] = snapshot;
@@ -378,10 +390,12 @@ public sealed class EditMetadataCommandHandler(
 
     private static ItemsMetadataChanged Describe(
         IReadOnlyList<Id<MediaItem>> itemIds,
-        Dictionary<Id<MediaItem>, (HashSet<DescriptiveField> Fields, bool Tags)> changes)
+        Dictionary<Id<MediaItem>, (HashSet<DescriptiveField> Fields, HashSet<Id<CustomField>> Custom, bool Tags)> changes)
     {
         var fields = itemIds.SelectMany(id => changes[id].Fields).ToHashSet();
-        var change = (fields.Count > 0 ? ItemMetadataChange.Fields : 0) | (itemIds.Any(id => changes[id].Tags) ? ItemMetadataChange.Tags : 0);
-        return new ItemsMetadataChanged(itemIds, change) { Fields = fields };
+        var custom = itemIds.SelectMany(id => changes[id].Custom).ToHashSet();
+        var change = (fields.Count > 0 ? ItemMetadataChange.Fields : 0) | (itemIds.Any(id => changes[id].Tags) ? ItemMetadataChange.Tags : 0)
+            | (custom.Count > 0 ? ItemMetadataChange.CustomFields : 0);
+        return new ItemsMetadataChanged(itemIds, change) { Fields = fields, CustomFields = custom };
     }
 }

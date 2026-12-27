@@ -24,6 +24,9 @@ dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- che
 # A subset.
 dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- --items 100000 --vectors-per-item 3 --engines memory-f16-dot,sqlitevec-knn
 
+# The extended filters and the facet counts (MFC-767), on the library that "production" prepared. About a minute.
+dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- facets
+
 # All options.
 dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- --help
 ```

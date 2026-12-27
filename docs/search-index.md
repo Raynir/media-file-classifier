@@ -204,3 +204,12 @@ The benchmark gives about 30% of the items two to five Russian phrases in their 
 | hybrid, Russian | narrow: animated, not favorite | 67.7 | 148.3 | 171.0 | 372 |
 
 Every Russian row is within the 200 ms budget (D031). The English rows of the same run are the accepted exception above (keyword p50 181–242 ms, p95 297–580 ms); the keyword index rebuild took 26.5 s.
+
+## Facet counts (MFC-767)
+
+`CountFacetsQuery` says how many items each value of a filter would find (D1196 to D1200). `SearchResultSource.CountFacetsAsync` runs it for the results on show: after their first page, and cancelled by new results.
+
+- **A filter joins by implementing `IFacetFilter`**, usually through `IListFacet` (a list of values) or `IYesNoFacet` (Yes and No); nothing else has to be registered. Counts use the filter's own `ToSql`, so they can't differ from the results of picking the value. A filter with many values that each match few items adds `IItemsFacet`, one query of the items per value, as tags and collections do.
+- **One pass** over the results counts all filters that aren't set. Each set filter needs the results without it, so it takes one more search.
+- **During a search**, `FacetCounts.LimitReached` means "at least" (`12+`), and values not found are left out. It's set when the keyword list is full, or the similar list is full and its last hit would still show.
+- **A failed filter** is logged and left out. After 5 seconds the counts finished so far are returned.

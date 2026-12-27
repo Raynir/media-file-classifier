@@ -1,0 +1,13 @@
+# Keyframes by scene (E06-S13, MFC-201): its two settings on the Processing page.
+window 1400x900
+command view.theme-light
+library sample
+start tools.settings
+wait 1s
+dialog-select Processing
+dialog-size 1000x1300
+wait 500ms
+dialog-shot 01-scene-settings-light
+command view.theme-dark
+wait 500ms
+dialog-shot 02-scene-settings-dark

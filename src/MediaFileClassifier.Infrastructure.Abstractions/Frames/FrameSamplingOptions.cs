@@ -47,6 +47,29 @@ public sealed record FrameSamplingOptions
     public bool DropBlankFrames { get; init; } = true;
 
     /// <summary>
+    /// Gets a value indicating whether a video's positions follow its scene changes (E06-S13). Uniform positions are the
+    /// fallback when no change is found or detection fails.
+    /// </summary>
+    public bool DetectScenes { get; init; }
+
+    /// <summary>
+    /// Gets the FFmpeg scene score, from 0 to 1, above which a frame starts a new scene.
+    /// </summary>
+    public double SceneThreshold { get; init; } = 0.2;
+
+    /// <summary>
+    /// Gets the longest video whose every frame is checked for scene changes. Longer ones are checked by their codec
+    /// keyframes only.
+    /// </summary>
+    public TimeSpan FullSceneDetectionLimit { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Gets how long scene detection may take before the positions are uniform. Checking every frame may take this long
+    /// per started 10 minutes of video.
+    /// </summary>
+    public TimeSpan SceneDetectionTimeout { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
     /// Gets how many positions a duration gets: one per <see cref="Interval"/>, rounded down, between
     /// <see cref="MinFrames"/> and <see cref="MaxFrames"/>.
     /// </summary>
@@ -70,5 +93,9 @@ public sealed record FrameSamplingOptions
         ArgumentOutOfRangeException.ThrowIfNegative(DuplicateThreshold, nameof(DuplicateThreshold));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(DuplicateThreshold, 64, nameof(DuplicateThreshold));
         ArgumentOutOfRangeException.ThrowIfLessThan(MaxLongestEdge, 16, nameof(MaxLongestEdge));
+        ArgumentOutOfRangeException.ThrowIfNegative(SceneThreshold, nameof(SceneThreshold));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(SceneThreshold, 1, nameof(SceneThreshold));
+        ArgumentOutOfRangeException.ThrowIfLessThan(FullSceneDetectionLimit, TimeSpan.Zero, nameof(FullSceneDetectionLimit));
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(SceneDetectionTimeout, TimeSpan.Zero, nameof(SceneDetectionTimeout));
     }
 }

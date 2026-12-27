@@ -34,6 +34,60 @@ public sealed class FramePositionsTests
     }
 
     [Fact]
+    public void ForScenes_ReadsTheMiddleOfEveryScene()
+    {
+        // Uniform positions (2.5, 7.5, 12.5, 17.5) would miss the scene from 13 to 14.
+        Assert.Equal(Seconds(6, 12.5, 13.5, 17), FramePositions.ForScenes(TimeSpan.FromSeconds(20), Seconds(12, 13, 14), Options));
+    }
+
+    [Fact]
+    public void ForScenes_FewerScenesThanPositions_ReadsTheLongScenesAgain()
+    {
+        // 50 s get 10 positions: 8 in the 40 s scene, 2 in the 10 s one.
+        Assert.Equal(
+            Seconds(2.5, 7.5, 12.5, 17.5, 22.5, 27.5, 32.5, 37.5, 42.5, 47.5),
+            FramePositions.ForScenes(TimeSpan.FromSeconds(50), Seconds(40), Options));
+    }
+
+    [Fact]
+    public void ForScenes_MoreScenesThanTheDurationGets_ReadsEveryScene()
+    {
+        Assert.Equal(Seconds(1, 3, 5, 7, 9, 11), FramePositions.ForScenes(TimeSpan.FromSeconds(12), Seconds(2, 4, 6, 8, 10), Options));
+    }
+
+    [Fact]
+    public void ForScenes_MoreScenesThanTheMaximum_ReadsTheLongest()
+    {
+        var options = Options with { MinFrames = 1, MaxFrames = 2 };
+
+        // Scenes of 1, 5, 2 and 4 s.
+        Assert.Equal(Seconds(3.5, 10), FramePositions.ForScenes(TimeSpan.FromSeconds(12), Seconds(1, 6, 8), options));
+    }
+
+    [Fact]
+    public void ForScenes_NeverReadsMoreThanTheMaximum()
+    {
+        var cuts = Seconds([.. Enumerable.Range(1, 99).Select(cut => (double)cut)]);
+
+        Assert.Equal(Options.MaxFrames, FramePositions.ForScenes(TimeSpan.FromSeconds(100), cuts, Options).Count);
+    }
+
+    [Fact]
+    public void ForScenes_UnorderedRepeatedAndOutsideCuts_AreCleanedUp()
+    {
+        Assert.Equal(
+            FramePositions.ForScenes(TimeSpan.FromSeconds(20), Seconds(5, 10), Options),
+            FramePositions.ForScenes(TimeSpan.FromSeconds(20), Seconds(10, -1, 5, 5, 0, 20, 30), Options));
+    }
+
+    [Fact]
+    public void ForScenes_WithoutACutInTheVideo_IsEmpty()
+    {
+        Assert.Empty(FramePositions.ForScenes(TimeSpan.FromSeconds(20), [], Options));
+        Assert.Empty(FramePositions.ForScenes(TimeSpan.FromSeconds(20), Seconds(0, 20), Options));
+    }
+
+    [Fact]
     public void ForVideo_TakesTheMidpointsOfEqualSlices()
     {
         Assert.Equal(
@@ -95,4 +149,6 @@ public sealed class FramePositionsTests
     }
 
     private static TimeSpan[] Delays(int[] milliseconds) => [.. milliseconds.Select(value => TimeSpan.FromMilliseconds(value))];
+
+    private static TimeSpan[] Seconds(params double[] seconds) => [.. seconds.Select(TimeSpan.FromSeconds)];
 }

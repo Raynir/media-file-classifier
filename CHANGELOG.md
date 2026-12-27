@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Keyframes by scene (MFC-201, E06-S13): analysis finds the scene changes of a video with FFmpeg and looks at every scene, up to 16, so short scenes aren't missed. Videos longer than 10 minutes get a faster check that can miss some. Settings ▸ Processing turns it off or changes the limit. Videos already analyzed keep their keyframes until they are analyzed again.
+
 ### Fixed
 
 - Tests: the restore-during-work tests fail at once with the backup's or restore's own error when it ends early, instead of timing out after 30 seconds (MFC-1224).

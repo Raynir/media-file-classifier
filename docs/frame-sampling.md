@@ -11,6 +11,31 @@ How the app picks the keyframes of videos and animated images for analysis (E06-
 
 `FrameSamplingOptions` holds these values. The analysis profile will map onto it when it exists.
 
+## Scene changes
+
+Videos are sampled by scene (E06-S13) unless Settings ▸ Processing ▸ "Choose video keyframes by scene" is off. `SceneDetector` runs FFmpeg's scene filter once before the frames are read, on a 320-pixel-wide copy of the picture, and a score above 0.2 starts a new scene.
+
+- **Where:** the middle of every scene. A video with fewer scenes than its duration gets positions (see above) reads its longest scenes more than once; one with more scenes gets a position for each, up to 16. Above 16, the 16 longest scenes are read.
+- **Which frames are checked:** every frame in videos up to 10 minutes (a setting, 0 to 240). In longer ones only the frames the codec stores whole, which is about 6 times faster but misses changes the encoder didn't start such a frame at, and can place a change late.
+- **Time limit:** 60 seconds, and when every frame is checked, 60 seconds per started 10 minutes of video.
+- **Fallback:** uniform positions when there is no scene change, FFmpeg fails, the time limit passes, or the duration is unknown. The log says so when detection failed.
+- **Cancelling** (a pause, a cancelled job, closing the library) stops FFmpeg and its child processes before the item goes back to the queue.
+- **Priority:** FFmpeg runs below normal priority while it looks for scenes, so the user's programs go first.
+- **Animated images** aren't checked for scenes.
+- **The evaluation tool** (`tools/MediaFileClassifier.Evaluation`) still samples uniformly, so its stored baseline stays comparable.
+
+The analysis estimate counts the uniform positions, because the scenes aren't known before the video is read. Changing the setting doesn't mark analyzed videos as outdated.
+
+Visual duplicates of videos compare keyframes (`docs/duplicates.md`). A video sampled uniformly and a copy sampled by scene are read at different moments, so with much motion they may not match until both are analyzed the same way.
+
+Measured on an i7-14700HX with generated H.264 clips, on top of reading the frames:
+
+| Video | Every frame | Whole frames only |
+|-------|------|------|
+| 1080p, 30 s | 0.6 s | 0.2 s |
+| 1080p, 5 min | 4.0 s | 0.6 s |
+| 4K, 30 s | 2.0 s | 0.5 s |
+
 ## Dropping frames
 
 Frames are checked in time order:

@@ -94,6 +94,8 @@ public static class UseCasesModule
         services.TryAddSingleton<Analysis.AutoAnalyze.AutoAnalyzeBatcher>();
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Analysis.AutoAnalyze.AutoAnalyzeBatcher>());
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
+        services.AddSetting(KeyframeSettings.DetectScenes);
+        services.AddSetting(KeyframeSettings.FullDetectionMinutes);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 
         // Model tier from the hardware (E19-S03-T04).

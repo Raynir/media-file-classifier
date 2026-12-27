@@ -7486,6 +7486,12 @@ Destination: {2}</value>
   <data name="Undo_Collections_One" xml:space="preserve">
     <value>1 collection changed</value>
   </data>
+  <data name="Undo_CustomFields" xml:space="preserve">
+    <value>{0} custom fields changed</value>
+  </data>
+  <data name="Undo_CustomFields_One" xml:space="preserve">
+    <value>1 custom field changed</value>
+  </data>
   <data name="Undo_Confirm_Lose" xml:space="preserve">
     <value>Undo and lose {0} changes</value>
   </data>

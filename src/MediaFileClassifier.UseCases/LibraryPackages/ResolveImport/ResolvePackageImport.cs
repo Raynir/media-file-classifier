@@ -1,11 +1,13 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -468,6 +470,11 @@ public sealed class ResolvePackageImportHandler(
             [.. merges.SelectMany(merge => merge.Conflicts)],
             merges.Sum(merge => merge.SkippedRows))
         {
+            LibraryData = new()
+            {
+                CustomFieldsAdded = merges.Sum(merge => merge.LibraryData.CustomFieldsAdded),
+                CustomFieldChoicesAdded = merges.Sum(merge => merge.LibraryData.CustomFieldChoicesAdded),
+            },
             ItemsToEmbed = [.. merges.SelectMany(merge => merge.ItemsToEmbed).Distinct()],
             MergedPackageItemIds = [.. merges.SelectMany(merge => merge.MergedPackageItemIds)],
         };
@@ -498,6 +505,19 @@ public sealed class ResolvePackageImportHandler(
             if (gone.Count > 0)
             {
                 return new(PackageResolveOutcome.ItemGone, GoneItemIds: gone);
+            }
+
+            if (open.Exists(conflict => conflict.Kind == PackageConflictKind.CustomField))
+            {
+                // One whose field or choice is gone or changed since the caller read it stays undecided.
+                var fields = (await library.CustomFields.GetAllAsync(cancellationToken: cancellationToken).ConfigureAwait(false)).ToDictionary(field => field.Field.Id);
+                var lost = open.Where(conflict => conflict.Kind == PackageConflictKind.CustomField
+                        && !GetImportConflictsQueryHandler.CanTake(
+                            conflict.CustomFieldId is { } id ? fields.GetValueOrDefault(id) : null,
+                            CustomFieldValue.FromLogValue(conflict.Incoming)))
+                    .Select(conflict => conflict.Id).ToHashSet();
+                open.RemoveAll(conflict => lost.Contains(conflict.Id));
+                ids.RemoveAll(lost.Contains);
             }
 
             if (open.Count > 0)

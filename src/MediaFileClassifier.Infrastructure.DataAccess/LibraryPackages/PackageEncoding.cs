@@ -235,7 +235,7 @@ internal static class PackageEncoding
     /// <returns>The value, or <see langword="null"/> when it isn't one of the type.</returns>
     public static CustomFieldValue? ReadCustomValue(CustomFieldType type, string? text, Id<CustomFieldChoice>? choice) => type switch
     {
-        CustomFieldType.Text when !string.IsNullOrWhiteSpace(text) => CustomFieldValue.FromText(text),
+        CustomFieldType.Text when !string.IsNullOrWhiteSpace(text) && text.Length <= CustomFieldLimits.TextLength => CustomFieldValue.FromText(text),
         CustomFieldType.Number when CustomFieldFormat.TryReadNumber(text, CultureInfo.InvariantCulture, out var number) => number,
         CustomFieldType.Date when CustomFieldFormat.TryReadDate(text, CultureInfo.InvariantCulture, out var date) => date,
         CustomFieldType.Choice when choice is { } id => CustomFieldValue.FromChoice(id),

@@ -99,6 +99,11 @@ public sealed record PackageImportSummary
     /// changed ones: collections have no dates of change.
     /// </summary>
     public IReadOnlyDictionary<string, string>? Collections { get; init; }
+
+    /// <summary>
+    /// Gets a fingerprint of every custom field with its choices as the import left it, by field ID, for the same count.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? CustomFields { get; init; }
 }
 
 /// <summary>

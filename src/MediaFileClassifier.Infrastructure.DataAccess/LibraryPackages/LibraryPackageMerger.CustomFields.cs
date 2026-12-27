@@ -17,13 +17,22 @@ internal sealed partial class LibraryPackageMerger
         private readonly Dictionary<Id<CustomField>, PackageCustomField> packageFields = [];
         private readonly Dictionary<Id<CustomField>, MappedField> fieldMap = [];
         private readonly HashSet<Id<CustomField>> joinedFields = [];
+        // Package fields whose name isn't allowed here: they come as "{name} (imported)".
+        private readonly HashSet<Id<CustomField>> repairedNames = [];
         private List<CustomField> ownFields = [];
 
         public async Task LoadCustomFieldsAsync(CancellationToken cancellationToken)
         {
             foreach (var field in rows.ReadCustomFields(ref skipped))
             {
-                packageFields[field.Id] = field;
+                if (Repair(field) is { } usable)
+                {
+                    packageFields[field.Id] = usable;
+                }
+                else
+                {
+                    skipped++;
+                }
             }
 
             if (packageFields.Count == 0)
@@ -40,6 +49,31 @@ internal sealed partial class LibraryPackageMerger
                     await MapFieldAsync(field, cancellationToken).ConfigureAwait(false);
                 }
             }
+        }
+
+        // The app writes no field that breaks its own rules, but a damaged or hand-made package can have one, which then
+        // couldn't be edited, not even renamed.
+        private PackageCustomField? Repair(PackageCustomField field)
+        {
+            var name = string.Concat(field.Name.Where(character => character is not (',' or ';' or ':') && !char.IsControl(character))).Trim();
+            if (name.Length == 0)
+            {
+                return null;
+            }
+
+            if (name != field.Name || options.IsBuiltInFieldName(name))
+            {
+                repairedNames.Add(field.Id);
+            }
+
+            var choices = field.Choices.FindAll(choice => CustomFieldFormat.IsChoiceName(choice.Name));
+            skipped += field.Choices.Count - choices.Count;
+            return field with
+            {
+                Name = name,
+                Unit = field.Unit is { } unit ? NumberedName(unit, CustomFieldLimits.UnitLength, 0).TrimEnd() : null,
+                Choices = choices,
+            };
         }
 
         // The same type, and no two different units: 5 mi mustn't turn into 5 km (DNEW-490).
@@ -105,9 +139,13 @@ internal sealed partial class LibraryPackageMerger
             var key = CustomField.KeyOf(incoming.Name);
             var free = ownFields.FindAll(own => !joinedFields.Contains(own.Id) && Fits(own, incoming));
             var byName = free.FindAll(own => !packageFields.TryGetValue(own.Id, out var other) || !Fits(own, other));
+            var isRepaired = repairedNames.Contains(incoming.Id);
+
+            // An "(imported)" field that another package field names exactly is that one's.
             var match = free.Find(own => own.Id == incoming.Id)
-                ?? byName.Find(own => own.NameKey == key)
-                ?? byName.Find(own => IsImportedField(own.Name, incoming.Name));
+                ?? (isRepaired ? null : byName.Find(own => own.NameKey == key))
+                ?? byName.Find(own => IsImportedField(own.Name, incoming.Name)
+                    && !packageFields.Values.Any(other => other.Id != incoming.Id && CustomField.KeyOf(other.Name) == own.NameKey && Fits(own, other)));
             MappedField mapped;
             if (match is not null)
             {
@@ -117,7 +155,8 @@ internal sealed partial class LibraryPackageMerger
             else
             {
                 // The limit of 50 fields applies to adding by hand (DNEW-485). A deleted field keeps its ID.
-                var name = FindFreeName(incoming.Name, CustomFieldLimits.NameLength, other => ownFields.Exists(own => own.NameKey == CustomField.KeyOf(other)));
+                var name = FindFreeName(incoming.Name, CustomFieldLimits.NameLength, other =>
+                    (isRepaired && CustomField.KeyOf(other) == key) || ownFields.Exists(own => own.NameKey == CustomField.KeyOf(other)));
                 match = new CustomField
                 {
                     Id = await db.CustomFields.AnyAsync(own => own.Id == incoming.Id, cancellationToken).ConfigureAwait(false) ? Id<CustomField>.New() : incoming.Id,

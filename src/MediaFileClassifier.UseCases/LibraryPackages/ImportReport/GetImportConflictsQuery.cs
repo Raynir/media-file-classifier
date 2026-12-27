@@ -94,6 +94,16 @@ public sealed class GetImportConflictsQueryHandler(ILibrarySession session)
             : Describe(conflict, items.GetValueOrDefault(conflict.ItemId), metadata.GetValueOrDefault(conflict.ItemId)))];
     }
 
+    /// <summary>
+    /// Tells whether a field can still take the package's value: neither it nor the choice was deleted, and the type is the same.
+    /// </summary>
+    /// <param name="definition">The field, if it exists.</param>
+    /// <param name="incoming">The package's value.</param>
+    /// <returns>Whether it can.</returns>
+    internal static bool CanTake(CustomFieldDefinition? definition, CustomFieldValue? incoming) =>
+        incoming is not null && definition is { Field.DeletedAt: null } && definition.Field.Type == incoming.Type
+        && (incoming.ChoiceId is not { } choice || definition.Choices.Any(own => own.Id == choice && own.DeletedAt is null));
+
     private static ImportConflictEntry DescribeCustomField(
         PackageImportConflict conflict,
         MediaItem? item,
@@ -109,8 +119,7 @@ public sealed class GetImportConflictsQueryHandler(ILibrarySession session)
             CustomField = definition?.Field,
             CurrentCustomValue = current?.Value,
             IncomingCustomValue = incoming?.ChoiceId is { } named ? CustomFieldValue.FromChoice(named, choice?.Name) : incoming,
-            CanTakeIncoming = item is not null && incoming is not null && definition is { Field.DeletedAt: null }
-                && definition.Field.Type == incoming.Type && (incoming.ChoiceId is null || choice is { DeletedAt: null }),
+            CanTakeIncoming = item is not null && CanTake(definition, incoming),
         };
     }
 

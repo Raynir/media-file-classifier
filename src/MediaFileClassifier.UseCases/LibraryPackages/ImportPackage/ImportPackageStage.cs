@@ -249,6 +249,7 @@ public sealed class ImportPackageStage(
                         ? []
                         : [.. summary.EmbeddingModels.Select(model => model.ModelName).Distinct().Where(name => !merge.UnavailableModels.Contains(name))],
                     Collections = await CollectionFingerprints.ReadAsync(library.Collections, CancellationToken.None).ConfigureAwait(false),
+                    CustomFields = await CustomFieldFingerprints.ReadAsync(library.CustomFields, CancellationToken.None).ConfigureAwait(false),
                 },
             };
             var previousBackup = (await library.ImportReport.GetAsync(CancellationToken.None).ConfigureAwait(false))?.Import.BackupFileName;

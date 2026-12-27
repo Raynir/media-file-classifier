@@ -92,6 +92,11 @@ public sealed record PackageMergeOptions
     public Func<ModelRegistration, bool>? IsSearchModel { get; init; }
 
     /// <summary>
+    /// Gets whether a name belongs to a built-in field, so a custom field can't have it.
+    /// </summary>
+    public Func<string, bool> IsBuiltInFieldName { get; init; } = _ => false;
+
+    /// <summary>
     /// Gets how a saved search's filters are rewritten for this library, from the package's filters and the library's
     /// collection of each package collection; by default they stay as they are.
     /// </summary>

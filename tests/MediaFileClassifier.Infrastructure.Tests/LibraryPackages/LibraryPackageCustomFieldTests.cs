@@ -293,6 +293,52 @@ public sealed class LibraryPackageCustomFieldTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DefinitionsThatBreakTheRules_AreRepaired_AndJoinNextTime()
+    {
+        var (from, to) = await PairAsync();
+        var place = await AddAsync(source, "Place", CustomFieldType.Text);
+        var length = await AddAsync(source, "Length", CustomFieldType.Number, "km");
+        var kind = await AddAsync(source, "Kind", CustomFieldType.Choice, null, "Good", "Bad");
+        await SetAsync(source, from, place, CustomFieldValue.FromText("too long"));
+        await SetAsync(source, from, length, CustomFieldValue.FromNumber(5));
+        await SetAsync(source, from, kind, await ChoiceAsync(source, kind, "Bad"));
+        await WriteAsync();
+        PackageFile.Execute(
+            PackagePath,
+            "UPDATE custom_fields SET name = 'Pl,a:ce' WHERE name = 'Place'; UPDATE custom_fields SET name = 'title', unit = 'kilometres long' WHERE name = 'Length'; "
+            + "UPDATE custom_field_choices SET name = 'Bad' || char(10) || 'line' WHERE name = 'Bad'; UPDATE custom_field_values SET value = printf('%.*c', 10001, 'x') WHERE value = 'too long'");
+        var options = new PackageMergeOptions { IsBuiltInFieldName = name => name == "title" };
+
+        var first = await MergeWrittenAsync(options, (from, to));
+        var second = await MergeWrittenAsync(options, (from, to));
+
+        Assert.Equal(["Place (imported)", "title (imported)", "Kind"], await NamesAsync());
+        var fields = await target.Library.CustomFields.GetAllAsync(cancellationToken: Token);
+        Assert.Equal("kilometres", fields[1].Field.Unit);
+        Assert.Equal(["Good"], fields[2].Choices.Select(choice => choice.Name));
+        Assert.Equal(5, Assert.Single((await target.Library.Metadata.GetAsync(to.Id, Token)).CustomValues).Value.Number);
+
+        // The choice, its value and the long text.
+        Assert.Equal((3, 3), (first.SkippedRows, second.SkippedRows));
+        Assert.Equal((2, 0), (first.LibraryData.CustomFieldsRenamed, second.LibraryData.CustomFieldsAdded));
+    }
+
+    [Fact]
+    public async Task ImportedField_ThatThePackageNamesItself_IsNotTakenByAnother()
+    {
+        var (from, to) = await PairAsync();
+        await SetAsync(source, from, await AddAsync(source, "Event", CustomFieldType.Rating), CustomFieldValue.FromRating(1));
+        await SetAsync(source, from, await AddAsync(source, "Event (imported)", CustomFieldType.Rating), CustomFieldValue.FromRating(2));
+        await AddAsync(target, "Event", CustomFieldType.Text);
+        await AddAsync(target, "Event (imported)", CustomFieldType.Rating);
+
+        await MergeAsync((from, to));
+
+        Assert.Equal(2, (await GetAsync(to, "Event (imported)"))!.Rating);
+        Assert.Equal(1, (await GetAsync(to, "Event (imported 2)"))!.Rating);
+    }
+
+    [Fact]
     public async Task AddedValue_ReturnsAReviewedItemToReview_UnlessThePackageReviewedTheSame()
     {
         var (from, to) = await PairAsync(1, targetChange: item => item.MarkReviewed(ReviewOutcome.Accepted, T0));

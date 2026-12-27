@@ -53,6 +53,7 @@ public sealed class PackageMergeSupport(
         var searchModel = await FindSearchModelAsync(library, installed, cancellationToken).ConfigureAwait(false);
         var options = new PackageMergeOptions
         {
+            IsBuiltInFieldName = CustomFieldValidator.IsBuiltIn,
             IncludeLibraryData = includeLibraryData,
             IsInstalled = registration => installed.Any(model => SearchModels.Matches(model, registration)),
             IsSearchModel = searchModel is { } search ? registration => SearchModels.Matches(search, registration) : null,

@@ -74,8 +74,26 @@ public sealed partial class ImportPackageStageTests
 
         Assert.Equal((false, "Trip"), (withoutChoice.CanTakeIncoming, withoutChoice.IncomingCustomValue?.ChoiceName));
         Assert.Equal((false, "Event"), (withoutField.CanTakeIncoming, withoutField.CustomField?.Name));
-        await Resolver().Handle(new ResolvePackageConflictsCommand([withoutField.Conflict.Id], PackageConflictDecision.TakeIncoming), Token);
+        var taken = await Resolver().Handle(new ResolvePackageConflictsCommand([withoutField.Conflict.Id], PackageConflictDecision.TakeIncoming), Token);
+        Assert.Equal((PackageResolveOutcome.Done, 0), (taken.Outcome, taken.MergedCount));
+        Assert.Equal(PackageConflictDecision.None, Assert.Single(await ConflictsAsync()).Conflict.Decision);
         Assert.Empty((await Library.Metadata.GetAsync(Target("beach").Id, Token)).CustomValues);
+    }
+
+    [Fact]
+    public async Task ConfirmedMatch_ThatBringsANewField_IsAnnounced()
+    {
+        var field = await AddFieldAsync(set.Source, "Place", CustomFieldType.Text);
+        await set.Source.Library.Metadata.UpdateAsync(new(set.SourceIds["Photos:album/name.jpg"]), metadata => metadata.SetCustomValue(field, CustomFieldValue.FromText("Rome"), LibraryTestBed.Start), Token);
+        await set.Source.Library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, set.PackagePath, cancellationToken: Token);
+        await RunAsync();
+        await Library.CustomFields.DeleteAsync(field, new MetadataOperation(MetadataOperationKind.CustomFieldDelete), cancellationToken: Token);
+        publisher.Notifications.Clear();
+
+        await MergeAsync(("name.jpg", "name"));
+
+        Assert.Equal("Rome", Assert.Single((await Library.Metadata.GetAsync(Target("name").Id, Token)).CustomValues).Value.Text);
+        Assert.Single(publisher.Of<CustomFieldsChanged>());
     }
 
     [Fact]

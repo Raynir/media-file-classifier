@@ -14,7 +14,8 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 public interface IFacetFilter : IFilterDefinition
 {
     /// <summary>
-    /// Gets the values to count when the caller names none.
+    /// Gets the values to count when the caller names none. It must be quick: a filter whose values take a while to read,
+    /// or that shows only some of them, gives none and is counted only for the values the caller names.
     /// </summary>
     /// <param name="cancellationToken">Cancels the lookup.</param>
     /// <returns>The values.</returns>

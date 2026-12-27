@@ -64,6 +64,15 @@ internal sealed class TagsFilter(ILibrarySession session) : FilterDefinition<Inc
     public FilterValue? GetFixedPart(FilterValue current) =>
         current is IncludeExcludeValue tags ? new IncludeExcludeValue(tags.MatchAll ? tags.Include : null, tags.Exclude, tags.MatchAll) : null;
 
+    /// <summary>
+    /// Gives no values: the caller names the suggestions it shows. Finding the most used tags takes seconds in a large
+    /// library, and nothing shows them (MFC-767).
+    /// </summary>
+    /// <param name="cancellationToken">Cancels nothing.</param>
+    /// <returns>No values.</returns>
+    ValueTask<IReadOnlyList<string>> IFacetFilter.GetFacetValuesAsync(CancellationToken cancellationToken) =>
+        ValueTask.FromResult<IReadOnlyList<string>>([]);
+
     /// <inheritdoc />
     public string ToItemsSql(IReadOnlyList<string> values, IFilterSql sql)
     {
@@ -88,16 +97,16 @@ internal sealed class TagsFilter(ILibrarySession session) : FilterDefinition<Inc
         var include = Keys(value.Include);
         if (include.Count > 0)
         {
-            // All of them: one probe per key, as a tag matches by its own key or by its other-language form's.
+            // All of them: one list per key, as a tag matches by its own key or by its other-language form's.
             conditions.AddRange(value.MatchAll
-                ? include.Select(key => $"EXISTS {Assignments([key], sql)}")
-                : [$"EXISTS {Assignments(include, sql)}"]);
+                ? include.Select(key => $"{sql.ItemId} IN {Items([key], sql)}")
+                : [$"{sql.ItemId} IN {Items(include, sql)}"]);
         }
 
         var exclude = Keys(value.Exclude);
         if (exclude.Count > 0)
         {
-            conditions.Add($"NOT EXISTS {Assignments(exclude, sql)}");
+            conditions.Add($"{sql.ItemId} NOT IN {Items(exclude, sql)}");
         }
 
         return string.Join(" AND ", conditions);
@@ -108,11 +117,14 @@ internal sealed class TagsFilter(ILibrarySession session) : FilterDefinition<Inc
     private static List<string> Keys(IEnumerable<string> tags) =>
         [.. tags.Select(tag => TagKeyGenerator.KeyOf(TagName.From(tag))).Distinct(StringComparer.Ordinal)];
 
-    private static string Assignments(IEnumerable<string> keys, IFilterSql sql) => $"(SELECT 1 {From(keys, sql)})";
-
-    private static string From(IEnumerable<string> keys, IFilterSql sql)
+    // The items with any of the tags, read once per search through the tag indexes. Testing each item's own tags instead
+    // comes before the joined conditions, so it would run for every item of the library (MFC-767).
+    private static string Items(IReadOnlyList<string> keys, IFilterSql sql)
     {
         var list = string.Join(", ", keys.Select(sql.Parameter).ToList());
-        return $"""FROM "tag_assignment" a WHERE a."item_id" = {sql.ItemId} AND (a."tag_key" IN ({list}) OR a."other_form_key" IN ({list})) AND {EffectiveTagSql.Condition("a")}""";
+        return "(" + string.Join(
+            " UNION ALL ",
+            new[] { "tag_key", "other_form_key" }.Select(column =>
+                $"""SELECT a."item_id" FROM "tag_assignment" a WHERE a."{column}" IN ({list}) AND {EffectiveTagSql.Condition("a")}""")) + ")";
     }
 }

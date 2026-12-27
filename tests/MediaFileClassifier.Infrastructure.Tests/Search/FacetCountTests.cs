@@ -6,6 +6,8 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using MediaFileClassifier.Infrastructure.DataAccess.Search;
 using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.Timing;
@@ -15,6 +17,7 @@ using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.Query;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Search;
@@ -203,6 +206,42 @@ public sealed class FacetCountTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TagsAndCollections_AreCountedOnlyWhenNamed()
+    {
+        var counts = (await CountAsync(new SearchMediaQuery(), AllGroups)).Filters;
+
+        Assert.DoesNotContain(TagsFilter.FilterId, counts.Keys);
+        Assert.DoesNotContain(CollectionFilter.FilterId, counts.Keys);
+        Assert.Contains(FolderFilter.FilterId, counts.Keys);
+    }
+
+    [Fact]
+    public async Task HasDuplicates_LooksUpTheItemFirst_WithoutPlannerStatistics()
+    {
+        // Reading every open group for each item takes over 15 seconds at 100,000 items (MFC-767).
+        var sql = new SearchSql();
+        var condition = new HasDuplicatesFilter().ToSql(new BooleanValue(true), sql);
+        await using var db = await new LibraryConnectionFactory(bed.Library.Temporary.DatabasePath).CreateContextAsync(cancellationToken: Token);
+        await db.Database.OpenConnectionAsync(Token);
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+#pragma warning disable CA2100 // The filter's own SQL.
+        command.CommandText = $"""EXPLAIN QUERY PLAN SELECT count(*) FROM "search_document" d WHERE {condition}""";
+#pragma warning restore CA2100
+
+        var plan = new List<string>();
+        await using (var reader = await command.ExecuteReaderAsync(Token))
+        {
+            while (await reader.ReadAsync(Token))
+            {
+                plan.Add(reader.GetString(3));
+            }
+        }
+
+        Assert.Contains(plan, step => step.Contains("IX_duplicate_group_member_item_id", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan, step => step.Contains("IX_duplicate_group_state", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task FindSimilar_CountsTheItemsFound_WithoutTheSource()
     {
         foreach (var item in items.Take(4))
@@ -313,6 +352,19 @@ public sealed class FacetCountTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheTimeLimit_HoldsWhenAStepDoesNotStop()
+    {
+        var clock = new ManualClock();
+        var index = new StuckIndex { IgnoresCancelling = true };
+        var counting = Handler(index, clock).Handle(new CountFacetsQuery(new SearchMediaQuery(), AllGroups), Token);
+        await index.Stuck.Task.WaitAsync(Token);
+
+        clock.Advance(CountFacetsQuery.TimeLimit);
+
+        Assert.Equal("first", Assert.Single((await counting.WaitAsync(TimeSpan.FromSeconds(30), Token)).Filters).Key);
+    }
+
+    [Fact]
     public async Task Cancelling_IsNotTakenForTheTimeLimit()
     {
         var index = new StuckIndex();
@@ -367,8 +419,21 @@ public sealed class FacetCountTests : IAsyncLifetime
     private CountFacetsQueryHandler Handler(ISearchIndex? index = null, TimeProvider? time = null) =>
         new(index ?? bed.Index, bed.Session, encoder, registry, operators, time ?? bed.Library.Clock, NullLogger<CountFacetsQueryHandler>.Instance);
 
-    private Task<FacetCountResults> CountAsync(SearchMediaQuery search, FilterGroup[]? groups = null, Dictionary<string, IReadOnlyList<string>>? values = null) =>
-        Handler().Handle(new CountFacetsQuery(search, groups ?? (values is null ? AllGroups : [])) { Values = values ?? [] }, Token);
+    // Without groups and values, everything the panel could show: tags and collections are only counted when named.
+    private Task<FacetCountResults> CountAsync(SearchMediaQuery search, FilterGroup[]? groups = null, Dictionary<string, IReadOnlyList<string>>? values = null)
+    {
+        if (groups is null && values is null)
+        {
+            groups = AllGroups;
+            values = new()
+            {
+                [TagsFilter.FilterId] = ["sea", "lake", "giraffe", "Жираф"],
+                [CollectionFilter.FilterId] = [parent.Id.ToString(), child.Id.ToString()],
+            };
+        }
+
+        return Handler().Handle(new CountFacetsQuery(search, groups ?? []) { Values = values ?? [] }, Token);
+    }
 
     private async Task<int> SearchAsync(SearchMediaQuery search) =>
         (await new SearchMediaQueryHandler(bed.Index, encoder, registry, operators, NullLogger<SearchMediaQueryHandler>.Instance).Handle(search, Token)).TotalCount;
@@ -425,6 +490,8 @@ public sealed class FacetCountTests : IAsyncLifetime
 
         public bool EndsAtOnce { get; init; }
 
+        public bool IgnoresCancelling { get; init; }
+
         public TaskCompletionSource Stuck { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public VectorIndexState VectorState => VectorIndexState.Ready;
@@ -442,7 +509,7 @@ public sealed class FacetCountTests : IAsyncLifetime
             Stuck.TrySetResult();
             if (!EndsAtOnce)
             {
-                await new TaskCompletionSource().Task.WaitAsync(cancellationToken);
+                await new TaskCompletionSource().Task.WaitAsync(IgnoresCancelling ? CancellationToken.None : cancellationToken);
             }
         }
     }

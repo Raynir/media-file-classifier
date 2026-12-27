@@ -22,7 +22,8 @@ public sealed record CountFacetsQuery(IRequest<MediaSearchResults> Search, IRead
 
     /// <summary>
     /// Gets the values to count of some filters, by filter ID, such as the tag suggestions shown or collections with
-    /// their sub-collections (<see cref="SubOptionValue"/>). A filter not in it counts every value it offers.
+    /// their sub-collections (<see cref="SubOptionValue"/>). A filter not in it counts every value it offers, but tags
+    /// and collections are counted only when they're in it.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Values { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 }

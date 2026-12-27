@@ -82,6 +82,15 @@ internal sealed class CollectionFilter(ILibrarySession session) : FilterDefiniti
         return options;
     }
 
+    /// <summary>
+    /// Gives no values: the caller names the collections it shows, with or without their sub-collections. Reading the
+    /// list again would also count every collection's items.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels nothing.</param>
+    /// <returns>No values.</returns>
+    ValueTask<IReadOnlyList<string>> IFacetFilter.GetFacetValuesAsync(CancellationToken cancellationToken) =>
+        ValueTask.FromResult<IReadOnlyList<string>>([]);
+
     /// <inheritdoc />
     public string ToItemsSql(IReadOnlyList<string> values, IFilterSql sql)
     {

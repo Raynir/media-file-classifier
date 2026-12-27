@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
@@ -42,12 +43,19 @@ public sealed class CountFacetsQueryHandler(
             throw new ArgumentException($"Facets of a {request.Search?.GetType().Name ?? "null"} can't be counted.", nameof(request));
         }
 
-        var counted = new Dictionary<string, FacetCounts>(StringComparer.Ordinal);
+        var counted = new ConcurrentDictionary<string, FacetCounts>(StringComparer.Ordinal);
         using var limit = new CancellationTokenSource(CountFacetsQuery.TimeLimit, time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        var token = linked.Token;
+        var counting = Task.Run(() => CountAsync(request, counted, token), CancellationToken.None);
+
+        // Nobody waits for a count left running, so its failure is looked at here.
+        _ = counting.ContinueWith(static left => left.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         try
         {
-            await CountAsync(request, counted, linked.Token).ConfigureAwait(false);
+            // Not every step stops at once when it's cancelled, but the limit holds: what still runs ends on its own, and
+            // its result isn't used.
+            await counting.WaitAsync(limit.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && limit.IsCancellationRequested)
         {
@@ -60,10 +68,10 @@ public sealed class CountFacetsQueryHandler(
             logger.LogWarning(exception, "Counting filter values failed; {Count} filters were counted", counted.Count);
         }
 
-        return new FacetCountResults(counted);
+        return new FacetCountResults(new Dictionary<string, FacetCounts>(counted, StringComparer.Ordinal));
     }
 
-    private async Task CountAsync(CountFacetsQuery request, Dictionary<string, FacetCounts> counted, CancellationToken cancellationToken)
+    private async Task CountAsync(CountFacetsQuery request, ConcurrentDictionary<string, FacetCounts> counted, CancellationToken cancellationToken)
     {
         var (query, state, baseFilter) = await PlanAsync(request.Search, cancellationToken).ConfigureAwait(false);
         if (query is null)
@@ -91,7 +99,7 @@ public sealed class CountFacetsQueryHandler(
         }
     }
 
-    private async Task CountAsync(SearchQuery query, List<FacetRequest> facets, Dictionary<string, FacetCounts> counted, CancellationToken cancellationToken)
+    private async Task CountAsync(SearchQuery query, List<FacetRequest> facets, ConcurrentDictionary<string, FacetCounts> counted, CancellationToken cancellationToken)
     {
         await foreach (var counts in index.CountFacetsAsync(query, facets, cancellationToken).ConfigureAwait(false))
         {

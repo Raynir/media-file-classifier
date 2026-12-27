@@ -4,7 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.AI;
 namespace MediaFileClassifier.Infrastructure.AI.Native;
 
 /// <summary>
-/// Base class for providers that wrap a native library, such as Whisper.net or Tesseract (D005). It loads the
+/// Base class for providers that wrap a native library, such as Whisper.net (D005). It loads the
 /// libraries once, on first use or on the first health check, and turns a failure to load into
 /// <see cref="ProviderHealthStatus.NativeLibraryMissing"/> or <see cref="AiProviderException"/> instead of a crash.
 /// </summary>

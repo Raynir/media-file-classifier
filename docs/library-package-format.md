@@ -30,6 +30,7 @@ A package holds what a target device needs to search the media without analysing
 | Rejected tags | `TagRejection` | Tombstones, so removed tags don't come back on the target. |
 | Collections and memberships | `Collection`, `CollectionMembership` | |
 | Saved searches | `SavedSearch` | Folder filters refer to folder IDs in the package. |
+| Custom fields and their values | `CustomField`, `CustomFieldChoice`, `CustomFieldEntry` | Since 1.1. For a whole library every field, otherwise those an included item has a value of, each with all its choices. Deleted fields and choices are left out. |
 | Model registrations | `ModelRegistration` | Every model an included run or embedding refers to. |
 | Embeddings | `Embedding` | **By default only the active search model's.** Export options: all models, or none (E07-S08-T02). |
 
@@ -96,10 +97,11 @@ The package defines its own encodings, so it stays a stable contract even when t
 | Booleans | INTEGER 0 or 1. |
 | Embedding vectors | BLOB, L2-normalised, little-endian half precision (D067). |
 | Relative paths | TEXT, `/`-separated, as `RelativePath` in the domain. |
+| Custom field values | TEXT: the text, a number with a dot, a date as `2026-12-24`, or 1 to 5 for a rating. A choice is in `choice_id`, and `value` is NULL. |
 
 ### Tables
 
-Format 1.0, fixed by E07-S08-T01 (`PackageSchema` in `Infrastructure.DataAccess/LibraryPackages`). Foreign keys are declared; the validator runs `PRAGMA foreign_key_check`. Nullable columns are those whose domain property is optional.
+Format 1.1; 1.0 was fixed by E07-S08-T01 (`PackageSchema` in `Infrastructure.DataAccess/LibraryPackages`). Foreign keys are declared; the validator runs `PRAGMA foreign_key_check`. Nullable columns are those whose domain property is optional.
 
 | Table | Key | Columns |
 |-------|-----|---------|
@@ -122,6 +124,9 @@ Format 1.0, fixed by E07-S08-T01 (`PackageSchema` in `Infrastructure.DataAccess/
 | `collection_memberships` | `collection_id`, `item_id` | `added_at`, `position` |
 | `saved_searches` | `id` | `name`, `kind`, `query_text`, `filters_json`, `sort`, `sort_descending`, `similar_item_ids`, `similar_name`, `image_name`, `image_embedding`, `image_model_id`, `image_copy`, `created_at`, `updated_at` |
 | `embeddings` | `id` | `item_id`, `model_id`, `kind`, `keyframe_id`, `dimension`, `vector`, `created_at` |
+| `custom_fields` (1.1) | `id` | `name`, `type`, `unit`, `position`, `created_at` |
+| `custom_field_choices` (1.1) | `id` | `field_id`, `name`, `position` |
+| `custom_field_values` (1.1) | `item_id`, `field_id` | `value`, `choice_id`, `updated_at` |
 
 `model_registrations` holds every model an included run, AI value, tag, embedding or saved image search refers to, and the active search model. A transcript goes only with its run. Saved image searches keep their image embedding (half precision, like embeddings) and the copy of the query image.
 
@@ -131,7 +136,7 @@ Format 1.0, fixed by E07-S08-T01 (`PackageSchema` in `Infrastructure.DataAccess/
 
 | Key | Example | Meaning |
 |-----|---------|---------|
-| `format_version` | `1.0` | Package format, `MAJOR.MINOR` (see Versioning). |
+| `format_version` | `1.1` | Package format, `MAJOR.MINOR` (see Versioning). |
 | `package_id` | UUIDv7 | Identifies this package, for the import report and repeat imports. |
 | `created_at` | `2027-03-01T10:15:00.0000000+00:00` | Export date. |
 | `app_name` | `MediaFileClassifier` | Writer. |
@@ -159,6 +164,7 @@ Roughly, for 100k items: the metadata is 0.5–1 GB (the active AI layer alone i
 - A schema migration that touches exported data must update the writer's mapping. A round-trip test (export, then import into an empty library, then compare) catches a mapping that wasn't updated.
 - `source_schema_version` in the manifest is for diagnostics only. The reader never decides anything from it.
 - The first implemented format (E07-S08) is `1.0`.
+- `1.1` (MFC-1227) adds the three tables of custom fields. A 1.0 package without them still opens; a 1.1 package that lacks one is refused, and an app that reads 1.0 ignores them.
 
 ### What bumps which number
 
@@ -251,6 +257,7 @@ A **conflict** leaves the target's value effective and stores the incoming value
 | Data | Target has nothing | Both sides have it |
 |------|--------------------|--------------------|
 | **User field value** (written or accepted, including a cleared, empty value) | Incoming value is added, with its origin and update time. A suggestion link is kept only when its run is the active one in the library after the merge. | Equal values: the target's is kept with its date; a form in the other language that only the package has is filled in, without a line in the report (DNEW-11). Different values: **conflict**. |
+| **Custom field value** | Incoming value is added, with its update time. | Equal values: nothing changes. Different values: **conflict**, which the report stores with the library's field. It can't be taken once the field or choice was deleted, or the field got another type. |
 | **User tags** | Incoming user tag is added. | Union; a tag on both sides keeps the target's, with its date. A tag or tombstone that comes in answers the target's AI suggestion about that tag. |
 | **User tag on one side, tombstone (`TagRejection`) for it on the other** | Incoming tag or tombstone is added. An incoming tombstone hides the target's AI and technical tag of that name, as usual. | **Newer action wins:** tag `CreatedAt` against `RejectedAt`. Equal times: **conflict**. The losing tag or tombstone is removed. |
 | **Tombstones on both sides** | — | The target's is kept. |
@@ -278,6 +285,9 @@ Not merged: tag suggestions, staged runs, analyzer states and other device-local
 - **Collections** are matched by ID, then by name ignoring case among the children of the same (mapped) parent, since names are unique only among siblings. A target collection that the package also has by ID is never matched by name; a new collection whose name is taken that way is added as "{name} (imported)", then "(imported 2)" and so on (DNEW-10). Unmatched collections are created under their (mapped) parent, with their name and settings, their items in the package's order after the target's own. If the same collection has a different name on each side, the target's name is kept and the report says so. A cover item is taken only when the target collection has no cover, and only if that item was matched.
 - **Memberships** are combined (union). Removing an item from a collection, or deleting a collection, doesn't carry over.
 - **Saved searches** are matched by ID. New ones are added, with their folder filters mapped to the target's folders (`PackageFolderMap`); a folder that maps to none is dropped from the filter, and so is a collection of the filter that isn't in the library, and the report says so. A "find similar" search keeps only its matched items; when none is left it isn't imported, and the report counts it (DNEW-7). A saved search that differs on each side keeps the target's version, and the report says so. A new saved search whose name another saved search already has is added as "{name} (imported)", then "(imported 2)" and so on.
+- **Custom fields** join a field of the library with the same type: by ID, then by name ignoring case, then a field that an earlier import named "{name} (imported)" (D1189, DNEW-488). A library field that the package also has by ID is never matched by name. Two number fields with different units don't join; a missing unit fits any (DNEW-490). Otherwise the field is added after the library's own, as "{name} (imported)" if its name is taken. A joined field keeps the library's name and unit.
+  - Choices are matched by ID, then by name, and missing ones are added at the end. The limits of 50 fields and 200 choices don't apply (DNEW-485).
+  - A field that was deleted in the library comes back as a new field. Merging matches from the report later adds only the fields those items have values of.
 
 ### Repeat imports
 
@@ -315,5 +325,6 @@ Checked against `src/MediaFileClassifier.Domain` on `develop` (E01-S02, MFC-56).
 Not a package and not importable. One row (CSV) or object (JSON) per item that isn't excluded, for the scope chosen in the export dialog. The values are the effective ones the app shows: the user's edit first, then the AI result.
 
 - **Columns:** `id`, `file_name`, `relative_path`, `folder` (the folder's last name), `media_type`, `size_bytes`, `created_at`, `modified_at` (UTC), `favorite`, `reviewed`, `review_outcome`, `width`, `height`, `duration_seconds`, `date_taken`, `camera`, one column per descriptive field except the transcript (`title`, `description`, `ocr_text`, `objects`, …), `has_transcript`, `tags`, `collections`. No absolute path appears.
+- **Custom fields:** every field of the library, in its order. CSV has a column per field with its name; JSON has one object `customFields` with the values by name. Ratings are 1 to 5, dates `2026-12-24`, numbers have a dot and are typed in JSON.
 - **CSV:** UTF-8 with a byte order mark (so spreadsheets read it as UTF-8), comma separator, CRLF lines, quotes only where needed. List values (objects, tags, collections) are joined with `; `. Booleans are `yes` / `no`. A cell is cut at 32,000 characters (spreadsheets silently cut at 32,767). Text starting with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet doesn't run it as a formula.
 - **JSON:** UTF-8 without a byte order mark, an indented array of objects with the same keys. Lists are arrays, booleans and numbers are typed, missing values are `null`, dates are ISO 8601.

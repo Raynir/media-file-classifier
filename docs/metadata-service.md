@@ -106,6 +106,23 @@ A change's new value isn't stored, only a fingerprint: the new value is the old 
 - Undo restores items only. Rules, tag definitions and field definitions are up to the feature's own command, which calls this for the items.
 - Bulk edits keep their session undo (D415), logged as an `Undo` entry.
 
-**Custom fields (MFC-204)** use the key `MetadataKey.OfCustomField(id)`. To have them logged and undone, add their values to `MetadataSnapshot` and handle the key in `ItemMetadata.RestoreState`; until then an undo that meets such a key throws `NotSupportedException`.
+**Custom fields** use the key `MetadataKey.OfCustomField(id)` and are logged and undone like other values; see the next section.
 
 An item removed from the library loses its history when its AI results are cleaned up; its user values stay.
+
+## Custom fields (E07-S06)
+
+The user defines own fields of five types: Text, Number (up to 15 digits, with an optional unit), Date, Choice and Rating (1 to 5).
+
+**Definitions:** the commands in `UseCases/CustomFields` create, update, reorder and delete fields and choices. `GetCustomFieldsQuery` reads them, with use counts and the deleted fields that can come back. They return `CustomFieldResult` with an error code, or the operation to undo, and publish `CustomFieldsChanged`. They are refused while an import runs.
+
+- At most 50 fields and 200 choices per field can be added by hand (`CustomFieldLimits`). An import or an undo may go past that.
+- A change that rewrites values (deleting a field or choice, changing a type) is **one write transaction** with progress (DNEW-480): cancelling or a failure puts everything back, and other writes wait meanwhile. Measured on the developer machine (Release, 100,000 items with a value each): 18 s for a rating to a number, 17 s for renaming all choices, and 26 to 29 s for text to choice, deleting the field and undoing either (`CustomFieldPerformanceTests`).
+- A type changes only when every value fits (D1183); `CheckCustomFieldTypeQuery` names the items that don't. Values of hidden and removed items don't block it: they are cleared, and the undo brings them back.
+- `UndoCustomFieldOperationCommand` restores the definition first, then the values that weren't changed since. A name that is taken meanwhile becomes "{name} (restored)".
+
+**Values:** `MetadataEdit.SetCustomField` and `SetCustomChoice` go through `EditMetadataCommand`, so single edits, bulk edits, RAW and JPEG pairs and undo work as for other fields. `ItemMetadata.CustomValues` has an item's values, `BulkMetadataView.CustomFields` the shared and mixed ones. `ItemsMetadataChanged` has the flag `CustomFields`; an empty set of fields means any.
+
+- When duplicates merge, the kept file's value wins and empty fields are filled from the others.
+- `CustomFieldFormat` reads and shows values in the user's culture, or in the neutral format for files.
+- Export and import: [library-package-format.md](library-package-format.md).

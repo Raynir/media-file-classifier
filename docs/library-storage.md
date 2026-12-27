@@ -181,6 +181,11 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
 - **Edit history (E07-S07, schema 34):** `metadata_log_operation` has one row per operation: its ID (unique), kind, start and last change, number of items, job, the names for its title as JSON, the operation it undoes and when it was undone. `metadata_log_change` has one row per item and field or tag it changed: the key (`field:Title`, `tag:CAT`, `custom:<id>`, or `first` for a first analysis or import, without values), the time, the old value and source, a fingerprint of the new state and, for operations on tags across the library, the tag's old rows as JSON. Changes are deleted with their operation and with their item. A change takes about 190 bytes with its indexes.
   - `library.history_started_at` is when the history begins: the library's creation, or its upgrade to schema 34. Nothing is made up for earlier edits.
   - The log is in backups, which copy the whole database, and not in packages. See [metadata-service.md](metadata-service.md).
+- **Custom fields (E07-S06, schema 35):** `custom_field` and `custom_field_choice` hold the definitions, and `custom_value` one row per item and field.
+  - A deleted field or choice keeps its row with `deleted_at` and `deleted_by` (the operation), so the history can name it and an undo can bring it back. Every query of live fields must filter on `deleted_at`; the unique name indexes do. Pruning the history must delete the rows of the operations it removes.
+  - `custom_value` repeats the field's `type`. `text` holds a text, `choice_id` a choice, and `number` a number, a date (`DateOnly.DayNumber`) or a rating, so filters and sorting use one index (`field_id`, `number`, `item_id`).
+  - Texts and choice names are in `search_text.other`.
+  - `package_import_conflict.custom_field_id` names the field of an import conflict.
 - **Metadata updates:** `IItemMetadataRepository.UpdateAsync` loads the item's rows into an `ItemMetadata`, applies the domain change, and replaces the item's rows, all in one write.
 
 ### Schema versions and migrations

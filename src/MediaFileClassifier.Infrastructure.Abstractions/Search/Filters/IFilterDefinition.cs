@@ -29,6 +29,11 @@ public interface IFilterDefinition
     int Order { get; }
 
     /// <summary>
+    /// Gets the group of the Filters flyout the filter is in.
+    /// </summary>
+    FilterGroup Group => FilterGroup.Status;
+
+    /// <summary>
     /// Gets the kind of filter, which picks its control in the filter panel.
     /// </summary>
     FilterValueKind Kind { get; }
@@ -72,6 +77,9 @@ public abstract class FilterDefinition<TValue> : IFilterDefinition
 
     /// <inheritdoc />
     public abstract int Order { get; }
+
+    /// <inheritdoc />
+    public virtual FilterGroup Group => FilterGroup.Status;
 
     /// <inheritdoc />
     public abstract FilterValueKind Kind { get; }

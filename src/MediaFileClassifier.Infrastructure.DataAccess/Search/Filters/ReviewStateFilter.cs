@@ -53,7 +53,7 @@ internal sealed class ReviewStateFilter : FilterDefinition<MultiSelectValue>, IF
     public override string DisplayNameKey => "Filter_Review";
 
     /// <inheritdoc />
-    public override int Order => 510;
+    public override int Order => 500;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;

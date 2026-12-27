@@ -1,0 +1,21 @@
+# The Filters flyout (MFC-207): groups, range presets and Any / Yes / No, in dark and light.
+window 1400x1000
+command view.theme-dark
+wait-for visible SetupWizardView
+focus SkipSetup
+key Enter
+wait-for hidden SetupWizardView
+library sample
+wait-for items 8
+nav all
+wait-for items 8
+focus FiltersButton
+key Space
+wait-for popup
+wait 500ms
+popup-shot 01-filters
+popup-key Tab
+popup-key Tab
+popup-shot 02-tab
+popup-key Left
+popup-shot 03-left

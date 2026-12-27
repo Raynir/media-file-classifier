@@ -72,6 +72,9 @@ internal sealed class SearchSql : IFilterSql
     public string ItemId => "d.\"item_id\"";
 
     /// <inheritdoc />
+    public string DocumentId => "d.\"doc_id\"";
+
+    /// <inheritdoc />
     string IFilterSql.ItemDate
     {
         get

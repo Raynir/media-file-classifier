@@ -17,4 +17,19 @@ public interface IFilterPresets
 /// </summary>
 /// <param name="Id">The ID stored in the filter's value, e.g. <c>last-7-days</c>; never changes.</param>
 /// <param name="DisplayNameKey">The resource key of its name.</param>
-public sealed record FilterPreset(string Id, string DisplayNameKey);
+/// <param name="Min">For a range filter, the preset's lower limit, included.</param>
+/// <param name="Max">For a range filter, the preset's upper limit, included.</param>
+public sealed record FilterPreset(string Id, string DisplayNameKey, double? Min = null, double? Max = null);
+
+/// <summary>
+/// The dates a date filter's preset stands for today, so the calendar boxes can show them.
+/// </summary>
+public interface IFilterPresetDates
+{
+    /// <summary>
+    /// Gets a preset's first and last day.
+    /// </summary>
+    /// <param name="preset">The preset's id.</param>
+    /// <returns>The days, both included, or <c>null</c> for an unknown preset.</returns>
+    (DateTime First, DateTime Last)? DaysOf(string preset);
+}

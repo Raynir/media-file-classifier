@@ -23,7 +23,7 @@ internal sealed class OutdatedAnalysisFilter(IAnalysisProvenanceSource? provenan
     public override string DisplayNameKey => "Filter_Outdated";
 
     /// <inheritdoc />
-    public override int Order => 520;
+    public override int Order => 530;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Boolean;

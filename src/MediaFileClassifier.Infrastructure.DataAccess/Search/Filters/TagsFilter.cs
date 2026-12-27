@@ -33,6 +33,9 @@ internal sealed class TagsFilter(ILibrarySession session) : FilterDefinition<Inc
     public override int Order => 700;
 
     /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Content;
+
+    /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.IncludeExclude;
 
     /// <summary>

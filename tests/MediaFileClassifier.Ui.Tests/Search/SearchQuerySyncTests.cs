@@ -48,7 +48,7 @@ public sealed class SearchQuerySyncTests
 
         // The panel's own control shows it too.
         // Through a posted update, after the chips (MFC-1141).
-        await TestWait.UntilAsync(() => bed.Filters.Editors.OfType<BooleanFilterViewModel>().Single().IsOn, () => "the favorites check box to be on");
+        await TestWait.UntilAsync(() => bed.Filters.Editors.OfType<YesNoFilterViewModel>().Single().IsYes, () => "the favorites switch to be at Yes");
         Assert.Equal("beach type:video favorite:yes", bed.Bar.Text);
     });
 

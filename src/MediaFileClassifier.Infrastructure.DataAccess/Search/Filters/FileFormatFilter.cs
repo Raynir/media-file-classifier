@@ -26,6 +26,9 @@ internal sealed class FileFormatFilter(IMediaFormatRegistry formats) : FilterDef
     public override int Order => 200;
 
     /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Media;
+
+    /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;
 
     /// <inheritdoc />

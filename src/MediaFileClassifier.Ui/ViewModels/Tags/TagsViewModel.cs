@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
@@ -29,6 +30,10 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     private readonly ITagItemsNavigator navigator;
     private readonly ISettingsStore? settings;
     private readonly ILogger logger;
+    private readonly TagOperationMonitor? monitor;
+    private readonly ITagDialogs? dialogs;
+    private readonly IJobSystem? jobSystem;
+    private readonly IJobProgress? jobs;
     private readonly UiTimer skeletonTimer;
     private readonly UiTimer refreshTimer;
     private readonly HashSet<TagName> ticked = [];
@@ -50,6 +55,10 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     /// <param name="settings">Remembers the order, or <see langword="null"/>.</param>
     /// <param name="clock">The clock of the delays.</param>
     /// <param name="logger">Logs a list that couldn't be read.</param>
+    /// <param name="monitor">Runs and follows the operations, or <see langword="null"/> for a list that changes nothing.</param>
+    /// <param name="dialogs">Shows the dialogs.</param>
+    /// <param name="jobSystem">Tells whether an import runs.</param>
+    /// <param name="jobs">Tells when to look again.</param>
     public TagsViewModel(
         ISender sender,
         ILibrarySession session,
@@ -57,8 +66,16 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         ITagItemsNavigator navigator,
         ISettingsStore? settings = null,
         TimeProvider? clock = null,
-        ILogger<TagsViewModel>? logger = null)
+        ILogger<TagsViewModel>? logger = null,
+        TagOperationMonitor? monitor = null,
+        ITagDialogs? dialogs = null,
+        IJobSystem? jobSystem = null,
+        IJobProgress? jobs = null)
     {
+        this.monitor = monitor;
+        this.dialogs = dialogs;
+        this.jobSystem = jobSystem;
+        this.jobs = jobs;
         ArgumentNullException.ThrowIfNull(localizer);
         this.sender = sender;
         this.session = session;
@@ -168,6 +185,10 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial bool IsSingleSelection { get; private set; }
 
+    /// <summary>Gets a value indicating whether several tags are ticked.</summary>
+    [ObservableProperty]
+    public partial bool IsMultiSelection { get; private set; }
+
     /// <summary>Gets what the selection bar says.</summary>
     [ObservableProperty]
     public partial string SelectionText { get; private set; }
@@ -182,6 +203,7 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     public Task ActivateAsync()
     {
         Watch();
+        FollowOperations();
         ApplySort(TagSort.Parse(settings?.IsAvailable(SettingScope.Library) == true ? settings.Get(KnownSettings.TagsSort) : null), store: false);
         return LoadAsync();
     }
@@ -197,6 +219,7 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
             watched = null;
         }
 
+        UnfollowOperations();
         generation++;
         skeletonTimer.Stop();
         refreshTimer.Stop();
@@ -386,6 +409,11 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         var refreshed = isLoaded;
         isLoaded = true;
         all = [.. usages.Select(usage => new TagRowViewModel(usage, localizer, ticked.Contains(usage.Tag), OnTicked))];
+        foreach (var row in all)
+        {
+            row.IsBusy = monitor?.Busy.Contains(row.Tag) == true;
+        }
+
         Filter();
         if (currentTag is { } tag)
         {
@@ -395,6 +423,14 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         if (refreshed)
         {
             RowsRefreshed?.Invoke(this, EventArgs.Empty);
+        }
+
+        // Once the operation is over, the focus goes to the kept tag, or to the row after a deleted one (design 9).
+        if (focusAfter is { } wanted && monitor?.Running is null && Rows.FirstOrDefault(row => row.Tag == wanted) is { } focused)
+        {
+            focusAfter = null;
+            CurrentRow = focused;
+            RowFocusRequested?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -466,6 +502,8 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
             : hidden > 0 ? localizer.Format("Tags_Selected_Hidden", Format.Number(ticked.Count), Format.Number(hidden))
             : ticked.Count == 1 ? localizer.Get("Tags_Selected_One")
             : localizer.Format("Tags_Selected", Format.Number(ticked.Count));
+        IsMultiSelection = ticked.Count > 1;
+        NotifyActions();
     }
 
     private void ShowSkeleton()

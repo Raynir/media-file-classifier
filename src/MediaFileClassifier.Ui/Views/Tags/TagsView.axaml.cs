@@ -29,6 +29,7 @@ public sealed partial class TagsView : UserControl
         InitializeComponent();
         TagList.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
         TagList.DoubleTapped += OnListDoubleTapped;
+        TagList.AddHandler(ContextRequestedEvent, OnListContextRequested);
         TagList.AddHandler(Button.ClickEvent, OnRowButtonClick);
         TickAllBox.Click += (_, _) => TickAll();
         AddHandler(KeyDownEvent, OnViewKeyDown);
@@ -80,6 +81,7 @@ public sealed partial class TagsView : UserControl
             model.RowsRefreshing -= OnRowsRefreshing;
             model.RowsRefreshed -= OnRowsRefreshed;
             model.PropertyChanged -= OnModelChanged;
+            model.RowFocusRequested -= OnRowFocusRequested;
         }
 
         model = next;
@@ -88,6 +90,7 @@ public sealed partial class TagsView : UserControl
             model.RowsRefreshing += OnRowsRefreshing;
             model.RowsRefreshed += OnRowsRefreshed;
             model.PropertyChanged += OnModelChanged;
+            model.RowFocusRequested += OnRowFocusRequested;
             UpdateTickAll();
         }
     }
@@ -135,6 +138,27 @@ public sealed partial class TagsView : UserControl
         }
     }
 
+    private void OnRowFocusRequested(object? sender, EventArgs e)
+    {
+        if (model?.CurrentRow is { } row && IndexOf(row) is var index and >= 0)
+        {
+            TagList.ScrollIntoView(index);
+            TagList.UpdateLayout();
+            TagList.ContainerFromIndex(index)?.Focus(NavigationMethod.Tab);
+        }
+    }
+
+    // A right click opens the row's menu, as the ⋯ button does.
+    private void OnListContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.Source is StyledElement { DataContext: TagRowViewModel row } source && source is Control control && !row.IsBusy)
+        {
+            model!.CurrentRow = row;
+            OpenMenu(row, control);
+            e.Handled = true;
+        }
+    }
+
     private void OnListDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is null
@@ -161,9 +185,16 @@ public sealed partial class TagsView : UserControl
         }
 
         var localizer = Localizer.Current;
+        MenuItem Item(string key, System.Windows.Input.ICommand command) => new() { Header = localizer[key], Command = command, CommandParameter = row };
         var menu = new ContextMenu
         {
-            ItemsSource = new[] { new MenuItem { Header = localizer["Tags_ShowItems"], Command = model.ShowItemsCommand, CommandParameter = row } },
+            ItemsSource = new[]
+            {
+                Item("Tags_ShowItems", model.ShowItemsCommand),
+                Item("Tags_Action_Rename", model.RenameCommand),
+                Item("Tags_Action_MergeInto", model.MergeIntoCommand),
+                Item("Tags_Action_Delete", model.DeleteCommand),
+            },
         };
         menu.Open(target);
     }
@@ -176,7 +207,27 @@ public sealed partial class TagsView : UserControl
         }
 
         var index = IndexOf(row);
-        if (e.Key == Key.Space)
+        if (row.IsBusy && e.Key is Key.Space or Key.Enter or Key.F2 or Key.Delete or Key.Apps)
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F2 && model.RenameCommand.CanExecute(row))
+        {
+            model.RenameCommand.Execute(row);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Delete)
+        {
+            // The ticked tags, or the row with the focus when nothing is ticked.
+            var target = model.HasSelection ? null : row;
+            if (model.DeleteCommand.CanExecute(target))
+            {
+                model.DeleteCommand.Execute(target);
+            }
+
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Space)
         {
             row.IsTicked = !row.IsTicked;
             e.Handled = true;

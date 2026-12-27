@@ -84,6 +84,10 @@ public sealed partial class TagRowViewModel : ObservableObject
     /// <summary>Gets the name of the row's menu button.</summary>
     public string MoreName => localizer.Format("Tags_More", Name);
 
+    /// <summary>Gets or sets a value indicating whether an operation is changing this tag.</summary>
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the tag is ticked.</summary>
     [ObservableProperty]
     public partial bool IsTicked { get; set; }

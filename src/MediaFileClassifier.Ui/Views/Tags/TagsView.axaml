@@ -43,7 +43,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="{DynamicResource Space.S}">
+  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="{DynamicResource Space.S}">
     <TextBlock Grid.Row="0" Classes="Title" Text="{l:Loc Tags_Title}" />
 
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
@@ -76,7 +76,22 @@
                 AutomationProperties.Name="{l:Loc Tags_Sort}" />
     </Grid>
 
-    <Panel Grid.Row="2">
+    <StackPanel Grid.Row="2" Spacing="{DynamicResource Space.S}">
+      <TextBlock x:Name="ImportNotice" Classes="Secondary" Text="{l:Loc Tags_ImportRunning}" IsVisible="{Binding IsImportRunning}" TextWrapping="Wrap" />
+      <Border x:Name="OperationBar" IsVisible="{Binding IsOperationRunning}" Background="{DynamicResource Brush.Surface.Panel}" CornerRadius="4" Padding="8">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space.M}" RowSpacing="{DynamicResource Space.XS}">
+          <WrapPanel ItemSpacing="{DynamicResource Space.M}">
+            <TextBlock x:Name="OperationTitle" Text="{Binding OperationText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="OperationCount" Classes="Secondary" Text="{Binding OperationProgressText}" />
+            <TextBlock x:Name="OperationWaiting" Classes="Secondary" Text="{Binding OperationWaitingText}" />
+          </WrapPanel>
+          <Button x:Name="StopButton" Grid.Column="1" Grid.RowSpan="2" VerticalAlignment="Center" Content="{l:Loc Tags_Running_Stop}" Command="{Binding StopOperationCommand}" />
+          <ProgressBar Grid.Row="1" Minimum="0" Maximum="100" MinWidth="0" Value="{Binding OperationPercent}" AutomationProperties.Name="{Binding OperationName}" />
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <Panel Grid.Row="3">
       <DockPanel IsVisible="{Binding ShowsList}">
         <!-- The margins line the headers up with the cells of the rows below. -->
         <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border.Divider}" Padding="4,0">
@@ -117,7 +132,7 @@
                  AutomationProperties.Name="{l:Loc Tags_List}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:TagRowViewModel">
-              <Border Classes="TagRow" Classes.Ticked="{Binding IsTicked}" AutomationProperties.Name="{Binding AutomationName}">
+              <Border Classes="TagRow" Classes.Ticked="{Binding IsTicked}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding AutomationName}">
                 <Grid ColumnDefinitions="36,*,Auto,Auto,Auto,Auto,40">
                   <CheckBox Grid.Column="0" MinWidth="0" Focusable="False" IsChecked="{Binding IsTicked}" AutomationProperties.Name="{Binding SelectName}" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -178,7 +193,7 @@
     </Panel>
 
     <Border x:Name="SelectionBar"
-            Grid.Row="3"
+            Grid.Row="4"
             IsVisible="{Binding HasSelection}"
             Background="{DynamicResource Brush.Surface.Panel}"
             BorderBrush="{DynamicResource Brush.Border.Divider}"
@@ -186,7 +201,10 @@
             Padding="8">
       <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
         <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="RenameButton" Content="{l:Loc Tags_Action_Rename}" Command="{Binding RenameCommand}" IsVisible="{Binding IsSingleSelection}" />
         <Button Content="{l:Loc Tags_ShowItems}" Command="{Binding ShowItemsCommand}" IsVisible="{Binding IsSingleSelection}" />
+        <Button x:Name="MergeButton" Content="{l:Loc Tags_Action_Merge}" Command="{Binding MergeCommand}" IsVisible="{Binding IsMultiSelection}" />
+        <Button x:Name="DeleteButton" Content="{l:Loc Tags_Action_Delete}" Command="{Binding DeleteCommand}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
         <Button Content="{l:Loc Tags_ClearSelection}" Command="{Binding ClearSelectionCommand}" />
       </WrapPanel>
     </Border>

@@ -129,6 +129,10 @@ public static class UiModule
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
             .Register<TagsViewModel, TagsView>()
+            .Register<RenameTagDialogViewModel, RenameTagDialogView>()
+            .Register<MergeTagsDialogViewModel, MergeTagsDialogView>()
+            .Register<DeleteTagsDialogViewModel, DeleteTagsDialogView>()
+            .Register<UndoTagDialogViewModel, UndoTagDialogView>()
             .Register<ReviewPageViewModel, ReviewPageView>()
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
@@ -556,6 +560,8 @@ public static class UiModule
 
         // Tags page (E07-S05).
         services.TryAddSingleton<ITagItemsNavigator>(provider => new TagItemsNavigator(provider));
+        services.TryAddSingleton<ITagDialogs, TagDialogs>();
+        services.AddSingleton<TagOperationMonitor>();
         services.AddSingleton<TagsViewModel>();
         services.AddSingleton(provider => new Lazy<TagsViewModel>(provider.GetRequiredService<TagsViewModel>));
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();

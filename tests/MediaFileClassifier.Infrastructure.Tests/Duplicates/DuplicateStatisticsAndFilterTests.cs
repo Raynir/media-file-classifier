@@ -83,12 +83,12 @@ public sealed class DuplicateStatisticsAndFilterTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task HasDuplicates_Off_FiltersNothing()
+    public async Task HasDuplicates_No_LeavesTheItemsWithDuplicatesOut()
     {
         var items = await AddAsync((1, 7), (2, 7), (20, 9));
         await ReconcileAsync();
 
-        Assert.Equal(Ids(items), Ids(await SearchAsync(new BooleanValue(false))));
+        Assert.Equal(Ids(items[2]), Ids(await SearchAsync(new BooleanValue(false))));
     }
 
     [Fact]

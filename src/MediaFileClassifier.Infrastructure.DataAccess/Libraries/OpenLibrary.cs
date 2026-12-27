@@ -53,6 +53,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         var metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Metadata = metadata;
         MetadataHistory = new MetadataHistoryRepository(connections, writer, metadata, timeProvider);
+        CustomFields = new CustomFieldRepository(connections, writer, metadata, timeProvider);
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);
@@ -130,6 +131,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IMetadataHistoryRepository MetadataHistory { get; }
+
+    /// <inheritdoc />
+    public ICustomFieldRepository CustomFields { get; }
 
     /// <inheritdoc />
     public IModelRegistrationRepository Models { get; }

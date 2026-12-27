@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.Domain.Metadata;
 
@@ -41,6 +42,7 @@ public sealed partial class ItemMetadata
     /// <param name="tags">Tag assignments of every source, including those of the retained runs.</param>
     /// <param name="rejections">Tag tombstones.</param>
     /// <param name="tagSuggestions">New AI suggestions on tags.</param>
+    /// <param name="customValues">Values of custom fields.</param>
     public ItemMetadata(
         Id<MediaItem> itemId,
         IEnumerable<TechnicalFieldValue>? technicalValues = null,
@@ -49,7 +51,8 @@ public sealed partial class ItemMetadata
         IEnumerable<AiFieldValue>? aiValues = null,
         IEnumerable<TagAssignment>? tags = null,
         IEnumerable<TagRejection>? rejections = null,
-        IEnumerable<TagSuggestion>? tagSuggestions = null)
+        IEnumerable<TagSuggestion>? tagSuggestions = null,
+        IEnumerable<CustomFieldEntry>? customValues = null)
     {
         ItemId = itemId;
 
@@ -105,6 +108,11 @@ public sealed partial class ItemMetadata
             EnsureItem(suggestion.ItemId);
             EnsureRetained(suggestion.RunId);
             this.tagSuggestions[suggestion.Tag] = suggestion;
+        }
+
+        foreach (var value in customValues ?? [])
+        {
+            this.customValues[value.FieldId] = value;
         }
     }
 
@@ -690,7 +698,10 @@ public sealed partial class ItemMetadata
         [.. userValues.Values],
         [.. tags.Where(tag => tag.Source == MetadataSource.User)],
         [.. rejections.Values],
-        [.. tagSuggestions.Values]);
+        [.. tagSuggestions.Values])
+    {
+        CustomValues = [.. customValues.Values],
+    };
 
     /// <summary>
     /// Puts the user's layer back as a snapshot had it. AI runs and file values are not touched. A suggestion of a run
@@ -722,6 +733,8 @@ public sealed partial class ItemMetadata
         {
             tagSuggestions[suggestion.Tag] = suggestion;
         }
+
+        ReplaceCustomValues(snapshot.CustomValues);
     }
 
     /// <summary>

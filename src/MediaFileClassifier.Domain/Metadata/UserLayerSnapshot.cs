@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Metadata.CustomFields;
+
 namespace MediaFileClassifier.Domain.Metadata;
 
 /// <summary>
@@ -16,6 +18,11 @@ public sealed record UserLayerSnapshot(
     IReadOnlyList<TagSuggestion> TagSuggestions)
 {
     /// <summary>
+    /// Gets the values of custom fields.
+    /// </summary>
+    public IReadOnlyList<CustomFieldEntry> CustomValues { get; init; } = [];
+
+    /// <summary>
     /// Copies the layer for another item of the same photo (MFC-675), e.g. the picture a RAW file is hidden behind.
     /// Suggestions belong to an item's own AI runs, so the other item keeps the ones it has.
     /// </summary>
@@ -29,7 +36,10 @@ public sealed record UserLayerSnapshot(
             [.. UserValues.Select(value => new UserFieldValue(target.ItemId, value.Field, value.Value, value.Origin, value.AcceptedFrom, value.UpdatedAt, null))],
             [.. UserTags.Select(tag => new TagAssignment(target.ItemId, tag.Tag, tag.Source, null, null, null, tag.Origin, tag.AcceptedFrom, tag.CreatedAt, tag.OtherForm, tag.IsOtherFormDerived))],
             [.. Rejections.Select(rejection => rejection with { ItemId = target.ItemId })],
-            [.. target.CaptureUserLayer().TagSuggestions]);
+            [.. target.CaptureUserLayer().TagSuggestions])
+        {
+            CustomValues = CustomValues,
+        };
     }
 
     /// <summary>
@@ -45,6 +55,7 @@ public sealed record UserLayerSnapshot(
         {
             UserValues = [.. UserValues, .. other.UserValues.Where(value => UserValues.All(own => own.Field != value.Field))],
             UserTags = [.. UserTags, .. other.UserTags.Where(tag => UserTags.All(own => own.Tag != tag.Tag) && Rejections.All(own => own.Tag != tag.Tag))],
+            CustomValues = [.. CustomValues, .. other.CustomValues.Where(value => CustomValues.All(own => own.FieldId != value.FieldId))],
         };
     }
 }

@@ -89,7 +89,7 @@ public sealed class UndoBulkEditCommandHandler(ILibrarySession session, BulkUndo
             if (written.Count + others.Count > 0)
             {
                 await publisher.Publish(
-                    new ItemsMetadataChanged([.. written, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags)
+                    new ItemsMetadataChanged([.. written, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.CustomFields)
                     {
                         Fields = Enum.GetValues<Domain.Metadata.DescriptiveField>().ToHashSet(),
                     },

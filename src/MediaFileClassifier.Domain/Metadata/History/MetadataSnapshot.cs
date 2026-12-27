@@ -29,6 +29,11 @@ public sealed class MetadataSnapshot
             states.TryAdd(MetadataKey.Of(rejection.Tag), new MetadataState(MetadataChangeSource.Rejected, FieldValue.FromText(rejection.Tag.Value)));
         }
 
+        foreach (var custom in metadata.CustomValues)
+        {
+            states[MetadataKey.OfCustomField(custom.FieldId.Value)] = new MetadataState(MetadataChangeSource.Edited, custom.Value.ToLogValue());
+        }
+
         layers = keepTagLayers ? metadata.CaptureTagLayers() : null;
     }
 

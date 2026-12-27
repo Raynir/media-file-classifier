@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.UseCases.CustomFields.UndoCustomFieldOperation;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 
@@ -25,7 +26,8 @@ public sealed record UndoMetadataOperationCommand(Id<MetadataOperation> Operatio
 /// <param name="session">The library session.</param>
 /// <param name="publisher">Publishes the change notification.</param>
 /// <param name="work">Tells a library switch about the undo: it asks first, and an undo it stops can go on later.</param>
-public sealed class UndoMetadataOperationCommandHandler(ILibrarySession session, IPublisher publisher, LibraryWorkRegistry? work = null)
+/// <param name="sender">Sends the undo of custom field operations.</param>
+public sealed class UndoMetadataOperationCommandHandler(ILibrarySession session, IPublisher publisher, LibraryWorkRegistry? work = null, ISender? sender = null)
     : IRequestHandler<UndoMetadataOperationCommand, MetadataUndoCounts>
 {
     /// <inheritdoc />
@@ -35,6 +37,17 @@ public sealed class UndoMetadataOperationCommandHandler(ILibrarySession session,
         if (session.Current is not { } library)
         {
             return MetadataUndoCounts.None;
+        }
+
+        // These restore the field or choice too, all or nothing. A refused one changes nothing; the UI that offers the undo
+        // sends the custom field command itself to say why.
+        if (sender is not null
+            && await library.MetadataHistory.GetOperationAsync(request.OperationId, cancellationToken).ConfigureAwait(false)
+                is { Kind: MetadataOperationKind.CustomFieldChange or MetadataOperationKind.CustomFieldDelete or MetadataOperationKind.CustomFieldChoiceDelete })
+        {
+            var progress = request.Progress is { } report ? new CountProgress(report) : null;
+            var result = await sender.Send(new UndoCustomFieldOperationCommand(request.OperationId, progress), cancellationToken).ConfigureAwait(false);
+            return new MetadataUndoCounts(result.ChangedItems, result.SkippedItems, result.SkippedItems);
         }
 
         using var running = work?.Begin(library, LibraryWorkKind.BulkAction, cancellationToken);
@@ -50,9 +63,14 @@ public sealed class UndoMetadataOperationCommandHandler(ILibrarySession session,
             if (written.Count > 0)
             {
                 await publisher.Publish(
-                    new ItemsMetadataChanged(written, ItemMetadataChange.Fields | ItemMetadataChange.Tags) { Fields = Enum.GetValues<DescriptiveField>().ToHashSet() },
+                    new ItemsMetadataChanged(written, ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.CustomFields) { Fields = Enum.GetValues<DescriptiveField>().ToHashSet() },
                     CancellationToken.None).ConfigureAwait(false);
             }
         }
+    }
+
+    private sealed class CountProgress(IProgress<int> progress) : IProgress<CustomFieldProgress>
+    {
+        public void Report(CustomFieldProgress value) => progress.Report(value.Done);
     }
 }

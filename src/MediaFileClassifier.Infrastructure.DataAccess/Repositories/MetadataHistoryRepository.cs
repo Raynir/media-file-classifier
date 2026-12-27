@@ -2,8 +2,10 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.DataAccess.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.History;
 using Microsoft.EntityFrameworkCore;
@@ -99,6 +101,11 @@ internal sealed class MetadataHistoryRepository(
                         return (new Batch([], 0, null), restored);
                     }
 
+                    if (IsOfDefinition(logged.Kind))
+                    {
+                        throw new NotSupportedException("A custom field operation is undone with its definition, by the custom field repository.");
+                    }
+
                     // An undo that was stopped goes on under its own entry, which tells what it has put back already.
                     var earlier = await FindUndoAsync(db, operationId, token).ConfigureAwait(false);
                     undo ??= new MetadataOperation(MetadataOperationKind.Undo)
@@ -192,8 +199,11 @@ internal sealed class MetadataHistoryRepository(
         }
 
         var loaded = await ItemMetadataRepository.LoadManyAsync(db, ids, cancellationToken).ConfigureAwait(false);
+        var rules = changes.SelectMany(item => item).Any(change => change.Key.CustomField is not null)
+            ? await CustomFieldRules.LoadAsync(db, cancellationToken).ConfigureAwait(false)
+            : null;
         return new Batch(
-            [.. ids.Select(id => Plan(loaded[id], logged, changes[id]))],
+            [.. ids.Select(id => Plan(loaded[id], logged, changes[id], rules))],
             page.Count,
             page.Count < MediaItemRepository.BatchSize ? null : page[^1]);
     }
@@ -209,8 +219,17 @@ internal sealed class MetadataHistoryRepository(
             : [.. item.Metadata.Tags.Where(tag => tag.RunId is not null && given.Contains(tag.Tag)).Select(tag => tag.RunId!.Value)];
     }
 
+    // The old value of a custom field can't come back if the field was deleted or got another type since. The undo of such
+    // an operation itself brings the field back first (ICustomFieldRepository.UndoAsync).
+    private static bool CanRestore(MetadataLogChange change, MetadataLogOperation logged, CustomFieldRules? rules) =>
+        change.Key.CustomField is not { } field || change.OldValue is null || IsOfDefinition(logged.Kind)
+        || (CustomFieldValue.FromLogValue(change.OldValue) is { } value && rules!.CanHold(new Id<CustomField>(field), value));
+
+    private static bool IsOfDefinition(MetadataOperationKind kind) =>
+        kind is MetadataOperationKind.CustomFieldChange or MetadataOperationKind.CustomFieldDelete or MetadataOperationKind.CustomFieldChoiceDelete;
+
     // An operation can have changed the same value of an item twice: what counts is the first old and the last new state.
-    private static UndoItem Plan(ItemMetadata item, MetadataLogOperation logged, IEnumerable<MetadataLogChange> changes)
+    private static UndoItem Plan(ItemMetadata item, MetadataLogOperation logged, IEnumerable<MetadataLogChange> changes, CustomFieldRules? rules)
     {
         var current = MetadataSnapshot.Of(item, logged.KeepsTagLayers);
         List<MetadataLogChange> toRestore = [];
@@ -226,13 +245,13 @@ internal sealed class MetadataHistoryRepository(
                 continue;
             }
 
-            if (group.Key.Field is null && group.Key.Tag is null)
+            if (group.Key.Field is null && group.Key.Tag is null && group.Key.CustomField is null)
             {
                 throw new NotSupportedException($"'{group.Key}' can't be put back from the history.");
             }
 
             total++;
-            if (current[group.Key].Fingerprint == group.Last().NewFingerprint)
+            if (current[group.Key].Fingerprint == group.Last().NewFingerprint && CanRestore(group.First(), logged, rules))
             {
                 toRestore.Add(group.First());
             }

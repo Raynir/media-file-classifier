@@ -937,6 +937,97 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.ToTable("ai_field_value");
                 });
 
+            modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.CustomFields.CustomField", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("DeletedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name_key");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("position");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("type");
+
+                    b.Property<string>("Unit")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique()
+                        .HasFilter("\"deleted_at\" IS NULL");
+
+                    b.ToTable("custom_field");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.CustomFields.CustomFieldChoice", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long?>("DeletedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("FieldId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("field_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name_key");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("position");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FieldId", "NameKey")
+                        .IsUnique()
+                        .HasFilter("\"deleted_at\" IS NULL");
+
+                    b.ToTable("custom_field_choice");
+                });
+
             modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.History.MetadataLogChange", b =>
                 {
                     b.Property<long>("Id")
@@ -1827,6 +1918,46 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.ToTable("package_import_match");
                 });
 
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.DataAccess.CustomFields.CustomValue", b =>
+                {
+                    b.Property<string>("ItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("FieldId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("field_id");
+
+                    b.Property<string>("ChoiceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("choice_id");
+
+                    b.Property<double?>("Number")
+                        .HasColumnType("REAL")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("type");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("ItemId", "FieldId");
+
+                    b.HasIndex("ChoiceId", "ItemId")
+                        .HasFilter("\"choice_id\" IS NOT NULL");
+
+                    b.HasIndex("FieldId", "Number", "ItemId");
+
+                    b.ToTable("custom_value");
+                });
+
             modelBuilder.Entity("MediaFileClassifier.Domain.Analysis.AnalysisRun", b =>
                 {
                     b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
@@ -2008,6 +2139,15 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.CustomFields.CustomFieldChoice", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Domain.Metadata.CustomFields.CustomField", null)
+                        .WithMany()
+                        .HasForeignKey("FieldId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MediaFileClassifier.Domain.Metadata.History.MetadataLogChange", b =>
                 {
                     b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
@@ -2130,6 +2270,26 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                     b.HasOne("MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages.PackageImportItem", null)
                         .WithMany()
                         .HasForeignKey("PackageItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Infrastructure.DataAccess.CustomFields.CustomValue", b =>
+                {
+                    b.HasOne("MediaFileClassifier.Domain.Metadata.CustomFields.CustomFieldChoice", null)
+                        .WithMany()
+                        .HasForeignKey("ChoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MediaFileClassifier.Domain.Metadata.CustomFields.CustomField", null)
+                        .WithMany()
+                        .HasForeignKey("FieldId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MediaFileClassifier.Domain.Media.MediaItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.Domain.Metadata;
 
@@ -29,8 +30,13 @@ public sealed record MetadataMergeRecord(
     /// </summary>
     public IReadOnlyList<Id<MediaItem>> PairItems { get; init; } = [];
 
+    /// <summary>
+    /// Gets the values of custom fields the keeper got; it had none in those fields.
+    /// </summary>
+    public IReadOnlyList<CustomFieldEntry> CustomValues { get; init; } = [];
+
     /// <summary>Gets a value indicating whether the merge changed anything.</summary>
-    public bool IsEmpty => AddedTags.Count == 0 && Fields.Count == 0 && !FavoriteAdded && AddedCollections.Count == 0;
+    public bool IsEmpty => AddedTags.Count == 0 && Fields.Count == 0 && !FavoriteAdded && AddedCollections.Count == 0 && CustomValues.Count == 0;
 
     /// <summary>
     /// Builds the record from the keeper's user layer before the merge and the metadata after it.
@@ -56,7 +62,10 @@ public sealed record MetadataMergeRecord(
             }
         }
 
-        return new MetadataMergeRecord([.. outcome.AddedTags], [.. outcome.AddedTags.Where(rejected.Contains)], fields, favoriteAdded);
+        return new MetadataMergeRecord([.. outcome.AddedTags], [.. outcome.AddedTags.Where(rejected.Contains)], fields, favoriteAdded)
+        {
+            CustomValues = outcome.CopiedCustomFields,
+        };
     }
 }
 
@@ -81,8 +90,13 @@ public sealed record MetadataMergeRevertOutcome(IReadOnlyList<TagName> RemovedTa
     /// </summary>
     public IReadOnlyList<Id<Collection>> RemovedCollections { get; init; } = [];
 
+    /// <summary>
+    /// Gets the custom fields whose value was taken away again. A value changed since stays.
+    /// </summary>
+    public IReadOnlyList<Id<CustomField>> RemovedCustomFields { get; init; } = [];
+
     /// <summary>Gets a value indicating whether anything was reverted.</summary>
-    public bool Changed => RemovedTags.Count > 0 || RevertedFields.Count > 0 || RemovedCollections.Count > 0;
+    public bool Changed => RemovedTags.Count > 0 || RevertedFields.Count > 0 || RemovedCollections.Count > 0 || RemovedCustomFields.Count > 0;
 }
 
 /// <summary>
@@ -141,6 +155,13 @@ public static class MetadataMergeRevert
             reverted.Add(change.Field);
         }
 
-        return new MetadataMergeRevertOutcome(removed, reverted, kept);
+        List<Id<CustomField>> removedCustom = [];
+        foreach (var added in record.CustomValues.Where(added => keeper.GetCustomValue(added.FieldId) == added.Value))
+        {
+            keeper.SetCustomValue(added.FieldId, null, now);
+            removedCustom.Add(added.FieldId);
+        }
+
+        return new MetadataMergeRevertOutcome(removed, reverted, kept) { RemovedCustomFields = removedCustom };
     }
 }

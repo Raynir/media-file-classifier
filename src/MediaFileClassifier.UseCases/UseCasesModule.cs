@@ -125,6 +125,7 @@ public static class UseCasesModule
 
         // Library package import (E07-S09-T03).
         services.TryAddSingleton<LibraryPackages.PackageImports>();
+        services.TryAddSingleton<CustomFields.CustomFieldChanges>();
         services.TryAddSingleton<Libraries.RestoreLibrary.KeptLibraryCleanup>();
         services.TryAddSingleton<Libraries.RestoreLibrary.LibraryRestorer>();
         services.TryAddSingleton<LibraryPackages.ImportPackage.PackageItemMatcher>();

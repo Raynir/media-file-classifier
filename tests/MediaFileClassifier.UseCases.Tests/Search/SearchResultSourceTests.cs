@@ -598,6 +598,7 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     [InlineData("text")]
     [InlineData("filters")]
     [InlineData("scope")]
+    [InlineData("library")]
     public async Task FacetCounts_StillRunning_AreCancelledByNewResults(string change)
     {
         await OpenLibraryAsync(1);
@@ -613,12 +614,29 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
             case "filters":
                 source.SetFilters(Videos);
                 break;
+            case "library":
+                await OpenLibraryAsync(2);
+                break;
             default:
                 browse.Scope = BrowseScope.RecentlyImported;
                 break;
         }
 
         Assert.Null(await counting);
+    }
+
+    [Fact]
+    public async Task FacetCounts_GoOnWhenItemsChange()
+    {
+        await OpenLibraryAsync(1);
+        await source.GetPageAsync(0, 10, Token);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+        await sender.CountingStarted.Task.WaitAsync(Token);
+
+        library!.ItemList.RaiseChanged();
+        sender.CountBlock.SetResult();
+
+        Assert.NotNull(await counting);
     }
 
     [Fact]

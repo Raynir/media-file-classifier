@@ -103,6 +103,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private object? sortedCollection;
     private volatile ActiveSearch current;
     private volatile ResultTurn turn = new();
+    private (BrowseScope Scope, object? Library) turnSubject;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SearchResultSource"/> class.
@@ -119,6 +120,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
         // Each source has its own: browsing by date goes through the search, and replacing it cancels it.
         current = Create(string.Empty, showLessRelevant: false, SearchFilter.None);
+        turnSubject = browse.Subject;
         foreach (var filter in filterRegistry?.All ?? [])
         {
             // A filter that comes or goes changes what an active filter state means: search again.
@@ -768,7 +770,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private void Restart()
     {
         ActiveSearch old;
-        ResultTurn oldTurn;
+        ResultTurn? oldTurn;
         bool isReplaced;
         lock (syncRoot)
         {
@@ -792,11 +794,17 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
             }
 
             // After the search: who reads the new turn must get the new search, or its answer would count as shown.
-            oldTurn = turn;
-            turn = new ResultTurn();
+            // Changed items alone are no new results: during an import they'd cancel every count.
+            var subject = browse.Subject;
+            oldTurn = subject == turnSubject ? null : turn;
+            if (oldTurn is not null)
+            {
+                turn = new ResultTurn();
+                turnSubject = subject;
+            }
         }
 
-        oldTurn.Cancellation.Cancel();
+        oldTurn?.Cancellation.Cancel();
         if (isReplaced)
         {
             old.Cancellation.Cancel();

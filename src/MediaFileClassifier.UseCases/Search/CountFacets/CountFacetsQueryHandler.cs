@@ -37,6 +37,11 @@ public sealed class CountFacetsQueryHandler(
     public async Task<FacetCountResults> Handle(CountFacetsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.Search is not (SearchMediaQuery or FindSimilarQuery))
+        {
+            throw new ArgumentException($"Facets of a {request.Search?.GetType().Name ?? "null"} can't be counted.", nameof(request));
+        }
+
         var counted = new Dictionary<string, FacetCounts>(StringComparer.Ordinal);
         using var limit = new CancellationTokenSource(CountFacetsQuery.TimeLimit, time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
@@ -49,7 +54,7 @@ public sealed class CountFacetsQueryHandler(
             logger.LogWarning("Counting filter values took over {Limit}; {Count} filters were counted", CountFacetsQuery.TimeLimit, counted.Count);
         }
 #pragma warning disable CA1031 // Counts are an extra: without them the panel shows no numbers (D1200).
-        catch (Exception exception) when (exception is not (OperationCanceledException or ArgumentException))
+        catch (Exception exception) when (exception is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
             logger.LogWarning(exception, "Counting filter values failed; {Count} filters were counted", counted.Count);
@@ -128,7 +133,7 @@ public sealed class CountFacetsQueryHandler(
                 var query = session.Current is { } library ? await FindSimilarQueryHandler.PlanAsync(library, similar, filters, cancellationToken).ConfigureAwait(false) : null;
                 return (query, similar.Filters, similar.Filter);
             default:
-                throw new ArgumentException($"Facets of a {search?.GetType().Name ?? "null"} can't be counted.", nameof(search));
+                throw new NotSupportedException();
         }
     }
 }

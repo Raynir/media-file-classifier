@@ -79,6 +79,9 @@ public sealed record Notification(
     /// Gets what to do when the user closes the toast without its action (× or Esc), or <see langword="null"/>.
     /// </summary>
     public Action? Closed { get; init; }
+
+    /// <summary>Gets a second button beside <see cref="Action"/>, e.g. Undo next to Try again (MFC-500).</summary>
+    public NotificationAction? SecondAction { get; init; }
 }
 
 /// <summary>

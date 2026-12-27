@@ -180,7 +180,7 @@ public sealed record CustomFieldChoiceUpdate(Id<CustomFieldChoice>? Id, string N
 /// </summary>
 /// <param name="ValueCount">The values of shown items. Those of removed and hidden items never stand in the way; one that doesn't fit is cleared.</param>
 /// <param name="NotFitting">The shown items whose value doesn't fit.</param>
-/// <param name="ChoiceCount">For a change to a choice field, the choices it would have.</param>
+/// <param name="ChoiceCount">For a change to a choice field, the choices it would have, without those only removed and hidden items need.</param>
 public sealed record CustomFieldTypeCheck(int ValueCount, IReadOnlyList<Id<MediaItem>> NotFitting, int ChoiceCount)
 {
     /// <summary>

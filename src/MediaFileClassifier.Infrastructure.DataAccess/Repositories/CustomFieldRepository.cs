@@ -6,6 +6,7 @@ using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
+using MediaFileClassifier.Infrastructure.DataAccess.History;
 using Microsoft.EntityFrameworkCore;
 
 namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
@@ -152,6 +153,8 @@ internal sealed partial class CustomFieldRepository(
         return connections.ReadAsync(
             async (db, token) =>
             {
+                await using var snapshot = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
+
                 // A choice field can't get its own choices again: nothing to convert.
                 var field = await FindAsync(db, fieldId, token).ConfigureAwait(false);
                 var list = new ChoiceList(field?.Type == type ? await ChoicesAsync(db, fieldId, token).ConfigureAwait(false) : []);
@@ -320,10 +323,13 @@ internal sealed partial class CustomFieldRepository(
     {
         var values = new Dictionary<Id<MediaItem>, CustomFieldValue?>(items.Count);
         List<Id<MediaItem>> notFitting = [];
+        int? shownChoices = null;
 
-        // Shown items first, so the spelling of a choice comes from one that can be seen.
+        // Shown items first, so the spelling of a choice comes from one that can be seen. The choices only the others need
+        // don't count against the limit.
         foreach (var item in items.OrderByDescending(item => item.IsShown))
         {
+            shownChoices ??= item.IsShown ? (int?)null : choices.Count;
             var value = CustomFieldFormat.Convert(item.Value, type, culture, choices.Get);
             values[item.ItemId] = value;
             if (value is null && item.IsShown)
@@ -332,7 +338,7 @@ internal sealed partial class CustomFieldRepository(
             }
         }
 
-        return (values, new CustomFieldTypeCheck(items.Count(item => item.IsShown), notFitting, type == CustomFieldType.Choice ? choices.Count : 0));
+        return (values, new CustomFieldTypeCheck(items.Count(item => item.IsShown), notFitting, type == CustomFieldType.Choice ? shownChoices ?? choices.Count : 0));
     }
 
     private static Task SaveFieldAsync(LibraryDbContext db, Id<CustomField> fieldId, string name, CustomFieldType type, string? unit, CancellationToken cancellationToken)
@@ -426,14 +432,14 @@ internal sealed partial class CustomFieldRepository(
         var old = await ChoicesAsync(db, field.Id, cancellationToken).ConfigureAwait(false);
         await DeleteChoicesAsync(db, [.. old.Select(choice => choice.Id)], operation.Id, now, cancellationToken).ConfigureAwait(false);
         await AddChoicesAsync(db, choices.TakeAdded(field.Id, StringComparer.Create(culture, true), -1), cancellationToken).ConfigureAwait(false);
-        await CustomFieldRewriter.WriteAsync(
-            db,
-            field.Id,
-            values,
-            Describe(operation, update.Name, new CustomFieldOperationData(field.Id.Value, field.Type, update.Type, field.Unit)),
-            now,
-            progress,
-            cancellationToken).ConfigureAwait(false);
+        var described = Describe(operation, update.Name, new CustomFieldOperationData(field.Id.Value, field.Type, update.Type, field.Unit));
+        await CustomFieldRewriter.WriteAsync(db, field.Id, values, described, now, progress, cancellationToken).ConfigureAwait(false);
+        if (values.Count == 0 && old.Count > 0)
+        {
+            // Nothing else would tell the undo what the choices were part of.
+            await MetadataChangeLog.AddWithoutItemsAsync(db, described, now, cancellationToken).ConfigureAwait(false);
+        }
+
         return Done(field.Id, values.Keys);
     }
 

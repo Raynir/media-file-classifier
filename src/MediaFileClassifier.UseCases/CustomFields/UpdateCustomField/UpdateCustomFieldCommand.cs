@@ -28,6 +28,7 @@ public sealed class UpdateCustomFieldCommandHandler(CustomFieldChanges changes) 
 
         var operation = new MetadataOperation(MetadataOperationKind.CustomFieldChange);
         var converts = false;
+        var hadChoices = false;
         var result = await changes.RunAsync(
             operation.Id,
             async (library, token) =>
@@ -39,6 +40,7 @@ public sealed class UpdateCustomFieldCommandHandler(CustomFieldChanges changes) 
                 }
 
                 converts = current.Field.Type != request.Field.Type;
+                hadChoices = current.Choices.Count > 0;
                 var update = request.Field with
                 {
                     Name = request.Field.Name.Trim(),
@@ -57,9 +59,10 @@ public sealed class UpdateCustomFieldCommandHandler(CustomFieldChanges changes) 
                     ? (error, null)
                     : (null, await library.CustomFields.UpdateAsync(update, operation, CultureInfo.CurrentCulture, request.Progress, token).ConfigureAwait(false));
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            keepsValues: () => !converts).ConfigureAwait(false);
 
-        // Without a new type, or without values, there is nothing in the history to undo.
-        return converts && result.ChangedItems > 0 ? result : result with { OperationId = null };
+        // Without a new type, or without values and choices, there is nothing in the history to undo.
+        return converts && (result.ChangedItems > 0 || hadChoices) ? result : result with { OperationId = null };
     }
 }

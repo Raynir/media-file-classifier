@@ -25,10 +25,7 @@ public abstract class CustomFieldTestBase : IAsyncLifetime
     protected static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
-    {
-        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        Bed = await MetadataTestBed.CreateAsync();
-    }
+        => Bed = await MetadataTestBed.CreateAsync();
 
     public async ValueTask DisposeAsync()
     {
@@ -36,12 +33,15 @@ public abstract class CustomFieldTestBase : IAsyncLifetime
         GC.SuppressFinalize(this);
     }
 
-    protected Task<T> SendAsync<T>(IRequest<T> request) => Bed.Sender.Send(request, Token);
+    // Not async, so the culture stays set for the test that calls it; the handlers read the culture of the caller.
+    protected Task<T> SendAsync<T>(IRequest<T> request)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        return Bed.Sender.Send(request, Token);
+    }
 
     protected async Task<Id<CustomField>> CreateAsync(string name, CustomFieldType type, params string[] choices)
     {
-        // The handlers read the culture of the caller; an async initializer doesn't pass it on.
-        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var result = await SendAsync(new CreateCustomFieldCommand(name, type, Choices: choices));
         Assert.Null(result.Error);
         return result.FieldId!.Value;

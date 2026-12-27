@@ -44,8 +44,8 @@ internal sealed class MetadataHistoryRepository(
             async (db, token) => await db.MetadataLogOperations.AsNoTracking()
                 .Where(operation => kinds.Contains(operation.Kind))
 
-                // An entry whose items were all removed has nothing to show.
-                .Where(operation => db.MetadataLogChanges.Any(change => change.OperationRowId == operation.Id))
+                // An entry whose items were all removed has nothing to show, unlike one that never had any.
+                .Where(operation => operation.ItemCount == 0 || db.MetadataLogChanges.Any(change => change.OperationRowId == operation.Id))
                 .OrderByDescending(operation => operation.StartedAt).ThenByDescending(operation => operation.Id)
                 .Skip(offset).Take(limit)
                 .ToListAsync(token).ConfigureAwait(false),

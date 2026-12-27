@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.CustomFields;
@@ -18,7 +19,8 @@ namespace MediaFileClassifier.UseCases.CustomFields;
 /// <param name="publisher">Publishes the changes.</param>
 /// <param name="imports">The running import.</param>
 /// <param name="work">The work a library switch asks about.</param>
-public sealed class CustomFieldChanges(ILibrarySession session, IPublisher publisher, PackageImports imports, LibraryWorkRegistry work)
+/// <param name="bulkUndo">The last bulk edit, whose undo would put old values back.</param>
+public sealed class CustomFieldChanges(ILibrarySession session, IPublisher publisher, PackageImports imports, LibraryWorkRegistry work, BulkUndoStore bulkUndo)
 {
     /// <summary>
     /// Runs a change of the open library.
@@ -26,11 +28,13 @@ public sealed class CustomFieldChanges(ILibrarySession session, IPublisher publi
     /// <param name="operationId">The operation, if the change can be undone.</param>
     /// <param name="change">Makes the change, or returns the reason it's refused.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="keepsValues">Tells, once the change is made, that no item got another value, as when a choice is renamed.</param>
     /// <returns>The outcome.</returns>
     internal async Task<CustomFieldResult> RunAsync(
         Id<MetadataOperation>? operationId,
         Func<IOpenLibrary, CancellationToken, Task<(CustomFieldResult? Refused, CustomFieldChangeResult? Change)>> change,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<bool>? keepsValues = null)
     {
         if (session.Current is not { } library)
         {
@@ -58,6 +62,12 @@ public sealed class CustomFieldChanges(ILibrarySession session, IPublisher publi
                 _ => CustomFieldErrorCode.NotFound,
             };
             return new CustomFieldResult(error) { FieldId = result.FieldId, Check = result.Check };
+        }
+
+        if (result.ChangedItemIds.Count > 0 && keepsValues?.Invoke() != true)
+        {
+            // It puts the whole user layer back, custom values included, which would undo this change without a word.
+            bulkUndo.Take();
         }
 
         await publisher.Publish(new CustomFieldsChanged(), CancellationToken.None).ConfigureAwait(false);

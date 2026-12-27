@@ -80,8 +80,15 @@ internal sealed partial class CustomFieldRepository
 
     private static async Task RestoreChoicesAsync(LibraryDbContext db, IReadOnlyList<CustomFieldChoice> deleted, HashSet<string> taken, CancellationToken cancellationToken)
     {
-        foreach (var choice in deleted)
+        foreach (var choice in deleted.OrderBy(choice => choice.Position))
         {
+            // The others can have moved up since; the restored one goes before the one in its place.
+            if (await db.CustomFieldChoices.AnyAsync(row => row.FieldId == choice.FieldId && row.DeletedAt == null && row.Position == choice.Position, cancellationToken).ConfigureAwait(false))
+            {
+                await db.CustomFieldChoices.Where(row => row.FieldId == choice.FieldId && row.DeletedAt == null && row.Position >= choice.Position)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Position, row => row.Position + 1), cancellationToken).ConfigureAwait(false);
+            }
+
             var name = FreeName(choice.Name, CustomFieldLimits.ChoiceLength, taken);
             var key = CustomField.KeyOf(name);
             taken.Add(key);
@@ -106,6 +113,12 @@ internal sealed partial class CustomFieldRepository
             var taken = (await db.CustomFields.Where(row => row.DeletedAt == null).Select(row => row.NameKey).ToListAsync(cancellationToken).ConfigureAwait(false)).ToHashSet();
             // The free name first: the names of fields that aren't deleted are unique.
             await SaveFieldAsync(db, field.Id, FreeName(field.Name, CustomFieldLimits.NameLength, taken), field.Type, field.Unit, cancellationToken).ConfigureAwait(false);
+            if (await db.CustomFields.AnyAsync(row => row.DeletedAt == null && row.Position == field.Position, cancellationToken).ConfigureAwait(false))
+            {
+                await db.CustomFields.Where(row => row.DeletedAt == null && row.Position >= field.Position)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Position, row => row.Position + 1), cancellationToken).ConfigureAwait(false);
+            }
+
             await db.CustomFields.Where(row => row.Id == field.Id)
                 .ExecuteUpdateAsync(
                     setters => setters.SetProperty(row => row.DeletedAt, (DateTimeOffset?)null).SetProperty(row => row.DeletedBy, (Id<MetadataOperation>?)null),
@@ -185,7 +198,9 @@ internal sealed partial class CustomFieldRepository
         // A hidden item's value that didn't fit was cleared, and comes back unless there is a new one.
         var present = items.Select(item => item.ItemId).ToHashSet();
         var names = oldChoices.ToDictionary(choice => choice.Id, choice => choice.Name);
-        var skipped = 0;
+
+        // The newer value of a hidden or removed item that doesn't fit is lost, so it's reported.
+        var skipped = values.Values.Count(value => value is null);
         foreach (var (itemId, change) in changes)
         {
             if (untouched.Contains(itemId) || (!present.Contains(itemId) && change.NewFingerprint == MetadataState.None.Fingerprint))

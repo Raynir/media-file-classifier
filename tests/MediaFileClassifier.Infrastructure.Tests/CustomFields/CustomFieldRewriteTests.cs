@@ -8,9 +8,11 @@ using MediaFileClassifier.UseCases.CustomFields.CheckCustomFieldType;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomFieldChoice;
 using MediaFileClassifier.UseCases.CustomFields.GetCustomFields;
+using MediaFileClassifier.UseCases.CustomFields.ReorderCustomFields;
 using MediaFileClassifier.UseCases.CustomFields.UndoCustomFieldOperation;
 using MediaFileClassifier.UseCases.CustomFields.UpdateCustomField;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
+using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
 using MediaFileClassifier.UseCases.Metadata.UndoOperation;
 
 namespace MediaFileClassifier.Infrastructure.Tests.CustomFields;
@@ -77,6 +79,89 @@ public sealed class CustomFieldRewriteTests : CustomFieldTestBase
         Assert.Equal(CustomFieldErrorCode.DoesNotFit, result.Error);
         Assert.True(result.Check!.HasTooManyChoices);
         Assert.Empty((await FieldAsync(field)).Choices);
+    }
+
+    [Fact]
+    public async Task ChangeType_ToChoice_CountsOnlyTheChoicesOfShownItems()
+    {
+        var removed = await Bed.AddItemAsync(2);
+        var field = await CreateAsync("Place", CustomFieldType.Text);
+        await SetAsync(Bed.Item, field, "Rome");
+        await SetAsync(removed, field, "Oslo");
+        removed.ChangeStatus(MediaItemStatus.Excluded, Bed.Library.Clock.Tick());
+        await Bed.Open.Items.UpdateAsync(removed, Token);
+
+        var check = await SendAsync(new CheckCustomFieldTypeQuery(field, CustomFieldType.Choice));
+        await ChangeTypeAsync(field, CustomFieldType.Choice);
+
+        Assert.Equal(1, check.ChoiceCount);
+        Assert.Equal(["Oslo", "Rome"], (await FieldAsync(field)).Choices.Select(choice => choice.Name));
+        Assert.Equal("Oslo", (await GetAsync(removed, field))!.ChoiceName);
+    }
+
+    [Fact]
+    public async Task ChangeType_OfAChoiceFieldWithoutValues_CanBeUndone()
+    {
+        var field = await CreateAsync("Event", CustomFieldType.Choice, "Wedding", "Trip");
+
+        var changed = await ChangeTypeAsync(field, CustomFieldType.Text);
+        var undone = await SendAsync(new UndoCustomFieldOperationCommand(changed.OperationId!.Value));
+
+        Assert.Null(undone.Error);
+        Assert.Equal(CustomFieldType.Choice, (await FieldAsync(field)).Field.Type);
+        Assert.Equal(["Wedding", "Trip"], (await FieldAsync(field)).Choices.Select(choice => choice.Name));
+        Assert.Equal(0, Assert.Single(await Bed.Open.MetadataHistory.GetOperationsAsync([MetadataOperationKind.CustomFieldChange], 0, 10, Token)).ItemCount);
+        Assert.Equal(CustomFieldErrorCode.NotFound, (await SendAsync(new UndoCustomFieldOperationCommand(changed.OperationId!.Value))).Error);
+    }
+
+    [Fact]
+    public async Task UndoOfATypeChange_ReportsTheLostValueOfAnItemRemovedSince()
+    {
+        var removed = await Bed.AddItemAsync(2);
+        var field = await CreateAsync("Stars", CustomFieldType.Rating);
+        await SetAsync(Bed.Item, field, CustomFieldValue.FromRating(4));
+        var changed = await ChangeTypeAsync(field, CustomFieldType.Number);
+        await SetAsync(removed, field, CustomFieldValue.FromNumber(2.5));
+        removed.ChangeStatus(MediaItemStatus.Excluded, Bed.Library.Clock.Tick());
+        await Bed.Open.Items.UpdateAsync(removed, Token);
+
+        var undone = await SendAsync(new UndoCustomFieldOperationCommand(changed.OperationId!.Value));
+
+        Assert.Equal((null, 1), (undone.Error, undone.SkippedItems));
+        Assert.Null(await GetAsync(removed, field));
+        Assert.Equal(4, (await GetAsync(Bed.Item, field))!.Rating);
+    }
+
+    [Fact]
+    public async Task Undo_PutsAChoiceAndAFieldBackInTheirPlace_AfterTheOthersMovedUp()
+    {
+        var first = await CreateAsync("First", CustomFieldType.Text);
+        var field = await CreateAsync("Event", CustomFieldType.Choice, "A", "B", "C");
+        var last = await CreateAsync("Last", CustomFieldType.Text);
+        var deletedChoice = await SendAsync(new DeleteCustomFieldChoiceCommand((await ChoiceAsync(field, "B")).ChoiceId!.Value));
+        var left = (await FieldAsync(field)).Choices.Select(choice => new CustomFieldChoiceUpdate(choice.Id, choice.Name)).ToList();
+        await SendAsync(new UpdateCustomFieldCommand(new CustomFieldUpdate(field, "Event", CustomFieldType.Choice, null, left)));
+        await SendAsync(new UndoCustomFieldOperationCommand(deletedChoice.OperationId!.Value));
+        Assert.Equal(["A", "B", "C"], (await FieldAsync(field)).Choices.Select(choice => choice.Name));
+
+        var deletedField = await SendAsync(new DeleteCustomFieldCommand(field));
+        await SendAsync(new ReorderCustomFieldsCommand([first, last]));
+        await SendAsync(new UndoCustomFieldOperationCommand(deletedField.OperationId!.Value));
+        Assert.Equal(["First", "Event", "Last"], await NamesAsync());
+    }
+
+    [Fact]
+    public async Task UndoOfADeletion_DropsTheBulkUndo_WhichWouldTakeTheValuesAwayAgain()
+    {
+        var field = await CreateAsync("Place", CustomFieldType.Text);
+        await SetAsync(Bed.Item, field, "Rome");
+        var deleted = await SendAsync(new DeleteCustomFieldCommand(field));
+        await SendAsync(new EditMetadataCommand([Bed.Item.Id], [new MetadataEdit.AddTag("new")], true));
+
+        await SendAsync(new UndoCustomFieldOperationCommand(deleted.OperationId!.Value));
+        await SendAsync(new UndoBulkEditCommand());
+
+        Assert.Equal("Rome", (await GetAsync(Bed.Item, field))?.Text);
     }
 
     [Fact]

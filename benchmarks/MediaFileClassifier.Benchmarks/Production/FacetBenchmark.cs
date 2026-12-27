@@ -40,6 +40,8 @@ internal static class FacetBenchmark
           --library <dir>  The library the "production" benchmark prepared (default: %TEMP%\mfc-search-bench\Bench.mfc).
           --runs 10        Runs per scenario, after two warm-up runs.
           --only <text>    Only the scenarios whose name has this text.
+          --statistics no  "yes" measures a library with query planner statistics. The app only makes them when the user
+                           compacts the database, so most libraries have none.
         """;
 
     private static readonly FilterGroup[] AllGroups = Enum.GetValues<FilterGroup>();
@@ -49,6 +51,7 @@ internal static class FacetBenchmark
         var directory = Path.Combine(Path.GetTempPath(), "mfc-search-bench", "Bench.mfc");
         var runs = 10;
         var only = string.Empty;
+        var statistics = false;
         for (var i = 0; i < args.Length; i += 2)
         {
             var value = i + 1 < args.Length ? args[i + 1] : throw new ArgumentException($"{args[i]} needs a value.");
@@ -62,6 +65,9 @@ internal static class FacetBenchmark
                     break;
                 case "--only":
                     only = value;
+                    break;
+                case "--statistics":
+                    statistics = value == "yes";
                     break;
                 default:
                     throw new ArgumentException($"Unknown option {args[i]}.{Environment.NewLine}{Usage}");
@@ -80,6 +86,7 @@ internal static class FacetBenchmark
             await File.WriteAllTextAsync(Path.Combine(directory, "facets"), string.Empty);
         }
 
+        await SetStatisticsAsync(Path.Combine(directory, "library.db"), statistics);
         var session = new Session();
         await using var services = new ServiceCollection()
             .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
@@ -107,7 +114,7 @@ internal static class FacetBenchmark
         var browse = new CountFacetsQueryHandler(index, session, encoder, filters, operators, TimeProvider.System, NullLogger<CountFacetsQueryHandler>.Instance);
         var hybrid = new CountFacetsQueryHandler(new VectorIndex(index, SearchVector.FromVector(model.Id, vector)), session, encoder, filters, operators, TimeProvider.System, NullLogger<CountFacetsQueryHandler>.Instance);
 
-        Console.WriteLine($"{await library.Items.CountAsync():N0} items, vectors {index.VectorState}, {Environment.ProcessorCount} CPUs, {runs} runs");
+        Console.WriteLine($"{await library.Items.CountAsync():N0} items, vectors {index.VectorState}, {Environment.ProcessorCount} CPUs, {runs} runs, planner statistics: {(statistics ? "yes" : "no")}");
         Console.WriteLine();
         Console.WriteLine("| Scenario | Result | Median ms | Max ms |");
         Console.WriteLine("|---|---|--:|--:|");
@@ -137,6 +144,12 @@ internal static class FacetBenchmark
                 async () => (await index.SearchAsync(new SearchQuery { Filter = state.ApplyTo(SearchFilter.None, filters), Sort = SortMode.Date })).TotalCount.ToString("N0", CultureInfo.InvariantCulture));
         }
 
+        // What the panel shows: 20 tag suggestions, here the most used tags, and every collection.
+        var named = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["tags"] = await ReadTagsAsync(Path.Combine(directory, "library.db")),
+            ["collection"] = [.. (await library.Collections.GetAllAsync()).Select(collection => collection.Id.ToString())],
+        };
         foreach (var group in AllGroups)
         {
             await CountAsync($"Browse: {group}", browse, string.Empty, FilterState.Empty, [group]);
@@ -156,7 +169,7 @@ internal static class FacetBenchmark
             name,
             async () =>
             {
-                var counts = await handler.Handle(new CountFacetsQuery(new SearchMediaQuery { Text = words, Filters = state }, groups), CancellationToken.None);
+                var counts = await handler.Handle(new CountFacetsQuery(new SearchMediaQuery { Text = words, Filters = state }, groups) { Values = named.Where(entry => groups.Contains(filters.Find(entry.Key)!.Group)).ToDictionary() }, CancellationToken.None);
                 return $"{counts.Filters.Count} filters, {counts.Filters.Values.Sum(filter => filter.Counts.Count)} values";
             });
 
@@ -234,8 +247,39 @@ internal static class FacetBenchmark
         await command.ExecuteNonQueryAsync();
         await transaction.CommitAsync();
         command.Transaction = null;
-        command.CommandText = "DROP TABLE item; ANALYZE; PRAGMA wal_checkpoint(TRUNCATE);";
+        command.CommandText = "DROP TABLE item; PRAGMA wal_checkpoint(TRUNCATE);";
         await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<List<string>> ReadTagsAsync(string database)
+    {
+        await using var connection = new SqliteConnection($"Data Source={database};Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """SELECT "tag_key" FROM "tag_assignment" GROUP BY "tag_key" ORDER BY count(*) DESC, "tag_key" LIMIT 20""";
+        await using var reader = await command.ExecuteReaderAsync();
+        var tags = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            tags.Add(reader.GetString(0));
+        }
+
+        return tags;
+    }
+
+    private static async Task SetStatisticsAsync(string database, bool wanted)
+    {
+        await using var connection = new SqliteConnection($"Data Source={database};Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandTimeout = 600;
+        command.CommandText = """SELECT count(*) FROM "sqlite_master" WHERE "name" = 'sqlite_stat1'""";
+        var exist = Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) > 0;
+        if (exist != wanted)
+        {
+            command.CommandText = wanted ? "ANALYZE;" : """DROP TABLE IF EXISTS "sqlite_stat4"; DROP TABLE "sqlite_stat1";""";
+            await command.ExecuteNonQueryAsync();
+        }
     }
 
     private sealed class Session : ILibrarySession

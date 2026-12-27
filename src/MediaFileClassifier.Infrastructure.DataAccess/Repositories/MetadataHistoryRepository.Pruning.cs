@@ -97,6 +97,7 @@ internal sealed partial class MetadataHistoryRepository
     {
         var (old, end) = await FindOldAsync(db, cutoff, cancellationToken).ConfigureAwait(false);
         var logged = db.MetadataLogOperations;
+        var values = db.CustomValueRows.AsQueryable();
 
         // What changed no item has no entry in the log, and goes by its own time. Tag rules stay.
         var active = ActiveTagOperations(db);
@@ -104,11 +105,11 @@ internal sealed partial class MetadataHistoryRepository
                 && (old.Any(operation => operation.OperationId == row.OperationId)
                     || (row.ChangedAt < end && !logged.Any(operation => operation.OperationId == row.OperationId))))
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        await db.CustomFieldChoices.Where(row => row.DeletedBy != null && !db.CustomValueRows.Any(value => value.ChoiceId == row.Id)
+        await db.CustomFieldChoices.Where(row => row.DeletedBy != null && !values.Any(value => value.ChoiceId == row.Id)
                 && (old.Any(operation => operation.OperationId == row.DeletedBy)
                     || (row.DeletedAt < end && !logged.Any(operation => operation.OperationId == row.DeletedBy))))
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        await db.CustomFields.Where(row => row.DeletedBy != null && !db.CustomValueRows.Any(value => value.FieldId == row.Id)
+        await db.CustomFields.Where(row => row.DeletedBy != null && !values.Any(value => value.FieldId == row.Id)
                 && (old.Any(operation => operation.OperationId == row.DeletedBy)
                     || (row.DeletedAt < end && !logged.Any(operation => operation.OperationId == row.DeletedBy))))
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);

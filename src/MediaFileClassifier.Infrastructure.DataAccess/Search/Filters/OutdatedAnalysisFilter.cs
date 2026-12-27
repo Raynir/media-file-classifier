@@ -12,7 +12,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// are those of <see cref="Repositories.AnalyzerStateRepository.GetOutdatedAsync"/>, and a test keeps them in step.
 /// </summary>
 /// <param name="provenance">What the next analysis would use.</param>
-internal sealed class OutdatedAnalysisFilter(IAnalysisProvenanceSource? provenance = null) : FilterDefinition<BooleanValue>
+internal sealed class OutdatedAnalysisFilter(IAnalysisProvenanceSource? provenance = null) : FilterDefinition<BooleanValue>, IYesNoFacet
 {
     public const string FilterId = "outdated";
 

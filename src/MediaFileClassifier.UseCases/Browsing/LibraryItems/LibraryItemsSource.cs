@@ -72,6 +72,11 @@ public sealed class LibraryItemsSource : IMediaResultSource
     /// </summary>
     public MediaItemFilter CurrentFilter => Filter;
 
+    /// <summary>
+    /// Gets what the results are of: the scope in the open library. It stays equal when only items changed.
+    /// </summary>
+    internal (BrowseScope Scope, object? Library) Subject => (Scope, watched);
+
     private MediaItemFilter Filter => Scope.ToFilter(clock.GetUtcNow());
 
     /// <inheritdoc />

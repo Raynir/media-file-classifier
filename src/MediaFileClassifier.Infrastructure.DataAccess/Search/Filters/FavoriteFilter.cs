@@ -7,7 +7,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// not. It applies to every search mode through the filter model, so it combines with text search and the other
 /// filters, and the Favorites chip above the results switches it.
 /// </summary>
-internal sealed class FavoriteFilter : FilterDefinition<BooleanValue>
+internal sealed class FavoriteFilter : FilterDefinition<BooleanValue>, IYesNoFacet
 {
     /// <summary>The filter ID. The filter bar's Favorites chip uses the same one.</summary>
     public const string FilterId = "favorite";

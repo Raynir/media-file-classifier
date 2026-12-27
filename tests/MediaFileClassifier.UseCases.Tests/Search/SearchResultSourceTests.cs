@@ -11,6 +11,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
+using MediaFileClassifier.UseCases.Search.CountFacets;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Tests.Search.Filters;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -563,6 +564,93 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.False(source.CanReorder);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("beach")]
+    public async Task FacetCounts_WaitForTheFirstPage(string text)
+    {
+        await OpenLibraryAsync(1);
+        source.SetText(text);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+        Assert.Null(sender.LastFacets);
+
+        await source.GetPageAsync(0, 10, Token);
+        sender.CountBlock.SetResult();
+
+        Assert.NotNull(await counting);
+        Assert.Equal(text, Assert.IsType<SearchMediaQuery>(sender.LastFacets!.Search).Text ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task FacetCounts_WithoutResults_StartAfterTheCount()
+    {
+        await OpenLibraryAsync(1);
+        source.SetText("nothing");
+        sender.CountBlock.SetResult();
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+
+        Assert.Equal(0, await source.CountAsync(Token));
+
+        Assert.NotNull(await counting);
+    }
+
+    [Theory]
+    [InlineData("text")]
+    [InlineData("filters")]
+    [InlineData("scope")]
+    [InlineData("library")]
+    public async Task FacetCounts_StillRunning_AreCancelledByNewResults(string change)
+    {
+        await OpenLibraryAsync(1);
+        await source.GetPageAsync(0, 10, Token);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+        await sender.CountingStarted.Task.WaitAsync(Token);
+
+        switch (change)
+        {
+            case "text":
+                source.SetText("new");
+                break;
+            case "filters":
+                source.SetFilters(Videos);
+                break;
+            case "library":
+                await OpenLibraryAsync(2);
+                break;
+            default:
+                browse.Scope = BrowseScope.RecentlyImported;
+                break;
+        }
+
+        Assert.Null(await counting);
+    }
+
+    [Fact]
+    public async Task FacetCounts_GoOnWhenItemsChange()
+    {
+        await OpenLibraryAsync(1);
+        await source.GetPageAsync(0, 10, Token);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+        await sender.CountingStarted.Task.WaitAsync(Token);
+
+        library!.ItemList.RaiseChanged();
+        sender.CountBlock.SetResult();
+
+        Assert.NotNull(await counting);
+    }
+
+    [Fact]
+    public async Task FacetCounts_CancelledByTheCaller_Throw()
+    {
+        await OpenLibraryAsync(1);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, cancellation.Token);
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => counting);
+    }
+
     [Fact]
     public async Task ANewTextCancelsTheSearchStillRunning_WithoutAnError()
     {
@@ -949,6 +1037,12 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
         public SearchMediaQuery? LastQuery { get; private set; }
 
+        public CountFacetsQuery? LastFacets { get; private set; }
+
+        public TaskCompletionSource CountingStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource CountBlock { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public FindSimilarQuery? LastSimilar { get; private set; }
 
         public override async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
@@ -970,6 +1064,14 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
                 }
 
                 return (TResponse)(object)(IReadOnlyDictionary<Id<MediaItem>, TranscriptSegmentMatch>)moments.ItemIds.Where(Segments.ContainsKey).ToDictionary(id => id, id => Segments[id]);
+            }
+
+            if (request is CountFacetsQuery facets)
+            {
+                LastFacets = facets;
+                CountingStarted.TrySetResult();
+                await CountBlock.Task.WaitAsync(cancellationToken);
+                return (TResponse)(object)FacetCountResults.Empty;
             }
 
             if (request is not SearchMediaQuery query)

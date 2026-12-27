@@ -5,7 +5,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// <summary>
 /// The items with a GPS latitude and longitude.
 /// </summary>
-internal sealed class HasLocationFilter : FilterDefinition<BooleanValue>
+internal sealed class HasLocationFilter : FilterDefinition<BooleanValue>, IYesNoFacet
 {
     /// <summary>The filter ID.</summary>
     public const string FilterId = "has-location";

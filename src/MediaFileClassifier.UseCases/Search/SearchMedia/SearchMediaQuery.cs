@@ -93,6 +93,12 @@ public sealed record MediaSearchResults(
     /// vectors of the model; 0 for other searches.
     /// </summary>
     public int UsedItemCount { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the ranking stopped at its candidate limit and may have left results out
+    /// (<see cref="Infrastructure.Abstractions.Search.SearchResults.LimitReached"/>).
+    /// </summary>
+    public bool LimitReached { get; init; }
 }
 
 /// <summary>

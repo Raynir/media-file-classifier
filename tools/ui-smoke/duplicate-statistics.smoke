@@ -3,6 +3,9 @@
 #   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/duplicate-statistics.smoke --out artifacts/ui-smoke
 window 1400x900
 command view.theme-light
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
 library sample
 seed-duplicates
 wait 2s
@@ -15,12 +18,25 @@ wait-for no-dialog
 focus FiltersButton
 key Enter
 # Shift+Tab wraps to the end of the flyout, where the status filters are.
+# Status starts closed: its heading is the last stop. Open it, then count back to Has duplicates, which is at Any.
+popup-key Shift+Tab
+popup-key Right
+popup-key Escape
+wait-for no-popup 5s
+focus FiltersButton
+key Enter
+wait-for popup
+wait 400ms
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
+popup-key Shift+Tab
 popup-key Shift+Tab
 popup-key Shift+Tab
 popup-key Shift+Tab
 popup-key Shift+Tab
 popup-shot 02-filters-flyout
-popup-key Space
+popup-key Right
 popup-key Escape
 wait-for no-popup 5s
 wait 1s

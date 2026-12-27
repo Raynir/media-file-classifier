@@ -29,6 +29,9 @@ internal sealed class FolderFilter(ILibrarySession session) : FilterDefinition<F
     public override int Order => 600;
 
     /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Places;
+
+    /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Folder;
 
     /// <summary>

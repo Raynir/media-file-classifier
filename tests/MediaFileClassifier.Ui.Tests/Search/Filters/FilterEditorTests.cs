@@ -17,7 +17,7 @@ public sealed class FilterEditorTests
     [InlineData(FilterValueKind.MultiSelect, typeof(MultiSelectFilterViewModel))]
     [InlineData(FilterValueKind.Range, typeof(RangeFilterViewModel))]
     [InlineData(FilterValueKind.DateRange, typeof(DateRangeFilterViewModel))]
-    [InlineData(FilterValueKind.Boolean, typeof(BooleanFilterViewModel))]
+    [InlineData(FilterValueKind.Boolean, typeof(YesNoFilterViewModel))]
     [InlineData(FilterValueKind.IncludeExclude, typeof(TagFilterViewModel))]
     public void Factory_BuildsTheControlOfTheKind(FilterValueKind kind, Type expected)
     {
@@ -65,14 +65,18 @@ public sealed class FilterEditorTests
     }
 
     [Fact]
-    public void Range_ParsesBothBoxes_AndTextThatIsNotANumberCountsAsEmpty()
+    public void Range_ParsesBothBoxes_AndWaitsForTextThatIsNotANumberToBeFixed()
     {
         var editor = new RangeFilterViewModel(TestFilters.Megapixels, localizer) { MinText = "2", MaxText = "abc" };
+        editor.Apply();
 
-        Assert.Equal(new RangeValue(2, null), editor.Value);
+        Assert.Null(editor.Value);
+        Assert.True(editor.HasError);
 
         editor.MaxText = "5000";
+        editor.Apply();
 
+        Assert.False(editor.HasError);
         Assert.Equal(new RangeValue(2, 1000), editor.Value);
     }
 
@@ -93,13 +97,13 @@ public sealed class FilterEditorTests
     public void DateRange_PresetAndCustomRangeExcludeEachOther()
     {
         var editor = new DateRangeFilterViewModel(TestFilters.Dates, localizer);
-        Assert.Equal(["Any time", "last-7-days", "this-year"], editor.Presets.Select(preset => preset.Text));
+        Assert.Equal(["Any time", "last-7-days", "this-year", "Custom"], editor.Presets.Select(preset => preset.Text));
 
         editor.SelectedPreset = editor.Presets[1];
         Assert.Equal(new DateRangeValue("last-7-days", null, null), editor.Value);
 
         editor.FromDate = new DateTime(2026, 3, 1);
-        Assert.Equal(editor.Presets[0], editor.SelectedPreset);
+        Assert.Equal(editor.Presets[^1], editor.SelectedPreset);
         Assert.Equal(new DateRangeValue(null, new DateTimeOffset(new DateTime(2026, 3, 1)), null), editor.Value);
 
         editor.SelectedPreset = editor.Presets[2];
@@ -121,14 +125,15 @@ public sealed class FilterEditorTests
     }
 
     [Fact]
-    public void Range_Normalize_RewritesTheBoxesWithTheValuesInForce()
+    public void Range_Normalize_WithAnUnreadableBox_SaysSo_AndAppliesNothing()
     {
         var editor = new RangeFilterViewModel(TestFilters.Megapixels, localizer) { MinText = "-5", MaxText = "abc" };
 
         editor.Normalize();
 
-        Assert.Equal("0", editor.MinText);
-        Assert.Equal(string.Empty, editor.MaxText);
+        Assert.Equal("Enter a number.", editor.Error);
+        Assert.Null(editor.Value);
+        Assert.Equal("abc", editor.MaxText);
     }
 
     [Fact]
@@ -143,11 +148,16 @@ public sealed class FilterEditorTests
     }
 
     [Fact]
-    public void Range_MinAboveMax_IsSwapped()
+    public void Range_FromAboveTo_SaysSo_AndKeepsTheRangeInForce()
     {
-        var editor = new RangeFilterViewModel(TestFilters.Megapixels, localizer) { MinText = "9", MaxText = "3" };
+        var editor = new RangeFilterViewModel(TestFilters.Megapixels, localizer);
+        editor.Load(new RangeValue(2, 4));
+        editor.MinText = "9";
 
-        Assert.Equal(new RangeValue(3, 9), editor.Value);
+        editor.Apply();
+
+        Assert.Equal("From is larger than To.", editor.Error);
+        Assert.Equal(new RangeValue(2, 4), editor.Value);
     }
 
     [Fact]
@@ -163,7 +173,7 @@ public sealed class FilterEditorTests
     {
         var editor = new DateRangeFilterViewModel(TestFilters.OptionDates, localizer);
 
-        Assert.Equal(["Any time", "Today", "This year"], editor.Presets.Select(preset => preset.Text));
+        Assert.Equal(["Any time", "Today", "This year", "Custom"], editor.Presets.Select(preset => preset.Text));
     }
 
     [Fact]
@@ -282,6 +292,45 @@ public sealed class FilterEditorTests
 
         Assert.Null(editor.Value);
         Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Date_CustomAfterAPreset_AppliesTheDaysShown()
+    {
+        var editor = new DateRangeFilterViewModel(new DatedPresets(), localizer);
+        editor.SelectedPreset = editor.Presets.First(preset => preset.Id == "last-7-days");
+        var changes = 0;
+        editor.ValueChanged += (_, _) => changes++;
+
+        editor.SelectedPreset = editor.Presets.First(preset => preset.Id == FilterPresetList.Custom);
+
+        Assert.Equal(1, changes);
+        var value = Assert.IsType<DateRangeValue>(editor.Value);
+        Assert.Null(value.Preset);
+        Assert.NotNull(value.From);
+    }
+
+    [Theory]
+    [InlineData("file-format", "Search formats…")]
+    [InlineData("collection", "Search collections…")]
+    public void AListSearchBox_SaysWhatItSearches(string id, string prompt) =>
+        Assert.Equal(prompt, new MultiSelectFilterViewModel(new FilterGroupTests.Fact(id, 1, FilterGroup.Media), localizer).SearchPrompt);
+
+    private sealed class DatedPresets : FilterDefinition<DateRangeValue>, IFilterPresets, IFilterPresetDates
+    {
+        public override string Id => "dated";
+
+        public override string DisplayNameKey => "Filter_Test_date";
+
+        public override int Order => 1;
+
+        public override FilterValueKind Kind => FilterValueKind.DateRange;
+
+        public IReadOnlyList<FilterPreset> Presets { get; } = [new("last-7-days", "Filter_Test_last7")];
+
+        public (DateTime First, DateTime Last)? DaysOf(string preset) => (new DateTime(2026, 3, 1), new DateTime(2026, 3, 7));
+
+        protected override string? ToSql(DateRangeValue value, IFilterSql sql) => "1";
     }
 
     private sealed class UnknownKindFilter : FilterDefinition<BooleanValue>

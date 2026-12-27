@@ -17,7 +17,7 @@ internal sealed class NewSuggestionsFilter : FilterDefinition<BooleanValue>
     public override string DisplayNameKey => "Filter_NewSuggestions";
 
     /// <inheritdoc />
-    public override int Order => 530;
+    public override int Order => 520;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Boolean;

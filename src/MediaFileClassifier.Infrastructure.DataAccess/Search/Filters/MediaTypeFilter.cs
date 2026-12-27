@@ -25,6 +25,9 @@ internal sealed class MediaTypeFilter : FilterDefinition<MultiSelectValue>, IFil
     public override int Order => 100;
 
     /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Media;
+
+    /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;
 
     /// <inheritdoc />

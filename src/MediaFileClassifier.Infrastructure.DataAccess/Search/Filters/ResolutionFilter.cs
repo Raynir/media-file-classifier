@@ -53,6 +53,9 @@ internal sealed class ResolutionFilter : FilterDefinition<ResolutionValue>, IFil
     public override int Order => 400;
 
     /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Media;
+
+    /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Resolution;
 
     /// <inheritdoc />

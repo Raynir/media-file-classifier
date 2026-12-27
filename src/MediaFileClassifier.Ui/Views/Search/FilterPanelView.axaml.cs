@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Data.Converters;
 using MediaFileClassifier.Ui.Localization;
@@ -18,6 +20,7 @@ public partial class FilterPanelView : UserControl
     {
         InitializeComponent();
         AddHandler(LostFocusEvent, OnLostFocus, RoutingStrategies.Bubble);
+        AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
     }
 
     /// <summary>
@@ -35,6 +38,28 @@ public partial class FilterPanelView : UserControl
         if (e.Source is TextBox { DataContext: FilterEditorViewModel editor })
         {
             editor.Normalize();
+        }
+    }
+
+    // Left and Right close and open a group, and move a switch at once; the switch is one Tab stop.
+    private static void OnKeys(object? sender, KeyEventArgs e)
+    {
+        var delta = e.Key switch { Key.Left => -1, Key.Right => 1, _ => 0 };
+        if (delta == 0 || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        if (e.Source is ToggleButton { DataContext: FilterGroupViewModel group } header && header.Classes.Contains("FilterGroup"))
+        {
+            group.IsExpanded = delta > 0;
+            e.Handled = true;
+        }
+        else if (e.Source is RadioButton { DataContext: YesNoFilterViewModel choice, Parent: Panel segments } radio && radio.Classes.Contains("Segment"))
+        {
+            choice.Move(delta);
+            segments.Children.OfType<RadioButton>().FirstOrDefault(part => part.IsChecked == true)?.Focus(NavigationMethod.Directional);
+            e.Handled = true;
         }
     }
 }

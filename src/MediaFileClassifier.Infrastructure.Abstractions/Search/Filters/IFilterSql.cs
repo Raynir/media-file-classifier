@@ -13,6 +13,11 @@ public interface IFilterSql
     string ItemId { get; }
 
     /// <summary>
+    /// Gets the SQL of the item's row number in the text index (<c>search_text.rowid</c>).
+    /// </summary>
+    string DocumentId { get; }
+
+    /// <summary>
     /// Gets the item date: the date taken (UTC when its offset is known), else the file modification time, in Unix
     /// milliseconds. Reading it joins the technical metadata.
     /// </summary>

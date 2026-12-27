@@ -28,6 +28,9 @@ internal sealed class CollectionFilter(ILibrarySession session) : FilterDefiniti
     public override int Order => 650;
 
     /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Places;
+
+    /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;
 
     /// <inheritdoc />

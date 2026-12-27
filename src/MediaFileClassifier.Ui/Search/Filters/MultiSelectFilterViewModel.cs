@@ -49,6 +49,11 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
     public bool HasSearch => Options.Count > SearchThreshold;
 
     /// <summary>
+    /// Gets the search box's placeholder and accessible name, which says what the list holds.
+    /// </summary>
+    public string SearchPrompt => Localizer.Get(Id == "file-format" ? "Filter_Format_Search" : "Filter_Collection_Search");
+
+    /// <summary>
     /// Gets a value indicating whether a search matches no option.
     /// </summary>
     public bool HasNoMatch => HasSearch && VisibleOptions.Count == 0;

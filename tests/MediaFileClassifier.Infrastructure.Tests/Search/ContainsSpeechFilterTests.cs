@@ -38,12 +38,12 @@ public sealed class ContainsSpeechFilterTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Off_FiltersNothing()
+    public async Task No_LeavesTheItemsWithSpeechOut()
     {
         var items = await AddAsync(3);
         await StoreAsync(items[0], TranscriptKind.Speech);
 
-        Assert.Equal(3, (await SearchAsync(false)).Count);
+        Assert.Equal(2, (await SearchAsync(false)).Count);
     }
 
     [Fact]

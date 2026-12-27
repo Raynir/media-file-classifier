@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 
 namespace MediaFileClassifier.Domain.Tests.Metadata;
 
@@ -167,7 +168,7 @@ public sealed class ItemMetadataTests
     [Fact]
     public void RejectedTag_HidesTechnicalTag()
     {
-        Metadata.SetTechnicalTags([TagName.From("vacation")], fixture.Now);
+        Metadata.SetTechnicalTags([TagName.From("vacation")], TagRuleSet.Empty, fixture.Now);
 
         Metadata.RejectTag(TagName.From("vacation"), fixture.Tick());
 
@@ -205,7 +206,7 @@ public sealed class ItemMetadataTests
     [Fact]
     public void Tags_AreDeduplicatedAcrossSources()
     {
-        Metadata.SetTechnicalTags([TagName.From("Beach")], fixture.Now);
+        Metadata.SetTechnicalTags([TagName.From("Beach")], TagRuleSet.Empty, fixture.Now);
         fixture.Analyze(null, ["beach"]);
         Metadata.AddTag(TagName.From("BEACH"), fixture.Tick());
 

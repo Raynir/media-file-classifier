@@ -135,6 +135,9 @@ public static class UseCasesModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoPictures.RedoPictureStage>());
         services.TryAddSingleton<Maintenance.RedoOnDecoderAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();
+        services.TryAddSingleton<Tags.Operations.TagOperationQueue>();
+        services.TryAddSingleton<Tags.Operations.TagOperationRequests>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Tags.Operations.TagOperationStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Analysis.Pipeline.AnalysisStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExceptionClassifier, ImportExceptionClassifier>());
         return services;

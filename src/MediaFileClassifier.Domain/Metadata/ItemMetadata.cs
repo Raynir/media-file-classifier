@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.Domain.Tags;
 
 namespace MediaFileClassifier.Domain.Metadata;
 
@@ -294,16 +295,19 @@ public sealed partial class ItemMetadata
     }
 
     /// <summary>
-    /// Replaces the tags read from the file, e.g. embedded keywords.
+    /// Replaces the tags read from the file, e.g. embedded keywords. The library's tag rules apply (D1178), and nothing
+    /// else changes the keywords.
     /// </summary>
     /// <param name="names">The new technical tags.</param>
+    /// <param name="rules">The library's tag rules.</param>
     /// <param name="now">Current time.</param>
-    public void SetTechnicalTags(IEnumerable<TagName> names, DateTimeOffset now)
+    public void SetTechnicalTags(IEnumerable<TagName> names, TagRuleSet rules, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(rules);
 
         tags.RemoveAll(tag => tag.Source == MetadataSource.Technical);
-        tags.AddRange(names.Distinct().Select(name => TagAssignment.Technical(ItemId, name, now)));
+        tags.AddRange(rules.Apply([.. names.Distinct().Select(name => TagAssignment.Technical(ItemId, name, now))]));
     }
 
     /// <summary>

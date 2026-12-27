@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Matching;
 using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
+using MediaFileClassifier.UseCases.Tags.Operations;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -24,6 +25,7 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 /// <param name="logger">Logger.</param>
 /// <param name="reader">Opens the package, or <c>null</c> where packages can't be read: the other jobs still run there.</param>
 /// <param name="matchers">Matches its items with the library's, or <c>null</c> like the reader.</param>
+/// <param name="tagOperations">The library-wide tag changes, which don't run during an import (D1182).</param>
 public sealed class ImportPackageStage(
     PackageImports imports,
     ISender sender,
@@ -31,7 +33,8 @@ public sealed class ImportPackageStage(
     TimeProvider clock,
     ILogger<ImportPackageStage> logger,
     ILibraryPackageReader? reader = null,
-    IFileMatcherFactory? matchers = null) : ILimitExemptStage
+    IFileMatcherFactory? matchers = null,
+    TagOperationQueue? tagOperations = null) : ILimitExemptStage
 {
     private const int CopyBufferSize = 1 << 20;
 
@@ -159,6 +162,9 @@ public sealed class ImportPackageStage(
         var started = Stopwatch.GetTimestamp();
         var library = run.Library;
         imports.Report(new PackageImportProgress(PackageImportStage.Backup));
+
+        // A library-wide tag change that is running ends first: the backup would hold half of it, and undoing the import would bring that back.
+        using var tags = tagOperations is null ? null : await tagOperations.HoldAsync(cancellationToken).ConfigureAwait(false);
         var backup = await sender.Send(new CreateLibraryBackupCommand { Library = library, LeaveOutUnfinishedJobs = PackageImportJobs.Job }, cancellationToken).ConfigureAwait(false);
         run.BackupPath = backup.Backup?.Path ?? throw BackupFailed(backup.Failure, library.Layout);
 

@@ -10,6 +10,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Searches;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -477,7 +478,7 @@ internal static class ProductionBenchmark
                     metadata =>
                     {
                         metadata.SetTechnicalValues(values);
-                        metadata.SetTechnicalTags(tags, now);
+                        metadata.SetTechnicalTags(tags, TagRuleSet.Empty, now);
                     },
                     token);
                 if (Interlocked.Increment(ref done) % 10_000 == 0)

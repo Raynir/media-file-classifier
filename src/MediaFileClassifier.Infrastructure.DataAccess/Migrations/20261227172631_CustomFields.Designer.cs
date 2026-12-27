@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
 {
     [DbContext(typeof(LibraryDbContext))]
-    [Migration("20261227164402_CustomFields")]
+    [Migration("20261227172631_CustomFields")]
     partial class CustomFields
     {
         /// <inheritdoc />
@@ -1644,6 +1644,116 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .IsUnique();
 
                     b.ToTable("search_history_entry");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Tags.TagOperation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Blocks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("blocks");
+
+                    b.Property<long>("ChangedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedItems")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("changed_items");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("JobId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("job_id");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("OperationId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("operation_id");
+
+                    b.Property<string>("OtherForm")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("other_form");
+
+                    b.Property<int>("RestoredItems")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("restored_items");
+
+                    b.Property<string>("RuleChanges")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("rule_changes");
+
+                    b.Property<int>("SkippedItems")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("skipped_items");
+
+                    b.Property<string>("Sources")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sources");
+
+                    b.Property<int>("State")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Target")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("target");
+
+                    b.Property<int>("TotalItems")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("total_items");
+
+                    b.Property<int?>("Waiting")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("waiting");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationId")
+                        .IsUnique();
+
+                    b.ToTable("tag_operation");
+                });
+
+            modelBuilder.Entity("MediaFileClassifier.Domain.Tags.TagRule", b =>
+                {
+                    b.Property<string>("TagKey")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tag_key");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("OtherForm")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("other_form");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Target")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("target");
+
+                    b.HasKey("TagKey");
+
+                    b.ToTable("tag_rule");
                 });
 
             modelBuilder.Entity("MediaFileClassifier.Domain.Transcripts.Transcript", b =>

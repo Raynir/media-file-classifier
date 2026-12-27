@@ -167,7 +167,8 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
                 var hadStaged = metadata.GetStagedRun(run.Analyzer) is not null;
                 var before = MetadataSnapshot.Of(metadata);
-                var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
+                var rules = await TagRuleRepository.LoadAsync(db, token).ConfigureAwait(false);
+                var application = metadata.ApplyRun(run, values, rules.Apply(tags), retainedPreviousRuns);
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, before, MetadataOperation.Analysis(run, jobId), timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
                 if (transcript is not null)
@@ -227,7 +228,8 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             {
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
                 var before = MetadataSnapshot.Of(metadata);
-                var application = metadata.StageRun(run, values, tags);
+                var rules = await TagRuleRepository.LoadAsync(db, token).ConfigureAwait(false);
+                var application = metadata.StageRun(run, values, rules.Apply(tags));
                 await ItemMetadataRepository.ReplaceAsync(db, metadata, before, MetadataOperation.Analysis(run, null), timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
                 if (transcript is not null)

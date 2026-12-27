@@ -353,7 +353,7 @@ internal sealed class DescriberItemAnalyzer(IAiProviderRegistry registry, IProvi
         AddList(values, run, fields, DescriberFields.Actions, DescriptiveField.Actions, description.Actions, now);
         AddList(values, run, fields, DescriberFields.Emotions, DescriptiveField.Emotions, description.Emotions, now);
         List<TagAssignment> tags = fields.HasFlag(DescriberFields.Tags)
-            ? [.. tagNormalizer.Normalize(description.Tags, description.TagsRu)
+            ? [.. tagNormalizer.Normalize(description.Tags, description.TagsRu, await context.Library.TagRules.GetAsync(cancellationToken).ConfigureAwait(false))
                 .Take(context.Settings.MaxTags ?? AnalysisProfile.DefaultMaxTags)
                 .Select(tag => TagAssignment.Ai(run, tag.Tag, null, now, tag.OtherForm))]
             : [];

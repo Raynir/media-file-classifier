@@ -148,4 +148,23 @@ public sealed class CustomFieldDefinitionTests : CustomFieldTestBase
         Assert.Empty((await SendAsync(new GetCustomFieldsQuery(IncludeUsage: true))).Deleted);
         Assert.Equal(CustomFieldErrorCode.NotFound, (await SendAsync(new UndoCustomFieldOperationCommand(deleted.OperationId!.Value))).Error);
     }
+
+    [Fact]
+    public async Task UndoOfADeletion_MayGoPast50Fields()
+    {
+        var deleted = await CreateAsync("Deleted", CustomFieldType.Text);
+        for (var number = 1; number < CustomFieldLimits.Fields; number++)
+        {
+            await CreateAsync($"Field {number}", CustomFieldType.Text);
+        }
+
+        var deletion = await SendAsync(new DeleteCustomFieldCommand(deleted));
+        await CreateAsync("Last", CustomFieldType.Text);
+
+        var undone = await SendAsync(new UndoCustomFieldOperationCommand(deletion.OperationId!.Value));
+
+        Assert.Null(undone.Error);
+        Assert.Equal(CustomFieldLimits.Fields + 1, (await NamesAsync()).Length);
+        Assert.Equal(CustomFieldErrorCode.TooManyFields, (await SendAsync(new CreateCustomFieldCommand("More", CustomFieldType.Text))).Error);
+    }
 }

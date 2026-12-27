@@ -10,6 +10,7 @@ using MediaFileClassifier.UseCases.CustomFields.DeleteCustomFieldChoice;
 using MediaFileClassifier.UseCases.CustomFields.GetCustomFields;
 using MediaFileClassifier.UseCases.CustomFields.UndoCustomFieldOperation;
 using MediaFileClassifier.UseCases.CustomFields.UpdateCustomField;
+using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.UndoOperation;
 
 namespace MediaFileClassifier.Infrastructure.Tests.CustomFields;
@@ -217,6 +218,23 @@ public sealed class CustomFieldRewriteTests : CustomFieldTestBase
         Assert.Equal(birthday, await GetAsync(Bed.Item, field));
         Assert.Equal(trip, await GetAsync(second, field));
         Assert.Equal(["Wedding", "Birthday", "Trip"], (await FieldAsync(field)).Choices.Select(choice => choice.Name));
+    }
+
+    [Fact]
+    public async Task UndoOfAChoiceDeletion_WhenItsNameIsTaken_RestoresItUnderAnotherName()
+    {
+        var field = await CreateAsync("Event", CustomFieldType.Choice, "Wedding", "Trip");
+        var trip = await ChoiceAsync(field, "Trip");
+        await SetAsync(Bed.Item, field, trip);
+        var deleted = await SendAsync(new DeleteCustomFieldChoiceCommand(trip.ChoiceId!.Value, null));
+        await SendAsync(new EditMetadataCommand([(await Bed.AddItemAsync(2)).Id], [new MetadataEdit.SetCustomChoice(field, "trip")]));
+
+        var undone = await SendAsync(new UndoCustomFieldOperationCommand(deleted.OperationId!.Value));
+
+        Assert.Null(undone.Error);
+        Assert.Equal(["trip", "Trip (restored)", "Wedding"], (await FieldAsync(field)).Choices.Select(choice => choice.Name).Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal("Trip (restored)", (await GetAsync(Bed.Item, field))?.ChoiceName);
+        Assert.Equal([Bed.Item.Id], await SearchAsync("restored"));
     }
 
     [Fact]

@@ -21,6 +21,7 @@ internal sealed class SamplePackageLibrary : IAsyncDisposable
     private SamplePackageLibrary(LibraryTestBed bed)
     {
         Bed = bed;
+        bed.ChecksHistory = false; // The rows are written straight into the tables.
     }
 
     public LibraryTestBed Bed { get; }

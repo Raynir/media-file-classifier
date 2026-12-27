@@ -172,6 +172,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public IAnalyzerStateRepository AnalyzerStates => throw new NotSupportedException();
 
+        public IMetadataHistoryRepository MetadataHistory => null!;
+
         public IActivityRepository Activity { get; } = new MediaFileClassifier.Testing.Activity.InMemoryActivityRepository();
 
         // LibraryStatisticsMonitor reads this to watch for group changes; nothing here changes.

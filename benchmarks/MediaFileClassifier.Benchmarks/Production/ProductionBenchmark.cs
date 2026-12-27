@@ -8,6 +8,7 @@ using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -472,6 +473,7 @@ internal static class ProductionBenchmark
                 var tags = entry.Tags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(TagName.From).ToList();
                 await library.Metadata.UpdateAsync(
                     entry.Id,
+                    new MetadataOperation(MetadataOperationKind.FileRead),
                     metadata =>
                     {
                         metadata.SetTechnicalValues(values);

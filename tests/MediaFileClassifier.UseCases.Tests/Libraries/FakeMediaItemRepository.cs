@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
 namespace MediaFileClassifier.UseCases.Tests.Libraries;
@@ -179,6 +180,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public async Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
         IReadOnlyCollection<Id<MediaItem>> ids,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         ReviewOutcome outcome,
         DateTimeOffset now,
@@ -200,6 +202,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
         IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();

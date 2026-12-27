@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Metadata.SuggestTags;
@@ -77,18 +78,18 @@ public sealed class SuggestTagsQueryTests : IDisposable
 
         public Task<IReadOnlyDictionary<Id<MediaItem>, ItemMetadata>> GetManyAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<(ItemMetadata Metadata, TResult Result)> UpdateAsync<TResult>(Id<MediaItem> itemId, Func<ItemMetadata, TResult> change, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<(ItemMetadata Metadata, TResult Result)> UpdateAsync<TResult>(Id<MediaItem> itemId, MetadataOperation operation, Func<ItemMetadata, TResult> change, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<ItemMetadata> UpdateAsync(Id<MediaItem> itemId, Action<ItemMetadata> change, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ItemMetadata> UpdateAsync(Id<MediaItem> itemId, MetadataOperation operation, Action<ItemMetadata> change, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<Id<MediaItem>>> UpdateManyAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, Func<ItemMetadata, bool> change, Action<IReadOnlyList<Id<MediaItem>>>? written = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Id<MediaItem>>> UpdateManyAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, Func<ItemMetadata, bool> change, Action<IReadOnlyList<Id<MediaItem>>>? written = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task AddTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, TagName tag, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task AddTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, TagName tag, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task RemoveTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, TagName tag, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task RemoveTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, TagName tag, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<(TagName Tag, int ItemCount)>> GetUserTagsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task RemoveAiResultsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task RemoveAiResultsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

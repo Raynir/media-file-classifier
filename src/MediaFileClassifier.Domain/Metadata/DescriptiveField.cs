@@ -2,6 +2,7 @@ namespace MediaFileClassifier.Domain.Metadata;
 
 /// <summary>
 /// Descriptive metadata fields (spec 1.4). Each value records its source; see <see cref="DescriptiveFields"/> for the field kinds.
+/// Never rename a member: the edit history stores the names.
 /// </summary>
 public enum DescriptiveField
 {

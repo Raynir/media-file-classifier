@@ -1,4 +1,6 @@
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
@@ -55,6 +57,11 @@ internal sealed record AnalyzerContext(IOpenLibrary Library, MediaItem Item, Ana
     public bool Staged { get; init; }
 
     /// <summary>
+    /// Gets the job the analysis runs in, for the edit history (E07-S07).
+    /// </summary>
+    public Id<ProcessingJob>? JobId { get; init; }
+
+    /// <summary>
     /// Stores an analyzer's completed run with its state: applied, or staged when the job stages its results.
     /// </summary>
     /// <param name="run">The completed run.</param>
@@ -66,7 +73,7 @@ internal sealed record AnalyzerContext(IOpenLibrary Library, MediaItem Item, Ana
     public Task StoreRunAsync(AnalysisRun run, IReadOnlyCollection<AiFieldValue> values, IReadOnlyCollection<TagAssignment> tags, AnalyzerState state, CancellationToken cancellationToken) =>
         Staged
             ? Library.AnalyzerStates.StageRunAsync(run, values, tags, state, cancellationToken)
-            : Library.AnalyzerStates.ApplyRunAsync(run, values, tags, Library.Library.Settings.RetainedPreviousRuns, state, cancellationToken);
+            : Library.AnalyzerStates.ApplyRunAsync(run, values, tags, Library.Library.Settings.RetainedPreviousRuns, state, JobId, cancellationToken);
 }
 
 /// <summary>

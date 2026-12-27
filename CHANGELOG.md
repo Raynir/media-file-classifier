@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- Edit history, without windows yet (MFC-527, MFC-1226, E07-S07): the library logs every change of an item's fields and tags with the old value and what caused it: edits, bulk edits, reviews, analysis, imports and merges. A logged operation can be undone later, also after a restart; values changed since then stay as they are. The history starts when the library is created or upgraded to schema 34.
 - XMP sidecar writer and lookup (MFC-206, E07-S10), not used by the app yet: titles, descriptions and tags are merged into an existing `photo.jpg.xmp` or `photo.xmp`, keeping everything other tools stored there, or written to a new `photo.jpg.xmp`. A `photo.xmp` that several files could share is never changed, and a damaged, locked or read-only sidecar is left as it is and reported.
 - Keyframes by scene (MFC-201, E06-S13): analysis finds the scene changes of a video with FFmpeg and looks at every scene, up to 16, so short scenes aren't missed. Videos longer than 10 minutes get a faster check that can miss some. Settings ▸ Processing turns it off or changes the limit. Videos already analyzed keep their keyframes until they are analyzed again.
 - Evaluation: a `text-check` command times a vision model with and without "Skip pictures without text" (MFC-399, E06-S14). On photos mostly without text the option saves 18% of the OCR time. Tesseract was measured and is not added: it makes three times the errors of the built-in OCR (MFC-397).

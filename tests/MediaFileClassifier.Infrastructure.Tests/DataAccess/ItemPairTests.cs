@@ -489,7 +489,7 @@ public sealed partial class ItemPairTests : IAsyncLifetime
         await bed.Session.SetCurrentAsync(Library);
         await updater.UpdateAsync(Library, [], Token);
 
-        Assert.Equal(33, Library.Library.SchemaVersion);
+        Assert.Equal(Domain.Libraries.Library.CurrentSchemaVersion, Library.Library.SchemaVersion);
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
         await AssertEditedAsync(jpeg, "kept");
         Assert.Equal([jpeg.Id], await SearchAsync(new SearchQuery { Text = "IMG" }));

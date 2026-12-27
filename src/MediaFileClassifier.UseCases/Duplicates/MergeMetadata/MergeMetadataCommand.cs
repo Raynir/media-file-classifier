@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Collections;
@@ -24,7 +25,13 @@ namespace MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
 public sealed record MergeMetadataCommand(
     Id<MediaItem> KeeperId,
     IReadOnlyList<Id<MediaItem>> MemberIds,
-    IReadOnlyDictionary<DescriptiveField, FieldValue>? Choices = null) : IRequest<MergeMetadataResult>;
+    IReadOnlyDictionary<DescriptiveField, FieldValue>? Choices = null) : IRequest<MergeMetadataResult>
+{
+    /// <summary>
+    /// Gets the operation the merge belongs to, for the edit history (E07-S07).
+    /// </summary>
+    public MetadataOperation Operation { get; init; } = new(MetadataOperationKind.DuplicateMerge);
+}
 
 /// <summary>
 /// The outcome of <see cref="MergeMetadataCommand"/>.
@@ -144,6 +151,7 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
         UserLayerSnapshot? before = null;
         var (metadata, outcome) = await library.Metadata.UpdateAsync(
             request.KeeperId,
+            request.Operation,
             keeperMetadata =>
             {
                 before = keeperMetadata.CaptureUserLayer();

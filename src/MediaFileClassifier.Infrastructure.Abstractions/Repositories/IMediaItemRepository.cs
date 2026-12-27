@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
@@ -216,6 +217,7 @@ public interface IMediaItemRepository
     /// never queued, D620), are skipped.
     /// </summary>
     /// <param name="ids">The item IDs.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="change">Changes one item's metadata, on the writer's thread; returns whether it changed anything.</param>
     /// <param name="outcome">The review outcome every item gets.</param>
     /// <param name="now">The change time, which becomes the review date.</param>
@@ -226,6 +228,7 @@ public interface IMediaItemRepository
     /// <returns>The IDs of the items reviewed: those that exist and have an active AI run.</returns>
     Task<IReadOnlyList<Id<MediaItem>>> ReviewAsync(
         IReadOnlyCollection<Id<MediaItem>> ids,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         ReviewOutcome outcome,
         DateTimeOffset now,
@@ -239,12 +242,14 @@ public interface IMediaItemRepository
     /// rewritten with the metadata. Items that no longer exist are skipped.
     /// </summary>
     /// <param name="states">Each item with the review state to put back.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="change">Changes one item's metadata, on the writer's thread; returns whether it changed anything.</param>
     /// <param name="restored">Receives, after each batch is stored, the items it put back.</param>
     /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
     /// <returns>The IDs of the items put back.</returns>
     Task<IReadOnlyList<Id<MediaItem>>> RestoreReviewAsync(
         IReadOnlyDictionary<Id<MediaItem>, ReviewState> states,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         Action<IReadOnlyList<Id<MediaItem>>>? restored = null,
         CancellationToken cancellationToken = default);

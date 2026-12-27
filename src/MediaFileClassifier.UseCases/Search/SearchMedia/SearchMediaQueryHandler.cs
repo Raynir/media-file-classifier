@@ -1,9 +1,6 @@
-using MediaFileClassifier.Domain.Searches;
-using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.Search.Filters;
-using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 using MediaFileClassifier.UseCases.Search.Query;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -28,132 +25,39 @@ public sealed class SearchMediaQueryHandler(
     QueryMapper operators,
     ILogger<SearchMediaQueryHandler> logger) : IRequestHandler<SearchMediaQuery, MediaSearchResults>
 {
+    private readonly MediaSearchPlanner planner = new(encoder, filters, operators, logger);
+
     /// <inheritdoc />
     public async Task<MediaSearchResults> Handle(SearchMediaQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.ReferenceImage is { } image)
+        var plan = await planner.PlanAsync(request, cancellationToken).ConfigureAwait(false);
+        if (plan.Query is not { } query)
         {
-            return await SearchByImageAsync(request, image, request.Filters.ApplyTo(request.Filter, filters), cancellationToken).ConfigureAwait(false);
+            return new MediaSearchResults([], 0, [], SearchMode.Image, plan.Status);
         }
 
-        // Operators in the text (E09-S10) set filters, replacing the panel's value for the same filter, and add
-        // conditions on the indexed text; the words left are searched as before.
-        var query = await operators.MapAsync(QueryParser.Parse(SearchText.Normalise(request.Text)), cancellationToken).ConfigureAwait(false);
-        var filter = query.ApplyTo(query.ApplyTo(request.Filters).ApplyTo(request.Filter, filters));
-        var text = query.Text;
-        if (text.Length == 0)
+        var results = await index.SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        if (request.ReferenceImage is not null)
         {
-            var listed = await index.SearchAsync(
-                new SearchQuery
-                {
-                    Filter = filter,
-                    Sort = request.Sort == SortMode.Relevance ? SortMode.Date : request.Sort,
-                    ReverseSort = request.ReverseSort,
-                    Offset = request.Offset,
-                    Limit = request.Limit,
-                    IncludeMatchedFields = false,
-                },
-                cancellationToken).ConfigureAwait(false);
-            return new MediaSearchResults(listed.Hits, listed.TotalCount, [], SearchMode.Browse, SemanticSearchStatus.NotNeeded);
+            // Without a vector the index would list every item, which isn't an answer to "find this picture".
+            return results.VectorSearchSkipped
+                ? new MediaSearchResults([], 0, [], SearchMode.Image, SemanticSearchStatus.IndexNotReady)
+                : new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Image, SemanticSearchStatus.Used, SkippedCount: results.SkippedCount) { LimitReached = results.LimitReached };
         }
 
-        var (vector, status) = await EncodeAsync(text, cancellationToken).ConfigureAwait(false);
-        var results = await index.SearchAsync(
-            new SearchQuery
-            {
-                Text = text,
-                Vector = vector,
-                Filter = filter,
-                Sort = request.Sort,
-                ReverseSort = request.ReverseSort,
-                Offset = request.Offset,
-                Limit = request.Limit,
-                IncludeMatchedFields = request.IncludeMatchedFields,
-                RelevanceCut = vector is null ? null : await FindCutAsync(cancellationToken).ConfigureAwait(false),
-                IncludeLessRelevant = request.ShowLessRelevant,
-            },
-            cancellationToken).ConfigureAwait(false);
-
-        if (results.VectorSearchSkipped)
+        if (query.Text is null)
         {
-            status = SemanticSearchStatus.IndexNotReady;
+            return new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Browse, SemanticSearchStatus.NotNeeded);
         }
 
+        var status = results.VectorSearchSkipped ? SemanticSearchStatus.IndexNotReady : plan.Status;
         var mode = (status == SemanticSearchStatus.Used, results.Terms.Count > 0) switch
         {
             (true, true) => SearchMode.Hybrid,
             (true, false) => SearchMode.Semantic,
             _ => SearchMode.Keyword,
         };
-        return new MediaSearchResults(results.Hits, results.TotalCount, results.Terms, mode, status, results.LessRelevantCount, results.SkippedCount);
-    }
-
-    // No relevance cut (decided for E09-S04): the text thresholds don't fit image-to-image similarities, which are much
-    // higher; E09-S05 measures one. The index returns at most its vector candidate limit, ranked by similarity.
-    private async Task<MediaSearchResults> SearchByImageAsync(SearchMediaQuery request, ReferenceImage image, SearchFilter filter, CancellationToken cancellationToken)
-    {
-        var (vector, status) = await EncodeImageAsync(image, cancellationToken).ConfigureAwait(false);
-        if (vector is null)
-        {
-            return new MediaSearchResults([], 0, [], SearchMode.Image, status);
-        }
-
-        var results = await index.SearchAsync(
-            new SearchQuery
-            {
-                Vector = vector,
-                Filter = filter,
-                Sort = request.Sort,
-                ReverseSort = request.ReverseSort,
-                Offset = request.Offset,
-                Limit = request.Limit,
-            },
-            cancellationToken).ConfigureAwait(false);
-
-        // Without a vector the index would list every item, which isn't an answer to "find this picture".
-        return results.VectorSearchSkipped
-            ? new MediaSearchResults([], 0, [], SearchMode.Image, SemanticSearchStatus.IndexNotReady)
-            : new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Image, SemanticSearchStatus.Used, SkippedCount: results.SkippedCount);
-    }
-
-    // The same provider the encoder picks: the active search model's text embedder (E06-S07-T05).
-    private async Task<SemanticRelevanceCut?> FindCutAsync(CancellationToken cancellationToken) =>
-        await encoder.FindTextProviderAsync(cancellationToken).ConfigureAwait(false) is { } provider ? SemanticRelevanceThresholds.For(provider.Model) : null;
-
-    private async Task<(SearchVector? Vector, SemanticSearchStatus Status)> EncodeAsync(string text, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var vector = await encoder.EncodeTextAsync(text, cancellationToken).ConfigureAwait(false);
-            return vector is null ? (null, SemanticSearchStatus.Unavailable) : (vector, SemanticSearchStatus.Used);
-        }
-        catch (AiProviderException exception) when (exception.Kind == AiFailureKind.ModelMissing)
-        {
-            return (null, SemanticSearchStatus.ModelMissing);
-        }
-        catch (AiProviderException exception)
-        {
-            logger.LogWarning(exception, "Encoding a search query failed; searching by keyword only");
-            return (null, SemanticSearchStatus.Failed);
-        }
-    }
-
-    private async Task<(SearchVector? Vector, SemanticSearchStatus Status)> EncodeImageAsync(ReferenceImage image, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var vector = await encoder.EncodeImageAsync(image.Image, image.StoredVector, cancellationToken).ConfigureAwait(false);
-            return vector is null ? (null, SemanticSearchStatus.Unavailable) : (vector, SemanticSearchStatus.Used);
-        }
-        catch (AiProviderException exception) when (exception.Kind == AiFailureKind.ModelMissing)
-        {
-            return (null, SemanticSearchStatus.ModelMissing);
-        }
-        catch (AiProviderException exception)
-        {
-            logger.LogWarning(exception, "Encoding the reference image {Name} failed", image.Name);
-            return (null, SemanticSearchStatus.Failed);
-        }
+        return new MediaSearchResults(results.Hits, results.TotalCount, results.Terms, mode, status, results.LessRelevantCount, results.SkippedCount) { LimitReached = results.LimitReached };
     }
 }

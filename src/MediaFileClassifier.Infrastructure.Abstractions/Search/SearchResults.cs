@@ -38,6 +38,13 @@ public sealed record SearchResults(IReadOnlyList<SearchHit> Hits, int TotalCount
     /// model, so they made up the query; 0 for other queries.
     /// </summary>
     public int QueryItemsUsed { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a list of the ranking stopped at <see cref="SearchRankingOptions.CandidateLimit"/>
+    /// and may have left results out. A full vector list whose last hit is below <see cref="SearchQuery.RelevanceCut"/>
+    /// left out nothing that would show, so it doesn't count.
+    /// </summary>
+    public bool LimitReached { get; init; }
 }
 
 /// <summary>

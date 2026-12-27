@@ -9,7 +9,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// Excluded items never reach the search results, so they aren't offered. Unknown values are ignored, and a value with
 /// none known matches nothing.
 /// </summary>
-internal sealed class StatusFilter : FilterDefinition<MultiSelectValue>, IFilterOptions
+internal sealed class StatusFilter : FilterDefinition<MultiSelectValue>, IListFacet
 {
     /// <summary>
     /// The filter's ID.

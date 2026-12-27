@@ -139,6 +139,7 @@ internal static class ProductionBenchmark
 
         var libraryDirectory = Path.Combine(options.WorkDirectory, "Bench.mfc");
         using var services = new ServiceCollection()
+            .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddDataAccess()
             .BuildServiceProvider();

@@ -51,7 +51,7 @@ internal sealed class StatusFilter : FilterDefinition<MultiSelectValue>, IFilter
     public override string DisplayNameKey => "Filter_Status";
 
     /// <inheritdoc />
-    public override int Order => 500;
+    public override int Order => 540;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;

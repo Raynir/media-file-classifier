@@ -19,14 +19,15 @@ internal sealed class HasDuplicatesFilter : FilterDefinition<BooleanValue>
     public override string DisplayNameKey => "Filter_HasDuplicates";
 
     /// <inheritdoc />
-    public override int Order => 540;
+    public override int Order => 510;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Boolean;
 
     /// <inheritdoc />
-    protected override string? ToSql(BooleanValue value, IFilterSql sql) =>
-        value.Value
-            ? $"""EXISTS (SELECT 1 FROM "duplicate_group_member" m JOIN "duplicate_group" g ON g."id" = m."group_id" WHERE m."item_id" = {sql.ItemId} AND g."state" = 0)"""
-            : null;
+    protected override string? ToSql(BooleanValue value, IFilterSql sql)
+    {
+        var has = $"""EXISTS (SELECT 1 FROM "duplicate_group_member" m JOIN "duplicate_group" g ON g."id" = m."group_id" WHERE m."item_id" = {sql.ItemId} AND g."state" = 0)""";
+        return value.Value ? has : $"NOT {has}";
+    }
 }

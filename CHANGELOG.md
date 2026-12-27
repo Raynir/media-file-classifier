@@ -6,6 +6,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- New filters: duration, file size, orientation, contains text, import date and has location (MFC-765).
+- The Filters panel is in groups that collapse, and each yes/no filter can be set to Any, Yes or No (MFC-1229).
 - Keyframes by scene (MFC-201, E06-S13): analysis finds the scene changes of a video with FFmpeg and looks at every scene, up to 16, so short scenes aren't missed. Videos longer than 10 minutes get a faster check that can miss some. Settings ▸ Processing turns it off or changes the limit. Videos already analyzed keep their keyframes until they are analyzed again.
 
 ### Fixed

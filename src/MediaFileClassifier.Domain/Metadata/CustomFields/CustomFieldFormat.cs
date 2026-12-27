@@ -32,7 +32,7 @@ public static partial class CustomFieldFormat
         {
             CustomFieldType.Text => value.Text!,
             CustomFieldType.Number => Number(value, culture),
-            CustomFieldType.Date => value.Date!.Value.ToString(DatePattern(culture), culture),
+            CustomFieldType.Date => Date(value.Date!.Value, culture),
             CustomFieldType.Choice => value.ChoiceName ?? string.Empty,
             _ => value.Rating!.Value.ToString(CultureInfo.InvariantCulture),
         };
@@ -96,7 +96,7 @@ public static partial class CustomFieldFormat
         ArgumentNullException.ThrowIfNull(culture);
 
         var pattern = DatePattern(culture);
-        var single = pattern.Replace("dd", "d", StringComparison.Ordinal).Replace("MM", "M", StringComparison.Ordinal);
+        var single = TwoDigits().Replace(pattern, "$1");
         value = DateOnly.TryParseExact(text, IsoDate, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var date)
             || DateOnly.TryParseExact(text, [pattern, single, single.Replace("yyyy", "yy", StringComparison.Ordinal)], culture, DateTimeStyles.AllowWhiteSpaces, out date)
             ? CustomFieldValue.FromDate(date)
@@ -154,6 +154,16 @@ public static partial class CustomFieldFormat
 
     private static string Number(CustomFieldValue value, CultureInfo culture) => ((decimal)value.Number!.Value).ToString("0.###############", culture);
 
+    // The ISO format for a day the system's calendar doesn't have, as 1850 in the Um al-Qura calendar.
+    private static string Date(DateOnly date, CultureInfo culture)
+    {
+        var calendar = culture.DateTimeFormat.Calendar;
+        var day = date.ToDateTime(TimeOnly.MinValue);
+        return day < calendar.MinSupportedDateTime || day > calendar.MaxSupportedDateTime
+            ? date.ToString(IsoDate, CultureInfo.InvariantCulture)
+            : date.ToString(DatePattern(culture), culture);
+    }
+
     // Four digits of the year, so a text made of a date can be read back.
     private static string DatePattern(CultureInfo culture)
     {
@@ -172,6 +182,11 @@ public static partial class CustomFieldFormat
     [GeneratedRegex("y+")]
     private static partial Regex Year();
 
-    [GeneratedRegex(@"^\s*[-+]?\d{1,3}(\.\d{3})+\s*$")]
+    // "dd" and "MM", but not the names of days and months ("ddd", "MMM").
+    [GeneratedRegex("(?<![dM])([dM])\\1(?!\\1)")]
+    private static partial Regex TwoDigits();
+
+    // A group can't start with 0, so 0.125 is a decimal.
+    [GeneratedRegex(@"^\s*[-+]?[1-9]\d{0,2}(\.\d{3})+\s*$")]
     private static partial Regex Grouped();
 }

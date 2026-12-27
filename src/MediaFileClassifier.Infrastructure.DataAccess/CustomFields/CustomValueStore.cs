@@ -52,7 +52,7 @@ internal static class CustomValueStore
         }
 
         var itemId = metadata.ItemId;
-        var definitions = await CustomFieldRules.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+        var definitions = await CustomFieldRules.LoadAsync(db, metadata.CustomValues, cancellationToken).ConfigureAwait(false);
         if (metadata.CustomValues.Any(entry => !definitions.CanHold(entry.FieldId, entry.Value)))
         {
             var stored = (await LoadAsync(db, [itemId], cancellationToken).ConfigureAwait(false))[itemId].ToDictionary(entry => entry.FieldId);
@@ -96,6 +96,26 @@ internal sealed class CustomFieldRules
             .ToDictionaryAsync(field => field.Id, field => field.Type, cancellationToken).ConfigureAwait(false);
         var choices = await db.CustomFieldChoices.Where(choice => choice.DeletedAt == null).Select(choice => new { choice.Id, choice.FieldId, choice.Name })
             .ToDictionaryAsync(choice => choice.Id, choice => (choice.FieldId, choice.Name), cancellationToken).ConfigureAwait(false);
+        return new CustomFieldRules(fields, choices);
+    }
+
+    /// <summary>
+    /// Reads only the fields and choices that some values name: an import asks for every item.
+    /// </summary>
+    /// <param name="db">The library.</param>
+    /// <param name="values">The values.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The rules for these values.</returns>
+    public static async Task<CustomFieldRules> LoadAsync(LibraryDbContext db, IReadOnlyCollection<CustomFieldEntry> values, CancellationToken cancellationToken)
+    {
+        var fieldIds = values.Select(entry => entry.FieldId).ToList();
+        var choiceIds = values.Select(entry => entry.Value.ChoiceId).OfType<Id<CustomFieldChoice>>().ToList();
+        var fields = await db.CustomFields.Where(field => field.DeletedAt == null && fieldIds.Contains(field.Id)).Select(field => new { field.Id, field.Type })
+            .ToDictionaryAsync(field => field.Id, field => field.Type, cancellationToken).ConfigureAwait(false);
+        var choices = choiceIds.Count == 0
+            ? []
+            : await db.CustomFieldChoices.Where(choice => choice.DeletedAt == null && choiceIds.Contains(choice.Id)).Select(choice => new { choice.Id, choice.FieldId, choice.Name })
+                .ToDictionaryAsync(choice => choice.Id, choice => (choice.FieldId, choice.Name), cancellationToken).ConfigureAwait(false);
         return new CustomFieldRules(fields, choices);
     }
 

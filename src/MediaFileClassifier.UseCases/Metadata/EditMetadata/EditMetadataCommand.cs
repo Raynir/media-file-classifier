@@ -100,11 +100,6 @@ public sealed class EditMetadataCommandHandler(
         var (edits, error) = MetadataValidator.Validate(request.Edits);
         error ??= await CustomFieldEdits.CheckAsync(library, edits, token).ConfigureAwait(false);
         error ??= await CheckTagLimitAsync(library, request.ItemIds, edits, token).ConfigureAwait(false);
-        if (error is null)
-        {
-            // Not before the checks: a refused edit leaves no new choice behind.
-            edits = await CustomFieldEdits.ResolveChoicesAsync(library, edits, publisher, token).ConfigureAwait(false);
-        }
 
         // A RAW file hidden since the caller read it: the edits go to its picture too, which is the one shown (MFC-675).
         var mains = await library.Pairs.GetMainItemsAsync(request.ItemIds, token).ConfigureAwait(false);
@@ -122,6 +117,13 @@ public sealed class EditMetadataCommandHandler(
         if (error is not null)
         {
             return new EditMetadataResult([], error);
+        }
+
+        // Not before the checks: a refused edit leaves no new choice behind.
+        if (edits.OfType<MetadataEdit.SetCustomChoice>().Any())
+        {
+            edits = await CustomFieldEdits.ResolveChoicesAsync(library, edits, publisher, token).ConfigureAwait(false);
+            carried = await CarryAsync(library, request.ItemIds, mains, edits, token).ConfigureAwait(false);
         }
 
         // The files behind the edited items, whose copies an undo must find if their pair ends before it.

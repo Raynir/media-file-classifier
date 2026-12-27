@@ -40,6 +40,8 @@ public sealed class CustomFieldFormatTests
         Assert.False(CustomFieldFormat.TryReadNumber("1,234", American, out _));
         Assert.True(CustomFieldFormat.TryReadNumber("1.25", German, out var value));
         Assert.Equal(1.25, value.Number);
+        Assert.True(CustomFieldFormat.TryReadNumber("0.125", German, out value));
+        Assert.Equal(0.125, value.Number);
     }
 
     [Theory]
@@ -57,6 +59,26 @@ public sealed class CustomFieldFormatTests
     [InlineData("tomorrow")]
     [InlineData("")]
     public void TryReadDate_RefusesOtherText(string text) => Assert.False(CustomFieldFormat.TryReadDate(text, Russian, out _));
+
+    [Theory]
+    [InlineData("04-Dec-2026")]
+    [InlineData("4-Dec-2026")]
+    [InlineData("4-Dec-26")]
+    public void TryReadDate_ReadsAFormatWithTheNameOfTheMonth(string text)
+    {
+        Assert.True(CustomFieldFormat.TryReadDate(text, Culture(".", ",", "dd-MMM-yyyy"), out var value));
+        Assert.Equal(new DateOnly(2026, 12, 4), value.Date);
+    }
+
+    [Fact]
+    public void ToText_WritesADayOutsideTheSystemsCalendarAsIso()
+    {
+        var saudi = Culture(".", ",", "dd/MM/yyyy");
+        saudi.DateTimeFormat = (DateTimeFormatInfo)CultureInfo.GetCultureInfo("ar-SA").DateTimeFormat.Clone();
+        saudi.DateTimeFormat.Calendar = new UmAlQuraCalendar();
+
+        Assert.Equal("1850-03-04", CustomFieldFormat.ToText(CustomFieldValue.FromDate(new DateOnly(1850, 3, 4)), saudi));
+    }
 
     [Fact]
     public void ToText_WritesAYearOfFourDigits_ThatIsReadBack()

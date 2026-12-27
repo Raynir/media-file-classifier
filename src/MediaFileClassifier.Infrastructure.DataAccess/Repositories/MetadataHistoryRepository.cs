@@ -19,7 +19,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 /// <param name="writer">Writer of the library.</param>
 /// <param name="metadata">The metadata repository, whose listeners hear about an undo.</param>
 /// <param name="timeProvider">Clock.</param>
-internal sealed class MetadataHistoryRepository(
+internal sealed partial class MetadataHistoryRepository(
     LibraryConnectionFactory connections,
     LibraryWriter writer,
     ItemMetadataRepository metadata,

@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.Abstractions.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
@@ -30,6 +31,46 @@ public interface IMetadataHistoryRepository
         IReadOnlyCollection<MetadataOperationKind> kinds,
         int offset,
         int limit,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads a page of an item's history, newest first, one entry per operation.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="before">The <see cref="ItemHistoryPage.Next"/> of the page before, or <see langword="null"/> for the first page.</param>
+    /// <param name="limit">The most entries to return.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The page; empty for an item without a history.</returns>
+    Task<ItemHistoryPage> GetItemHistoryAsync(Id<MediaItem> itemId, long? before, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Works out what <see cref="RestoreAsync"/> would do now, without changing anything.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="operationId">The operation whose change of the item is taken back.</param>
+    /// <param name="target">Which values.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The preview, or <see langword="null"/> if the item has no such entry, for example because it was pruned.</returns>
+    Task<HistoryRestorePreview?> PreviewRestoreAsync(
+        Id<MediaItem> itemId,
+        Id<MetadataOperation> operationId,
+        HistoryRestoreTarget target,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts values of an item back to what they were before a change, also if they were changed again since (D1167).
+    /// The restore is an operation of its own, which <see cref="UndoAsync"/> undoes. Values that can't be restored are
+    /// left out.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="operationId">The operation whose change of the item is taken back.</param>
+    /// <param name="target">Which values.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>What was written, without keys if nothing had to change; <see langword="null"/> if the item has no such entry.</returns>
+    Task<HistoryRestoreResult?> RestoreAsync(
+        Id<MediaItem> itemId,
+        Id<MetadataOperation> operationId,
+        HistoryRestoreTarget target,
         CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -1,0 +1,52 @@
+# The Tags page (MFC-500, E07-S05): the list and its narrow layout, in both themes.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/tags.smoke --out artifacts/ui-smoke/tags
+
+window 1400x900
+command view.theme-light
+library sample
+
+# Tags of the user's own, and the AI ones a seeded run brings.
+seed-runs differ jpeg-exif.jpg
+seed-confidence gif-animated.gif
+command view.details-expanded
+select webp-animated.webp
+wait 500ms
+scroll-to TagInput
+focus TagInput
+type dog
+key Enter
+wait 300ms
+type puppy
+key Enter
+wait 300ms
+scroll-to SaveButton
+focus SaveButton
+key Space
+wait 1500ms
+select video-short.mp4
+wait 500ms
+scroll-to TagInput
+focus TagInput
+type dog
+key Enter
+wait 300ms
+scroll-to SaveButton
+focus SaveButton
+key Space
+wait 1500ms
+command view.details-collapsed
+
+nav tags
+wait-for visible TagList
+wait 800ms
+shot 01-list-light
+command view.theme-dark
+wait 500ms
+shot 02-list-dark
+window 690x800
+wait 500ms
+shot 03-narrow-dark
+command view.theme-light
+wait 500ms
+shot 04-narrow-light

@@ -118,8 +118,10 @@ The user defines own fields of five types: Text, Number (up to 15 digits, with a
 
 - At most 50 fields and 200 choices per field can be added by hand (`CustomFieldLimits`). An import or an undo may go past that.
 - A change that rewrites values (deleting a field or choice, changing a type) is **one write transaction** with progress (DNEW-480): cancelling or a failure puts everything back, and other writes wait meanwhile. Measured on the developer machine (Release, 100,000 items with a value each): 18 s for a rating to a number, 17 s for renaming all choices, and 26 to 29 s for text to choice, deleting the field and undoing either (`CustomFieldPerformanceTests`).
-- A type changes only when every value fits (D1183); `CheckCustomFieldTypeQuery` names the items that don't. Values of hidden and removed items don't block it: they are cleared, and the undo brings them back.
-- `UndoCustomFieldOperationCommand` restores the definition first, then the values that weren't changed since. A name that is taken meanwhile becomes "{name} (restored)".
+- A type changes only when every value fits (D1183); `CheckCustomFieldTypeQuery` names the items that don't. Values of hidden and removed items don't block it: they are cleared, and the undo brings them back. Choices that only their values need are made too, past the limit of 200 if necessary (DNEW-496).
+- `UndoCustomFieldOperationCommand` restores the definition first, then the values that weren't changed since. A name that is taken meanwhile becomes "{name} (restored)". A value set since a type change on an item that is now hidden or removed is cleared when it does not fit the old type, and counted in `SkippedItems` (DNEW-494).
+- A type change of a choice field that no item uses is logged without items, so its list can be brought back (DNEW-492). The history lists it with 0 items.
+- A change of the values, or its undo, drops the bulk edit that `UndoBulkEditCommand` could still take back: that would restore the whole user layer, old custom values included (DNEW-497). The bulk edit stays undoable from the history.
 
 **Values:** `MetadataEdit.SetCustomField` and `SetCustomChoice` go through `EditMetadataCommand`, so single edits, bulk edits, RAW and JPEG pairs and undo work as for other fields. `ItemMetadata.CustomValues` has an item's values, `BulkMetadataView.CustomFields` the shared and mixed ones. `ItemsMetadataChanged` has the flag `CustomFields`; an empty set of fields means any.
 

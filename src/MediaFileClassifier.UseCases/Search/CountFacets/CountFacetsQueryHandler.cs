@@ -48,6 +48,12 @@ public sealed class CountFacetsQueryHandler(
         {
             logger.LogWarning("Counting filter values took over {Limit}; {Count} filters were counted", CountFacetsQuery.TimeLimit, counted.Count);
         }
+#pragma warning disable CA1031 // Counts are an extra: without them the panel shows no numbers (D1200).
+        catch (Exception exception) when (exception is not (OperationCanceledException or ArgumentException))
+#pragma warning restore CA1031
+        {
+            logger.LogWarning(exception, "Counting filter values failed; {Count} filters were counted", counted.Count);
+        }
 
         return new FacetCountResults(counted);
     }

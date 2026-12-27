@@ -272,6 +272,15 @@ public sealed class FacetCountTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AFailingSearch_GivesNoCounts_AndNoError()
+    {
+        await bed.SetVectorAsync(items[0], [1, 0, 0, 0]);
+        var broken = new SearchFilter { Conditions = [new FilterCondition(new SqlFilter("no_such_function(1)"), new MultiSelectValue(["a"]))] };
+
+        Assert.Empty(await ReadAsync(new SearchQuery { Vector = bed.Vector(1, 0, 0, 0), Filter = broken }, new MediaTypeFilter()));
+    }
+
+    [Fact]
     public async Task Cancelling_StopsARunningCount()
     {
         // Never ends by itself.

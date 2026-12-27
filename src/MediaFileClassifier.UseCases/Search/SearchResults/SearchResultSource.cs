@@ -101,8 +101,8 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private SortChoice browseSort = SortChoice.BrowseDefault;
     private SortChoice collectionSort = SortChoice.ManualOrder;
     private object? sortedCollection;
-    private ActiveSearch current;
-    private ResultTurn turn = new();
+    private volatile ActiveSearch current;
+    private volatile ResultTurn turn = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SearchResultSource"/> class.
@@ -784,15 +784,16 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
             var next = Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
 
-            oldTurn = turn;
-            turn = new ResultTurn();
-
             // Plain browsing in the item list's order needs no search; a new scope can bring another order (a collection's).
             isReplaced = old.IsSearch || next.IsSearch;
             if (isReplaced)
             {
                 current = next;
             }
+
+            // After the search: who reads the new turn must get the new search, or its answer would count as shown.
+            oldTurn = turn;
+            turn = new ResultTurn();
         }
 
         oldTurn.Cancellation.Cancel();

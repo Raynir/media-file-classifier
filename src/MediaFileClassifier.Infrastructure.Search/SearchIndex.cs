@@ -158,7 +158,7 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
         }
 
         var store = library.Library.Search;
-        if (await FindFacetScopeAsync(library, query, cancellationToken).ConfigureAwait(false) is not var (scope, limitReached))
+        if (await TryFindFacetScopeAsync(library, query, cancellationToken).ConfigureAwait(false) is not var (scope, limitReached))
         {
             yield break;
         }
@@ -255,6 +255,22 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
         }
 
         return query.Vector is null ? (new FacetScope(query.Filter), false) : null;
+    }
+
+    // A failure leaves out the filters of this search only, not the ones the caller counted before.
+    private async Task<(FacetScope Scope, bool LimitReached)?> TryFindFacetScopeAsync(LibrarySearch library, SearchQuery query, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await FindFacetScopeAsync(library, query, cancellationToken).ConfigureAwait(false);
+        }
+#pragma warning disable CA1031 // Counts are an extra: without them the panel shows no numbers.
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            logger.LogWarning(exception, "The search to count filter values in failed");
+            return null;
+        }
     }
 
     private async Task<IReadOnlyList<int[]>?> TryCountAsync(ISearchStore store, FacetScope scope, IReadOnlyList<FacetRequest> facets, CancellationToken cancellationToken)

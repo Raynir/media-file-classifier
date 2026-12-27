@@ -84,7 +84,7 @@ public sealed partial class ActivityLogViewModel : ViewModelBase, IDisposable
             Chip("Imports", [ActivityEventType.Import]),
             Chip("Rescans", [ActivityEventType.Rescan]),
             Chip("Analysis", [ActivityEventType.Analysis]),
-            Chip("Edits", [ActivityEventType.BulkEdit]),
+            Chip("Edits", [ActivityEventType.BulkEdit, ActivityEventType.TagChange]),
             Chip("Folders", [ActivityEventType.FolderAdded, ActivityEventType.FolderRemoved, ActivityEventType.FolderMonitoring, ActivityEventType.FolderRelinked, ActivityEventType.FolderDriveReplaced]),
             Chip("Duplicates", [ActivityEventType.DuplicateResolution]),
             Chip("Review", [ActivityEventType.Review]),

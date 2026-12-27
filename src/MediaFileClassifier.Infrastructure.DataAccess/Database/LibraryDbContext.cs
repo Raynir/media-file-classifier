@@ -11,6 +11,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Searches;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -68,6 +69,16 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
     /// Gets the changes of the edit history, written by <see cref="History.MetadataChangeLog"/> only.
     /// </summary>
     public DbSet<MetadataLogChange> MetadataLogChanges => Set<MetadataLogChange>();
+
+    /// <summary>
+    /// Gets the library's tag rules (E07-S05), at most one per name.
+    /// </summary>
+    public DbSet<TagRule> TagRules => Set<TagRule>();
+
+    /// <summary>
+    /// Gets the renames, merges and deletes of tags in the whole library (E07-S05).
+    /// </summary>
+    public DbSet<TagOperation> TagOperations => Set<TagOperation>();
 
     public DbSet<ModelRegistration> Models => Set<ModelRegistration>();
 

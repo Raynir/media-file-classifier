@@ -38,7 +38,7 @@ public sealed class ActivityPresentation(Localizer localizer)
         ActivityEventType.Import => "Icon.FolderAdd",
         ActivityEventType.Rescan => "Icon.Rescan",
         ActivityEventType.Analysis => "Icon.Provenance.Ai",
-        ActivityEventType.BulkEdit => "Icon.Provenance.Edited",
+        ActivityEventType.BulkEdit or ActivityEventType.TagChange => "Icon.Provenance.Edited",
         ActivityEventType.FolderAdded => "Icon.FolderAdd",
         ActivityEventType.FolderRemoved => "Icon.Delete",
         ActivityEventType.Export => "Icon.OpenExternal",
@@ -68,6 +68,16 @@ public sealed class ActivityPresentation(Localizer localizer)
         if (activity.Type == ActivityEventType.Review && activity.Count(ActivityCounts.Restored) > 0)
         {
             return localizer.Get("Activity_Title_ReviewUndone");
+        }
+
+        if (activity.Type == ActivityEventType.TagChange && activity.Severity == ActivitySeverity.Error)
+        {
+            return localizer.Get("Activity_Title_TagChangeFailed");
+        }
+
+        if (activity.Type == ActivityEventType.TagChange && activity.Counts.ContainsKey(ActivityCounts.Restored))
+        {
+            return localizer.Get("Activity_Title_TagChangeUndone");
         }
 
         // A metadata import's row (E07-S09): how many items matched, or that it was undone.

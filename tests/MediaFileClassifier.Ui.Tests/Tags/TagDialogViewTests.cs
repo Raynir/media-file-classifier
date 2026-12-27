@@ -7,6 +7,8 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.Ui.Shortcuts;
+using MediaFileClassifier.Ui.Tests.Shortcuts;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.ViewModels.Tags;
 using MediaFileClassifier.Ui.Views.Tags;
@@ -87,6 +89,7 @@ public class TagDialogViewTests
         Assert.Equal("puppy", bed.Model.CurrentRow!.Name);
 
         row.Focus(NavigationMethod.Tab);
+        bed.Dialogs.Answer = _ => false;
         bed.Window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
         await TestWait.UntilAsync(() => bed.Dialogs.Shown.Count == 1, () => "the rename dialog");
         Assert.IsType<RenameTagDialogViewModel>(bed.Dialogs.Shown[0]);
@@ -97,6 +100,27 @@ public class TagDialogViewTests
         bed.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
         await TestWait.UntilAsync(() => bed.Dialogs.Shown.Count == 2, () => "the delete dialog");
         Assert.IsType<DeleteTagsDialogViewModel>(bed.Dialogs.Shown[1]);
+    });
+
+    [Fact]
+    public Task TheAppsF2AndCtrlF_LeaveTheTagsPageItsOwnKeys() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new TagOperationBed([.. Tags]);
+        var commands = DefaultKeymap.Bindings.Select(binding => binding.CommandId).Distinct().ToArray();
+        new ShortcutHandler(new Keymap(KeymapTests.Registry(commands)), new ShortcutReferenceState()).Attach(bed.Window);
+        await bed.ShowAsync();
+        var row = bed.Find<ListBox>("TagList").ContainerFromIndex(0)!;
+        bed.Model.CurrentRow = bed.Model.Rows[0];
+        row.Focus(NavigationMethod.Tab);
+
+        bed.Dialogs.Answer = _ => false;
+        bed.Window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        await TestWait.UntilAsync(() => bed.Dialogs.Shown.Count == 1, () => "the rename dialog, not the metadata editor");
+        await TestWait.UntilAsync(() => bed.Model.DeleteCommand.CanExecute(bed.Model.Rows[0]), () => "the dialog to close");
+        Dispatcher.UIThread.RunJobs();
+        bed.Window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Control);
+
+        Assert.True(bed.Find<TextBox>("FindBox").IsFocused);
     });
 
     private static Shown Show(Control view)

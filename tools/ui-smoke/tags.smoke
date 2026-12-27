@@ -50,3 +50,80 @@ shot 03-narrow-dark
 command view.theme-light
 wait 500ms
 shot 04-narrow-light
+
+# The dialogs, at the usual size.
+window 1400x900
+wait 500ms
+focus TagList
+key Down
+wait 300ms
+key F2
+wait-for dialog
+wait 500ms
+dialog-shot 05-rename
+dialog-type dog
+wait 400ms
+dialog-shot 06-rename-to-existing
+dialog-key Escape
+# The first Escape closes the suggestions, the second the dialog.
+dialog-key Escape
+wait-for no-dialog
+
+key Delete
+wait-for dialog
+wait 500ms
+dialog-shot 07-delete
+dialog-key Escape
+wait-for no-dialog
+
+focus TickAllBox
+key Space
+wait 300ms
+shot 08-selection-bar
+focus MergeButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-shot 09-merge
+command view.theme-dark
+wait 500ms
+dialog-shot 10-merge-dark
+dialog-key Escape
+wait-for no-dialog
+focus DeleteButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-shot 11-delete-many-dark
+dialog-key Escape
+wait-for no-dialog
+focus TickAllBox
+key Space
+
+# An operation that waits while processing is paused, then finishes with its notification.
+command view.processing-queue
+wait-for dialog
+dialog-click Pause all processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+focus TagList
+key Down
+key F2
+wait-for dialog
+dialog-type hound
+dialog-key Enter
+wait-for no-dialog
+wait 1500ms
+shot 12-running-dark
+command view.theme-light
+wait 500ms
+shot 13-running-light
+command view.processing-queue
+wait-for dialog
+dialog-click Resume processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+wait 2s
+shot 14-done-toast

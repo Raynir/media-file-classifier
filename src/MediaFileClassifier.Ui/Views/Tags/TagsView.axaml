@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Tags"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:shortcuts="using:MediaFileClassifier.Ui.Shortcuts"
+             shortcuts:Shortcuts.OwnKeys="F2 Ctrl+F"
              x:Class="MediaFileClassifier.Ui.Views.Tags.TagsView"
              x:DataType="vm:TagsViewModel"
              Background="{DynamicResource Brush.Surface.Content}">

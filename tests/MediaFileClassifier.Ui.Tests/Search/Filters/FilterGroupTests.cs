@@ -135,7 +135,7 @@ public sealed class FilterGroupTests
         return new FilterBarViewModel(source, registry, localizer, settings: settings, clock: new ManualClock());
     }
 
-    private class Fact(string id, int order, FilterGroup group) : FilterDefinition<BooleanValue>
+    internal class Fact(string id, int order, FilterGroup group) : FilterDefinition<BooleanValue>
     {
         public override string Id => id;
 
@@ -155,5 +155,5 @@ public sealed class FilterGroupTests
         public string NoNoteKey => "Filter_IncludesNotAnalyzed";
     }
 
-    private sealed class TickBox(string id) : Fact(id, 550, FilterGroup.Status), ITickBoxFilter;
+    internal sealed class TickBox(string id) : Fact(id, 550, FilterGroup.Status), ITickBoxFilter;
 }

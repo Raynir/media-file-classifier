@@ -158,9 +158,9 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Left"
                     AutomationProperties.Name="{Binding Title}">
-          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_Any}" IsChecked="{Binding IsAny}" />
-          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_Yes}" IsChecked="{Binding IsYes}" />
-          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_No}" IsChecked="{Binding IsNo}" />
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_Any}" IsChecked="{Binding IsAny}" IsTabStop="{Binding IsAny}" />
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_Yes}" IsChecked="{Binding IsYes}" IsTabStop="{Binding IsYes}" />
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_No}" IsChecked="{Binding IsNo}" IsTabStop="{Binding IsNo}" />
         </StackPanel>
         <TextBlock Classes="Tertiary" Text="{Binding NoNote}" IsVisible="{Binding ShowsNoNote}" TextWrapping="Wrap" />
       </StackPanel>

@@ -6,10 +6,12 @@ using MediaFileClassifier.Benchmarks.Data;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.Capabilities;
 using MediaFileClassifier.Infrastructure.DataAccess;
 using MediaFileClassifier.Infrastructure.Media;
 using MediaFileClassifier.Infrastructure.Search;
@@ -85,6 +87,7 @@ internal static class FacetBenchmark
             .AddSingleton(TimeProvider.System)
             .AddSingleton<ILibrarySession>(session)
             .AddSingleton<IAnalysisProvenanceSource, Provenance>()
+            .AddSingleton<ICapabilityService, CapabilityService>()
             .AddDataAccess()
             .AddMedia()
             .AddSingleton<FilterRegistry>()

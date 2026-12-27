@@ -17,6 +17,7 @@ internal static class Program
           analyze        Describe and OCR the corpus with a vision model, for keyword and hybrid evaluations.
           tune           Score a fixed grid of ranking settings of the app's search over the corpus (E09-S05).
           ocr            Run one OCR engine over the OCR ground truth and the photos without text (E06-S05).
+          text-check     Time a vision model with and without the text detector in front of it (E06-S14).
           threshold      Measure SigLIP 2 similarities of real and nonsense queries, for the relevance threshold.
 
         Options:
@@ -40,8 +41,9 @@ internal static class Program
           --analysis <file>      analyze, evaluate: the stored analysis (default: <data>/analysis/<vlm>.json).
           --ocr-from <file>      analyze: reuse the OCR text of this stored analysis instead of reading the items again.
           --language <code>      analyze: the language the describer writes in (default: en).
-          --det-max-side <px>    ocr --system rapidocr: the longest side the text detector sees (default 960).
-          --ep <cpu|directml>    ocr --system rapidocr: the execution provider (DirectML needs a -p:OnnxGpu=true build).
+          --det-max-side <px>    ocr --system rapidocr, text-check: the longest side the text detector sees (default 960).
+          --every <n>            text-check: measure every n-th image only (default 1, all of them).
+          --ep <cpu|directml>    ocr --system rapidocr, text-check: the execution provider (DirectML needs a -p:OnnxGpu=true build).
         """;
 
     public static async Task<int> Main(string[] args)
@@ -62,6 +64,8 @@ internal static class Program
                     return await TuneCommand.RunAsync(options, TimeProvider.System, Console.Out, CancellationToken.None);
                 case "ocr":
                     return await OcrCommand.RunAsync(options, Console.Out, CancellationToken.None);
+                case "text-check":
+                    return await TextCheckCommand.RunAsync(options, Console.Out, CancellationToken.None);
                 case "threshold":
                     return await ThresholdCommand.RunAsync(options, Console.Out, CancellationToken.None);
                 case "init-private":

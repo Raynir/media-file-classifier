@@ -84,6 +84,11 @@ internal sealed record CommandOptions
     /// </summary>
     public int? DetectionMaxSide { get; init; }
 
+    /// <summary>
+    /// text-check: measure every n-th image only.
+    /// </summary>
+    public int Every { get; init; } = 1;
+
     public static CommandOptions Parse(IReadOnlyList<string> args)
     {
         var options = new CommandOptions();
@@ -111,6 +116,7 @@ internal sealed record CommandOptions
                 "--field-weights" => options with { FieldWeights = Value(args, ref i, name) },
                 "--threshold" => options with { Threshold = Value(args, ref i, name) },
                 "--det-max-side" => options with { DetectionMaxSide = (int)Number(args, ref i, name) },
+                "--every" => options with { Every = Math.Max(1, (int)Number(args, ref i, name)) },
                 "--ep" => options with { ExecutionProvider = Value(args, ref i, name) },
                 _ => throw new ArgumentException($"Unknown option '{name}'."),
             };

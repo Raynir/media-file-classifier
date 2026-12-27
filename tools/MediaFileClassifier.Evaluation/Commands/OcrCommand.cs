@@ -25,11 +25,7 @@ internal static class OcrCommand
     public static async Task<int> RunAsync(CommandOptions options, TextWriter output, CancellationToken cancellationToken)
     {
         var data = EvaluateCommand.Load(options);
-        var truth = data.OcrTruth.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-        var items = data.Items.Where(item => truth.Contains(item.Id)).ToList();
-        var candidates = data.Items
-            .Where(item => item.Kind == "photo" && !truth.Contains(item.Id) && !item.Tags.Any(tag => TextTags.Any(tag.Contains)))
-            .ToList();
+        var (truth, items, candidates) = SelectItems(data);
 
         var (engine, name, dispose) = CreateEngine(options);
         try
@@ -40,9 +36,7 @@ internal static class OcrCommand
             var withText = new List<string>();
             foreach (var item in items.Concat(candidates))
             {
-                var file = await media.LoadAsync(Path.Combine(data.MediaRoot, item.File), cancellationToken).ConfigureAwait(false);
-                var still = media.Decoder.Decode(file.Bytes, 0, LongestEdge, Path.GetFileName(item.File));
-                var image = (still.LongestEdge > LongestEdge ? media.Decoder.Shrink(still, LongestEdge) : still).ToAiImage(Path.GetFileName(item.File));
+                var image = await LoadImageAsync(media, data, item, cancellationToken).ConfigureAwait(false);
                 var started = Stopwatch.GetTimestamp();
                 var read = await engine.RecognizeTextAsync(image, cancellationToken).ConfigureAwait(false);
                 var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -81,34 +75,68 @@ internal static class OcrCommand
         }
     }
 
+    /// <summary>
+    /// Selects the images with OCR ground truth and the photos without text tags.
+    /// </summary>
+    internal static (HashSet<string> Truth, List<CorpusItem> Items, List<CorpusItem> Candidates) SelectItems(EvaluationData data)
+    {
+        var truth = data.OcrTruth.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var items = data.Items.Where(item => truth.Contains(item.Id)).ToList();
+        var candidates = data.Items
+            .Where(item => item.Kind == "photo" && !truth.Contains(item.Id) && !item.Tags.Any(tag => TextTags.Any(tag.Contains)))
+            .ToList();
+        return (truth, items, candidates);
+    }
+
+    /// <summary>
+    /// Reads an item as the app's OCR analysis does: at most 2048 px on its longest edge.
+    /// </summary>
+    internal static async Task<AiImage> LoadImageAsync(CorpusMedia media, EvaluationData data, CorpusItem item, CancellationToken cancellationToken)
+    {
+        var name = Path.GetFileName(item.File);
+        var file = await media.LoadAsync(Path.Combine(data.MediaRoot, item.File), cancellationToken).ConfigureAwait(false);
+        var still = media.Decoder.Decode(file.Bytes, 0, LongestEdge, name);
+        return (still.LongestEdge > LongestEdge ? media.Decoder.Shrink(still, LongestEdge) : still).ToAiImage(name);
+    }
+
+    internal static (RapidOcrProvider Engine, string Name) CreateRapidOcr(CommandOptions options)
+    {
+        var models = options.Models ?? throw new ArgumentException("The in-process OCR engine needs --models <folder> with the detector and recogniser.");
+        var provider = options.ExecutionProvider is { } name
+            ? Enum.Parse<ExecutionProvider>(name, ignoreCase: true)
+            : ExecutionProvider.Cpu;
+        var store = new DirectoryModelStore(
+            models,
+            RapidOcrModel.ModelId,
+            RapidOcrModel.Version,
+            "PP-OCRv5 mobile eslav",
+            new Dictionary<string, string>
+            {
+                [RapidOcrModel.DetectorRole] = "ch_PP-OCRv5_det_mobile.onnx",
+                [RapidOcrModel.RecognizerRole] = "eslav_PP-OCRv5_rec_mobile.onnx",
+            });
+        var rapidOptions = new RapidOcrOptions { ExecutionProvider = provider };
+        rapidOptions = options.DetectionMaxSide is { } maxSide ? rapidOptions with { DetectionMaxSide = maxSide } : rapidOptions;
+        return (new RapidOcrProvider(store, new OnnxSessionFactory(), rapidOptions), $"rapidocr-{provider.ToString().ToLowerInvariant()}-{rapidOptions.DetectionMaxSide}");
+    }
+
+    internal static (IOcrProvider Engine, string Name, HttpClient Http) CreateVlm(CommandOptions options)
+    {
+        var model = options.Vlm ?? AnalyzeCommand.DefaultModel;
+        var endpoint = new OpenAiCompatibleEndpoint(new Uri(options.Endpoint ?? AnalyzeCommand.DefaultEndpoint), model) { Timeout = TimeSpan.FromMinutes(5) };
+        var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        return (new OpenAiCompatibleOcrProvider("eval-ocr", model, endpoint, http), "vlm-" + model.Replace('/', '_'), http);
+    }
+
     private static (IOcrProvider Engine, string Name, IDisposable? Dispose) CreateEngine(CommandOptions options)
     {
         switch (options.System)
         {
             case "rapidocr":
-                var models = options.Models ?? throw new ArgumentException("ocr --system rapidocr needs --models <folder> with the detector and recogniser.");
-                var provider = options.ExecutionProvider is { } name
-                    ? Enum.Parse<ExecutionProvider>(name, ignoreCase: true)
-                    : ExecutionProvider.Cpu;
-                var store = new DirectoryModelStore(
-                    models,
-                    RapidOcrModel.ModelId,
-                    RapidOcrModel.Version,
-                    "PP-OCRv5 mobile eslav",
-                    new Dictionary<string, string>
-                    {
-                        [RapidOcrModel.DetectorRole] = "ch_PP-OCRv5_det_mobile.onnx",
-                        [RapidOcrModel.RecognizerRole] = "eslav_PP-OCRv5_rec_mobile.onnx",
-                    });
-                var rapidOptions = new RapidOcrOptions { ExecutionProvider = provider };
-                rapidOptions = options.DetectionMaxSide is { } maxSide ? rapidOptions with { DetectionMaxSide = maxSide } : rapidOptions;
-                var rapid = new RapidOcrProvider(store, new OnnxSessionFactory(), rapidOptions);
-                return (rapid, $"rapidocr-{provider.ToString().ToLowerInvariant()}-{rapidOptions.DetectionMaxSide}", rapid);
+                var (rapid, rapidName) = CreateRapidOcr(options);
+                return (rapid, rapidName, rapid);
             case "vlm":
-                var model = options.Vlm ?? AnalyzeCommand.DefaultModel;
-                var endpoint = new OpenAiCompatibleEndpoint(new Uri(options.Endpoint ?? AnalyzeCommand.DefaultEndpoint), model) { Timeout = TimeSpan.FromMinutes(5) };
-                var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-                return (new OpenAiCompatibleOcrProvider("eval-ocr", model, endpoint, http), "vlm-" + model.Replace('/', '_'), http);
+                return CreateVlm(options);
             default:
                 throw new ArgumentException("ocr needs --system rapidocr or --system vlm.");
         }

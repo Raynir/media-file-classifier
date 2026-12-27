@@ -73,10 +73,6 @@ Referenced only by benchmarks or prototypes, or not referenced at all. Check eac
 | FFmpeg (`ffmpeg`, `ffprobe`) | LGPL-2.1-or-later, or GPL-2.0/3.0 for builds with `--enable-gpl` | https://ffmpeg.org/legal.html | Not distributed: the user installs it (D068). The app runs it as a separate program |
 | Whisper.net, Whisper.net.Runtime | MIT | https://github.com/sandrohanea/whisper.net | E08 |
 | whisper.cpp, ggml (inside Whisper.net.Runtime) | MIT | https://github.com/ggml-org/whisper.cpp | Native |
-| Tesseract (.NET wrapper) | Apache-2.0 | https://github.com/charlesw/tesseract | E07 |
-| Tesseract OCR | Apache-2.0 | https://github.com/tesseract-ocr/tesseract | Native |
-| Leptonica | BSD-2-Clause (Leptonica license) | http://www.leptonica.org/about-the-license.html | Native, comes with Tesseract |
-| tessdata (`tessdata_fast`, `tessdata_best`) | Apache-2.0 | https://github.com/tesseract-ocr/tessdata_best | Language data, downloaded per language |
 
 ## AI models
 

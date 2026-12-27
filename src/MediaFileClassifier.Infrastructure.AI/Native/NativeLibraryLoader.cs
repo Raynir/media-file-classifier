@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace MediaFileClassifier.Infrastructure.AI.Native;
 
 /// <summary>
-/// Loads native libraries, such as Whisper or Tesseract, from a list of folders and then from the system's default
+/// Loads native libraries, such as Whisper, from a list of folders and then from the system's default
 /// search path, and reports why loading failed instead of throwing.
 /// </summary>
 public static class NativeLibraryLoader

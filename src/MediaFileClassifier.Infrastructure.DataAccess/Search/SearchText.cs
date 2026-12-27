@@ -40,14 +40,14 @@ internal sealed record SearchText(string? Title, string? Description, string? Ta
             JoinLines(TagLines(metadata.GetEffectiveTags())),
             Join(values, DescriptiveField.OcrText),
             Join(values, DescriptiveField.Transcript),
-            Join(
+            JoinLines(Lines(
                 values,
                 DescriptiveField.Notes,
                 DescriptiveField.Objects,
                 DescriptiveField.Scenes,
                 DescriptiveField.Actions,
                 DescriptiveField.Emotions,
-                DescriptiveField.People));
+                DescriptiveField.People).Concat(CustomLines(metadata))));
     }
 
     /// <summary>
@@ -86,7 +86,14 @@ internal sealed record SearchText(string? Title, string? Description, string? Ta
             cancellationToken);
 
     private static string? Join(Dictionary<DescriptiveField, FieldValue> values, params DescriptiveField[] fields) =>
-        JoinLines(fields.Where(values.ContainsKey).SelectMany(field => values[field].OtherForm is { } form ? values[field].Items.Append(form) : values[field].Items));
+        JoinLines(Lines(values, fields));
+
+    private static IEnumerable<string> Lines(Dictionary<DescriptiveField, FieldValue> values, params DescriptiveField[] fields) =>
+        fields.Where(values.ContainsKey).SelectMany(field => values[field].OtherForm is { } form ? values[field].Items.Append(form) : values[field].Items);
+
+    // Texts and choices of custom fields (D1190), in an order that doesn't depend on how they were read.
+    private static IEnumerable<string> CustomLines(ItemMetadata metadata) =>
+        metadata.CustomValues.OrderBy(value => value.FieldId.Value).Select(value => value.Value.SearchText).OfType<string>();
 
     private static IEnumerable<string> TagLines(IReadOnlyList<ResolvedTag> tags)
     {

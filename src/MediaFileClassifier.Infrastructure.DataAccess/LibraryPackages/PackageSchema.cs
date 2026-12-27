@@ -1,14 +1,14 @@
 namespace MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 
 /// <summary>
-/// The tables of package format 1.0 (E07-S08-T01 fixes the draft of <c>docs/library-package-format.md</c>). Foreign
+/// The tables of package format 1.1 (<c>docs/library-package-format.md</c>); 1.0 has no custom fields. Foreign
 /// keys are declared, so <c>PRAGMA foreign_key_check</c> validates a package. A new table or nullable column is a MINOR
 /// bump; a removed, renamed or re-meant column is a MAJOR bump (D075).
 /// </summary>
 internal static class PackageSchema
 {
     /// <summary>
-    /// The DDL of format 1.0.
+    /// The DDL of format 1.1.
     /// </summary>
     public const string Create = """
         CREATE TABLE manifest (
@@ -218,5 +218,27 @@ internal static class PackageSchema
             dimension INTEGER NOT NULL,
             vector BLOB NOT NULL,
             created_at TEXT NOT NULL);
+
+        CREATE TABLE custom_fields (
+            id BLOB NOT NULL PRIMARY KEY,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            unit TEXT,
+            position INTEGER NOT NULL,
+            created_at TEXT NOT NULL);
+
+        CREATE TABLE custom_field_choices (
+            id BLOB NOT NULL PRIMARY KEY,
+            field_id BLOB NOT NULL REFERENCES custom_fields (id),
+            name TEXT NOT NULL,
+            position INTEGER NOT NULL);
+
+        CREATE TABLE custom_field_values (
+            item_id BLOB NOT NULL REFERENCES items (id),
+            field_id BLOB NOT NULL REFERENCES custom_fields (id),
+            value TEXT,
+            choice_id BLOB REFERENCES custom_field_choices (id),
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (item_id, field_id));
         """;
 }

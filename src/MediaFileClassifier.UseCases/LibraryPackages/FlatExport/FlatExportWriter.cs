@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 
@@ -22,7 +23,8 @@ public static partial class FlatExportWriter
 
     /// <summary>
     /// Gets the columns, in file order: the item's basics, a column for each descriptive field but the transcript, then
-    /// <c>has_transcript</c>, <c>tags</c> and <c>collections</c>.
+    /// <c>has_transcript</c>, <c>tags</c> and <c>collections</c>. Custom fields follow: a column each in CSV, and the
+    /// <see cref="CustomFieldsProperty"/> object in JSON.
     /// </summary>
     public static IReadOnlyList<string> Columns { get; } =
     [
@@ -31,6 +33,11 @@ public static partial class FlatExportWriter
         .. DescriptiveFields.All.Where(field => field != DescriptiveField.Transcript).Select(ColumnName),
         "has_transcript", "tags", "collections",
     ];
+
+    /// <summary>
+    /// The JSON property with the item's custom field values by the field's name.
+    /// </summary>
+    public const string CustomFieldsProperty = "customFields";
 
     /// <summary>
     /// Writes the file.
@@ -60,6 +67,7 @@ public static partial class FlatExportWriter
 
         var folders = (await library.Folders.GetAllAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(folder => folder.Id);
         var collections = (await library.Collections.GetAllAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(collection => collection.Id, collection => collection.Name);
+        IReadOnlyList<CustomField> customFields = [.. (await library.CustomFields.GetAllAsync(cancellationToken: cancellationToken).ConfigureAwait(false)).Select(definition => definition.Field)];
         var items = await ItemsAsync(library, options, cancellationToken).ConfigureAwait(false);
         progress?.Report(new LibraryPackageProgress(0, items.Count));
 
@@ -70,11 +78,11 @@ public static partial class FlatExportWriter
             {
                 if (format == ExportFormat.Csv)
                 {
-                    await WriteCsvAsync(library, items, folders, collections, stream, progress, cancellationToken).ConfigureAwait(false);
+                    await WriteCsvAsync(library, items, folders, collections, customFields, stream, progress, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    await WriteJsonAsync(library, items, folders, collections, stream, progress, cancellationToken).ConfigureAwait(false);
+                    await WriteJsonAsync(library, items, folders, collections, customFields, stream, progress, cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -147,6 +155,15 @@ public static partial class FlatExportWriter
         return cells;
     }
 
+    // A number stays a number, so it isn't guarded as text and JSON has no quotes around it.
+    private static object? CustomCell(ItemMetadata metadata, CustomField field) => metadata.GetCustomValue(field.Id) switch
+    {
+        null => null,
+        { Type: CustomFieldType.Number, Number: { } number } => (decimal)number,
+        { Rating: { } stars } => stars,
+        { } value => CustomFieldFormat.ToInvariantText(value),
+    };
+
     private static string ColumnName(DescriptiveField field) => Words().Replace(field.ToString(), "$1_$2").ToLowerInvariant();
 
     [GeneratedRegex("([a-z0-9])([A-Z])")]
@@ -207,14 +224,16 @@ public static partial class FlatExportWriter
         List<MediaItem> items,
         Dictionary<Id<IndexedFolder>, IndexedFolder> folders,
         Dictionary<Id<Collection>, string> collections,
+        IReadOnlyList<CustomField> customFields,
         Stream stream,
         IProgress<LibraryPackageProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var writer = FlatExportFile.StartCsv(stream, Columns);
+        // The user chose these names, so they are guarded like any text.
+        var writer = FlatExportFile.StartCsv(stream, [.. Columns, .. customFields.Select(field => FlatExportFile.CsvText(field.Name))]);
         await using (writer.ConfigureAwait(false))
         {
-            await ForEachRowAsync(library, items, folders, collections, progress, cancellationToken, row => FlatExportFile.WriteCsvRow(writer, row)).ConfigureAwait(false);
+            await ForEachRowAsync(library, items, folders, collections, progress, cancellationToken, (row, metadata) => FlatExportFile.WriteCsvRow(writer, [.. row, .. customFields.Select(field => CustomCell(metadata, field))])).ConfigureAwait(false);
             await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
     }
@@ -224,15 +243,21 @@ public static partial class FlatExportWriter
         List<MediaItem> items,
         Dictionary<Id<IndexedFolder>, IndexedFolder> folders,
         Dictionary<Id<Collection>, string> collections,
+        IReadOnlyList<CustomField> customFields,
         Stream stream,
         IProgress<LibraryPackageProgress>? progress,
         CancellationToken cancellationToken)
     {
+        IReadOnlyList<string> columns = [.. Columns, CustomFieldsProperty];
         var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
         await using (json.ConfigureAwait(false))
         {
             json.WriteStartArray();
-            await ForEachRowAsync(library, items, folders, collections, progress, cancellationToken, row => FlatExportFile.WriteJsonRow(json, Columns, row)).ConfigureAwait(false);
+            await ForEachRowAsync(library, items, folders, collections, progress, cancellationToken, (row, metadata) =>
+            {
+                IReadOnlyList<KeyValuePair<string, object?>> custom = [.. customFields.Select(field => KeyValuePair.Create(field.Name, CustomCell(metadata, field)))];
+                FlatExportFile.WriteJsonRow(json, columns, [.. row, custom]);
+            }).ConfigureAwait(false);
             json.WriteEndArray();
             await json.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -245,7 +270,7 @@ public static partial class FlatExportWriter
         Dictionary<Id<Collection>, string> collections,
         IProgress<LibraryPackageProgress>? progress,
         CancellationToken cancellationToken,
-        Action<IReadOnlyList<object?>> write)
+        Action<IReadOnlyList<object?>, ItemMetadata> write)
     {
         var written = 0;
         foreach (var page in items.Chunk(PageSize))
@@ -261,7 +286,7 @@ public static partial class FlatExportWriter
                     .Select(membership => collections.GetValueOrDefault(membership.CollectionId))
                     .OfType<string>()
                     .Order(StringComparer.CurrentCultureIgnoreCase)];
-                write(Row(item, folders.GetValueOrDefault(item.FolderId), metadata[item.Id], technical, names));
+                write(Row(item, folders.GetValueOrDefault(item.FolderId), metadata[item.Id], technical, names), metadata[item.Id]);
             }
 
             written += page.Length;

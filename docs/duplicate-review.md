@@ -14,7 +14,7 @@ The Duplicates view lists the open duplicate groups and compares the members of 
 
 ## The comparison
 
-`GetDuplicateGroupQuery(groupId, keeperOrder)` returns `DuplicateGroupDetail`: the type, the members and the suggested keeper. A member has its name, format, size, resolution, date taken, folder, creation time and the user's metadata: the tags the user set, the descriptive fields the user edited and the favorite mark. Collections have no repository yet, so they are not counted. A member is not available (greyed, never the keeper) when it is Missing or Excluded, or its folder is offline.
+`GetDuplicateGroupQuery(groupId, keeperOrder)` returns `DuplicateGroupDetail`: the type, the members and the suggested keeper. A member has its name, format, size, resolution, date taken, folder, creation time and the user's metadata: the tags the user set, the descriptive fields the user edited, the filled custom fields (counted as edits) and the favorite mark. Collections have no repository yet, so they are not counted. A member is not available (greyed, never the keeper) when it is Missing or Excluded, or its folder is offline.
 
 `DuplicateComparisonViewModel` makes one card per member. Each card has the same attribute rows in the same order; a row whose value differs between members is tinted. The suggested keeper starts selected with a "Suggested" badge and the rule that picked it; the user can pick another available member. With more than four members the cards scroll sideways.
 

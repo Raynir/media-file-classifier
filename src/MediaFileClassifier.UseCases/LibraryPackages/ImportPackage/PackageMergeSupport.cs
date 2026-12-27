@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
+using MediaFileClassifier.UseCases.CustomFields;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.Metadata;
 using MediatR;
@@ -52,6 +53,7 @@ public sealed class PackageMergeSupport(
         var searchModel = await FindSearchModelAsync(library, installed, cancellationToken).ConfigureAwait(false);
         var options = new PackageMergeOptions
         {
+            IsBuiltInFieldName = CustomFieldValidator.IsBuiltIn,
             IncludeLibraryData = includeLibraryData,
             IsInstalled = registration => installed.Any(model => SearchModels.Matches(model, registration)),
             IsSearchModel = searchModel is { } search ? registration => SearchModels.Matches(search, registration) : null,
@@ -79,6 +81,11 @@ public sealed class PackageMergeSupport(
                 await sender.Send(new AnalyzeItemsCommand(merge.ItemsToEmbed, [AnalyzerKeys.Embedding]) { Scheduler = scheduler }, CancellationToken.None).ConfigureAwait(false);
             }
 
+            if (merge.LibraryData is { CustomFieldsAdded: > 0 } or { CustomFieldChoicesAdded: > 0 })
+            {
+                await publisher.Publish(new CustomFieldsChanged(), CancellationToken.None).ConfigureAwait(false);
+            }
+
             IReadOnlyList<Id<MediaItem>> changed = merge.ChangedItemIds;
             if (changed.Count > 0)
             {
@@ -86,6 +93,11 @@ public sealed class PackageMergeSupport(
                 if (merge.Changes.Any(item => item.Kinds.HasFlag(PackageItemChangeKinds.Favorite)))
                 {
                     change |= ItemMetadataChange.Favorite;
+                }
+
+                if (merge.Changes.Any(item => item.Kinds.HasFlag(PackageItemChangeKinds.CustomFields)))
+                {
+                    change |= ItemMetadataChange.CustomFields;
                 }
 
                 await publisher.Publish(
@@ -118,7 +130,7 @@ public sealed class PackageMergeSupport(
         try
         {
             await publisher.Publish(
-                new ItemsMetadataChanged(changed, ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.Favorite)
+                new ItemsMetadataChanged(changed, ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.Favorite | ItemMetadataChange.CustomFields)
                 {
                     Fields = Enum.GetValues<DescriptiveField>().ToHashSet(),
                 },

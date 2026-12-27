@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Domain.Metadata;
@@ -47,6 +48,10 @@ public sealed partial class ItemMetadata
         else if (key.Tag is { } tag)
         {
             RestoreTag(tag, state, now);
+        }
+        else if (key.CustomField is { } custom)
+        {
+            SetCustomValue(new Id<CustomField>(custom), CustomFieldValue.FromLogValue(state.Value), now);
         }
         else
         {

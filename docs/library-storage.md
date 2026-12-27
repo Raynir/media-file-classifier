@@ -182,6 +182,11 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
   - `library.history_started_at` is when the history begins: the library's creation, or its upgrade to schema 34. Nothing is made up for earlier edits.
   - The log is in backups, which copy the whole database, and not in packages. See [metadata-service.md](metadata-service.md).
 - **Tag rules and operations (E07-S05, schema 35):** `tag_rule` has one row per tag that AI results and file keywords may not use: the tag, and the name it becomes, or null when it is blocked. `tag_operation` has one row per rename, merge or delete of a tag in the whole library: its tags, state, job, item counts, and the rules it changed as JSON, so they can be taken back. The changes of the items are in the edit history. See [tag-management.md](tag-management.md).
+- **Custom fields (E07-S06, schema 36):** `custom_field` and `custom_field_choice` hold the definitions, and `custom_value` one row per item and field.
+  - A deleted field or choice keeps its row with `deleted_at` and `deleted_by` (the operation), so the history can name it and an undo can bring it back. Every query of live fields must filter on `deleted_at`; the unique name indexes do. Pruning the history must delete the rows of the operations it removes.
+  - `custom_value` repeats the field's `type`. `text` holds a text, `choice_id` a choice, and `number` a number, a date (`DateOnly.DayNumber`) or a rating, so filters and sorting use one index (`field_id`, `number`, `item_id`).
+  - Texts and choice names are in `search_text.other`.
+  - `package_import_conflict.custom_field_id` names the field of an import conflict.
 - **Metadata updates:** `IItemMetadataRepository.UpdateAsync` loads the item's rows into an `ItemMetadata`, applies the domain change, and replaces the item's rows, all in one write.
 
 ### Schema versions and migrations

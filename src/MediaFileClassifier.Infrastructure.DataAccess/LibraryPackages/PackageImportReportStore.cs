@@ -235,6 +235,7 @@ internal sealed partial class PackageImportReportStore(
                     .Where(item => item.FavoriteChangedAt > since
                         || (item.ReviewStatus == ReviewStatus.Reviewed && item.ReviewStatusChangedAt > since)
                         || db.UserFieldValues.Any(value => value.ItemId == item.Id && value.UpdatedAt > since)
+                        || db.CustomValueRows.Any(value => value.ItemId == item.Id && value.UpdatedAt > since)
                         || db.TagAssignments.Any(tag => tag.ItemId == item.Id && tag.Source == MetadataSource.User && tag.CreatedAt > since)
                         || db.TagRejections.Any(rejection => rejection.ItemId == item.Id && rejection.RejectedAt > since))
                     .Select(item => item.Id)

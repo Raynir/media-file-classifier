@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Metadata;
@@ -22,6 +23,9 @@ public enum ItemMetadataChange
 
     /// <summary>The analysis of the item ran: its keyframes, their pictures and the analyzers' results may have changed.</summary>
     Analysis = 8,
+
+    /// <summary>Values of custom fields.</summary>
+    CustomFields = 16,
 }
 
 /// <summary>
@@ -39,4 +43,9 @@ public sealed record ItemsMetadataChanged(IReadOnlyList<Id<MediaItem>> ItemIds, 
     /// Gets the fields that changed, for <see cref="ItemMetadataChange.Fields"/>.
     /// </summary>
     public IReadOnlySet<DescriptiveField> Fields { get; init; } = new HashSet<DescriptiveField>();
+
+    /// <summary>
+    /// Gets the custom fields whose values changed, for <see cref="ItemMetadataChange.CustomFields"/>; empty when it can be any.
+    /// </summary>
+    public IReadOnlySet<Id<CustomField>> CustomFields { get; init; } = new HashSet<Id<CustomField>>();
 }

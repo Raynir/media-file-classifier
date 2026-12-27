@@ -151,7 +151,7 @@ public sealed class UndoReviewActionCommandHandler(
                 try
                 {
                     await publisher.Publish(
-                        new ItemsMetadataChanged([.. restored, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags)
+                        new ItemsMetadataChanged([.. restored, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.CustomFields)
                         {
                             Fields = Enum.GetValues<DescriptiveField>().ToHashSet(),
                         },

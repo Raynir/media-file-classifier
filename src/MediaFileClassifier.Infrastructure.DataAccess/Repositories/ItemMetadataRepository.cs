@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.DataAccess.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using MediaFileClassifier.Infrastructure.DataAccess.History;
@@ -328,7 +329,8 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var suggestions = await db.TagSuggestions.AsNoTracking().Where(suggestion => suggestion.ItemId == itemId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new ItemMetadata(itemId, technical, user, runs, ai, tags, rejections, suggestions);
+        var custom = await CustomValueStore.LoadAsync(db, [itemId], cancellationToken).ConfigureAwait(false);
+        return new ItemMetadata(itemId, technical, user, runs, ai, tags, rejections, suggestions, custom[itemId]);
     }
 
     /// <summary>
@@ -358,9 +360,10 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(rejection => rejection.ItemId);
         var suggestions = (await db.TagSuggestions.AsNoTracking().Where(suggestion => ids.Contains(suggestion.ItemId))
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(suggestion => suggestion.ItemId);
+        var custom = await CustomValueStore.LoadAsync(db, ids, cancellationToken).ConfigureAwait(false);
         return ids.ToDictionary(
             id => id,
-            id => new ItemMetadata(id, technical[id], user[id], runs[id], ai[id], tags[id], rejections[id], suggestions[id]));
+            id => new ItemMetadata(id, technical[id], user[id], runs[id], ai[id], tags[id], rejections[id], suggestions[id], custom[id]));
     }
 
     internal static async Task<ItemMetadata> LoadExistingAsync(LibraryDbContext db, Id<MediaItem> itemId, CancellationToken cancellationToken)
@@ -399,6 +402,7 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
         db.TagAssignments.AddRange(metadata.Tags);
         db.TagRejections.AddRange(metadata.Rejections);
         db.TagSuggestions.AddRange(metadata.TagSuggestions);
+        await CustomValueStore.ReplaceAsync(db, metadata, cancellationToken).ConfigureAwait(false);
         await MetadataChangeLog.AddAsync(db, metadata, before, operation, now, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         db.ChangeTracker.Clear();

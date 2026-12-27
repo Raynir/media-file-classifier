@@ -159,6 +159,7 @@ public sealed partial class UndoImportViewModel : ViewModelBase
             (changes.ItemsAdded, "Undo_Added"),
             (changes.ItemsRemoved, "Undo_Removed"),
             (changes.CollectionsChanged, "Undo_Collections"),
+            (changes.CustomFieldsChanged, "Undo_CustomFields"),
         ];
         return string.Join(" · ", counts.Where(part => part.Count > 0).Select(part => localizer.Counted(part.Key, part.Count)));
     }

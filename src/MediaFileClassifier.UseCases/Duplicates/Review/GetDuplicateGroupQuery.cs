@@ -45,7 +45,7 @@ public sealed record DuplicateGroupDetail(
 /// <param name="Folder">The folder the file is in.</param>
 /// <param name="IsAvailable">Whether the file can be kept: it isn't Missing or Excluded and its folder isn't offline.</param>
 /// <param name="TagCount">The tags the user set.</param>
-/// <param name="EditedFieldCount">The descriptive fields the user edited.</param>
+/// <param name="EditedFieldCount">The descriptive fields the user edited and the filled custom fields.</param>
 /// <param name="IsFavorite">Whether the user marked it as a favorite.</param>
 /// <param name="PairedWith">For a hidden RAW file, the name of its photo (MFC-675).</param>
 /// <param name="HasPairedRaw">Whether a RAW file is hidden behind the member.</param>
@@ -136,7 +136,7 @@ public sealed class GetDuplicateGroupQueryHandler(ILibrarySession session) : IRe
                 summary.Folder,
                 summary.Status is not (MediaItemStatus.Missing or MediaItemStatus.Excluded) && !summary.IsFolderOffline,
                 itemMetadata?.Tags.Count(tag => tag.Source == MetadataSource.User) ?? 0,
-                itemMetadata?.UserValues.Count ?? 0,
+                itemMetadata is null ? 0 : itemMetadata.UserValues.Count + itemMetadata.CustomValues.Count,
                 holder == id ? summary.IsFavorite : mainSummaries.Any(row => row.Id == holder && row.IsFavorite),
                 holder == id ? null : mainSummaries.FirstOrDefault(row => row.Id == holder)?.FileName,
                 summary.HasPairedRaw));

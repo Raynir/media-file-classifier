@@ -1,5 +1,7 @@
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.ViewModels.Import;
@@ -254,6 +256,39 @@ public sealed class ConflictsTabViewModelTests : IAsyncLifetime
     };
 
     // One item with a conflict of each kind; yours all changed at Mine.
+    [Fact]
+    public Task CustomFields_ShowTheirNamesAndValues_AndADeletedOneCannotBeTaken() => TestApp.RunAsync(async () =>
+    {
+        var target = (await bed.AddItemsAsync(1))[0];
+        var stars = await AddFieldAsync("Stars", CustomFieldType.Rating);
+        await bed.Library.Metadata.UpdateAsync(target.Id, metadata => metadata.SetCustomValue(stars, CustomFieldValue.FromRating(2), Mine), Token);
+        var item = ImportReportTestBed.Item(1, Outcome.Matched, PackageMatchKind.SameId);
+        await bed.ReplaceAsync(
+            [item],
+            [ImportReportTestBed.Match(item, target)],
+            [
+                Conflict(item, target, PackageConflictKind.CustomField) with { CustomFieldId = stars, Incoming = CustomFieldValue.FromRating(5).ToLogValue(), IncomingChangedAt = Mine.AddDays(1) },
+                Conflict(item, target, PackageConflictKind.CustomField) with { CustomFieldId = Id<CustomField>.New(), Incoming = CustomFieldValue.FromText("Rome").ToLogValue() },
+            ]);
+        var page = await bed.OpenAsync();
+        await ImportReportTestBed.WaitForRowsAsync(page.Conflicts, 1);
+
+        Assert.Equal(
+            [(string.Empty, string.Empty, "Rome", false), ("Stars", "2", "5", true)],
+            Fields(page).Select(field => (field.Label, field.Yours, field.Incoming, field.CanTakeIncoming)).OrderBy(field => field.Label, StringComparer.Ordinal));
+        await page.Conflicts.TakeNewerCommand.ExecuteAsync(null);
+        Assert.Equal("Apply 1 change", page.Conflicts.ApplyText);
+        await page.Conflicts.TakeIncomingCommand.ExecuteAsync(null);
+        Assert.Equal("Apply 1 change", page.Conflicts.ApplyText);
+    });
+
+    private async Task<Id<CustomField>> AddFieldAsync(string name, CustomFieldType type)
+    {
+        var field = new CustomField { Id = Id<CustomField>.New(), Name = name, Type = type, CreatedAt = Mine };
+        await bed.Library.CustomFields.AddAsync(field, [], Token);
+        return field.Id;
+    }
+
     private async Task<ImportReportViewModel> OpenAllKindsAsync(DateTimeOffset? theirs)
     {
         var target = (await bed.AddItemsAsync(1, (_, item) => item.SetFavorite(true, Mine)))[0];

@@ -72,6 +72,11 @@ public interface IOpenLibrary : IAsyncDisposable
     IMetadataHistoryRepository MetadataHistory { get; }
 
     /// <summary>
+    /// Gets the custom fields (E07-S06).
+    /// </summary>
+    ICustomFieldRepository CustomFields { get; }
+
+    /// <summary>
     /// Gets the tag rules (E07-S05).
     /// </summary>
     ITagRuleRepository TagRules { get; }

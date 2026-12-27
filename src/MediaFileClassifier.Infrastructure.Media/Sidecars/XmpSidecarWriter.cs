@@ -17,6 +17,12 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
     /// </summary>
     internal const string TemporarySuffix = ".mfc-tmp";
 
+    /// <summary>
+    /// How deep the elements of a sidecar may nest. Real ones stay under 20; copying a tree of 10,000 levels overflows the
+    /// stack, which would close the app.
+    /// </summary>
+    internal const int MaxDepth = 256;
+
     // Win32 errors in the low word of an IOException's HResult.
     private const int ErrorWriteProtect = 19;
     private const int ErrorSharingViolation = 32;
@@ -24,6 +30,8 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
     private const int ErrorFileExists = 80;
     private const int ErrorAlreadyExists = 183;
 
+    // One write at a time: overlapping ones for the same sidecar would lose changes and share the temporary file.
+    private readonly Lock gate = new();
     private readonly ISidecarLocator locator;
     private readonly ILogger<XmpSidecarWriter> logger;
     private readonly Action<string>? beforeReplace;
@@ -57,7 +65,16 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
         ArgumentException.ThrowIfNullOrWhiteSpace(mediaPath);
         ArgumentNullException.ThrowIfNull(update);
 
-        return Task.Run(() => Write(mediaPath, update, cancellationToken), cancellationToken);
+        return Task.Run(
+            () =>
+            {
+                lock (gate)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return Write(mediaPath, update, cancellationToken);
+                }
+            },
+            cancellationToken);
     }
 
     private static byte[] ReadAll(string path)
@@ -72,6 +89,17 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
     private static XDocument Parse(byte[] content)
     {
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+        using (var depthReader = XmlReader.Create(new MemoryStream(content, writable: false), settings))
+        {
+            while (depthReader.Read())
+            {
+                if (depthReader.Depth > MaxDepth)
+                {
+                    throw new InvalidDataException($"The sidecar nests elements more than {MaxDepth} levels deep.");
+                }
+            }
+        }
+
         using var reader = XmlReader.Create(new MemoryStream(content, writable: false), settings);
         return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
     }
@@ -181,6 +209,9 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
         SidecarWriteResult? GetResult(Exception exception) => exception switch
         {
             UnauthorizedAccessException => IsOpenElsewhere(path) ? SidecarWriteResult.InUse : SidecarWriteResult.AccessDenied,
+
+            // The sidecar was deleted or renamed between finding and reading it.
+            FileNotFoundException => SidecarWriteResult.InUse,
             IOException io when IsInUse(io) => SidecarWriteResult.InUse,
             IOException io when OperatingSystem.IsWindows() && (io.HResult & 0xFFFF) == ErrorWriteProtect => SidecarWriteResult.AccessDenied,
             _ => null,

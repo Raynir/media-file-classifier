@@ -13,6 +13,6 @@ public interface ISidecarWriter
     /// <param name="update">The changes.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>What happened.</returns>
-    /// <exception cref="IOException">Another file-system failure, such as a full disk or a disconnected drive.</exception>
+    /// <exception cref="IOException">Another file-system failure, such as a full disk or a drive disconnected during the write.</exception>
     Task<SidecarWriteResult> WriteAsync(string mediaPath, SidecarUpdate update, CancellationToken cancellationToken);
 }

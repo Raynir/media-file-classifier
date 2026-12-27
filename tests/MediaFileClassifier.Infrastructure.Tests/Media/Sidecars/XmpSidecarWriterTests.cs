@@ -78,7 +78,7 @@ public sealed class XmpSidecarWriterTests : IDisposable
     {
         File.WriteAllText(sidecar, ToolSidecars.DigiKam, new UTF8Encoding(mark));
 
-        await WriteAsync();
+        Assert.Equal(SidecarWriteResult.Written, await WriteAsync());
 
         Assert.Equal(mark, File.ReadAllBytes(sidecar).AsSpan().StartsWith(Encoding.UTF8.Preamble));
     }
@@ -263,6 +263,46 @@ public sealed class XmpSidecarWriterTests : IDisposable
         Assert.Equal(SidecarWriteResult.InUse, result);
         Assert.Equal(ToolSidecars.Lightroom, File.ReadAllText(sidecar));
         AssertOnlyTheseFiles("photo.jpg", "photo.jpg.xmp");
+    }
+
+    [Fact]
+    public async Task WriteAsync_OverlappingWrites_KeepEveryChange()
+    {
+        var writer = new XmpSidecarWriter(new SidecarLocator(), NullLogger<XmpSidecarWriter>.Instance);
+        var tags = Enumerable.Range(0, 8).Select(number => $"tag{number}").ToList();
+
+        var results = await Task.WhenAll(tags.Select(tag =>
+            writer.WriteAsync(media, new SidecarUpdate { Tags = [TagName.From(tag)] }, TestContext.Current.CancellationToken)));
+
+        Assert.All(results, result => Assert.Equal(SidecarWriteResult.Written, result));
+        var written = XDocument.Load(sidecar).Descendants().Select(element => element.Value).ToHashSet();
+        Assert.All(tags, tag => Assert.Contains(tag, written));
+        AssertOnlyTheseFiles("photo.jpg", "photo.jpg.xmp");
+    }
+
+    // Far below the depth that overflows the stack (between 5,000 and 10,000), so a broken limit fails and doesn't crash.
+    [Theory]
+    [InlineData(XmpSidecarWriter.MaxDepth / 2, SidecarWriteResult.Written)]
+    [InlineData(XmpSidecarWriter.MaxDepth * 2, SidecarWriteResult.Damaged)]
+    public async Task WriteAsync_DeeplyNestedSidecar_IsLeftAsItIs(int depth, SidecarWriteResult expected)
+    {
+        var nested = string.Concat(Enumerable.Repeat("<a>", depth)) + string.Concat(Enumerable.Repeat("</a>", depth));
+        var content = ToolSidecars.Lightroom.Replace("<core:creator>", "<core:creator>" + nested, StringComparison.Ordinal);
+        File.WriteAllText(sidecar, content);
+
+        Assert.Equal(expected, await WriteAsync());
+
+        Assert.Equal(expected == SidecarWriteResult.Damaged, File.ReadAllText(sidecar) == content);
+    }
+
+    [Fact]
+    public async Task WriteAsync_CarriageReturnInAForeignValue_Survives()
+    {
+        File.WriteAllText(sidecar, ToolSidecars.Lightroom.Replace("Someone", "One&#xD;Two", StringComparison.Ordinal));
+
+        Assert.Equal(SidecarWriteResult.Written, await WriteAsync());
+
+        Assert.Contains(XDocument.Load(sidecar).Descendants(), element => element.Value == "One\rTwo");
     }
 
     [Fact]

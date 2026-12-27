@@ -130,16 +130,26 @@ internal static class XmpMerger
         foreach (var item in items.Where(item => item == defaultItem || GetText(item) == old))
         {
             var holder = FindTextHolder(item) ?? throw new InvalidDataException("A text of the sidecar has an unknown shape.");
-            if (holder.Value != value)
+            if (holder is XAttribute attribute)
             {
-                holder.Value = value;
+                attribute.Value = value;
+            }
+            else if (holder is XElement element && element.Value != value)
+            {
+                element.Value = value;
             }
         }
     }
 
     private static void MergeTags(XElement rdf, SidecarUpdate update)
     {
-        var tags = update.Tags.Select(tag => Clean(tag.Value)).Where(tag => !string.IsNullOrWhiteSpace(tag)).Select(TagName.From).Distinct().ToList();
+        if (update.Tags.Count == 0 && update.RemovedTags.Count == 0)
+        {
+            return;
+        }
+
+        var tags = CleanTags(update.Tags);
+        var removals = CleanTags(update.RemovedTags);
         var name = Dc + "subject";
         var elements = FindElements(rdf, name);
         var attributes = FindAttributes(rdf, name);
@@ -177,8 +187,11 @@ internal static class XmpMerger
 
         // The same tag in another case is a respelling only when the caller removed the old spelling.
         bool IsRemoved(TagName tag) =>
-            update.RemovedTags.Contains(tag) && !tags.Exists(kept => string.Equals(kept.Value, tag.Value, StringComparison.Ordinal));
+            removals.Contains(tag) && !tags.Exists(kept => string.Equals(kept.Value, tag.Value, StringComparison.Ordinal));
     }
+
+    private static List<TagName> CleanTags(IEnumerable<TagName> tags) =>
+        [.. tags.SelectMany(tag => ToTag(Clean(tag.Value))).Distinct()];
 
     private static IEnumerable<TagName> ReadTags(XElement property) =>
         FindArray(property) is { } array ? array.Elements(Rdf + "li").SelectMany(item => ToTag(GetText(item))) : ToTag(property.Value);
@@ -219,17 +232,20 @@ internal static class XmpMerger
             : throw new InvalidDataException($"The sidecar's {property.Name.LocalName} has an unknown shape.");
     }
 
-    private static string? GetText(XElement item) => FindTextHolder(item)?.Value;
-
-    // An item with qualifiers keeps its text in rdf:value.
-    private static XElement? FindTextHolder(XElement item)
+    private static string? GetText(XElement item) => FindTextHolder(item) switch
     {
-        if (item.HasElements)
-        {
-            return item.Element(Rdf + "value") ?? item.Element(Rdf + "Description")?.Element(Rdf + "value");
-        }
+        XAttribute attribute => attribute.Value,
+        XElement element => element.Value,
+        _ => null,
+    };
 
-        return item.Attribute(Rdf + "value") is null ? item : null;
+    // An item with qualifiers keeps its text in rdf:value, an element or an attribute, of the item or of a block inside it.
+    private static XObject? FindTextHolder(XElement item)
+    {
+        var value = Rdf + "value";
+        var block = item.Element(Rdf + "Description");
+        XObject?[] holders = [item.Element(value), item.Attribute(value), block?.Element(value), block?.Attribute(value)];
+        return Array.Find(holders, holder => holder is not null) ?? (item.HasElements ? null : item);
     }
 
     private static XElement AddProperty(XElement rdf, XName name)

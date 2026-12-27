@@ -130,6 +130,49 @@ public sealed class XmpMergerTests
         Assert.Equal("c", Assert.Single(Items(document, "subject", "Bag")).Value);
     }
 
+    [Fact]
+    public void Merge_RemovedTag_IsCleanedLikeAWrittenOne()
+    {
+        var document = Load(Wrap("<dc:subject><rdf:Bag><rdf:li>c</rdf:li><rdf:li>d</rdf:li></rdf:Bag></dc:subject>"));
+
+        Assert.True(XmpMerger.Merge(document, new SidecarUpdate { RemovedTags = Tags("c\u0003") }));
+
+        Assert.Equal("d", Assert.Single(Items(document, "subject", "Bag")).Value);
+    }
+
+    [Theory]
+    [InlineData("<rdf:li rdf:value='b' dc:q='2'/>")]
+    [InlineData("<rdf:li><rdf:Description rdf:value='b' dc:q='2'/></rdf:li>")]
+    [InlineData("<rdf:li rdf:parseType='Resource'><rdf:value>b</rdf:value><dc:q>2</dc:q></rdf:li>")]
+    public void Merge_TagWithQualifiers_IsRecognized(string item)
+    {
+        var source = Wrap($"<dc:subject><rdf:Bag>{item}<rdf:li>keep</rdf:li></rdf:Bag></dc:subject>");
+
+        Assert.False(XmpMerger.Merge(Load(source), new SidecarUpdate { Tags = Tags("b") }));
+        var document = Load(source);
+        Assert.True(XmpMerger.Merge(document, new SidecarUpdate { RemovedTags = Tags("b") }));
+        Assert.Equal("keep", Assert.Single(Items(document, "subject", "Bag")).Value);
+    }
+
+    [Fact]
+    public void Merge_TitleWithAQualifierBlock_KeepsTheQualifier()
+    {
+        var document = Load(Wrap("<dc:title><rdf:Alt><rdf:li xml:lang='x-default'><rdf:Description rdf:value='Old' dc:q='2'/></rdf:li></rdf:Alt></dc:title>"));
+
+        XmpMerger.Merge(document, new SidecarUpdate { Title = SidecarText.Set("New") });
+
+        var block = Assert.Single(Items(document, "title", "Alt")).Element(Rdf + "Description")!;
+        Assert.Equal(("New", "2"), ((string?)block.Attribute(Rdf + "value"), (string?)block.Attribute(Dc + "q")));
+    }
+
+    [Fact]
+    public void Merge_TitleOnly_DoesNotReadTheTags()
+    {
+        var document = Load(Wrap("<dc:subject rdf:parseType='Resource'><rdf:value><rdf:Bag><rdf:li>a</rdf:li></rdf:Bag></rdf:value></dc:subject>"));
+
+        Assert.True(XmpMerger.Merge(document, new SidecarUpdate { Title = SidecarText.Set("New") }));
+    }
+
     [Theory]
     [InlineData("<svg/>")]
     [InlineData("<x:xmpmeta xmlns:x='adobe:ns:meta/'/>")]

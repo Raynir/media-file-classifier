@@ -50,6 +50,7 @@ public sealed class TagOperationFlowTests : IAsyncLifetime
         var other = await bed.AddAsync("cat");
 
         var done = await bed.UntilAsync(await MergeAsync("dog", "puppy"), TagOperationState.Completed);
+        await bed.UntilJobEndsAsync(done, ProcessingJobState.Completed);
 
         Assert.Equal((MetadataOperationKind.TagMerge, 3, 3), (done.Kind, done.TotalItems, done.ChangedItems));
         Assert.Equal(["dog grass", "dog", "dog", "cat"], [await bed.TagsAsync(puppy), await bed.TagsAsync(both), await bed.TagsAsync(user), await bed.TagsAsync(other)]);
@@ -82,6 +83,7 @@ public sealed class TagOperationFlowTests : IAsyncLifetime
         Assert.Empty((await RulesAsync()).Rules);
         await bed.AnalyzeAsync(changed, "puppy");
         Assert.Equal("puppy", await bed.TagsAsync(changed));
+        await bed.UntilJobEndsAsync(undone, ProcessingJobState.Completed);
         Assert.Equal([1L, 2L], (await bed.ActivityAsync()).Select(activity => activity.Counts.Values.Single()));
         Assert.Equal(TagOperationOutcome.Unavailable, (await bed.Sender.Send(new UndoTagOperationCommand(merged.OperationId), Token)).Outcome);
     }
@@ -145,6 +147,7 @@ public sealed class TagOperationFlowTests : IAsyncLifetime
         Assert.Equal((130, 100), (stopped.TotalItems, stopped.ChangedItems));
         Assert.Equal((100, 30), (await bed.FindAsync("dog"), await bed.FindAsync("puppy")));
         Assert.Empty((await RulesAsync()).Rules);
+        await bed.UntilJobEndsAsync(stopped, ProcessingJobState.Completed);
         Assert.Empty(await bed.ActivityAsync());
 
         var done = await bed.UntilAsync(await bed.Sender.Send(new ContinueTagOperationCommand(stopped.OperationId), Token), TagOperationState.Completed);
@@ -152,6 +155,7 @@ public sealed class TagOperationFlowTests : IAsyncLifetime
         Assert.Equal((130, 130), (done.TotalItems, done.ChangedItems));
         Assert.Equal((130, 0), (await bed.FindAsync("dog"), await bed.FindAsync("puppy")));
         Assert.NotNull((await RulesAsync()).Find(TagName.From("puppy")));
+        await bed.UntilJobEndsAsync(done, ProcessingJobState.Completed);
         Assert.Equal(130L, Assert.Single(await bed.ActivityAsync()).Counts[ActivityCounts.Items]);
 
         // One operation in the history, so one undo takes both parts back.
@@ -165,6 +169,7 @@ public sealed class TagOperationFlowTests : IAsyncLifetime
     {
         await AddPuppiesAsync(130);
         var merged = await bed.UntilAsync(await MergeAsync("dog", "puppy"), TagOperationState.Completed);
+        await bed.UntilJobEndsAsync(merged, ProcessingJobState.Completed);
         bed.OnceWritten(progress => bed.Sender.Send(new StopTagOperationCommand(progress.OperationId), Token));
 
         var stopped = await bed.UntilAsync(await bed.Sender.Send(new UndoTagOperationCommand(merged.OperationId), Token), TagOperationState.UndoStopped);

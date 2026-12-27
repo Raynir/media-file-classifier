@@ -8,6 +8,7 @@ using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -28,6 +29,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Tags;
 /// Tests for renaming, merging and deleting tags in the whole library (E07-S05-T02): commands, queue, job, rules, history
 /// and undo on a real library.
 /// </summary>
+[Collection(PackageResolveLockCollection.Name)] // A held import lock refuses tag operations.
 public sealed class TagOperationFlowTests : IAsyncLifetime
 {
     private TagOperationBed bed = null!;

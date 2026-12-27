@@ -294,6 +294,12 @@ public sealed class FilterEditorTests
         Assert.Equal(1, changes);
     }
 
+    [Theory]
+    [InlineData("file-format", "Search formats…")]
+    [InlineData("collection", "Search collections…")]
+    public void AListSearchBox_SaysWhatItSearches(string id, string prompt) =>
+        Assert.Equal(prompt, new MultiSelectFilterViewModel(new FilterGroupTests.Fact(id, 1, FilterGroup.Media), localizer).SearchPrompt);
+
     private sealed class UnknownKindFilter : FilterDefinition<BooleanValue>
     {
         public override string Id => "unknown";

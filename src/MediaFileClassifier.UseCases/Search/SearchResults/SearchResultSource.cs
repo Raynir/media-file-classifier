@@ -88,7 +88,7 @@ public sealed record SimilarSource(Id<MediaItem> ItemId, string Name, DateTimeOf
 /// that item first, marked Source; it doesn't count in the summary's total (D053). Text typed or a reference image
 /// replaces it, and it replaces a reference image.
 /// </summary>
-public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
+public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations, IExplainsEmptyResults
 {
     private const int IdPageSize = SearchQuery.MaxLimit;
 
@@ -455,6 +455,20 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
                 return results.TotalCount + search.Pinned;
             }).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<EmptyResultsReason> GetEmptyReasonAsync(CancellationToken cancellationToken)
+    {
+        // The browse source counts the scope without the search and the filters.
+        if (await browse.CountAsync(cancellationToken).ConfigureAwait(false) > 0)
+        {
+            return EmptyResultsReason.NoMatch;
+        }
+
+        return await sender.Send(new CountLibraryItemsQuery(), cancellationToken).ConfigureAwait(false) > 0
+            ? EmptyResultsReason.EmptyScope
+            : EmptyResultsReason.EmptyLibrary;
     }
 
     /// <inheritdoc />

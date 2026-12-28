@@ -9250,4 +9250,10 @@ Destination: {2}</value>
   <data name="Filter_CountNameAtLeast" xml:space="preserve">
     <value>{0}, at least {1} items</value>
   </data>
+  <data name="Browser_NoMatch" xml:space="preserve">
+    <value>Nothing matches. Change the search or clear the filters.</value>
+  </data>
+  <data name="Browser_EmptyScope" xml:space="preserve">
+    <value>Nothing here yet.</value>
+  </data>
 </root>

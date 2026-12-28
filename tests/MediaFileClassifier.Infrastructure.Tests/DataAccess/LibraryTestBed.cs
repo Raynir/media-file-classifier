@@ -69,6 +69,12 @@ internal sealed class LibraryTestBed : IAsyncDisposable
     public bool ChecksHistory { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets a value indicating whether the test prunes the history, so that not every value is logged any more.
+    /// What is logged must still be right.
+    /// </summary>
+    public bool PrunesHistory { get; set; }
+
+    /// <summary>
     /// Creates a library named <c>test</c> with a folder and an embedding model.
     /// </summary>
     /// <param name="loggers">Creates the open library's loggers, or <c>null</c> for no logging.</param>
@@ -152,7 +158,7 @@ internal sealed class LibraryTestBed : IAsyncDisposable
         IReadOnlyList<string> gaps = [];
         if (ChecksHistory && File.Exists(Temporary.DatabasePath))
         {
-            gaps = await HistoryCheck.FindGapsAsync(Temporary.DatabasePath, CancellationToken.None);
+            gaps = await HistoryCheck.FindGapsAsync(Temporary.DatabasePath, PrunesHistory, CancellationToken.None);
         }
 
         // A test may have opened the file through a factory of its own; its pooled connection would keep the file locked.

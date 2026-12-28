@@ -232,4 +232,9 @@ public sealed record LibrarySettings
             reviewTileSize = value;
         }
     }
+
+    /// <summary>
+    /// Gets how long the edit history is kept (D1170).
+    /// </summary>
+    public HistoryRetention HistoryRetention { get; init; }
 }

@@ -93,7 +93,8 @@ internal sealed class LibrarySettingsConverter()
             settings.ConfidenceThreshold == LibrarySettings.DefaultConfidenceThreshold ? null : settings.ConfidenceThreshold,
             settings.ReviewPageSize == LibrarySettings.DefaultReviewPageSize ? null : settings.ReviewPageSize,
             settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize,
-            settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null),
+            settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null,
+            settings.HistoryRetention == HistoryRetention.OneYear ? null : settings.HistoryRetention.ToString()),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -112,6 +113,11 @@ internal sealed class LibrarySettingsConverter()
                 : LibrarySettings.DefaultEmbeddingSwitchThreshold,
             LastFilters = stored.LastFilters ?? string.Empty,
             CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
+
+            // An unknown period of a newer version keeps everything rather than deleting too much.
+            HistoryRetention = stored.HistoryRetention is not { } retention ? HistoryRetention.OneYear
+                : Enum.TryParse<HistoryRetention>(retention, out var known) && Enum.IsDefined(known) ? known
+                : HistoryRetention.Forever,
             ProcessingPaused = stored.ProcessingPaused ?? false,
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
@@ -242,7 +248,8 @@ internal sealed record LibrarySettingsJson(
     double? ConfidenceThreshold = null,
     int? ReviewPageSize = null,
     int? ReviewTileSize = null,
-    string? CollectionsExpanded = null);
+    string? CollectionsExpanded = null,
+    string? HistoryRetention = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

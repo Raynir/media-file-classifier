@@ -106,6 +106,23 @@ A change's new value isn't stored, only a fingerprint: the new value is the old 
 - Undo restores items only. Rules, tag definitions and field definitions are up to the feature's own command, which calls this for the items.
 - Bulk edits keep their session undo (D415), logged as an `Undo` entry.
 
+**History of an item:** `GetItemHistoryQuery(ItemId, Before, Limit)` gives a page of entries, newest first, one per operation; pass the page's `Next` as `Before` for the next one. An entry has the operation, the time, the model of an analysis, and its values before and after. A null `Before` or `After` means that the history can't tell. `Restore` says for each value whether it can be restored, and why not.
+
+**Restore:** `RestoreFromHistoryCommand(ItemId, OperationId, Target)` puts back what the item had before the entry: one value, its tags or everything. `PreviewHistoryRestoreQuery` shows the result first. The restore is an operation of its own and can be undone like any other.
+
+- A value that came from the AI or the file follows it again.
+- For a tag operation across the library, the item's original tag rows come back in their layers. If the AI run is gone, its tag becomes the user's.
+- A restore may go past the limit of 200 tags, as undo and import do.
+- A RAW file that was paired with a picture meanwhile isn't restored, as the user wouldn't see it. `HistoryRestoreResult.HiddenBehind` names the picture, and the view loads again.
+- Earlier values of a custom field that was deleted or has another type now are shown but not restored. The same goes for a deleted choice.
+
+**Pruning:** `MetadataHistoryPruner` deletes entries older than the library's setting, one minute after the library opens and then daily. `SetHistoryRetentionCommand` and `ClearHistoryCommand` do it at once and return when the rows are gone. `CountPrunableHistoryQuery` counts the values they would delete, for the question before it. They send no notification.
+
+- An operation is deleted only if no operation that stays started before it ended. A gap would lose values, because a change's new value is the old value of the next one. So an edit made during a long operation stays until that one is old too.
+- Tag operations that run or wait stay, also when the history is cleared. Stopped and failed ones go when they are old. Tag rules always stay.
+- Deleted custom fields and choices go with the operation that deleted them, so it can't be undone any more.
+- An operation that goes on after it was pruned gets a new entry.
+
 **Custom fields** use the key `MetadataKey.OfCustomField(id)` and are logged and undone like other values; see the next section.
 
 An item removed from the library loses its history when its AI results are cleaned up; its user values stay.

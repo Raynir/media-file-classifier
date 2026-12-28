@@ -63,6 +63,11 @@ public sealed class MetadataLogOperation
     /// Gets the time an undo of it finished; <see langword="null"/> also after an undo that was stopped.
     /// </summary>
     public DateTimeOffset? UndoneAt { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether it was pruned and only waits for its rows to be deleted. Queries leave it out.
+    /// </summary>
+    public bool IsPruned { get; init; }
 }
 
 /// <summary>

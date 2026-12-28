@@ -14,6 +14,9 @@ public sealed partial class BulkEditorView : UserControl
     public BulkEditorView()
     {
         InitializeComponent();
+
+        // The hint's buttons go away with it, so the focus returns to the tag box.
+        TagHint.AddHandler(Button.ClickEvent, (_, _) => TagInput.Focus());
     }
 
     /// <summary>

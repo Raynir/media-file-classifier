@@ -1,12 +1,15 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
+using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
-using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetBulkMetadata;
+using MediaFileClassifier.UseCases.Tags.ChangeTagRules;
+using MediaFileClassifier.UseCases.Tags.GetTagOperations;
 
 namespace MediaFileClassifier.Ui.Tests.Details;
 
@@ -238,8 +241,20 @@ internal class BulkEditorSender : FakeSender
 
     public List<GetBulkMetadataQuery> Queries { get; } = [];
 
+    public TagRuleSet Rules { get; set; } = TagRuleSet.Empty;
+
     protected override object? Handle(object request)
     {
+        if (request is GetTagRulesQuery)
+        {
+            return Rules;
+        }
+
+        if (request is GetTagOperationsQuery)
+        {
+            return (IReadOnlyList<TagOperation>)[];
+        }
+
         if (request is GetBulkMetadataQuery query)
         {
             Queries.Add(query);

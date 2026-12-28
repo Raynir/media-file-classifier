@@ -9109,6 +9109,18 @@ Destination: {2}</value>
   <data name="Tags_Changes_Failed_Read" xml:space="preserve">
     <value>Couldn't read the changes.</value>
   </data>
+  <data name="Tags_Hint_Keep" xml:space="preserve">
+    <value>Keep {0}</value>
+  </data>
+  <data name="Tags_Hint_Merged" xml:space="preserve">
+    <value>You merged {0} into {1}.</value>
+  </data>
+  <data name="Tags_Hint_Renamed" xml:space="preserve">
+    <value>You renamed {0} to {1}.</value>
+  </data>
+  <data name="Tags_Hint_Use" xml:space="preserve">
+    <value>Use {0}</value>
+  </data>
   <data name="Tags_Changes_Kept" xml:space="preserve">
     <value>Changes are kept for 1 year, like the edit history.</value>
   </data>

@@ -49,7 +49,7 @@ public sealed partial class SidecarFolderWriter(
     }
 
     /// <summary>
-    /// Writes the sidecars of changed items. Both files of a RAW+JPEG pair get the shown one's values (DNEW-560).
+    /// Writes the sidecars of changed items. Both files of a RAW+JPEG pair get the shown one's values (D1271).
     /// </summary>
     /// <param name="library">The library.</param>
     /// <param name="changed">The items, each with what changed.</param>
@@ -99,7 +99,7 @@ public sealed partial class SidecarFolderWriter(
                         tally = tally with { Damaged = tally.Damaged + 1 };
                         break;
                     case SidecarWriteResult.DiskFull:
-                        // The others would fail too, so they wait with this one (DNEW-570).
+                        // The others would fail too, so they wait with this one (D1281).
                         LogDiskFull(tally.Folder.DisplayPath);
                         return tally with { IsDiskFull = true };
                     case SidecarWriteResult.InUse when attempt < MaxAttempts:

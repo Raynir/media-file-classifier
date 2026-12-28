@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
@@ -55,15 +56,43 @@ internal sealed class SidecarChangeReader(LibraryConnectionFactory connections) 
     {
         ArgumentNullException.ThrowIfNull(itemIds);
 
-        return connections.ReadAsync<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>>(
+        return ReadKeysAsync(change => itemIds.Contains(change.ItemId) && change.Id > after, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadUserKeysAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+
+        return ReadKeysAsync(
+            change => itemIds.Contains(change.ItemId) && (change.OldSource == MetadataChangeSource.Edited || change.OldSource == MetadataChangeSource.Accepted),
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<Id<MediaItem>>> ListSameNameItemsAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default)
+    {
+        var id = itemId.ToString();
+        return connections.ReadAsync<IReadOnlyList<Id<MediaItem>>>(
             async (db, token) =>
             {
-                var rows = await db.MetadataLogChanges.AsNoTracking()
-                    .Where(change => itemIds.Contains(change.ItemId) && change.Id > after)
-                    .Select(change => new { change.ItemId, change.Key })
-                    .Distinct()
-                    .ToListAsync(token).ConfigureAwait(false);
-                return rows.GroupBy(row => row.ItemId).ToDictionary(group => group.Key, IReadOnlySet<MetadataKey> (group) => group.Select(row => row.Key).ToHashSet());
+                // As ItemPairRepository finds a RAW file's pictures: the stem ends with the last dot, the range is read
+                // from ix_media_item_path_nocase, and '/' is the character after '.'. Longer names (photo.edit.jpg) are
+                // other files.
+                var ids = await db.Database.SqlQuery<string>(
+                    $"""
+                    WITH "own" AS (
+                        SELECT "folder_id", rtrim("path", replace("path", '.', '')) AS "stem" FROM "media_item" WHERE "id" = {id})
+                    SELECT m."id" AS "Value"
+                    FROM "own" o
+                    JOIN "media_item" m ON m."folder_id" = o."folder_id"
+                        AND m."path" COLLATE NOCASE >= o."stem"
+                        AND m."path" COLLATE NOCASE < substr(o."stem", 1, length(o."stem") - 1) || '/'
+                    WHERE m."id" <> {id}
+                        AND instr(substr(m."path", length(o."stem") + 1), '.') = 0
+                        AND instr(substr(m."path", length(o."stem") + 1), '/') = 0
+                    """).ToListAsync(token).ConfigureAwait(false);
+                return ids.ConvertAll(Id<MediaItem>.Parse);
             },
             cancellationToken);
     }
@@ -107,4 +136,17 @@ internal sealed class SidecarChangeReader(LibraryConnectionFactory connections) 
         (await db.Database.SqlQuery<long>(
             $"""SELECT "seq" AS "Value" FROM "sqlite_sequence" WHERE "name" = 'metadata_log_change'""").ToListAsync(cancellationToken).ConfigureAwait(false))
             .FirstOrDefault();
+
+    private Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadKeysAsync(Expression<Func<MetadataLogChange, bool>> filter, CancellationToken cancellationToken) =>
+        connections.ReadAsync<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>>(
+            async (db, token) =>
+            {
+                var rows = await db.MetadataLogChanges.AsNoTracking()
+                    .Where(filter)
+                    .Select(change => new { change.ItemId, change.Key })
+                    .Distinct()
+                    .ToListAsync(token).ConfigureAwait(false);
+                return rows.GroupBy(row => row.ItemId).ToDictionary(group => group.Key, IReadOnlySet<MetadataKey> (group) => group.Select(row => row.Key).ToHashSet());
+            },
+            cancellationToken);
 }

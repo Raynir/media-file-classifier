@@ -17,7 +17,7 @@ public sealed record SidecarFolder(Id<IndexedFolder> FolderId, SidecarMode Mode 
 
     /// <summary>
     /// Gets the position in the edit history at which the folder got sidecars for the first time. It stays when they are
-    /// turned off: a tag removed since then may still be in a sidecar (DNEW-573).
+    /// turned off: a tag removed since then may still be in a sidecar (D1284).
     /// </summary>
     public long? Since { get; init; }
 
@@ -28,7 +28,7 @@ public sealed record SidecarFolder(Id<IndexedFolder> FolderId, SidecarMode Mode 
 
     /// <summary>
     /// Gets a value indicating whether files were skipped, e.g. because the folder is read-only. The folder's items are
-    /// checked once more when the library is opened again (DNEW-569).
+    /// checked once more when the library is opened again (D1280).
     /// </summary>
     public bool HasSkipped { get; init; }
 
@@ -40,7 +40,7 @@ public sealed record SidecarFolder(Id<IndexedFolder> FolderId, SidecarMode Mode 
 
     /// <summary>
     /// Takes over the items of a folder inside this one. All items are written again, as those of the other folder can be
-    /// behind. Its Off stays in force unless the user chose something for this folder (DNEW-574).
+    /// behind. Its Off stays in force unless the user chose something for this folder (D1285).
     /// </summary>
     /// <param name="inner">The folder merged into this one.</param>
     /// <returns>The merged entry.</returns>

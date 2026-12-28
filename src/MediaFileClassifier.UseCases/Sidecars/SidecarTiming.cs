@@ -1,7 +1,7 @@
 namespace MediaFileClassifier.UseCases.Sidecars;
 
 /// <summary>
-/// When sidecars are written after a change (DNEW-566).
+/// When sidecars are written after a change (D1277).
 /// </summary>
 /// <param name="Quiet">How long the changes must have paused.</param>
 /// <param name="Longest">How long after the first change the writing starts at the latest.</param>

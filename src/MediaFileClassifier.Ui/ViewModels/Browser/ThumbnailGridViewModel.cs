@@ -856,6 +856,23 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         return isActive ? RefreshAsync() : Task.CompletedTask;
     }
 
+    // Reads the results again and selects the item alone. False if they don't have it.
+    internal async Task<bool> SelectItemAsync(Id<MediaItem> id)
+    {
+        await RefreshNowAsync();
+        var index = await source.PositionOfAsync(id, CancellationToken.None);
+
+        // The position is also where a missing item would be.
+        var found = await source.GetIdsAsync(index, 1, null, CancellationToken.None);
+        if (found.Count == 0 || found[0] != id)
+        {
+            return false;
+        }
+
+        await selection.ApplyAsync(index, SelectionGesture.Replace);
+        return true;
+    }
+
     /// <summary>
     /// Toggles the favorite mark of the tile's item, from the heart on the tile (E11-S01).
     /// </summary>

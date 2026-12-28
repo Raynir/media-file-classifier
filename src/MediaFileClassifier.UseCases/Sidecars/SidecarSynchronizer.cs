@@ -14,7 +14,7 @@ namespace MediaFileClassifier.UseCases.Sidecars;
 /// <summary>
 /// Keeps the XMP sidecars of the open library up to date in the background (E07-S10-T03). It waits for a pause in the
 /// changes, reads from the edit history what changed since each folder's stored position, writes those sidecars and
-/// stores the new position. What isn't written when the library closes or a drive goes away is written later (DNEW-564).
+/// stores the new position. What isn't written when the library closes or a drive goes away is written later (D1275).
 /// </summary>
 /// <param name="session">Holds the open library.</param>
 /// <param name="writer">Writes the sidecars.</param>
@@ -159,7 +159,7 @@ public sealed partial class SidecarSynchronizer(
         // How far each folder really is. The stored position can be behind it, see ISidecarChangeReader.GetResumePositionAsync.
         private readonly Dictionary<Id<IndexedFolder>, long> positions = [];
 
-        // The folders whose skipped files were looked at again since the library was opened (DNEW-569).
+        // The folders whose skipped files were looked at again since the library was opened (D1280).
         private readonly HashSet<Id<IndexedFolder>> retried = [];
 
         // The named items of folders that couldn't be reached or whose disk is full. Only the run uses it.
@@ -363,7 +363,7 @@ public sealed partial class SidecarSynchronizer(
             library.Library.Settings.WritesSidecars(folder.Id)
             && (await IndexedFolders.GetActiveAsync(library, token).ConfigureAwait(false)).Any(active => active.Id == folder.Id);
 
-        // Drops the progress of folders that get no sidecars, so turning them on again writes every item (DNEW-567), and
+        // Drops the progress of folders that get no sidecars, so turning them on again writes every item (D1278), and
         // the entries of removed folders.
         private async Task ForgetAsync(IReadOnlyList<IndexedFolder> folders, CancellationToken token)
         {

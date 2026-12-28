@@ -9175,6 +9175,12 @@ Destination: {2}</value>
   <data name="Tags_Changes_UndoName" xml:space="preserve">
     <value>Undo {0}</value>
   </data>
+  <data name="Setting_ReadsSidecars" xml:space="preserve">
+    <value>Read XMP sidecar files</value>
+  </data>
+  <data name="Setting_ReadsSidecars_Help" xml:space="preserve">
+    <value>When a new file is imported, takes the title, description and keywords from the .xmp file next to it as your own values. Files already in the library aren't read again.</value>
+  </data>
   <data name="Setting_SidecarsEnabled" xml:space="preserve">
     <value>Write XMP sidecar files</value>
   </data>
@@ -9258,5 +9264,314 @@ Destination: {2}</value>
   </data>
   <data name="Filter_CountNameAtLeast_One" xml:space="preserve">
     <value>{0}, at least 1 item</value>
+  </data>
+  <data name="Details_Tab_History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="History_Was" xml:space="preserve">
+    <value>was</value>
+  </data>
+  <data name="History_Now" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="History_Empty" xml:space="preserve">
+    <value>(empty)</value>
+  </data>
+  <data name="History_CurrentValue" xml:space="preserve">
+    <value>Current value</value>
+  </data>
+  <data name="History_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="History_RestoreAll" xml:space="preserve">
+    <value>Restore all</value>
+  </data>
+  <data name="History_ShowMore" xml:space="preserve">
+    <value>Show {0} more fields</value>
+  </data>
+  <data name="History_ShowMore_One" xml:space="preserve">
+    <value>Show 1 more field</value>
+  </data>
+  <data name="History_ShowLess" xml:space="preserve">
+    <value>Show less</value>
+  </data>
+  <data name="History_Showing" xml:space="preserve">
+    <value>Showing {0}</value>
+  </data>
+  <data name="History_KeptFor" xml:space="preserve">
+    <value>History is kept for {0}.</value>
+  </data>
+  <data name="History_KeptForever" xml:space="preserve">
+    <value>History is kept forever.</value>
+  </data>
+  <data name="History_StartsOn" xml:space="preserve">
+    <value>History starts on {0}.</value>
+  </data>
+  <data name="History_Change" xml:space="preserve">
+    <value>Change…</value>
+  </data>
+  <data name="History_EmptyTitle" xml:space="preserve">
+    <value>No changes yet</value>
+  </data>
+  <data name="History_EmptyBody" xml:space="preserve">
+    <value>Edits, new analysis results and imports show here.</value>
+  </data>
+  <data name="History_Failed" xml:space="preserve">
+    <value>Couldn't read the history.</value>
+  </data>
+  <data name="History_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="History_Retention_ThirtyDays" xml:space="preserve">
+    <value>30 days</value>
+  </data>
+  <data name="History_Retention_NinetyDays" xml:space="preserve">
+    <value>90 days</value>
+  </data>
+  <data name="History_Retention_OneYear" xml:space="preserve">
+    <value>1 year</value>
+  </data>
+  <data name="History_Retention_TwoYears" xml:space="preserve">
+    <value>2 years</value>
+  </data>
+  <data name="History_Retention_Forever" xml:space="preserve">
+    <value>Forever</value>
+  </data>
+  <data name="History_Title_Edit" xml:space="preserve">
+    <value>You edited</value>
+  </data>
+  <data name="History_Title_Bulk" xml:space="preserve">
+    <value>Bulk edit of {0} items</value>
+  </data>
+  <data name="History_Title_Bulk_One" xml:space="preserve">
+    <value>Bulk edit of 1 item</value>
+  </data>
+  <data name="History_Title_Review" xml:space="preserve">
+    <value>Reviewed</value>
+  </data>
+  <data name="History_Title_Analyzed" xml:space="preserve">
+    <value>Analyzed</value>
+  </data>
+  <data name="History_Title_AnalyzedAgain" xml:space="preserve">
+    <value>Analyzed again</value>
+  </data>
+  <data name="History_Title_AiRemoved" xml:space="preserve">
+    <value>AI results removed</value>
+  </data>
+  <data name="History_Title_Import" xml:space="preserve">
+    <value>Imported from {0}</value>
+  </data>
+  <data name="History_Title_DuplicateMerge" xml:space="preserve">
+    <value>Merged from a duplicate</value>
+  </data>
+  <data name="History_Title_Pairing" xml:space="preserve">
+    <value>RAW pairing changed</value>
+  </data>
+  <data name="History_Title_FileRead" xml:space="preserve">
+    <value>File details updated</value>
+  </data>
+  <data name="History_Title_TagRename" xml:space="preserve">
+    <value>Tag "{0}" renamed to "{1}"</value>
+  </data>
+  <data name="History_Title_TagMerge" xml:space="preserve">
+    <value>Tag "{0}" merged into "{1}"</value>
+  </data>
+  <data name="History_Title_TagDelete" xml:space="preserve">
+    <value>Tag "{0}" deleted</value>
+  </data>
+  <data name="History_Title_FieldChange" xml:space="preserve">
+    <value>Field "{0}" changed</value>
+  </data>
+  <data name="History_Title_FieldDelete" xml:space="preserve">
+    <value>Field "{0}" deleted</value>
+  </data>
+  <data name="History_Title_Restore" xml:space="preserve">
+    <value>Restored</value>
+  </data>
+  <data name="History_Title_Undo" xml:space="preserve">
+    <value>Undid: {0}</value>
+  </data>
+  <data name="History_Title_UndoUnknown" xml:space="preserve">
+    <value>Undid a change</value>
+  </data>
+  <data name="History_Field_Gone" xml:space="preserve">
+    <value>Deleted field</value>
+  </data>
+  <data name="History_Field_Unknown" xml:space="preserve">
+    <value>Unknown value</value>
+  </data>
+  <data name="History_Source_File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="History_Blocked_FieldDeleted" xml:space="preserve">
+    <value>Field deleted</value>
+  </data>
+  <data name="History_Blocked_TypeChanged" xml:space="preserve">
+    <value>Field type changed</value>
+  </data>
+  <data name="History_Blocked_ChoiceDeleted" xml:space="preserve">
+    <value>Choice deleted</value>
+  </data>
+  <data name="History_Blocked_Newer" xml:space="preserve">
+    <value>Made by a newer version</value>
+  </data>
+  <data name="History_Change_Fields" xml:space="preserve">
+    <value>{0} fields: {1}</value>
+  </data>
+  <data name="History_Change_Fields_One" xml:space="preserve">
+    <value>1 field: {1}</value>
+  </data>
+  <data name="History_Row_Name" xml:space="preserve">
+    <value>{0}, was {1}, now {2}</value>
+  </data>
+  <data name="History_Row_WasName" xml:space="preserve">
+    <value>{0}, was {1}</value>
+  </data>
+  <data name="History_Tag_Added" xml:space="preserve">
+    <value>added {0}</value>
+  </data>
+  <data name="History_Tag_Removed" xml:space="preserve">
+    <value>removed {0}</value>
+  </data>
+  <data name="History_Tag_Rejected" xml:space="preserve">
+    <value>rejected {0}</value>
+  </data>
+  <data name="History_Tag_Confirmed" xml:space="preserve">
+    <value>confirmed {0}</value>
+  </data>
+  <data name="History_Tag_Unrejected" xml:space="preserve">
+    <value>no longer rejected {0}</value>
+  </data>
+  <data name="History_Restore_Name" xml:space="preserve">
+    <value>Restore {0} to {1}</value>
+  </data>
+  <data name="History_Restore_TagsName" xml:space="preserve">
+    <value>Restore the tags of this change</value>
+  </data>
+  <data name="History_Restore_AllName" xml:space="preserve">
+    <value>Restore all {0} fields of this change</value>
+  </data>
+  <data name="History_Popup_Title" xml:space="preserve">
+    <value>Restore {0}?</value>
+  </data>
+  <data name="History_Popup_FieldsTitle" xml:space="preserve">
+    <value>Restore {0} fields?</value>
+  </data>
+  <data name="History_Popup_Now" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="History_Popup_After" xml:space="preserve">
+    <value>After restore</value>
+  </data>
+  <data name="History_Popup_Intro" xml:space="preserve">
+    <value>They go back to how they were before {0}.</value>
+  </data>
+  <data name="History_Popup_ChangedSince" xml:space="preserve">
+    <value>{0} were changed again later and go back too.</value>
+  </data>
+  <data name="History_Popup_ChangedSince_One" xml:space="preserve">
+    <value>1 was changed again later and goes back too.</value>
+  </data>
+  <data name="History_Popup_Unavailable" xml:space="preserve">
+    <value>{0} values can't be restored and stay as they are.</value>
+  </data>
+  <data name="History_Popup_Unavailable_One" xml:space="preserve">
+    <value>1 value can't be restored and stays as it is.</value>
+  </data>
+  <data name="History_Outcome_Ai" xml:space="preserve">
+    <value>The field follows the AI again.</value>
+  </data>
+  <data name="History_Outcome_File" xml:space="preserve">
+    <value>The field follows the file again.</value>
+  </data>
+  <data name="History_Outcome_Own" xml:space="preserve">
+    <value>It's saved as your own value.</value>
+  </data>
+  <data name="History_Unsaved" xml:space="preserve">
+    <value>You have unsaved changes to this item.</value>
+  </data>
+  <data name="History_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="History_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="History_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="History_Toast_Restored" xml:space="preserve">
+    <value>{0} restored.</value>
+  </data>
+  <data name="History_Toast_RestoredFields" xml:space="preserve">
+    <value>{0} fields restored.</value>
+  </data>
+  <data name="History_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="History_Toast_Failed" xml:space="preserve">
+    <value>Couldn't restore {0}. Nothing was changed.</value>
+  </data>
+  <data name="History_Toast_Pruned" xml:space="preserve">
+    <value>This change is no longer in the history.</value>
+  </data>
+  <data name="History_Toast_Paired" xml:space="preserve">
+    <value>This RAW file is now paired with a picture, so nothing was restored.</value>
+  </data>
+  <data name="History_Toast_Skipped" xml:space="preserve">
+    <value>{0} values were changed again and weren't undone.</value>
+  </data>
+  <data name="History_Toast_Skipped_One" xml:space="preserve">
+    <value>1 value was changed again and wasn't undone.</value>
+  </data>
+  <data name="History_Toast_UndoFailed" xml:space="preserve">
+    <value>It couldn't be undone. The log has the details.</value>
+  </data>
+  <data name="History_Fields" xml:space="preserve">
+    <value>{0} fields</value>
+  </data>
+  <data name="History_Settings_Heading" xml:space="preserve">
+    <value>Edit history</value>
+  </data>
+  <data name="History_Settings_Keep" xml:space="preserve">
+    <value>Keep edit history for</value>
+  </data>
+  <data name="History_Settings_Help" xml:space="preserve">
+    <value>Older entries are deleted. Undoing tag and field changes works only while their history is kept.</value>
+  </data>
+  <data name="History_Settings_Uses" xml:space="preserve">
+    <value>Uses {0}</value>
+  </data>
+  <data name="History_Settings_Clear" xml:space="preserve">
+    <value>Clear history…</value>
+  </data>
+  <data name="History_Settings_AskPeriod" xml:space="preserve">
+    <value>Delete history older than {0}?</value>
+  </data>
+  <data name="History_Settings_AskClear" xml:space="preserve">
+    <value>Clear all edit history?</value>
+  </data>
+  <data name="History_Settings_AskDetail" xml:space="preserve">
+    <value>{0:N0} changes will be deleted. This can't be undone.</value>
+  </data>
+  <data name="History_Settings_AskDetailOne" xml:space="preserve">
+    <value>1 change will be deleted. This can't be undone.</value>
+  </data>
+  <data name="History_Settings_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="History_Settings_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="History_Settings_Busy" xml:space="preserve">
+    <value>Deleting history…</value>
+  </data>
+  <data name="History_Settings_Failed" xml:space="preserve">
+    <value>Couldn't delete the history.</value>
+  </data>
+  <data name="History_Settings_NoLibrary" xml:space="preserve">
+    <value>Open a library to see its edit history.</value>
+  </data>
+  <data name="History_UnsavedBulk" xml:space="preserve">
+    <value>You have unsaved changes to {0} selected items.</value>
   </data>
 </root>

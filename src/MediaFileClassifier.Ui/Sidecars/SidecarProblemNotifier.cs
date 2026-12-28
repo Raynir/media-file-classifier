@@ -10,7 +10,7 @@ namespace MediaFileClassifier.Ui.Sidecars;
 
 /// <summary>
 /// Tells the user about sidecars that couldn't be written: once per folder and problem until the library is opened again
-/// (DNEW-563).
+/// (D1274).
 /// </summary>
 /// <param name="notifications">Shows the notice.</param>
 /// <param name="localizer">The UI strings.</param>

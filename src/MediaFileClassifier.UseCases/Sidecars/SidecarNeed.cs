@@ -7,7 +7,7 @@ namespace MediaFileClassifier.UseCases.Sidecars;
 /// </summary>
 /// <param name="Keys">The fields and tags known to have changed. One the item no longer has is taken out of the sidecar.</param>
 /// <param name="ReadsHistory">Whether an earlier change may have missed the sidecar, so the item's edit history names more
-/// changed fields and tags (DNEW-573).</param>
+/// changed fields and tags (D1284).</param>
 public sealed record SidecarNeed(IReadOnlySet<MetadataKey> Keys, bool ReadsHistory = false)
 {
     /// <summary>

@@ -1,8 +1,8 @@
-using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Tags;
@@ -15,9 +15,10 @@ using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Tags;
 using MediaFileClassifier.Ui.ViewModels.Tags;
 using MediaFileClassifier.Ui.Views.Tags;
-using MediaFileClassifier.UseCases.Tags.ChangeTagRules;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.Metadata.History.Pruning;
+using MediaFileClassifier.UseCases.Tags.ChangeTagRules;
 using MediaFileClassifier.UseCases.Tags.GetTagOperations;
 using MediaFileClassifier.UseCases.Tags.GetTagOverview;
 using MediaFileClassifier.UseCases.Tags.GetTagUsage;
@@ -26,6 +27,7 @@ using MediaFileClassifier.UseCases.Tags.ResumeTagOperation;
 using MediaFileClassifier.UseCases.Tags.StartTagOperation;
 using MediaFileClassifier.UseCases.Tags.StopTagOperation;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Reflection;
 
 namespace MediaFileClassifier.Ui.Tests.Tags;
 
@@ -129,6 +131,8 @@ internal sealed class TagOperationBed : IDisposable
 
         public List<TagOperation> Operations { get; } = [];
 
+        public HistoryRetention Retention { get; set; }
+
         public List<object> Sent { get; } = [];
 
         public TagUsageDetails Usage { get; set; } = new(new TagCounts(3, 2, 1, 0), []);
@@ -149,6 +153,8 @@ internal sealed class TagOperationBed : IDisposable
                     return Tags;
                 case GetTagOperationsQuery:
                     return Operations.ToList();
+                case GetHistorySettingsQuery:
+                    return new HistorySettings(Retention, DateTimeOffset.UnixEpoch);
                 case GetTagRulesQuery:
                     return RulesError is null ? new TagRuleSet(Rules) : throw RulesError;
                 case AddTagRuleCommand or RevertTagRulesCommand:

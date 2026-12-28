@@ -122,7 +122,7 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
                     : localizer.Get("Tags_Tab_Rules");
             }
         };
-        Changes = new TagChangesViewModel(localizer, monitor, clock);
+        Changes = new TagChangesViewModel(localizer, monitor, clock, sender, logger);
     }
 
     /// <summary>Raised before the list is replaced by a newer read of it, so the view can keep its position.</summary>
@@ -241,8 +241,28 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         ApplySort(TagSort.Parse(settings?.IsAvailable(SettingScope.Library) == true ? settings.Get(KnownSettings.TagsSort) : null), store: false);
         _ = Rules.LoadAsync();
         Changes.Show();
+        ChangesLoading = Changes.ReloadAsync();
         return LoadAsync();
     }
+
+    /// <summary>
+    /// Gets the last read of the Changes tab, for tests.
+    /// </summary>
+    public Task ChangesLoading { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Reads the Changes tab again when it is shown: call it when the window comes back to the front, since the history
+    /// can be cleared from the settings meanwhile.
+    /// </summary>
+    public void RefreshShownChanges()
+    {
+        if (SelectedTab == TagPageTab.Changes)
+        {
+            ChangesLoading = Changes.ReloadAsync();
+        }
+    }
+
+    partial void OnSelectedTabChanged(int value) => RefreshShownChanges();
 
     /// <summary>
     /// Stops following the library and forgets the list. Call it when the page is replaced.

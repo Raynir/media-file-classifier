@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Tags;
@@ -221,6 +222,43 @@ public class TagPageTabsTests
         Assert.StartsWith("puppy merged into dog, 418 items, today ", row.AutomationName, StringComparison.Ordinal);
         Assert.Equal("Undo merging puppy into dog", row.UndoName);
         Assert.StartsWith("puppy deleted, 418 items, ", bed.Model.Changes.Rows[0].AutomationName, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task ComingBackToChanges_DropsWhatTheHistoryNoLongerHas_AndSaysHowLongItIsKept() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        bed.Sender.Operations.Add(Change(TagOperationState.Completed));
+        await bed.ShowAsync();
+        bed.Model.SelectedTab = TagPageTab.Changes;
+        await bed.Model.ChangesLoading;
+        Assert.Single(bed.Model.Changes.Rows);
+        Assert.Equal("Changes are kept for 1 year, like the edit history.", bed.Model.Changes.KeptText);
+
+        // Clearing the history sends no notification.
+        bed.Model.SelectedTab = TagPageTab.Tags;
+        bed.Sender.Operations.Clear();
+        bed.Sender.Retention = HistoryRetention.Forever;
+        bed.Model.SelectedTab = TagPageTab.Changes;
+        await bed.Model.ChangesLoading;
+
+        Assert.Empty(bed.Model.Changes.Rows);
+        Assert.True(bed.Model.Changes.HasNoChanges);
+        Assert.Equal("Changes are kept forever, like the edit history.", bed.Model.Changes.KeptText);
+    });
+
+    [Theory]
+    [InlineData(HistoryRetention.ThirtyDays, "30 days")]
+    [InlineData(HistoryRetention.NinetyDays, "90 days")]
+    [InlineData(HistoryRetention.TwoYears, "2 years")]
+    public Task TheKeptSentence_FollowsTheLibrarysSetting(HistoryRetention retention, string period) => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        bed.Sender.Retention = retention;
+        await bed.ShowAsync();
+        await bed.Model.ChangesLoading;
+
+        Assert.Equal($"Changes are kept for {period}, like the edit history.", bed.Model.Changes.KeptText);
     });
 
     [Fact]

@@ -51,6 +51,6 @@
       </StackPanel>
     </Panel>
 
-    <TextBlock Grid.Row="1" Classes="Caption Secondary" Text="{l:Loc Tags_Changes_Kept}" TextWrapping="Wrap" />
+    <TextBlock Grid.Row="1" Classes="Caption Secondary" Text="{Binding KeptText}" TextWrapping="Wrap" />
   </Grid>
 </UserControl>

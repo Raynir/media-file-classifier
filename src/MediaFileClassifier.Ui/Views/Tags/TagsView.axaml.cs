@@ -18,6 +18,7 @@ public sealed partial class TagsView : UserControl
     private const double NarrowWidth = 700;
 
     private TagsViewModel? model;
+    private Window? window;
     private Vector position;
     private bool isTickingAll;
 
@@ -50,6 +51,12 @@ public sealed partial class TagsView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         Follow(DataContext as TagsViewModel);
+        window = TopLevel.GetTopLevel(this) as Window;
+        if (window is not null)
+        {
+            window.Activated += OnWindowActivated;
+        }
+
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -65,8 +72,17 @@ public sealed partial class TagsView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Follow(null);
+        if (window is not null)
+        {
+            window.Activated -= OnWindowActivated;
+            window = null;
+        }
+
         base.OnDetachedFromVisualTree(e);
     }
+
+    // The settings window can clear the history while the page is behind it.
+    private void OnWindowActivated(object? sender, EventArgs e) => model?.RefreshShownChanges();
 
     /// <inheritdoc />
     protected override void OnSizeChanged(SizeChangedEventArgs e)

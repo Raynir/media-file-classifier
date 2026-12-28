@@ -9121,8 +9121,20 @@ Destination: {2}</value>
   <data name="Tags_Hint_Use" xml:space="preserve">
     <value>Use {0}</value>
   </data>
-  <data name="Tags_Changes_Kept" xml:space="preserve">
+  <data name="Tags_Changes_Kept_Forever" xml:space="preserve">
+    <value>Changes are kept forever, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_NinetyDays" xml:space="preserve">
+    <value>Changes are kept for 90 days, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_OneYear" xml:space="preserve">
     <value>Changes are kept for 1 year, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_ThirtyDays" xml:space="preserve">
+    <value>Changes are kept for 30 days, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_TwoYears" xml:space="preserve">
+    <value>Changes are kept for 2 years, like the edit history.</value>
   </data>
   <data name="Tags_Changes_Name_Merge" xml:space="preserve">
     <value>{0} merged into {1}</value>

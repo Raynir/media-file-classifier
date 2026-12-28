@@ -24,6 +24,7 @@ using MediaFileClassifier.UseCases.Libraries.UseThisDrive;
 using MediaFileClassifier.UseCases.Monitoring;
 using MediaFileClassifier.UseCases.Monitoring.ChangeMonitoringMode;
 using MediaFileClassifier.UseCases.Monitoring.GetFolderMonitoring;
+using MediaFileClassifier.UseCases.Sidecars.ChangeSidecarMode;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.ViewModels.Libraries;
@@ -250,7 +251,7 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
             var row = Folders.FirstOrDefault(row => row.Folder.Id == summary.Folder.Id);
             if (row is null)
             {
-                Folders.Insert(index, new IndexedFolderViewModel(summary, localizer, ChooseMode));
+                Folders.Insert(index, new IndexedFolderViewModel(summary, localizer, ChooseMode, ChooseSidecarMode));
             }
             else
             {
@@ -313,6 +314,28 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
     {
         modePicks++;
         _ = ChooseModeAsync(row, mode);
+    }
+
+    private void ChooseSidecarMode(IndexedFolderViewModel row, SidecarMode mode)
+    {
+        modePicks++;
+        _ = ChooseSidecarModeAsync(row, mode);
+    }
+
+    private async Task ChooseSidecarModeAsync(IndexedFolderViewModel row, SidecarMode mode)
+    {
+        try
+        {
+            if (!await sender.Send(new ChangeSidecarModeCommand(row.Folder.Id, mode)))
+            {
+                Message = localizer.Format("Folders_Sidecars_NotFound", row.Name);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The next refresh shows what the library still has.
+            Message = localizer.Format("Folders_Sidecars_Failed", row.Name);
+        }
     }
 
     private async Task ChooseModeAsync(IndexedFolderViewModel row, MonitoringMode mode)

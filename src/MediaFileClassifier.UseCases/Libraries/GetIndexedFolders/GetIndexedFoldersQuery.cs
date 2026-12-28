@@ -40,7 +40,13 @@ public enum IndexedFolderState
 /// <param name="State">Its state.</param>
 /// <param name="ItemCount">Its items, except the excluded ones.</param>
 /// <param name="ExcludedCount">Its items excluded by its rules.</param>
-public sealed record IndexedFolderSummary(IndexedFolder Folder, IndexedFolderState State, int ItemCount, int ExcludedCount);
+public sealed record IndexedFolderSummary(IndexedFolder Folder, IndexedFolderState State, int ItemCount, int ExcludedCount)
+{
+    /// <summary>
+    /// Gets whether its files get XMP sidecars (DNEW-565).
+    /// </summary>
+    public SidecarMode SidecarMode { get; init; }
+}
 
 /// <summary>
 /// Handles <see cref="GetIndexedFoldersQuery"/>. Without a library open the list is empty.
@@ -70,7 +76,10 @@ public sealed class GetIndexedFoldersQueryHandler(ILibrarySession session) : IRe
                     : importing.Contains(folder.Id) ? IndexedFolderState.Scanning
                     : IndexedFolderState.Online,
                 counts[folder.Id].Where(count => count.Status != MediaItemStatus.Excluded).Sum(count => count.Count - count.Hidden),
-                counts[folder.Id].Where(count => count.Status == MediaItemStatus.Excluded).Sum(count => count.Count - count.Hidden))),
+                counts[folder.Id].Where(count => count.Status == MediaItemStatus.Excluded).Sum(count => count.Count - count.Hidden))
+            {
+                SidecarMode = library.Library.Settings.GetSidecarFolder(folder.Id).Mode,
+            }),
         ];
     }
 }

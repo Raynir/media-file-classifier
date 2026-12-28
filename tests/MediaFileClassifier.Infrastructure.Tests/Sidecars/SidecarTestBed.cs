@@ -217,7 +217,7 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     private SidecarSynchronizer CreateSynchronizer()
     {
         var writer = new SidecarFolderWriter(
-            Writer, new FileSystemMediaFileSource(), LibraryBed.Clock, NullLogger<SidecarFolderWriter>.Instance, TimeSpan.Zero);
+            LibraryBed.Clock, NullLogger<SidecarFolderWriter>.Instance, Writer, new FileSystemMediaFileSource(), TimeSpan.Zero);
         return new SidecarSynchronizer(session, Settings, writer, sender, publisher, LibraryBed.Clock, NullLogger<SidecarSynchronizer>.Instance, timing);
     }
 

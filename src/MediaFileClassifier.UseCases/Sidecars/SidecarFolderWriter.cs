@@ -13,16 +13,16 @@ namespace MediaFileClassifier.UseCases.Sidecars;
 /// <summary>
 /// Writes the sidecars of one batch of items and counts the outcomes (E07-S10-T03).
 /// </summary>
-/// <param name="writer">Writes a sidecar.</param>
-/// <param name="files">Tells whether a folder's drive is still there.</param>
 /// <param name="clock">Times the retries.</param>
 /// <param name="logger">Logs the files that were skipped.</param>
+/// <param name="writer">Writes a sidecar. Without one, as on a platform without sidecars, no folder can be reached.</param>
+/// <param name="files">Tells whether a folder's drive is still there.</param>
 /// <param name="retryDelay">How long to wait before trying a sidecar again that another program has open.</param>
 public sealed partial class SidecarFolderWriter(
-    ISidecarWriter writer,
-    IMediaFileSource files,
     TimeProvider clock,
     ILogger<SidecarFolderWriter> logger,
+    ISidecarWriter? writer = null,
+    IMediaFileSource? files = null,
     TimeSpan? retryDelay = null)
 {
     /// <summary>
@@ -46,7 +46,7 @@ public sealed partial class SidecarFolderWriter(
     public async Task<bool> IsReachableAsync(IndexedFolder folder, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        return Path.IsPathFullyQualified(folder.PlatformHandle)
+        return writer is not null && files is not null && Path.IsPathFullyQualified(folder.PlatformHandle)
             && await files.IsAvailableAsync(folder.ToHandle(), cancellationToken).ConfigureAwait(false);
     }
 
@@ -160,7 +160,7 @@ public sealed partial class SidecarFolderWriter(
     {
         try
         {
-            return await writer.WriteAsync(file.Path, file.Update, cancellationToken).ConfigureAwait(false);
+            return await writer!.WriteAsync(file.Path, file.Update, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException))
         {

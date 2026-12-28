@@ -110,6 +110,18 @@ A change's new value isn't stored, only a fingerprint: the new value is the old 
 
 An item removed from the library loses its history when its AI results are cleaned up; its user values stay.
 
+## XMP sidecars (E07-S10)
+
+`SidecarSynchronizer` (`UseCases/Sidecars`) keeps the sidecars up to date. It starts 3 seconds after the last change, at most 30 seconds after the first, and writes one file at a time.
+
+- **Queue:** the edit history. `LibrarySettings.SidecarFolders` holds each folder's mode and the ID of the last history change its sidecars have, so waiting writes survive a restart or a disconnected drive. The history also names the removed tags and cleared fields (`SidecarContent`).
+- **What the history doesn't name:** later analyzers of an item's first analysis log nothing. `ItemsMetadataChanged` names those items, and the stored position stays before the item's `first` line while its job is unfinished (`GetResumePositionAsync`).
+- **All items** are written after turning sidecars on, and when history rows are missing after the stored position because the history was cleared or pruned.
+- **Pairs:** both files get the shown item's values.
+- **Problems** are counted per run (`SidecarTally`), recorded as one `Sidecars` activity, and shown by `SidecarProblemNotifier` once per folder and problem. A run that only wrote one sidecar isn't recorded.
+
+A new write path that logs to the history and raises `IItemMetadataRepository.Changed` needs nothing more.
+
 ## Custom fields (E07-S06)
 
 The user defines own fields of five types: Text, Number (up to 15 digits, with an optional unit), Date, Choice and Rating (1 to 5).

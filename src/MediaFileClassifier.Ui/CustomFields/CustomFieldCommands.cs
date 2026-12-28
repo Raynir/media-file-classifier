@@ -28,6 +28,8 @@ public sealed partial class CustomFieldCommands(
 
     private readonly ILogger logger = logger ?? NullLogger<CustomFieldCommands>.Instance;
 
+    private bool isShowing;
+
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
@@ -50,6 +52,14 @@ public sealed partial class CustomFieldCommands(
         {
             return;
         }
+
+        // The fields are read before the window shows, so a second run could open a second dialog.
+        if (isShowing)
+        {
+            return;
+        }
+
+        isShowing = true;
 
         // A menu command has no caller to catch, so a failure is logged, not thrown.
         try
@@ -75,6 +85,10 @@ public sealed partial class CustomFieldCommands(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogShowFailed(logger, ex);
+        }
+        finally
+        {
+            isShowing = false;
         }
     }
 

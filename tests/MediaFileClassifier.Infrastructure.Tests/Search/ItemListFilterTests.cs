@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 using MediaFileClassifier.UseCases.Search.Filters;
+using MediaFileClassifier.UseCases.Search.SearchResults;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Search;
@@ -44,5 +45,13 @@ public sealed class ItemListFilterTests
         var read = new FilterStateSerializer(registry, NullLogger<FilterStateSerializer>.Instance).Deserialize(FilterStateSerializer.Serialize(state));
 
         Assert.True(read.IsEmpty);
+    }
+
+    [Fact]
+    public void TheListAloneIsNothingToSaveAsASearch()
+    {
+        var state = FilterState.Empty.Set(ItemListValue.FilterId, new ItemListValue([Id<MediaItem>.New()], "Event: doesn't fit Number"));
+
+        Assert.False(new SearchDefinition(string.Empty, state, SortChoice.SearchDefault).HasContent);
     }
 }

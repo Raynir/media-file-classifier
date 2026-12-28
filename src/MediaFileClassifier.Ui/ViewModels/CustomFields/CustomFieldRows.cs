@@ -62,9 +62,10 @@ public sealed partial class CustomFieldChoiceRow : ViewModelBase
     public Id<CustomFieldChoice>? Id { get; }
 
     /// <summary>
-    /// Gets the items that use the choice.
+    /// Gets or sets the items that use the choice.
     /// </summary>
-    public int Count { get; }
+    [ObservableProperty]
+    public partial int Count { get; set; }
 
     /// <summary>
     /// Gets or sets the name as it will be saved.

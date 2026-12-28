@@ -179,6 +179,12 @@ public sealed partial class CustomFieldsViewModel
             editor.CommitRename(row);
         }
 
+        // Before adding the typed choice, which would forget why a rename was refused.
+        if (editor.ChoiceError is not null)
+        {
+            return false;
+        }
+
         if (editor.ShowChoices)
         {
             editor.AddChoice();
@@ -238,10 +244,6 @@ public sealed partial class CustomFieldsViewModel
             var typeName = CustomFieldTexts.Type(localizer, type);
             var before = CustomFieldTexts.Type(localizer, editor.Original!.Field.Type);
             Notice(localizer.Format("CustomFields_TypeChanged", name, typeName), (operation, localizer.Format("CustomFields_TypeUndone", name, before)));
-        }
-        else
-        {
-            Notice(null, null);
         }
 
         var saved = result.FieldId ?? editor.FieldId;
@@ -372,6 +374,9 @@ public sealed partial class CustomFieldsViewModel
         if (view!.Fields.FirstOrDefault(field => field.Field.Id == editor.FieldId) is { } definition)
         {
             editor.Rebase(definition, view.Usage);
+
+            // The values or the saved type may have changed under a type change that isn't saved.
+            _ = CheckTypeAsync(editor);
             Select(editor.FieldId);
         }
     }

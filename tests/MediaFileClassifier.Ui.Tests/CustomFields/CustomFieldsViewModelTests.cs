@@ -215,6 +215,69 @@ public sealed class CustomFieldsViewModelTests
     });
 
     [Fact]
+    public Task DeletingAChoiceRefreshesTheCountsOfTheOthers() => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        var field = bed.Add("Event", CustomFieldType.Choice, 0, "Wedding", "Birthday");
+        await bed.Model.LoadAsync();
+        var editor = bed.Model.Editor!;
+        bed.Sender.ChoiceUsage[field.Choices[1].Id] = 3;
+
+        await bed.Model.DeleteChoiceCommand.ExecuteAsync(editor.Choices[0]);
+
+        var other = editor.Choices.Single(row => row.Name == "Birthday");
+        Assert.Equal(3, other.Count);
+        Assert.Equal("Birthday, 3 items", other.AccessibleName);
+    });
+
+    [Fact]
+    public Task ARefusedRenameStopsTheSaveAlsoWithAChoiceTyped() => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        bed.Add("Event", CustomFieldType.Choice, 0, "Wedding", "Birthday");
+        await bed.Model.LoadAsync();
+        var editor = bed.Model.Editor!;
+        editor.BeginRename(editor.Choices[1]);
+        editor.Choices[1].EditName = "Wedding";
+        editor.NewChoice = "Trip";
+
+        await bed.Model.SaveCommand.ExecuteAsync(null);
+
+        Assert.Empty(bed.Sender.Changes);
+        Assert.NotNull(editor.ChoiceError);
+    });
+
+    [Fact]
+    public Task AChoiceStillBeingTypedCountsAsUnsaved() => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        bed.Add("Event", CustomFieldType.Choice, 0, "Wedding");
+        await bed.Model.LoadAsync();
+
+        bed.Model.Editor!.NewChoice = "Trip";
+
+        Assert.False(await bed.Model.CanCloseAsync());
+        Assert.Equal(1, bed.Dialogs.UnsavedAsked);
+    });
+
+    [Fact]
+    public Task AStagedTypeChangeIsCheckedAgainAfterAChange() => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        bed.Add("Event", CustomFieldType.Choice, 0, "Wedding", "Birthday");
+        bed.Sender.Check = new CustomFieldTypeCheck(2, [Id<MediaItem>.New()], 0);
+        await bed.Model.LoadAsync();
+        var editor = bed.Model.Editor!;
+        editor.SelectedType = editor.Types.Single(option => option.Type == CustomFieldType.Number);
+        await TestWait.UntilAsync(() => editor.TypeCheckText is not null, () => "the type check");
+
+        bed.Sender.Check = new CustomFieldTypeCheck(2, [], 0);
+        await bed.Model.DeleteChoiceCommand.ExecuteAsync(editor.Choices[0]);
+
+        await TestWait.UntilAsync(() => !editor.IsTypeBlocked, () => editor.TypeCheckText ?? "no check");
+    });
+
+    [Fact]
     public Task DeletingAUsedChoiceCanChangeItsItemsToAnother() => TestApp.RunAsync(async () =>
     {
         var bed = new CustomFieldsBed();

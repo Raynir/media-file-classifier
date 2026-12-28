@@ -104,6 +104,7 @@ public sealed partial class CustomFieldEditorViewModel : ViewModelBase
     /// Gets or sets the choice being typed.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDirty))]
     public partial string NewChoice { get; set; } = string.Empty;
 
     /// <summary>
@@ -170,6 +171,12 @@ public sealed partial class CustomFieldEditorViewModel : ViewModelBase
     {
         get
         {
+            // A choice still being typed, or a rename that was refused, would be lost without a question.
+            if (ShowChoices && (NewChoice.Trim().Length > 0 || Choices.Any(row => row.IsRenaming && row.EditName.Trim() != row.Name)))
+            {
+                return true;
+            }
+
             if (original is null)
             {
                 return Name.Length > 0 || Unit.Length > 0 || Choices.Count > 0 || SelectedType.Type != CustomFieldType.Text;
@@ -254,6 +261,16 @@ public sealed partial class CustomFieldEditorViewModel : ViewModelBase
             if (!known.Contains(choice.Id) && Choices.All(row => row.Id != choice.Id))
             {
                 Choices.Insert(Math.Min(index, Choices.Count), Row(choice.Id, choice.Name));
+            }
+        }
+
+        // Deleting a choice can move its items to another one, and an undo brings them back.
+        foreach (var row in Choices)
+        {
+            if (row.Id is { } id)
+            {
+                row.Count = now.Choices.GetValueOrDefault(id);
+                Describe(row);
             }
         }
 

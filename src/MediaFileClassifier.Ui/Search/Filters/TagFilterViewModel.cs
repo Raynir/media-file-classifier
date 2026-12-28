@@ -118,6 +118,8 @@ public sealed partial class TagFilterViewModel : FilterEditorViewModel, IFacetCo
     /// <inheritdoc />
     void IFacetCountTarget.MarkCountsStale()
     {
+        // A row made from now on mustn't show an earlier result's number as current.
+        counts = null;
         foreach (var suggestion in Suggestions)
         {
             suggestion.Facet.MarkStale();

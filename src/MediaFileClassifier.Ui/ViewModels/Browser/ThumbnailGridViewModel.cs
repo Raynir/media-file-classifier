@@ -1001,6 +1001,10 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         if (count == 0 && source is IExplainsEmptyResults explains)
         {
             EmptyReason = await explains.GetEmptyReasonAsync(CancellationToken.None);
+            if (!isActive)
+            {
+                return;
+            }
         }
 
         Header?.SetShownCount(count);

@@ -129,6 +129,12 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, 
             {
                 if (e.PropertyName is nameof(FilterOptionViewModel.IsChecked) or nameof(FilterOptionViewModel.IncludeSubOptions))
                 {
+                    // With or without its sub-collections is another count.
+                    if (e.PropertyName == nameof(FilterOptionViewModel.IncludeSubOptions) && Definition is IItemsFacet)
+                    {
+                        item.Facet.MarkStale();
+                    }
+
                     NotifyChanged();
                     NamedValuesChanged?.Invoke(this, EventArgs.Empty);
                 }
@@ -183,6 +189,8 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, 
     /// <inheritdoc />
     void IFacetCountTarget.MarkCountsStale()
     {
+        // A row made from now on mustn't show an earlier result's number as current.
+        counts = null;
         foreach (var option in Options)
         {
             option.Facet.MarkStale();

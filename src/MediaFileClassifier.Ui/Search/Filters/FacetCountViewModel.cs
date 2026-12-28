@@ -96,6 +96,7 @@ public sealed partial class FacetCountViewModel : ViewModelBase
     public string Name(string label) => Count switch
     {
         null => label,
+        1 when IsAtLeast => localizer.Format("Filter_CountNameAtLeast_One", label),
         { } count when IsAtLeast => localizer.Format("Filter_CountNameAtLeast", label, Format.Number(count)),
         0 => localizer.Format("Filter_CountNameNone", label),
         1 => localizer.Format("Filter_CountName_One", label),

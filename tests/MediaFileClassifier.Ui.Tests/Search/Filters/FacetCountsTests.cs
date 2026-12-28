@@ -156,6 +156,26 @@ public sealed class FacetCountsTests
     });
 
     [Fact]
+    public Task ChangedItems_DoNotStopASlowCount_AndTheOtherGroupsGetTheirTurn() => TestApp.RunAsync(async () =>
+    {
+        await CreateAsync();
+        bar.Groups.Single(group => group.Group == FilterGroup.Content).IsExpanded = true;
+        var gate = sender.Gate = new TaskCompletionSource();
+        bar.Counts.SetOpen(true);
+        await TestWait.UntilAsync(() => sender.Requests.Count == 1, () => "Nothing was counted");
+
+        bar.Counts.OnSourceChanged();
+        sender.Gate = null;
+        gate.SetResult();
+        await CountedAsync(3);
+
+        Assert.Equal(0, sender.Cancelled);
+        Assert.Equal(
+            [FilterGroup.Media, FilterGroup.Content, FilterGroup.Media],
+            sender.Requests.Select(request => request.Groups.Single()));
+    });
+
+    [Fact]
     public Task ASlowFirstCount_SaysItIsLoading_AndClosingThePanelStopsIt() => TestApp.RunAsync(async () =>
     {
         await CreateAsync();
@@ -271,6 +291,8 @@ public sealed class FacetCountsTests
 
         public bool Fails { get; set; }
 
+        public TaskCompletionSource? Gate { get; set; }
+
         public int Cancelled { get; private set; }
 
         public override async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
@@ -281,6 +303,19 @@ public sealed class FacetCountsTests
             }
 
             Requests.Add(query);
+            if (Gate is { } gate)
+            {
+                try
+                {
+                    await gate.Task.WaitAsync(cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    Cancelled++;
+                    throw;
+                }
+            }
+
             if (Held)
             {
                 try

@@ -112,7 +112,8 @@ public sealed class FacetCountsLoader
     /// </summary>
     internal void Update()
     {
-        if (current is { } counting && counting.Key != KeyFor(counting.Group) && ReferenceEquals(counting.Key.Version, version))
+        // Changed items alone don't stop it: during an import no count would ever finish.
+        if (current is { } counting && counting.Key.Values != KeyFor(counting.Group).Values && ReferenceEquals(counting.Key.Version, version))
         {
             // Other values are on screen now: count those instead.
             counting.Cancellation.Cancel();
@@ -148,8 +149,12 @@ public sealed class FacetCountsLoader
     private Key KeyFor(FilterGroupViewModel group) =>
         new(version, itemsRevision, string.Join('\n', NamedValues(group).Select(named => named.Key + "=" + string.Join('\t', named.Value))));
 
+    // The group counted longest ago goes first, so a slow one can't keep the others from their turn during an import.
     private FilterGroupViewModel? NextGroup() =>
-        groups.FirstOrDefault(group => group.IsExpanded && Targets(group).Any() && (!counted.TryGetValue(group.Group, out var key) || key != KeyFor(group)));
+        groups
+            .Where(group => group.IsExpanded && Targets(group).Any() && (!counted.TryGetValue(group.Group, out var key) || key != KeyFor(group)))
+            .OrderBy(group => counted.TryGetValue(group.Group, out var key) ? key.ItemsRevision : -1)
+            .FirstOrDefault();
 
     private async Task RunAsync()
     {
@@ -230,6 +235,12 @@ public sealed class FacetCountsLoader
             await Task.Delay(LoadingDelay, clock, cancellationToken).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        // The numbers can have arrived while this waited for its turn on the UI thread.
+        if (cancellationToken.IsCancellationRequested)
         {
             return;
         }

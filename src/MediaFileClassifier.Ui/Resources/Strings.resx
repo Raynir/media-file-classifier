@@ -9256,4 +9256,7 @@ Destination: {2}</value>
   <data name="Browser_EmptyScope" xml:space="preserve">
     <value>Nothing here yet.</value>
   </data>
+  <data name="Filter_CountNameAtLeast_One" xml:space="preserve">
+    <value>{0}, at least 1 item</value>
+  </data>
 </root>

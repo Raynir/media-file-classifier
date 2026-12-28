@@ -78,9 +78,14 @@ public sealed partial class HistoryTabViewModel
         }
 
         var keys = entry.Values.Select(value => value.Key).Where(target.Includes).ToList();
-        var request = new RestoreRequest(id, change.OperationId, target, keys, Name(entry, keys));
+        return Ask(new RestoreRequest(id, change.OperationId, target, keys, Name(entry, keys)));
+    }
+
+    // Asks about unsaved changes of the values first, then about the restore itself.
+    private Task Ask(RestoreRequest request)
+    {
         var ask = ++asks;
-        if (HasUnsaved?.Invoke(keys) == true)
+        if (HasUnsaved?.Invoke(request.Keys) == true)
         {
             Popup = new HistoryRestoreViewModel(
                 () => { },
@@ -131,7 +136,12 @@ public sealed partial class HistoryTabViewModel
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogRestoreFailed(logger, ex);
-            NotifyFailed(request);
+            if (ask == asks)
+            {
+                // Nothing was asked yet, so trying again asks.
+                NotifyFailed(request, () => RetryAsk(request));
+            }
+
             return;
         }
 
@@ -245,7 +255,7 @@ public sealed partial class HistoryTabViewModel
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogRestoreFailed(logger, ex);
-            NotifyFailed(request);
+            NotifyFailed(request, () => RetryRestore(request));
             return;
         }
 
@@ -341,10 +351,22 @@ public sealed partial class HistoryTabViewModel
 
     private void Notify(string key) => notifications?.Notify(new Notification(localizer.Get(key)));
 
-    private void NotifyFailed(RestoreRequest request)
+    private Task RetryAsk(RestoreRequest request)
+    {
+        return itemId == request.ItemId ? Restoring = Ask(request) : Task.CompletedTask;
+    }
+
+    // A confirmed restore is tried again at once, unless its values got unsaved changes meanwhile.
+    private Task RetryRestore(RestoreRequest request)
+    {
+        var unsaved = itemId == request.ItemId && HasUnsaved?.Invoke(request.Keys) == true;
+        return Restoring = unsaved ? Ask(request) : RestoreAsync(request);
+    }
+
+    private void NotifyFailed(RestoreRequest request, Func<Task> tryAgain)
     {
         Popup = null;
-        var retry = new NotificationAction(localizer.Get("History_TryAgain"), () => Restoring = RestoreAsync(request));
+        var retry = new NotificationAction(localizer.Get("History_TryAgain"), tryAgain);
         notifications?.Notify(new Notification(
             localizer.Format("History_Toast_Failed", request.Name.Text),
             NotificationSeverity.Error,

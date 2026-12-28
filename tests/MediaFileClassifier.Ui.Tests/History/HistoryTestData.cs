@@ -55,6 +55,8 @@ internal sealed class HistorySender : FakeSender
 
     public Exception? Failure { get; set; }
 
+    public Exception? PreviewFailure { get; set; }
+
     public MetadataUndoCounts Undone { get; set; } = MetadataUndoCounts.None;
 
     public int Reads { get; private set; }
@@ -75,7 +77,7 @@ internal sealed class HistorySender : FakeSender
             case GetHistorySettingsQuery:
                 return null;
             case PreviewHistoryRestoreQuery:
-                return Preview;
+                return PreviewFailure is { } unread ? throw unread : Preview;
             case RestoreFromHistoryCommand restore:
                 Restores.Add(restore);
                 return Failure is { } refused ? throw refused : Result;

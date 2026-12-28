@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using MediaFileClassifier.Desktop.Smoke;
 using MediaFileClassifier.Infrastructure.Paths;
+using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
 namespace MediaFileClassifier.Desktop;
@@ -47,6 +48,14 @@ internal static partial class Program
         Directory.CreateDirectory(smokeOptions.DataDirectory);
         appPaths = new AppPaths(smokeOptions.DataDirectory);
         smokeLog = new SmokeLogWatch();
+    }
+
+    static partial void AddSmokeServices(IServiceCollection services)
+    {
+        if (smokeOptions is not null)
+        {
+            services.AddSingleton<TimeProvider, SmokeTimeProvider>();
+        }
     }
 
     static partial void AddSmokeLogSink(LoggerConfiguration configuration)

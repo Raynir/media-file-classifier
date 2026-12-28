@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
@@ -193,7 +194,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         {
             history.HasUnsaved = keys => IsBulk ? IsInBulkEdit && BulkEditor.HasStaged(keys) : Editor.HasStaged(keys);
             history.UnsavedItems = () => IsBulk ? BulkEditor.ItemIds.Count : null;
-            history.SaveUnsaved = keys => IsBulk ? SaveBulkEditAsync() : Editor.SaveStagedAsync(keys);
+            history.SaveUnsaved = keys => IsBulk ? SaveBulkEditAsync() : SaveStagedEditAsync(keys);
             history.DiscardUnsaved = keys =>
             {
                 if (IsBulk)
@@ -1419,16 +1420,41 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         return saved;
     }
 
+    // Why a save failed shows next to its field, on the Overview tab.
+    private async Task<bool> SaveStagedEditAsync(IReadOnlyList<MetadataKey> keys)
+    {
+        var saved = await Editor.SaveStagedAsync(keys);
+        if (!saved)
+        {
+            SelectedTab = (int)DetailsTab.Overview;
+        }
+
+        return saved;
+    }
+
     // The History tab reads only while it can be seen.
     private void UpdateHistoryOpen() => History?.SetOpen(layout.DetailsTab == DetailsTab.History && layout.Details.IsExpanded);
 
     // The picture a RAW file is hidden behind by now shows instead of it (D1257); the next selection takes over.
     private async Task ShowPictureAsync(Id<MediaItem> picture)
     {
-        var load = ++loads;
-        _ = grid().RefreshNowAsync();
         try
         {
+            // Several selected items stay selected: the grid's refresh is enough.
+            if (IsBulk)
+            {
+                await grid().RefreshNowAsync();
+                return;
+            }
+
+            // Selecting the picture goes the usual way, which keeps an item with unsaved changes.
+            if (await grid().SelectItemAsync(picture) || Editor.IsDirty)
+            {
+                return;
+            }
+
+            // The results don't have it, e.g. it's filtered out: only the panel shows it.
+            var load = ++loads;
             var item = await sender.Send(new GetItemDetailsQuery(picture));
             if (load == loads && item is not null)
             {

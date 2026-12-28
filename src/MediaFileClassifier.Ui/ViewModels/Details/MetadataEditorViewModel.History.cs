@@ -28,7 +28,9 @@ public sealed partial class MetadataEditorViewModel
             return false;
         }
 
-        var edits = BuildEdits(StagedFields(keys), StagedTags(keys));
+        var saved = StagedFields(keys).Select(field => field.Field).ToHashSet();
+        var savedTags = StagedTags(keys);
+        var edits = BuildEdits(StagedFields(keys), savedTags);
         if (edits.Count == 0)
         {
             return true;
@@ -65,6 +67,11 @@ public sealed partial class MetadataEditorViewModel
         if (!IsDirty)
         {
             await LoadAsync(id);
+        }
+        else
+        {
+            // Other values stay staged; the saved ones still show what was there before the save.
+            await MergeChangesAsync(saved, savedTags);
         }
 
         return true;

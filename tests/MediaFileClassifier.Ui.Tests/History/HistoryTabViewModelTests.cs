@@ -184,6 +184,36 @@ public sealed class HistoryTabViewModelTests
         Assert.Equal("Try again", toast.Action!.Label);
     }
 
+    [Fact]
+    public async Task TryAgain_AfterAFailedQuestion_Asks_AndWritesNothing()
+    {
+        var history = await OpenOneTitle();
+        sender.PreviewFailure = new InvalidOperationException();
+        await Ask(history);
+        sender.PreviewFailure = null;
+
+        await Assert.Single(notifications.Raised).Action!.Run!();
+
+        Assert.True(history.Popup!.IsQuestion);
+        Assert.Empty(sender.Restores);
+    }
+
+    [Fact]
+    public async Task TryAgain_AfterAFailedRestore_AsksAboutChangesMadeSince()
+    {
+        var history = await OpenOneTitle();
+        await Ask(history);
+        sender.Failure = new InvalidOperationException();
+        history.Popup!.ConfirmCommand.Execute(null);
+        await history.Restoring;
+        history.HasUnsaved = _ => true;
+
+        await Assert.Single(notifications.Raised).Action!.Run!();
+
+        Assert.True(history.Popup!.IsUnsaved);
+        Assert.Single(sender.Restores);
+    }
+
     private HistoryTabViewModel Create() => new(sender, TestLocalizer.EnUs(), notifications, clock: new ManualClock(Now));
 
     private async Task<HistoryTabViewModel> Open()

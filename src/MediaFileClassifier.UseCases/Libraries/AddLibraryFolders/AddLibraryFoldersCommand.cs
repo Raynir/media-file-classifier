@@ -50,6 +50,7 @@ public sealed record AddLibraryFoldersResult(
 /// <param name="jobs">Cancels the work of merged folders and queues their full hashes, if the platform has background processing.</param>
 /// <param name="hashJobs">Queues full hashes.</param>
 /// <param name="volumes">Reads the identity of each new folder's volume, where the platform has one.</param>
+/// <param name="publisher">Has the sidecars of merged folders' items written.</param>
 public sealed class AddLibraryFoldersCommandHandler(
     ILibrarySession session,
     IMediaFileSource files,
@@ -58,7 +59,8 @@ public sealed class AddLibraryFoldersCommandHandler(
     ISender? sender = null,
     IJobSystem? jobs = null,
     FullHashJobs? hashJobs = null,
-    IVolumeLocator? volumes = null) : IRequestHandler<AddLibraryFoldersCommand, AddLibraryFoldersResult>
+    IVolumeLocator? volumes = null,
+    IPublisher? publisher = null) : IRequestHandler<AddLibraryFoldersCommand, AddLibraryFoldersResult>
 {
     /// <inheritdoc />
     public async Task<AddLibraryFoldersResult> Handle(AddLibraryFoldersCommand request, CancellationToken cancellationToken)
@@ -147,7 +149,7 @@ public sealed class AddLibraryFoldersCommandHandler(
         return new AddLibraryFoldersResult(added, refused, merged) { IndexedWhole = indexedWhole };
     }
 
-    private FolderMerging Merging => new(logger, jobs, hashJobs);
+    private FolderMerging Merging => new(logger, jobs, hashJobs, publisher);
 
     private async Task<bool> SplitAsync(IOpenLibrary library, IndexedFolder folder, IndexedFolder partial, string relativePath, CancellationToken cancellationToken)
     {

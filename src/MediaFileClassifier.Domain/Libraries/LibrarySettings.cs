@@ -44,6 +44,7 @@ public sealed record LibrarySettings
     private readonly string tagsSort = string.Empty;
     private readonly IReadOnlyList<ResourcePool> pausedPools = [];
     private readonly int retainedPreviousRuns = 1;
+    private readonly IReadOnlyList<SidecarFolder> sidecarFolders = [];
     private readonly int thumbnailTileSize = DefaultThumbnailTileSize;
     private readonly int reviewPageSize = DefaultReviewPageSize;
     private readonly int reviewTileSize = DefaultReviewTileSize;
@@ -251,4 +252,55 @@ public sealed record LibrarySettings
     /// Gets how long the edit history is kept (D1170).
     /// </summary>
     public HistoryRetention HistoryRetention { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether XMP sidecars are written next to the media files (E07-S10). A folder can differ,
+    /// see <see cref="SidecarFolders"/>.
+    /// </summary>
+    public bool SidecarsEnabled { get; init; }
+
+    /// <summary>
+    /// Gets the sidecar choice and progress of folders. A folder that isn't listed follows <see cref="SidecarsEnabled"/>.
+    /// </summary>
+    public IReadOnlyList<SidecarFolder> SidecarFolders
+    {
+        get => sidecarFolders;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            sidecarFolders = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the sidecar choice and progress of one folder.
+    /// </summary>
+    /// <param name="folderId">The folder.</param>
+    /// <returns>The entry, or a new one that follows the library.</returns>
+    public SidecarFolder GetSidecarFolder(Id<IndexedFolder> folderId) =>
+        sidecarFolders.FirstOrDefault(folder => folder.FolderId == folderId) ?? new SidecarFolder(folderId);
+
+    /// <summary>
+    /// Tells whether the files of a folder get sidecars.
+    /// </summary>
+    /// <param name="folderId">The folder.</param>
+    /// <returns><c>true</c> if sidecars are written.</returns>
+    public bool WritesSidecars(Id<IndexedFolder> folderId) => GetSidecarFolder(folderId).Mode switch
+    {
+        SidecarMode.On => true,
+        SidecarMode.Off => false,
+        _ => SidecarsEnabled,
+    };
+
+    /// <summary>
+    /// Replaces the entry of one folder. An entry that says no more than the default is dropped.
+    /// </summary>
+    /// <param name="folder">The new entry.</param>
+    /// <returns>The changed settings.</returns>
+    public LibrarySettings With(SidecarFolder folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var others = sidecarFolders.Where(other => other.FolderId != folder.FolderId);
+        return this with { SidecarFolders = folder == new SidecarFolder(folder.FolderId) ? [.. others] : [.. others, folder] };
+    }
 }

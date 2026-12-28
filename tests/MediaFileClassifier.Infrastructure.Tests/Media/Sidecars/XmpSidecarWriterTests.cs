@@ -224,6 +224,20 @@ public sealed class XmpSidecarWriterTests : IDisposable
         AssertOnlyTheseFiles("photo.jpg", "photo.jpg.xmp");
     }
 
+    [Theory]
+    [InlineData(112)]
+    [InlineData(39)]
+    public async Task WriteAsync_DiskFull_IsReported_AndKeepsTheOldSidecar(int error)
+    {
+        File.WriteAllText(sidecar, ToolSidecars.Darktable);
+
+        var result = await WriteAsync(_ => throw new IOException("There is not enough space on the disk.", unchecked((int)0x80070000) | error));
+
+        Assert.Equal(SidecarWriteResult.DiskFull, result);
+        Assert.Equal(ToolSidecars.Darktable, File.ReadAllText(sidecar));
+        AssertOnlyTheseFiles("photo.jpg", "photo.jpg.xmp");
+    }
+
     [Fact]
     public async Task WriteAsync_CancelledBeforeTheRename_KeepsTheOldSidecar()
     {
@@ -240,7 +254,7 @@ public sealed class XmpSidecarWriterTests : IDisposable
     public async Task WriteAsync_AfterACrash_ReplacesTheLeftoverFile()
     {
         File.WriteAllText(sidecar, ToolSidecars.Darktable);
-        File.WriteAllText(sidecar + XmpSidecarWriter.TemporarySuffix, new string('x', 100_000));
+        File.WriteAllText(sidecar + ISidecarWriter.TemporarySuffix, new string('x', 100_000));
 
         Assert.Equal(SidecarWriteResult.Written, await WriteAsync());
 

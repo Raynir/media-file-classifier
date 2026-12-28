@@ -9175,6 +9175,57 @@ Destination: {2}</value>
   <data name="Tags_Changes_UndoName" xml:space="preserve">
     <value>Undo {0}</value>
   </data>
+  <data name="Setting_SidecarsEnabled" xml:space="preserve">
+    <value>Write XMP sidecar files</value>
+  </data>
+  <data name="Setting_SidecarsEnabled_Help" xml:space="preserve">
+    <value>Keeps the title, description and tags of each file, including AI values, in an .xmp file next to it, so other photo tools can read them. Turning it on writes the files for everything already in the library. Your media files aren't changed. A folder can have its own choice in Folders.</value>
+  </data>
+  <data name="Folders_Sidecars_Label" xml:space="preserve">
+    <value>XMP sidecar files</value>
+  </data>
+  <data name="Folders_Sidecars_SameAsLibrary" xml:space="preserve">
+    <value>Same as library</value>
+  </data>
+  <data name="Folders_Sidecars_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Folders_Sidecars_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Folders_Sidecars_Note" xml:space="preserve">
+    <value>Titles, descriptions and tags for other photo tools, in .xmp files next to the media. Turning it off leaves the files that are there.</value>
+  </data>
+  <data name="Folders_Sidecars_NotFound" xml:space="preserve">
+    <value>Couldn't change the sidecar files of {0}: it's no longer in the library.</value>
+  </data>
+  <data name="Folders_Sidecars_Failed" xml:space="preserve">
+    <value>Couldn't change the sidecar files of {0}.</value>
+  </data>
+  <data name="Activity_Title_Sidecars" xml:space="preserve">
+    <value>XMP sidecars updated</value>
+  </data>
+  <data name="Activity_Count_sidecarsWritten" xml:space="preserve">
+    <value>Written: {0}</value>
+  </data>
+  <data name="Activity_Count_sidecarsReadOnly" xml:space="preserve">
+    <value>Read-only: {0}</value>
+  </data>
+  <data name="Activity_Count_sidecarsDamaged" xml:space="preserve">
+    <value>Damaged: {0}</value>
+  </data>
+  <data name="Sidecars_ReadOnly" xml:space="preserve">
+    <value>XMP sidecars in {0} can't be written: the folder or some sidecars are read-only.</value>
+  </data>
+  <data name="Sidecars_Damaged" xml:space="preserve">
+    <value>Some XMP sidecars in {0} are damaged and were left as they are. The log file names them.</value>
+  </data>
+  <data name="Sidecars_DiskFull" xml:space="preserve">
+    <value>The disk of {0} is full, so XMP sidecars wait. They are written after the next change, or when you open the library again.</value>
+  </data>
+  <data name="Sidecars_Failed" xml:space="preserve">
+    <value>Some XMP sidecars in {0} couldn't be written. The log file names them.</value>
+  </data>
   <data name="Details_Tab_History" xml:space="preserve">
     <value>History</value>
   </data>

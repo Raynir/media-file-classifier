@@ -16,6 +16,7 @@ public sealed partial class IndexedFolderViewModel : ViewModelBase
 {
     private readonly Localizer localizer;
     private readonly Action<IndexedFolderViewModel, MonitoringMode>? modeChosen;
+    private readonly Action<IndexedFolderViewModel, SidecarMode>? sidecarModeChosen;
     private bool showingMode;
 
     /// <summary>
@@ -24,20 +25,38 @@ public sealed partial class IndexedFolderViewModel : ViewModelBase
     /// <param name="summary">The folder as listed.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="modeChosen">Called when the user picks a monitoring mode (E04-S05, MFC-1057), or <see langword="null"/>.</param>
-    public IndexedFolderViewModel(IndexedFolderSummary summary, Localizer localizer, Action<IndexedFolderViewModel, MonitoringMode>? modeChosen = null)
+    /// <param name="sidecarModeChosen">Called when the user picks a sidecar mode.</param>
+    public IndexedFolderViewModel(IndexedFolderSummary summary, Localizer localizer, Action<IndexedFolderViewModel, MonitoringMode>? modeChosen = null, Action<IndexedFolderViewModel, SidecarMode>? sidecarModeChosen = null)
     {
         ArgumentNullException.ThrowIfNull(summary);
 
         this.localizer = localizer;
         this.modeChosen = modeChosen;
+        this.sidecarModeChosen = sidecarModeChosen;
         Summary = summary;
         ModeOptions =
         [
             .. Enum.GetValues<MonitoringMode>().Select(mode => new MonitoringModeOption(mode, localizer.Get("Folders_Mode_" + mode))),
         ];
+        SidecarOptions =
+        [
+            .. Enum.GetValues<SidecarMode>().Select(mode => new SidecarModeOption(mode, localizer.Get("Folders_Sidecars_" + mode))),
+        ];
         ShowMode(summary.Folder.MonitoringMode);
+        ShowSidecarMode(summary.SidecarMode);
         ResetRules();
     }
+
+    /// <summary>
+    /// Gets the choices of the sidecar picker.
+    /// </summary>
+    public IReadOnlyList<SidecarModeOption> SidecarOptions { get; }
+
+    /// <summary>
+    /// Gets or sets whether the folder's files get XMP sidecars. Picking one changes the folder at once.
+    /// </summary>
+    [ObservableProperty]
+    public partial SidecarModeOption? SelectedSidecarMode { get; set; }
 
     /// <summary>
     /// Gets the monitoring modes to pick from: Auto, Watch, Poll and Manual.
@@ -129,6 +148,27 @@ public sealed partial class IndexedFolderViewModel : ViewModelBase
         CloudProvider = info.CloudProvider;
         NextPoll = info.NextPoll;
         ShowMode(info.Mode);
+    }
+
+    partial void OnSelectedSidecarModeChanged(SidecarModeOption? value)
+    {
+        if (!showingMode && value is not null)
+        {
+            sidecarModeChosen?.Invoke(this, value.Mode);
+        }
+    }
+
+    private void ShowSidecarMode(SidecarMode mode)
+    {
+        showingMode = true;
+        try
+        {
+            SelectedSidecarMode = SidecarOptions.First(option => option.Mode == mode);
+        }
+        finally
+        {
+            showingMode = false;
+        }
     }
 
     partial void OnSelectedModeChanged(MonitoringModeOption? value)
@@ -317,6 +357,7 @@ public sealed partial class IndexedFolderViewModel : ViewModelBase
         var edited = HasRuleChanges;
         Summary = summary;
         ShowMode(summary.Folder.MonitoringMode);
+        ShowSidecarMode(summary.SidecarMode);
         if (!edited)
         {
             ResetRules();

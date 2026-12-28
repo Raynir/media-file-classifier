@@ -61,6 +61,17 @@ public static class KnownSettings
     };
 
     /// <summary>
+    /// Whether XMP sidecars are written next to the media files (E07-S10-T03), off by default (D017). It's stored in the
+    /// library; a folder can differ.
+    /// </summary>
+    public static readonly BooleanSetting SidecarsEnabled = new(
+        "sidecars.enabled", SettingScope.Library, SettingCategories.Library, "Setting_SidecarsEnabled", defaultValue: false)
+    {
+        HelpKey = "Setting_SidecarsEnabled_Help",
+        Order = 310,
+    };
+
+    /// <summary>
     /// Whether the library's folders are monitored for changes (E04-S06-T01): turned off, no folder is watched, and the
     /// library only changes through rescans. It's stored in the library; each folder's own mode comes on top.
     /// </summary>

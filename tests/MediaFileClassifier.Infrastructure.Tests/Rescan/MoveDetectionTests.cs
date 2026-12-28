@@ -3,9 +3,13 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Infrastructure.Tests.Sidecars;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.UseCases.Rescan;
+using MediaFileClassifier.UseCases.Sidecars;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Rescan;
 
@@ -14,11 +18,12 @@ namespace MediaFileClassifier.Infrastructure.Tests.Rescan;
 /// </summary>
 public sealed class MoveDetectionTests : IAsyncLifetime
 {
+    private readonly RecordedSidecarNeeds sidecars = new();
     private ImportTestBed bed = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync() => bed = await ImportTestBed.CreateAsync();
+    public async ValueTask InitializeAsync() => bed = await ImportTestBed.CreateAsync(configure: services => services.AddSingleton<INotificationHandler<SidecarsNeeded>>(sidecars));
 
     public async ValueTask DisposeAsync() => await bed.DisposeAsync();
 
@@ -41,9 +46,45 @@ public sealed class MoveDetectionTests : IAsyncLifetime
         Assert.Equal(2, items.Count);
         var moved = Assert.Single(items, other => other.Id == item.Id);
         Assert.Equal(target, moved.Path.Value);
+        Assert.Equal([item.Id], sidecars.Items);
         Assert.Equal(MediaItemStatus.Pending, moved.Status);
         Assert.True(moved.IsFavorite);
         Assert.Contains((await bed.Library.Metadata.GetAsync(item.Id, Token)).Tags, tag => tag.Tag.Value == "holiday");
+    }
+
+    [Fact]
+    public async Task Rescan_MissingFileIsBack_NeedsItsSidecar()
+    {
+        var path = bed.Copy(SampleMedia.JpegWithExif, "photo.jpg");
+        await ImportAsync();
+        File.Move(path, path + ".away");
+        await ReconcilerTests.RescanAsync(bed);
+        Assert.Equal(MediaItemStatus.Missing, (await ItemAsync("photo.jpg")).Status);
+        Assert.Empty(sidecars.Items);
+
+        File.Move(path + ".away", path);
+        await ReconcilerTests.RescanAsync(bed);
+
+        Assert.Equal([(await ItemAsync("photo.jpg")).Id], sidecars.Items);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FolderFoundOnlineAgain_StartsTheWaitingSidecars(bool rescans)
+    {
+        bed.Copy(SampleMedia.JpegWithExif, "photo.jpg");
+        await ImportAsync();
+        var folder = (await bed.Library.Folders.GetAsync(bed.Folder.Id, Token))!;
+        folder.MarkOffline(DateTimeOffset.UtcNow);
+        await bed.Library.Folders.UpdateAvailabilityAsync(folder, Token);
+        var before = sidecars.Requests;
+
+        await (rescans ? ReconcilerTests.RescanAsync(bed) : ImportAsync());
+
+        Assert.Equal(FolderStatus.Online, (await bed.Library.Folders.GetAsync(bed.Folder.Id, Token))!.Status);
+        Assert.Equal(before + 1, sidecars.Requests);
+        Assert.Empty(sidecars.Items);
     }
 
     [Fact]

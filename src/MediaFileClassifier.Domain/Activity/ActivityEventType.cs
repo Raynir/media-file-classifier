@@ -49,4 +49,7 @@ public enum ActivityEventType
 
     /// <summary>Tags were renamed, merged or deleted in the whole library, or that was undone (E07-S05). The subject names them.</summary>
     TagChange = 15,
+
+    /// <summary>XMP sidecars were written, or couldn't be (E07-S10-T03).</summary>
+    Sidecars = 16,
 }

@@ -299,6 +299,11 @@ public sealed partial class LibraryHistorySectionViewModel : LibrarySectionViewM
         if (command is SetHistoryRetentionCommand set)
         {
             stored = set.Retention;
+            if (asked is null)
+            {
+                // The page may have been left and shown again meanwhile, with the old period.
+                Show(stored);
+            }
         }
 
         historyRemoved?.Invoke();

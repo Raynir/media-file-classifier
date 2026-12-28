@@ -136,6 +136,24 @@ public sealed class LibraryHistorySectionTests
     }
 
     [Fact]
+    public async Task LeavingThePageWhileEntriesAreDeleted_StillShowsTheNewPeriod()
+    {
+        var section = Create();
+        await section.AttachAsync();
+        Choose(section, HistoryRetention.ThirtyDays);
+        await section.Working;
+        sender.Gate = new TaskCompletionSource();
+        section.ConfirmDeleteCommand.Execute(null);
+
+        section.Detach();
+        await section.AttachAsync();
+        sender.Gate.SetResult();
+        await section.Working;
+
+        Assert.Equal(HistoryRetention.ThirtyDays, section.SelectedOption?.Value);
+    }
+
+    [Fact]
     public async Task OneChange_IsWordedInTheSingular()
     {
         sender.All = 1;

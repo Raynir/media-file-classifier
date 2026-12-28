@@ -278,6 +278,20 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Reads the list and the changes again after history entries were deleted, if the page is shown.
+    /// </summary>
+    public void ReloadAfterHistoryRemoved()
+    {
+        if (watched is null)
+        {
+            return;
+        }
+
+        Refresh();
+        ChangesLoading = Changes.ReloadAsync();
+    }
+
     partial void OnSelectedTabChanged(int value) => RefreshShownChanges();
 
     /// <summary>

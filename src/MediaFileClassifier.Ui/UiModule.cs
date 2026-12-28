@@ -156,6 +156,7 @@ public static class UiModule
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
             .Register<EndpointsViewModel, EndpointsView>()
             .Register<LibraryInformationSectionViewModel, LibraryInformationSectionView>()
+            .Register<LibraryHistorySectionViewModel, LibraryHistorySectionView>()
             .Register<LibraryMaintenanceSectionViewModel, LibraryMaintenanceSectionView>()
             .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
@@ -269,6 +270,18 @@ public static class UiModule
         services.AddSingleton<LibraryBackupsSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_BackupsHeading", provider.GetRequiredService<LibraryBackupsSectionViewModel>) { Order = 350 });
+        services.AddSingleton(provider => new LibraryHistorySectionViewModel(
+            provider.GetRequiredService<ILibrarySession>(),
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<Localizer>(),
+            () =>
+            {
+                // Deleting history sends no notification: the History tab and the Tags page read it again.
+                provider.GetRequiredService<DetailsPanelViewModel>().History?.OnChanged(null);
+                provider.GetRequiredService<TagsViewModel>().ReloadAfterHistoryRemoved();
+            }));
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Library, "History_Settings_Heading", provider.GetRequiredService<LibraryHistorySectionViewModel>) { Order = 360 });
         services.AddSingleton<LibraryMaintenanceSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_MaintenanceHeading", provider.GetRequiredService<LibraryMaintenanceSectionViewModel>) { Order = 300 });

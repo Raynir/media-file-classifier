@@ -9439,4 +9439,46 @@ Destination: {2}</value>
   <data name="History_Fields" xml:space="preserve">
     <value>{0} fields</value>
   </data>
+  <data name="History_Settings_Heading" xml:space="preserve">
+    <value>Edit history</value>
+  </data>
+  <data name="History_Settings_Keep" xml:space="preserve">
+    <value>Keep edit history for</value>
+  </data>
+  <data name="History_Settings_Help" xml:space="preserve">
+    <value>Older entries are deleted. Undoing tag and field changes works only while their history is kept.</value>
+  </data>
+  <data name="History_Settings_Uses" xml:space="preserve">
+    <value>Uses {0}</value>
+  </data>
+  <data name="History_Settings_Clear" xml:space="preserve">
+    <value>Clear history…</value>
+  </data>
+  <data name="History_Settings_AskPeriod" xml:space="preserve">
+    <value>Delete history older than {0}?</value>
+  </data>
+  <data name="History_Settings_AskClear" xml:space="preserve">
+    <value>Clear all edit history?</value>
+  </data>
+  <data name="History_Settings_AskDetail" xml:space="preserve">
+    <value>{0:N0} changes will be deleted. This can't be undone.</value>
+  </data>
+  <data name="History_Settings_AskDetailOne" xml:space="preserve">
+    <value>1 change will be deleted. This can't be undone.</value>
+  </data>
+  <data name="History_Settings_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="History_Settings_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="History_Settings_Busy" xml:space="preserve">
+    <value>Deleting history…</value>
+  </data>
+  <data name="History_Settings_Failed" xml:space="preserve">
+    <value>Couldn't delete the history.</value>
+  </data>
+  <data name="History_Settings_NoLibrary" xml:space="preserve">
+    <value>Open a library to see its edit history.</value>
+  </data>
 </root>

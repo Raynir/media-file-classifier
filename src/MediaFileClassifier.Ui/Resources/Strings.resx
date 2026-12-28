@@ -8776,9 +8776,6 @@ Destination: {2}</value>
   <data name="Tags_Action_Delete" xml:space="preserve">
     <value>Delete…</value>
   </data>
-  <data name="Tags_Items_One" xml:space="preserve">
-    <value>1 item</value>
-  </data>
   <data name="Tags_List_And" xml:space="preserve">
     <value>{0} and {1}</value>
   </data>

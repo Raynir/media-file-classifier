@@ -467,6 +467,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     }
 
     /// <summary>
+    /// Gets a token that is replaced with each new set of results: new text, filters, order or scope, not changed items.
+    /// </summary>
+    public object ResultsVersion => turn;
+
+    /// <summary>
     /// Counts the values of filters among the results (E10-S06). It starts once the first page of the results is there, so
     /// it never delays them, and new results (another search, filter or scope) cancel it.
     /// </summary>

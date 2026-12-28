@@ -277,7 +277,7 @@ public sealed class FilterEditorTests
         editor.Query = "ca";
         await editor.UpdateSuggestionsAsync();
 
-        Assert.Equal(["cat", "cart"], editor.Suggestions);
+        Assert.Equal(["cat", "cart"], editor.Suggestions.Select(suggestion => suggestion.Name));
         Assert.True(editor.HasSuggestions);
     }
 

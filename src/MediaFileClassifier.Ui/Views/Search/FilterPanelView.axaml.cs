@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -32,6 +33,20 @@ public partial class FilterPanelView : UserControl
     /// Gets a converter from an excluded tag to the accessible name of its remove button.
     /// </summary>
     public static IValueConverter RemoveExcludedName { get; } = new FuncValueConverter<string?, string>(tag => Localizer.Current.Format("Filter_TagRemoveExcluded", tag));
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        (DataContext as FilterBarViewModel)?.Counts.SetOpen(true);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        (DataContext as FilterBarViewModel)?.Counts.SetOpen(false);
+    }
 
     private static void OnLostFocus(object? sender, RoutedEventArgs e)
     {

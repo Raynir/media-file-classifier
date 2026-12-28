@@ -33,6 +33,25 @@
   <Style Selector="TextBlock.Tertiary">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
   </Style>
+  <!-- Filter counts (E10-S06): room is kept for the number, so nothing moves when it arrives. -->
+  <Style Selector="TextBlock.FacetCount">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+    <Setter Property="MinWidth" Value="{DynamicResource Size.FacetCount}" />
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.FacetCount.InSegment">
+    <Setter Property="MinWidth" Value="{DynamicResource Size.FacetCount.Segment}" />
+    <Setter Property="TextAlignment" Value="Left" />
+  </Style>
+  <Style Selector="TextBlock.FacetCount.Grey">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+  </Style>
+  <!-- A value that finds nothing: Brush.Text.Tertiary is under 4.5 : 1 on the flyout, so the label takes Secondary. -->
+  <Style Selector="CheckBox.FacetValue.Zero:unchecked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+  </Style>
   <Style Selector="TextBlock.Caption">
     <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
   </Style>

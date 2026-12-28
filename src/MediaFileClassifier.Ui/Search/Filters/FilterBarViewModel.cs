@@ -10,6 +10,7 @@ using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.SearchResults;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.Search.Filters;
 
@@ -69,6 +70,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     /// <param name="clock">The clock of delayed input, or <see langword="null"/> for the system's.</param>
     /// <param name="sync">Says which filters the search text sets, for the keyboard marker on their chips
     /// (E09-S10-T03), or <see langword="null"/> for no marker.</param>
+    /// <param name="logger">Logs counts that failed, or <see langword="null"/>.</param>
     public FilterBarViewModel(
         SearchResultSource source,
         FilterRegistry registry,
@@ -78,7 +80,8 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         ILibrarySession? session = null,
         SearchQuerySync? sync = null,
         ISettingsStore? settings = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        ILogger<FilterBarViewModel>? logger = null)
     {
         _ = persistence;
         this.sync = sync;
@@ -120,8 +123,15 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             session.CurrentChanged += (_, _) => UiDispatch.Post(ReloadEntityOptions);
         }
 
+        Counts = new FacetCountsLoader(source, Groups, clock ?? TimeProvider.System, logger);
+        source.Changed += (_, _) => UiDispatch.Post(Counts.OnSourceChanged);
         Rebuild();
     }
+
+    /// <summary>
+    /// Gets what fetches the counts beside the flyout's values (E10-S06).
+    /// </summary>
+    public FacetCountsLoader Counts { get; }
 
     /// <summary>
     /// Gets a control for each available filter, in panel order.
@@ -193,6 +203,8 @@ public sealed partial class FilterBarViewModel : ViewModelBase
 
     private void OnGroupExpanded(FilterGroupViewModel group)
     {
+        Counts.Update();
+
         var changed = group.IsExpanded ? openGroups.Add(group.Group) : openGroups.Remove(group.Group);
         if (!changed || settings is null)
         {
@@ -285,6 +297,11 @@ public sealed partial class FilterBarViewModel : ViewModelBase
                 optionLoads.Add(LoadOptionsAsync(multi));
             }
 
+            if (editor is IFacetCountTarget counted)
+            {
+                counted.NamedValuesChanged += (_, _) => Counts.Update();
+            }
+
             Editors.Add(editor);
         }
 
@@ -297,6 +314,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(IsVisible));
         Sync();
+        Counts.Reset();
     }
 
     private async Task LoadOptionsAsync(MultiSelectFilterViewModel editor)

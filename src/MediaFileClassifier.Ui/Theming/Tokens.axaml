@@ -160,6 +160,8 @@
   <Thickness x:Key="Padding.DropCard">56,40</Thickness>
   <Thickness x:Key="Margin.DropFrame">8</Thickness>
   <!-- A status bar segment: Space.S across, the bar's full height. -->
+  <x:Double x:Key="Size.FacetCount">48</x:Double>
+  <x:Double x:Key="Size.FacetCount.Segment">28</x:Double>
   <Thickness x:Key="Padding.StatusSegment">8,0</Thickness>
   <!-- The toolbar row (E13-S03), after Figma (25:378): 30 from the sides, controls centred in Size.Toolbar. -->
   <Thickness x:Key="Padding.Toolbar">30,0</Thickness>

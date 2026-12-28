@@ -4,7 +4,9 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Tags;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.Tags.GetTagOverview;
 using MediaFileClassifier.UseCases.Tags.GetTagUsage;
 using MediaFileClassifier.UseCases.Tags.StartTagOperation;
 
@@ -18,6 +20,7 @@ public sealed partial class TagsViewModel
     private bool isDialogOpen;
     private bool isFollowingOperations;
     private TagName? focusAfter;
+    private bool isImportStale;
 
     /// <summary>Raised to move the keyboard focus to <see cref="CurrentRow"/>, after an operation or a dialog.</summary>
     public event EventHandler? RowFocusRequested;
@@ -106,7 +109,7 @@ public sealed partial class TagsViewModel
 
     private Task MergeDialogAsync(IReadOnlyList<TagUsage> merged) => InDialogAsync(async () =>
     {
-        var dialog = new MergeTagsDialogViewModel(localizer, merged, Usages(), UsageAsync);
+        var dialog = new MergeTagsDialogViewModel(localizer, merged, Usages(), UsageAsync, exception => LogLoadFailed(logger, exception));
         if (await dialogs!.ShowAsync(dialog).ConfigureAwait(true))
         {
             await StartAsync(new MergeTagsCommand(dialog.Sources, dialog.Target), TagName.From(dialog.Target)).ConfigureAwait(true);
@@ -135,6 +138,7 @@ public sealed partial class TagsViewModel
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             LogLoadFailed(logger, exception);
+            notifications?.Warning(localizer.Get("Tags_NotStarted"));
         }
         finally
         {
@@ -148,6 +152,10 @@ public sealed partial class TagsViewModel
     private Task<TagUsageDetails> UsageAsync(IReadOnlyList<TagName> tags) => Task.Run(() => sender.Send(new GetTagUsageQuery(tags)));
 
     private IReadOnlyList<TagUsage> Usages() => [.. all.Select(row => row.Usage)];
+
+    // The Rules tab can ask before the list is read, and must not treat a used tag as unused.
+    private async Task<IReadOnlyList<TagUsage>> LoadedUsagesAsync() =>
+        isLoaded ? Usages() : await Task.Run(() => sender.Send(new GetTagOverviewQuery())).ConfigureAwait(true);
 
     private IReadOnlyList<TagUsage> Targets(TagRowViewModel? row) =>
         row is not null ? [row.Usage] : [.. all.Where(candidate => ticked.Contains(candidate.Tag)).Select(candidate => candidate.Usage)];
@@ -224,6 +232,7 @@ public sealed partial class TagsViewModel
     // Raised on any thread, often; the imports are read at most once at a time.
     private void OnJobsChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
     {
+        isImportStale = true;
         if (ImportCheck.IsCompleted)
         {
             ImportCheck = CheckImportAsync();
@@ -239,9 +248,14 @@ public sealed partial class TagsViewModel
 
         try
         {
-            var unfinished = await Task.Run(() => scheduler.Library.Jobs.GetUnfinishedJobsAsync()).ConfigureAwait(true);
-            IsImportRunning = unfinished.Any(job => job.Type == PackageImportJobs.Job);
-            NotifyActions();
+            do
+            {
+                isImportStale = false;
+                var unfinished = await Task.Run(() => scheduler.Library.Jobs.GetUnfinishedJobsAsync()).ConfigureAwait(true);
+                IsImportRunning = unfinished.Any(job => job.Type == PackageImportJobs.Job);
+                NotifyActions();
+            }
+            while (isImportStale);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

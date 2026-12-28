@@ -174,6 +174,22 @@ public sealed class BrowserPages(
     }
 
     /// <summary>
+    /// Shows the Tags page, then runs what needs it there. Leaving a comparison may ask first; Stay runs nothing.
+    /// </summary>
+    /// <param name="shown">What runs once the page is shown.</param>
+    public void ShowTags(Action shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        if (tags is null || !LeaveRunComparison(() => ShowTags(shown)))
+        {
+            return;
+        }
+
+        ShowTags();
+        shown();
+    }
+
+    /// <summary>
     /// Shows the Tags page in place of the media browser, and loads it.
     /// </summary>
     public void ShowTags()

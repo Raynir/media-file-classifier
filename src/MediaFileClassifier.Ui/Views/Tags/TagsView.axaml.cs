@@ -20,6 +20,7 @@ public sealed partial class TagsView : UserControl
     private TagsViewModel? model;
     private Window? window;
     private Vector position;
+    private bool hadListFocus;
     private bool isTickingAll;
 
     /// <summary>
@@ -145,7 +146,11 @@ public sealed partial class TagsView : UserControl
         UpdateTickAll();
     }
 
-    private void OnRowsRefreshing(object? sender, EventArgs e) => position = Scroller?.Offset ?? default;
+    private void OnRowsRefreshing(object? sender, EventArgs e)
+    {
+        position = Scroller?.Offset ?? default;
+        hadListFocus = TagList.IsKeyboardFocusWithin;
+    }
 
     private void OnRowsRefreshed(object? sender, EventArgs e)
     {
@@ -153,6 +158,12 @@ public sealed partial class TagsView : UserControl
         if (Scroller is { } scroller)
         {
             scroller.Offset = position;
+        }
+
+        if (hadListFocus && model?.CurrentRow is { } row && IndexOf(row) is var index and >= 0)
+        {
+            TagList.UpdateLayout();
+            TagList.ContainerFromIndex(index)?.Focus(NavigationMethod.Tab);
         }
     }
 
@@ -219,7 +230,11 @@ public sealed partial class TagsView : UserControl
 
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (model is null || model.CurrentRow is not { } row)
+        // The row's own button keeps Space and Enter, and the other keys act on its row.
+        var button = (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true);
+        if (model is null
+            || (button is not null && e.Key is Key.Space or Key.Enter)
+            || (button?.DataContext as TagRowViewModel ?? model.CurrentRow) is not { } row)
         {
             return;
         }

@@ -177,4 +177,17 @@ public sealed class TagHintTests
         await editor.LoadAsync(Id<MediaItem>.New());
         return editor;
     }
+
+    [Fact]
+    public async Task AnUndoneRename_IsNotWhatTheHintTellsOf()
+    {
+        sender.Rules = TagHintRules.Rules("puppy", "hound");
+        sender.Operations.Add(TagHintRules.Operation(MetadataOperationKind.TagRename, "puppy", "dog") with { State = TagOperationState.Undone });
+        var editor = await LoadedAsync();
+
+        editor.AddTag("puppy");
+        await editor.HintLoading;
+
+        Assert.Equal("You merged puppy into hound.", editor.Hint?.Text);
+    }
 }

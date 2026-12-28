@@ -271,4 +271,118 @@ public class TagOperationsTests
 
         Assert.Equal(["Undo"], ran);
     }
+
+    [Fact]
+    public Task ADialogThatCantReadTheUsage_SaysSo() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await bed.ShowAsync();
+        bed.Sender.UsageError = new InvalidOperationException("busy");
+
+        await bed.Model.RenameCommand.ExecuteAsync(bed.Row("puppy"));
+
+        Assert.Empty(bed.Dialogs.Shown);
+        Assert.Equal(NotificationSeverity.Warning, Assert.Single(bed.Notifications.Shown).Severity);
+    });
+
+    [Fact]
+    public Task AMergeDialogThatCantReadTheUsage_StillOpens_WithoutASummary() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await bed.ShowAsync();
+        bed.Sender.UsageError = new InvalidOperationException("busy");
+        bed.Row("dog").IsTicked = true;
+        bed.Row("puppy").IsTicked = true;
+        ViewModels.Tags.MergeTagsDialogViewModel? merge = null;
+        bed.Dialogs.Answer = dialog =>
+        {
+            merge = (ViewModels.Tags.MergeTagsDialogViewModel)dialog;
+            return false;
+        };
+
+        await bed.Model.MergeCommand.ExecuteAsync(null);
+        await merge!.Loading;
+
+        Assert.Null(merge.SummaryText);
+    });
+
+    [Fact]
+    public Task AnImportThatEndsWhileItIsChecked_IsNotMissed() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await bed.ShowAsync();
+        await bed.Model.ImportCheck;
+        bed.ImportRuns = true;
+        var gate = bed.JobsGate = new TaskCompletionSource();
+        var reads = bed.JobReads;
+        bed.RaiseJobsChanged();
+        await TestWait.UntilAsync(() => bed.JobReads > reads, () => "the jobs are read");
+
+        bed.ImportRuns = false;
+        bed.RaiseJobsChanged();
+        Dispatcher.UIThread.RunJobs();
+        bed.JobsGate = null;
+        gate.SetResult();
+        await bed.Model.ImportCheck;
+
+        Assert.False(bed.Model.IsImportRunning);
+    });
+
+    [Fact]
+    public Task AFailedRead_DoesNotDropTheChangeThatCameDuringIt() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await bed.ShowAsync();
+        using var release = new ManualResetEventSlim();
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        bed.Sender.ReadingOperations = () =>
+        {
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                reading.SetResult();
+                release.Wait(TimeSpan.FromSeconds(30));
+                throw new InvalidOperationException("busy");
+            }
+        };
+
+        var first = bed.Monitor.RefreshAsync();
+        await reading.Task;
+        bed.Sender.Operations.Add(TagOperationBed.Operation(MetadataOperationKind.TagRename, TagOperationState.Running, "hound", "dog"));
+        var second = bed.Monitor.RefreshAsync();
+        release.Set();
+        await first;
+        await second;
+
+        Assert.NotNull(bed.Monitor.Running);
+        Assert.False(bed.Monitor.HasFailed);
+    });
+
+    [Fact]
+    public Task AnotherLibrary_DropsTheRunningChange_AndItsToastButtonsDoNothing() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await bed.ShowAsync();
+        var running = TagOperationBed.Operation(MetadataOperationKind.TagRename, TagOperationState.Running, "hound", "dog");
+        bed.Sender.Operations.Add(running);
+        await bed.RefreshAsync();
+        bed.Sender.Operations.Clear();
+        bed.Sender.Operations.Add(running with { State = TagOperationState.Completed, ChangedAt = DateTimeOffset.UnixEpoch.AddMinutes(1) });
+        await bed.RefreshAsync();
+        var toast = Assert.Single(bed.Notifications.Shown);
+        bed.Sender.Operations.Clear();
+        bed.Sender.Operations.Add(running);
+        await bed.RefreshAsync();
+        Assert.NotNull(bed.Monitor.Running);
+
+        bed.Sender.Operations.Clear();
+        await bed.Session.SetCurrentAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        await toast.Action!.Run!();
+        await toast.SecondAction!.Run!();
+
+        Assert.Null(bed.Monitor.Running);
+        Assert.Empty(bed.Sender.Sent);
+        Assert.Equal(0, bed.Navigator.ChangesShown);
+    });
 }

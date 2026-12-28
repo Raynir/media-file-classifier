@@ -17,6 +17,7 @@ public sealed partial class MergeTagsDialogViewModel : TagDialogViewModel
     private readonly IReadOnlyList<TagUsage> tags;
     private readonly Func<IReadOnlyList<TagName>, Task<TagUsageDetails>> usageOf;
     private readonly TagChoiceViewModel? other;
+    private readonly Action<Exception>? usageFailed;
     private int request;
 
     /// <summary>
@@ -26,11 +27,13 @@ public sealed partial class MergeTagsDialogViewModel : TagDialogViewModel
     /// <param name="merged">The tags to merge; one for Merge into….</param>
     /// <param name="tags">Every tag of the library.</param>
     /// <param name="usageOf">Reads where tags are used.</param>
+    /// <param name="usageFailed">Told when that read fails; the dialog then says nothing about it.</param>
     public MergeTagsDialogViewModel(
         Localizer localizer,
         IReadOnlyList<TagUsage> merged,
         IReadOnlyList<TagUsage> tags,
-        Func<IReadOnlyList<TagName>, Task<TagUsageDetails>> usageOf)
+        Func<IReadOnlyList<TagName>, Task<TagUsageDetails>> usageOf,
+        Action<Exception>? usageFailed = null)
         : base(merged.Count == 1
             ? localizer.Format("Tags_Merge_TitleInto", merged[0].Tag.Value)
             : localizer.Format("Tags_Merge_Title", Format.Number(merged.Count)))
@@ -38,6 +41,7 @@ public sealed partial class MergeTagsDialogViewModel : TagDialogViewModel
         this.localizer = localizer;
         this.tags = tags;
         this.usageOf = usageOf;
+        this.usageFailed = usageFailed;
         var ordered = merged.OrderByDescending(usage => usage.Counts.Items).ThenBy(usage => usage.Tag.Value, StringComparer.CurrentCultureIgnoreCase).ToList();
         Sources = [.. ordered.Select(usage => usage.Tag)];
         IsInto = merged.Count == 1;
@@ -163,7 +167,17 @@ public sealed partial class MergeTagsDialogViewModel : TagDialogViewModel
             return;
         }
 
-        var usage = await usageOf(changed);
+        TagUsageDetails usage;
+        try
+        {
+            usage = await usageOf(changed);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            usageFailed?.Invoke(exception);
+            return;
+        }
+
         if (current != request)
         {
             return;

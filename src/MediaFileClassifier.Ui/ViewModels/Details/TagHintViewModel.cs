@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Tags;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
@@ -86,7 +87,8 @@ public sealed partial class TagHintViewModel : ViewModelBase
         for (var offset = 0; ; offset += OperationsPage)
         {
             var operations = await sender.Send(new GetTagOperationsQuery(offset, OperationsPage));
-            if (operations.FirstOrDefault(operation => operation.Target is not null && operation.Sources.Contains(name)) is { } latest)
+            if (operations.FirstOrDefault(operation => operation.Target is not null && operation.State != TagOperationState.Undone
+                && operation.Sources.Contains(name)) is { } latest)
             {
                 return (ruled.Tag.Value, latest.Kind == MetadataOperationKind.TagRename);
             }

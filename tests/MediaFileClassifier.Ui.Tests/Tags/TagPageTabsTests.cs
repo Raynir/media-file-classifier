@@ -307,7 +307,15 @@ public class TagPageTabsTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(pages.IsTagsShown);
-            Assert.Equal(TagPageTab.Changes, app.Services.GetRequiredService<TagsViewModel>().SelectedTab);
+            var tags = app.Services.GetRequiredService<TagsViewModel>();
+            Assert.Equal(TagPageTab.Changes, tags.SelectedTab);
+
+            // On the open page, going there again leaves what was typed.
+            tags.SearchText = "pup";
+            app.Services.GetRequiredService<ITagItemsNavigator>().ShowChanges();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("pup", tags.SearchText);
         });
     }
 
@@ -347,4 +355,38 @@ public class TagPageTabsTests
             RestoredItems = 100,
             TotalItems = 900,
         };
+
+    [Fact]
+    public Task ARuleAskedBeforeTheTagsAreRead_StillSeesWhatUsesTheTag() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        string? uses = null;
+        bed.Dialogs.Answer = dialog =>
+        {
+            var add = (AddTagRuleDialogViewModel)dialog;
+            add.TagText = "puppy";
+            add.TargetText = "dog";
+            uses = add.UsesText;
+            return false;
+        };
+
+        await bed.Model.Rules.AddMergeRuleCommand.ExecuteAsync(null);
+
+        Assert.Equal("\"puppy\" is on 3 items, which will change.", uses);
+    });
+
+    [Fact]
+    public Task UndoOfARemovedRule_DoesNothingInAnotherLibrary() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        bed.Sender.Rules.Add(Rule("puppy", "dog"));
+        await bed.ShowAsync();
+        await bed.Model.Rules.RemoveCommand.ExecuteAsync(bed.Model.Rules.Merged[0]);
+        var toast = Assert.Single(bed.Notifications.Shown);
+
+        await bed.Session.SetCurrentAsync(null);
+        await toast.Action!.Run!();
+
+        Assert.IsType<RemoveTagRulesCommand>(Assert.Single(bed.Sender.Sent));
+    });
 }

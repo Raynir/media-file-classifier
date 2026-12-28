@@ -128,4 +128,65 @@ public sealed class TagKeyboardTests
     private static TagOperationBed Bed() => new(
         new TagUsage(TagName.From("dog"), null, new TagCounts(10, 10, 0, 0)),
         new TagUsage(TagName.From("puppy"), null, new TagCounts(3, 3, 0, 0)));
+
+    [Theory]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Space)]
+    public Task TheRowsOwnButton_KeepsEnterAndSpace(PhysicalKey key) => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await ShowAsync(bed);
+        var button = bed.View.GetVisualDescendants().OfType<Button>()
+            .First(found => found.Classes.Contains("MoreButton") && found.DataContext == bed.Row("puppy"));
+        button.Focus(NavigationMethod.Tab);
+
+        Press(bed, key);
+
+        Assert.Empty(bed.Navigator.Shown);
+        Assert.False(bed.Row("puppy").IsTicked);
+        Assert.False(bed.Row("dog").IsTicked);
+    });
+
+    [Fact]
+    public Task ReadingTheListAgain_KeepsTheKeyboardOnItsRow() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await ShowAsync(bed);
+        var list = bed.Find<ListBox>("TagList");
+        bed.Model.CurrentRow = bed.Row("puppy");
+        list.ContainerFromIndex(1)!.Focus(NavigationMethod.Tab);
+
+        await bed.Model.RetryCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(list.IsKeyboardFocusWithin);
+        Assert.Equal("puppy", bed.Model.CurrentRow?.Name);
+        Assert.Same(list.ContainerFromIndex(1), Focused(bed));
+    });
+
+    [Fact]
+    public Task ARenameHiddenByTheSearch_DoesNotTakeTheFocusLater() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed();
+        await ShowAsync(bed);
+        bed.Dialogs.Answer = dialog =>
+        {
+            ((RenameTagDialogViewModel)dialog).NewName = "hound";
+            return true;
+        };
+        bed.Model.SearchText = "pup";
+        await bed.Model.RenameCommand.ExecuteAsync(bed.Row("puppy"));
+        bed.Sender.Tags =
+        [
+            new TagUsage(TagName.From("dog"), null, new TagCounts(10, 10, 0, 0)),
+            new TagUsage(TagName.From("hound"), null, new TagCounts(3, 3, 0, 0)),
+        ];
+        await bed.Model.RetryCommand.ExecuteAsync(null);
+        bed.Model.SearchText = string.Empty;
+        bed.Model.CurrentRow = bed.Row("dog");
+
+        await bed.Model.RetryCommand.ExecuteAsync(null);
+
+        Assert.Equal("dog", bed.Model.CurrentRow?.Name);
+    });
 }

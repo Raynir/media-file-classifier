@@ -25,7 +25,7 @@ public sealed partial class TagRulesViewModel : ViewModelBase
     private readonly ISender sender;
     private readonly ILibrarySession session;
     private readonly Localizer localizer;
-    private readonly Func<IReadOnlyList<TagUsage>> tags;
+    private readonly Func<Task<IReadOnlyList<TagUsage>>> tags;
     private readonly INotificationService? notifications;
     private readonly ITagDialogs? dialogs;
     private readonly TagOperationMonitor? monitor;
@@ -51,7 +51,7 @@ public sealed partial class TagRulesViewModel : ViewModelBase
         ISender sender,
         ILibrarySession session,
         Localizer localizer,
-        Func<IReadOnlyList<TagUsage>> tags,
+        Func<Task<IReadOnlyList<TagUsage>>> tags,
         INotificationService? notifications = null,
         ITagDialogs? dialogs = null,
         TagOperationMonitor? monitor = null,
@@ -143,13 +143,14 @@ public sealed partial class TagRulesViewModel : ViewModelBase
     [RelayCommand]
     private async Task RemoveAsync(TagRuleRowViewModel row)
     {
+        var library = session.Current;
         var result = await SendAsync(new RemoveTagRulesCommand(row.Sources)).ConfigureAwait(true);
         await LoadAsync().ConfigureAwait(true);
         if (result is { Changes.Count: > 0 } removed)
         {
             notifications?.Info(
                 localizer.Get("Tags_Rules_Removed"),
-                new NotificationAction(localizer.Get("Tags_Undo"), () => RevertAsync(removed.Changes)));
+                new NotificationAction(localizer.Get("Tags_Undo"), () => ReferenceEquals(session.Current, library) ? RevertAsync(removed.Changes) : Task.CompletedTask));
         }
     }
 
@@ -164,7 +165,7 @@ public sealed partial class TagRulesViewModel : ViewModelBase
         SetDialogOpen(true);
         try
         {
-            var dialog = new AddTagRuleDialogViewModel(localizer, isBlock, tags());
+            var dialog = new AddTagRuleDialogViewModel(localizer, isBlock, await tags().ConfigureAwait(true));
             if (!await dialogs!.ShowAsync(dialog).ConfigureAwait(true))
             {
                 return;

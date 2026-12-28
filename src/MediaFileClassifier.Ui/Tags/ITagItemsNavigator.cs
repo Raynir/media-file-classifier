@@ -40,13 +40,11 @@ public sealed class TagItemsNavigator(IServiceProvider services) : ITagItemsNavi
     public void ShowChanges()
     {
         var pages = services.GetRequiredService<BrowserPages>();
-        pages.ShowBrowser();
-        pages.ShowTags();
-        services.GetService<NavigationPanelViewModel>()?.HighlightEntry(LibraryNavigation.SectionKey, LibraryNavigation.TagsKey);
-        if (services.GetService<TagsViewModel>() is { } tags)
+        pages.ShowTags(() =>
         {
-            tags.ShowChanges();
-        }
+            services.GetService<NavigationPanelViewModel>()?.HighlightEntry(LibraryNavigation.SectionKey, LibraryNavigation.TagsKey);
+            services.GetService<TagsViewModel>()?.ShowChanges();
+        });
     }
 
     /// <inheritdoc />

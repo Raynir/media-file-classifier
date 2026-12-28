@@ -68,6 +68,7 @@ public sealed partial class TagOperationMonitor : IDisposable
         this.pages = pages;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
         queue.Changed += OnQueueChanged;
+        session.CurrentChanged += OnLibraryChanged;
     }
 
     /// <summary>Raised on the UI thread when what runs, what waits or how far it is changed.</summary>
@@ -193,7 +194,11 @@ public sealed partial class TagOperationMonitor : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => queue.Changed -= OnQueueChanged;
+    public void Dispose()
+    {
+        queue.Changed -= OnQueueChanged;
+        session.CurrentChanged -= OnLibraryChanged;
+    }
 
     // Raised on background threads, once for every batch of items: one read is posted at a time.
     private void OnQueueChanged(object? sender, EventArgs e)
@@ -216,35 +221,62 @@ public sealed partial class TagOperationMonitor : IDisposable
             do
             {
                 isStale = false;
-                var open = session.Current;
-                if (!ReferenceEquals(open, library))
+                try
                 {
-                    library = open;
-                    followed.Clear();
-                    Operations = null;
-                    HasFailed = false;
-                    told.Clear();
-                }
+                    var open = session.Current;
+                    if (!ReferenceEquals(open, library))
+                    {
+                        Forget(open);
+                    }
 
-                var operations = await Task.Run(() => sender.Send(new GetTagOperationsQuery(0, int.MaxValue))).ConfigureAwait(true);
-                if (ReferenceEquals(session.Current, open))
+                    var operations = await Task.Run(() => sender.Send(new GetTagOperationsQuery(0, int.MaxValue))).ConfigureAwait(true);
+                    if (ReferenceEquals(session.Current, open))
+                    {
+                        Apply(operations);
+                    }
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
                 {
-                    Apply(operations);
+                    LogRequestFailed(logger, exception);
+                    HasFailed = true;
+                    Changed?.Invoke(this, EventArgs.Empty);
                 }
             }
             while (isStale);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            LogRequestFailed(logger, exception);
-            HasFailed = true;
-            Changed?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
             isLoading = false;
         }
     }
+
+    private void Forget(IOpenLibrary? open)
+    {
+        library = open;
+        followed.Clear();
+        told.Clear();
+        Operations = null;
+        HasFailed = false;
+        Running = null;
+        Waiting = 0;
+        Busy = new HashSet<TagName>();
+    }
+
+    // Raised on any thread: the old library's changes and buttons go at once.
+    private void OnLibraryChanged(object? sender, EventArgs e) => UiDispatch.Post(() =>
+    {
+        if (ReferenceEquals(session.Current, library))
+        {
+            return;
+        }
+
+        Forget(session.Current);
+        Changed?.Invoke(this, EventArgs.Empty);
+        if (library is not null)
+        {
+            _ = RefreshAsync();
+        }
+    });
 
     private void Apply(IReadOnlyList<TagOperation> operations)
     {
@@ -276,20 +308,22 @@ public sealed partial class TagOperationMonitor : IDisposable
     // A stop was asked for, and an undo was too, so neither is told.
     private void Tell(TagOperation operation)
     {
-        var undo = new NotificationAction(localizer.Get("Tags_Undo"), () => UndoAsync(operation, alwaysAsk: false));
+        var ran = library;
+        Func<Task> InItsLibrary(Func<Task> action) => () => ReferenceEquals(session.Current, ran) ? action() : Task.CompletedTask;
+        var undo = new NotificationAction(localizer.Get("Tags_Undo"), InItsLibrary(() => UndoAsync(operation, alwaysAsk: false)));
         if (operation.State == TagOperationState.Failed)
         {
             var message = localizer.Format("Tags_Done_Failed", Format.Number(operation.ChangedItems), Format.Number(operation.TotalItems));
-            var again = new NotificationAction(localizer.Get("Tags_TryAgain"), () => StartAsync(new ContinueTagOperationCommand(operation.OperationId)));
+            var again = new NotificationAction(localizer.Get("Tags_TryAgain"), InItsLibrary(() => StartAsync(new ContinueTagOperationCommand(operation.OperationId))));
             notifications.Notify(new Notification(message, NotificationSeverity.Error, again) { SecondAction = undo });
         }
         else if (operation.State == TagOperationState.Completed)
         {
-            var show = pages is null ? null : new NotificationAction(localizer.Get("Tags_ShowInChanges"), () =>
+            var show = pages is null ? null : new NotificationAction(localizer.Get("Tags_ShowInChanges"), InItsLibrary(() =>
             {
                 pages.ShowChanges();
                 return Task.CompletedTask;
-            });
+            }));
             notifications.Notify(new Notification(Describe(operation), NotificationSeverity.Info, undo) { SecondAction = show });
         }
     }

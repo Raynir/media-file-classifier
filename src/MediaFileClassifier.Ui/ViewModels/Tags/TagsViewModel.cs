@@ -41,6 +41,7 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     private IReadOnlyList<TagRowViewModel> all = [];
     private IMediaItemRepository? watched;
     private int generation;
+    private readonly INotificationService? notifications;
     private bool isLoaded;
     private bool isLoadRunning;
     private bool isStale;
@@ -112,7 +113,8 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         SelectedSort = SortOptions[0];
         TagsTabText = localizer.Get("Tags_Tab_Tags");
         RulesTabText = localizer.Get("Tags_Tab_Rules");
-        Rules = new TagRulesViewModel(sender, session, localizer, Usages, notifications, dialogs, monitor, this.logger);
+        this.notifications = notifications;
+        Rules = new TagRulesViewModel(sender, session, localizer, LoadedUsagesAsync, notifications, dialogs, monitor, this.logger);
         Rules.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(TagRulesViewModel.Count))
@@ -507,11 +509,14 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         }
 
         // Once the operation is over, the focus goes to the kept tag, or to the row after a deleted one (design 9).
-        if (focusAfter is { } wanted && monitor?.Running is null && Rows.FirstOrDefault(row => row.Tag == wanted) is { } focused)
+        if (focusAfter is { } wanted && monitor?.Running is null && all.Any(row => row.Tag == wanted))
         {
             focusAfter = null;
-            CurrentRow = focused;
-            RowFocusRequested?.Invoke(this, EventArgs.Empty);
+            if (Rows.FirstOrDefault(row => row.Tag == wanted) is { } focused)
+            {
+                CurrentRow = focused;
+                RowFocusRequested?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 

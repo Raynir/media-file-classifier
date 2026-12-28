@@ -43,19 +43,34 @@ internal sealed class TagOperationBed : IDisposable
         var scheduler = DispatchProxy.Create<IJobScheduler, Proxy>();
         var jobSystem = DispatchProxy.Create<IJobSystem, Proxy>();
         ((Proxy)(object)library).Answer = name => name == "get_Items" ? items : throw new NotSupportedException(name);
-        ((Proxy)(object)jobs).Answer = _ => Task.FromResult<IReadOnlyList<ProcessingJob>>(
-            ImportRuns ? [new ProcessingJob { Id = Id<ProcessingJob>.New(), Type = PackageImportJobs.Job, Description = "Import", CreatedAt = DateTimeOffset.UnixEpoch }] : []);
+        ((Proxy)(object)jobs).Answer = _ => ReadJobsAsync();
         var jobLibrary = DispatchProxy.Create<IOpenLibrary, Proxy>();
         ((Proxy)(object)jobLibrary).Answer = name => name == "get_Jobs" ? jobs : throw new NotSupportedException(name);
         ((Proxy)(object)scheduler).Answer = _ => jobLibrary;
         ((Proxy)(object)jobSystem).Answer = _ => scheduler;
-        var session = new Session(library);
+        var progress = DispatchProxy.Create<IJobProgress, Proxy>();
+        ((Proxy)(object)progress).Answer = name =>
+        {
+            var args = ((Proxy)(object)progress).Args;
+            if (name == "add_Changed")
+            {
+                jobsChanged += (EventHandler)args![0]!;
+            }
+            else if (name == "remove_Changed")
+            {
+                jobsChanged -= (EventHandler)args![0]!;
+            }
+
+            return null;
+        };
+        Session = new FakeSession(library);
+        var session = Session;
         Queue = new TagOperationQueue(Clock, NullLogger<TagOperationQueue>.Instance);
         var localizer = TestLocalizer.EnUs();
         Monitor = new TagOperationMonitor(Sender, session, Notifications, localizer, Queue, Dialogs, pages: Navigator);
         Model = new TagsViewModel(
             Sender, session, localizer, Navigator, new InMemorySettingsStore { IsLibraryOpen = true }, Clock,
-            monitor: Monitor, dialogs: Dialogs, jobSystem: jobSystem, notifications: Notifications);
+            monitor: Monitor, dialogs: Dialogs, jobSystem: jobSystem, jobs: progress, notifications: Notifications);
         View = new TagsView { DataContext = Model };
         Window = new Window { Content = View, Width = 900, Height = 600 };
     }
@@ -97,6 +112,31 @@ internal sealed class TagOperationBed : IDisposable
 
     public TagRowViewModel Row(string name) => Model.Rows.Single(row => row.Name == name);
 
+    private EventHandler? jobsChanged;
+
+    public FakeSession Session { get; }
+
+    public void RaiseJobsChanged() => jobsChanged?.Invoke(this, EventArgs.Empty);
+
+    // Holds the next reads of the jobs, so that a test can change them while one runs.
+    public TaskCompletionSource? JobsGate { get; set; }
+
+    public int JobReads { get; private set; }
+
+    private async Task<IReadOnlyList<ProcessingJob>> ReadJobsAsync()
+    {
+        IReadOnlyList<ProcessingJob> jobs = ImportRuns
+            ? [new ProcessingJob { Id = Id<ProcessingJob>.New(), Type = PackageImportJobs.Job, Description = "Import", CreatedAt = DateTimeOffset.UnixEpoch }]
+            : [];
+        JobReads++;
+        if (JobsGate is { } gate)
+        {
+            await gate.Task;
+        }
+
+        return jobs;
+    }
+
     public async Task RefreshAsync()
     {
         await Monitor.RefreshAsync();
@@ -135,6 +175,11 @@ internal sealed class TagOperationBed : IDisposable
 
         public List<object> Sent { get; } = [];
 
+        public Exception? UsageError { get; set; }
+
+        // Runs on the thread of each read of the operations, before it answers.
+        public Action? ReadingOperations { get; set; }
+
         public TagUsageDetails Usage { get; set; } = new(new TagCounts(3, 2, 1, 0), []);
 
         public MetadataUndoCounts Undo { get; set; } = new(3, 0, 0);
@@ -152,6 +197,7 @@ internal sealed class TagOperationBed : IDisposable
                 case GetTagOverviewQuery:
                     return Tags;
                 case GetTagOperationsQuery:
+                    ReadingOperations?.Invoke();
                     return Operations.ToList();
                 case GetHistorySettingsQuery:
                     return new HistorySettings(Retention, DateTimeOffset.UnixEpoch);
@@ -166,7 +212,7 @@ internal sealed class TagOperationBed : IDisposable
                     Rules.RemoveAll(removed.Contains);
                     return new TagRuleResult([.. removed.Select(rule => new TagRuleChange(rule.Source, rule, null))]);
                 case GetTagUsageQuery:
-                    return Usage;
+                    return UsageError is null ? Usage : throw UsageError;
                 case PreviewTagUndoQuery:
                     return Undo;
                 case StopTagOperationCommand:
@@ -201,23 +247,30 @@ internal sealed class TagOperationBed : IDisposable
         public void Notify(Notification notification) => Shown.Add(notification);
     }
 
-    private sealed class Session(IOpenLibrary library) : ILibrarySession
+    internal sealed class FakeSession(IOpenLibrary library) : ILibrarySession
     {
-        public event EventHandler? CurrentChanged
+        public event EventHandler? CurrentChanged;
+
+        public IOpenLibrary? Current { get; private set; } = library;
+
+        public Task SetCurrentAsync(IOpenLibrary? next)
         {
-            add { }
-            remove { }
+            Current = next;
+            CurrentChanged?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
         }
-
-        public IOpenLibrary? Current => library;
-
-        public Task SetCurrentAsync(IOpenLibrary? next) => Task.CompletedTask;
     }
 
     internal class Proxy : DispatchProxy
     {
         public Func<string, object?> Answer { get; set; } = name => throw new NotSupportedException(name);
 
-        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => Answer(targetMethod!.Name);
+        public object?[]? Args { get; private set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            Args = args;
+            return Answer(targetMethod!.Name);
+        }
     }
 }

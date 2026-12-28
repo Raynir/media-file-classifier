@@ -7,6 +7,8 @@ using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Tests.Libraries;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.UseCases.Tests.Favorites;
 
@@ -24,7 +26,7 @@ public sealed class ToggleFavoriteTests : IDisposable
     public ToggleFavoriteTests()
     {
         services = new ServiceCollection()
-            .AddLogging()
+            .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddSingleton<ILibrarySession>(session)
             .AddUseCases()
             .AddSingleton<INotificationHandler<ItemsMetadataChanged>>(new Recorder(published))

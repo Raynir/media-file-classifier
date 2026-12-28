@@ -37,6 +37,23 @@ public sealed class CustomFieldsViewTests
     });
 
     [Fact]
+    public Task AltDownMovesAChoice() => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        bed.Add("Event", CustomFieldType.Choice, 0, "Wedding", "Birthday");
+        await bed.Model.LoadAsync();
+        var view = new CustomFieldsView { DataContext = bed.Model };
+        var window = new Window { Content = view, Width = 780, Height = 600 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        view.FindControl<ListBox>("ChoiceList")!.ContainerFromIndex(0)!.Focus();
+
+        window.KeyPress(Key.Down, RawInputModifiers.Alt, PhysicalKey.ArrowDown, null);
+        await TestWait.UntilAsync(() => bed.Model.Editor!.Choices[1].Name == "Wedding", () => "the choice didn't move");
+        window.Close();
+    });
+
+    [Fact]
     public Task WithoutFields_TheDialogOpensOnAddField() => TestApp.RunAsync(async () =>
     {
         var bed = new CustomFieldsBed();

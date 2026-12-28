@@ -9382,14 +9382,26 @@ Destination: {2}</value>
   <data name="CustomFields_Fits_One" xml:space="preserve">
     <value>The value fits. It'll be converted when you save.</value>
   </data>
+  <data name="CustomFields_NoFit_Number_One" xml:space="preserve">
+    <value>1 of {0} values isn't a number. Change it first.</value>
+  </data>
   <data name="CustomFields_NoFit_Number" xml:space="preserve">
     <value>{0} of {1} values aren't numbers. Change them first.</value>
+  </data>
+  <data name="CustomFields_NoFit_Date_One" xml:space="preserve">
+    <value>1 of {0} values isn't a date. Change it first.</value>
   </data>
   <data name="CustomFields_NoFit_Date" xml:space="preserve">
     <value>{0} of {1} values aren't dates. Change them first.</value>
   </data>
+  <data name="CustomFields_NoFit_Rating_One" xml:space="preserve">
+    <value>1 of {0} values isn't a whole number from 1 to 5. Change it first.</value>
+  </data>
   <data name="CustomFields_NoFit_Rating" xml:space="preserve">
     <value>{0} of {1} values aren't whole numbers from 1 to 5. Change them first.</value>
+  </data>
+  <data name="CustomFields_NoFit_Choice_One" xml:space="preserve">
+    <value>1 of {0} values can't be a choice. Change it first.</value>
   </data>
   <data name="CustomFields_NoFit_Choice" xml:space="preserve">
     <value>{0} of {1} values can't be choices. Change them first.</value>

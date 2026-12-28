@@ -129,6 +129,25 @@ public sealed class CustomFieldsViewModelTests
     });
 
     [Theory]
+    [InlineData(CustomFieldType.Number, "1 of 5 values isn't a number. Change it first.")]
+    [InlineData(CustomFieldType.Date, "1 of 5 values isn't a date. Change it first.")]
+    [InlineData(CustomFieldType.Rating, "1 of 5 values isn't a whole number from 1 to 5. Change it first.")]
+    [InlineData(CustomFieldType.Choice, "1 of 5 values can't be a choice. Change it first.")]
+    public Task OneValueThatDoesntFitReadsInTheSingular(CustomFieldType type, string expected) => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        bed.Add("Event", CustomFieldType.Text, used: 5);
+        bed.Sender.Check = new CustomFieldTypeCheck(5, [Id<MediaItem>.New()], 0);
+        await bed.Model.LoadAsync();
+        var editor = bed.Model.Editor!;
+
+        editor.SelectedType = editor.Types.Single(option => option.Type == type);
+        await TestWait.UntilAsync(() => editor.TypeCheckText is not null, () => "the type check");
+
+        Assert.Equal(expected, editor.TypeCheckText);
+    });
+
+    [Theory]
     [InlineData(UnsavedChangesChoice.Stay, false)]
     [InlineData(UnsavedChangesChoice.Discard, true)]
     public Task ShowingItemsAsksAboutOtherUnsavedChanges(UnsavedChangesChoice answer, bool shown) => TestApp.RunAsync(async () =>

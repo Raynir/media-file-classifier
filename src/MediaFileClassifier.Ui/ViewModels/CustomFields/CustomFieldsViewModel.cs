@@ -359,6 +359,7 @@ public sealed partial class CustomFieldsViewModel : ViewModelBase
         {
             _ when type == CustomFieldType.Choice && check.HasTooManyChoices =>
                 localizer.Format("CustomFields_TooManyValues", check.ChoiceCount, CustomFieldLimits.Choices),
+            { NotFitting.Count: 1 } => localizer.Format($"CustomFields_NoFit_{type}_One", check.ValueCount),
             { NotFitting.Count: > 0 } => localizer.Format($"CustomFields_NoFit_{type}", check.NotFitting.Count, check.ValueCount),
             { ValueCount: 1 } => localizer.Get("CustomFields_Fits_One"),
             { ValueCount: > 1 } => localizer.Format("CustomFields_Fits", check.ValueCount),

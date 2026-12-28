@@ -6,7 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
-- Tag management, without windows yet (MFC-203, E07-S05): a tag can be renamed, merged or deleted on every item in the background, with Stop, Continue and Undo, and rules per library keep the old name out of later analyses.
+- Tags page (MFC-203, E07-S05): every tag of the library with its counts, which can be renamed, merged or deleted on every item in the background, with Stop, Continue and Undo. Its Rules tab lists the old and blocked names that later analyses follow, and its Changes tab the changes made. The tag boxes point out a merged or renamed tag and offer the new name, and each change is one sentence in the activity log.
 - Edit history, without windows yet (MFC-527, MFC-1226, E07-S07): the library logs every change of an item's fields and tags with the old value and what caused it: edits, bulk edits, reviews, analysis, imports and merges. A logged operation can be undone later, also after a restart; values changed since then stay as they are. The history starts when the library is created or upgraded to schema 34.
 - An item's edit history, without windows yet (MFC-530, E07-S07): every entry shows the values before and after, and one value, the tags or everything can be restored from it. A restore can be undone.
 - The edit history is deleted when it is older than a year (MFC-533, E07-S07). The library can keep it for 30 days, 90 days, two years or forever instead, and the whole history can be cleared, both without a window yet. Entries that a kept one depends on stay until that one is old too.

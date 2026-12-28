@@ -57,7 +57,7 @@
                         AutomationProperties.Name="{Binding ContinueName}"
                         Command="{Binding ContinueCommand}"
                         CommandParameter="{Binding}" />
-                <Button Classes="UndoChange" Content="{l:Loc Tags_Undo}" IsVisible="{Binding CanUndo}"
+                <Button x:Name="UndoChangeButton" Classes="UndoChange" Content="{l:Loc Tags_Undo}" IsVisible="{Binding CanUndo}"
                         AutomationProperties.Name="{Binding UndoName}"
                         Command="{Binding UndoCommand}"
                         CommandParameter="{Binding}" />

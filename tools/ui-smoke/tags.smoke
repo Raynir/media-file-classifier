@@ -1,4 +1,4 @@
-# The Tags page (MFC-500, E07-S05): the list and its narrow layout, in both themes.
+# The Tags page (MFC-500, E07-S05): the three tabs, the dialogs, the notifications, the tag box hint and the activity log.
 # Run from the repository root:
 #   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/tags.smoke --out artifacts/ui-smoke/tags
 
@@ -127,6 +127,11 @@ dialog-key Escape
 wait-for no-dialog
 wait 2s
 shot 14-done-toast
+# The toast's Show in Changes lands on the newest row.
+focus SecondActionButton
+key Space
+wait 1s
+shot 14b-show-in-changes
 
 # The Changes tab lists the rename, and the Rules tab the rule it added.
 window 1400x900
@@ -189,3 +194,79 @@ shot 22-changes-narrow-dark
 window 1400x900
 wait 500ms
 shot 23-changes-dark
+
+# The running bar in a narrow window while processing is paused (stopping a change that hasn't started drops it),
+# then the undo question of the earlier rename, wide and narrow.
+command view.processing-queue
+wait-for dialog
+dialog-click Pause all processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+focus ChangesTab
+key Right
+key Left
+key Left
+wait-for visible TagList
+focus TagList
+key Down
+key F2
+wait-for dialog
+dialog-type kitten
+dialog-key Enter
+wait-for no-dialog
+wait 1500ms
+window 690x800
+wait 700ms
+shot 24-running-narrow-dark
+focus StopButton
+key Space
+wait 1500ms
+window 1400x900
+focus TagsTab
+key Right
+key Right
+wait 700ms
+command view.theme-light
+wait 500ms
+focus UndoChangeButton
+key Space
+wait-for dialog
+wait 700ms
+dialog-shot 25-undo-question
+dialog-key Escape
+wait-for no-dialog
+window 690x800
+wait 700ms
+shot 26-changes-narrow-light
+focus UndoChangeButton
+key Space
+wait-for dialog
+wait 700ms
+dialog-shot 27-undo-question-narrow
+dialog-key Escape
+wait-for no-dialog
+
+# The hint in the tag box for the renamed tag, and the rename in the activity log.
+window 1400x900
+nav all
+wait 500ms
+command view.details-expanded
+select video-short.mp4
+wait 700ms
+scroll-to TagInput
+focus TagInput
+wait 300ms
+type beach
+key Enter
+wait 700ms
+scroll-to TagHint
+shot 28-hint-light
+command view.theme-dark
+wait 500ms
+shot 29-hint-dark
+command view.activity-log
+wait-for dialog
+wait 700ms
+dialog-shot 30-activity-log
+

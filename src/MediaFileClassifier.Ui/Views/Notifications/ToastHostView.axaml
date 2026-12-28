@@ -78,7 +78,7 @@
                         Margin="{DynamicResource Margin.ToastAction}"
                         IsVisible="{Binding HasAction}">
               <Button Content="{Binding ActionLabel}" Command="{Binding RunActionCommand}" />
-              <Button Content="{Binding SecondActionLabel}" IsVisible="{Binding HasSecondAction}" Command="{Binding RunSecondActionCommand}" />
+              <Button x:Name="SecondActionButton" Content="{Binding SecondActionLabel}" IsVisible="{Binding HasSecondAction}" Command="{Binding RunSecondActionCommand}" />
             </StackPanel>
           </Grid>
         </Border>

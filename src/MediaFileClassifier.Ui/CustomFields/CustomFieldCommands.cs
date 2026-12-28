@@ -17,6 +17,7 @@ namespace MediaFileClassifier.Ui.CustomFields;
 public sealed partial class CustomFieldCommands(
     Func<CustomFieldsViewModel> customFields,
     Localizer localizer,
+    CustomFieldItemsNavigator navigator,
     ILibrarySession? session = null,
     ILogger<CustomFieldCommands>? logger = null) : ICommandContributor
 {
@@ -64,6 +65,11 @@ public sealed partial class CustomFieldCommands(
             finally
             {
                 viewModel.Closed();
+            }
+
+            if (viewModel.ItemsToShow is { } list)
+            {
+                navigator.Show(list.Ids, list.Label);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

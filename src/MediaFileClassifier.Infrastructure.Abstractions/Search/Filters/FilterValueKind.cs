@@ -39,4 +39,9 @@ public enum FilterValueKind
     /// Indexed folders and subfolders, with or without what's inside their subfolders (<see cref="FolderValue"/>).
     /// </summary>
     Folder,
+
+    /// <summary>
+    /// A temporary list of items, set by the app rather than by a control.
+    /// </summary>
+    ItemList,
 }

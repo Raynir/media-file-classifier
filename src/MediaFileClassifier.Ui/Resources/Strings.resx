@@ -9514,4 +9514,7 @@ Destination: {2}</value>
   <data name="CustomFields_LoadFailed" xml:space="preserve">
     <value>Couldn't read the custom fields. See the log for details.</value>
   </data>
+  <data name="Filter_ItemList" xml:space="preserve">
+    <value>Items</value>
+  </data>
 </root>

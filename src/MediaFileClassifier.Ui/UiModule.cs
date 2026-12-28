@@ -238,6 +238,7 @@ public static class UiModule
         services.AddTransient<CustomFieldsViewModel>();
         services.AddSingleton<Func<CustomFieldsViewModel>>(provider => provider.GetRequiredService<CustomFieldsViewModel>);
         services.TryAddSingleton<ICustomFieldDialogs, CustomFieldDialogs>();
+        services.TryAddSingleton(provider => new CustomFieldItemsNavigator(provider));
         services.AddTransient<DeleteLibraryViewModel>();
         services.AddSingleton<Func<DeleteLibraryViewModel>>(provider => provider.GetRequiredService<DeleteLibraryViewModel>);
         services.AddSingleton<LeaveLibraryGuard>();

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -13,6 +14,9 @@ namespace MediaFileClassifier.Ui.Views.Search;
 /// </summary>
 public partial class FilterPanelView : UserControl
 {
+    private FacetCountsLoader? counting;
+    private bool shown;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="FilterPanelView"/> class.
     /// </summary>
@@ -32,6 +36,41 @@ public partial class FilterPanelView : UserControl
     /// Gets a converter from an excluded tag to the accessible name of its remove button.
     /// </summary>
     public static IValueConverter RemoveExcludedName { get; } = new FuncValueConverter<string?, string>(tag => Localizer.Current.Format("Filter_TagRemoveExcluded", tag));
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        shown = true;
+        CountWhileShown();
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        shown = false;
+        CountWhileShown();
+    }
+
+    /// <inheritdoc />
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        CountWhileShown();
+    }
+
+    // Counts are fetched only while the flyout shows the panel (D1200). The data context can come after the panel does.
+    private void CountWhileShown()
+    {
+        var wanted = shown ? (DataContext as FilterBarViewModel)?.Counts : null;
+        if (!ReferenceEquals(wanted, counting))
+        {
+            counting?.SetOpen(false);
+            counting = wanted;
+            counting?.SetOpen(true);
+        }
+    }
 
     private static void OnLostFocus(object? sender, RoutedEventArgs e)
     {

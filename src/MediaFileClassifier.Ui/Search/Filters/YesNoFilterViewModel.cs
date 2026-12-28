@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Ui.Localization;
 
@@ -7,9 +8,60 @@ namespace MediaFileClassifier.Ui.Search.Filters;
 /// Any, Yes or No for a <see cref="FilterValueKind.Boolean"/> filter that states a fact about an item (D1192). Any means
 /// the filter isn't set.
 /// </summary>
-public sealed class YesNoFilterViewModel : FilterEditorViewModel
+public sealed class YesNoFilterViewModel : FilterEditorViewModel, IFacetCountTarget
 {
     private bool? position;
+
+    /// <summary>
+    /// Gets the count of Yes (E10-S06).
+    /// </summary>
+    public FacetCountViewModel YesCount { get; }
+
+    /// <summary>
+    /// Gets the count of No (E10-S06).
+    /// </summary>
+    public FacetCountViewModel NoCount { get; }
+
+    /// <summary>
+    /// Gets the accessible name of Yes.
+    /// </summary>
+    public string YesName => YesCount.Name(Localizer.Format("Filter_Chip", Title, Localizer.Get("Filter_Yes")));
+
+    /// <summary>
+    /// Gets the accessible name of No.
+    /// </summary>
+    public string NoName => NoCount.Name(Localizer.Format("Filter_Chip", Title, Localizer.Get("Filter_No")));
+
+    /// <inheritdoc />
+    public event EventHandler? NamedValuesChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
+    IReadOnlyList<string>? IFacetCountTarget.NamedValues => null;
+
+    /// <inheritdoc />
+    void IFacetCountTarget.ShowCounts(FacetCounts? counts)
+    {
+        YesCount.Show(counts, IYesNoFacet.Yes);
+        NoCount.Show(counts, IYesNoFacet.No);
+    }
+
+    /// <inheritdoc />
+    void IFacetCountTarget.MarkCountsStale()
+    {
+        YesCount.MarkStale();
+        NoCount.MarkStale();
+    }
+
+    /// <inheritdoc />
+    void IFacetCountTarget.MarkCountsLoading()
+    {
+        YesCount.MarkLoading();
+        NoCount.MarkLoading();
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="YesNoFilterViewModel"/> class.
@@ -20,6 +72,10 @@ public sealed class YesNoFilterViewModel : FilterEditorViewModel
         : base(definition, localizer)
     {
         NoNote = definition is IFilterNoNote note ? localizer.Get(note.NoNoteKey) : null;
+        YesCount = new FacetCountViewModel(localizer, compact: true);
+        NoCount = new FacetCountViewModel(localizer, compact: true);
+        YesCount.PropertyChanged += (_, _) => OnPropertyChanged(nameof(YesName));
+        NoCount.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NoName));
     }
 
     /// <summary>

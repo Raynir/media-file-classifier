@@ -9535,6 +9535,39 @@ Destination: {2}</value>
   <data name="Filter_ItemList" xml:space="preserve">
     <value>Items</value>
   </data>
+  <data name="Filter_CountAtLeast" xml:space="preserve">
+    <value>{0}+</value>
+  </data>
+  <data name="Filter_CountLoading" xml:space="preserve">
+    <value>…</value>
+  </data>
+  <data name="Filter_CountThousands" xml:space="preserve">
+    <value>{0}K</value>
+  </data>
+  <data name="Filter_CountTooltip" xml:space="preserve">
+    <value>At least {0}. The search shows the best matches only.</value>
+  </data>
+  <data name="Filter_CountName" xml:space="preserve">
+    <value>{0}, {1} items</value>
+  </data>
+  <data name="Filter_CountName_One" xml:space="preserve">
+    <value>{0}, 1 item</value>
+  </data>
+  <data name="Filter_CountNameNone" xml:space="preserve">
+    <value>{0}, no items</value>
+  </data>
+  <data name="Filter_CountNameAtLeast" xml:space="preserve">
+    <value>{0}, at least {1} items</value>
+  </data>
+  <data name="Browser_NoMatch" xml:space="preserve">
+    <value>Nothing matches. Change the search or clear the filters.</value>
+  </data>
+  <data name="Browser_EmptyScope" xml:space="preserve">
+    <value>Nothing here yet.</value>
+  </data>
+  <data name="Filter_CountNameAtLeast_One" xml:space="preserve">
+    <value>{0}, at least 1 item</value>
+  </data>
   <data name="Details_Tab_History" xml:space="preserve">
     <value>History</value>
   </data>

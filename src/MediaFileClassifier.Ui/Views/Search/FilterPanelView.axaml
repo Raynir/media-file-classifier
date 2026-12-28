@@ -54,14 +54,17 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterOptionViewModel">
             <DockPanel Margin="{Binding Indent}">
-              <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}"
-                         IsVisible="{Binding CountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock DockPanel.Dock="Right" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                         Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                         Margin="{DynamicResource Padding.Compact}" />
               <!-- The + subs toggle of a parent (E11-S04): a ticked parent also takes its sub-collections. -->
               <ToggleButton DockPanel.Dock="Right" Classes="FilterChip" Content="{l:Loc Filter_SubsToggle}"
                             IsChecked="{Binding IncludeSubOptions}"
                             IsVisible="{Binding OffersSubOptions}"
                             AutomationProperties.Name="{l:Loc Filter_SubsToggleName}" />
-              <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" />
+              <CheckBox Classes="FacetValue" Classes.Zero="{Binding Facet.IsZero}"
+                        Content="{Binding Text}" IsChecked="{Binding IsChecked}"
+                        AutomationProperties.Name="{Binding AccessibleName}" />
             </DockPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -159,8 +162,22 @@
                     HorizontalAlignment="Left"
                     AutomationProperties.Name="{Binding Title}">
           <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_Any}" IsChecked="{Binding IsAny}" IsTabStop="{Binding IsAny}" />
-          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_Yes}" IsChecked="{Binding IsYes}" IsTabStop="{Binding IsYes}" />
-          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_No}" IsChecked="{Binding IsNo}" IsTabStop="{Binding IsNo}" />
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" IsChecked="{Binding IsYes}" IsTabStop="{Binding IsYes}"
+                       AutomationProperties.Name="{Binding YesName}" ToolTip.Tip="{Binding YesCount.ToolTip}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes.ZeroLabel="{Binding YesCount.IsZero}" Text="{l:Loc Filter_Yes}" VerticalAlignment="Center" />
+              <TextBlock Classes="FacetCount InSegment" Classes.Grey="{Binding YesCount.IsGrey}" Text="{Binding YesCount.Text}"
+                         AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" IsChecked="{Binding IsNo}" IsTabStop="{Binding IsNo}"
+                       AutomationProperties.Name="{Binding NoName}" ToolTip.Tip="{Binding NoCount.ToolTip}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes.ZeroLabel="{Binding NoCount.IsZero}" Text="{l:Loc Filter_No}" VerticalAlignment="Center" />
+              <TextBlock Classes="FacetCount InSegment" Classes.Grey="{Binding NoCount.IsGrey}" Text="{Binding NoCount.Text}"
+                         AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+          </RadioButton>
         </StackPanel>
         <TextBlock Classes="Tertiary" Text="{Binding NoNote}" IsVisible="{Binding ShowsNoNote}" TextWrapping="Wrap" />
       </StackPanel>
@@ -181,21 +198,25 @@
         </TextBox>
         <ItemsControl ItemsSource="{Binding Suggestions}" IsVisible="{Binding HasSuggestions}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <Grid ColumnDefinitions="*,Auto,Auto">
-                <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <Button Grid.Column="1"
+            <DataTemplate x:DataType="vm:TagSuggestionViewModel">
+              <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.Name="{Binding AccessibleName}" />
+                <TextBlock Grid.Column="1" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                           Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                           Margin="{DynamicResource Padding.Compact}" />
+                <Button Grid.Column="2"
                         Classes="Icon"
                         Content="+"
                         Command="{Binding $parent[ItemsControl].((vm:TagFilterViewModel)DataContext).AddIncludeCommand}"
-                        CommandParameter="{Binding}"
+                        CommandParameter="{Binding Name}"
                         ToolTip.Tip="{l:Loc Filter_TagsInclude}"
                         AutomationProperties.Name="{l:Loc Filter_TagsInclude}" />
-                <Button Grid.Column="2"
+                <Button Grid.Column="3"
                         Classes="Icon"
                         Content="−"
                         Command="{Binding $parent[ItemsControl].((vm:TagFilterViewModel)DataContext).AddExcludeCommand}"
-                        CommandParameter="{Binding}"
+                        CommandParameter="{Binding Name}"
                         ToolTip.Tip="{l:Loc Filter_TagsExclude}"
                         AutomationProperties.Name="{l:Loc Filter_TagsExclude}" />
               </Grid>

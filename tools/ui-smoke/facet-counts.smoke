@@ -1,0 +1,48 @@
+# Counts in the Filters flyout (MFC-768), following the query, and the text of a grid that matches nothing (MFC-1231).
+window 1400x1000
+command view.theme-dark
+wait-for visible SetupWizardView
+focus SkipSetup
+key Enter
+wait-for hidden SetupWizardView
+library sample
+wait-for items 8
+nav all
+wait-for items 8
+
+focus FiltersButton
+key Space
+wait-for popup
+wait 1s
+popup-shot 01-counts-dark
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-shot 02-focus
+popup-key Space
+wait 1s
+popup-shot 03-ticked-dark
+popup-key Tab
+popup-key Space
+wait 1s
+popup-shot 04-two-ticked-dark
+popup-key Escape
+
+command view.theme-light
+wait 500ms
+focus FiltersButton
+key Space
+wait-for popup
+wait 1s
+popup-shot 05-counts-light
+popup-key Escape
+
+# A search that matches nothing.
+focus SearchBox
+type zzzqqqxx
+key Enter
+wait 2s
+shot 06-nothing-matches-light
+command view.theme-dark
+wait 500ms
+shot 07-nothing-matches-dark

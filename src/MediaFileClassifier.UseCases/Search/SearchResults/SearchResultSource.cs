@@ -100,6 +100,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private SortChoice searchSort = SortChoice.SearchDefault;
     private SortChoice browseSort = SortChoice.BrowseDefault;
     private SortChoice collectionSort = SortChoice.ManualOrder;
+    private IReadOnlyList<SortField>? sortFields;
     private object? sortedCollection;
     private volatile ActiveSearch current;
     private volatile ResultTurn turn = new();
@@ -151,6 +152,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     public event EventHandler? SummaryChanged;
 
     /// <summary>
+    /// Raised after <see cref="SortFields"/> changed. The results may still be the same.
+    /// </summary>
+    public event EventHandler? SortFieldsChanged;
+
+    /// <summary>
     /// Gets the search text as typed, or an empty string while browsing.
     /// </summary>
     public string Text => current.Text;
@@ -181,6 +187,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     /// <see cref="BrowseSort"/>.
     /// </summary>
     public bool IsSearchContext => current.IsSearchContext;
+
+    /// <summary>
+    /// Gets the custom fields the results can be sorted by, in the user's order (E07-S06).
+    /// </summary>
+    public IReadOnlyList<SortField> SortFields => sortFields ?? [];
 
     /// <summary>
     /// Gets the order of the results shown now: <see cref="SearchSort"/> or <see cref="BrowseSort"/>.
@@ -214,7 +225,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     /// Gets a value indicating whether the manual order is chosen but paused, because there's text, a picture or an item
     /// to search with (D701).
     /// </summary>
-    public bool IsManualPaused => IsCollectionOpen && collectionSort.Mode == SortMode.Manual && IsSearchContext;
+    public bool IsManualPaused => IsCollectionOpen && Usable(collectionSort, SortChoice.ManualOrder).Mode == SortMode.Manual && IsSearchContext;
 
     /// <summary>
     /// Gets the order used while searching; relevance by default.
@@ -355,13 +366,40 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     }
 
     /// <summary>
+    /// Sets the custom fields the results can be sorted by. An order by a field that isn't among them, because it was
+    /// deleted or became a Text field, gives way to the default one, but stays chosen, so it returns with the field. The
+    /// results are listed again only if this changes their order.
+    /// </summary>
+    /// <param name="fields">The fields, or <see langword="null"/> while they aren't read yet: until then a remembered
+    /// order is taken as it is, so the results of a library that opens aren't listed twice.</param>
+    public void SetSortFields(IReadOnlyList<SortField>? fields)
+    {
+        Replace(old =>
+        {
+            var before = old.Sort.FieldId is { } id ? sortFields?.FirstOrDefault(field => field.Id == id) : null;
+            sortFields = fields;
+            var sort = CurrentSort(old.IsSearchContext);
+            var isSameOrder = sort == old.Sort
+                && (before is null || fields?.FirstOrDefault(field => field.Id == before.Id) is not { } after || after.SortsLike(before));
+            if (isSameOrder)
+            {
+                return null;
+            }
+
+            pages.Clear();
+            return Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
+        });
+        SortFieldsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Gets the whole search set up now (E09-S09-T01): text, picture or "find similar" items, filters and the order in use.
     /// </summary>
     /// <returns>The search.</returns>
     public SearchDefinition Capture()
     {
         var search = current;
-        return new SearchDefinition(search.Text, search.Filters, search.Sort, search.Image, search.Similar);
+        return new SearchDefinition(search.Text, search.Filters, search.ChosenSort, search.Image, search.Similar);
     }
 
     /// <summary>
@@ -753,6 +791,15 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         return new SearchFilter { FolderId = filter.FolderId, Subfolder = filter.Subfolder, ImportedSince = filter.ImportedSince, IsFavorite = filter.IsFavorite, CollectionId = filter.CollectionId, IncludeSubCollections = filter.IncludeSubCollections };
     }
 
+    private SortChoice ChosenSort(bool isSearchContext) => isSearchContext ? searchSort : IsCollectionOpen ? collectionSort : browseSort;
+
+    private SortChoice CurrentSort(bool isSearchContext) =>
+        Usable(ChosenSort(isSearchContext), isSearchContext ? SortChoice.SearchDefault : IsCollectionOpen ? SortChoice.ManualOrder : SortChoice.BrowseDefault);
+
+    // The chosen order, or the default one if it sorts by a field that can't be sorted by now.
+    private SortChoice Usable(SortChoice chosen, SortChoice fallback) =>
+        chosen.Mode == SortMode.CustomField && sortFields is { } known && !known.Any(field => field.Id == chosen.FieldId) ? fallback : chosen;
+
     private ActiveSearch Create(
         string text,
         bool showLessRelevant,
@@ -764,7 +811,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         var state = filters ?? FilterState.Empty;
         var hasConditions = filterRegistry is null ? !state.IsEmpty : state.ToConditions(filterRegistry).Count > 0;
         var isSearchContext = text.Length > 0 || image is not null || similar is not null;
-        return new ActiveSearch(text, showLessRelevant, filter, image, similar, state, hasConditions, isSearchContext ? searchSort : IsCollectionOpen ? collectionSort : browseSort);
+        return new ActiveSearch(text, showLessRelevant, filter, image, similar, state, hasConditions, CurrentSort(isSearchContext), ChosenSort(isSearchContext));
     }
 
     private void Restart()
@@ -866,7 +913,8 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         SimilarSource? similar = null,
         FilterState? filters = null,
         bool hasConditions = false,
-        SortChoice? sort = null)
+        SortChoice? sort = null,
+        SortChoice? chosenSort = null)
     {
         // The order of the M1 browse results (D177), which the library's item list gives without the search index.
         private static readonly SortChoice RepositoryOrder = new(SortMode.ImportDate, Descending: true);
@@ -884,6 +932,9 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         public FilterState Filters { get; } = filters ?? FilterState.Empty;
 
         public SortChoice Sort { get; } = sort ?? SortChoice.BrowseDefault;
+
+        // What the user chose: another order than Sort only while its custom field can't be sorted by.
+        public SortChoice ChosenSort { get; } = chosenSort ?? sort ?? SortChoice.BrowseDefault;
 
         public bool IsSearchContext => Text.Length > 0 || Image is not null || Similar is not null;
 
@@ -907,7 +958,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         public ConcurrentDictionary<Id<MediaItem>, ResultMatch> Matches { get; } = new();
 
         public IRequest<MediaSearchResults> Query(int offset, int limit, bool includeFields) => Similar is { } similar
-            ? new FindSimilarQuery(similar.ItemIds) { Filter = Filter, Filters = Filters, Sort = Sort.Mode, ReverseSort = Sort.ReverseSort, Offset = offset, Limit = limit }
+            ? new FindSimilarQuery(similar.ItemIds) { Filter = Filter, Filters = Filters, Sort = Sort.Mode, ReverseSort = Sort.ReverseSort, SortFieldId = Sort.FieldId, Offset = offset, Limit = limit }
             : new SearchMediaQuery
             {
                 Text = Text,
@@ -917,6 +968,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
                 Sort = Sort.Mode,
                 ReverseSort = Sort.ReverseSort,
+                SortFieldId = Sort.FieldId,
                 Offset = offset,
                 Limit = limit,
                 IncludeMatchedFields = includeFields,

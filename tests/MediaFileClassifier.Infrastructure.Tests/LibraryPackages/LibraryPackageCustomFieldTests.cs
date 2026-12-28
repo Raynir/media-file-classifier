@@ -123,8 +123,9 @@ public sealed class LibraryPackageCustomFieldTests : IAsyncLifetime
     {
         var (from, to) = await PairAsync();
         await source.Library.Metadata.UpdateAsync(from.Id, metadata => metadata.AddTag(TagName.From("beach"), T0), Token);
+        await source.Library.SavedSearches.AddAsync(SavedSearch.Create("Dogs", SavedSearchQuery.ForText("dog", null, SortMode.Name, false), T0), Token);
         await WriteAsync();
-        PackageFile.Execute(PackagePath, "DROP TABLE custom_field_values; DROP TABLE custom_field_choices; DROP TABLE custom_fields; UPDATE manifest SET value = '1.0' WHERE key = 'format_version'");
+        PackageFile.Execute(PackagePath, "DROP TABLE custom_field_values; DROP TABLE custom_field_choices; DROP TABLE custom_fields; ALTER TABLE saved_searches DROP COLUMN sort_field_id; UPDATE manifest SET value = '1.0' WHERE key = 'format_version'");
 
         var validation = await new LibraryPackageValidator().ValidateAsync(PackagePath, Token);
         var result = await MergeWrittenAsync((from, to));
@@ -132,6 +133,23 @@ public sealed class LibraryPackageCustomFieldTests : IAsyncLifetime
         Assert.True(validation.IsValid, string.Join("; ", validation.Problems));
         Assert.Equal(1, Assert.Single(result.Changes).TagsAdded);
         Assert.Equal(0, result.LibraryData.CustomFieldsAdded);
+        Assert.Equal(SortMode.Name, Assert.Single(await target.Library.SavedSearches.GetAllAsync(Token)).Query.Sort);
+    }
+
+    [Fact]
+    public async Task SavedSearch_SortedByAField_UsesTheLibrarysOwnField_OrTheDefaultOrderWithoutIt()
+    {
+        var incoming = await AddAsync(source, "Distance", CustomFieldType.Number);
+        var own = await AddAsync(target, "Distance", CustomFieldType.Number);
+        var byField = SavedSearchQuery.ForText("dog", null, SortMode.CustomField, false).WithSortField(incoming);
+        await source.Library.SavedSearches.AddAsync(SavedSearch.Create("By distance", byField, T0), Token);
+        await source.Library.SavedSearches.AddAsync(SavedSearch.Create("By a deleted field", byField.WithSortField(Id<CustomField>.New()), T0), Token);
+
+        await MergeAsync();
+
+        var stored = (await target.Library.SavedSearches.GetAllAsync(Token)).ToDictionary(search => search.Name, search => search.Query);
+        Assert.Equal(byField.WithSortField(own), stored["By distance"]);
+        Assert.Equal(SavedSearchQuery.ForText("dog", null, SortMode.Relevance, true), stored["By a deleted field"]);
     }
 
     [Fact]

@@ -38,6 +38,12 @@ public sealed class OpenLibrarySettingValues : ILibrarySettingValues
         [KnownSettings.LastFilters.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.LastFilters),
             (settings, json) => settings with { LastFilters = json.GetString() ?? string.Empty }),
+        [KnownSettings.SearchFieldSort.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.SearchFieldSort),
+            (settings, json) => settings with { SearchFieldSort = json.GetString() ?? string.Empty }),
+        [KnownSettings.BrowseFieldSort.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.BrowseFieldSort),
+            (settings, json) => settings with { BrowseFieldSort = json.GetString() ?? string.Empty }),
         [KnownSettings.CollectionsExpanded.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.CollectionsExpanded),
             (settings, json) => settings with { CollectionsExpanded = json.GetString() ?? string.Empty }),

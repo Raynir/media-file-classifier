@@ -100,7 +100,9 @@ internal sealed class LibrarySettingsConverter()
                 ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll, folder.HasSkipped, folder.Since))]
                 : null,
             settings.TagsSort.Length > 0 ? settings.TagsSort : null,
-            settings.ReadsSidecars ? null : false),
+            settings.ReadsSidecars ? null : false,
+            settings.SearchFieldSort.Length > 0 ? settings.SearchFieldSort : null,
+            settings.BrowseFieldSort.Length > 0 ? settings.BrowseFieldSort : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -119,6 +121,8 @@ internal sealed class LibrarySettingsConverter()
                 : LibrarySettings.DefaultEmbeddingSwitchThreshold,
             LastFilters = stored.LastFilters ?? string.Empty,
             CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
+            SearchFieldSort = stored.SearchFieldSort ?? string.Empty,
+            BrowseFieldSort = stored.BrowseFieldSort ?? string.Empty,
             TagsSort = stored.TagsSort ?? string.Empty,
 
             // An unknown period of a newer version keeps everything rather than deleting too much.
@@ -273,7 +277,9 @@ internal sealed record LibrarySettingsJson(
     bool? SidecarsEnabled = null,
     SidecarFolderJson[]? SidecarFolders = null,
     string? TagsSort = null,
-    bool? ReadsSidecars = null);
+    bool? ReadsSidecars = null,
+    string? SearchFieldSort = null,
+    string? BrowseFieldSort = null);
 
 /// <summary>
 /// Stored shape of <see cref="SidecarFolder"/>.

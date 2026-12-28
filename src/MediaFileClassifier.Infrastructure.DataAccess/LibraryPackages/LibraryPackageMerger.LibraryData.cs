@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -166,18 +167,22 @@ internal sealed partial class LibraryPackageMerger
                 }
 
                 var filters = search.FiltersJson is { } json ? options.MapFilters(json, collections) : new PackageFilterMapping(null, 0);
+
+                // An order by a field that didn't come along, e.g. because it was deleted, is the default one.
+                var sortField = search.SortFieldId is { } id && fieldMap.TryGetValue(id, out var field) ? field.Id : (Id<CustomField>?)null;
+                var hasSort = search.Sort != SortMode.CustomField || sortField is not null;
                 var query = SavedSearchQuery.FromStored(
                     search.Kind,
                     search.Text,
                     filters.FiltersJson,
-                    search.Sort,
-                    search.SortDescending,
+                    hasSort ? search.Sort : SortMode.Relevance,
+                    !hasSort || search.SortDescending,
                     similar,
                     search.SimilarName,
                     search.ImageName,
                     search.ImageEmbedding is { } vector ? HalfVectorConverter.FromBytes(vector) : null,
                     search.ImageModelId is { } model ? await MapModelAsync(model, cancellationToken).ConfigureAwait(false) : null,
-                    search.ImageCopy);
+                    search.ImageCopy).WithSortField(sortField);
                 if (same is not null)
                 {
                     if (!IsSameSearch(same, search.Name, query))
@@ -216,6 +221,7 @@ internal sealed partial class LibraryPackageMerger
                 && query.FiltersJson == incoming.FiltersJson
                 && query.Sort == incoming.Sort
                 && query.SortDescending == incoming.SortDescending
+                && query.SortFieldId == incoming.SortFieldId
                 && query.SimilarItemIds.ToHashSet().SetEquals(incoming.SimilarItemIds)
                 && query.SimilarName == incoming.SimilarName
                 && FileName(query.ImageName) == FileName(incoming.ImageName)

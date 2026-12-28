@@ -3,8 +3,10 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Search;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
@@ -70,6 +72,7 @@ internal sealed class MetadataTestBed : IAsyncDisposable
         var services = new ServiceCollection()
             .AddSingleton<ILibrarySession>(new TestSession(library.Library))
             .AddSingleton<TimeProvider>(library.Clock)
+            .AddSingleton<ISettingsStore, InMemorySettingsStore>()
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddUseCases()
             .AddSingleton<INotificationHandler<ItemsMetadataChanged>>(new Recorder(published, failPublishing))

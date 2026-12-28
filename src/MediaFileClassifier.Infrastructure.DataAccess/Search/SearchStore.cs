@@ -6,6 +6,7 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
@@ -108,6 +109,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
         int offset,
         int limit,
         IReadOnlyCollection<int>? onlyDocumentIds = null,
+        Id<CustomField>? sortField = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
@@ -115,7 +117,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
 
         var sql = new SearchSql();
         var where = OnlyDocuments(sql, sql.Where(filter), onlyDocumentIds);
-        var orderBy = sql.OrderBy(sort, reverse, collection: filter.CollectionId);
+        var orderBy = sql.OrderBy(sort, reverse, collection: filter.CollectionId, field: sortField);
         var text = $"""
             SELECT d."doc_id", d."item_id"
             FROM "search_document" d
@@ -490,7 +492,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
         text.Append(CultureInfo.InvariantCulture, $"""ranked("doc_id", "rank") AS MATERIALIZED (SELECT "rowid", bm25("search_text", {Weights(search.Weights)}) FROM "search_text" WHERE "search_text" MATCH {sql.Add(all)}) """);
 
         var where = sql.Where(search.Filter);
-        var orderBy = sql.OrderBy(search.Sort, search.Reverse, relevance: "r.\"rank\"");
+        var orderBy = sql.OrderBy(search.Sort, search.Reverse, relevance: "r.\"rank\"", field: search.SortFieldId);
         text.Append(CultureInfo.InvariantCulture, $"""
             SELECT d."doc_id", d."item_id", r."rank", count(*) OVER ()
             FROM hits h

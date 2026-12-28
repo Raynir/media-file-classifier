@@ -186,7 +186,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             editor.Load(null);
         }
 
-        SetOwnFilters(Editors.Aggregate(source.Filters, (state, editor) => state.Remove(editor.Id)));
+        SetOwnFilters(Editors.Aggregate(source.Filters.Remove(ItemListValue.FilterId), (state, editor) => state.Remove(editor.Id)));
     }
 
     partial void OnActiveCountChanged(int value) => OnPropertyChanged(nameof(ButtonText));
@@ -451,6 +451,15 @@ public sealed partial class FilterBarViewModel : ViewModelBase
                     bar.Operators,
                     bar.Label));
             }
+        }
+
+        if (state.Get(ItemListValue.FilterId) is ItemListValue list)
+        {
+            chips.Add(new FilterChipViewModel(
+                ItemListValue.FilterId,
+                list.Label,
+                localizer.Format("Filter_ChipRemove", list.Label),
+                () => Apply(current => current.Remove(ItemListValue.FilterId))));
         }
 
         if (!chips.SequenceEqual(Chips))

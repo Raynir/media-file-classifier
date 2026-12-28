@@ -52,6 +52,7 @@ public sealed class FilterDefinitionTests
                 (TagsFilter.FilterId, FilterValueKind.IncludeExclude, typeof(IncludeExcludeValue)),
                 (ContainsTextFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
                 (ContainsSpeechFilter.FilterId, FilterValueKind.Boolean, typeof(BooleanValue)),
+                (ItemListValue.FilterId, FilterValueKind.ItemList, typeof(ItemListValue)),
             ],
             registry.All.Select(filter => (filter.Id, filter.Kind, filter.ValueType)));
 

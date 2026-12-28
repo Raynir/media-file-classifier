@@ -35,6 +35,12 @@ public sealed partial class FilterStateSerializer(FilterRegistry registry, ILogg
         var filters = new JsonArray();
         foreach (var (id, value) in state.Values)
         {
+            // A temporary list lasts only as long as it is shown: it isn't kept with a library or a saved search.
+            if (value is ItemListValue)
+            {
+                continue;
+            }
+
             filters.Add(new JsonObject { ["id"] = id, ["value"] = JsonSerializer.SerializeToNode(value, value.GetType(), Options) });
         }
 

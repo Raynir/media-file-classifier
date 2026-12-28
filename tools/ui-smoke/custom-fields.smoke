@@ -1,0 +1,114 @@
+# The Custom fields dialog (MFC-512, E07-S06): the list and editor, each kind of field, the type change question with
+# Show items and its chip, the delete questions, an error text, Recently deleted and the empty state, in both themes.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/custom-fields.smoke --out artifacts/ui-smoke/custom-fields
+
+window 1400x900
+command view.theme-light
+# No first-run wizard over the library, so the chip of Show items is in the pictures.
+wait-for visible SetupWizardView
+focus SkipSetup
+key Enter
+wait-for hidden SetupWizardView
+library sample
+
+# A library without fields.
+start library.customFields
+wait-for dialog
+wait 500ms
+dialog-shot 01-empty
+dialog-click CloseButton
+wait-for no-dialog
+
+seed-custom-fields
+
+# A choice field, opened on the first one.
+start library.customFields
+wait-for dialog
+wait 500ms
+dialog-shot 02-choice
+
+# Alt+Down moves the field down and Alt+Up moves it back.
+dialog-key Alt+Down
+wait 500ms
+dialog-shot 03-moved-down
+dialog-key Alt+Up
+wait 500ms
+
+# Rating, Text and Number.
+dialog-key Down
+wait 300ms
+dialog-shot 04-rating
+dialog-key Down
+wait 300ms
+dialog-shot 05-text
+
+# Source as a number doesn't fit: one value is a text.
+focus TypeBox
+dialog-key Alt+Down
+wait-for popup
+popup-shot 06-type-box
+popup-key Down
+popup-key Enter
+wait 500ms
+dialog-shot 07-doesnt-fit
+dialog-click Show items
+wait-for no-dialog
+wait 1s
+shot 08-show-items-chip
+command view.theme-dark
+wait 500ms
+shot 09-show-items-chip-dark
+
+# Dark: the dialog again, a name that is taken and the delete questions.
+start library.customFields
+wait-for dialog
+wait 500ms
+dialog-shot 10-choice-dark
+focus NameBox
+dialog-key Ctrl+A
+dialog-type Rating
+dialog-click SaveButton
+wait 500ms
+dialog-shot 11-name-taken-dark
+dialog-click RevertButton
+wait 300ms
+
+# Deleting a choice that items use, then the field.
+dialog-click Delete Birthday
+wait 500ms
+dialog-shot 12-delete-choice-dark
+dialog-click Cancel
+wait 500ms
+dialog-click DeleteFieldButton
+wait 500ms
+dialog-shot 13-delete-field-dark
+dialog-click Delete
+wait 1s
+dialog-shot 14-deleted-line-dark
+
+# Recently deleted, open.
+dialog-click ExpanderHeader
+wait 500ms
+dialog-shot 15-recently-deleted-dark
+dialog-click CloseButton
+wait-for no-dialog
+wait 500ms
+shot 16-closing-toast-dark
+command view.theme-light
+start library.customFields
+wait-for dialog
+wait 500ms
+dialog-click ExpanderHeader
+wait 500ms
+dialog-shot 17-recently-deleted-light
+focus TypeBox
+dialog-key Alt+Down
+wait-for popup
+popup-key Down
+popup-key Enter
+wait 500ms
+dialog-shot 18-type-change-light
+dialog-click RevertButton
+dialog-click CloseButton
+wait-for no-dialog

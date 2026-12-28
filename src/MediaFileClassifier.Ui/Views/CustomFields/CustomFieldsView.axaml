@@ -1,0 +1,188 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.CustomFields"
+             x:Class="MediaFileClassifier.Ui.Views.CustomFields.CustomFieldsView"
+             x:DataType="vm:CustomFieldsViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.FieldError">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="{DynamicResource Padding.Panel}" RowSpacing="{DynamicResource Space.M}">
+    <StackPanel Spacing="{DynamicResource Space.XS}">
+      <TextBlock x:Name="BelongText" Text="{Binding BelongText}" TextWrapping="Wrap" />
+      <TextBlock x:Name="ImportText" Classes="Secondary" Text="{Binding ImportText}" IsVisible="{Binding IsImportRunning}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="300,*" ColumnSpacing="{DynamicResource Space.L}" IsVisible="{Binding !IsEmpty}">
+      <Grid RowDefinitions="*,Auto,Auto" RowSpacing="{DynamicResource Space.S}">
+        <ListBox x:Name="FieldList"
+                 ItemsSource="{Binding Fields}"
+                 SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                 IsEnabled="{Binding !IsBusy}"
+                 AutomationProperties.Name="{l:Loc CustomFields_List}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:CustomFieldRow">
+              <Grid ColumnDefinitions="Auto,*,Auto,56" ColumnSpacing="{DynamicResource Space.S}" Background="Transparent" AutomationProperties.Name="{Binding AccessibleName}">
+                <Border x:Name="FieldHandle" Classes="DragHandle" Background="Transparent" ToolTip.Tip="{l:Loc CustomFields_DragHandle}">
+                  <PathIcon Classes="Small" Data="{StaticResource Icon.DragHandle}" />
+                </Border>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Classes="Secondary" Text="{Binding TypeText}" />
+                <TextBlock Grid.Column="3" Classes="Secondary" Text="{Binding CountText}" HorizontalAlignment="Right" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="vm:CustomFieldRow">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+            </Style>
+          </ListBox.Styles>
+        </ListBox>
+        <Button x:Name="AddFieldButton" Grid.Row="1" Command="{Binding AddFieldCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+            <PathIcon Classes="Small" Data="{StaticResource Icon.Add}" />
+            <TextBlock Text="{l:Loc CustomFields_AddField}" />
+          </StackPanel>
+        </Button>
+        <TextBlock x:Name="LimitText" Grid.Row="2" Classes="Secondary" Text="{Binding LimitText}" IsVisible="{Binding LimitText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+      </Grid>
+
+      <Grid x:Name="EditorPanel" Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.S}"
+            IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel DataContext="{Binding Editor}" x:DataType="vm:CustomFieldEditorViewModel" Spacing="{DynamicResource Space.M}"
+                      IsEnabled="{Binding $parent[UserControl].((vm:CustomFieldsViewModel)DataContext).CanChange}">
+            <StackPanel Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes="Label" Text="{l:Loc CustomFields_Name}" />
+              <TextBox x:Name="NameBox" Text="{Binding Name}" MaxLength="50" AutomationProperties.Name="{l:Loc CustomFields_Name}" AutomationProperties.HelpText="{Binding NameError}" />
+              <TextBlock x:Name="NameError" Classes="FieldError" Text="{Binding NameError}" IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+
+            <StackPanel Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes="Label" Text="{l:Loc CustomFields_Type}" />
+              <ComboBox x:Name="TypeBox" ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}" HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Loc CustomFields_Type}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CustomFieldTypeOption">
+                    <TextBlock Text="{Binding Line}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock x:Name="TypeCheckText" Text="{Binding TypeCheckText}" IsVisible="{Binding TypeCheckText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <Button x:Name="ShowItemsButton" Content="{l:Loc CustomFields_ShowItems}" IsVisible="{Binding CanShowItems}"
+                      Command="{Binding $parent[UserControl].((vm:CustomFieldsViewModel)DataContext).ShowItemsCommand}" />
+            </StackPanel>
+
+            <StackPanel Spacing="{DynamicResource Space.XS}" IsVisible="{Binding ShowUnit}">
+              <TextBlock Classes="Label" Text="{l:Loc CustomFields_Unit}" />
+              <TextBox x:Name="UnitBox" Text="{Binding Unit}" MaxLength="10" Width="160" HorizontalAlignment="Left" AutomationProperties.Name="{l:Loc CustomFields_Unit}" AutomationProperties.HelpText="{Binding UnitError}" />
+              <TextBlock Classes="FieldError" Text="{Binding UnitError}" IsVisible="{Binding UnitError, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+
+            <StackPanel x:Name="Stars" Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding ShowStars}" AutomationProperties.Name="{l:Loc CustomFields_RatingPreview}">
+              <PathIcon Data="{StaticResource Icon.Star}" />
+              <PathIcon Data="{StaticResource Icon.Star}" />
+              <PathIcon Data="{StaticResource Icon.Star}" />
+              <PathIcon Data="{StaticResource Icon.Star}" />
+              <PathIcon Data="{StaticResource Icon.Star}" />
+            </StackPanel>
+
+            <StackPanel Spacing="{DynamicResource Space.XS}" IsVisible="{Binding ShowChoices}">
+              <TextBlock Classes="Label" Text="{l:Loc CustomFields_Choices}" />
+              <ListBox x:Name="ChoiceList" ItemsSource="{Binding Choices}" AutomationProperties.Name="{l:Loc CustomFields_Choices}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CustomFieldChoiceRow">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}" Background="Transparent">
+                      <Border Classes="DragHandle" Background="Transparent" ToolTip.Tip="{l:Loc CustomFields_DragHandle}">
+                        <PathIcon Classes="Small" Data="{StaticResource Icon.DragHandle}" />
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsRenaming}" />
+                      <TextBox Grid.Column="1" Classes="Rename" Text="{Binding EditName}" MaxLength="100" IsVisible="{Binding IsRenaming}" AutomationProperties.Name="{Binding RenameName}" />
+                      <TextBlock Grid.Column="2" Classes="Secondary" Text="{Binding Count, StringFormat={}{0:N0}}" VerticalAlignment="Center" />
+                      <Button Grid.Column="3" Classes="Icon" ToolTip.Tip="{Binding RenameName}" AutomationProperties.Name="{Binding RenameName}"
+                              Command="{Binding $parent[UserControl].((vm:CustomFieldsViewModel)DataContext).Editor.BeginRenameCommand}" CommandParameter="{Binding}">
+                        <PathIcon Classes="Small" Data="{StaticResource Icon.Provenance.Edited}" />
+                      </Button>
+                      <Button Grid.Column="4" Classes="Icon" ToolTip.Tip="{Binding DeleteName}" AutomationProperties.Name="{Binding DeleteName}"
+                              Command="{Binding $parent[UserControl].((vm:CustomFieldsViewModel)DataContext).DeleteChoiceCommand}" CommandParameter="{Binding}">
+                        <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem" x:DataType="vm:CustomFieldChoiceRow">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                    <Setter Property="Padding" Value="12,2" />
+                  </Style>
+                </ListBox.Styles>
+              </ListBox>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+                <TextBox x:Name="NewChoiceBox" Text="{Binding NewChoice}" MaxLength="100" PlaceholderText="{l:Loc CustomFields_AddChoice}" AutomationProperties.Name="{l:Loc CustomFields_AddChoice}" AutomationProperties.HelpText="{Binding ChoiceError}">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding AddChoiceCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <Button x:Name="AddChoiceButton" Grid.Column="1" Classes="Icon" Command="{Binding AddChoiceCommand}" AutomationProperties.Name="{l:Loc CustomFields_AddChoice}" ToolTip.Tip="{l:Loc CustomFields_AddChoice}">
+                  <PathIcon Classes="Small" Data="{StaticResource Icon.Add}" />
+                </Button>
+              </Grid>
+              <TextBlock x:Name="ChoiceError" Classes="FieldError" Text="{Binding ChoiceError}" IsVisible="{Binding ChoiceError, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
+          <Button x:Name="DeleteFieldButton" Content="{l:Loc CustomFields_DeleteField}" Command="{Binding DeleteFieldCommand}" />
+          <Button x:Name="RevertButton" Grid.Column="2" Content="{l:Loc CustomFields_Cancel}" Command="{Binding RevertCommand}" IsEnabled="{Binding !IsBusy}" />
+          <Button x:Name="SaveButton" Grid.Column="3" Content="{Binding Editor?.SaveText}" Command="{Binding SaveCommand}" />
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <StackPanel x:Name="EmptyPanel" Grid.Row="1" IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="{DynamicResource Space.M}">
+      <TextBlock Classes="Title" Text="{l:Loc CustomFields_EmptyTitle}" HorizontalAlignment="Center" />
+      <TextBlock Classes="Secondary" Text="{l:Loc CustomFields_EmptyText}" TextWrapping="Wrap" HorizontalAlignment="Center" />
+      <Button x:Name="EmptyAddButton" Content="{l:Loc CustomFields_AddField}" Command="{Binding AddFieldCommand}" HorizontalAlignment="Center" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2" Spacing="{DynamicResource Space.S}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsBusy}">
+        <TextBlock x:Name="ProgressText" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+        <Button x:Name="CancelChangeButton" Grid.Column="1" Content="{l:Loc CustomFields_Cancel}" Command="{Binding CancelChangeCommand}" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding NoticeText, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <TextBlock x:Name="NoticeText" Text="{Binding NoticeText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="UndoButton" Grid.Column="1" Content="{l:Loc CustomFields_Undo}" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+      </Grid>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" VerticalAlignment="Center" />
+        <TextBlock x:Name="ErrorText" Grid.Column="1" Classes="FieldError" Text="{Binding ErrorText}" AutomationProperties.LiveSetting="Polite" />
+      </Grid>
+      <TextBlock x:Name="Announcement" Text="{Binding Announcement}" AutomationProperties.LiveSetting="Polite" Height="0" Opacity="0" />
+    </StackPanel>
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.M}">
+      <Expander x:Name="DeletedExpander" Header="{Binding DeletedHeader}" IsVisible="{Binding HasDeleted}" HorizontalAlignment="Stretch">
+        <ScrollViewer MaxHeight="140">
+          <ItemsControl ItemsSource="{Binding Deleted}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DeletedCustomFieldRow">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="{l:Loc CustomFields_Undo}"
+                          Command="{Binding $parent[UserControl].((vm:CustomFieldsViewModel)DataContext).UndoDeletedCommand}" CommandParameter="{Binding}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Expander>
+      <Button x:Name="CloseButton" Grid.Column="1" Content="{l:Loc CustomFields_Close}" Command="{Binding CloseCommand}" VerticalAlignment="Bottom" />
+    </Grid>
+  </Grid>
+</UserControl>

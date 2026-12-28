@@ -42,6 +42,11 @@ public sealed partial class HistoryTabViewModel
     internal Func<IReadOnlyList<MetadataKey>, Task<bool>>? SaveUnsaved { get; set; }
 
     /// <summary>
+    /// Gets or sets how many items the unsaved changes are of, or <see langword="null"/> for the item shown alone.
+    /// </summary>
+    internal Func<int?>? UnsavedItems { get; set; }
+
+    /// <summary>
     /// Gets or sets how the unsaved changes of these values are dropped.
     /// </summary>
     internal Action<IReadOnlyList<MetadataKey>>? DiscardUnsaved { get; set; }
@@ -88,7 +93,9 @@ public sealed partial class HistoryTabViewModel
                 })
             {
                 IsUnsaved = true,
-                Title = localizer.Get("History_Unsaved"),
+                Title = UnsavedItems?.Invoke() is { } count
+                    ? localizer.Format("History_UnsavedBulk", count)
+                    : localizer.Get("History_Unsaved"),
             };
             return Task.CompletedTask;
         }

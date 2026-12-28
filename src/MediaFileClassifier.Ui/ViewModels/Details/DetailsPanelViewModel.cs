@@ -191,9 +191,20 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         layout.PropertyChanged += OnLayoutChanged;
         if (history is not null)
         {
-            history.HasUnsaved = keys => !IsBulk && Editor.HasStaged(keys);
-            history.SaveUnsaved = Editor.SaveStagedAsync;
-            history.DiscardUnsaved = Editor.DiscardStaged;
+            history.HasUnsaved = keys => IsBulk ? IsInBulkEdit && BulkEditor.HasStaged(keys) : Editor.HasStaged(keys);
+            history.UnsavedItems = () => IsBulk ? BulkEditor.ItemIds.Count : null;
+            history.SaveUnsaved = keys => IsBulk ? SaveBulkEditAsync() : Editor.SaveStagedAsync(keys);
+            history.DiscardUnsaved = keys =>
+            {
+                if (IsBulk)
+                {
+                    BulkEditor.DiscardStaged(keys);
+                }
+                else
+                {
+                    Editor.DiscardStaged(keys);
+                }
+            };
             history.ShowPicture = ShowPictureAsync;
             UpdateHistoryOpen();
         }
@@ -1389,6 +1400,23 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             PreviewImageSize = TechnicalRowBuilder.ShownSize(item?.Technical) is { } size ? new Size(size.Width, size.Height) : default;
         }
         regions.Details = item is null ? null : this;
+    }
+
+    // A staged bulk edit can outlive the selection (D200), so the item whose history shows may not be one of its items.
+    private bool IsInBulkEdit => Item is { } item && BulkEditor.ItemIds.Contains(item.Id);
+
+    // The bulk editor's own save, of everything staged. Where it asks to confirm first, or can't write, its Save bar
+    // says so on the Overview tab, and nothing is restored yet.
+    private async Task<bool> SaveBulkEditAsync()
+    {
+        await BulkEditor.RequestSaveAsync();
+        var saved = !BulkEditor.IsConfirming && !BulkEditor.IsDirty && BulkEditor.SaveError is null;
+        if (!saved)
+        {
+            SelectedTab = (int)DetailsTab.Overview;
+        }
+
+        return saved;
     }
 
     // The History tab reads only while it can be seen.

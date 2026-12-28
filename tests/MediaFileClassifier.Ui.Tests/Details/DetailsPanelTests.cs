@@ -1203,6 +1203,40 @@ public sealed class DetailsPanelTests : IDisposable
     });
 
     [Fact]
+    public void ARestore_WithStagedBulkChanges_AsksFirst_AndDiscardsOrSavesThem()
+    {
+        var sender = new History.HistorySender();
+        sender.Entries.Add(History.HistoryTestData.Entry(
+            Domain.Metadata.History.MetadataOperationKind.Edit,
+            History.HistoryTestData.Tag("trip", new(Domain.Metadata.History.MetadataChangeSource.AI, null), new(Domain.Metadata.History.MetadataChangeSource.Edited, null))));
+        var history = new HistoryTabViewModel(sender, TestLocalizer.EnUs());
+        var bed = new Bed(this, 5, history: history);
+        bed.Select(0, SelectionGesture.Replace);
+        bed.Select(1, SelectionGesture.Toggle);
+        bed.Panel.SelectedTab = (int)DetailsTab.History;
+        bed.Settle();
+        bed.Wait(history.Loading);
+        bed.Panel.BulkEditor.AddTag("sea");
+
+        _ = history.AskAsync(history.Changes[0], Infrastructure.Abstractions.History.HistoryRestoreTarget.All);
+
+        Assert.True(history.Popup!.IsUnsaved);
+        Assert.Equal("You have unsaved changes to 2 selected items.", history.Popup.Title);
+        history.Popup.DiscardCommand.Execute(null);
+        bed.Wait(history.Restoring);
+        Assert.False(bed.Panel.BulkEditor.IsDirty);
+        Assert.Empty(bed.Saved);
+
+        bed.Panel.BulkEditor.AddTag("sea");
+        _ = history.AskAsync(history.Changes[0], Infrastructure.Abstractions.History.HistoryRestoreTarget.All);
+        history.Popup!.SaveCommand.Execute(null);
+        bed.Wait(history.Restoring);
+
+        Assert.False(bed.Panel.BulkEditor.IsDirty);
+        Assert.Single(bed.Saved);
+    }
+
+    [Fact]
     public void TheHistoryTab_ReadsOnceOpened_AndSaysWhoseHistorySeveralSelectedItemsShow()
     {
         var sender = new History.HistorySender();

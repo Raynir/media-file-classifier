@@ -9532,4 +9532,7 @@ Destination: {2}</value>
   <data name="History_Settings_NoLibrary" xml:space="preserve">
     <value>Open a library to see its edit history.</value>
   </data>
+  <data name="History_UnsavedBulk" xml:space="preserve">
+    <value>You have unsaved changes to {0} selected items.</value>
+  </data>
 </root>

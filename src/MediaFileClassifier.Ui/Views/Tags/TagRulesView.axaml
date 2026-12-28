@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Tags"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Tags.TagRulesView"
+             x:DataType="vm:TagRulesViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.RuleRow">
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="MinHeight" Value="36" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="RuleRow" x:DataType="vm:TagRuleRowViewModel">
+      <Border Classes="RuleRow" AutomationProperties.Name="{Binding AutomationName}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space.M}">
+          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding DateText}" VerticalAlignment="Center" />
+          <Button Grid.Column="2" MinWidth="90" HorizontalContentAlignment="Center" Content="{Binding ButtonText}"
+                  AutomationProperties.Name="{Binding ButtonName}"
+                  Command="{Binding RemoveCommand}"
+                  CommandParameter="{Binding}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Space.S}">
+    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto" ColumnSpacing="{DynamicResource Space.S}">
+      <TextBox x:Name="FindRuleBox"
+               MaxWidth="360"
+               MinWidth="200"
+               HorizontalAlignment="Left"
+               PlaceholderText="{l:Loc Tags_Rules_Find}"
+               Text="{Binding SearchText, Mode=TwoWay}"
+               AutomationProperties.Name="{l:Loc Tags_Rules_Find}">
+        <TextBox.InnerLeftContent>
+          <PathIcon Classes="Small" Margin="8,0,0,0" Data="{StaticResource Icon.Search}" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <WrapPanel Grid.Column="1" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
+        <Button x:Name="AddRuleButton" Content="{l:Loc Tags_Rules_AddButton}" Command="{Binding AddMergeRuleCommand}" />
+        <Button x:Name="BlockTagButton" Content="{l:Loc Tags_Rules_BlockButton}" Command="{Binding BlockTagCommand}" />
+      </WrapPanel>
+    </Grid>
+
+    <Panel Grid.Row="1">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{DynamicResource Space.S}">
+          <StackPanel x:Name="MergedSection" IsVisible="{Binding Merged.Count}">
+            <TextBlock Classes="Label" Text="{l:Loc Tags_Rules_Merged}" />
+            <ItemsControl x:Name="MergedList" ItemsSource="{Binding Merged}" ItemTemplate="{StaticResource RuleRow}" />
+          </StackPanel>
+          <StackPanel x:Name="BlockedSection" IsVisible="{Binding Blocked.Count}">
+            <TextBlock Classes="Label" Text="{l:Loc Tags_Rules_Blocked}" />
+            <ItemsControl x:Name="BlockedList" ItemsSource="{Binding Blocked}" ItemTemplate="{StaticResource RuleRow}" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <TextBlock x:Name="NoRules" Classes="Secondary" Text="{l:Loc Tags_Rules_Empty}" IsVisible="{Binding HasNoRules}"
+                 TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <StackPanel x:Name="NoRuleFound" IsVisible="{Binding IsNothingFound}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Secondary" Text="{Binding NothingFoundText}" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Content="{l:Loc Tags_ClearSearch}" Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center" />
+      </StackPanel>
+      <StackPanel x:Name="RulesFailed" IsVisible="{Binding HasFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Secondary" Text="{l:Loc Tags_Rules_Failed}" AutomationProperties.LiveSetting="Polite" />
+        <Button Content="{l:Loc Tags_Retry}" Command="{Binding RetryCommand}" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Panel>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space.S}">
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Info}" VerticalAlignment="Top" />
+      <TextBlock Grid.Column="1" Classes="Secondary" Text="{l:Loc Tags_Rules_BuiltIn}" TextWrapping="Wrap" />
+    </Grid>
+  </Grid>
+</UserControl>

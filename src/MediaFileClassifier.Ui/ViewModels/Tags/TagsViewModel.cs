@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Tags;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Tags.GetTagOverview;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -59,6 +60,7 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     /// <param name="dialogs">Shows the dialogs.</param>
     /// <param name="jobSystem">Tells whether an import runs.</param>
     /// <param name="jobs">Tells when to look again.</param>
+    /// <param name="notifications">Says when a rule was removed, or <see langword="null"/>.</param>
     public TagsViewModel(
         ISender sender,
         ILibrarySession session,
@@ -70,7 +72,8 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         TagOperationMonitor? monitor = null,
         ITagDialogs? dialogs = null,
         IJobSystem? jobSystem = null,
-        IJobProgress? jobs = null)
+        IJobProgress? jobs = null,
+        INotificationService? notifications = null)
     {
         this.monitor = monitor;
         this.dialogs = dialogs;
@@ -107,6 +110,19 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         ResultText = string.Empty;
         SortPlaceholder = string.Empty;
         SelectedSort = SortOptions[0];
+        TagsTabText = localizer.Get("Tags_Tab_Tags");
+        RulesTabText = localizer.Get("Tags_Tab_Rules");
+        Rules = new TagRulesViewModel(sender, session, localizer, Usages, notifications, dialogs, monitor, this.logger);
+        Rules.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TagRulesViewModel.Count))
+            {
+                RulesTabText = Rules.Count is { } count
+                    ? localizer.Format("Tags_Tab_RulesCount", Format.Number(count))
+                    : localizer.Get("Tags_Tab_Rules");
+            }
+        };
+        Changes = new TagChangesViewModel(localizer, monitor, clock);
     }
 
     /// <summary>Raised before the list is replaced by a newer read of it, so the view can keep its position.</summary>
@@ -140,6 +156,24 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     /// <summary>Gets or sets the entry of the Sort box; <see langword="null"/> when a column header chose another order.</summary>
     [ObservableProperty]
     public partial TagSortOption? SelectedSort { get; set; }
+
+    /// <summary>Gets or sets the tab shown, one of <see cref="TagPageTab"/>.</summary>
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; }
+
+    /// <summary>Gets the Tags tab's header.</summary>
+    [ObservableProperty]
+    public partial string TagsTabText { get; private set; }
+
+    /// <summary>Gets the Rules tab's header.</summary>
+    [ObservableProperty]
+    public partial string RulesTabText { get; private set; }
+
+    /// <summary>Gets the Rules tab.</summary>
+    public TagRulesViewModel Rules { get; }
+
+    /// <summary>Gets the Changes tab.</summary>
+    public TagChangesViewModel Changes { get; }
 
     /// <summary>Gets the order.</summary>
     [ObservableProperty]
@@ -205,6 +239,8 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         Watch();
         FollowOperations();
         ApplySort(TagSort.Parse(settings?.IsAvailable(SettingScope.Library) == true ? settings.Get(KnownSettings.TagsSort) : null), store: false);
+        _ = Rules.LoadAsync();
+        Changes.Show();
         return LoadAsync();
     }
 
@@ -212,6 +248,13 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     /// Stops following the library and forgets the list. Call it when the page is replaced.
     /// </summary>
     public void Deactivate()
+    {
+        SelectedTab = TagPageTab.Tags;
+        Reset();
+    }
+
+    // Also run when the library changes under the page, where the tab stays.
+    private void Reset()
     {
         if (watched is not null)
         {
@@ -234,6 +277,9 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         HasFailed = false;
         ShowsSkeleton = false;
         Filter();
+        TagsTabText = localizer.Get("Tags_Tab_Tags");
+        Rules.Reset();
+        Changes.Show();
     }
 
     /// <inheritdoc />
@@ -409,6 +455,7 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
         var refreshed = isLoaded;
         isLoaded = true;
         all = [.. usages.Select(usage => new TagRowViewModel(usage, localizer, ticked.Contains(usage.Tag), OnTicked))];
+        TagsTabText = localizer.Format("Tags_Tab_TagsCount", Format.Number(all.Count));
         foreach (var row in all)
         {
             row.IsBusy = monitor?.Busy.Contains(row.Tag) == true;
@@ -520,7 +567,7 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        Deactivate();
+        Reset();
         watched = items;
         if (watched is not null)
         {

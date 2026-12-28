@@ -132,6 +132,7 @@ public static class UiModule
             .Register<RenameTagDialogViewModel, RenameTagDialogView>()
             .Register<MergeTagsDialogViewModel, MergeTagsDialogView>()
             .Register<DeleteTagsDialogViewModel, DeleteTagsDialogView>()
+            .Register<AddTagRuleDialogViewModel, AddTagRuleDialogView>()
             .Register<UndoTagDialogViewModel, UndoTagDialogView>()
             .Register<ReviewPageViewModel, ReviewPageView>()
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()

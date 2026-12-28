@@ -15,6 +15,7 @@ using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Tags;
 using MediaFileClassifier.Ui.ViewModels.Tags;
 using MediaFileClassifier.Ui.Views.Tags;
+using MediaFileClassifier.UseCases.Tags.ChangeTagRules;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 using MediaFileClassifier.UseCases.Tags.GetTagOperations;
@@ -49,15 +50,17 @@ internal sealed class TagOperationBed : IDisposable
         var session = new Session(library);
         Queue = new TagOperationQueue(Clock, NullLogger<TagOperationQueue>.Instance);
         var localizer = TestLocalizer.EnUs();
-        Monitor = new TagOperationMonitor(Sender, session, Notifications, localizer, Queue, Dialogs);
+        Monitor = new TagOperationMonitor(Sender, session, Notifications, localizer, Queue, Dialogs, pages: Navigator);
         Model = new TagsViewModel(
-            Sender, session, localizer, new TagsTestBed.RecordingNavigator(), new InMemorySettingsStore { IsLibraryOpen = true }, Clock,
-            monitor: Monitor, dialogs: Dialogs, jobSystem: jobSystem);
+            Sender, session, localizer, Navigator, new InMemorySettingsStore { IsLibraryOpen = true }, Clock,
+            monitor: Monitor, dialogs: Dialogs, jobSystem: jobSystem, notifications: Notifications);
         View = new TagsView { DataContext = Model };
         Window = new Window { Content = View, Width = 900, Height = 600 };
     }
 
     public ManualClock Clock { get; } = new();
+
+    public TagsTestBed.RecordingNavigator Navigator { get; } = new();
 
     public OperationSender Sender { get; }
 
@@ -86,6 +89,7 @@ internal sealed class TagOperationBed : IDisposable
         await Model.ActivateAsync();
         await Model.ImportCheck;
         await Monitor.Loading;
+        await Model.Rules.Loading;
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -94,6 +98,7 @@ internal sealed class TagOperationBed : IDisposable
     public async Task RefreshAsync()
     {
         await Monitor.RefreshAsync();
+        await Model.Rules.Loading;
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -130,6 +135,10 @@ internal sealed class TagOperationBed : IDisposable
 
         public MetadataUndoCounts Undo { get; set; } = new(3, 0, 0);
 
+        public List<TagRule> Rules { get; } = [];
+
+        public Exception? RulesError { get; set; }
+
         public TagOperationOutcome Outcome { get; set; } = TagOperationOutcome.Queued;
 
         protected override object? Handle(object request)
@@ -140,6 +149,16 @@ internal sealed class TagOperationBed : IDisposable
                     return Tags;
                 case GetTagOperationsQuery:
                     return Operations.ToList();
+                case GetTagRulesQuery:
+                    return RulesError is null ? new TagRuleSet(Rules) : throw RulesError;
+                case AddTagRuleCommand or RevertTagRulesCommand:
+                    Sent.Add(request);
+                    return new TagRuleResult([]);
+                case RemoveTagRulesCommand remove:
+                    Sent.Add(request);
+                    var removed = Rules.Where(rule => remove.Sources.Contains(rule.Source)).ToList();
+                    Rules.RemoveAll(removed.Contains);
+                    return new TagRuleResult([.. removed.Select(rule => new TagRuleChange(rule.Source, rule, null))]);
                 case GetTagUsageQuery:
                     return Usage;
                 case PreviewTagUndoQuery:

@@ -97,6 +97,10 @@ internal sealed class TagsTestBed : IDisposable
         public List<string> Shown { get; } = [];
 
         public void ShowItems(TagName tag) => Shown.Add(tag.Value.ToString(CultureInfo.InvariantCulture));
+
+        public int ChangesShown { get; private set; }
+
+        public void ShowChanges() => ChangesShown++;
     }
 
     private sealed class Session(IOpenLibrary library) : ILibrarySession

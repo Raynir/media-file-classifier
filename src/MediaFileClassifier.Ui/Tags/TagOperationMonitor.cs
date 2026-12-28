@@ -29,6 +29,7 @@ public sealed partial class TagOperationMonitor : IDisposable
     private readonly TagOperationQueue queue;
     private readonly ITagDialogs dialogs;
     private readonly ILogger logger;
+    private readonly ITagItemsNavigator? pages;
     private readonly HashSet<Id<MetadataOperation>> followed = [];
     private readonly HashSet<(Id<MetadataOperation> Id, DateTimeOffset ChangedAt)> told = [];
     private IOpenLibrary? library;
@@ -46,6 +47,7 @@ public sealed partial class TagOperationMonitor : IDisposable
     /// <param name="queue">Says when operations change.</param>
     /// <param name="dialogs">Asks before an undo.</param>
     /// <param name="logger">Logs requests that failed.</param>
+    /// <param name="pages">Goes to the Changes tab from a toast, or <see langword="null"/>.</param>
     public TagOperationMonitor(
         ISender sender,
         ILibrarySession session,
@@ -53,7 +55,8 @@ public sealed partial class TagOperationMonitor : IDisposable
         Localizer localizer,
         TagOperationQueue queue,
         ITagDialogs dialogs,
-        ILogger<TagOperationMonitor>? logger = null)
+        ILogger<TagOperationMonitor>? logger = null,
+        ITagItemsNavigator? pages = null)
     {
         ArgumentNullException.ThrowIfNull(queue);
         this.sender = sender;
@@ -62,6 +65,7 @@ public sealed partial class TagOperationMonitor : IDisposable
         this.localizer = localizer;
         this.queue = queue;
         this.dialogs = dialogs;
+        this.pages = pages;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
         queue.Changed += OnQueueChanged;
     }
@@ -80,6 +84,12 @@ public sealed partial class TagOperationMonitor : IDisposable
 
     /// <summary>Gets the tags that the running and waiting operations touch.</summary>
     public IReadOnlySet<TagName> Busy { get; private set; } = new HashSet<TagName>();
+
+    /// <summary>Gets every change, newest first, or <see langword="null"/> before the first read of the library.</summary>
+    public IReadOnlyList<TagOperation>? Operations { get; private set; }
+
+    /// <summary>Gets a value indicating whether the last read failed.</summary>
+    public bool HasFailed { get; private set; }
 
     /// <summary>Gets the task of the latest read; tests wait for it.</summary>
     internal Task Loading { get; private set; } = Task.CompletedTask;
@@ -211,10 +221,12 @@ public sealed partial class TagOperationMonitor : IDisposable
                 {
                     library = open;
                     followed.Clear();
+                    Operations = null;
+                    HasFailed = false;
                     told.Clear();
                 }
 
-                var operations = await Task.Run(() => sender.Send(new GetTagOperationsQuery())).ConfigureAwait(true);
+                var operations = await Task.Run(() => sender.Send(new GetTagOperationsQuery(0, int.MaxValue))).ConfigureAwait(true);
                 if (ReferenceEquals(session.Current, open))
                 {
                     Apply(operations);
@@ -225,6 +237,8 @@ public sealed partial class TagOperationMonitor : IDisposable
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             LogRequestFailed(logger, exception);
+            HasFailed = true;
+            Changed?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
@@ -234,6 +248,8 @@ public sealed partial class TagOperationMonitor : IDisposable
 
     private void Apply(IReadOnlyList<TagOperation> operations)
     {
+        Operations = operations;
+        HasFailed = false;
         var active = operations.Where(operation => operation.IsActive)
             .OrderBy(operation => operation.Waiting is null ? 0 : 1)
             .ThenBy(operation => operation.ChangedAt)
@@ -269,7 +285,12 @@ public sealed partial class TagOperationMonitor : IDisposable
         }
         else if (operation.State == TagOperationState.Completed)
         {
-            notifications.Info(Describe(operation), undo);
+            var show = pages is null ? null : new NotificationAction(localizer.Get("Tags_ShowInChanges"), () =>
+            {
+                pages.ShowChanges();
+                return Task.CompletedTask;
+            });
+            notifications.Notify(new Notification(Describe(operation), NotificationSeverity.Info, undo) { SecondAction = show });
         }
     }
 

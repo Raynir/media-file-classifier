@@ -211,6 +211,10 @@ public sealed partial class TagsViewModel
     {
         var wasRunning = IsOperationRunning;
         ShowOperation();
+        Changes.Show();
+
+        // A rule starts and ends with its change.
+        _ = Rules.LoadAsync();
         if (wasRunning)
         {
             ScheduleRefresh();

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Tags"
+             xmlns:v="using:MediaFileClassifier.Ui.Views.Tags"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:shortcuts="using:MediaFileClassifier.Ui.Shortcuts"
              shortcuts:Shortcuts.OwnKeys="F2 Ctrl+F"
@@ -45,40 +46,10 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="{DynamicResource Space.S}">
+  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource Space.S}">
     <TextBlock Grid.Row="0" Classes="Title" Text="{l:Loc Tags_Title}" />
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
-      <TextBox x:Name="FindBox"
-               Grid.Column="0"
-               MaxWidth="360"
-               HorizontalAlignment="Left"
-               MinWidth="200"
-               PlaceholderText="{l:Loc Tags_Find}"
-               Text="{Binding SearchText, Mode=TwoWay}"
-               AutomationProperties.Name="{l:Loc Tags_Find}">
-        <TextBox.InnerLeftContent>
-          <PathIcon Classes="Small" Margin="8,0,0,0" Data="{StaticResource Icon.Search}" />
-        </TextBox.InnerLeftContent>
-      </TextBox>
-      <TextBlock Grid.Column="1" Classes="Secondary WideOnly" Text="{l:Loc Tags_Source}" VerticalAlignment="Center" />
-      <ComboBox x:Name="SourceBox"
-                Grid.Column="2"
-                MinWidth="130"
-                ItemsSource="{Binding SourceOptions}"
-                SelectedItem="{Binding SelectedSource}"
-                AutomationProperties.Name="{l:Loc Tags_Source}" />
-      <TextBlock Grid.Column="3" Classes="Secondary WideOnly" Text="{l:Loc Tags_Sort}" VerticalAlignment="Center" />
-      <ComboBox x:Name="SortBox"
-                Grid.Column="4"
-                MinWidth="130"
-                ItemsSource="{Binding SortOptions}"
-                SelectedItem="{Binding SelectedSort}"
-                PlaceholderText="{Binding SortPlaceholder}"
-                AutomationProperties.Name="{l:Loc Tags_Sort}" />
-    </Grid>
-
-    <StackPanel Grid.Row="2" Spacing="{DynamicResource Space.S}">
+    <StackPanel Grid.Row="1" Spacing="{DynamicResource Space.S}">
       <TextBlock x:Name="ImportNotice" Classes="Secondary" Text="{l:Loc Tags_ImportRunning}" IsVisible="{Binding IsImportRunning}" TextWrapping="Wrap" />
       <Border x:Name="OperationBar" IsVisible="{Binding IsOperationRunning}" Background="{DynamicResource Brush.Surface.Panel}" CornerRadius="4" Padding="8">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{DynamicResource Space.M}" RowSpacing="{DynamicResource Space.XS}">
@@ -93,122 +64,165 @@
       </Border>
     </StackPanel>
 
-    <Panel Grid.Row="3">
-      <DockPanel IsVisible="{Binding ShowsList}">
-        <!-- The margins line the headers up with the cells of the rows below. -->
-        <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border.Divider}" Padding="4,0">
-          <Grid ColumnDefinitions="36,*,Auto,Auto,Auto,Auto,40">
-            <CheckBox x:Name="TickAllBox" Grid.Column="0" MinWidth="0" AutomationProperties.Name="{l:Loc Tags_SelectAll}" />
-            <Button Grid.Column="1" Classes="ColumnHeader" HorizontalContentAlignment="Left" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Name}">
-              <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Name}" />
-            </Button>
-            <Button Grid.Column="2" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Items}">
-              <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Items}" />
-            </Button>
-            <Button Grid.Column="3" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Ai}">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <PathIcon Classes="Small" Data="{StaticResource Icon.Provenance.Ai}" />
-                <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Ai}" />
-              </StackPanel>
-            </Button>
-            <Button Grid.Column="4" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Yours}">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <PathIcon Classes="Small" Data="{StaticResource Icon.Provenance.Edited}" />
-                <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Yours}" />
-              </StackPanel>
-            </Button>
-            <Button Grid.Column="5" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.File}">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <PathIcon Classes="Small" Data="{StaticResource Icon.File}" />
-                <TextBlock Classes="Label" Text="{l:Loc Tags_Column_File}" />
-              </StackPanel>
-            </Button>
+    <!-- The bar above stays on every tab, so a change started from Rules or Changes shows its progress and Stop. -->
+    <TabControl x:Name="Tabs" Grid.Row="2" Padding="0" SelectedIndex="{Binding SelectedTab}">
+      <TabItem x:Name="TagsTab" Header="{Binding TagsTabText}">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Space.S}" Margin="0,8,0,0">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
+            <TextBox x:Name="FindBox"
+                     Grid.Column="0"
+                     MaxWidth="360"
+                     HorizontalAlignment="Left"
+                     MinWidth="200"
+                     PlaceholderText="{l:Loc Tags_Find}"
+                     Text="{Binding SearchText, Mode=TwoWay}"
+                     AutomationProperties.Name="{l:Loc Tags_Find}">
+              <TextBox.InnerLeftContent>
+                <PathIcon Classes="Small" Margin="8,0,0,0" Data="{StaticResource Icon.Search}" />
+              </TextBox.InnerLeftContent>
+            </TextBox>
+            <TextBlock Grid.Column="1" Classes="Secondary WideOnly" Text="{l:Loc Tags_Source}" VerticalAlignment="Center" />
+            <ComboBox x:Name="SourceBox"
+                      Grid.Column="2"
+                      MinWidth="130"
+                      ItemsSource="{Binding SourceOptions}"
+                      SelectedItem="{Binding SelectedSource}"
+                      AutomationProperties.Name="{l:Loc Tags_Source}" />
+            <TextBlock Grid.Column="3" Classes="Secondary WideOnly" Text="{l:Loc Tags_Sort}" VerticalAlignment="Center" />
+            <ComboBox x:Name="SortBox"
+                      Grid.Column="4"
+                      MinWidth="130"
+                      ItemsSource="{Binding SortOptions}"
+                      SelectedItem="{Binding SelectedSort}"
+                      PlaceholderText="{Binding SortPlaceholder}"
+                      AutomationProperties.Name="{l:Loc Tags_Sort}" />
           </Grid>
-        </Border>
 
-        <ListBox x:Name="TagList"
-                 Background="Transparent"
-                 ItemsSource="{Binding Rows}"
-                 SelectedItem="{Binding CurrentRow}"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 AutomationProperties.Name="{l:Loc Tags_List}">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:TagRowViewModel">
-              <Border Classes="TagRow" Classes.Ticked="{Binding IsTicked}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding AutomationName}">
+          <Panel Grid.Row="1">
+            <DockPanel IsVisible="{Binding ShowsList}">
+              <!-- The margins line the headers up with the cells of the rows below. -->
+              <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border.Divider}" Padding="4,0">
                 <Grid ColumnDefinitions="36,*,Auto,Auto,Auto,Auto,40">
-                  <CheckBox Grid.Column="0" MinWidth="0" Focusable="False" IsChecked="{Binding IsTicked}" AutomationProperties.Name="{Binding SelectName}" />
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space.M}">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" MaxWidth="320" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding OtherForm}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasOtherForm}" />
-                    </Grid>
-                    <TextBlock Classes="Caption Secondary NarrowOnly" Text="{Binding NarrowText}" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                  <Panel Grid.Column="2" Width="80" Classes="WideOnly">
-                    <TextBlock Classes="TagCount" Text="{Binding ItemsText}" />
-                  </Panel>
-                  <Panel Grid.Column="3" Width="80" Classes="WideOnly">
-                    <TextBlock Classes="TagCount" Classes.None="{Binding NoAi}" Text="{Binding AiText}" />
-                  </Panel>
-                  <Panel Grid.Column="4" Width="80" Classes="WideOnly">
-                    <TextBlock Classes="TagCount" Classes.None="{Binding NoYours}" Text="{Binding YoursText}" />
-                  </Panel>
-                  <Panel Grid.Column="5" Width="80" Classes="WideOnly">
-                    <TextBlock Classes="TagCount" Classes.None="{Binding NoFile}" Text="{Binding FileText}" />
-                  </Panel>
-                  <Button Grid.Column="6" Classes="Icon MoreButton" HorizontalAlignment="Center" AutomationProperties.Name="{Binding MoreName}">
-                    <PathIcon Classes="Small" Data="{StaticResource Icon.More}" />
+                  <CheckBox x:Name="TickAllBox" Grid.Column="0" MinWidth="0" AutomationProperties.Name="{l:Loc Tags_SelectAll}" />
+                  <Button Grid.Column="1" Classes="ColumnHeader" HorizontalContentAlignment="Left" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Name}">
+                    <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Name}" />
+                  </Button>
+                  <Button Grid.Column="2" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Items}">
+                    <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Items}" />
+                  </Button>
+                  <Button Grid.Column="3" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Ai}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <PathIcon Classes="Small" Data="{StaticResource Icon.Provenance.Ai}" />
+                      <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Ai}" />
+                    </StackPanel>
+                  </Button>
+                  <Button Grid.Column="4" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.Yours}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <PathIcon Classes="Small" Data="{StaticResource Icon.Provenance.Edited}" />
+                      <TextBlock Classes="Label" Text="{l:Loc Tags_Column_Yours}" />
+                    </StackPanel>
+                  </Button>
+                  <Button Grid.Column="5" Width="80" Classes="ColumnHeader WideOnly" Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static vm:TagColumn.File}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <PathIcon Classes="Small" Data="{StaticResource Icon.File}" />
+                      <TextBlock Classes="Label" Text="{l:Loc Tags_Column_File}" />
+                    </StackPanel>
                   </Button>
                 </Grid>
               </Border>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </DockPanel>
 
-      <StackPanel x:Name="Skeleton" IsVisible="{Binding ShowsSkeleton}" Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{l:Loc Tags_Loading}">
-        <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
-        <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
-        <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
-        <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
-        <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
-        <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
-      </StackPanel>
+              <ListBox x:Name="TagList"
+                       Background="Transparent"
+                       ItemsSource="{Binding Rows}"
+                       SelectedItem="{Binding CurrentRow}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       AutomationProperties.Name="{l:Loc Tags_List}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TagRowViewModel">
+                    <Border Classes="TagRow" Classes.Ticked="{Binding IsTicked}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{Binding AutomationName}">
+                      <Grid ColumnDefinitions="36,*,Auto,Auto,Auto,Auto,40">
+                        <CheckBox Grid.Column="0" MinWidth="0" Focusable="False" IsChecked="{Binding IsTicked}" AutomationProperties.Name="{Binding SelectName}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space.M}">
+                            <TextBlock Grid.Column="0" Text="{Binding Name}" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding OtherForm}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasOtherForm}" />
+                          </Grid>
+                          <TextBlock Classes="Caption Secondary NarrowOnly" Text="{Binding NarrowText}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Panel Grid.Column="2" Width="80" Classes="WideOnly">
+                          <TextBlock Classes="TagCount" Text="{Binding ItemsText}" />
+                        </Panel>
+                        <Panel Grid.Column="3" Width="80" Classes="WideOnly">
+                          <TextBlock Classes="TagCount" Classes.None="{Binding NoAi}" Text="{Binding AiText}" />
+                        </Panel>
+                        <Panel Grid.Column="4" Width="80" Classes="WideOnly">
+                          <TextBlock Classes="TagCount" Classes.None="{Binding NoYours}" Text="{Binding YoursText}" />
+                        </Panel>
+                        <Panel Grid.Column="5" Width="80" Classes="WideOnly">
+                          <TextBlock Classes="TagCount" Classes.None="{Binding NoFile}" Text="{Binding FileText}" />
+                        </Panel>
+                        <Button Grid.Column="6" Classes="Icon MoreButton" HorizontalAlignment="Center" AutomationProperties.Name="{Binding MoreName}">
+                          <PathIcon Classes="Small" Data="{StaticResource Icon.More}" />
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
 
-      <StackPanel x:Name="Empty" IsVisible="{Binding HasNoTags}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
-        <TextBlock Classes="Subtitle" Text="{l:Loc Tags_Empty_Title}" HorizontalAlignment="Center" />
-        <TextBlock Classes="Secondary" Text="{l:Loc Tags_Empty_Text}" TextWrapping="Wrap" TextAlignment="Center" />
-      </StackPanel>
+            <StackPanel x:Name="Skeleton" IsVisible="{Binding ShowsSkeleton}" Spacing="{DynamicResource Space.S}" AutomationProperties.Name="{l:Loc Tags_Loading}">
+              <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
+              <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
+              <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
+              <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
+              <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
+              <Border Height="32" CornerRadius="4" Background="{DynamicResource Brush.Surface.Panel}" />
+            </StackPanel>
 
-      <StackPanel x:Name="NothingFound" IsVisible="{Binding IsNothingFound}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
-        <TextBlock Classes="Secondary" Text="{Binding NothingFoundText}" TextWrapping="Wrap" TextAlignment="Center" />
-        <Button Content="{l:Loc Tags_ClearSearch}" Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center" />
-      </StackPanel>
+            <StackPanel x:Name="Empty" IsVisible="{Binding HasNoTags}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
+              <TextBlock Classes="Subtitle" Text="{l:Loc Tags_Empty_Title}" HorizontalAlignment="Center" />
+              <TextBlock Classes="Secondary" Text="{l:Loc Tags_Empty_Text}" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
 
-      <StackPanel x:Name="Failed" IsVisible="{Binding HasFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
-        <TextBlock Classes="Secondary" Text="{l:Loc Tags_Failed}" AutomationProperties.LiveSetting="Polite" />
-        <Button Content="{l:Loc Tags_Retry}" Command="{Binding RetryCommand}" HorizontalAlignment="Center" />
-      </StackPanel>
+            <StackPanel x:Name="NothingFound" IsVisible="{Binding IsNothingFound}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
+              <TextBlock Classes="Secondary" Text="{Binding NothingFoundText}" TextWrapping="Wrap" TextAlignment="Center" />
+              <Button Content="{l:Loc Tags_ClearSearch}" Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center" />
+            </StackPanel>
 
-      <!-- Says the number of tags found to screen readers only. -->
-      <TextBlock Text="{Binding ResultText}" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Bottom" AutomationProperties.LiveSetting="Polite" />
-    </Panel>
+            <StackPanel x:Name="Failed" IsVisible="{Binding HasFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
+              <TextBlock Classes="Secondary" Text="{l:Loc Tags_Failed}" AutomationProperties.LiveSetting="Polite" />
+              <Button Content="{l:Loc Tags_Retry}" Command="{Binding RetryCommand}" HorizontalAlignment="Center" />
+            </StackPanel>
 
-    <Border x:Name="SelectionBar"
-            Grid.Row="4"
-            IsVisible="{Binding HasSelection}"
-            Background="{DynamicResource Brush.Surface.Panel}"
-            BorderBrush="{DynamicResource Brush.Border.Divider}"
-            BorderThickness="0,1,0,0"
-            Padding="8">
-      <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
-        <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-        <Button x:Name="RenameButton" Content="{l:Loc Tags_Action_Rename}" Command="{Binding RenameCommand}" IsVisible="{Binding IsSingleSelection}" />
-        <Button Content="{l:Loc Tags_ShowItems}" Command="{Binding ShowItemsCommand}" IsVisible="{Binding IsSingleSelection}" />
-        <Button x:Name="MergeButton" Content="{l:Loc Tags_Action_Merge}" Command="{Binding MergeCommand}" IsVisible="{Binding IsMultiSelection}" />
-        <Button x:Name="DeleteButton" Content="{l:Loc Tags_Action_Delete}" Command="{Binding DeleteCommand}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
-        <Button Content="{l:Loc Tags_ClearSelection}" Command="{Binding ClearSelectionCommand}" />
-      </WrapPanel>
-    </Border>
+            <!-- Says the number of tags found to screen readers only. -->
+            <TextBlock Text="{Binding ResultText}" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Bottom" AutomationProperties.LiveSetting="Polite" />
+          </Panel>
+
+          <Border x:Name="SelectionBar"
+                  Grid.Row="2"
+                  IsVisible="{Binding HasSelection}"
+                  Background="{DynamicResource Brush.Surface.Panel}"
+                  BorderBrush="{DynamicResource Brush.Border.Divider}"
+                  BorderThickness="0,1,0,0"
+                  Padding="8">
+            <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
+              <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+              <Button x:Name="RenameButton" Content="{l:Loc Tags_Action_Rename}" Command="{Binding RenameCommand}" IsVisible="{Binding IsSingleSelection}" />
+              <Button Content="{l:Loc Tags_ShowItems}" Command="{Binding ShowItemsCommand}" IsVisible="{Binding IsSingleSelection}" />
+              <Button x:Name="MergeButton" Content="{l:Loc Tags_Action_Merge}" Command="{Binding MergeCommand}" IsVisible="{Binding IsMultiSelection}" />
+              <Button x:Name="DeleteButton" Content="{l:Loc Tags_Action_Delete}" Command="{Binding DeleteCommand}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
+              <Button Content="{l:Loc Tags_ClearSelection}" Command="{Binding ClearSelectionCommand}" />
+            </WrapPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+      <TabItem x:Name="RulesTab" Header="{Binding RulesTabText}">
+        <v:TagRulesView DataContext="{Binding Rules}" Margin="0,8,0,0" />
+      </TabItem>
+      <TabItem x:Name="ChangesTab" Header="{l:Loc Tags_Tab_Changes}">
+        <v:TagChangesView DataContext="{Binding Changes}" Margin="0,8,0,0" />
+      </TabItem>
+    </TabControl>
   </Grid>
 </UserControl>

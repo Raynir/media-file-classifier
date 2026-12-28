@@ -50,7 +50,15 @@ public sealed partial class TagsView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         Follow(DataContext as TagsViewModel);
-        Dispatcher.UIThread.Post(() => FindBox.Focus(), DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (model is null || model.SelectedTab == TagPageTab.Tags)
+                {
+                    FindBox.Focus();
+                }
+            },
+            DispatcherPriority.Loaded);
     }
 
     /// <inheritdoc />

@@ -8779,9 +8779,6 @@ Destination: {2}</value>
   <data name="Tags_Items_One" xml:space="preserve">
     <value>1 item</value>
   </data>
-  <data name="Tags_Items" xml:space="preserve">
-    <value>{0} items</value>
-  </data>
   <data name="Tags_List_And" xml:space="preserve">
     <value>{0} and {1}</value>
   </data>
@@ -8967,5 +8964,179 @@ Destination: {2}</value>
   </data>
   <data name="Tags_NotStarted" xml:space="preserve">
     <value>The tags couldn’t be changed.</value>
+  </data>
+  <data name="Tags_Tab_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Tags_Tab_TagsCount" xml:space="preserve">
+    <value>Tags {0}</value>
+  </data>
+  <data name="Tags_Tab_Rules" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="Tags_Tab_RulesCount" xml:space="preserve">
+    <value>Rules {0}</value>
+  </data>
+  <data name="Tags_Tab_Changes" xml:space="preserve">
+    <value>Changes</value>
+  </data>
+  <data name="Tags_ShowInChanges" xml:space="preserve">
+    <value>Show in Changes</value>
+  </data>
+  <data name="Tags_Rules_Find" xml:space="preserve">
+    <value>Find a rule</value>
+  </data>
+  <data name="Tags_Rules_AddButton" xml:space="preserve">
+    <value>Add merge rule…</value>
+  </data>
+  <data name="Tags_Rules_BlockButton" xml:space="preserve">
+    <value>Block a tag…</value>
+  </data>
+  <data name="Tags_Rules_Merged" xml:space="preserve">
+    <value>Merged and renamed</value>
+  </data>
+  <data name="Tags_Rules_Blocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="Tags_Rules_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Tags_Rules_Unblock" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="Tags_Rules_Arrow" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="Tags_Rules_Name" xml:space="preserve">
+    <value>{0} become {1}</value>
+  </data>
+  <data name="Tags_Rules_Name_One" xml:space="preserve">
+    <value>{0} becomes {1}</value>
+  </data>
+  <data name="Tags_Rules_BlockedName" xml:space="preserve">
+    <value>{0} is blocked</value>
+  </data>
+  <data name="Tags_Rules_RemoveName" xml:space="preserve">
+    <value>Remove rule for {0}</value>
+  </data>
+  <data name="Tags_Rules_UnblockName" xml:space="preserve">
+    <value>Unblock {0}</value>
+  </data>
+  <data name="Tags_Rules_Removed" xml:space="preserve">
+    <value>Rule removed.</value>
+  </data>
+  <data name="Tags_Rules_NotChanged" xml:space="preserve">
+    <value>Couldn't change the rules.</value>
+  </data>
+  <data name="Tags_Rules_Empty" xml:space="preserve">
+    <value>No rules yet. Merging, renaming or blocking a tag adds one.</value>
+  </data>
+  <data name="Tags_Rules_NothingFound" xml:space="preserve">
+    <value>No rule matches "{0}".</value>
+  </data>
+  <data name="Tags_Rules_Failed" xml:space="preserve">
+    <value>Couldn't read the rules.</value>
+  </data>
+  <data name="Tags_Rules_BuiltIn" xml:space="preserve">
+    <value>Built-in clean-up (singular forms, common synonyms) also applies.</value>
+  </data>
+  <data name="Tags_Rules_AddTitle" xml:space="preserve">
+    <value>Add merge rule</value>
+  </data>
+  <data name="Tags_Rules_BlockTitle" xml:space="preserve">
+    <value>Block a tag</value>
+  </data>
+  <data name="Tags_Rules_Tag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="Tags_Rules_MergeInto" xml:space="preserve">
+    <value>Merge into</value>
+  </data>
+  <data name="Tags_Rules_Add" xml:space="preserve">
+    <value>Add rule</value>
+  </data>
+  <data name="Tags_Rules_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="Tags_Rules_Continue" xml:space="preserve">
+    <value>Continue…</value>
+  </data>
+  <data name="Tags_Rules_UsesMerge" xml:space="preserve">
+    <value>"{0}" is on {1}, which will change.</value>
+  </data>
+  <data name="Tags_Rules_UsesBlock" xml:space="preserve">
+    <value>"{0}" is on {1}. Blocking it deletes it from them.</value>
+  </data>
+  <data name="Tags_Changes_List" xml:space="preserve">
+    <value>Tag changes</value>
+  </data>
+  <data name="Tags_Changes_Merged" xml:space="preserve">
+    <value>merged</value>
+  </data>
+  <data name="Tags_Changes_Renamed" xml:space="preserve">
+    <value>renamed</value>
+  </data>
+  <data name="Tags_Changes_Deleted" xml:space="preserve">
+    <value>deleted</value>
+  </data>
+  <data name="Tags_Changes_Undone" xml:space="preserve">
+    <value>undone</value>
+  </data>
+  <data name="Tags_Changes_UndoStopped" xml:space="preserve">
+    <value>undo stopped</value>
+  </data>
+  <data name="Tags_Changes_Stopped" xml:space="preserve">
+    <value>stopped, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Failed" xml:space="preserve">
+    <value>failed, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Running" xml:space="preserve">
+    <value>running, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Undoing" xml:space="preserve">
+    <value>undoing, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Waiting" xml:space="preserve">
+    <value>waiting</value>
+  </data>
+  <data name="Tags_Changes_Today" xml:space="preserve">
+    <value>today {0}</value>
+  </data>
+  <data name="Tags_Changes_Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Tags_Changes_Empty" xml:space="preserve">
+    <value>No tag changes yet.</value>
+  </data>
+  <data name="Tags_Changes_Failed_Read" xml:space="preserve">
+    <value>Couldn't read the changes.</value>
+  </data>
+  <data name="Tags_Changes_Kept" xml:space="preserve">
+    <value>Changes are kept for 1 year, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Name_Merge" xml:space="preserve">
+    <value>{0} merged into {1}</value>
+  </data>
+  <data name="Tags_Changes_Name_Rename" xml:space="preserve">
+    <value>{0} renamed to {1}</value>
+  </data>
+  <data name="Tags_Changes_Name_Delete" xml:space="preserve">
+    <value>{0} deleted</value>
+  </data>
+  <data name="Tags_Changes_Doing_Merge" xml:space="preserve">
+    <value>merging {0} into {1}</value>
+  </data>
+  <data name="Tags_Changes_Doing_Rename" xml:space="preserve">
+    <value>renaming {0} to {1}</value>
+  </data>
+  <data name="Tags_Changes_Doing_Delete" xml:space="preserve">
+    <value>deleting {0}</value>
+  </data>
+  <data name="Tags_Changes_ContinueName" xml:space="preserve">
+    <value>Continue {0}</value>
+  </data>
+  <data name="Tags_Changes_UndoName" xml:space="preserve">
+    <value>Undo {0}</value>
   </data>
 </root>

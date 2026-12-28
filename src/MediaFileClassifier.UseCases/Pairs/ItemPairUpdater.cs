@@ -75,7 +75,7 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
     public void Dispose() => running.Dispose();
 
     private static bool IsEmpty(UserLayerSnapshot layer) =>
-        layer.UserValues.Count == 0 && layer.UserTags.Count == 0 && layer.Rejections.Count == 0;
+        layer.UserValues.Count == 0 && layer.UserTags.Count == 0 && layer.Rejections.Count == 0 && layer.CustomValues.Count == 0;
 
     // A switch to another search model deletes the old vectors, and a hidden file gets no new ones.
     private static async Task<bool> HasLostVectorsAsync(IOpenLibrary library, Id<MediaItem> itemId, CancellationToken cancellationToken) =>

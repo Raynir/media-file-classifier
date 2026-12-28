@@ -15,7 +15,14 @@ namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 /// </summary>
 public sealed partial class MetadataWritePathTests
 {
-    private static readonly string[] LoggingMethods = ["ReplaceAsync", "RemoveAiResultsAsync"];
+    // CustomValueStore.ReplaceAsync is a part of ItemMetadataRepository.ReplaceAsync, which logs.
+    private static readonly string[] LoggingMethods =
+    [
+        "Repositories/ItemMetadataRepository.cs: ReplaceAsync",
+        "Repositories/ItemMetadataRepository.cs: RemoveAiResultsAsync",
+        "CustomFields/CustomValueStore.cs: ReplaceAsync",
+        "CustomFields/CustomFieldRewriter.cs: WriteAsync",
+    ];
 
     [Fact]
     public void MetadataTables_AreWrittenByTheLoggingMethodsOnly()
@@ -38,7 +45,7 @@ public sealed partial class MetadataWritePathTests
         }
 
         Assert.Equal(
-            LoggingMethods.Select(method => $"MediaFileClassifier.Infrastructure.DataAccess/Repositories/ItemMetadataRepository.cs: {method}").Order(StringComparer.Ordinal),
+            LoggingMethods.Select(method => $"MediaFileClassifier.Infrastructure.DataAccess/{method}").Order(StringComparer.Ordinal),
             writers.Distinct().Order(StringComparer.Ordinal));
     }
 
@@ -76,8 +83,8 @@ public sealed partial class MetadataWritePathTests
     // Through the context's sets, as a new entity, or in SQL. Only a library's own tables count: a package's
     // go through T and tables, and have plural names in SQL.
     [GeneratedRegex("""
-        (?<!\b(T|tables))\.\s*(TechnicalFieldValues|UserFieldValues|AiFieldValues|TagAssignments|TagRejections|AnalysisRuns|Set<(TechnicalFieldValue|UserFieldValue|AiFieldValue|TagAssignment|TagRejection|AnalysisRun)>\(\))[^;{]*?\.\s*(Add|AddRange|AddAsync|AddRangeAsync|Update|UpdateRange|Remove|RemoveRange|ExecuteDelete|ExecuteDeleteAsync|ExecuteUpdate|ExecuteUpdateAsync)\(
-        |\b(INSERT\s+(OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+["\\]*(technical_field_value|user_field_value|ai_field_value|tag_assignment|tag_rejection|analysis_run)\b
+        (?<!\b(T|tables))\.\s*(TechnicalFieldValues|UserFieldValues|AiFieldValues|TagAssignments|TagRejections|AnalysisRuns|CustomValueRows|Set<(TechnicalFieldValue|UserFieldValue|AiFieldValue|TagAssignment|TagRejection|AnalysisRun|CustomValue)>\(\))[^;{]*?\.\s*(Add|AddRange|AddAsync|AddRangeAsync|Update|UpdateRange|Remove|RemoveRange|ExecuteDelete|ExecuteDeleteAsync|ExecuteUpdate|ExecuteUpdateAsync)\(
+        |\b(INSERT\s+(OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+["\\]*(technical_field_value|user_field_value|ai_field_value|tag_assignment|tag_rejection|analysis_run|custom_value)\b
         """, RegexOptions.IgnorePatternWhitespace | RegexOptions.IgnoreCase)]
     private static partial Regex TableWrite();
 

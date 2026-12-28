@@ -5,9 +5,11 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Browsing.Selection;
+using MediaFileClassifier.UseCases.Search.CountFacets;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
@@ -99,7 +101,9 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private SortChoice browseSort = SortChoice.BrowseDefault;
     private SortChoice collectionSort = SortChoice.ManualOrder;
     private object? sortedCollection;
-    private ActiveSearch current;
+    private volatile ActiveSearch current;
+    private volatile ResultTurn turn = new();
+    private (BrowseScope Scope, object? Library) turnSubject;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SearchResultSource"/> class.
@@ -116,6 +120,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
         // Each source has its own: browsing by date goes through the search, and replacing it cancels it.
         current = Create(string.Empty, showLessRelevant: false, SearchFilter.None);
+        turnSubject = browse.Subject;
         foreach (var filter in filterRegistry?.All ?? [])
         {
             // A filter that comes or goes changes what an active filter state means: search again.
@@ -413,6 +418,19 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     /// <inheritdoc />
     public async Task<int> CountAsync(CancellationToken cancellationToken)
     {
+        var results = turn;
+        var count = await CountResultsAsync(cancellationToken).ConfigureAwait(false);
+        if (count == 0)
+        {
+            // No page follows.
+            results.Shown.TrySetResult();
+        }
+
+        return count;
+    }
+
+    private async Task<int> CountResultsAsync(CancellationToken cancellationToken)
+    {
         var search = current;
         if (!search.IsSearch)
         {
@@ -441,6 +459,51 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<MediaItemSummary>> GetPageAsync(int offset, int limit, CancellationToken cancellationToken)
+    {
+        var results = turn;
+        var page = await GetResultPageAsync(offset, limit, cancellationToken).ConfigureAwait(false);
+        results.Shown.TrySetResult();
+        return page;
+    }
+
+    /// <summary>
+    /// Counts the values of filters among the results (E10-S06). It starts once the first page of the results is there, so
+    /// it never delays them, and new results (another search, filter or scope) cancel it.
+    /// </summary>
+    /// <param name="groups">The groups of filters to count.</param>
+    /// <param name="values">The values to count of some filters, as in <see cref="CountFacetsQuery.Values"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The counts, or <see langword="null"/> if the results were replaced meanwhile.</returns>
+    public async Task<FacetCountResults?> CountFacetsAsync(
+        IReadOnlyCollection<FilterGroup> groups,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? values,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        ResultTurn results;
+        IRequest<MediaSearchResults> search;
+        lock (syncRoot)
+        {
+            results = turn;
+
+            // Plain browsing keeps one search for every scope, so the scope is read now.
+            search = (current.IsSearch ? current : Create(string.Empty, showLessRelevant: false, ScopeFilter(), filters: current.Filters)).Query(0, 1, includeFields: false);
+        }
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, results.Cancellation.Token);
+        try
+        {
+            await results.Shown.Task.WaitAsync(linked.Token).ConfigureAwait(false);
+            var counts = await sender.Send(new CountFacetsQuery(search, groups) { Values = values ?? new Dictionary<string, IReadOnlyList<string>>() }, linked.Token).ConfigureAwait(false);
+            return results.Cancellation.IsCancellationRequested ? null : counts;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && results.Cancellation.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private async Task<IReadOnlyList<MediaItemSummary>> GetResultPageAsync(int offset, int limit, CancellationToken cancellationToken)
     {
         var search = current;
         if (!search.IsSearch)
@@ -707,6 +770,8 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private void Restart()
     {
         ActiveSearch old;
+        ResultTurn? oldTurn;
+        bool isReplaced;
         lock (syncRoot)
         {
             old = current;
@@ -722,20 +787,34 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
             var next = Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
 
             // Plain browsing in the item list's order needs no search; a new scope can bring another order (a collection's).
-            if (!old.IsSearch && !next.IsSearch)
+            isReplaced = old.IsSearch || next.IsSearch;
+            if (isReplaced)
             {
-                return;
+                current = next;
             }
 
-            current = next;
+            // After the search: who reads the new turn must get the new search, or its answer would count as shown.
+            // Changed items alone are no new results: during an import they'd cancel every count.
+            var subject = browse.Subject;
+            oldTurn = subject == turnSubject ? null : turn;
+            if (oldTurn is not null)
+            {
+                turn = new ResultTurn();
+                turnSubject = subject;
+            }
         }
 
-        old.Cancellation.Cancel();
+        oldTurn?.Cancellation.Cancel();
+        if (isReplaced)
+        {
+            old.Cancellation.Cancel();
+        }
     }
 
     private void Replace(Func<ActiveSearch, ActiveSearch?> change)
     {
         ActiveSearch old;
+        ResultTurn oldTurn;
         lock (syncRoot)
         {
             old = current;
@@ -745,8 +824,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
             }
 
             current = next;
+            oldTurn = turn;
+            turn = new ResultTurn();
         }
 
+        oldTurn.Cancellation.Cancel();
         old.Cancellation.Cancel();
         if (!current.IsSearch)
         {
@@ -765,6 +847,15 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
         Summary = summary;
         SummaryChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // One set of results on show, also when plain browsing goes to another scope.
+    private sealed class ResultTurn
+    {
+        public CancellationTokenSource Cancellation { get; } = new();
+
+        // Done when the first page was read, or there's none.
+        public TaskCompletionSource Shown { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private sealed class ActiveSearch(

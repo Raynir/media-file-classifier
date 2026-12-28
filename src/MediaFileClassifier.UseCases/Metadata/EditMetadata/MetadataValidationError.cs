@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.UseCases.Metadata.EditMetadata;
 
@@ -48,6 +49,15 @@ public enum MetadataValidationCode
     /// An item would get more than <see cref="MetadataValidationError.Limit"/> user tags.
     /// </summary>
     TooManyTags,
+
+    /// <summary>The custom field, or its choice, was deleted.</summary>
+    CustomFieldMissing,
+
+    /// <summary>A new choice of a custom field is empty, too long or has a line break.</summary>
+    ChoiceInvalid,
+
+    /// <summary>The custom field has as many choices as it can.</summary>
+    TooManyChoices,
 }
 
 /// <summary>
@@ -64,4 +74,10 @@ public sealed record MetadataValidationError(
     DescriptiveField? Field = null,
     string? Tag = null,
     int? Limit = null,
-    Id<MediaItem>? ItemId = null);
+    Id<MediaItem>? ItemId = null)
+{
+    /// <summary>
+    /// Gets the custom field, for an edit of one.
+    /// </summary>
+    public Id<CustomField>? CustomField { get; init; }
+}

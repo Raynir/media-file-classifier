@@ -55,6 +55,7 @@ internal sealed partial class LibraryPackageMerger(
                 rows.Prepare();
                 var merge = new Merge(db, rows, options ?? new PackageMergeOptions(), operation, timeProvider.GetUtcNow(), retainedPreviousRuns());
                 await merge.LoadModelsAsync(token).ConfigureAwait(false);
+                await merge.LoadCustomFieldsAsync(token).ConfigureAwait(false);
                 var done = 0;
                 foreach (var pair in pairs)
                 {
@@ -200,7 +201,8 @@ internal sealed partial class LibraryPackageMerger(
                 change.Add(incomingTags.Count > 0, PackageItemChangeKinds.Technical);
             }
 
-            var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, suggestions);
+            var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, suggestions, metadata.CustomValues);
+            await MergeCustomValuesAsync(pair, result, change, cancellationToken).ConfigureAwait(false);
             if (Signature(result) != signature)
             {
                 await ItemMetadataRepository.ReplaceAsync(db, result, snapshot, operation, now, cancellationToken).ConfigureAwait(false);
@@ -225,7 +227,8 @@ internal sealed partial class LibraryPackageMerger(
 
             change.Add(favorite != item.IsFavorite, PackageItemChangeKinds.Favorite);
             change.Add(review != item.ReviewStatus || outcome != item.ReviewOutcome, PackageItemChangeKinds.ReviewStatus);
-            if (Effective(result) != before && review == ReviewStatus.Reviewed && !IsReviewedAsMerged(pair, item, incoming, result, packageTags))
+            if (Effective(result) != before && review == ReviewStatus.Reviewed
+                && !await IsReviewedAsMergedAsync(pair, item, incoming, result, packageTags, cancellationToken).ConfigureAwait(false))
             {
                 // Not before either side's change, so a repeat import doesn't take the package's status after all.
                 (review, outcome, reviewAt) = (ReviewStatus.Unreviewed, null, Latest(now, incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt));
@@ -273,12 +276,13 @@ internal sealed partial class LibraryPackageMerger(
         }
 
         // Whether the package's later review was of exactly what the item shows now, so it still holds (a restore).
-        private bool IsReviewedAsMerged(
+        private async Task<bool> IsReviewedAsMergedAsync(
             PackageMergePair pair,
             MediaItem item,
             PackageItemState incoming,
             ItemMetadata result,
-            List<TagAssignment> packageTags)
+            List<TagAssignment> packageTags,
+            CancellationToken cancellationToken)
         {
             if (pair.IsOfHiddenFile || incoming.ReviewStatus != ReviewStatus.Reviewed || !IsNewer(incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt))
             {
@@ -301,14 +305,16 @@ internal sealed partial class LibraryPackageMerger(
                 runs.SelectMany(run => rows.ReadAiValues(run.Id, ref ignored).Select(value => new AiFieldValue(
                     run.Id, target, value.Field, value.Value, value.ModelId, value.Confidence, value.CreatedAt))),
                 packageTags.Where(tag => tag.RunId is not { } run || runIds.Contains(run)),
-                rows.ReadRejections(pair.PackageItemId, target));
+                rows.ReadRejections(pair.PackageItemId, target),
+                customValues: await ReadCustomValuesAsync(pair.PackageItemId, countSkipped: false, cancellationToken).ConfigureAwait(false));
             return Effective(reviewed) == Effective(result);
         }
 
-        // The effective values and tags, as text, to see whether the merge changed what the item shows.
+        // The effective values, tags and custom field values, as text, to see whether the merge changed what the item shows.
         private static string Effective(ItemMetadata metadata) =>
             string.Join('\n', metadata.GetEffectiveValues().Select(value => $"{value.Field}={value.Value}").Order(StringComparer.Ordinal))
-            + "\n#" + string.Join('\n', metadata.GetEffectiveTags().Select(tag => tag.Tag.Value.ToUpperInvariant()).Order(StringComparer.Ordinal));
+            + "\n#" + string.Join('\n', metadata.GetEffectiveTags().Select(tag => tag.Tag.Value.ToUpperInvariant()).Order(StringComparer.Ordinal))
+            + "\n#" + string.Join('\n', metadata.CustomValues.Select(entry => $"{entry.FieldId}={entry.Value.ToLogValue().Text}").Order(StringComparer.Ordinal));
 
         // Everything ReplaceAsync writes, to skip a write that changes nothing (a repeat import).
         private static string Signature(ItemMetadata metadata) => string.Join(
@@ -318,6 +324,7 @@ internal sealed partial class LibraryPackageMerger(
                 .Concat(metadata.Tags.Select(tag => $"t{tag.Tag.Value}{tag.Source}{tag.RunId?.Value}{tag.CreatedAt:o}"))
                 .Concat(metadata.Rejections.Select(rejection => $"x{rejection.Tag.Value}{rejection.RejectedAt:o}"))
                 .Concat(metadata.TechnicalValues.Select(value => $"f{value.Field}{PackageEncoding.Value(value.Value)}"))
+                .Concat(metadata.CustomValues.Select(entry => $"c{entry.FieldId}{entry.Value.ToLogValue().Text}{entry.UpdatedAt:o}"))
                 .Concat(metadata.TagSuggestions.Select(suggestion => $"s{suggestion}"))
                 .Order(StringComparer.Ordinal));
 

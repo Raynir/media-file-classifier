@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
 
@@ -144,6 +146,15 @@ public sealed class MetadataHistoryTests
     }
 
     [Fact]
-    public void ACustomField_CantBeRestoredYet() =>
-        Assert.Throws<ArgumentException>(() => fixture.Metadata.RestoreState(MetadataKey.OfCustomField(Guid.NewGuid()), MetadataState.None, fixture.Tick()));
+    public void ACustomField_IsRestored_AndCleared()
+    {
+        var field = Id<CustomField>.New();
+        var key = MetadataKey.OfCustomField(field.Value);
+
+        fixture.Metadata.RestoreState(key, new MetadataState(MetadataChangeSource.Edited, CustomFieldValue.FromText("Rome").ToLogValue()), fixture.Tick());
+        Assert.Equal("Rome", fixture.Metadata.GetCustomValue(field)?.Text);
+
+        fixture.Metadata.RestoreState(key, MetadataState.None, fixture.Tick());
+        Assert.Null(fixture.Metadata.GetCustomValue(field));
+    }
 }

@@ -174,6 +174,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public IMetadataHistoryRepository MetadataHistory => null!;
 
+        public ICustomFieldRepository CustomFields => null!;
+
         public ITagRuleRepository TagRules { get; } = new MediaFileClassifier.Testing.FakeTagRules();
 
         public ITagRepository Tags => null!;

@@ -9,11 +9,13 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.DataAccess.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,6 +71,21 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
     /// Gets the changes of the edit history, written by <see cref="History.MetadataChangeLog"/> only.
     /// </summary>
     public DbSet<MetadataLogChange> MetadataLogChanges => Set<MetadataLogChange>();
+
+    /// <summary>
+    /// Gets the custom fields (E07-S06), also deleted ones.
+    /// </summary>
+    public DbSet<CustomField> CustomFields => Set<CustomField>();
+
+    /// <summary>
+    /// Gets the choices of custom fields, also deleted ones.
+    /// </summary>
+    public DbSet<CustomFieldChoice> CustomFieldChoices => Set<CustomFieldChoice>();
+
+    /// <summary>
+    /// Gets the items' values of custom fields.
+    /// </summary>
+    public DbSet<CustomValue> CustomValueRows => Set<CustomValue>();
 
     /// <summary>
     /// Gets the library's tag rules (E07-S05), at most one per name.
@@ -200,6 +217,8 @@ internal sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> option
         configurationBuilder.Properties<Id<DuplicateGroup>>().HaveConversion<IdConverter<DuplicateGroup>>();
         configurationBuilder.Properties<Id<DuplicateResolution>>().HaveConversion<IdConverter<DuplicateResolution>>();
         configurationBuilder.Properties<Id<MetadataOperation>>().HaveConversion<IdConverter<MetadataOperation>>();
+        configurationBuilder.Properties<Id<CustomField>>().HaveConversion<IdConverter<CustomField>>();
+        configurationBuilder.Properties<Id<CustomFieldChoice>>().HaveConversion<IdConverter<CustomFieldChoice>>();
         configurationBuilder.Properties<Id<SearchHistoryEntry>>().HaveConversion<IdConverter<SearchHistoryEntry>>();
 
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UnixMillisecondsConverter>();

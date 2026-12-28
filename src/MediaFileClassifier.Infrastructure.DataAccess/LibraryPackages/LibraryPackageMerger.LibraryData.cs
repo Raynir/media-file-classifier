@@ -238,27 +238,32 @@ internal sealed partial class LibraryPackageMerger
         // The package's name, or "{name} (imported)", "{name} (imported 2)" and so on when it's in use (DNEW-5).
         private static string FindFreeName(string name, int maxLength, Predicate<string> isTaken)
         {
-            var trimmed = name.Trim();
             for (var number = 0; ; number++)
             {
-                var suffix = number switch
-                {
-                    0 => string.Empty,
-                    1 => " (imported)",
-                    _ => $" (imported {number})",
-                };
-                var length = Math.Min(trimmed.Length, maxLength - suffix.Length);
-                if (length < trimmed.Length && char.IsHighSurrogate(trimmed[length - 1]))
-                {
-                    length--;
-                }
-
-                var candidate = trimmed[..length].TrimEnd() + suffix;
+                var candidate = NumberedName(name, maxLength, number);
                 if (!isTaken(candidate))
                 {
                     return candidate;
                 }
             }
+        }
+
+        private static string NumberedName(string name, int maxLength, int number)
+        {
+            var trimmed = name.Trim();
+            var suffix = number switch
+            {
+                0 => string.Empty,
+                1 => " (imported)",
+                _ => $" (imported {number})",
+            };
+            var length = Math.Min(trimmed.Length, maxLength - suffix.Length);
+            if (length < trimmed.Length && char.IsHighSurrogate(trimmed[length - 1]))
+            {
+                length--;
+            }
+
+            return trimmed[..length].TrimEnd() + suffix;
         }
     }
 }

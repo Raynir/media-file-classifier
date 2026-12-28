@@ -18,12 +18,13 @@ public sealed record GetImportChangesQuery(Guid ImportId) : IRequest<ImportChang
 /// <param name="ItemsAdded">Items added.</param>
 /// <param name="ItemsRemoved">Items removed.</param>
 /// <param name="CollectionsChanged">Collections created, deleted or changed.</param>
-public sealed record ImportChangeCounts(int EditedItems, int AnalysisResults, int ItemsAdded, int ItemsRemoved, int CollectionsChanged)
+/// <param name="CustomFieldsChanged">Custom fields created, deleted or changed, their choices included.</param>
+public sealed record ImportChangeCounts(int EditedItems, int AnalysisResults, int ItemsAdded, int ItemsRemoved, int CollectionsChanged, int CustomFieldsChanged = 0)
 {
     /// <summary>
     /// Gets how many changes there are in all.
     /// </summary>
-    public int Total => EditedItems + AnalysisResults + ItemsAdded + ItemsRemoved + CollectionsChanged;
+    public int Total => EditedItems + AnalysisResults + ItemsAdded + ItemsRemoved + CollectionsChanged + CustomFieldsChanged;
 }
 
 /// <summary>
@@ -48,6 +49,9 @@ public sealed class GetImportChangesQueryHandler(ILibrarySession session) : IReq
         var collections = import.Summary.Collections is { } before
             ? CollectionFingerprints.CountChanged(before, await CollectionFingerprints.ReadAsync(library.Collections, cancellationToken).ConfigureAwait(false))
             : 0;
-        return new ImportChangeCounts(items.EditedItems, items.AnalysisResults, items.ItemsAdded, items.ItemsRemoved, collections);
+        var customFields = import.Summary.CustomFields is { } fields
+            ? CollectionFingerprints.CountChanged(fields, await CustomFieldFingerprints.ReadAsync(library.CustomFields, cancellationToken).ConfigureAwait(false))
+            : 0;
+        return new ImportChangeCounts(items.EditedItems, items.AnalysisResults, items.ItemsAdded, items.ItemsRemoved, collections, customFields);
     }
 }

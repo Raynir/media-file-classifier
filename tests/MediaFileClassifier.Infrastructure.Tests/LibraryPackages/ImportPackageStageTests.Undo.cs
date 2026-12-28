@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -334,6 +335,10 @@ public sealed partial class ImportPackageStageTests
         var changes = await app.ChangesAsync(import.Id);
         Assert.Equal(new ImportChangeCounts(1, 0, 0, 0, 1), changes);
         Assert.Equal(2, changes!.Total);
+
+        await app.Library.CustomFields.AddAsync(new CustomField { Id = Id<CustomField>.New(), Name = "Event", Type = CustomFieldType.Choice }, ["Trip"], Token);
+        changes = await app.ChangesAsync(import.Id);
+        Assert.Equal((1, 3), (changes!.CustomFieldsChanged, changes.Total));
         Assert.Null(await app.ChangesAsync(Guid.NewGuid()));
     }
 

@@ -91,6 +91,28 @@ internal static class MetadataChangeLog
     }
 
     /// <summary>
+    /// Logs an operation that changed no item, so that it can be undone.
+    /// </summary>
+    /// <param name="db">The writer's context.</param>
+    /// <param name="operation">The operation.</param>
+    /// <param name="now">The time of the change.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the operation is saved.</returns>
+    public static async Task AddWithoutItemsAsync(LibraryDbContext db, MetadataOperation operation, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        db.MetadataLogOperations.Add(new MetadataLogOperation
+        {
+            OperationId = operation.Id,
+            Kind = operation.Kind,
+            StartedAt = now,
+            LastChangedAt = now,
+            Detail = operation.Detail,
+        });
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        db.ChangeTracker.Clear();
+    }
+
+    /// <summary>
     /// Deletes the history of the given items that were removed from the library. A removed item keeps its row, so the
     /// foreign key doesn't do it.
     /// </summary>

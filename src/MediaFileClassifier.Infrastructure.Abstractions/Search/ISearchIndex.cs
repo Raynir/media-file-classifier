@@ -46,6 +46,16 @@ public interface ISearchIndex
     Task<SearchResults> SearchAsync(SearchQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Counts the values of filters among the results of a search (E10-S06), one filter after another, so what's counted
+    /// already is kept when the caller stops. A filter whose count fails is logged and left out.
+    /// </summary>
+    /// <param name="query">The search, without the filters counted here; its order and page are ignored.</param>
+    /// <param name="facets">The values to count.</param>
+    /// <param name="cancellationToken">Stops the counting, also in the middle of a query.</param>
+    /// <returns>The counts, as they're ready.</returns>
+    IAsyncEnumerable<FacetCounts> CountFacetsAsync(SearchQuery query, IReadOnlyList<FacetRequest> facets, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Rebuilds the keyword and vector indexes from the source tables (spec 1.2, "Rebuild or refresh the index").
     /// The keyword index is rebuilt in short batches, so other writes get their turn (D072), and searches keep working.
     /// </summary>

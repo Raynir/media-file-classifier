@@ -127,6 +127,8 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public Abstractions.Repositories.IMetadataHistoryRepository MetadataHistory => throw new NotSupportedException();
 
+        public Abstractions.Repositories.ICustomFieldRepository CustomFields => throw new NotSupportedException();
+
         public Abstractions.Repositories.ITagRuleRepository TagRules => throw new NotSupportedException();
 
         public Abstractions.Repositories.ITagRepository Tags => throw new NotSupportedException();

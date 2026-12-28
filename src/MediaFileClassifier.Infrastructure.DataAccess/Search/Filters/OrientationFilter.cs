@@ -5,7 +5,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// <summary>
 /// The shape of the picture as shown, after its EXIF rotation; several shapes are alternatives (D1195).
 /// </summary>
-internal sealed class OrientationFilter : FilterDefinition<MultiSelectValue>, IFilterOptions
+internal sealed class OrientationFilter : FilterDefinition<MultiSelectValue>, IListFacet
 {
     /// <summary>The filter ID.</summary>
     public const string FilterId = "orientation";

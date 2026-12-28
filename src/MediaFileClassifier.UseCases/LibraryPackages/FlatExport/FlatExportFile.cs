@@ -63,44 +63,7 @@ public static class FlatExportFile
         for (var i = 0; i < columns.Count; i++)
         {
             json.WritePropertyName(columns[i]);
-            switch (cells[i])
-            {
-                case null:
-                    json.WriteNullValue();
-                    break;
-                case string text:
-                    json.WriteStringValue(text);
-                    break;
-                case bool flag:
-                    json.WriteBooleanValue(flag);
-                    break;
-                case int number:
-                    json.WriteNumberValue(number);
-                    break;
-                case long number:
-                    json.WriteNumberValue(number);
-                    break;
-                case double number:
-                    json.WriteNumberValue(number);
-                    break;
-                case DateTimeOffset moment:
-                    json.WriteStringValue(moment.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
-                    break;
-                case DateTime moment:
-                    json.WriteStringValue(moment.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
-                    break;
-                case IReadOnlyList<string> list:
-                    json.WriteStartArray();
-                    foreach (var entry in list)
-                    {
-                        json.WriteStringValue(entry);
-                    }
-
-                    json.WriteEndArray();
-                    break;
-                default:
-                    throw new InvalidOperationException($"A flat export can't write a {cells[i]!.GetType().Name}.");
-            }
+            WriteJsonValue(json, cells[i]);
         }
 
         json.WriteEndObject();
@@ -125,6 +88,8 @@ public static class FlatExportFile
                 return number.ToString(CultureInfo.InvariantCulture);
             case double number:
                 return number.ToString("0.###", CultureInfo.InvariantCulture);
+            case decimal number:
+                return number.ToString("0.###############", CultureInfo.InvariantCulture);
             case DateTimeOffset moment:
                 return moment.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
             case DateTime moment:
@@ -133,6 +98,61 @@ public static class FlatExportFile
                 return GuardText(string.Join(ListSeparator, list));
             case string text:
                 return GuardText(text);
+            default:
+                throw new InvalidOperationException($"A flat export can't write a {cell.GetType().Name}.");
+        }
+    }
+
+    private static void WriteJsonValue(Utf8JsonWriter json, object? cell)
+    {
+        switch (cell)
+        {
+            case null:
+                json.WriteNullValue();
+                break;
+            case string text:
+                json.WriteStringValue(text);
+                break;
+            case bool flag:
+                json.WriteBooleanValue(flag);
+                break;
+            case int number:
+                json.WriteNumberValue(number);
+                break;
+            case long number:
+                json.WriteNumberValue(number);
+                break;
+            case double number:
+                json.WriteNumberValue(number);
+                break;
+            case decimal number:
+                json.WriteNumberValue(number);
+                break;
+            case DateTimeOffset moment:
+                json.WriteStringValue(moment.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+                break;
+            case DateTime moment:
+                json.WriteStringValue(moment.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
+                break;
+            case IReadOnlyList<string> list:
+                json.WriteStartArray();
+                foreach (var entry in list)
+                {
+                    json.WriteStringValue(entry);
+                }
+
+                json.WriteEndArray();
+                break;
+            case IReadOnlyList<KeyValuePair<string, object?>> properties:
+                json.WriteStartObject();
+                foreach (var (name, value) in properties)
+                {
+                    json.WritePropertyName(name);
+                    WriteJsonValue(json, value);
+                }
+
+                json.WriteEndObject();
+                break;
             default:
                 throw new InvalidOperationException($"A flat export can't write a {cell.GetType().Name}.");
         }

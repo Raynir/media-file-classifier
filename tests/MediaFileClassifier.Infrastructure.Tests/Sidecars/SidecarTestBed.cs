@@ -299,7 +299,7 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     {
         var writer = new SidecarFolderWriter(
             LibraryBed.Clock, NullLogger<SidecarFolderWriter>.Instance, Writer, new FileSystemMediaFileSource(), TimeSpan.Zero);
-        return new SidecarSynchronizer(session, Settings, writer, sender, publisher, LibraryBed.Clock, NullLogger<SidecarSynchronizer>.Instance, timing);
+        return new SidecarSynchronizer(session, writer, sender, publisher, LibraryBed.Clock, NullLogger<SidecarSynchronizer>.Instance, Settings, timing);
     }
 
     /// <summary>

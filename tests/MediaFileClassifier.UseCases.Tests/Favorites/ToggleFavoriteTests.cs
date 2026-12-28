@@ -24,6 +24,7 @@ public sealed class ToggleFavoriteTests : IDisposable
     public ToggleFavoriteTests()
     {
         services = new ServiceCollection()
+            .AddLogging()
             .AddSingleton<ILibrarySession>(session)
             .AddUseCases()
             .AddSingleton<INotificationHandler<ItemsMetadataChanged>>(new Recorder(published))

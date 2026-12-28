@@ -17,21 +17,21 @@ namespace MediaFileClassifier.UseCases.Sidecars;
 /// stores the new position. What isn't written when the library closes or a drive goes away is written later (DNEW-564).
 /// </summary>
 /// <param name="session">Holds the open library.</param>
-/// <param name="settings">Tells when sidecars are turned on or off.</param>
 /// <param name="writer">Writes the sidecars.</param>
 /// <param name="sender">Records the activity.</param>
 /// <param name="publisher">Tells the UI about the outcome.</param>
 /// <param name="clock">Times the wait.</param>
 /// <param name="logger">Logs failures.</param>
+/// <param name="settings">Tells when sidecars are turned on or off, if the host has settings.</param>
 /// <param name="timing">When to write; <see cref="SidecarTiming.Default"/> if null.</param>
 public sealed partial class SidecarSynchronizer(
     ILibrarySession session,
-    ISettingsStore settings,
     SidecarFolderWriter writer,
     ISender sender,
     IPublisher publisher,
     TimeProvider clock,
     ILogger<SidecarSynchronizer> logger,
+    ISettingsStore? settings = null,
     SidecarTiming? timing = null) : IDisposable
 {
     /// <summary>
@@ -56,7 +56,7 @@ public sealed partial class SidecarSynchronizer(
         if (Interlocked.Exchange(ref started, 1) == 0)
         {
             session.CurrentChanged += OnCurrentChanged;
-            settings.Changed += OnSettingChanged;
+            settings?.Changed += OnSettingChanged;
             Attach(session.Current);
         }
     }
@@ -110,7 +110,7 @@ public sealed partial class SidecarSynchronizer(
     public void Dispose()
     {
         session.CurrentChanged -= OnCurrentChanged;
-        settings.Changed -= OnSettingChanged;
+        settings?.Changed -= OnSettingChanged;
         Attach(null);
     }
 

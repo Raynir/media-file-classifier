@@ -9,6 +9,16 @@
       <Setter Property="Padding" Value="4,2" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
+    <!-- Columns line up across the rows; a narrow page wraps each row's texts instead. -->
+    <Style Selector="WrapPanel.NarrowCells">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="UserControl.Narrow Grid.WideCells">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="UserControl.Narrow WrapPanel.NarrowCells">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
   </UserControl.Styles>
 
   <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.S}">
@@ -18,11 +28,24 @@
                IsVisible="{Binding HasRows}"
                ItemsSource="{Binding Rows}"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               Grid.IsSharedSizeScope="True"
                AutomationProperties.Name="{l:Loc Tags_Changes_List}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TagChangeRowViewModel">
             <Grid MinHeight="36" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.M}" AutomationProperties.Name="{Binding AutomationName}">
-              <WrapPanel ItemSpacing="{DynamicResource Space.M}" VerticalAlignment="Center">
+              <Grid Classes="WideCells" HorizontalAlignment="Left" VerticalAlignment="Center" ColumnSpacing="{DynamicResource Space.M}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeTags" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeState" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeItems" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeDate" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="260" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding StateText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="Secondary" Text="{Binding ItemsText}" TextAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="Secondary" Text="{Binding DateText}" VerticalAlignment="Center" />
+              </Grid>
+              <WrapPanel Classes="NarrowCells" ItemSpacing="{DynamicResource Space.M}" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                 <TextBlock Classes="Secondary" Text="{Binding StateText}" />
                 <TextBlock Classes="Secondary" Text="{Binding ItemsText}" />

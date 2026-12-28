@@ -44,6 +44,11 @@ internal sealed class HistorySender : FakeSender
 {
     public List<ItemHistoryEntry> Entries { get; } = [];
 
+    /// <summary>Gets or sets the cursor of the first page; a read with it returns <see cref="Older"/>.</summary>
+    public long? Next { get; set; }
+
+    public List<ItemHistoryEntry> Older { get; } = [];
+
     public HistoryRestorePreview? Preview { get; set; }
 
     public HistoryRestoreResult? Result { get; set; }
@@ -62,9 +67,11 @@ internal sealed class HistorySender : FakeSender
     {
         switch (request)
         {
-            case GetItemHistoryQuery:
+            case GetItemHistoryQuery query:
                 Reads++;
-                return Failure is { } failure ? throw failure : new ItemHistoryPage([.. Entries], null);
+                return Failure is { } failure ? throw failure
+                    : query.Before is null ? new ItemHistoryPage([.. Entries], Next)
+                    : new ItemHistoryPage([.. Older], null);
             case GetHistorySettingsQuery:
                 return null;
             case PreviewHistoryRestoreQuery:

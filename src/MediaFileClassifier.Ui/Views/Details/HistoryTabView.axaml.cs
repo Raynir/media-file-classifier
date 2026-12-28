@@ -101,6 +101,9 @@ public sealed partial class HistoryTabView : UserControl
         var button = asking;
         flyout = new Flyout { Content = new HistoryRestoreView { DataContext = popup }, Placement = PlacementMode.BottomEdgeAlignedRight };
         flyout.Closed += (_, _) => OnPopupClosed(button);
+
+        // Attached, so the button is known to own an open popup (the UI smoke tool looks for it).
+        FlyoutBase.SetAttachedFlyout(button, flyout);
         flyout.ShowAt(button);
     }
 

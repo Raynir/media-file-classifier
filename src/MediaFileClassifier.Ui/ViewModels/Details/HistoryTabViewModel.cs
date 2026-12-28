@@ -54,6 +54,7 @@ public sealed partial class HistoryTabViewModel : ViewModelBase
     private readonly HistoryTexts texts;
     private readonly INotificationService? notifications;
     private readonly SettingsWindowPresenter? settings;
+    private readonly Settings.LibraryHistorySectionViewModel? historySettings;
     private readonly TimeProvider clock;
     private readonly ILogger logger;
     private Id<MediaItem>? itemId;
@@ -73,18 +74,21 @@ public sealed partial class HistoryTabViewModel : ViewModelBase
     /// <param name="settings">Opens the settings for the footer's link, or <see langword="null"/> for no link.</param>
     /// <param name="clock">The clock for the day headers and the skeleton.</param>
     /// <param name="logger">Logs a load or restore that failed.</param>
+    /// <param name="historySettings">The settings section the footer's link scrolls to.</param>
     public HistoryTabViewModel(
         ISender sender,
         Localizer localizer,
         INotificationService? notifications = null,
         SettingsWindowPresenter? settings = null,
         TimeProvider? clock = null,
-        ILogger<HistoryTabViewModel>? logger = null)
+        ILogger<HistoryTabViewModel>? logger = null,
+        Settings.LibraryHistorySectionViewModel? historySettings = null)
     {
         this.sender = sender;
         this.localizer = localizer;
         this.notifications = notifications;
         this.settings = settings;
+        this.historySettings = historySettings;
         this.clock = clock ?? TimeProvider.System;
         this.logger = logger ?? NullLogger<HistoryTabViewModel>.Instance;
         texts = new HistoryTexts(localizer);
@@ -448,7 +452,15 @@ public sealed partial class HistoryTabViewModel : ViewModelBase
     private void Retry() => Loading = LoadAsync();
 
     [RelayCommand]
-    private void ChangeRetention() => settings?.Show(SettingCategories.Library);
+    private void ChangeRetention()
+    {
+        if (historySettings is not null)
+        {
+            historySettings.IsRevealWanted = true;
+        }
+
+        settings?.Show(SettingCategories.Library);
+    }
 
     [RelayCommand]
     private void ToggleOpen(HistoryChangeViewModel change)

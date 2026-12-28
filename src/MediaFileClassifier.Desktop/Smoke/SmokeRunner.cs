@@ -1315,7 +1315,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     {
         if (!Enum.TryParse<MediaFileClassifier.Ui.Shell.DetailsTab>(name, ignoreCase: true, out var tab))
         {
-            throw new SmokeStepException("expected overview, technical or transcript");
+            throw new SmokeStepException("expected overview, technical, transcript or history");
         }
 
         var panel = services.GetRequiredService<DetailsPanelViewModel>();
@@ -1565,6 +1565,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             else if (control is Button { Flyout: Avalonia.Controls.Primitives.FlyoutBase { IsOpen: true } flyout })
             {
                 content = (flyout as Flyout)?.Content as Control;
+            }
+            else if (Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(control) is Flyout { IsOpen: true } attached)
+            {
+                content = attached.Content as Control;
             }
             else if (control.ContextFlyout is Avalonia.Controls.Primitives.FlyoutBase { IsOpen: true } contextFlyout)
             {

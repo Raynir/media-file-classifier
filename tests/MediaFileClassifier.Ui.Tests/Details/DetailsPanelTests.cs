@@ -1202,7 +1202,31 @@ public sealed class DetailsPanelTests : IDisposable
         Assert.NotNull(bed.Panel.BulkEditor.Notice);
     });
 
-        /// <summary>
+    [Fact]
+    public void TheHistoryTab_ReadsOnceOpened_AndSaysWhoseHistorySeveralSelectedItemsShow()
+    {
+        var sender = new History.HistorySender();
+        var history = new HistoryTabViewModel(sender, TestLocalizer.EnUs());
+        var bed = new Bed(this, 5, history: history);
+        bed.Select(0, SelectionGesture.Replace);
+        bed.Settle();
+        Assert.Equal(0, sender.Reads);
+
+        bed.Panel.SelectedTab = (int)DetailsTab.History;
+        bed.Wait(history.Loading);
+
+        Assert.Equal(1, sender.Reads);
+        Assert.False(history.HasShowing);
+
+        bed.Select(2, SelectionGesture.Range);
+        bed.Settle();
+        bed.Wait(history.Loading);
+
+        Assert.True(history.HasShowing);
+        Assert.StartsWith("Showing ", history.Showing);
+    }
+
+    /// <summary>
     /// A selection over fake results, with the panel and fakes for the details, files and thumbnails.
     /// </summary>
     private sealed class Bed : ISender
@@ -1211,7 +1235,7 @@ public sealed class DetailsPanelTests : IDisposable
         private readonly string original;
         private readonly string corrupt;
 
-        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null, bool withTranscript = false)
+        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null, bool withTranscript = false, HistoryTabViewModel? history = null)
         {
             this.test = test;
             original = test.WriteImage("original.png", 400, 300);
@@ -1232,7 +1256,7 @@ public sealed class DetailsPanelTests : IDisposable
             Strip = withStrip ? new KeyframeStripViewModel(this, null, null, Localizer.Current) : null;
             Video = withVideo ? new VideoPlayerViewModel(Players, null, null, Layout, Localizer.Current) : null;
             Panel = new DetailsPanelViewModel(
-                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source, transcript: withTranscript ? new TranscriptTabViewModel(this, Localizer.Current) : null);
+                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source, transcript: withTranscript ? new TranscriptTabViewModel(this, Localizer.Current) : null, history: history);
             Selection.ConfirmChange = Guard.ConfirmLeaveAsync;
         }
 

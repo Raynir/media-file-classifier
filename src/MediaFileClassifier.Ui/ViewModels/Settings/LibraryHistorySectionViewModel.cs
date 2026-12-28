@@ -103,6 +103,13 @@ public sealed partial class LibraryHistorySectionViewModel : LibrarySectionViewM
     [ObservableProperty]
     public partial string Status { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Gets a value indicating whether the view should scroll to the section and focus the period box, because the
+    /// History tab's "Change…" opened the settings.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsRevealWanted { get; set; }
+
     /// <summary>Gets a value indicating whether the period can be changed.</summary>
     public bool CanChoose => HasLibrary && !IsDeleting;
 

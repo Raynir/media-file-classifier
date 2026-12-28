@@ -6,9 +6,26 @@
              x:Class="MediaFileClassifier.Ui.Views.Details.HistoryTabView"
              x:DataType="vm:HistoryTabViewModel">
   <UserControl.Styles>
-    <Style Selector="ListBox#Changes ListBoxItem">
+    <Style Selector="ListBox#Changes ListBoxItem" x:DataType="vm:HistoryChangeViewModel">
+      <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <!-- The card shows which change is selected: the item's own highlight would only fill the day heading above it. -->
+    <Style Selector="ListBox#Changes ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Border.HistoryCard">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
@@ -16,6 +33,9 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
       <Setter Property="Padding" Value="{DynamicResource Padding.Compact}" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected Border.HistoryCard">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
     </Style>
     <Style Selector="TextBlock.HistoryLabel">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />

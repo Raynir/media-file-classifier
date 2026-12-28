@@ -84,7 +84,8 @@
                     IsVisible="{Binding HasStagedAction}" />
           </WrapPanel>
           <TextBlock Classes="Tertiary" FontStyle="Italic" Text="{l:Loc Editor_NotAvailable}" IsVisible="{Binding IsNotAvailable}" />
-          <TextBox Text="{Binding Text}"
+          <TextBox x:Name="ValueBox"
+                   Text="{Binding Text}"
                    IsReadOnly="{Binding IsReadOnly}"
                    AcceptsReturn="{Binding !IsSingleLine}"
                    TextWrapping="Wrap"

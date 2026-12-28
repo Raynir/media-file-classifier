@@ -27,5 +27,17 @@ public sealed partial class HistoryRestoreView : UserControl
         Dispatcher.UIThread.Post(FocusCancel, DispatcherPriority.Loaded);
     }
 
-    internal void FocusCancel() => (CancelUnsaved.IsEffectivelyVisible ? CancelUnsaved : Cancel).Focus(NavigationMethod.Tab);
+    internal void FocusCancel()
+    {
+        var (cancel, next) = CancelUnsaved.IsEffectivelyVisible ? (CancelUnsaved, Save) : (Cancel, Confirm);
+
+        // Where nothing else can take the focus the flyout has focused Cancel already, without the focus ring, and
+        // focusing it again changes nothing.
+        if (cancel.IsFocused)
+        {
+            next.Focus();
+        }
+
+        cancel.Focus(NavigationMethod.Tab);
+    }
 }

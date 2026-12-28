@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.ViewModels.Settings;
 
 namespace MediaFileClassifier.Ui.Views.Settings;
@@ -45,7 +46,9 @@ public partial class LibraryHistorySectionView : UserControl
         Follow(DataContext as LibraryHistorySectionViewModel);
         if (viewModel is not null)
         {
-            await SectionLifetime.AttachAsync(viewModel);
+            var section = viewModel;
+            await SectionLifetime.AttachAsync(section);
+            Reveal();
         }
     }
 
@@ -73,8 +76,31 @@ public partial class LibraryHistorySectionView : UserControl
         }
     }
 
+    private void Reveal()
+    {
+        if (viewModel is not { IsRevealWanted: true } wanted || !this.IsAttachedToVisualTree())
+        {
+            return;
+        }
+
+        // After the sections above have been laid out, or they push this one out of view again.
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                wanted.IsRevealWanted = false;
+                this.BringIntoView();
+                RetentionBox.Focus(NavigationMethod.Tab);
+            },
+            DispatcherPriority.ApplicationIdle);
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(LibraryHistorySectionViewModel.IsRevealWanted))
+        {
+            Reveal();
+        }
+
         if (e.PropertyName == nameof(LibraryHistorySectionViewModel.IsAsking) && viewModel is { IsAsking: true })
         {
             Dispatcher.UIThread.Post(() => CancelDeleteButton.Focus(NavigationMethod.Tab));

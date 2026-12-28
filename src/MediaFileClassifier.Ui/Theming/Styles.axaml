@@ -52,6 +52,9 @@
   <Style Selector="CheckBox.FacetValue.Zero:unchecked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
   </Style>
+  <Style Selector="RadioButton.Segment:unchecked TextBlock.ZeroLabel">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+  </Style>
   <Style Selector="TextBlock.Caption">
     <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
   </Style>

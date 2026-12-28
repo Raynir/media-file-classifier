@@ -1,4 +1,7 @@
 using System.Globalization;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Testing.Timing;
@@ -6,6 +9,7 @@ using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.Tests.Browser;
+using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Search.CountFacets;
 using MediaFileClassifier.UseCases.Search.Filters;
@@ -187,6 +191,29 @@ public sealed class FacetCountsTests
         Assert.Equal(2, sender.Requests.Count);
     });
 
+    [Fact]
+    public Task ThePanel_CountsWhileItIsShown_AndNamesItsValuesWithTheCounts() => TestApp.RunAsync(async () =>
+    {
+        await CreateAsync();
+        sender.Counts[Types.FilterId] = new() { ["Image"] = 12, ["Video"] = 0 };
+        var view = new FilterPanelView();
+        var window = new Window { Width = 500, Height = 800, Content = view };
+
+        window.Show();
+
+        // As in the flyout, the data context comes after the panel is shown.
+        view.DataContext = bar;
+        await TestWait.UntilAsync(() => Names(view).Contains("Image, 12 items"), () => string.Join("; ", Names(view)));
+        Assert.Contains("Video, no items", Names(view));
+
+        window.Close();
+        await TestWait.UntilAsync(() => !bar.Counts.IsCounting, () => "The count went on");
+        var asked = sender.Requests.Count;
+        bar.Counts.OnSourceChanged();
+
+        Assert.Equal(asked, sender.Requests.Count);
+    });
+
     [Theory]
     [InlineData(99_999, false)]
     [InlineData(99_999, true)]
@@ -200,6 +227,9 @@ public sealed class FacetCountsTests
 
         Assert.Equal(compact && count >= 100_000 ? "120K" : Number(count), facet.Text);
     }
+
+    private static List<string?> Names(FilterPanelView view) =>
+        [.. view.GetVisualDescendants().OfType<CheckBox>().Select(AutomationProperties.GetName)];
 
     private static string Number(int value) => value.ToString("N0", CultureInfo.CurrentCulture);
 

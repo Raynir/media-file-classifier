@@ -14,6 +14,9 @@ namespace MediaFileClassifier.Ui.Views.Search;
 /// </summary>
 public partial class FilterPanelView : UserControl
 {
+    private FacetCountsLoader? counting;
+    private bool shown;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="FilterPanelView"/> class.
     /// </summary>
@@ -38,14 +41,35 @@ public partial class FilterPanelView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        (DataContext as FilterBarViewModel)?.Counts.SetOpen(true);
+        shown = true;
+        CountWhileShown();
     }
 
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        (DataContext as FilterBarViewModel)?.Counts.SetOpen(false);
+        shown = false;
+        CountWhileShown();
+    }
+
+    /// <inheritdoc />
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        CountWhileShown();
+    }
+
+    // Counts are fetched only while the flyout shows the panel (D1200). The data context can come after the panel does.
+    private void CountWhileShown()
+    {
+        var wanted = shown ? (DataContext as FilterBarViewModel)?.Counts : null;
+        if (!ReferenceEquals(wanted, counting))
+        {
+            counting?.SetOpen(false);
+            counting = wanted;
+            counting?.SetOpen(true);
+        }
     }
 
     private static void OnLostFocus(object? sender, RoutedEventArgs e)

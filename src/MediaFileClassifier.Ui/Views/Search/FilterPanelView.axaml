@@ -165,7 +165,7 @@
           <RadioButton Classes="Segment" GroupName="{Binding Id}" IsChecked="{Binding IsYes}" IsTabStop="{Binding IsYes}"
                        AutomationProperties.Name="{Binding YesName}" ToolTip.Tip="{Binding YesCount.ToolTip}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-              <TextBlock Text="{l:Loc Filter_Yes}" VerticalAlignment="Center" />
+              <TextBlock Classes.ZeroLabel="{Binding YesCount.IsZero}" Text="{l:Loc Filter_Yes}" VerticalAlignment="Center" />
               <TextBlock Classes="FacetCount InSegment" Classes.Grey="{Binding YesCount.IsGrey}" Text="{Binding YesCount.Text}"
                          AutomationProperties.AccessibilityView="Raw" />
             </StackPanel>
@@ -173,7 +173,7 @@
           <RadioButton Classes="Segment" GroupName="{Binding Id}" IsChecked="{Binding IsNo}" IsTabStop="{Binding IsNo}"
                        AutomationProperties.Name="{Binding NoName}" ToolTip.Tip="{Binding NoCount.ToolTip}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
-              <TextBlock Text="{l:Loc Filter_No}" VerticalAlignment="Center" />
+              <TextBlock Classes.ZeroLabel="{Binding NoCount.IsZero}" Text="{l:Loc Filter_No}" VerticalAlignment="Center" />
               <TextBlock Classes="FacetCount InSegment" Classes.Grey="{Binding NoCount.IsGrey}" Text="{Binding NoCount.Text}"
                          AutomationProperties.AccessibilityView="Raw" />
             </StackPanel>

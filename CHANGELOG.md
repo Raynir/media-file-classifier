@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- A History tab in the details panel lists an item's changes and restores an earlier value of a field, the tags or a whole change, with Undo (MFC-530).
 - Tag management, without windows yet (MFC-203, E07-S05): a tag can be renamed, merged or deleted on every item in the background, with Stop, Continue and Undo, and rules per library keep the old name out of later analyses.
 - Edit history, without windows yet (MFC-527, MFC-1226, E07-S07): the library logs every change of an item's fields and tags with the old value and what caused it: edits, bulk edits, reviews, analysis, imports and merges. A logged operation can be undone later, also after a restart; values changed since then stay as they are. The history starts when the library is created or upgraded to schema 34.
 - An item's edit history, without windows yet (MFC-530, E07-S07): every entry shows the values before and after, and one value, the tags or everything can be restored from it. A restore can be undone.

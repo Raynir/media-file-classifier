@@ -191,6 +191,21 @@ public sealed partial class MetadataHistoryTests
     }
 
     [Fact]
+    public async Task Restore_OfATagOperation_AfterAnAnalysisWithNeitherTag_GivesTheTagToTheUser()
+    {
+        var item = await AddItemAsync();
+        await AnalyzeAsync(item, "Sofa", [Cat]);
+        await MergeAsync([item], Cat, Dog);
+        var entry = (await HistoryAsync(item)).Entries[0];
+        await AnalyzeAsync(item, "Sofa", []);
+
+        await RestoreAsync(item, entry, HistoryRestoreTarget.All);
+
+        var tag = Assert.Single((await GetAsync(item)).GetEffectiveTags());
+        Assert.Equal((Cat, MetadataSource.User), (tag.Tag, tag.Source));
+    }
+
+    [Fact]
     public async Task Restore_WithNothingToChange_OrAnUnknownEntry_WritesNothing()
     {
         var item = await AddItemAsync();

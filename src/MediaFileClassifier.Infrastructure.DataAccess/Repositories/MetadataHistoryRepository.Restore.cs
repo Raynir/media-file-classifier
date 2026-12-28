@@ -111,6 +111,12 @@ internal sealed partial class MetadataHistoryRepository
             // is one row taken and one given.
             var tags = groups.Where(group => group.Key.Tag is not null).Select(group => group.First()).ToList();
             var newerRuns = FindRunsToRestore(new UndoItem(item, before, tags, 0));
+            if (newerRuns is null && tags.Exists(change => change.Before.Value is null || change.Before.Source == MetadataChangeSource.Rejected))
+            {
+                // The operation gave a tag that is gone by now, so no newer run holds it, and none found the old one.
+                newerRuns = [];
+            }
+
             foreach (var change in tags)
             {
                 item.RestoreTagLayers(change.Key, change.TagLayers, newerRuns);

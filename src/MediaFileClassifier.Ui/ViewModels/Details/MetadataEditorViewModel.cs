@@ -346,10 +346,12 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     /// Lists the edits that make the item what the editor shows: nothing for a field that didn't change.
     /// </summary>
     /// <returns>The edits, in the order the service applies them.</returns>
-    internal List<MetadataEdit> BuildEdits()
+    internal List<MetadataEdit> BuildEdits() => BuildEdits(AllFields.Where(field => field.IsDirty), includeTags: true);
+
+    private List<MetadataEdit> BuildEdits(IEnumerable<EditableFieldViewModel> fields, bool includeTags)
     {
         var edits = new List<MetadataEdit>();
-        foreach (var field in AllFields.Where(field => field.IsDirty))
+        foreach (var field in fields)
         {
             edits.Add(field switch
             {
@@ -359,6 +361,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
                 { SuggestionStaged: SuggestionStage.Dismissed } => new MetadataEdit.DismissFieldSuggestion(field.Field),
                 _ => new MetadataEdit.SetField(field.Field, field.ToValue()),
             });
+        }
+
+        if (!includeTags)
+        {
+            return edits;
         }
 
         // A tag's suggestion is dealt with only while nothing else is staged on the tag, which clears it anyway.

@@ -106,6 +106,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// <param name="collections">The Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> for none.</param>
     /// <param name="results">The result list, which says where a search result matched (E09-S06), or
     /// <see langword="null"/> for no match bar.</param>
+    /// <param name="history">The History tab (E07-S07), or <see langword="null"/> for none.</param>
     /// <param name="transcript">The Transcript tab of videos (E06-S09-T06), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
@@ -128,8 +129,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         DetailsCollectionsViewModel? collections = null,
         IMediaResultSource? results = null,
         TranscriptTabViewModel? transcript = null,
-        PairedFilesViewModel? pairedFiles = null)
+        PairedFilesViewModel? pairedFiles = null,
+        HistoryTabViewModel? history = null)
     {
+        History = history;
         PairedFiles = pairedFiles;
         Transcript = transcript;
         if (transcript is not null)
@@ -186,6 +189,15 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         }
 
         layout.PropertyChanged += OnLayoutChanged;
+        if (history is not null)
+        {
+            history.HasUnsaved = keys => !IsBulk && Editor.HasStaged(keys);
+            history.SaveUnsaved = Editor.SaveStagedAsync;
+            history.DiscardUnsaved = Editor.DiscardStaged;
+            history.ShowPicture = ShowPictureAsync;
+            UpdateHistoryOpen();
+        }
+
         if (guard is not null)
         {
             // Closing the panel is guarded here; the guard registration is dropped on dispose.
@@ -196,6 +208,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             layout.Details.PropertyChanged += OnPanelChanged;
         }
     }
+
+    /// <summary>
+    /// Gets the History tab, or <see langword="null"/> when the panel has none.
+    /// </summary>
+    public HistoryTabViewModel? History { get; }
 
     /// <summary>
     /// Gets the Transcript tab, or <see langword="null"/> when the panel has none.
@@ -426,7 +443,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     }
 
     /// <summary>
-    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical, 2 for Transcript (videos only).
+    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical, 2 for Transcript (videos only), 3 for History.
     /// </summary>
     public int SelectedTab
     {
@@ -443,6 +460,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             {
                 (int)DetailsTab.Technical => DetailsTab.Technical,
                 (int)DetailsTab.Transcript when HasTranscriptTab => DetailsTab.Transcript,
+                (int)DetailsTab.History => DetailsTab.History,
                 _ => DetailsTab.Overview,
             };
         }
@@ -893,10 +911,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
     private void OnDetailsVisibilityChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SidePanel.IsExpanded) && !layout.Details.IsExpanded)
+        if (e.PropertyName != nameof(SidePanel.IsExpanded))
+        {
+            return;
+        }
+
+        if (!layout.Details.IsExpanded)
         {
             Animation?.Pause();
         }
+
+        UpdateHistoryOpen();
     }
 
     private void SetAnimation(AnimatedPreviewViewModel? animation)
@@ -948,6 +973,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
                 break;
             case nameof(ShellLayout.DetailsTab):
                 OnPropertyChanged(nameof(SelectedTab));
+                UpdateHistoryOpen();
                 break;
         }
     }
@@ -1339,6 +1365,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
         var sameItem = item is not null && Item?.Id == item.Id;
         Item = item;
+        History?.SetItem(item?.Id, item is not null && IsBulk ? item.FileName : null);
         RefreshCard();
         _ = PairedFiles?.LoadAsync(item?.Id);
 
@@ -1362,6 +1389,29 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             PreviewImageSize = TechnicalRowBuilder.ShownSize(item?.Technical) is { } size ? new Size(size.Width, size.Height) : default;
         }
         regions.Details = item is null ? null : this;
+    }
+
+    // The History tab reads only while it can be seen.
+    private void UpdateHistoryOpen() => History?.SetOpen(layout.DetailsTab == DetailsTab.History && layout.Details.IsExpanded);
+
+    // The picture a RAW file is hidden behind by now shows instead of it (D1257); the next selection takes over.
+    private async Task ShowPictureAsync(Id<MediaItem> picture)
+    {
+        var load = ++loads;
+        _ = grid().RefreshNowAsync();
+        try
+        {
+            var item = await sender.Send(new GetItemDetailsQuery(picture));
+            if (load == loads && item is not null)
+            {
+                Show(item);
+                await LoadPreviewAsync(item);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoadFailed(logger, ex);
+        }
     }
 
     private void SetPreview(PreviewImage? image)

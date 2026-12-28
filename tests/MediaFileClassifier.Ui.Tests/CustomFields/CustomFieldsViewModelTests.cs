@@ -122,6 +122,35 @@ public sealed class CustomFieldsViewModelTests
         Assert.True(closed);
         Assert.Equal(items, bed.Model.ItemsToShow!.Value.Ids);
         Assert.Equal($"Event: doesn't fit {type}", bed.Model.ItemsToShow.Value.Label);
+
+        // The type change is dropped, so closing has nothing to ask about.
+        Assert.Equal(0, bed.Dialogs.UnsavedAsked);
+        Assert.False(bed.Model.Editor!.IsDirty);
+    });
+
+    [Theory]
+    [InlineData(UnsavedChangesChoice.Stay, false)]
+    [InlineData(UnsavedChangesChoice.Discard, true)]
+    public Task ShowingItemsAsksAboutOtherUnsavedChanges(UnsavedChangesChoice answer, bool shown) => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        bed.Add("Event", CustomFieldType.Text, used: 5);
+        bed.Sender.Check = new CustomFieldTypeCheck(5, [Id<MediaItem>.New()], 0);
+        bed.Dialogs.Unsaved = answer;
+        await bed.Model.LoadAsync();
+        var editor = bed.Model.Editor!;
+        var closed = false;
+        bed.Model.CloseRequested += (_, _) => closed = true;
+
+        editor.Name = "Occasion";
+        editor.SelectedType = editor.Types.Single(option => option.Type == CustomFieldType.Number);
+        await TestWait.UntilAsync(() => editor.TypeCheckText is not null, () => "the type check");
+        bed.Model.ShowItemsCommand.Execute(null);
+
+        Assert.Equal(1, bed.Dialogs.UnsavedAsked);
+        Assert.Equal(shown, closed);
+        Assert.Equal(shown, bed.Model.ItemsToShow is not null);
+        Assert.Equal(!shown, bed.Model.Editor!.IsDirty);
     });
 
     [Theory]
@@ -202,7 +231,7 @@ public sealed class CustomFieldsViewModelTests
         bed.Model.Editor!.Name = "Trip";
 
         bed.Model.SelectedRow = bed.Model.Fields[1];
-        await TestWait.UntilAsync(() => bed.Model.SelectedRow?.Name == open && bed.Model.Editor!.Original!.Field.Name == open, () => bed.Model.SelectedRow?.Name ?? "nothing selected");
+        await TestWait.UntilAsync(() => bed.Model.SelectedRow?.Name == open && bed.Model.Editor?.Original?.Field.Name == open, () => bed.Model.SelectedRow?.Name ?? "nothing selected");
 
         Assert.Equal(1, bed.Dialogs.UnsavedAsked);
         Assert.Equal(saves, bed.Sender.Changes.Count);

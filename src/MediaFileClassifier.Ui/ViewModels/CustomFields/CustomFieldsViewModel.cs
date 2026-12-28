@@ -447,14 +447,25 @@ public sealed partial class CustomFieldsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ShowItems()
+    private async Task ShowItemsAsync()
     {
         if (Editor is not { Original: { } original, NotFitting: { NotFitting.Count: > 0 } check } editor)
         {
             return;
         }
 
-        ItemsToShow = (check.NotFitting, localizer.Format("CustomFields_ItemsChip", original.Field.Name, editor.SelectedType.Name));
+        var list = (check.NotFitting, localizer.Format("CustomFields_ItemsChip", original.Field.Name, editor.SelectedType.Name));
+
+        // The type change can't be saved, so it is dropped without a question; other unsaved changes still ask.
+        editor.SelectedType = editor.Types.First(option => option.Type == original.Field.Type);
+        if (!await LeaveEditorAsync())
+        {
+            return;
+        }
+
+        // After Discard the editor still holds the changes, and closing the window would ask about them again.
+        Revert();
+        ItemsToShow = list;
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 

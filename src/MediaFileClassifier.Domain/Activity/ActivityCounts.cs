@@ -59,4 +59,19 @@ public static class ActivityCounts
     /// Set to 1 on the row of an undone metadata import.
     /// </summary>
     public const string Undone = "undone";
+
+    /// <summary>
+    /// XMP sidecars created or updated.
+    /// </summary>
+    public const string SidecarsWritten = "sidecarsWritten";
+
+    /// <summary>
+    /// Files without an updated sidecar because it, or the folder, is read-only.
+    /// </summary>
+    public const string SidecarsReadOnly = "sidecarsReadOnly";
+
+    /// <summary>
+    /// Files whose sidecar is damaged and was left as it is.
+    /// </summary>
+    public const string SidecarsDamaged = "sidecarsDamaged";
 }

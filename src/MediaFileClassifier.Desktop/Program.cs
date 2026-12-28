@@ -142,6 +142,7 @@ internal static partial class Program
 
             // RAW files are paired with their JPEG or HEIC as files are imported, moved and removed (E03-S08-T06).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Pairs.ItemPairMaintainer>().Start();
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Sidecars.SidecarSynchronizer>().Start();
 
             // Exact duplicate groups follow the items as they are imported, changed and removed (E12-S01-T02).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Duplicates.DuplicateGroupMaintainer>().Start();

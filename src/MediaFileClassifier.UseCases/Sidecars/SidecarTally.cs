@@ -1,0 +1,35 @@
+using MediaFileClassifier.Domain.Libraries;
+
+namespace MediaFileClassifier.UseCases.Sidecars;
+
+/// <summary>
+/// What one run did to the sidecars of a folder (E07-S10-T03).
+/// </summary>
+/// <param name="Folder">The folder.</param>
+public sealed record SidecarTally(IndexedFolder Folder)
+{
+    /// <summary>
+    /// Gets the number of sidecars created or updated.
+    /// </summary>
+    public int Written { get; init; }
+
+    /// <summary>
+    /// Gets the number of files skipped because their folder or sidecar is read-only.
+    /// </summary>
+    public int ReadOnly { get; init; }
+
+    /// <summary>
+    /// Gets the number of files skipped because their sidecar is damaged (D1204).
+    /// </summary>
+    public int Damaged { get; init; }
+
+    /// <summary>
+    /// Gets the number of files whose sidecar couldn't be written for another reason, e.g. it stayed open in another program.
+    /// </summary>
+    public int Failed { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a sidecar couldn't be written.
+    /// </summary>
+    public bool HasProblems => ReadOnly + Damaged + Failed > 0;
+}

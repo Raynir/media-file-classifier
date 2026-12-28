@@ -1,0 +1,34 @@
+using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Monitoring;
+using MediatR;
+
+namespace MediaFileClassifier.UseCases.Sidecars;
+
+/// <summary>
+/// Tells the synchronizer about changed items and about folders whose drive is back (E07-S10-T03).
+/// </summary>
+/// <param name="synchronizer">Writes the sidecars.</param>
+public sealed class SidecarChangeHandler(SidecarSynchronizer synchronizer) : INotificationHandler<ItemsMetadataChanged>, INotificationHandler<FoldersReconnected>
+{
+    // What a sidecar can hold; favorites and custom fields have no place in it.
+    private const ItemMetadataChange Written = ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.Analysis;
+
+    /// <inheritdoc />
+    public Task Handle(ItemsMetadataChanged notification, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        if ((notification.Change & Written) != 0)
+        {
+            synchronizer.Request(notification.ItemIds);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task Handle(FoldersReconnected notification, CancellationToken cancellationToken)
+    {
+        synchronizer.Request();
+        return Task.CompletedTask;
+    }
+}

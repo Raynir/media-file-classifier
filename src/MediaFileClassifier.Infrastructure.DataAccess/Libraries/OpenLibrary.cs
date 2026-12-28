@@ -50,6 +50,7 @@ internal sealed class OpenLibrary : IOpenLibrary
         var items = new MediaItemRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<MediaItemRepository>());
         Items = items;
         Pairs = new ItemPairRepository(connections, writer, items);
+        SidecarChanges = new SidecarChangeReader(connections);
         var metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Metadata = metadata;
         MetadataHistory = new MetadataHistoryRepository(connections, writer, metadata, timeProvider);
@@ -186,6 +187,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IItemPairRepository Pairs { get; }
+
+    /// <inheritdoc />
+    public Abstractions.Sidecars.ISidecarChangeReader SidecarChanges { get; }
 
     /// <inheritdoc />
     public IReviewQueue ReviewQueue { get; }

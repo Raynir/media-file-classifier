@@ -137,6 +137,11 @@ public interface IOpenLibrary : IAsyncDisposable
     IItemPairRepository Pairs { get; }
 
     /// <summary>
+    /// Gets the changes the XMP sidecars don't have yet (E07-S10-T03).
+    /// </summary>
+    Sidecars.ISidecarChangeReader SidecarChanges { get; }
+
+    /// <summary>
     /// Gets the review queue and progress (E08-S01).
     /// </summary>
     Review.IReviewQueue ReviewQueue { get; }

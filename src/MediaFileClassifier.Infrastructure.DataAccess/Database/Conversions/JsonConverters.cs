@@ -93,7 +93,11 @@ internal sealed class LibrarySettingsConverter()
             settings.ConfidenceThreshold == LibrarySettings.DefaultConfidenceThreshold ? null : settings.ConfidenceThreshold,
             settings.ReviewPageSize == LibrarySettings.DefaultReviewPageSize ? null : settings.ReviewPageSize,
             settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize,
-            settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null),
+            settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null,
+            settings.SidecarsEnabled ? true : null,
+            settings.SidecarFolders.Count > 0
+                ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll))]
+                : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -113,6 +117,16 @@ internal sealed class LibrarySettingsConverter()
             LastFilters = stored.LastFilters ?? string.Empty,
             CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
             ProcessingPaused = stored.ProcessingPaused ?? false,
+            SidecarsEnabled = stored.SidecarsEnabled ?? false,
+
+            // A mode this version doesn't know writes nothing: the safe choice for files next to the user's media.
+            SidecarFolders = [.. (stored.SidecarFolders ?? []).Select(folder => new SidecarFolder(
+                new Id<IndexedFolder>(folder.FolderId),
+                Enum.TryParse<SidecarMode>(folder.Mode, out var mode) && Enum.IsDefined(mode) ? mode : SidecarMode.Off)
+            {
+                Position = folder.Position,
+                WritesAll = folder.WritesAll,
+            })],
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
             ConfidenceThreshold = stored.ConfidenceThreshold is >= 0 and <= 1 and var confidence ? confidence : LibrarySettings.DefaultConfidenceThreshold,
@@ -242,7 +256,14 @@ internal sealed record LibrarySettingsJson(
     double? ConfidenceThreshold = null,
     int? ReviewPageSize = null,
     int? ReviewTileSize = null,
-    string? CollectionsExpanded = null);
+    string? CollectionsExpanded = null,
+    bool? SidecarsEnabled = null,
+    SidecarFolderJson[]? SidecarFolders = null);
+
+/// <summary>
+/// Stored shape of <see cref="SidecarFolder"/>.
+/// </summary>
+internal sealed record SidecarFolderJson(Guid FolderId, string Mode, long? Position = null, bool WritesAll = false);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

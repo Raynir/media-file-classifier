@@ -14,6 +14,10 @@ command view.details-expanded
 select jpeg-exif.jpg
 wait 800ms
 
+# 60 older edits: more than one page, and older than the shorter periods chosen below.
+seed-history 60 100 jpeg-exif.jpg
+wait 500ms
+
 # Two edits of the user's own, the second with a long description.
 focus ValueBox
 key Ctrl+A
@@ -52,8 +56,20 @@ shot 04-tab-narrow-light
 window 1400x1300
 wait 500ms
 
+# The end of the list loads the older page; End again reaches the oldest entry.
+focus Changes
+key End
+wait 1500ms
+shot 04b-end-of-first-page
+key End
+wait 800ms
+shot 04c-older-loaded
+key Home
+wait 500ms
+
 # Open the second card with the keyboard, then its buttons.
 focus Changes
+key Home
 key Down
 key Right
 wait 500ms
@@ -61,6 +77,7 @@ shot 05-expanded-light
 
 # Restore all of the newest change with several fields: the popup, Esc, then Restore.
 focus Changes
+key Home
 key Down
 key Tab
 key Space
@@ -74,6 +91,7 @@ shot 07-after-esc
 command view.theme-dark
 wait 500ms
 focus Changes
+key Home
 key Down
 key Tab
 key Space
@@ -88,6 +106,33 @@ command view.theme-light
 wait 500ms
 shot 10-restored-light
 
+# With several items selected and a clashing bulk edit staged, the popup says so.
+command edit.select-all
+wait 800ms
+details-tab overview
+focus ValueBox
+type One title for all of them
+wait 500ms
+details-tab history
+wait 800ms
+focus Changes
+key Home
+key Tab
+key Space
+wait-for popup
+wait 500ms
+popup-shot 10b-bulk-unsaved-light
+popup-key Escape
+wait-for no-popup
+details-tab overview
+focus CancelButton
+key Space
+wait 500ms
+select jpeg-exif.jpg
+wait 800ms
+details-tab history
+wait 500ms
+
 # A restore over unsaved changes asks first.
 details-tab overview
 scroll-to TagInput
@@ -98,6 +143,7 @@ wait 500ms
 details-tab history
 wait 500ms
 focus Changes
+key Home
 key Tab
 key Space
 wait-for popup
@@ -115,6 +161,16 @@ dialog-shot 12-settings-light
 dialog-scroll ClearHistoryButton
 wait 500ms
 dialog-shot 13-section-light
+
+# A shorter period than the seeded entries are old asks before it deletes them; Cancel keeps them.
+dialog-focus RetentionBox
+dialog-key Up
+wait 800ms
+dialog-scroll ConfirmDeleteButton
+dialog-shot 13b-shorter-period-light
+dialog-click CancelDeleteButton
+wait 500ms
+dialog-scroll ClearHistoryButton
 dialog-click ClearHistoryButton
 wait 800ms
 dialog-scroll ConfirmDeleteButton

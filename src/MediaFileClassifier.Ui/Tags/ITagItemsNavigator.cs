@@ -45,7 +45,7 @@ public sealed class TagItemsNavigator(IServiceProvider services) : ITagItemsNavi
         services.GetService<NavigationPanelViewModel>()?.HighlightEntry(LibraryNavigation.SectionKey, LibraryNavigation.TagsKey);
         if (services.GetService<TagsViewModel>() is { } tags)
         {
-            tags.SelectedTab = TagPageTab.Changes;
+            tags.ShowChanges();
         }
     }
 

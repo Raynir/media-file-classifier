@@ -57,15 +57,7 @@ public sealed partial class TagsView : UserControl
             window.Activated += OnWindowActivated;
         }
 
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (model is null || model.SelectedTab == TagPageTab.Tags)
-                {
-                    FindBox.Focus();
-                }
-            },
-            DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(FocusShownTab, DispatcherPriority.Loaded);
     }
 
     /// <inheritdoc />
@@ -106,6 +98,7 @@ public sealed partial class TagsView : UserControl
             model.RowsRefreshed -= OnRowsRefreshed;
             model.PropertyChanged -= OnModelChanged;
             model.RowFocusRequested -= OnRowFocusRequested;
+            model.ChangesFocusRequested -= OnChangesFocusRequested;
         }
 
         model = next;
@@ -115,6 +108,7 @@ public sealed partial class TagsView : UserControl
             model.RowsRefreshed += OnRowsRefreshed;
             model.PropertyChanged += OnModelChanged;
             model.RowFocusRequested += OnRowFocusRequested;
+            model.ChangesFocusRequested += OnChangesFocusRequested;
             UpdateTickAll();
         }
     }
@@ -294,10 +288,71 @@ public sealed partial class TagsView : UserControl
     {
         if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
         {
-            FindBox.Focus();
-            FindBox.SelectAll();
+            if (model?.SelectedTab == TagPageTab.Rules)
+            {
+                Tab<TagRulesView>()?.FocusFind();
+            }
+            else
+            {
+                FindBox.Focus();
+                FindBox.SelectAll();
+            }
+
             e.Handled = true;
         }
+    }
+
+    // A tab's content exists only while it is selected.
+    private T? Tab<T>()
+        where T : Control => this.GetVisualDescendants().OfType<T>().FirstOrDefault();
+
+    // Also used when the page opens: each tab has its own first stop.
+    private void FocusShownTab()
+    {
+        switch (model?.SelectedTab ?? TagPageTab.Tags)
+        {
+            case TagPageTab.Rules:
+                Tab<TagRulesView>()?.FocusFind();
+                break;
+            case TagPageTab.Changes:
+                FocusNewestChange();
+                break;
+            default:
+                FindBox.Focus();
+                break;
+        }
+    }
+
+    private void OnChangesFocusRequested(object? sender, EventArgs e) => Dispatcher.UIThread.Post(FocusNewestChange, DispatcherPriority.Loaded);
+
+    private void FocusNewestChange()
+    {
+        if (Tab<TagChangesView>()?.FocusNewest() == true || model is null)
+        {
+            return;
+        }
+
+        ChangesTab.Focus(NavigationMethod.Tab);
+        if (model.Changes.HasNoChanges)
+        {
+            return;
+        }
+
+        // Still being read: the row takes the focus when it comes, unless the user has moved on.
+        var changes = model.Changes;
+        void OnRead(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(TagChangesViewModel.HasRows) or nameof(TagChangesViewModel.HasNoChanges))
+            {
+                changes.PropertyChanged -= OnRead;
+                if (ChangesTab.IsKeyboardFocusWithin)
+                {
+                    Dispatcher.UIThread.Post(() => Tab<TagChangesView>()?.FocusNewest(), DispatcherPriority.Loaded);
+                }
+            }
+        }
+
+        changes.PropertyChanged += OnRead;
     }
 
     private int IndexOf(TagRowViewModel row)

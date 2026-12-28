@@ -246,6 +246,20 @@ public sealed partial class TagsViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Raised when the page is asked to show its newest change, which takes the focus.
+    /// </summary>
+    public event EventHandler? ChangesFocusRequested;
+
+    /// <summary>
+    /// Goes to the Changes tab and its newest change.
+    /// </summary>
+    public void ShowChanges()
+    {
+        SelectedTab = TagPageTab.Changes;
+        ChangesFocusRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Gets the last read of the Changes tab, for tests.
     /// </summary>
     public Task ChangesLoading { get; private set; } = Task.CompletedTask;

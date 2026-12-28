@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace MediaFileClassifier.Ui.Views.Tags;
 
@@ -14,6 +15,23 @@ public sealed partial class TagChangesView : UserControl
     /// Initializes a new instance of the <see cref="TagChangesView"/> class.
     /// </summary>
     public TagChangesView() => InitializeComponent();
+
+    /// <summary>
+    /// Selects the newest change and gives it the focus.
+    /// </summary>
+    /// <returns><see langword="false"/> when there is no row to take it.</returns>
+    public bool FocusNewest()
+    {
+        if (ChangeList.ItemCount == 0)
+        {
+            return false;
+        }
+
+        ChangeList.SelectedIndex = 0;
+        ChangeList.ScrollIntoView(0);
+        ChangeList.UpdateLayout();
+        return ChangeList.ContainerFromIndex(0)?.Focus(NavigationMethod.Tab) == true;
+    }
 
     /// <inheritdoc />
     protected override void OnSizeChanged(SizeChangedEventArgs e)

@@ -29,6 +29,7 @@
                ItemsSource="{Binding Rows}"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                Grid.IsSharedSizeScope="True"
+               KeyboardNavigation.TabNavigation="Continue"
                AutomationProperties.Name="{l:Loc Tags_Changes_List}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:TagChangeRowViewModel">

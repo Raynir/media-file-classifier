@@ -35,7 +35,7 @@
                Text="{Binding SearchText, Mode=TwoWay}"
                AutomationProperties.Name="{l:Loc Tags_Rules_Find}">
         <TextBox.InnerLeftContent>
-          <PathIcon Classes="Small" Margin="8,0,0,0" Data="{StaticResource Icon.Search}" />
+          <PathIcon Classes="Small" Margin="{DynamicResource Padding.Compact}" Data="{StaticResource Icon.Search}" />
         </TextBox.InnerLeftContent>
       </TextBox>
       <WrapPanel Grid.Column="1" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">

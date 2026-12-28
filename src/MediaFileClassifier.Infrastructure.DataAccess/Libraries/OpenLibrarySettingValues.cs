@@ -35,6 +35,9 @@ public sealed class OpenLibrarySettingValues : ILibrarySettingValues
         [KnownSettings.CollectionsExpanded.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.CollectionsExpanded),
             (settings, json) => settings with { CollectionsExpanded = json.GetString() ?? string.Empty }),
+        [KnownSettings.TagsSort.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.TagsSort),
+            (settings, json) => settings with { TagsSort = json.GetString() ?? string.Empty }),
     };
 
     private readonly ILibrarySession session;

@@ -260,6 +260,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedTranscriptAsync(step.Argument);
             case "seed-runs":
                 return await SeedRunsAsync(step.Argument);
+            case "seed-history":
+                return await SeedHistoryAsync(step.Argument);
             case "seed-confidence":
                 return await SeedConfidenceAsync(step.Argument);
             case "choose-keyframe":
@@ -1271,6 +1273,37 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     // Two describer runs need the AI model. This applies two completed runs as the analysis does, keeping the first as
     // the previous run, so the item has runs to compare (E08-S06): "differ" changes the title, the description, the
     // objects and the tags, and gives the title a user edit before the second run; "agree" gives both runs the same results.
+    private async Task<string> SeedHistoryAsync(string argument)
+    {
+        var parts = argument.Split(' ', 3);
+        var count = int.Parse(parts[0], CultureInfo.InvariantCulture);
+        var days = int.Parse(parts[1], CultureInfo.InvariantCulture);
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, parts[2], StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{parts[2]}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var clock = (SmokeTimeProvider)services.GetRequiredService<TimeProvider>();
+        clock.Behind = TimeSpan.FromDays(days);
+        try
+        {
+            for (var edit = 1; edit <= count; edit++)
+            {
+                var title = FieldValue.FromText(string.Create(CultureInfo.InvariantCulture, $"Seeded title {edit}"));
+                await library.Metadata.UpdateAsync(
+                    summary.Id,
+                    new MetadataOperation(MetadataOperationKind.Edit),
+                    metadata => metadata.EditValue(DescriptiveField.Title, title, clock.GetUtcNow()));
+            }
+        }
+        finally
+        {
+            clock.Behind = TimeSpan.Zero;
+        }
+
+        return $"{count} edits from {days} days ago";
+    }
+
     private async Task<string> SeedRunsAsync(string argument)
     {
         var space = argument.IndexOf(' ', StringComparison.Ordinal);
@@ -1366,7 +1399,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     {
         if (!Enum.TryParse<MediaFileClassifier.Ui.Shell.DetailsTab>(name, ignoreCase: true, out var tab))
         {
-            throw new SmokeStepException("expected overview, technical or transcript");
+            throw new SmokeStepException("expected overview, technical, transcript or history");
         }
 
         var panel = services.GetRequiredService<DetailsPanelViewModel>();
@@ -1626,6 +1659,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             else if (control is Button { Flyout: Avalonia.Controls.Primitives.FlyoutBase { IsOpen: true } flyout })
             {
                 content = (flyout as Flyout)?.Content as Control;
+            }
+            else if (Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(control) is Flyout { IsOpen: true } attached)
+            {
+                content = attached.Content as Control;
             }
             else if (control.ContextFlyout is Avalonia.Controls.Primitives.FlyoutBase { IsOpen: true } contextFlyout)
             {

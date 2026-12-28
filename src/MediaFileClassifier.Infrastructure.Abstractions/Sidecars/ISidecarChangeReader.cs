@@ -38,6 +38,24 @@ public interface ISidecarChangeReader
     Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadKeysAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, long after, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads which of the user's own fields and tags of items changed, over the whole history. Values that only an AI run
+    /// or the file gave are left out.
+    /// </summary>
+    /// <param name="itemIds">The items.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The keys of the items that have such changes.</returns>
+    Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadUserKeysAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lists the other files with an item's name, such as the JPEG of a RAW file. They may use the same sidecar, or
+    /// become a pair with it.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The items in the same directory whose path differs only in the extension.</returns>
+    Task<IReadOnlyList<Id<MediaItem>>> ListSameNameItemsAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets the position that is safe to store. The history has one line for all the analyzers of an item's first
     /// analysis (and for its first import), so while that job isn't finished, later results come without a line of
     /// their own, and the item has to be looked at again after a restart.

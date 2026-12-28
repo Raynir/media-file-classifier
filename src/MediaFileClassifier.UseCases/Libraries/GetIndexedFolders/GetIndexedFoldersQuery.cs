@@ -43,7 +43,7 @@ public enum IndexedFolderState
 public sealed record IndexedFolderSummary(IndexedFolder Folder, IndexedFolderState State, int ItemCount, int ExcludedCount)
 {
     /// <summary>
-    /// Gets whether its files get XMP sidecars (DNEW-565).
+    /// Gets whether its files get XMP sidecars (D1276).
     /// </summary>
     public SidecarMode SidecarMode { get; init; }
 }

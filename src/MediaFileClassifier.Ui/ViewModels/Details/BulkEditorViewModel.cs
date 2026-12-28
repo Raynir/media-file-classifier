@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -427,6 +428,34 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     /// <param name="chip">The tag.</param>
     [RelayCommand]
     public void UndoTag(BulkTagViewModel? chip) => Stage(chip, TagStage.Unchanged, chip is { IsStaged: true });
+
+    // What a restore from the history would be overwritten by at the next save (E07-S07). Tags count as one, as in the
+    // single item's editor.
+    internal bool HasStaged(IReadOnlyList<MetadataKey> keys) => StagedFields(keys).Any() || StagedTags(keys);
+
+    internal void DiscardStaged(IReadOnlyList<MetadataKey> keys)
+    {
+        foreach (var field in StagedFields(keys).ToList())
+        {
+            field.Discard();
+        }
+
+        if (StagedTags(keys))
+        {
+            ApplyTags(shown);
+            NewTagText = string.Empty;
+            TagError = null;
+            ClearHint();
+        }
+
+        UpdateDirty();
+    }
+
+    private IEnumerable<BulkFieldViewModel> StagedFields(IReadOnlyList<MetadataKey> keys) =>
+        Fields.Where(field => field.ToEdit() is not null && keys.Contains(MetadataKey.Of(field.Field)));
+
+    private bool StagedTags(IReadOnlyList<MetadataKey> keys) =>
+        keys.Any(key => key.Tag is not null) && Tags.Any(chip => chip.Stage != TagStage.Unchanged);
 
     /// <summary>
     /// Lists the edits the staged changes stand for: nothing for a field the user didn't touch.

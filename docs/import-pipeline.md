@@ -10,7 +10,7 @@ Adding folders to a library (`AddLibraryFoldersCommand`, `docs/indexed-folders.m
 |-------|------|-----|-----|--------------|
 | `import.discover` | I/O | folder | `import` | Runs `IFolderDiscovery` (`docs/file-discovery.md`). After each written batch (100 items, or the first item waited a second) it queues `import.fingerprint` for the new items, so they're processed while the scan goes on. |
 | `import.fingerprint` | I/O | item | `import` | The quick fingerprint (`docs/media-identity.md`). |
-| `import.media` | CPU | item | `import` | Detects the format again, extracts the technical metadata, and makes the thumbnails. Then it stores the item as **Pending** with its metadata in one transaction, publishes `MediaItemRegistered`, and queues `hash.content`. |
+| `import.media` | CPU | item | `import` | Detects the format again, extracts the technical metadata, and makes the thumbnails. A new file also gets the values of its XMP sidecar (`docs/metadata-service.md`). Then it stores the item as **Pending** with its metadata in one transaction, publishes `MediaItemRegistered`, and queues `hash.content`. |
 | `hash.content` | I/O | item | `full-hash` | The full content hash and, for images, the perceptual hash. |
 
 - **Full hashing** runs in the folder's `full-hash` job at the low `JobPriority.FullHashing`, so it never slows an import down. `FullHashJobs` adds to the folder's unfinished hash job, or to the last one it used, which goes back to the queue if it had finished; it makes a new one when there's none or it was cancelled.

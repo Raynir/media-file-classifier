@@ -237,4 +237,7 @@ public enum DetailsTab
 
     /// <summary>A video's transcript (E06-S09-T06).</summary>
     Transcript,
+
+    /// <summary>The History tab (E07-S07).</summary>
+    History,
 }

@@ -72,6 +72,17 @@ public static class KnownSettings
     };
 
     /// <summary>
+    /// Whether new files take their title, description and keywords from an XMP sidecar next to them (E07-S10-T05). It's
+    /// stored in the library and doesn't depend on <see cref="SidecarsEnabled"/>.
+    /// </summary>
+    public static readonly BooleanSetting ReadsSidecars = new(
+        "sidecars.read", SettingScope.Library, SettingCategories.Library, "Setting_ReadsSidecars", defaultValue: true)
+    {
+        HelpKey = "Setting_ReadsSidecars_Help",
+        Order = 305,
+    };
+
+    /// <summary>
     /// Whether the library's folders are monitored for changes (E04-S06-T01): turned off, no folder is watched, and the
     /// library only changes through rescans. It's stored in the library; each folder's own mode comes on top.
     /// </summary>

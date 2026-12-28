@@ -161,7 +161,7 @@
                               Command="{Binding UndoCommand}"
                               IsVisible="{Binding HasStagedAction}" />
                     </StackPanel>
-                    <TextBox Text="{Binding Text}"
+                    <TextBox x:Name="ValueBox" Text="{Binding Text}"
                              PlaceholderText="{Binding Placeholder}"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"

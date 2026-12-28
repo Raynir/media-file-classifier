@@ -130,11 +130,12 @@ public sealed class LibrarySettingsUpdateTests : IAsyncLifetime
         Assert.False(bed.Library.Library.Settings.SidecarsEnabled);
 
         await bed.Library.UpdateSettingsAsync(
-            settings => settings.With(folder) with { SidecarsEnabled = true, HistoryRetention = HistoryRetention.ThirtyDays }, Token);
+            settings => settings.With(folder) with { SidecarsEnabled = true, ReadsSidecars = false, HistoryRetention = HistoryRetention.ThirtyDays }, Token);
         await bed.ReopenAsync();
 
         var settings = bed.Library.Library.Settings;
         Assert.True(settings.SidecarsEnabled);
+        Assert.False(settings.ReadsSidecars);
         Assert.Equal([folder], settings.SidecarFolders);
         Assert.Equal(HistoryRetention.ThirtyDays, settings.HistoryRetention);
     }
@@ -159,5 +160,6 @@ public sealed class LibrarySettingsUpdateTests : IAsyncLifetime
         var settings = bed.Library.Library.Settings;
         Assert.Equal((321, retention, sidecars), (settings.ThumbnailTileSize, settings.HistoryRetention, settings.SidecarsEnabled));
         Assert.Empty(settings.SidecarFolders);
+        Assert.True(settings.ReadsSidecars);
     }
 }

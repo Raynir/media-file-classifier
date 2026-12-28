@@ -8918,7 +8918,7 @@ Destination: {2}</value>
     <value>+{0} waiting</value>
   </data>
   <data name="Tags_Running_Name" xml:space="preserve">
-    <value>{0} {1} percent</value>
+    <value>{0}, {1} percent</value>
   </data>
   <data name="Tags_Done_Rename" xml:space="preserve">
     <value>{0} was renamed to {1} on {2}.</value>

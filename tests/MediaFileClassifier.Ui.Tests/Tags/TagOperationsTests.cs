@@ -164,7 +164,7 @@ public class TagOperationsTests
 
         Assert.Equal("Merging puppy into dog…", bed.Model.OperationText);
         Assert.Equal("19 of 50 items", bed.Model.OperationProgressText);
-        Assert.Equal("Merging puppy into dog 38 percent", bed.Model.OperationName);
+        Assert.Equal("Merging puppy into dog, 38 percent", bed.Model.OperationName);
         Assert.Equal("+1 waiting", bed.Model.OperationWaitingText);
         Assert.True(bed.Row("puppy").IsBusy);
         Assert.False(bed.Model.DeleteCommand.CanExecute(bed.Row("sofa")));

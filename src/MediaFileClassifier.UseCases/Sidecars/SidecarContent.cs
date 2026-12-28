@@ -13,18 +13,20 @@ internal static class SidecarContent
     /// Makes the update.
     /// </summary>
     /// <param name="metadata">The metadata shown for the file.</param>
-    /// <param name="changed">The fields and tags known to have changed. One that is gone now is taken out of the sidecar.</param>
+    /// <param name="changed">The fields and tags known to have changed. One that is gone now is taken out of the sidecar,
+    /// and a tag that is still there gets its current spelling.</param>
     /// <returns>The update, or null if there is nothing to write or take out.</returns>
     public static SidecarUpdate? Of(ItemMetadata metadata, IReadOnlySet<MetadataKey> changed)
     {
         var tags = metadata.GetEffectiveTags().Select(tag => tag.Tag).ToList();
-        var shown = tags.Select(MetadataKey.Of).ToHashSet();
         var update = new SidecarUpdate
         {
             Title = Text(metadata, DescriptiveField.Title, changed),
             Description = Text(metadata, DescriptiveField.Description, changed),
             Tags = tags,
-            RemovedTags = [.. changed.Where(key => !shown.Contains(key)).Select(key => key.Tag).OfType<TagName>()],
+
+            // A key has no case, so "paris" renamed to "Paris" is named here too: the merger keeps the spelling in Tags.
+            RemovedTags = [.. changed.Select(key => key.Tag).OfType<TagName>()],
         };
         return update.Title == SidecarText.Keep && update.Description == SidecarText.Keep && tags.Count == 0 && update.RemovedTags.Count == 0
             ? null

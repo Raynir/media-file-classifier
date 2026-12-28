@@ -2,10 +2,10 @@ using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
-using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -39,8 +39,6 @@ public sealed partial class SidecarSynchronizer(
     /// </summary>
     internal const int BatchSize = 500;
 
-    private static readonly IReadOnlySet<MetadataKey> NoKeys = new HashSet<MetadataKey>();
-
     private readonly Lock gate = new();
     private readonly SidecarFolderWriter writer = writer;
     private readonly ISender sender = sender;
@@ -66,23 +64,23 @@ public sealed partial class SidecarSynchronizer(
     /// <summary>
     /// Looks for work after the usual wait, e.g. because a drive is back.
     /// </summary>
-    public void Request() => Request([]);
+    public void Request() => Request(new Dictionary<Id<MediaItem>, SidecarNeed>());
 
     /// <summary>
     /// Has the sidecars of items updated after the usual wait. The edit history names most changed items by itself, but
     /// not those of later analyzers in an item's first analysis.
     /// </summary>
-    /// <param name="itemIds">The changed items.</param>
-    public void Request(IReadOnlyCollection<Id<MediaItem>> itemIds)
+    /// <param name="items">The items, each with what is needed.</param>
+    public void Request(IReadOnlyDictionary<Id<MediaItem>, SidecarNeed> items)
     {
-        ArgumentNullException.ThrowIfNull(itemIds);
+        ArgumentNullException.ThrowIfNull(items);
         Attached? current;
         lock (gate)
         {
             current = attached;
         }
 
-        current?.Request(itemIds);
+        current?.Request(items);
     }
 
     /// <summary>
@@ -159,6 +157,8 @@ public sealed partial class SidecarSynchronizer(
     /// </summary>
     private sealed class Attached(SidecarSynchronizer owner, IOpenLibrary library) : IDisposable
     {
+        private static readonly Dictionary<Id<MediaItem>, SidecarNeed> NoItems = [];
+
         private readonly CancellationTokenSource stopping = new();
 
         // How far each folder really is. The stored position can be behind it, see ISidecarChangeReader.GetResumePositionAsync.
@@ -168,8 +168,8 @@ public sealed partial class SidecarSynchronizer(
         private readonly HashSet<Id<IndexedFolder>> retried = [];
 
         // The named items of folders that couldn't be reached or whose disk is full. Only the run uses it.
-        private readonly Dictionary<Id<IndexedFolder>, HashSet<Id<MediaItem>>> waiting = [];
-        private HashSet<Id<MediaItem>> named = [];
+        private readonly Dictionary<Id<IndexedFolder>, Dictionary<Id<MediaItem>, SidecarNeed>> waiting = [];
+        private Dictionary<Id<MediaItem>, SidecarNeed> named = [];
         private DateTimeOffset firstRequest;
         private DateTimeOffset lastRequest;
         private bool requested;
@@ -183,7 +183,7 @@ public sealed partial class SidecarSynchronizer(
         public void Start()
         {
             library.Metadata.Changed += OnMetadataChanged;
-            Request([]);
+            Request(NoItems);
         }
 
         public void Dispose()
@@ -198,7 +198,7 @@ public sealed partial class SidecarSynchronizer(
         }
 
         // Raised on the writer's thread, so this only takes note of the request.
-        public void Request(IReadOnlyCollection<Id<MediaItem>> itemIds)
+        public void Request(IReadOnlyDictionary<Id<MediaItem>, SidecarNeed> items)
         {
             lock (owner.gate)
             {
@@ -207,7 +207,7 @@ public sealed partial class SidecarSynchronizer(
                     return;
                 }
 
-                named.UnionWith(itemIds);
+                Add(named, items);
                 lastRequest = owner.clock.GetUtcNow();
                 if (!requested)
                 {
@@ -228,22 +228,30 @@ public sealed partial class SidecarSynchronizer(
             settings.SidecarsEnabled || settings.SidecarFolders.Any(folder => folder.Mode == SidecarMode.On || folder.Position is not null);
 
         // For the next run, which starts with the next request.
-        private void Keep(IReadOnlyCollection<Id<MediaItem>> items)
+        private void Keep(Dictionary<Id<MediaItem>, SidecarNeed> items)
         {
             lock (owner.gate)
             {
-                named.UnionWith(items);
+                Add(named, items);
             }
         }
 
-        private void Wait(Id<IndexedFolder> folderId, IEnumerable<Id<MediaItem>> items)
+        private static void Add(Dictionary<Id<MediaItem>, SidecarNeed> known, IEnumerable<KeyValuePair<Id<MediaItem>, SidecarNeed>> items)
+        {
+            foreach (var (id, need) in items)
+            {
+                known[id] = need.And(known.GetValueOrDefault(id));
+            }
+        }
+
+        private void Wait(Id<IndexedFolder> folderId, IEnumerable<KeyValuePair<Id<MediaItem>, SidecarNeed>> items)
         {
             if (!waiting.TryGetValue(folderId, out var known))
             {
                 waiting[folderId] = known = [];
             }
 
-            known.UnionWith(items);
+            Add(known, items);
         }
 
         private bool HasNamedItems()
@@ -254,13 +262,13 @@ public sealed partial class SidecarSynchronizer(
             }
         }
 
-        private void OnMetadataChanged(object? sender, EventArgs e) => Request([]);
+        private void OnMetadataChanged(object? sender, EventArgs e) => Request(NoItems);
 
         private async Task RunAsync(CancellationToken token)
         {
             while (true)
             {
-                HashSet<Id<MediaItem>> items = [];
+                Dictionary<Id<MediaItem>, SidecarNeed> items = [];
                 try
                 {
                     await WaitForPauseAsync(token).ConfigureAwait(false);
@@ -315,19 +323,27 @@ public sealed partial class SidecarSynchronizer(
             }
         }
 
-        private async Task SynchronizeAsync(HashSet<Id<MediaItem>> items, CancellationToken token)
+        private async Task SynchronizeAsync(Dictionary<Id<MediaItem>, SidecarNeed> items, CancellationToken token)
         {
             var folders = await library.Folders.GetAllAsync(token).ConfigureAwait(false);
             await ForgetAsync(folders, token).ConfigureAwait(false);
 
-            foreach (var group in (await library.Items.GetPathsAsync([.. items], token).ConfigureAwait(false)).GroupBy(item => item.FolderId, item => item.Id))
+            // A folder without sidecars has all its items written when they are turned on.
+            foreach (var group in (await library.Items.GetPathsAsync([.. items.Keys], token).ConfigureAwait(false))
+                .Where(item => library.Library.Settings.WritesSidecars(item.FolderId))
+                .GroupBy(item => item.FolderId, item => KeyValuePair.Create(item.Id, items[item.Id])))
             {
                 Wait(group.Key, group);
             }
 
             var tallies = new List<SidecarTally>();
-            foreach (var folder in folders.Where(folder => library.Library.Settings.WritesSidecars(folder.Id)))
+            foreach (var folder in folders)
             {
+                if (!await IsWantedAsync(folder, token).ConfigureAwait(false))
+                {
+                    continue;
+                }
+
                 // An offline folder keeps its position and goes on when it's back.
                 if (folder.Status == FolderStatus.Offline || !await owner.writer.IsReachableAsync(folder, token).ConfigureAwait(false))
                 {
@@ -339,11 +355,6 @@ public sealed partial class SidecarSynchronizer(
                 {
                     tallies.Add(tally);
                 }
-
-                if (tally.ReadOnly + tally.Failed > 0)
-                {
-                    await StoreAsync(library.Library.Settings.GetSidecarFolder(folder.Id) with { HasSkipped = true }, token).ConfigureAwait(false);
-                }
             }
 
             if (tallies.Count > 0)
@@ -351,6 +362,11 @@ public sealed partial class SidecarSynchronizer(
                 await ReportAsync(tallies).ConfigureAwait(false);
             }
         }
+
+        // Not when sidecars were turned off or the folder is being removed, also in the middle of a run.
+        private async Task<bool> IsWantedAsync(IndexedFolder folder, CancellationToken token) =>
+            library.Library.Settings.WritesSidecars(folder.Id)
+            && (await IndexedFolders.GetActiveAsync(library, token).ConfigureAwait(false)).Any(active => active.Id == folder.Id);
 
         // Drops the progress of folders that get no sidecars, so turning them on again writes every item (DNEW-567), and
         // the entries of removed folders.
@@ -368,7 +384,7 @@ public sealed partial class SidecarSynchronizer(
                     }
                     else if (!current.WritesSidecars(entry.FolderId) && entry.Position is not null)
                     {
-                        changed = changed.With(new SidecarFolder(entry.FolderId, entry.Mode));
+                        changed = changed.With(entry.Reset());
                     }
                 }
 
@@ -376,7 +392,7 @@ public sealed partial class SidecarSynchronizer(
             }
 
             var settings = library.Library.Settings;
-            foreach (var folder in positions.Keys.Where(id => !settings.WritesSidecars(id)).ToList())
+            foreach (var folder in positions.Keys.Union(waiting.Keys).Where(id => !settings.WritesSidecars(id)).ToList())
             {
                 positions.Remove(folder);
                 waiting.Remove(folder);
@@ -395,14 +411,20 @@ public sealed partial class SidecarSynchronizer(
             if (stored.Position is null)
             {
                 // Turned on just now. Changes made from here on come after this position, also while the items are written.
-                stored = stored with { Position = await library.SidecarChanges.GetLatestPositionAsync(token).ConfigureAwait(false), WritesAll = true };
-                await StoreAsync(stored, token).ConfigureAwait(false);
+                // Or folders were merged into this one meanwhile.
+                var latest = await library.SidecarChanges.GetLatestPositionAsync(token).ConfigureAwait(false);
+                stored = stored with { Position = latest, WritesAll = true, Since = stored.Since ?? latest };
+                positions.Remove(folder.Id);
+                await library.UpdateSettingsAsync(current => current.With(Progress(current, stored)), token).ConfigureAwait(false);
             }
 
             if (retried.Add(folder.Id) && stored.HasSkipped)
             {
                 stored = stored with { WritesAll = true, HasSkipped = false };
-                await StoreAsync(stored, token).ConfigureAwait(false);
+                if (!await StoreAsync(stored, token).ConfigureAwait(false))
+                {
+                    return tally;
+                }
             }
 
             var resume = stored.Position.Value;
@@ -410,8 +432,15 @@ public sealed partial class SidecarSynchronizer(
             var writesAll = stored.WritesAll;
             while (true)
             {
+                if (!await IsWantedAsync(folder, token).ConfigureAwait(false))
+                {
+                    return tally;
+                }
+
                 var changes = await library.SidecarChanges.ReadChangesAsync(folder.Id, position, BatchSize, token).ConfigureAwait(false);
-                if (await owner.writer.WriteAsync(library, changes.Items, tally, token).ConfigureAwait(false) is not { } counted)
+                var asked = waiting.GetValueOrDefault(folder.Id, []);
+                var changed = changes.Items.ToDictionary(item => item.Key, item => new SidecarNeed(item.Value).And(asked.GetValueOrDefault(item.Key)));
+                if (await owner.writer.WriteAsync(library, changed, tally, token).ConfigureAwait(false) is not { } counted)
                 {
                     return tally;
                 }
@@ -423,9 +452,9 @@ public sealed partial class SidecarSynchronizer(
                 }
 
                 // Before a position is stored that no longer covers them.
-                foreach (var batch in waiting.GetValueOrDefault(folder.Id, []).Except(changes.Items.Keys).Chunk(BatchSize))
+                foreach (var batch in asked.Where(item => !changed.ContainsKey(item.Key)).Chunk(BatchSize))
                 {
-                    if (await WriteItemsAsync(batch, tally, token).ConfigureAwait(false) is not { } sum)
+                    if (await owner.writer.WriteAsync(library, batch.ToDictionary(), tally, token).ConfigureAwait(false) is not { } sum)
                     {
                         return tally;
                     }
@@ -454,10 +483,15 @@ public sealed partial class SidecarSynchronizer(
                     resume = safe;
                 }
 
-                if (resume != stored.Position || writesAll != stored.WritesAll)
+                // The skipped files are stored with the position that leaves them behind.
+                var progress = stored with { Position = resume, WritesAll = writesAll, HasSkipped = stored.HasSkipped || tally.ReadOnly + tally.Failed > 0 };
+                if (progress != stored)
                 {
-                    stored = stored with { Position = resume, WritesAll = writesAll };
-                    await StoreAsync(stored, token).ConfigureAwait(false);
+                    stored = progress;
+                    if (!await StoreAsync(stored, token).ConfigureAwait(false))
+                    {
+                        return tally;
+                    }
                 }
 
                 if (changes.IsLast)
@@ -466,16 +500,16 @@ public sealed partial class SidecarSynchronizer(
                 }
             }
 
-            return writesAll ? await WriteAllAsync(folder, tally, token).ConfigureAwait(false) : tally;
+            return writesAll ? await WriteAllAsync(folder, stored, tally, token).ConfigureAwait(false) : tally;
         }
 
-        private async Task<SidecarTally> WriteAllAsync(IndexedFolder folder, SidecarTally tally, CancellationToken token)
+        private async Task<SidecarTally> WriteAllAsync(IndexedFolder folder, SidecarFolder stored, SidecarTally tally, CancellationToken token)
         {
             Id<MediaItem>? last = null;
             while (true)
             {
-                // Turned off meanwhile: the files written so far stay.
-                if (!library.Library.Settings.WritesSidecars(folder.Id))
+                // The files written so far stay.
+                if (!await IsWantedAsync(folder, token).ConfigureAwait(false))
                 {
                     return tally;
                 }
@@ -486,7 +520,7 @@ public sealed partial class SidecarSynchronizer(
                     break;
                 }
 
-                if (await WriteItemsAsync(page, tally, token).ConfigureAwait(false) is not { } counted)
+                if (await owner.writer.WriteAsync(library, page.ToDictionary(id => id, _ => SidecarNeed.Check), tally, token).ConfigureAwait(false) is not { } counted)
                 {
                     return tally;
                 }
@@ -500,18 +534,33 @@ public sealed partial class SidecarSynchronizer(
                 last = page[^1];
             }
 
-            await library.UpdateSettingsAsync(
-                current => current.With(current.GetSidecarFolder(folder.Id) with { WritesAll = false }), token).ConfigureAwait(false);
+            await StoreAsync(stored with { WritesAll = false, HasSkipped = stored.HasSkipped || tally.ReadOnly + tally.Failed > 0 }, token).ConfigureAwait(false);
             return tally;
         }
 
-        private Task<SidecarTally?> WriteItemsAsync(IEnumerable<Id<MediaItem>> items, SidecarTally tally, CancellationToken token) =>
-            owner.writer.WriteAsync(library, items.ToDictionary(id => id, _ => NoKeys), tally, token);
-
         // Only the progress: the user may have changed the mode meanwhile.
-        private Task StoreAsync(SidecarFolder progress, CancellationToken token) =>
-            library.UpdateSettingsAsync(
-                current => current.With(current.GetSidecarFolder(progress.FolderId) with { Position = progress.Position, WritesAll = progress.WritesAll, HasSkipped = progress.HasSkipped }), token);
+        private static SidecarFolder Progress(LibrarySettings current, SidecarFolder progress) =>
+            progress with { Mode = current.GetSidecarFolder(progress.FolderId).Mode };
+
+        // False if the progress was reset meanwhile, because folders were merged into this one: then all items are
+        // written by the next run, which this asks for.
+        private async Task<bool> StoreAsync(SidecarFolder progress, CancellationToken token)
+        {
+            var isReset = false;
+            await library.UpdateSettingsAsync(
+                current =>
+                {
+                    isReset = current.GetSidecarFolder(progress.FolderId).Position is null;
+                    return isReset ? current : current.With(Progress(current, progress));
+                },
+                token).ConfigureAwait(false);
+            if (isReset)
+            {
+                Request(NoItems);
+            }
+
+            return !isReset;
+        }
 
         private async Task ReportAsync(List<SidecarTally> tallies)
         {

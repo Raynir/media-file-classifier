@@ -7,6 +7,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Rescan;
+using MediaFileClassifier.UseCases.Sidecars;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.Import.Stages;
@@ -25,7 +27,8 @@ namespace MediaFileClassifier.UseCases.Import.Stages;
 /// <param name="clock">The clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="gate">Keeps discovery apart from a rescan's reconcile (MFC-1040).</param>
-public sealed partial class DiscoverStage(IFolderDiscovery discovery, TimeProvider clock, ILogger<DiscoverStage> logger, FolderScanGate gate) : IStageHandler
+/// <param name="publisher">Has the sidecars written that waited for the folder.</param>
+public sealed partial class DiscoverStage(IFolderDiscovery discovery, TimeProvider clock, ILogger<DiscoverStage> logger, FolderScanGate gate, IPublisher? publisher = null) : IStageHandler
 {
     /// <inheritdoc />
     public string Stage => ImportStages.Discover;
@@ -71,6 +74,12 @@ public sealed partial class DiscoverStage(IFolderDiscovery discovery, TimeProvid
         {
             folder.MarkOnline(clock.GetUtcNow());
             await library.Folders.UpdateAvailabilityAsync(folder, cancellationToken).ConfigureAwait(false);
+
+            // The sidecars that waited for the drive.
+            if (publisher is not null)
+            {
+                await publisher.Publish(new SidecarsNeeded([]), CancellationToken.None).ConfigureAwait(false);
+            }
         }
 
         var queued = await GetQueuedItemsAsync(library, jobId, folder.Id, cancellationToken).ConfigureAwait(false);

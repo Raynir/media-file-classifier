@@ -69,6 +69,12 @@ public sealed partial class ReconcileStage(
             {
                 // The work parked while those folders were Offline runs now (D025).
                 context.Scheduler.ReleaseParked();
+
+                // So do the sidecars that waited.
+                if (publisher is not null)
+                {
+                    await publisher.Publish(new SidecarsNeeded([]), CancellationToken.None).ConfigureAwait(false);
+                }
             }
 
             newlyMissing = await ApplyAsync(context, result, cancellationToken).ConfigureAwait(false);
@@ -169,10 +175,8 @@ public sealed partial class ReconcileStage(
             await library.Items.UpdateFilesAsync(batch, cancellationToken).ConfigureAwait(false);
         }
 
-        if (moved.Count > 0 && publisher is not null)
-        {
-            await publisher.Publish(new SidecarsNeeded([.. moved.Select(item => item.Id)]), CancellationToken.None).ConfigureAwait(false);
-        }
+        // A file that is back missed the edits made while it was away.
+        List<Id<MediaItem>> needSidecar = [.. moved.Select(item => item.Id)];
 
         // Changed or back: the check stage fingerprints them (E02-S04-T03). A returning item is Pending meanwhile.
         foreach (var (item, _) in result.Modified.Where(file => !removedSince.Contains(file.Item.Id)))
@@ -181,9 +185,15 @@ public sealed partial class ReconcileStage(
             {
                 item.ChangeStatus(MediaItemStatus.Pending, now);
                 await library.Items.UpdateFilesAsync([item], cancellationToken).ConfigureAwait(false);
+                needSidecar.Add(item.Id);
             }
 
             check.Add(item);
+        }
+
+        if (needSidecar.Count > 0 && publisher is not null)
+        {
+            await publisher.Publish(new SidecarsNeeded(needSidecar), CancellationToken.None).ConfigureAwait(false);
         }
 
         await EnqueueAsync(context.Scheduler, jobId, RescanStages.Check, check.Select(item => item.Id), cancellationToken).ConfigureAwait(false);

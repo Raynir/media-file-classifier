@@ -185,9 +185,9 @@ public sealed partial class ApplyChangesStage(
         var missing = gone.Count - copied;
         var registered = await RegisterAsync(library, folder, batch.New, cancellationToken).ConfigureAwait(false);
         var moved = await PairMovesAsync(context, folder, folders, registered, batch, cancellationToken).ConfigureAwait(false);
-        if (batch.Relocated.Count > 0 && publisher is not null)
+        if (batch.NeedSidecar.Count > 0 && publisher is not null)
         {
-            await publisher.Publish(new SidecarsNeeded(batch.Relocated), CancellationToken.None).ConfigureAwait(false);
+            await publisher.Publish(new SidecarsNeeded(batch.NeedSidecar), CancellationToken.None).ConfigureAwait(false);
         }
 
         foreach (var item in registered.Where(item => !moved.Contains(item.Id)))
@@ -239,7 +239,7 @@ public sealed partial class ApplyChangesStage(
         item.Relocate(folder.Id, path);
         items.Moved(item, oldPath);
         batch.Relinked++;
-        batch.Relocated.Add(item.Id);
+        batch.NeedSidecar.Add(item.Id);
         batch.Written[item.Id] = item;
         if (item.Status == MediaItemStatus.Excluded)
         {
@@ -275,6 +275,9 @@ public sealed partial class ApplyChangesStage(
                 item.ChangeStatus(MediaItemStatus.Pending, batch.Now);
                 batch.Written[item.Id] = item;
                 batch.Check.Add(item.Id);
+
+                // Edits made while the file was away didn't reach its sidecar.
+                batch.NeedSidecar.Add(item.Id);
                 return;
             default:
                 // A Pending item is checked anyway: a batch stopped after it left Missing may not have queued its check.
@@ -384,7 +387,7 @@ public sealed partial class ApplyChangesStage(
                 recentlyRegistered.Remove(copy.Id);
                 check.Add(item.Id);
                 paired++;
-                batch.Relocated.Add(item.Id);
+                batch.NeedSidecar.Add(item.Id);
 
                 // The copy's import may still have been running: a thumbnail it wrote after the first call is dropped too.
                 // Its other stages find no item and end (or fail on the missing row and are not recorded).
@@ -467,7 +470,7 @@ public sealed partial class ApplyChangesStage(
             }
 
             await library.Items.UpdateFilesAsync([item], cancellationToken).ConfigureAwait(false);
-            batch.Relocated.Add(item.Id);
+            batch.NeedSidecar.Add(item.Id);
         }
 
         await EnqueueAsync(context, RescanStages.Check, check, cancellationToken).ConfigureAwait(false);
@@ -544,7 +547,7 @@ public sealed partial class ApplyChangesStage(
 
         public List<RelativePath> Gone { get; } = [];
 
-        public List<Id<MediaItem>> Relocated { get; } = [];
+        public List<Id<MediaItem>> NeedSidecar { get; } = [];
 
         public int Relinked { get; set; }
     }

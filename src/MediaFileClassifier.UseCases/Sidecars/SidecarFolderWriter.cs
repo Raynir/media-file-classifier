@@ -35,8 +35,6 @@ public sealed partial class SidecarFolderWriter(
     /// </summary>
     public static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(2);
 
-    private static readonly IReadOnlySet<MetadataKey> NoKeys = new HashSet<MetadataKey>();
-
     /// <summary>
     /// Tells whether the folder can be reached now.
     /// </summary>
@@ -54,14 +52,14 @@ public sealed partial class SidecarFolderWriter(
     /// Writes the sidecars of changed items. Both files of a RAW+JPEG pair get the shown one's values (DNEW-560).
     /// </summary>
     /// <param name="library">The library.</param>
-    /// <param name="changed">The changed items with the fields and tags that changed.</param>
+    /// <param name="changed">The items, each with what changed.</param>
     /// <param name="tally">The counts so far.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The new counts, or null if the folder's drive went away: the batch has to be written again. So it has to with
+    /// <returns>The new counts, or null if the folder's drive went away or its sidecars were turned off: the batch has to be written again. So it has to with
     /// <see cref="SidecarTally.IsDiskFull"/>.</returns>
     public async Task<SidecarTally?> WriteAsync(
         IOpenLibrary library,
-        IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>> changed,
+        IReadOnlyDictionary<Id<MediaItem>, SidecarNeed> changed,
         SidecarTally tally,
         CancellationToken cancellationToken)
     {
@@ -76,6 +74,11 @@ public sealed partial class SidecarFolderWriter(
             foreach (var file in waiting)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (!library.Library.Settings.WritesSidecars(tally.Folder.Id))
+                {
+                    return null;
+                }
+
                 var result = await TryWriteAsync(file, cancellationToken).ConfigureAwait(false);
                 if (result is null or SidecarWriteResult.MediaMissing && !await IsReachableAsync(tally.Folder, cancellationToken).ConfigureAwait(false))
                 {
@@ -127,7 +130,7 @@ public sealed partial class SidecarFolderWriter(
 
     private static async Task<List<Pending>> PrepareAsync(
         IOpenLibrary library,
-        IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>> changed,
+        IReadOnlyDictionary<Id<MediaItem>, SidecarNeed> changed,
         IndexedFolder folder,
         CancellationToken cancellationToken)
     {
@@ -142,6 +145,15 @@ public sealed partial class SidecarFolderWriter(
         var paths = (await library.Items.GetPathsAsync([.. sources.Keys], cancellationToken).ConfigureAwait(false))
             .Where(item => item.FolderId == folder.Id && item.Status != MediaItemStatus.Excluded).ToList();
         var metadata = await library.Metadata.GetManyAsync([.. paths.Select(item => sources[item.Id]).Distinct()], cancellationToken).ConfigureAwait(false);
+        var needs = paths.ToDictionary(
+            item => item.Id,
+            item => (changed.GetValueOrDefault(item.Id) ?? SidecarNeed.Update).And(changed.GetValueOrDefault(sources[item.Id])));
+
+        // The changes that may have missed the sidecar, of the item and of the one that holds its values.
+        Id<MediaItem>[] unsure = [.. needs.Where(need => need.Value.ReadsHistory).SelectMany(need => new[] { need.Key, sources[need.Key] }).Distinct()];
+        var past = unsure.Length > 0 && library.Library.Settings.GetSidecarFolder(folder.Id).Since is { } since
+            ? await library.SidecarChanges.ReadKeysAsync(unsure, since, cancellationToken).ConfigureAwait(false)
+            : new Dictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>();
         var pending = new List<Pending>();
         foreach (var item in paths)
         {
@@ -150,7 +162,10 @@ public sealed partial class SidecarFolderWriter(
                 continue;
             }
 
-            var keys = changed.GetValueOrDefault(item.Id, NoKeys).Union(changed.GetValueOrDefault(sources[item.Id], NoKeys)).ToHashSet();
+            var need = needs[item.Id];
+            var keys = need.ReadsHistory
+                ? need.Keys.Union(past.GetValueOrDefault(item.Id) ?? need.Keys).Union(past.GetValueOrDefault(sources[item.Id]) ?? need.Keys).ToHashSet()
+                : need.Keys;
             if (SidecarContent.Of(values, keys) is { } update)
             {
                 pending.Add(new Pending(Path.Combine(folder.PlatformHandle, item.Path.Value.Replace('/', Path.DirectorySeparatorChar)), update));

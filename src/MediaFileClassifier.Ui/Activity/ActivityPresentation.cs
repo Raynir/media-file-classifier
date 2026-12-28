@@ -25,6 +25,9 @@ public sealed class ActivityPresentation(Localizer localizer)
         ActivityCounts.Rejected,
         ActivityCounts.Reanalyzed,
         ActivityCounts.Restored,
+        ActivityCounts.SidecarsWritten,
+        ActivityCounts.SidecarsReadOnly,
+        ActivityCounts.SidecarsDamaged,
         ActivityCounts.Failed,
     ];
 

@@ -19,6 +19,7 @@ using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
+using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.History.RestoreFromHistory;
@@ -143,6 +144,38 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     /// <summary>
     /// Renames a file outside the app, which then follows it.
     /// </summary>
+    public async Task LosePictureAsync(MediaItem picture)
+    {
+        File.Delete(PathOf(picture.Path.Value));
+        picture.ChangeStatus(MediaItemStatus.Missing, LibraryBed.Clock.Tick());
+        await Library.Items.UpdateFilesAsync([picture], Token);
+        using var updater = new ItemPairUpdater(publisher, LibraryBed.Clock);
+        await updater.UpdateAsync(Library, [], Token);
+        await Synchronizer.IdleAsync();
+    }
+
+    public async Task<MediaItem> AddInnerFolderAsync(string name, string file, SidecarMode mode)
+    {
+        var root = PathOf(name);
+        Directory.CreateDirectory(root);
+        await File.WriteAllTextAsync(Path.Combine(root, file), "media " + file, Token);
+        var inner = IndexedFolder.Create(Library.Library.Id, root, root, LibraryTestBed.Start);
+        await Library.Folders.AddAsync(inner, Token);
+        await Library.UpdateSettingsAsync(settings => settings.With(new SidecarFolder(inner.Id, mode)), Token);
+        var item = MediaItem.Discover(
+            inner.Id, RelativePath.From(file), MediaType.Image, 10, LibraryTestBed.Start, LibraryTestBed.Start, (UInt128)file.GetHashCode(StringComparison.Ordinal), LibraryTestBed.Start);
+        await Library.Items.AddRangeAsync([item], Token);
+        return item;
+    }
+
+    public async Task MergeInnerFolderAsync(MediaItem item, string name)
+    {
+        var inner = (await Library.Folders.GetAsync(item.FolderId, Token))!;
+        await new FolderMerging(NullLogger.Instance, null, null, publisher).MergeAsync(Library, Folder, inner, name, Token);
+    }
+
+    public Task NeedAsync(MediaItem item) => ((IPublisher)publisher).Publish(new SidecarsNeeded([item.Id]), Token);
+
     public async Task MoveAsync(MediaItem item, string to)
     {
         File.Move(PathOf(item.Path.Value), PathOf(to));

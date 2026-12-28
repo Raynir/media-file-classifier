@@ -53,6 +53,41 @@ public sealed class MoveDetectionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Rescan_MissingFileIsBack_NeedsItsSidecar()
+    {
+        var path = bed.Copy(SampleMedia.JpegWithExif, "photo.jpg");
+        await ImportAsync();
+        File.Move(path, path + ".away");
+        await ReconcilerTests.RescanAsync(bed);
+        Assert.Equal(MediaItemStatus.Missing, (await ItemAsync("photo.jpg")).Status);
+        Assert.Empty(sidecars.Items);
+
+        File.Move(path + ".away", path);
+        await ReconcilerTests.RescanAsync(bed);
+
+        Assert.Equal([(await ItemAsync("photo.jpg")).Id], sidecars.Items);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FolderFoundOnlineAgain_StartsTheWaitingSidecars(bool rescans)
+    {
+        bed.Copy(SampleMedia.JpegWithExif, "photo.jpg");
+        await ImportAsync();
+        var folder = (await bed.Library.Folders.GetAsync(bed.Folder.Id, Token))!;
+        folder.MarkOffline(DateTimeOffset.UtcNow);
+        await bed.Library.Folders.UpdateAvailabilityAsync(folder, Token);
+        var before = sidecars.Requests;
+
+        await (rescans ? ReconcilerTests.RescanAsync(bed) : ImportAsync());
+
+        Assert.Equal(FolderStatus.Online, (await bed.Library.Folders.GetAsync(bed.Folder.Id, Token))!.Status);
+        Assert.Equal(before + 1, sidecars.Requests);
+        Assert.Empty(sidecars.Items);
+    }
+
+    [Fact]
     public async Task Rescan_FileMovedToAnotherFolder_IsRelinkedByALibraryRescan()
     {
         var otherRoot = bed.Root + "-other";

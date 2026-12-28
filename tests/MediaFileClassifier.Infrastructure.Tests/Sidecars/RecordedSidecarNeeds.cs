@@ -15,8 +15,11 @@ internal sealed class RecordedSidecarNeeds : INotificationHandler<SidecarsNeeded
 
     public IReadOnlyList<Id<MediaItem>> Items => [.. items];
 
+    public int Requests { get; private set; }
+
     public Task Handle(SidecarsNeeded notification, CancellationToken cancellationToken)
     {
+        Requests++;
         foreach (var item in notification.ItemIds)
         {
             items.Enqueue(item);

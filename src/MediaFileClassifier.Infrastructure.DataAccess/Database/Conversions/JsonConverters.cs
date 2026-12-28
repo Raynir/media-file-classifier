@@ -97,7 +97,7 @@ internal sealed class LibrarySettingsConverter()
             settings.HistoryRetention == HistoryRetention.OneYear ? null : settings.HistoryRetention.ToString(),
             settings.SidecarsEnabled ? true : null,
             settings.SidecarFolders.Count > 0
-                ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll, folder.HasSkipped))]
+                ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll, folder.HasSkipped, folder.Since))]
                 : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
@@ -133,6 +133,7 @@ internal sealed class LibrarySettingsConverter()
                 Position = folder.Position,
                 WritesAll = folder.WritesAll,
                 HasSkipped = folder.HasSkipped,
+                Since = folder.Since,
             })],
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
@@ -271,7 +272,7 @@ internal sealed record LibrarySettingsJson(
 /// <summary>
 /// Stored shape of <see cref="SidecarFolder"/>.
 /// </summary>
-internal sealed record SidecarFolderJson(Guid FolderId, string Mode, long? Position = null, bool WritesAll = false, bool HasSkipped = false);
+internal sealed record SidecarFolderJson(Guid FolderId, string Mode, long? Position = null, bool WritesAll = false, bool HasSkipped = false, long? Since = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

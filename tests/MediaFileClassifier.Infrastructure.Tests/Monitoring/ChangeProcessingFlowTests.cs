@@ -103,7 +103,9 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         await File.WriteAllBytesAsync(path, bytes, Token);
         await ApplyAsync(await ChangedAsync("photo.jpg"));
 
-        Assert.NotEqual(MediaItemStatus.Missing, (await ItemAsync("photo.jpg")).Status);
+        var item = await ItemAsync("photo.jpg");
+        Assert.NotEqual(MediaItemStatus.Missing, item.Status);
+        Assert.Equal([item.Id], sidecars.Items);
     }
 
     [Theory]

@@ -51,6 +51,24 @@ internal sealed class SidecarChangeReader(LibraryConnectionFactory connections) 
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadKeysAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, long after, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+
+        return connections.ReadAsync<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>>(
+            async (db, token) =>
+            {
+                var rows = await db.MetadataLogChanges.AsNoTracking()
+                    .Where(change => itemIds.Contains(change.ItemId) && change.Id > after)
+                    .Select(change => new { change.ItemId, change.Key })
+                    .Distinct()
+                    .ToListAsync(token).ConfigureAwait(false);
+                return rows.GroupBy(row => row.ItemId).ToDictionary(group => group.Key, IReadOnlySet<MetadataKey> (group) => group.Select(row => row.Key).ToHashSet());
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<long> GetResumePositionAsync(long after, long through, CancellationToken cancellationToken = default) =>
         connections.ReadAsync(
             async (db, token) =>

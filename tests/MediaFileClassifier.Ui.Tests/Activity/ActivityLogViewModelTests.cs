@@ -339,6 +339,18 @@ public sealed class ActivityLogViewModelTests
     }
 
     [Fact]
+    public async Task SidecarRow_ShowsItsCounts()
+    {
+        Add(ActivityEventType.Sidecars, Now, counts: new Dictionary<string, long> { [ActivityCounts.SidecarsWritten] = 120, [ActivityCounts.SidecarsReadOnly] = 8, [ActivityCounts.SidecarsDamaged] = 3 });
+        var model = CreateModel();
+
+        await model.RefreshAsync(Token);
+
+        var name = model.Rows.Single(row => row.IsEvent).AccessibleName;
+        Assert.All(["120", "8", "3"], count => Assert.Contains(count, name, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Rows_HaveAccessibleNames_ThatReadTimeTitleAndDetail()
     {
         Add(ActivityEventType.FolderAdded, Now, subject: @"D:\Media");

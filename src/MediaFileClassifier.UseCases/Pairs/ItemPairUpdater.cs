@@ -46,17 +46,18 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
             while (await library.Pairs.GetQueuedAsync(BatchSize, cancellationToken).ConfigureAwait(false) is { Count: > 0 } queued)
             {
                 List<ItemPairChange> changed = [.. queued.Where(change => change.IsChanged)];
+                var lent = await GetLentAsync(library, changed, cancellationToken).ConfigureAwait(false);
                 if (changed.Count > 0)
                 {
                     await MoveMetadataAsync(library, changed, operation, cancellationToken).ConfigureAwait(false);
                 }
 
                 var written = await library.Pairs.ApplyAsync(queued, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-                Id<MediaItem>[] hidden = [.. changed.Where(change => change.NewMainId is not null && written.Contains(change.ItemId)).Select(change => change.ItemId)];
-                if (hidden.Length > 0)
+                Id<MediaItem>[] needSidecar = [.. changed.Select(change => change.ItemId).Where(written.Contains)];
+                if (needSidecar.Length > 0)
                 {
-                    // From now on they get the picture's values (DNEW-560).
-                    await publisher.Publish(new SidecarsNeeded(hidden), CancellationToken.None).ConfigureAwait(false);
+                    // From now on they get the picture's values (DNEW-560), or their own again instead of them.
+                    await publisher.Publish(new SidecarsNeeded(needSidecar) { Foreign = lent }, CancellationToken.None).ConfigureAwait(false);
                 }
 
                 List<Id<MediaItem>> shown = [.. changed.Where(change => change.NewMainId is null && written.Contains(change.ItemId)).Select(change => change.ItemId)];
@@ -81,6 +82,27 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
 
     /// <inheritdoc />
     public void Dispose() => running.Dispose();
+
+    // What the sidecars of files that lose their picture have from it.
+    private static async Task<Dictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> GetLentAsync(IOpenLibrary library, List<ItemPairChange> changes, CancellationToken cancellationToken)
+    {
+        Id<MediaItem>[] pictures = [.. changes.Select(change => change.OldMainId).OfType<Id<MediaItem>>().Distinct()];
+        if (pictures.Length == 0)
+        {
+            return [];
+        }
+
+        var metadata = await library.Metadata.GetManyAsync(pictures, cancellationToken).ConfigureAwait(false);
+        return changes.Where(change => change.OldMainId is { } picture && metadata.ContainsKey(picture)).ToDictionary(
+            change => change.ItemId,
+            IReadOnlySet<MetadataKey> (change) => GetShownKeys(metadata[change.OldMainId!.Value]));
+    }
+
+    private static HashSet<MetadataKey> GetShownKeys(ItemMetadata metadata) =>
+    [
+        .. metadata.GetEffectiveTags().Select(tag => MetadataKey.Of(tag.Tag)),
+        .. new[] { DescriptiveField.Title, DescriptiveField.Description }.Where(field => metadata.GetEffectiveValue(field) is not null).Select(MetadataKey.Of),
+    ];
 
     private static bool IsEmpty(UserLayerSnapshot layer) =>
         layer.UserValues.Count == 0 && layer.UserTags.Count == 0 && layer.Rejections.Count == 0 && layer.CustomValues.Count == 0;

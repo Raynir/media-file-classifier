@@ -7,11 +7,16 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
+using MediaFileClassifier.Infrastructure.Media.Sidecars;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Sidecars;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Sidecars;
 
@@ -333,6 +338,163 @@ public sealed class SidecarSynchronizerTests
     }
 
     [Fact]
+    public async Task RawThatLosesItsPicture_GetsItsOwnValuesBack()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var items = await bed.AddAsync(["a.jpg", "a.cr2"]);
+        await bed.AnalyzeAsync(items[1], "raw");
+        await bed.AnalyzeAsync(items[0], "cat");
+        await bed.PairAsAppAsync(items[1], items[0]);
+        Assert.Equal(["cat", "raw"], bed.TagsOf("a.cr2"));
+
+        await bed.LosePictureAsync(items[0]);
+
+        Assert.Equal(["raw"], bed.TagsOf("a.cr2"));
+    }
+
+    [Fact]
+    public async Task FileThatWasAway_CatchesUpWithTheEdits_WhenItIsBack()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("cat"), Title("Old"));
+        File.Move(bed.PathOf("a.jpg"), bed.PathOf("away"));
+        await bed.EditAndWriteAsync(item, new MetadataEdit.RemoveTag(TagName.From("cat")), new MetadataEdit.AddTag("dog"), Title("New"));
+        Assert.Equal(["cat"], bed.TagsOf("a.jpg"));
+
+        File.Move(bed.PathOf("away"), bed.PathOf("a.jpg"));
+        await bed.NeedAsync(item);
+        await bed.Synchronizer.IdleAsync();
+
+        Assert.Equal(["dog"], bed.TagsOf("a.jpg"));
+        Assert.Equal("New", bed.TitleOf("a.jpg"));
+    }
+
+    [Fact]
+    public async Task TagsRemovedWhileOff_AreTakenOutWhenTurnedOnAgain_ButNotThoseRemovedBeforeTheFirstTime()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync(enabled: false);
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAsync([item], new MetadataEdit.AddTag("theirs"), new MetadataEdit.AddTag("cat"), new MetadataEdit.AddTag("dog"));
+        await bed.EditAsync([item], new MetadataEdit.RemoveTag(TagName.From("theirs")));
+        var writer = new XmpSidecarWriter(new SidecarLocator(), NullLogger<XmpSidecarWriter>.Instance);
+        await writer.WriteAsync(bed.PathOf("a.jpg"), new SidecarUpdate { Tags = [TagName.From("theirs")] }, Token);
+        await bed.SetEnabledAsync(true);
+        Assert.Equal(["cat", "dog", "theirs"], bed.TagsOf("a.jpg"));
+
+        await bed.SetEnabledAsync(false);
+        await bed.EditAndWriteAsync(item, new MetadataEdit.RemoveTag(TagName.From("cat")));
+        await bed.SetEnabledAsync(true);
+
+        Assert.Equal(["dog", "theirs"], bed.TagsOf("a.jpg"));
+    }
+
+    [Fact]
+    public async Task TagRespelled_IsRespelledInTheSidecar()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("paris"));
+
+        await bed.EditAndWriteAsync(item, new MetadataEdit.RemoveTag(TagName.From("paris")), new MetadataEdit.AddTag("Paris"));
+
+        Assert.Equal(["Paris"], bed.TagsOf("a.jpg"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TurnedOffOrRemovedDuringTheRun_WritesNoMoreFiles(bool removes)
+    {
+        await using var bed = await SidecarTestBed.CreateAsync(enabled: false);
+        var items = await bed.AddAsync([.. Enumerable.Range(0, SidecarSynchronizer.BatchSize + 1).Select(number => $"{number:D4}.jpg")]);
+        await bed.EditAsync(items, new MetadataEdit.AddTag("cat"));
+        bed.Writer.Before = async _ =>
+        {
+            bed.Writer.Before = null;
+            if (removes)
+            {
+                await bed.Library.Jobs.AddJobAsync(
+                    new ProcessingJob { Id = Id<ProcessingJob>.New(), Type = IndexedFolders.RemoveJob, Description = "Remove", FolderId = bed.Folder.Id, State = ProcessingJobState.Queued, CreatedAt = DataAccess.LibraryTestBed.Start },
+                    [],
+                    Token);
+            }
+            else
+            {
+                await bed.Library.UpdateSettingsAsync(settings => settings.With(settings.GetSidecarFolder(bed.Folder.Id) with { Mode = SidecarMode.Off }), Token);
+            }
+
+            return null;
+        };
+
+        await bed.SetEnabledAsync(true);
+
+        // Off stops before the next file, a removal before the next batch.
+        Assert.Equal(removes ? SidecarSynchronizer.BatchSize : 1, bed.Writer.Writes);
+    }
+
+    [Theory]
+    [InlineData(SidecarMode.On, SidecarMode.On)]
+    [InlineData(SidecarMode.SameAsLibrary, SidecarMode.Off)]
+    public async Task MergedFolder_KeepsItsOff_UnlessTheOuterOneHasAChoice(SidecarMode outer, SidecarMode expected)
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        await bed.SetModeAsync(outer);
+        var inner = await bed.AddInnerFolderAsync("2020", "b.jpg", SidecarMode.Off);
+        await bed.EditAsync([inner], new MetadataEdit.AddTag("cat"));
+        var later = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(later, new MetadataEdit.AddTag("dog"));
+        Assert.False(bed.HasSidecar("2020/b.jpg"));
+
+        await bed.MergeInnerFolderAsync(inner, "2020");
+        await bed.Synchronizer.IdleAsync();
+
+        Assert.Equal(expected, bed.State.Mode);
+        Assert.Equal(expected == SidecarMode.On, bed.HasSidecar("2020/b.jpg"));
+        Assert.DoesNotContain(bed.Library.Library.Settings.SidecarFolders, folder => folder.FolderId == inner.FolderId);
+    }
+
+    [Fact]
+    public async Task FolderMergedDuringTheRun_HasItsItemsWrittenToo()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var inner = await bed.AddInnerFolderAsync("2020", "b.jpg", SidecarMode.Off);
+        await bed.EditAsync([inner], new MetadataEdit.AddTag("cat"));
+        var item = await bed.AddAsync("a.jpg");
+        await bed.SetModeAsync(SidecarMode.On);
+        bed.Writer.Before = async _ =>
+        {
+            bed.Writer.Before = null;
+            await bed.MergeInnerFolderAsync(inner, "2020");
+            return null;
+        };
+
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("dog"));
+
+        Assert.Equal(["cat"], bed.TagsOf("2020/b.jpg"));
+        Assert.False(bed.State.WritesAll);
+    }
+
+    [Fact]
+    public async Task LibraryMerge_WritesTheImportedValues()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        await using var source = await SidecarTestBed.CreateAsync(enabled: false);
+        using var output = new TemporaryFolder();
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("dog"));
+        var from = await source.AddAsync("a.jpg");
+        await source.Library.Metadata.AddTagAsync([from.Id], TagName.From("beach"), Token);
+        var package = output.Combine("library.mfcpackage");
+        await source.Library.PackageWriter.WriteAsync(LibraryPackageOptions.Default, package, cancellationToken: Token);
+
+        await bed.Library.PackageMerger.MergeAsync(package, [new PackageMergePair(from.Id.Value, item.Id)], cancellationToken: Token);
+        await bed.Synchronizer.IdleAsync();
+
+        Assert.Equal(["beach", "dog"], bed.TagsOf("a.jpg"));
+    }
+
+    [Fact]
     public async Task FileMovedOutsideTheApp_GetsASidecarAtItsNewPath_AndTheOldOneStays()
     {
         await using var bed = await SidecarTestBed.CreateAsync();
@@ -385,6 +547,46 @@ public sealed class SidecarSynchronizerTests
         var before = bed.Writer.Writes;
         await bed.RestartAsync();
         Assert.Equal(before, bed.Writer.Writes);
+    }
+
+    [Fact]
+    public async Task TagRemovedWhileItsSidecarWasSkipped_IsTakenOutAtTheNextOpening()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("beach"), new MetadataEdit.AddTag("sea"));
+        bed.Writer.Before = _ => Task.FromResult<SidecarWriteResult?>(SidecarWriteResult.InUse);
+        await bed.EditAndWriteAsync(item, new MetadataEdit.RemoveTag(TagName.From("beach")));
+        Assert.Equal(["beach", "sea"], bed.TagsOf("a.jpg"));
+
+        bed.Writer.Before = null;
+        await bed.RestartAsync();
+
+        Assert.Equal(["sea"], bed.TagsOf("a.jpg"));
+    }
+
+    [Fact]
+    public async Task SkippedFiles_AreRemembered_WhenTheAppClosesDuringALaterBatch()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var items = await bed.AddAsync([.. Enumerable.Range(0, SidecarSynchronizer.BatchSize + 1).Select(number => $"{number:D4}.jpg")]);
+        var first = 0;
+        bed.Writer.Before = _ => Interlocked.Increment(ref first) switch
+        {
+            1 => Task.FromResult<SidecarWriteResult?>(SidecarWriteResult.AccessDenied),
+            > SidecarSynchronizer.BatchSize => new TaskCompletionSource<SidecarWriteResult?>().Task,
+            _ => Task.FromResult<SidecarWriteResult?>(null),
+        };
+
+        await bed.EditAsync(items, new MetadataEdit.AddTag("cat"));
+        await TestWait.UntilAsync(() => bed.Writer.Writes > SidecarSynchronizer.BatchSize, () => $"{bed.Writer.Writes} writes started");
+        await bed.CloseAsync();
+        Assert.True(bed.State.HasSkipped);
+
+        bed.Writer.Before = null;
+        await bed.RestartAsync();
+
+        Assert.All(items, item => Assert.True(bed.HasSidecar(item.Path.Value)));
     }
 
     [Theory]

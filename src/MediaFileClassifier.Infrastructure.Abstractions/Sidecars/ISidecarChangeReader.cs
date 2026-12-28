@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
 
@@ -26,6 +27,15 @@ public interface ISidecarChangeReader
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The changes.</returns>
     Task<SidecarChanges> ReadChangesAsync(Id<IndexedFolder> folderId, long after, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads which fields and tags of items changed.
+    /// </summary>
+    /// <param name="itemIds">The items.</param>
+    /// <param name="after">The position to go on from.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The keys of the items that have changes.</returns>
+    Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadKeysAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, long after, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the position that is safe to store. The history has one line for all the analyzers of an item's first

@@ -13,11 +13,6 @@ namespace MediaFileClassifier.Infrastructure.Media.Sidecars;
 public sealed partial class XmpSidecarWriter : ISidecarWriter
 {
     /// <summary>
-    /// Suffix of the temporary file. The name is fixed, so the next write replaces what a crash left behind.
-    /// </summary>
-    internal const string TemporarySuffix = ".mfc-tmp";
-
-    /// <summary>
     /// How deep the elements of a sidecar may nest. Real ones stay under 20; copying a tree of 10,000 levels overflows the
     /// stack, which would close the app.
     /// </summary>
@@ -27,7 +22,9 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
     private const int ErrorWriteProtect = 19;
     private const int ErrorSharingViolation = 32;
     private const int ErrorLockViolation = 33;
+    private const int ErrorHandleDiskFull = 39;
     private const int ErrorFileExists = 80;
+    private const int ErrorDiskFull = 112;
     private const int ErrorAlreadyExists = 183;
 
     // One write at a time: overlapping ones for the same sidecar would lose changes and share the temporary file.
@@ -214,6 +211,7 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
             FileNotFoundException => SidecarWriteResult.InUse,
             IOException io when IsInUse(io) => SidecarWriteResult.InUse,
             IOException io when OperatingSystem.IsWindows() && (io.HResult & 0xFFFF) == ErrorWriteProtect => SidecarWriteResult.AccessDenied,
+            IOException io when OperatingSystem.IsWindows() && (io.HResult & 0xFFFF) is ErrorDiskFull or ErrorHandleDiskFull => SidecarWriteResult.DiskFull,
             _ => null,
         };
     }
@@ -226,7 +224,7 @@ public sealed partial class XmpSidecarWriter : ISidecarWriter
             return SidecarWriteResult.AccessDenied;
         }
 
-        var temporary = path + TemporarySuffix;
+        var temporary = path + ISidecarWriter.TemporarySuffix;
         try
         {
             using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))

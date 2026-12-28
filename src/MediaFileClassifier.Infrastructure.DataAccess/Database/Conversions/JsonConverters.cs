@@ -95,6 +95,10 @@ internal sealed class LibrarySettingsConverter()
             settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize,
             settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null,
             settings.HistoryRetention == HistoryRetention.OneYear ? null : settings.HistoryRetention.ToString(),
+            settings.SidecarsEnabled ? true : null,
+            settings.SidecarFolders.Count > 0
+                ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll, folder.HasSkipped, folder.Since))]
+                : null,
             settings.TagsSort.Length > 0 ? settings.TagsSort : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
@@ -121,6 +125,18 @@ internal sealed class LibrarySettingsConverter()
                 : Enum.TryParse<HistoryRetention>(retention, out var known) && Enum.IsDefined(known) ? known
                 : HistoryRetention.Forever,
             ProcessingPaused = stored.ProcessingPaused ?? false,
+            SidecarsEnabled = stored.SidecarsEnabled ?? false,
+
+            // A mode this version doesn't know writes nothing: the safe choice for files next to the user's media.
+            SidecarFolders = [.. (stored.SidecarFolders ?? []).Select(folder => new SidecarFolder(
+                new Id<IndexedFolder>(folder.FolderId),
+                Enum.TryParse<SidecarMode>(folder.Mode, out var mode) && Enum.IsDefined(mode) ? mode : SidecarMode.Off)
+            {
+                Position = folder.Position,
+                WritesAll = folder.WritesAll,
+                HasSkipped = folder.HasSkipped,
+                Since = folder.Since,
+            })],
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
             ConfidenceThreshold = stored.ConfidenceThreshold is >= 0 and <= 1 and var confidence ? confidence : LibrarySettings.DefaultConfidenceThreshold,
@@ -252,7 +268,14 @@ internal sealed record LibrarySettingsJson(
     int? ReviewTileSize = null,
     string? CollectionsExpanded = null,
     string? HistoryRetention = null,
+    bool? SidecarsEnabled = null,
+    SidecarFolderJson[]? SidecarFolders = null,
     string? TagsSort = null);
+
+/// <summary>
+/// Stored shape of <see cref="SidecarFolder"/>.
+/// </summary>
+internal sealed record SidecarFolderJson(Guid FolderId, string Mode, long? Position = null, bool WritesAll = false, bool HasSkipped = false, long? Since = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

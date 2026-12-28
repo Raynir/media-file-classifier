@@ -26,6 +26,9 @@ public sealed class ActivityPresentation(Localizer localizer)
         ActivityCounts.Rejected,
         ActivityCounts.Reanalyzed,
         ActivityCounts.Restored,
+        ActivityCounts.SidecarsWritten,
+        ActivityCounts.SidecarsReadOnly,
+        ActivityCounts.SidecarsDamaged,
         ActivityCounts.Failed,
     ];
 
@@ -39,7 +42,7 @@ public sealed class ActivityPresentation(Localizer localizer)
         ActivityEventType.Import => "Icon.FolderAdd",
         ActivityEventType.Rescan => "Icon.Rescan",
         ActivityEventType.Analysis => "Icon.Provenance.Ai",
-        ActivityEventType.BulkEdit or ActivityEventType.TagChange => "Icon.Provenance.Edited",
+        ActivityEventType.BulkEdit or ActivityEventType.TagChange or ActivityEventType.Sidecars => "Icon.Provenance.Edited",
         ActivityEventType.FolderAdded => "Icon.FolderAdd",
         ActivityEventType.FolderRemoved => "Icon.Delete",
         ActivityEventType.Export => "Icon.OpenExternal",

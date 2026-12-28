@@ -410,6 +410,7 @@ public static class UiModule
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Collections.CollectionsChanged>, CollectionChangeHandler>();
+        services.AddSingleton<MediatR.INotificationHandler<UseCases.Sidecars.SidecarsSynchronized>, Sidecars.SidecarProblemNotifier>();
         services.TryAddSingleton<ITextClipboard, AvaloniaTextClipboard>();
         services.AddSingleton<BrowserContextMenu>();
 

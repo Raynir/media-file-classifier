@@ -69,6 +69,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Monitoring.ReconnectCatchUp>();
         services.AddSetting(KnownSettings.QuickSyncOnOpen);
         services.AddSetting(KnownSettings.MonitoringEnabled);
+        services.AddSetting(KnownSettings.SidecarsEnabled);
         services.AddSetting(KnownSettings.ConfidenceThreshold);
         services.TryAddSingleton<LibraryItemsSource>();
         services.TryAddSingleton<Metadata.UndoBulkEdit.BulkUndoStore>();
@@ -78,6 +79,8 @@ public static class UseCasesModule
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Activity.ActivityJobRecorder>());
         services.TryAddSingleton<Pairs.ItemPairUpdater>();
         services.TryAddSingleton<Pairs.ItemPairMaintainer>();
+        services.TryAddSingleton<Sidecars.SidecarFolderWriter>();
+        services.TryAddSingleton<Sidecars.SidecarSynchronizer>();
         services.TryAddSingleton<Duplicates.Visual.VisualDuplicateDetector>();
         services.TryAddSingleton<Duplicates.DuplicateGroupMaintainer>();
         services.TryAddSingleton<Embeddings.ItemEmbeddingAnalyzer>();

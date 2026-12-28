@@ -153,6 +153,8 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public Abstractions.Repositories.IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
 
+        public MediaFileClassifier.Infrastructure.Abstractions.Sidecars.ISidecarChangeReader SidecarChanges { get; } = new MediaFileClassifier.Testing.Libraries.EmptySidecarChangeReader();
+
         public Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 
         public Abstractions.Repositories.IEmbeddingRepository Embeddings => throw new NotSupportedException();

@@ -55,6 +55,20 @@ public sealed class LibraryPackageMergerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Merge_LogsWhatTheSidecarsNeed_AlsoForAnItemThatShowedNothing()
+    {
+        var (from, to) = await PairAsync();
+        await TagAsync(source, from, "beach", T0.AddDays(1));
+        var start = await target.Library.SidecarChanges.GetLatestPositionAsync(Token);
+
+        await MergeAsync((from, to));
+
+        var changes = await target.Library.SidecarChanges.ReadChangesAsync(to.FolderId, start, 100, Token);
+        Assert.Equal([to.Id], changes.Items.Keys);
+        Assert.False(changes.HasGap);
+    }
+
+    [Fact]
     public async Task UserValue_EqualOnBothSides_ChangesNothing()
     {
         var (from, to) = await PairAsync();

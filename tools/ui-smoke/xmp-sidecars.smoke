@@ -1,0 +1,31 @@
+# XMP sidecars (MFC-541): the picker in the folder's panel, and the library's switch, found with the settings search, in
+# both themes. Nothing is turned on, so no sidecar is written. Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/xmp-sidecars.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+
+start tools.settings
+wait-for dialog
+dialog-size 1000x600
+wait 800ms
+dialog-focus SearchBox
+dialog-type xmp
+wait 800ms
+dialog-shot 01-setting-light
+command view.theme-dark
+wait 800ms
+dialog-shot 02-setting-dark
+dialog-key Ctrl+A
+dialog-key Delete
+
+dialog-size 1000x1900
+dialog-select Library
+wait 2500ms
+dialog-select media
+wait 500ms
+dialog-shot 03-folder-dark
+command view.theme-light
+wait 800ms
+dialog-shot 04-folder-light

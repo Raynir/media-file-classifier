@@ -6,6 +6,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Libraries;
+using MediaFileClassifier.UseCases.Sidecars;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.Rescan;
@@ -18,7 +20,13 @@ namespace MediaFileClassifier.UseCases.Rescan;
 /// <param name="clock">Clock for status changes.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="gate">Keeps the reconcile apart from imports registering files (MFC-1040).</param>
-public sealed partial class ReconcileStage(Reconciler reconciler, TimeProvider clock, ILogger<ReconcileStage> logger, FolderScanGate gate) : IStageHandler
+/// <param name="publisher">Has the sidecars of moved files written, or <see langword="null"/> for none.</param>
+public sealed partial class ReconcileStage(
+    Reconciler reconciler,
+    TimeProvider clock,
+    ILogger<ReconcileStage> logger,
+    FolderScanGate gate,
+    IPublisher? publisher = null) : IStageHandler
 {
     /// <summary>
     /// Number of items written per transaction, the writer's batch size (D072).
@@ -61,6 +69,12 @@ public sealed partial class ReconcileStage(Reconciler reconciler, TimeProvider c
             {
                 // The work parked while those folders were Offline runs now (D025).
                 context.Scheduler.ReleaseParked();
+
+                // So do the sidecars that waited.
+                if (publisher is not null)
+                {
+                    await publisher.Publish(new SidecarsNeeded([]), CancellationToken.None).ConfigureAwait(false);
+                }
             }
 
             newlyMissing = await ApplyAsync(context, result, cancellationToken).ConfigureAwait(false);
@@ -161,16 +175,28 @@ public sealed partial class ReconcileStage(Reconciler reconciler, TimeProvider c
             await library.Items.UpdateFilesAsync(batch, cancellationToken).ConfigureAwait(false);
         }
 
-        // Changed or back: the check stage fingerprints them (E02-S04-T03). A returning item is Pending meanwhile.
-        foreach (var (item, _) in result.Modified.Where(file => !removedSince.Contains(file.Item.Id)))
-        {
-            if (item.Status == MediaItemStatus.Missing)
-            {
-                item.ChangeStatus(MediaItemStatus.Pending, now);
-                await library.Items.UpdateFilesAsync([item], cancellationToken).ConfigureAwait(false);
-            }
+        await PublishSidecarsAsync(moved).ConfigureAwait(false);
 
-            check.Add(item);
+        // Changed or back: the check stage fingerprints them (E02-S04-T03). A returning item is Pending meanwhile.
+        var back = new List<MediaItem>();
+        try
+        {
+            foreach (var (item, _) in result.Modified.Where(file => !removedSince.Contains(file.Item.Id)))
+            {
+                if (item.Status == MediaItemStatus.Missing)
+                {
+                    item.ChangeStatus(MediaItemStatus.Pending, now);
+                    await library.Items.UpdateFilesAsync([item], cancellationToken).ConfigureAwait(false);
+                    back.Add(item);
+                }
+
+                check.Add(item);
+            }
+        }
+        finally
+        {
+            // They missed the edits made while they were away. The next rescan no longer sees that they were.
+            await PublishSidecarsAsync(back).ConfigureAwait(false);
         }
 
         await EnqueueAsync(context.Scheduler, jobId, RescanStages.Check, check.Select(item => item.Id), cancellationToken).ConfigureAwait(false);
@@ -195,6 +221,14 @@ public sealed partial class ReconcileStage(Reconciler reconciler, TimeProvider c
         }
 
         return missing.Length;
+    }
+
+    private async Task PublishSidecarsAsync(List<MediaItem> items)
+    {
+        if (items.Count > 0 && publisher is not null)
+        {
+            await publisher.Publish(new SidecarsNeeded([.. items.Select(item => item.Id)]), CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     [LoggerMessage(

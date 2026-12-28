@@ -26,6 +26,9 @@ public sealed class OpenLibrarySettingValues : ILibrarySettingValues
         [KnownSettings.MonitoringEnabled.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.MonitoringEnabled),
             (settings, json) => settings with { MonitoringEnabled = json.GetBoolean() }),
+        [KnownSettings.SidecarsEnabled.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.SidecarsEnabled),
+            (settings, json) => settings with { SidecarsEnabled = json.GetBoolean() }),
         [KnownSettings.ConfidenceThreshold.Key] = new(
             settings => JsonSerializer.SerializeToElement((int)Math.Round(settings.ConfidenceThreshold * 100)),
             (settings, json) => settings with { ConfidenceThreshold = json.GetInt32() / 100.0 }),

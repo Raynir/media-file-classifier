@@ -149,6 +149,23 @@
               </StackPanel>
             </StackPanel>
 
+            <!-- Whether its files get XMP sidecars (E07-S10-T03). -->
+            <StackPanel Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes="Label" Text="{l:Loc Folders_Sidecars_Label}" />
+              <ComboBox x:Name="SidecarPicker"
+                        ItemsSource="{Binding SidecarOptions}"
+                        SelectedItem="{Binding SelectedSidecarMode}"
+                        MinWidth="{DynamicResource Size.SettingControl}"
+                        AutomationProperties.Name="{l:Loc Folders_Sidecars_Label}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SidecarModeOption">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="Secondary" Text="{l:Loc Folders_Sidecars_Note}" TextWrapping="Wrap" />
+            </StackPanel>
+
             <!-- How the folder is kept up to date (E04-S05, MFC-1057). -->
             <StackPanel x:Name="MonitoringMode" Spacing="{DynamicResource Space.XS}">
               <TextBlock Classes="Label" Text="{l:Loc Folders_Mode_Label}" />

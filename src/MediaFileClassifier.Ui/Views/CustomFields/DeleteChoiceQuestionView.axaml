@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.CustomFields"
+             x:Class="MediaFileClassifier.Ui.Views.CustomFields.DeleteChoiceQuestionView"
+             x:DataType="vm:DeleteChoiceQuestionViewModel"
+             Width="440">
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+    <TextBlock Classes="Title" Text="{Binding Title}" TextWrapping="Wrap" />
+    <TextBlock x:Name="UsedText" Text="{Binding UsedText}" TextWrapping="Wrap" />
+    <StackPanel Spacing="{DynamicResource Space.XS}">
+      <RadioButton x:Name="RemoveOption" GroupName="Replacement" Content="{l:Loc CustomFields_RemoveFromItems}" IsChecked="{Binding IsRemoving}" />
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding CanReplace}">
+        <RadioButton x:Name="ReplaceOption" GroupName="Replacement" Content="{l:Loc CustomFields_ChangeItemsTo}" IsChecked="{Binding IsReplacing}" />
+        <ComboBox x:Name="ReplacementBox" ItemsSource="{Binding Replacements}" SelectedItem="{Binding Replacement}" IsEnabled="{Binding IsReplacing}" MinWidth="160" AutomationProperties.Name="{l:Loc CustomFields_ChangeItemsTo}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReplacementChoice">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="CancelButton" Content="{l:Loc CustomFields_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button x:Name="ConfirmButton" Content="{l:Loc CustomFields_Delete}" Command="{Binding ConfirmCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

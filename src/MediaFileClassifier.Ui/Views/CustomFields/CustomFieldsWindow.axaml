@@ -1,0 +1,17 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.CustomFields"
+        xmlns:l="using:MediaFileClassifier.Ui.Localization"
+        x:Class="MediaFileClassifier.Ui.Views.CustomFields.CustomFieldsWindow"
+        x:DataType="vm:CustomFieldsViewModel"
+        Title="{l:Loc CustomFields_Title}"
+        Width="780"
+        Height="600"
+        MinWidth="640"
+        MinHeight="440"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <!-- Hosts the shared view on the desktop; the view locator maps the view model to CustomFieldsView. -->
+  <ContentControl Content="{Binding}" />
+</Window>

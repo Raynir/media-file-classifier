@@ -9226,4 +9226,292 @@ Destination: {2}</value>
   <data name="Sidecars_Failed" xml:space="preserve">
     <value>Some XMP sidecars in {0} couldn't be written. The log file names them.</value>
   </data>
+  <data name="Command_CustomFields" xml:space="preserve">
+    <value>Custom _fields…</value>
+  </data>
+  <data name="CustomFields_Title" xml:space="preserve">
+    <value>Custom fields</value>
+  </data>
+  <data name="CustomFields_Belong" xml:space="preserve">
+    <value>These fields belong to the library "{0}".</value>
+  </data>
+  <data name="CustomFields_EmptyTitle" xml:space="preserve">
+    <value>No custom fields yet</value>
+  </data>
+  <data name="CustomFields_EmptyText" xml:space="preserve">
+    <value>Add your own, such as Event, Source or Rating.</value>
+  </data>
+  <data name="CustomFields_AddField" xml:space="preserve">
+    <value>Add field</value>
+  </data>
+  <data name="CustomFields_List" xml:space="preserve">
+    <value>Fields</value>
+  </data>
+  <data name="CustomFields_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="CustomFields_Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="CustomFields_Unit" xml:space="preserve">
+    <value>Unit (optional)</value>
+  </data>
+  <data name="CustomFields_Choices" xml:space="preserve">
+    <value>Choices</value>
+  </data>
+  <data name="CustomFields_AddChoice" xml:space="preserve">
+    <value>Add a choice</value>
+  </data>
+  <data name="CustomFields_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="CustomFields_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="CustomFields_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="CustomFields_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CustomFields_DeleteField" xml:space="preserve">
+    <value>Delete field…</value>
+  </data>
+  <data name="CustomFields_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="CustomFields_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="CustomFields_Deleted" xml:space="preserve">
+    <value>Recently deleted ({0})</value>
+  </data>
+  <data name="CustomFields_DeletedRow" xml:space="preserve">
+    <value>{0} · {1} · {2} · deleted {3}</value>
+  </data>
+  <data name="CustomFields_Values_One" xml:space="preserve">
+    <value>1 value</value>
+  </data>
+  <data name="CustomFields_Values_Other" xml:space="preserve">
+    <value>{0} values</value>
+  </data>
+  <data name="CustomFields_Today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="CustomFields_Type_Text" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="CustomFields_Type_Number" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="CustomFields_Type_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="CustomFields_Type_Choice" xml:space="preserve">
+    <value>Choice</value>
+  </data>
+  <data name="CustomFields_Type_Rating" xml:space="preserve">
+    <value>Rating</value>
+  </data>
+  <data name="CustomFields_TypeLine_Text" xml:space="preserve">
+    <value>Text: words and notes, searchable</value>
+  </data>
+  <data name="CustomFields_TypeLine_Number" xml:space="preserve">
+    <value>Number: with an optional unit</value>
+  </data>
+  <data name="CustomFields_TypeLine_Date" xml:space="preserve">
+    <value>Date: a day</value>
+  </data>
+  <data name="CustomFields_TypeLine_Choice" xml:space="preserve">
+    <value>Choice: one value from a list</value>
+  </data>
+  <data name="CustomFields_TypeLine_Rating" xml:space="preserve">
+    <value>Rating: 1 to 5 stars</value>
+  </data>
+  <data name="CustomFields_RatingPreview" xml:space="preserve">
+    <value>Rating preview, 1 to 5 stars</value>
+  </data>
+  <data name="CustomFields_FieldRow" xml:space="preserve">
+    <value>{0}, {1}, {2}, {3} of {4}</value>
+  </data>
+  <data name="CustomFields_ItemsWithValue_One" xml:space="preserve">
+    <value>1 item has a value</value>
+  </data>
+  <data name="CustomFields_ItemsWithValue_Other" xml:space="preserve">
+    <value>{0} items have a value</value>
+  </data>
+  <data name="CustomFields_ChoiceRow_One" xml:space="preserve">
+    <value>{0}, 1 item</value>
+  </data>
+  <data name="CustomFields_ChoiceRow_Other" xml:space="preserve">
+    <value>{0}, {1} items</value>
+  </data>
+  <data name="CustomFields_RenameChoice" xml:space="preserve">
+    <value>Rename {0}</value>
+  </data>
+  <data name="CustomFields_DeleteChoice" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="CustomFields_DragHandle" xml:space="preserve">
+    <value>Drag to reorder</value>
+  </data>
+  <data name="CustomFields_Moved" xml:space="preserve">
+    <value>{0}, now {1} of {2}</value>
+  </data>
+  <data name="CustomFields_Converting" xml:space="preserve">
+    <value>Converting {0} of {1} values…</value>
+  </data>
+  <data name="CustomFields_Deleting" xml:space="preserve">
+    <value>Deleting {0} of {1} values…</value>
+  </data>
+  <data name="CustomFields_Restoring" xml:space="preserve">
+    <value>Restoring {0} of {1} values…</value>
+  </data>
+  <data name="CustomFields_Working" xml:space="preserve">
+    <value>Working…</value>
+  </data>
+  <data name="CustomFields_Fits" xml:space="preserve">
+    <value>All {0} values fit. They'll be converted when you save.</value>
+  </data>
+  <data name="CustomFields_Fits_One" xml:space="preserve">
+    <value>The value fits. It'll be converted when you save.</value>
+  </data>
+  <data name="CustomFields_NoFit_Number" xml:space="preserve">
+    <value>{0} of {1} values aren't numbers. Change them first.</value>
+  </data>
+  <data name="CustomFields_NoFit_Date" xml:space="preserve">
+    <value>{0} of {1} values aren't dates. Change them first.</value>
+  </data>
+  <data name="CustomFields_NoFit_Rating" xml:space="preserve">
+    <value>{0} of {1} values aren't whole numbers from 1 to 5. Change them first.</value>
+  </data>
+  <data name="CustomFields_NoFit_Choice" xml:space="preserve">
+    <value>{0} of {1} values can't be choices. Change them first.</value>
+  </data>
+  <data name="CustomFields_TooManyValues" xml:space="preserve">
+    <value>There are {0} different values. A choice field can have up to {1}.</value>
+  </data>
+  <data name="CustomFields_ShowItems" xml:space="preserve">
+    <value>Show items</value>
+  </data>
+  <data name="CustomFields_ItemsChip" xml:space="preserve">
+    <value>{0}: doesn't fit {1}</value>
+  </data>
+  <data name="CustomFields_DeleteFieldTitle" xml:space="preserve">
+    <value>Delete the field "{0}"?</value>
+  </data>
+  <data name="CustomFields_DeleteFieldValues_One" xml:space="preserve">
+    <value>Its value on 1 item is deleted too.</value>
+  </data>
+  <data name="CustomFields_DeleteFieldValues_Other" xml:space="preserve">
+    <value>Its values on {0} items are deleted too.</value>
+  </data>
+  <data name="CustomFields_UndoFor_ThirtyDays" xml:space="preserve">
+    <value>You can undo this for 30 days under Recently deleted.</value>
+  </data>
+  <data name="CustomFields_UndoFor_NinetyDays" xml:space="preserve">
+    <value>You can undo this for 90 days under Recently deleted.</value>
+  </data>
+  <data name="CustomFields_UndoFor_OneYear" xml:space="preserve">
+    <value>You can undo this for 1 year under Recently deleted.</value>
+  </data>
+  <data name="CustomFields_UndoFor_TwoYears" xml:space="preserve">
+    <value>You can undo this for 2 years under Recently deleted.</value>
+  </data>
+  <data name="CustomFields_UndoFor_Forever" xml:space="preserve">
+    <value>You can undo this at any time under Recently deleted.</value>
+  </data>
+  <data name="CustomFields_DeleteChoiceTitle" xml:space="preserve">
+    <value>Delete the choice "{0}"?</value>
+  </data>
+  <data name="CustomFields_ChoiceUsed_One" xml:space="preserve">
+    <value>1 item uses it.</value>
+  </data>
+  <data name="CustomFields_ChoiceUsed_Other" xml:space="preserve">
+    <value>{0} items use it.</value>
+  </data>
+  <data name="CustomFields_RemoveFromItems" xml:space="preserve">
+    <value>Remove it from them</value>
+  </data>
+  <data name="CustomFields_ChangeItemsTo" xml:space="preserve">
+    <value>Change them to</value>
+  </data>
+  <data name="CustomFields_FieldDeleted" xml:space="preserve">
+    <value>Field "{0}" deleted.</value>
+  </data>
+  <data name="CustomFields_ChoiceDeleted" xml:space="preserve">
+    <value>Choice "{0}" deleted.</value>
+  </data>
+  <data name="CustomFields_FieldRestored" xml:space="preserve">
+    <value>Field "{0}" restored.</value>
+  </data>
+  <data name="CustomFields_ChoiceRestored" xml:space="preserve">
+    <value>Choice "{0}" restored.</value>
+  </data>
+  <data name="CustomFields_TypeChanged" xml:space="preserve">
+    <value>"{0}" is now a {1} field.</value>
+  </data>
+  <data name="CustomFields_TypeUndone" xml:space="preserve">
+    <value>"{0}" is a {1} field again.</value>
+  </data>
+  <data name="CustomFields_Skipped_One" xml:space="preserve">
+    <value>1 item changed since then was left as it is.</value>
+  </data>
+  <data name="CustomFields_Skipped_Other" xml:space="preserve">
+    <value>{0} items changed since then were left as they are.</value>
+  </data>
+  <data name="CustomFields_Error_NameEmpty" xml:space="preserve">
+    <value>Enter a name.</value>
+  </data>
+  <data name="CustomFields_Error_NameTooLong" xml:space="preserve">
+    <value>Use at most {0} characters.</value>
+  </data>
+  <data name="CustomFields_Error_NameInvalidCharacter" xml:space="preserve">
+    <value>A name can't have a comma, semicolon or colon.</value>
+  </data>
+  <data name="CustomFields_Error_NameBuiltIn" xml:space="preserve">
+    <value>"{0}" is a built-in field. Choose another name.</value>
+  </data>
+  <data name="CustomFields_Error_NameTaken" xml:space="preserve">
+    <value>There's already a field named "{0}".</value>
+  </data>
+  <data name="CustomFields_Error_TooManyFields" xml:space="preserve">
+    <value>You can have up to {0} fields.</value>
+  </data>
+  <data name="CustomFields_Error_UnitTooLong" xml:space="preserve">
+    <value>Use at most {0} characters.</value>
+  </data>
+  <data name="CustomFields_Error_ChoiceEmpty" xml:space="preserve">
+    <value>Enter a choice.</value>
+  </data>
+  <data name="CustomFields_Error_ChoiceTooLong" xml:space="preserve">
+    <value>Use at most {0} characters.</value>
+  </data>
+  <data name="CustomFields_Error_ChoiceInvalidCharacter" xml:space="preserve">
+    <value>A choice must be a single line.</value>
+  </data>
+  <data name="CustomFields_Error_ChoiceTaken" xml:space="preserve">
+    <value>"{0}" is already in the list.</value>
+  </data>
+  <data name="CustomFields_Error_TooManyChoices" xml:space="preserve">
+    <value>A choice field can have up to {0} choices.</value>
+  </data>
+  <data name="CustomFields_Error_DoesNotFit" xml:space="preserve">
+    <value>Some values don't fit the new type. Change them first.</value>
+  </data>
+  <data name="CustomFields_Error_ImportRunning" xml:space="preserve">
+    <value>Fields can't be changed while an import runs.</value>
+  </data>
+  <data name="CustomFields_Error_NotFound" xml:space="preserve">
+    <value>This field no longer exists.</value>
+  </data>
+  <data name="CustomFields_Error_ChangedSince" xml:space="preserve">
+    <value>This can't be undone, because the field has changed since.</value>
+  </data>
+  <data name="CustomFields_Failed" xml:space="preserve">
+    <value>Couldn't save the change. See the log for details.</value>
+  </data>
+  <data name="CustomFields_LoadFailed" xml:space="preserve">
+    <value>Couldn't read the custom fields. See the log for details.</value>
+  </data>
 </root>

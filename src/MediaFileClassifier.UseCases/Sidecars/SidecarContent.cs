@@ -5,7 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
 namespace MediaFileClassifier.UseCases.Sidecars;
 
 /// <summary>
-/// Turns an item's metadata into the update of its sidecar: what the app shows, AI values included (DNEW-562).
+/// Turns an item's metadata into the update of its sidecar: what the app shows, AI values included (D1273).
 /// </summary>
 internal static class SidecarContent
 {

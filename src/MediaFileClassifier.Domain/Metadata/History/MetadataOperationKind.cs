@@ -20,7 +20,7 @@ public enum MetadataOperationKind
     /// <summary>The AI results of an item were removed.</summary>
     AiResultsRemoved = 4,
 
-    /// <summary>Metadata came from another library's package.</summary>
+    /// <summary>Metadata came from another library's package, or from the XMP sidecar of a new file.</summary>
     Import = 5,
 
     /// <summary>The metadata of a duplicate was merged into the file that is kept.</summary>

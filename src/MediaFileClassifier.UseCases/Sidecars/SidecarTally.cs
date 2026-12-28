@@ -35,7 +35,7 @@ public sealed record SidecarTally(IndexedFolder Folder)
     public int Gone { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether files were skipped that have to be looked at again (DNEW-569).
+    /// Gets a value indicating whether files were skipped that have to be looked at again (D1280).
     /// </summary>
     public bool HasSkipped => ReadOnly + Failed + Gone > 0;
 

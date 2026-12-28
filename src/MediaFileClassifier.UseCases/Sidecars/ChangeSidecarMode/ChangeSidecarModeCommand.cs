@@ -6,7 +6,7 @@ using MediatR;
 namespace MediaFileClassifier.UseCases.Sidecars.ChangeSidecarMode;
 
 /// <summary>
-/// Changes whether the files of an indexed folder get XMP sidecars (DNEW-565).
+/// Changes whether the files of an indexed folder get XMP sidecars (D1276).
 /// </summary>
 /// <param name="FolderId">The folder.</param>
 /// <param name="Mode">The choice.</param>

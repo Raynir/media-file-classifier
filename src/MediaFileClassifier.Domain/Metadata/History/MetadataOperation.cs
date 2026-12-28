@@ -86,7 +86,7 @@ public sealed record MetadataOperation(MetadataOperationKind Kind)
 public sealed record MetadataOperationDetail
 {
     /// <summary>
-    /// Gets the name of what changed: the tag or custom field, or the library an import came from.
+    /// Gets the name of what changed: the tag or custom field, or the library or sidecar an import came from.
     /// </summary>
     public string? Name { get; init; }
 

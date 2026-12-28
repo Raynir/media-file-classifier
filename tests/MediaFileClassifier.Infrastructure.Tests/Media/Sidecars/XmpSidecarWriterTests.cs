@@ -296,8 +296,8 @@ public sealed class XmpSidecarWriterTests : IDisposable
 
     // Far below the depth that overflows the stack (between 5,000 and 10,000), so a broken limit fails and doesn't crash.
     [Theory]
-    [InlineData(XmpSidecarWriter.MaxDepth / 2, SidecarWriteResult.Written)]
-    [InlineData(XmpSidecarWriter.MaxDepth * 2, SidecarWriteResult.Damaged)]
+    [InlineData(SidecarFile.MaxDepth / 2, SidecarWriteResult.Written)]
+    [InlineData(SidecarFile.MaxDepth * 2, SidecarWriteResult.Damaged)]
     public async Task WriteAsync_DeeplyNestedSidecar_IsLeftAsItIs(int depth, SidecarWriteResult expected)
     {
         var nested = string.Concat(Enumerable.Repeat("<a>", depth)) + string.Concat(Enumerable.Repeat("</a>", depth));

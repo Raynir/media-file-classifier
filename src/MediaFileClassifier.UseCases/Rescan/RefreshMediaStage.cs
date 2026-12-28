@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.Stages;
+using MediaFileClassifier.UseCases.Sidecars;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -19,6 +20,7 @@ namespace MediaFileClassifier.UseCases.Rescan;
 /// <param name="formats">Detects the format.</param>
 /// <param name="thumbnails">Makes the thumbnails.</param>
 /// <param name="hashJobs">Queues the full hash.</param>
+/// <param name="sidecars">Takes the values of the sidecar if the file was never imported.</param>
 /// <param name="publisher">Publishes the notification.</param>
 /// <param name="clock">Clock for status changes.</param>
 /// <param name="logger">Logger.</param>
@@ -27,9 +29,10 @@ public sealed class RefreshMediaStage(
     IMediaFormatRegistry formats,
     IThumbnailCache thumbnails,
     FullHashJobs hashJobs,
+    SidecarImporter sidecars,
     IPublisher publisher,
     TimeProvider clock,
-    ILogger<RefreshMediaStage> logger) : MediaStage(files, formats, thumbnails, hashJobs, publisher, clock, logger)
+    ILogger<RefreshMediaStage> logger) : MediaStage(files, formats, thumbnails, hashJobs, sidecars, publisher, clock, logger)
 {
     /// <inheritdoc />
     public override string Stage => RescanStages.Media;

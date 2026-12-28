@@ -56,7 +56,7 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
                 Id<MediaItem>[] needSidecar = [.. changed.Select(change => change.ItemId).Where(written.Contains)];
                 if (needSidecar.Length > 0)
                 {
-                    // From now on they get the picture's values (DNEW-560), or their own again instead of them.
+                    // From now on they get the picture's values (D1271), or their own again instead of them.
                     await publisher.Publish(new SidecarsNeeded(needSidecar) { Foreign = lent }, CancellationToken.None).ConfigureAwait(false);
                 }
 

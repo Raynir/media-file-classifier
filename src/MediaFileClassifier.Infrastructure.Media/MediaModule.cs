@@ -53,6 +53,7 @@ public static class MediaModule
         services.TryAddSingleton<IAudioExtractor, FfmpegAudioExtractor>();
         services.TryAddSingleton<ISidecarLocator, SidecarLocator>();
         services.TryAddSingleton<ISidecarWriter, XmpSidecarWriter>();
+        services.TryAddSingleton<ISidecarReader, XmpSidecarReader>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, JpegFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, PngFormatHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IMediaFormatHandler, WebPFormatHandler>());

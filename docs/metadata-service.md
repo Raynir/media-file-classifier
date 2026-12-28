@@ -134,17 +134,34 @@ An item removed from the library loses its history when its AI results are clean
 - **Queue:** the edit history. `LibrarySettings.SidecarFolders` holds each folder's mode and the ID of the last history change its sidecars have, so waiting writes survive a restart or a disconnected drive. The history also names the removed tags and cleared fields (`SidecarContent`).
 - **What the history doesn't name:** later analyzers of an item's first analysis log nothing. `ItemsMetadataChanged` names those items, and the stored position stays before the item's `first` line while its job is unfinished (`GetResumePositionAsync`).
 - **All items** are written after turning sidecars on, and when history rows are missing after the stored position because the history was cleared or pruned. Change IDs are never reused, so a missing ID is a deleted row. Rows that pruning has only marked are still read.
-- **Changes a sidecar missed:** when all items are written, and for items named by `SidecarsNeeded`, the item's history since the folder first got sidecars (`SidecarFolder.Since`, kept while they are off) names the tags and fields to take out (DNEW-573). An ordinary edit takes out only what it changed.
-- **Moved, returned and paired files:** `SidecarsNeeded` names items that need a sidecar at their place although no value changed. For a RAW file that loses its picture it also has the picture's tags and fields (`Foreign`). After a move outside the app the old sidecar stays (DNEW-568). These requests are kept in memory only.
-- **Skipped files:** a folder with read-only or failed files (`SidecarFolder.HasSkipped`) is checked in full once when the library is opened again (DNEW-569). The mark is stored together with the position that leaves the files behind.
+- **Changes a sidecar missed:** when all items are written, and for items named by `SidecarsNeeded`, the item's history since the folder first got sidecars (`SidecarFolder.Since`, kept while they are off) names the tags and fields to take out (D1284). An ordinary edit takes out only what it changed.
+- **Moved, returned and paired files:** `SidecarsNeeded` names items that need a sidecar at their place although no value changed. For a RAW file that loses its picture it also has the picture's tags and fields (`Foreign`). After a move outside the app the old sidecar stays (D1279). These requests are kept in memory only.
+- **Skipped files:** a folder with read-only or failed files (`SidecarFolder.HasSkipped`) is checked in full once when the library is opened again (D1280). The mark is stored together with the position that leaves the files behind.
 - **Turned off, or the folder is being removed:** a run stops before the next file, or before the next batch.
-- **Merged folders:** the outer folder's progress is reset, so all its items are written again. An inner Off stays in force unless the outer folder has a choice of its own (DNEW-574). A running pass notices the reset when it stores its position, and starts over.
-- **Full disk:** the run of the folder stops at the first file, and its position stays (DNEW-570).
+- **Merged folders:** the outer folder's progress is reset, so all its items are written again. An inner Off stays in force unless the outer folder has a choice of its own (D1285). A running pass notices the reset when it stores its position, and starts over.
+- **Full disk:** the run of the folder stops at the first file, and its position stays (D1281).
 - **Monitoring** ignores the sidecars and the temporary `.mfc-tmp` files, so a write starts no import job.
 - **Pairs:** both files get the shown item's values.
 - **Problems** are counted per run (`SidecarTally`), recorded as one `Sidecars` activity, and shown by `SidecarProblemNotifier` once per folder and problem. A run that only wrote one sidecar isn't recorded.
 
 A new write path that logs to the history and raises `IItemMetadataRepository.Changed` needs nothing more.
+
+### Importing sidecars (E07-S10-T05)
+
+`SidecarImporter` takes the title, description and keywords of a new file's sidecar as user values. The media stage calls it after the thumbnails and before the item is stored as imported, so an interrupted import reads the sidecar again, and pairing and analysis already find the values.
+
+- **When:** only at a file's first import, while it has no technical metadata yet, and if `LibrarySettings.ReadsSidecars` ("Read XMP sidecar files") is on. This switch is on by default and independent of writing (DNEW-575). Files already in the library, changed photos and later changes of a sidecar are not read (DNEW-577).
+- **What:** texts fill only empty user fields (DNEW-576). `ISidecarReader` reads `dc:title`, `dc:description` and `dc:subject` from `photo.jpg.xmp`, or else from `photo.xmp`, also when several files share that one.
+- **Left out and logged:** keywords the tag editor refuses (over 100 characters, with a comma or semicolon) or beyond 200 tags, and texts over the limit. Shortened or split values would be written back beside the originals.
+- **Spelling:** keywords keep theirs, apart from repeated spaces. A cleaned one would be added to the sidecar next to the original.
+- **Tag rules** apply (D1178): a renamed or merged tag is imported under its new name, and a blocked one isn't. The sidecar keeps the old keyword (D1206).
+- **`photo.jpg.png`** doesn't read `photo.jpg.xmp` while `photo.jpg` is there: that is the other file's sidecar.
+- **Removed values don't come back:** the user's own tags and texts that the edit history names, and rejected tags, are skipped when the item no longer shows them. AI tags that a later analysis dropped don't count. Files with the same name count too (`ListSameNameItemsAsync`), because a RAW file and its JPEG become a pair only after the import. After the history was cleared, only rejections are known.
+- **Pairs:** each file reads its own sidecar, and the pairing merges the values: all tags, and the picture's texts first.
+- **History:** one `Import` line named after the sidecar (DNEW-578, D1209). It has no job ID, because all values come in one write.
+- **Written back:** the import is a logged edit, so with writing on the synchronizer looks at the sidecar once and finds it unchanged. A text without a default language, or with blanks around it, is put right once. The import isn't announced with `ItemsMetadataChanged`, because the browser would reload for every photo. If `photo.xmp` is shared, each file gets its own `photo.jpg.xmp` (D1203).
+- **Unreadable sidecars** are logged and never fail the import. One that another program is writing is tried three times, 2 seconds apart.
+- **Values this app wrote earlier**, AI ones included, come back as user values, because a sidecar doesn't say who wrote them.
 
 ## Custom fields (E07-S06)
 

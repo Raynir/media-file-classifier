@@ -205,6 +205,63 @@ public sealed partial class MetadataHistoryTests
         Assert.Equal((Cat, MetadataSource.User), (tag.Tag, tag.Source));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestoreAndUndo_OfAMergeIntoATagTheItemHad_CreditNoAnalysisThatFoundNeither(bool undo)
+    {
+        var item = await AddItemAsync();
+        await AnalyzeAsync(item, "Sofa", [Cat, Dog]);
+        var operation = await MergeAsync([item], Cat, Dog);
+        var entry = (await HistoryAsync(item)).Entries[0];
+        await AnalyzeAsync(item, "Sofa", []);
+
+        if (undo)
+        {
+            await bed.Library.MetadataHistory.UndoAsync(operation, cancellationToken: Token);
+        }
+        else
+        {
+            await RestoreAsync(item, entry, HistoryRestoreTarget.All);
+        }
+
+        // The user asked for the tag only with the restore.
+        var tags = (await GetAsync(item)).GetEffectiveTags().Select(tag => (tag.Tag, tag.Source));
+        Assert.Equal(undo ? [] : [(Cat, MetadataSource.User)], tags);
+    }
+
+    [Fact]
+    public async Task Restore_OfAMerge_WhoseTagWasRejectedSince_LeavesTheOldTagToTheAnalysisThatFoundIt()
+    {
+        var item = await AddItemAsync();
+        await AnalyzeAsync(item, "Sofa", [Cat]);
+        await MergeAsync([item], Cat, Dog);
+        var entry = (await HistoryAsync(item)).Entries[0];
+        await AnalyzeAsync(item, "Sofa", [Dog]);
+        await ChangeAsync(item, MetadataOperationKind.Edit, metadata => metadata.RejectTag(Dog, bed.Clock.Tick()));
+
+        await RestoreAsync(item, entry, HistoryRestoreTarget.All);
+
+        var tag = Assert.Single((await GetAsync(item)).GetEffectiveTags());
+        Assert.Equal((Cat, MetadataSource.AI), (tag.Tag, tag.Source));
+    }
+
+    [Fact]
+    public async Task Restore_OfADeletion_WithARejectedTag_LeavesTheOtherTagToTheAnalysis()
+    {
+        var item = await AddItemAsync();
+        await AnalyzeAsync(item, "Sofa", [Cat, Dog]);
+        await ChangeAsync(item, MetadataOperationKind.Edit, metadata => metadata.RejectTag(Dog, bed.Clock.Tick()));
+        await ChangeAsync(item, MetadataOperationKind.TagDelete, metadata => metadata.DeleteTags([Cat, Dog]));
+        var entry = (await HistoryAsync(item)).Entries[0];
+        await AnalyzeAsync(item, "Sofa", []);
+
+        await RestoreAsync(item, entry, HistoryRestoreTarget.All);
+
+        var tag = Assert.Single((await GetAsync(item)).GetEffectiveTags());
+        Assert.Equal((Cat, MetadataSource.AI), (tag.Tag, tag.Source));
+    }
+
     [Fact]
     public async Task Restore_OfAnItemThatIsHiddenBehindAPictureByNow_IsRefused_AndNamesThePicture()
     {
@@ -260,6 +317,16 @@ public sealed partial class MetadataHistoryTests
 
     private Task<HistoryRestoreResult?> RestoreAsync(MediaItem item, ItemHistoryEntry entry, HistoryRestoreTarget target) =>
         bed.Library.MetadataHistory.RestoreAsync(item.Id, entry.Operation.OperationId, target, Token);
+
+    private Task ChangeAsync(MediaItem item, MetadataOperationKind kind, Action<ItemMetadata> change) => bed.Library.Metadata.UpdateManyAsync(
+        [item.Id],
+        new MetadataOperation(kind),
+        metadata =>
+        {
+            change(metadata);
+            return true;
+        },
+        cancellationToken: Token);
 
     private async Task<IReadOnlyList<MediaItem>> AddItemsWithOffsetAsync(int number)
     {

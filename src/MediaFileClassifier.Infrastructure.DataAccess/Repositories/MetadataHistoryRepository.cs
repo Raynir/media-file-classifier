@@ -120,7 +120,7 @@ internal sealed partial class MetadataHistoryRepository(
                     var batch = await ReadBatchAsync(db, logged, earlier?.Id, last, token).ConfigureAwait(false);
                     foreach (var item in batch.Items.Where(item => item.ToRestore.Count > 0))
                     {
-                        var newerRuns = logged.KeepsTagLayers ? FindRunsToRestore(item) : null;
+                        var newerRuns = logged.KeepsTagLayers ? FindRunsToRestore(logged, item.Metadata, item.ToRestore) : null;
                         foreach (var change in item.ToRestore)
                         {
                             if (logged.KeepsTagLayers && change.Key.Tag is not null)
@@ -210,14 +210,19 @@ internal sealed partial class MetadataHistoryRepository(
     }
 
     // The newer runs that may take over a tag of the run they replaced: those that hold the tag the operation gave in its
-    // place, or any if it only took tags away. Otherwise the newer run never found the tag.
-    private static HashSet<Id<AnalysisRun>>? FindRunsToRestore(UndoItem item)
+    // place, also if the user rejected it, or any if it only took tags away. Otherwise the newer run never found the tag.
+    private static HashSet<Id<AnalysisRun>>? FindRunsToRestore(MetadataLogOperation logged, ItemMetadata metadata, IEnumerable<MetadataLogChange> changes)
     {
-        var given = item.ToRestore.Where(change => item.Current[change.Key].Value is not null && item.Current[change.Key].Source != MetadataChangeSource.Rejected)
-            .Select(change => change.Key.Tag).ToHashSet();
+        // A merge into a tag the item had already logs no change of that tag, so the operation itself names it.
+        HashSet<TagName> given = logged.Kind switch
+        {
+            MetadataOperationKind.TagRename or MetadataOperationKind.TagMerge when logged.Detail?.NewName is { } name => [TagName.From(name)],
+            MetadataOperationKind.TagDelete => [],
+            _ => [.. changes.Where(change => change.OldValue is null).Select(change => change.Key.Tag).OfType<TagName>()],
+        };
         return given.Count == 0
             ? null
-            : [.. item.Metadata.Tags.Where(tag => tag.RunId is not null && given.Contains(tag.Tag)).Select(tag => tag.RunId!.Value)];
+            : [.. metadata.Tags.Where(tag => tag.RunId is not null && given.Contains(tag.Tag)).Select(tag => tag.RunId!.Value)];
     }
 
     // The old value of a custom field can't come back if the field was deleted or got another type since. The undo of such

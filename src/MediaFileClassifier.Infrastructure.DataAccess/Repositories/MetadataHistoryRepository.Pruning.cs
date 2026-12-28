@@ -47,12 +47,14 @@ internal sealed partial class MetadataHistoryRepository
     {
         ArgumentNullException.ThrowIfNull(library);
 
+        var modified = now > library.ModifiedAt ? now : library.ModifiedAt;
+
         // The date goes with the mark: a clearing that is stopped before it changes neither, and one stopped later has both.
         await writer.ExecuteAsync(
             async (db, token) =>
             {
                 await db.Libraries.Where(row => row.Id == library.Id)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.HistoryStartedAt, now), token).ConfigureAwait(false);
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.HistoryStartedAt, now).SetProperty(row => row.ModifiedAt, modified), token).ConfigureAwait(false);
                 return await MarkAsync(db, null, token).ConfigureAwait(false);
             },
             _ => library.RestartHistory(now),

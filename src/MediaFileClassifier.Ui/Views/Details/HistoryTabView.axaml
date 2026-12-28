@@ -85,19 +85,19 @@
                SelectedItem="{Binding SelectedChange}"
                IsVisible="{Binding HasChanges}"
                Background="Transparent"
-               Padding="12,8"
+               Padding="{DynamicResource Padding.Callout}"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                AutomationProperties.Name="{l:Loc Details_Tab_History}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:HistoryChangeViewModel">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="Secondary" FontWeight="SemiBold" Text="{Binding Day}" IsVisible="{Binding HasDay}" />
+            <StackPanel Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes="Secondary" FontWeight="{DynamicResource FontWeight.Label}" Text="{Binding Day}" IsVisible="{Binding HasDay}" />
               <Border Classes="HistoryCard">
-                <StackPanel Spacing="6">
+                <StackPanel Spacing="{DynamicResource Space.XS}">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                    <PathIcon Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,0,0"
+                    <PathIcon Width="14" Height="14" VerticalAlignment="Top" Margin="{DynamicResource Padding.Row}"
                               Data="{Binding IconKey, Converter={x:Static v:IconKeyConverter.Instance}}" />
-                    <TextBlock Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
+                    <TextBlock Grid.Column="1" FontWeight="{DynamicResource FontWeight.Label}" TextWrapping="Wrap" Text="{Binding Title}" />
                     <TextBlock Grid.Column="2" Classes="Secondary" Text="{Binding Time}" />
                   </Grid>
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -112,7 +112,7 @@
                   <ItemsControl ItemsSource="{Binding VisibleRows}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:HistoryRowViewModel">
-                        <StackPanel Spacing="2" Margin="0,0,0,8" AutomationProperties.Name="{Binding AutomationName}">
+                        <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Padding.Field}" AutomationProperties.Name="{Binding AutomationName}">
                           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <TextBlock Classes="FieldLabel" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Label}" />
                             <Panel Grid.Column="1">
@@ -156,19 +156,19 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <StackPanel x:Name="Skeleton" Spacing="12" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding IsLoading}">
+      <StackPanel x:Name="Skeleton" Spacing="{DynamicResource Space.M}" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding IsLoading}">
         <Border Classes="Skeleton" Width="220" />
         <Border Classes="Skeleton" Width="160" />
         <Border Classes="Skeleton" Width="240" />
       </StackPanel>
 
-      <StackPanel x:Name="EmptyState" Spacing="8" Margin="{DynamicResource Padding.Panel}" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}">
+      <StackPanel x:Name="EmptyState" Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Padding.Panel}" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}">
         <PathIcon Width="32" Height="32" Data="{StaticResource Icon.History}" Foreground="{DynamicResource Brush.Text.Tertiary}" />
-        <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Text="{l:Loc History_EmptyTitle}" />
+        <TextBlock HorizontalAlignment="Center" FontWeight="{DynamicResource FontWeight.Label}" Text="{l:Loc History_EmptyTitle}" />
         <TextBlock Classes="Secondary" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{l:Loc History_EmptyBody}" />
       </StackPanel>
 
-      <StackPanel x:Name="FailedState" Spacing="8" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding IsFailed}">
+      <StackPanel x:Name="FailedState" Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding IsFailed}">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
           <PathIcon Width="16" Height="16" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" />
           <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{l:Loc History_Failed}" />
@@ -178,9 +178,9 @@
     </Panel>
 
     <WrapPanel Grid.Row="2" x:Name="FooterLine" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding HasFooter}">
-      <TextBlock Classes="Secondary" VerticalAlignment="Center" Margin="0,0,6,0" TextWrapping="Wrap" Text="{Binding Footer}" />
+      <TextBlock Classes="Secondary" VerticalAlignment="Center" Margin="{DynamicResource Padding.Chip}" TextWrapping="Wrap" Text="{Binding Footer}" />
       <HyperlinkButton x:Name="ChangeRetention"
-                       Padding="0"
+                       Padding="{DynamicResource Padding.None}"
                        Content="{l:Loc History_Change}"
                        Command="{Binding ChangeRetentionCommand}"
                        IsVisible="{Binding CanChangeRetention}" />

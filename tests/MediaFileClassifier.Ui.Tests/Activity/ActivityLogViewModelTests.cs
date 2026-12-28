@@ -212,7 +212,7 @@ public sealed class ActivityLogViewModelTests
 
         var done = Event(ActivityCounts.Items);
         Assert.Equal(sentence, presentation.Title(done));
-        Assert.Equal("418 items", presentation.Detail(done));
+        Assert.Equal("Items: 418", presentation.Detail(done));
 
         var undone = Event(ActivityCounts.Restored);
         Assert.Equal("Tag change undone", presentation.Title(undone));

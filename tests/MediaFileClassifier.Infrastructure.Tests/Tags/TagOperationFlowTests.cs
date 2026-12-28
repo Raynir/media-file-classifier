@@ -84,7 +84,7 @@ public sealed class TagOperationFlowTests : IAsyncLifetime
         await bed.AnalyzeAsync(changed, "puppy");
         Assert.Equal("puppy", await bed.TagsAsync(changed));
         await bed.UntilJobEndsAsync(undone, ProcessingJobState.Completed);
-        Assert.Equal([1L, 2L], (await bed.ActivityAsync()).Select(activity => activity.Counts.Values.Single()));
+        Assert.Equal([1L, 2L], (await bed.ActivityAsync()).Select(activity => activity.Count(ActivityCounts.Items) + activity.Count(ActivityCounts.Restored)));
         Assert.Equal(TagOperationOutcome.Unavailable, (await bed.Sender.Send(new UndoTagOperationCommand(merged.OperationId), Token)).Outcome);
     }
 

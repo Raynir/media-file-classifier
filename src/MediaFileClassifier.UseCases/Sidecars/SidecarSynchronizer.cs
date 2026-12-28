@@ -34,11 +34,6 @@ public sealed partial class SidecarSynchronizer(
     ISettingsStore? settings = null,
     SidecarTiming? timing = null) : IDisposable
 {
-    /// <summary>
-    /// How many changes, or items, are handled before the position is stored.
-    /// </summary>
-    internal const int BatchSize = 500;
-
     private readonly Lock gate = new();
     private readonly SidecarFolderWriter writer = writer;
     private readonly ISender sender = sender;
@@ -444,7 +439,7 @@ public sealed partial class SidecarSynchronizer(
                     return tally;
                 }
 
-                var changes = await library.SidecarChanges.ReadChangesAsync(folder.Id, position, BatchSize, token).ConfigureAwait(false);
+                var changes = await library.SidecarChanges.ReadChangesAsync(folder.Id, position, owner.wait.BatchSize, token).ConfigureAwait(false);
                 var asked = waiting.GetValueOrDefault(folder.Id, []);
                 var changed = changes.Items.ToDictionary(item => item.Key, item => new SidecarNeed(item.Value).And(asked.GetValueOrDefault(item.Key)));
                 if (await owner.writer.WriteAsync(library, changed, tally, token).ConfigureAwait(false) is not { } counted)
@@ -459,7 +454,7 @@ public sealed partial class SidecarSynchronizer(
                 }
 
                 // Before a position is stored that no longer covers them.
-                foreach (var batch in asked.Where(item => !changed.ContainsKey(item.Key)).Chunk(BatchSize))
+                foreach (var batch in asked.Where(item => !changed.ContainsKey(item.Key)).Chunk(owner.wait.BatchSize))
                 {
                     if (await owner.writer.WriteAsync(library, batch.ToDictionary(), tally, token).ConfigureAwait(false) is not { } sum)
                     {
@@ -521,7 +516,7 @@ public sealed partial class SidecarSynchronizer(
                     return tally;
                 }
 
-                var page = await library.SidecarChanges.ListItemsAsync(folder.Id, last, BatchSize, token).ConfigureAwait(false);
+                var page = await library.SidecarChanges.ListItemsAsync(folder.Id, last, owner.wait.BatchSize, token).ConfigureAwait(false);
                 if (page.Count == 0)
                 {
                     break;

@@ -80,7 +80,7 @@ internal sealed class SidecarTestBed : IAsyncDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public static async Task<SidecarTestBed> CreateAsync(bool enabled = true, SidecarTiming? timing = null)
+    public static async Task<SidecarTestBed> CreateAsync(bool enabled = true, SidecarTiming? timing = null, int batchSize = 500)
     {
         var disk = new TemporaryFolder();
         var library = await LibraryTestBed.CreateAsync();
@@ -88,7 +88,7 @@ internal sealed class SidecarTestBed : IAsyncDisposable
         Directory.CreateDirectory(root);
         var folder = IndexedFolder.Create(library.Library.Library.Id, root, root, LibraryTestBed.Start);
         await library.Library.Folders.AddAsync(folder, Token);
-        var bed = new SidecarTestBed(disk, library, folder, timing ?? new SidecarTiming(TimeSpan.Zero, TimeSpan.Zero));
+        var bed = new SidecarTestBed(disk, library, folder, timing ?? new SidecarTiming(TimeSpan.Zero, TimeSpan.Zero) { BatchSize = batchSize });
         if (enabled)
         {
             await library.Library.UpdateSettingsAsync(settings => settings with { SidecarsEnabled = true }, Token);

@@ -11,6 +11,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
 using MediaFileClassifier.Infrastructure.Media.Sidecars;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.Testing.Sizing;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -25,6 +26,8 @@ namespace MediaFileClassifier.Infrastructure.Tests.Sidecars;
 /// </summary>
 public sealed class SidecarSynchronizerTests
 {
+    private const int BatchSize = 10;
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -427,8 +430,8 @@ public sealed class SidecarSynchronizerTests
     [InlineData(true)]
     public async Task TurnedOffOrRemovedDuringTheRun_WritesNoMoreFiles(bool removes)
     {
-        await using var bed = await SidecarTestBed.CreateAsync(enabled: false);
-        var items = await bed.AddAsync([.. Enumerable.Range(0, SidecarSynchronizer.BatchSize + 1).Select(number => $"{number:D4}.jpg")]);
+        await using var bed = await SidecarTestBed.CreateAsync(enabled: false, batchSize: BatchSize);
+        var items = await bed.AddAsync([.. Enumerable.Range(0, BatchSize + 1).Select(number => $"{number:D4}.jpg")]);
         await bed.EditAsync(items, new MetadataEdit.AddTag("cat"));
         bed.Writer.Before = async _ =>
         {
@@ -451,7 +454,7 @@ public sealed class SidecarSynchronizerTests
         await bed.SetEnabledAsync(true);
 
         // Off stops before the next file, a removal before the next batch.
-        Assert.Equal(removes ? SidecarSynchronizer.BatchSize : 1, bed.Writer.Writes);
+        Assert.Equal(removes ? BatchSize : 1, bed.Writer.Writes);
     }
 
     [Theory]
@@ -589,18 +592,18 @@ public sealed class SidecarSynchronizerTests
     [Fact]
     public async Task SkippedFiles_AreRemembered_WhenTheAppClosesDuringALaterBatch()
     {
-        await using var bed = await SidecarTestBed.CreateAsync();
-        var items = await bed.AddAsync([.. Enumerable.Range(0, SidecarSynchronizer.BatchSize + 1).Select(number => $"{number:D4}.jpg")]);
+        await using var bed = await SidecarTestBed.CreateAsync(batchSize: BatchSize);
+        var items = await bed.AddAsync([.. Enumerable.Range(0, BatchSize + 1).Select(number => $"{number:D4}.jpg")]);
         var first = 0;
         bed.Writer.Before = _ => Interlocked.Increment(ref first) switch
         {
             1 => Task.FromResult<SidecarWriteResult?>(SidecarWriteResult.AccessDenied),
-            > SidecarSynchronizer.BatchSize => new TaskCompletionSource<SidecarWriteResult?>().Task,
+            > BatchSize => new TaskCompletionSource<SidecarWriteResult?>().Task,
             _ => Task.FromResult<SidecarWriteResult?>(null),
         };
 
         await bed.EditAsync(items, new MetadataEdit.AddTag("cat"));
-        await TestWait.UntilAsync(() => bed.Writer.Writes > SidecarSynchronizer.BatchSize, () => $"{bed.Writer.Writes} writes started");
+        await TestWait.UntilAsync(() => bed.Writer.Writes > BatchSize, () => $"{bed.Writer.Writes} writes started");
         await bed.CloseAsync();
         Assert.True(bed.State.HasSkipped);
 
@@ -705,11 +708,17 @@ public sealed class SidecarSynchronizerTests
     }
 
     [Fact]
-    public async Task BulkTagging_1000Items_WritesCorrectSidecars_WithoutHoldingUpTheEdits()
+    public Task BulkTagging_WritesCorrectSidecars_WithoutHoldingUpTheEdits() => CheckBulkTaggingAsync(50);
+
+    // About 6 s on the developer machine, a minute on CI.
+    [Fact]
+    [Large]
+    public Task BulkTagging_1000Items_WritesCorrectSidecars_WithoutHoldingUpTheEdits() => CheckBulkTaggingAsync(1000);
+
+    private static async Task CheckBulkTaggingAsync(int count)
     {
-        const int Count = 1000;
         await using var bed = await SidecarTestBed.CreateAsync();
-        var items = await bed.AddAsync([.. Enumerable.Range(0, Count).Select(number => $"album{number % 10}/{number:D4}.jpg")]);
+        var items = await bed.AddAsync([.. Enumerable.Range(0, count).Select(number => $"album{number % 10}/{number:D4}.jpg")]);
         var media = Directory.GetFiles(bed.Root, "*.jpg", SearchOption.AllDirectories).ToDictionary(path => path, Hash);
         var gate = new TaskCompletionSource<SidecarWriteResult?>();
         bed.Writer.Before = _ => gate.Task;
@@ -721,7 +730,7 @@ public sealed class SidecarSynchronizerTests
         var watch = Stopwatch.StartNew();
         gate.SetResult(null);
         await bed.Synchronizer.IdleAsync();
-        TestContext.Current.TestOutputHelper?.WriteLine($"{Count} items: {watch.ElapsedMilliseconds} ms, {bed.Writer.Writes} writes");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{count} items: {watch.ElapsedMilliseconds} ms, {bed.Writer.Writes} writes");
 
         Assert.All(items, item =>
         {
@@ -729,7 +738,7 @@ public sealed class SidecarSynchronizerTests
             Assert.Equal("Trip", bed.TitleOf(item.Path.Value));
         });
         Assert.All(media, file => Assert.Equal(file.Value, Hash(file.Key)));
-        Assert.Equal(2 * Count, Directory.GetFiles(bed.Root, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(2 * count, Directory.GetFiles(bed.Root, "*", SearchOption.AllDirectories).Length);
         if (TestPerformance.Enabled)
         {
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"Writing took {watch.Elapsed}");
@@ -740,7 +749,7 @@ public sealed class SidecarSynchronizerTests
         await bed.SetModeAsync(SidecarMode.Off);
         watch.Restart();
         await bed.SetModeAsync(SidecarMode.On);
-        TestContext.Current.TestOutputHelper?.WriteLine($"{Count} up-to-date items checked: {watch.ElapsedMilliseconds} ms");
+        TestContext.Current.TestOutputHelper?.WriteLine($"{count} up-to-date items checked: {watch.ElapsedMilliseconds} ms");
         Assert.Equal(written, bed.Activities.Count);
     }
 

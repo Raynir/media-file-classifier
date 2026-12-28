@@ -11,4 +11,9 @@ public sealed record SidecarTiming(TimeSpan Quiet, TimeSpan Longest)
     /// Gets the timing of the app: 3 seconds after the last change, at most 30 seconds after the first.
     /// </summary>
     public static SidecarTiming Default { get; } = new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30));
+
+    /// <summary>
+    /// Gets how many changes, or items, are handled before the position is stored.
+    /// </summary>
+    public int BatchSize { get; init; } = 500;
 }

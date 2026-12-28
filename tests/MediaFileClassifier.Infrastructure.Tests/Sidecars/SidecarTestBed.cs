@@ -191,7 +191,6 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     public async Task ImportAsync(MediaItem item, ISidecarReader? reader = null)
     {
         var importer = new SidecarImporter(
-            publisher,
             LibraryBed.Clock,
             NullLogger<SidecarImporter>.Instance,
             reader ?? new XmpSidecarReader(new SidecarLocator(), NullLogger<XmpSidecarReader>.Instance),

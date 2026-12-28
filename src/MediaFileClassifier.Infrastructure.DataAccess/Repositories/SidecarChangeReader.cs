@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
@@ -55,16 +56,16 @@ internal sealed class SidecarChangeReader(LibraryConnectionFactory connections) 
     {
         ArgumentNullException.ThrowIfNull(itemIds);
 
-        return connections.ReadAsync<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>>(
-            async (db, token) =>
-            {
-                var rows = await db.MetadataLogChanges.AsNoTracking()
-                    .Where(change => itemIds.Contains(change.ItemId) && change.Id > after)
-                    .Select(change => new { change.ItemId, change.Key })
-                    .Distinct()
-                    .ToListAsync(token).ConfigureAwait(false);
-                return rows.GroupBy(row => row.ItemId).ToDictionary(group => group.Key, IReadOnlySet<MetadataKey> (group) => group.Select(row => row.Key).ToHashSet());
-            },
+        return ReadKeysAsync(change => itemIds.Contains(change.ItemId) && change.Id > after, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadUserKeysAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+
+        return ReadKeysAsync(
+            change => itemIds.Contains(change.ItemId) && (change.OldSource == MetadataChangeSource.Edited || change.OldSource == MetadataChangeSource.Accepted),
             cancellationToken);
     }
 
@@ -135,4 +136,17 @@ internal sealed class SidecarChangeReader(LibraryConnectionFactory connections) 
         (await db.Database.SqlQuery<long>(
             $"""SELECT "seq" AS "Value" FROM "sqlite_sequence" WHERE "name" = 'metadata_log_change'""").ToListAsync(cancellationToken).ConfigureAwait(false))
             .FirstOrDefault();
+
+    private Task<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> ReadKeysAsync(Expression<Func<MetadataLogChange, bool>> filter, CancellationToken cancellationToken) =>
+        connections.ReadAsync<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>>(
+            async (db, token) =>
+            {
+                var rows = await db.MetadataLogChanges.AsNoTracking()
+                    .Where(filter)
+                    .Select(change => new { change.ItemId, change.Key })
+                    .Distinct()
+                    .ToListAsync(token).ConfigureAwait(false);
+                return rows.GroupBy(row => row.ItemId).ToDictionary(group => group.Key, IReadOnlySet<MetadataKey> (group) => group.Select(row => row.Key).ToHashSet());
+            },
+            cancellationToken);
 }

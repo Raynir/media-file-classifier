@@ -65,7 +65,7 @@ public sealed class SidecarLocatorTests : IDisposable
 
         var location = new SidecarLocator().Locate(folder.Combine("photo.jpg.png"));
 
-        Assert.Equal("photo.jpg.png.xmp", Path.GetFileName(location.WritePath));
+        Assert.Equal((null, "photo.jpg.png.xmp"), (location.ReadPath, Path.GetFileName(location.WritePath)));
     }
 
     [Fact]

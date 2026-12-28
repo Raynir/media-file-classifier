@@ -30,8 +30,9 @@ public sealed class SidecarLocator : ISidecarLocator
         }
 
         var baseNameForm = Path.ChangeExtension(mediaPath, Extension);
-        if (!File.Exists(baseNameForm))
+        if (!File.Exists(baseNameForm) || File.Exists(Path.ChangeExtension(mediaPath, null)))
         {
+            // For photo.jpg.png next to photo.jpg, photo.jpg.xmp is the sidecar of photo.jpg.
             return new SidecarLocation(null, fullNameForm);
         }
 
@@ -45,12 +46,6 @@ public sealed class SidecarLocator : ISidecarLocator
         var fileName = Path.GetFileName(mediaPath);
         var baseName = Path.GetFileNameWithoutExtension(mediaPath);
         var folder = Path.GetDirectoryName(Path.GetFullPath(mediaPath))!;
-        if (File.Exists(Path.Combine(folder, baseName)))
-        {
-            // For photo.jpg.png, photo.jpg.xmp is the sidecar of photo.jpg.
-            return true;
-        }
-
         try
         {
             return Directory.EnumerateFiles(folder, baseName + ".*", SiblingOptions)

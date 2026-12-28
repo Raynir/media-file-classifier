@@ -154,10 +154,12 @@ A new write path that logs to the history and raises `IItemMetadataRepository.Ch
 - **What:** texts fill only empty user fields (DNEW-576). `ISidecarReader` reads `dc:title`, `dc:description` and `dc:subject` from `photo.jpg.xmp`, or else from `photo.xmp`, also when several files share that one.
 - **Left out and logged:** keywords the tag editor refuses (over 100 characters, with a comma or semicolon) or beyond 200 tags, and texts over the limit. Shortened or split values would be written back beside the originals.
 - **Spelling:** keywords keep theirs, apart from repeated spaces. A cleaned one would be added to the sidecar next to the original.
-- **Removed values don't come back:** tags and texts that the edit history or a rejection names, and that the item no longer shows, are skipped. Files with the same name count too (`ListSameNameItemsAsync`), because a RAW file and its JPEG become a pair only after the import. After the history was cleared, only rejections are known.
+- **Tag rules** apply (D1178): a renamed or merged tag is imported under its new name, and a blocked one isn't. The sidecar keeps the old keyword (D1206).
+- **`photo.jpg.png`** doesn't read `photo.jpg.xmp` while `photo.jpg` is there: that is the other file's sidecar.
+- **Removed values don't come back:** the user's own tags and texts that the edit history names, and rejected tags, are skipped when the item no longer shows them. AI tags that a later analysis dropped don't count. Files with the same name count too (`ListSameNameItemsAsync`), because a RAW file and its JPEG become a pair only after the import. After the history was cleared, only rejections are known.
 - **Pairs:** each file reads its own sidecar, and the pairing merges the values: all tags, and the picture's texts first.
 - **History:** one `Import` line named after the sidecar (DNEW-578, D1209). It has no job ID, because all values come in one write.
-- **Written back:** the import is a logged edit, so with writing on the synchronizer looks at the sidecar once and finds it unchanged. If `photo.xmp` is shared, each file gets its own `photo.jpg.xmp` (D1203).
+- **Written back:** the import is a logged edit, so with writing on the synchronizer looks at the sidecar once and finds it unchanged. A text without a default language, or with blanks around it, is put right once. The import isn't announced with `ItemsMetadataChanged`, because the browser would reload for every photo. If `photo.xmp` is shared, each file gets its own `photo.jpg.xmp` (D1203).
 - **Unreadable sidecars** are logged and never fail the import. One that another program is writing is tried three times, 2 seconds apart.
 - **Values this app wrote earlier**, AI ones included, come back as user values, because a sidecar doesn't say who wrote them.
 

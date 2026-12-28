@@ -6,9 +6,7 @@ using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
 using MediaFileClassifier.UseCases.Import.Stages;
-using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
-using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.Sidecars;
@@ -17,13 +15,11 @@ namespace MediaFileClassifier.UseCases.Sidecars;
 /// Takes the title, description and keywords of a new file's XMP sidecar as user values (E07-S10-T05). A sidecar that
 /// can't be read is logged and skipped: it never fails the import of its file.
 /// </summary>
-/// <param name="publisher">Announces the values.</param>
 /// <param name="clock">The clock.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="reader">Reads sidecars, or null on a platform without them.</param>
 /// <param name="retryDelay">How long to wait for a sidecar that another program is writing.</param>
 public sealed partial class SidecarImporter(
-    IPublisher publisher,
     TimeProvider clock,
     ILogger<SidecarImporter> logger,
     ISidecarReader? reader = null,
@@ -84,56 +80,46 @@ public sealed partial class SidecarImporter(
         texts.RemoveAll(text => removed.Contains(MetadataKey.Of(text.Field)));
         tags.RemoveAll(tag => removed.Contains(MetadataKey.Of(tag)));
 
-        var fields = new HashSet<DescriptiveField>();
-        var hasNewTags = false;
-        var written = await library.Metadata.UpdateManyAsync(
+        // As for every keyword read from a file (D1178).
+        var rules = await library.TagRules.GetAsync(cancellationToken).ConfigureAwait(false);
+        List<(TagName Tag, string? OtherForm)> applied = [.. tags.Select(tag => rules.Apply(tag)).OfType<(TagName Tag, string? OtherForm)>()
+            .Where(tag => !removed.Contains(MetadataKey.Of(tag.Tag)))];
+
+        // Not announced with ItemsMetadataChanged: the browser would reload for every photo of a large import. The write
+        // itself wakes the synchronizer.
+        await library.Metadata.UpdateManyAsync(
             [item.Id],
             new MetadataOperation(MetadataOperationKind.Import) { Detail = new MetadataOperationDetail { Name = Path.GetFileName(sidecar.Path) } },
             metadata =>
             {
                 var now = clock.GetUtcNow();
+                var isChanged = false;
                 foreach (var (field, text) in texts.Where(text => metadata.GetUserValue(text.Field) is null))
                 {
                     metadata.EditValue(field, FieldValue.FromText(text), now);
-                    fields.Add(field);
+                    isChanged = true;
                 }
 
                 var own = metadata.Tags.Where(tag => tag.Source == MetadataSource.User).Select(tag => tag.Tag).ToHashSet();
-                foreach (var tag in tags)
+                foreach (var (tag, otherForm) in applied)
                 {
                     if (own.Count < MetadataLimits.UserTagsPerItem && own.Add(tag))
                     {
-                        metadata.AddTag(tag, now);
-                        hasNewTags = true;
+                        metadata.AddTag(tag, now, otherForm);
+                        isChanged = true;
                     }
                 }
 
-                return hasNewTags || fields.Count > 0;
+                return isChanged;
             },
-            _ => { },
-            cancellationToken).ConfigureAwait(false);
-        if (written.Count == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            var change = (fields.Count > 0 ? ItemMetadataChange.Fields : 0) | (hasNewTags ? ItemMetadataChange.Tags : 0);
-            await publisher.Publish(new ItemsMetadataChanged(written, change) { Fields = fields }, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            // The values are stored, so the import goes on.
-            LogNotAnnounced(exception, mediaPath);
-        }
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    // What the user took away in the app: tags and texts that the history names or the user rejected, and that the item
-    // no longer shows.
+    // What the user took away in the app: own tags and texts that the history names, and rejected tags, that the item no
+    // longer shows. A tag that only a later analysis dropped isn't one.
     private static async Task<HashSet<MetadataKey>> GetRemovedAsync(IOpenLibrary library, IReadOnlyList<Id<MediaItem>> itemIds, CancellationToken cancellationToken)
     {
-        var changed = await library.SidecarChanges.ReadKeysAsync(itemIds, 0, cancellationToken).ConfigureAwait(false);
+        var changed = await library.SidecarChanges.ReadUserKeysAsync(itemIds, cancellationToken).ConfigureAwait(false);
         var removed = new HashSet<MetadataKey>();
         foreach (var (itemId, metadata) in await library.Metadata.GetManyAsync(itemIds, cancellationToken).ConfigureAwait(false))
         {
@@ -165,9 +151,6 @@ public sealed partial class SidecarImporter(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The {Field} in the sidecar of {Path} is too long and isn't imported")]
     private partial void LogTextTooLong(DescriptiveField field, string path);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "The sidecar values of {Path} are stored, but announcing them failed")]
-    private partial void LogNotAnnounced(Exception exception, string path);
 
     // Null when it failed in a way the reader has no status for, such as an invalid path.
     private async Task<SidecarReadResult?> ReadAsync(ISidecarReader source, string mediaPath, CancellationToken cancellationToken)

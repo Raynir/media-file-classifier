@@ -98,6 +98,22 @@ public sealed class SidecarImporterTests
     }
 
     [Fact]
+    public async Task Import_ATagThatOnlyALaterAnalysisDropped_IsTaken()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync(enabled: false);
+        var jpeg = await bed.AddAsync("a.jpg");
+        await bed.AnalyzeAsync(jpeg, "dog");
+        await bed.AnalyzeAsync(jpeg, "cat");
+        Assert.Contains(MetadataKey.Of(TagName.From("dog")), (await bed.Library.SidecarChanges.ReadKeysAsync([jpeg.Id], 0, Token))[jpeg.Id]);
+        var raw = await bed.AddAsync("a.cr2");
+        bed.WriteSidecar("a.cr2.xmp", ["dog"]);
+
+        await bed.ImportAsync(raw);
+
+        Assert.Equal(["dog"], await bed.UserTagsAsync(raw));
+    }
+
+    [Fact]
     public async Task Import_AFileWithALongerName_IsNotTheSamePhoto()
     {
         await using var bed = await SidecarTestBed.CreateAsync(enabled: false);
@@ -128,6 +144,20 @@ public sealed class SidecarImporterTests
         Assert.Equal(["jpeg", "raw"], await bed.UserTagsAsync(items[1]));
         Assert.Equal("From the JPEG", metadata.GetUserValue(DescriptiveField.Title)?.Value.Text);
         Assert.Equal("Only the RAW has it", metadata.GetUserValue(DescriptiveField.Description)?.Value.Text);
+    }
+
+    [Fact]
+    public async Task Import_FollowsTheLibrarysTagRules()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync(enabled: false);
+        await bed.Library.TagRules.UpdateAsync(
+            rules => rules.Merge([TagName.From("beach")], TagName.From("seaside"), null, LibraryTestBedStart).Block([TagName.From("junk")], LibraryTestBedStart), Token);
+        var item = await bed.AddAsync("a.jpg");
+        bed.WriteSidecar("a.jpg.xmp", ["Beach", "junk", "sky"]);
+
+        await bed.ImportAsync(item);
+
+        Assert.Equal(["seaside", "sky"], await bed.UserTagsAsync(item));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Ui.Localization;
 
@@ -9,12 +10,13 @@ namespace MediaFileClassifier.Ui.Search.Filters;
 /// A check box list for a <see cref="FilterValueKind.MultiSelect"/> filter (E10-S02-T01): a value matches any ticked
 /// option. The options come from <see cref="IFilterOptions"/>.
 /// </summary>
-public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
+public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, IFacetCountTarget
 {
     // A list longer than this gets a search box (E11-S02-T05).
     private const int SearchThreshold = 8;
 
     private readonly Dictionary<string, string> names = new(StringComparer.Ordinal);
+    private FacetCounts? counts;
     private IReadOnlyList<string> pending = [];
 
     /// <summary>
@@ -122,14 +124,26 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
         {
             var text = TextOf(option.DisplayNameKey, option.DisplayName ?? option.Value);
             names[option.Value] = text;
-            var item = new FilterOptionViewModel(option.Value, text, option.Count is { } count ? Format.Number(count) : null, option.Depth, option.HasChildren);
+            var item = new FilterOptionViewModel(option.Value, text, Localizer, option.Depth, option.HasChildren);
             item.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(FilterOptionViewModel.IsChecked) or nameof(FilterOptionViewModel.IncludeSubOptions))
                 {
+                    // With or without its sub-collections is another count.
+                    if (e.PropertyName == nameof(FilterOptionViewModel.IncludeSubOptions) && Definition is IItemsFacet)
+                    {
+                        item.Facet.MarkStale();
+                    }
+
                     NotifyChanged();
+                    NamedValuesChanged?.Invoke(this, EventArgs.Empty);
                 }
             };
+            if (counts is not null)
+            {
+                item.Facet.Show(counts, CountedValue(item));
+            }
+
             Options.Add(item);
         }
 
@@ -151,7 +165,50 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel
         }
 
         OnPropertyChanged(nameof(HasNoMatch));
+        NamedValuesChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <inheritdoc />
+    public event EventHandler? NamedValuesChanged;
+
+    /// <inheritdoc />
+    IReadOnlyList<string>? IFacetCountTarget.NamedValues =>
+        Definition is IItemsFacet ? [.. VisibleOptions.Select(CountedValue)] : null;
+
+    /// <inheritdoc />
+    void IFacetCountTarget.ShowCounts(FacetCounts? latest)
+    {
+        counts = latest;
+        foreach (var option in Options)
+        {
+            // A collection the search box hides wasn't named: it has no number.
+            option.Facet.Show(latest, CountedValue(option));
+        }
+    }
+
+    /// <inheritdoc />
+    void IFacetCountTarget.MarkCountsStale()
+    {
+        // A row made from now on mustn't show an earlier result's number as current.
+        counts = null;
+        foreach (var option in Options)
+        {
+            option.Facet.MarkStale();
+        }
+    }
+
+    /// <inheritdoc />
+    void IFacetCountTarget.MarkCountsLoading()
+    {
+        foreach (var option in Options)
+        {
+            option.Facet.MarkLoading();
+        }
+    }
+
+    // A collection with "include" on is counted with its sub-collections, as ticking it would find them.
+    private static string CountedValue(FilterOptionViewModel option) =>
+        option.HasChildren && option.IncludeSubOptions ? SubOptionValue.With(option.Value) : option.Value;
 
     /// <inheritdoc />
     public override string Describe(FilterValue value) =>

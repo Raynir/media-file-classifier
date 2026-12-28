@@ -21,7 +21,7 @@ public sealed class CollectionFilterBarTests
     private readonly Localizer localizer = TestLocalizer.EnUs();
 
     [Fact]
-    public Task Options_ShowCounts_AndTheSearchBoxOnlyForALongList() => TestApp.RunAsync(() =>
+    public Task Options_AreListed_AndTheSearchBoxOnlyForALongList() => TestApp.RunAsync(() =>
     {
         var collections = new TestCollections(("a", "Wedding", 12), ("b", "Archive", 0));
         var bar = Create(collections, out _, out _);
@@ -29,7 +29,6 @@ public sealed class CollectionFilterBarTests
 
         var editor = Assert.IsType<MultiSelectFilterViewModel>(bar.Editors.Single());
         Assert.Equal(["Wedding", "Archive"], editor.Options.Select(option => option.Text));
-        Assert.Equal(["12", "0"], editor.Options.Select(option => option.CountText));
         Assert.False(editor.HasSearch);
 
         collections.Set([.. Enumerable.Range(0, 9).Select(number => ($"id{number}", $"Album {number}", number))]);

@@ -163,6 +163,12 @@ public sealed partial class SidecarSynchronizer(
 
         // How far each folder really is. The stored position can be behind it, see ISidecarChangeReader.GetResumePositionAsync.
         private readonly Dictionary<Id<IndexedFolder>, long> positions = [];
+
+        // The folders whose skipped files were looked at again since the library was opened (DNEW-569).
+        private readonly HashSet<Id<IndexedFolder>> retried = [];
+
+        // The named items of folders that couldn't be reached or whose disk is full. Only the run uses it.
+        private readonly Dictionary<Id<IndexedFolder>, HashSet<Id<MediaItem>>> waiting = [];
         private HashSet<Id<MediaItem>> named = [];
         private DateTimeOffset firstRequest;
         private DateTimeOffset lastRequest;
@@ -228,6 +234,16 @@ public sealed partial class SidecarSynchronizer(
             {
                 named.UnionWith(items);
             }
+        }
+
+        private void Wait(Id<IndexedFolder> folderId, IEnumerable<Id<MediaItem>> items)
+        {
+            if (!waiting.TryGetValue(folderId, out var known))
+            {
+                waiting[folderId] = known = [];
+            }
+
+            known.UnionWith(items);
         }
 
         private bool HasNamedItems()
@@ -304,20 +320,29 @@ public sealed partial class SidecarSynchronizer(
             var folders = await library.Folders.GetAllAsync(token).ConfigureAwait(false);
             await ForgetAsync(folders, token).ConfigureAwait(false);
 
+            foreach (var group in (await library.Items.GetPathsAsync([.. items], token).ConfigureAwait(false)).GroupBy(item => item.FolderId, item => item.Id))
+            {
+                Wait(group.Key, group);
+            }
+
             var tallies = new List<SidecarTally>();
             foreach (var folder in folders.Where(folder => library.Library.Settings.WritesSidecars(folder.Id)))
             {
                 // An offline folder keeps its position and goes on when it's back.
                 if (folder.Status == FolderStatus.Offline || !await owner.writer.IsReachableAsync(folder, token).ConfigureAwait(false))
                 {
-                    Keep(items);
                     continue;
                 }
 
-                var tally = await SynchronizeAsync(folder, items, token).ConfigureAwait(false);
+                var tally = await SynchronizeAsync(folder, token).ConfigureAwait(false);
                 if (tally.Written > 0 || tally.HasProblems)
                 {
                     tallies.Add(tally);
+                }
+
+                if (tally.ReadOnly + tally.Failed > 0)
+                {
+                    await StoreAsync(library.Library.Settings.GetSidecarFolder(folder.Id) with { HasSkipped = true }, token).ConfigureAwait(false);
                 }
             }
 
@@ -354,6 +379,7 @@ public sealed partial class SidecarSynchronizer(
             foreach (var folder in positions.Keys.Where(id => !settings.WritesSidecars(id)).ToList())
             {
                 positions.Remove(folder);
+                waiting.Remove(folder);
             }
 
             if (!ReferenceEquals(Forget(settings), settings))
@@ -362,7 +388,7 @@ public sealed partial class SidecarSynchronizer(
             }
         }
 
-        private async Task<SidecarTally> SynchronizeAsync(IndexedFolder folder, HashSet<Id<MediaItem>> items, CancellationToken token)
+        private async Task<SidecarTally> SynchronizeAsync(IndexedFolder folder, CancellationToken token)
         {
             var tally = new SidecarTally(folder);
             var stored = library.Library.Settings.GetSidecarFolder(folder.Id);
@@ -370,6 +396,12 @@ public sealed partial class SidecarSynchronizer(
             {
                 // Turned on just now. Changes made from here on come after this position, also while the items are written.
                 stored = stored with { Position = await library.SidecarChanges.GetLatestPositionAsync(token).ConfigureAwait(false), WritesAll = true };
+                await StoreAsync(stored, token).ConfigureAwait(false);
+            }
+
+            if (retried.Add(folder.Id) && stored.HasSkipped)
+            {
+                stored = stored with { WritesAll = true, HasSkipped = false };
                 await StoreAsync(stored, token).ConfigureAwait(false);
             }
 
@@ -381,25 +413,31 @@ public sealed partial class SidecarSynchronizer(
                 var changes = await library.SidecarChanges.ReadChangesAsync(folder.Id, position, BatchSize, token).ConfigureAwait(false);
                 if (await owner.writer.WriteAsync(library, changes.Items, tally, token).ConfigureAwait(false) is not { } counted)
                 {
-                    Keep(items);
                     return tally;
                 }
 
                 tally = counted;
+                if (tally.IsDiskFull)
+                {
+                    return tally;
+                }
 
                 // Before a position is stored that no longer covers them.
-                foreach (var batch in items.Except(changes.Items.Keys).Chunk(BatchSize))
+                foreach (var batch in waiting.GetValueOrDefault(folder.Id, []).Except(changes.Items.Keys).Chunk(BatchSize))
                 {
                     if (await WriteItemsAsync(batch, tally, token).ConfigureAwait(false) is not { } sum)
                     {
-                        Keep(items);
                         return tally;
                     }
 
                     tally = sum;
+                    if (tally.IsDiskFull)
+                    {
+                        return tally;
+                    }
                 }
 
-                items = [];
+                waiting.Remove(folder.Id);
                 position = changes.Position;
                 positions[folder.Id] = position;
                 if (changes.HasGap && !writesAll)
@@ -454,6 +492,11 @@ public sealed partial class SidecarSynchronizer(
                 }
 
                 tally = counted;
+                if (tally.IsDiskFull)
+                {
+                    return tally;
+                }
+
                 last = page[^1];
             }
 
@@ -468,7 +511,7 @@ public sealed partial class SidecarSynchronizer(
         // Only the progress: the user may have changed the mode meanwhile.
         private Task StoreAsync(SidecarFolder progress, CancellationToken token) =>
             library.UpdateSettingsAsync(
-                current => current.With(current.GetSidecarFolder(progress.FolderId) with { Position = progress.Position, WritesAll = progress.WritesAll }), token);
+                current => current.With(current.GetSidecarFolder(progress.FolderId) with { Position = progress.Position, WritesAll = progress.WritesAll, HasSkipped = progress.HasSkipped }), token);
 
         private async Task ReportAsync(List<SidecarTally> tallies)
         {
@@ -488,7 +531,9 @@ public sealed partial class SidecarSynchronizer(
                     [ActivityCounts.SidecarsWritten] = written,
                     [ActivityCounts.SidecarsReadOnly] = tallies.Sum(tally => tally.ReadOnly),
                     [ActivityCounts.SidecarsDamaged] = tallies.Sum(tally => tally.Damaged),
-                    [ActivityCounts.Failed] = tallies.Sum(tally => tally.Failed),
+
+                    // A full disk stops at the first file.
+                    [ActivityCounts.Failed] = tallies.Sum(tally => tally.Failed + (tally.IsDiskFull ? 1 : 0)),
                 };
                 await owner.sender.Send(
                     new RecordActivityCommand(

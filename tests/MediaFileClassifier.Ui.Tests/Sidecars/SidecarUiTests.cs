@@ -52,10 +52,12 @@ public sealed class SidecarUiTests : IAsyncDisposable
 
         await notifier.Handle(new SidecarsSynchronized(library, [readOnly]), Token);
         await notifier.Handle(new SidecarsSynchronized(library, [readOnly with { Damaged = 1 }]), Token);
+        await notifier.Handle(new SidecarsSynchronized(library, [new SidecarTally(folder) { IsDiskFull = true }]), Token);
 
-        Assert.Equal(2, notifications.Raised.Count);
+        Assert.Equal(3, notifications.Raised.Count);
         Assert.Contains("read-only", notifications.Raised[0].Message, StringComparison.Ordinal);
         Assert.Contains("damaged", notifications.Raised[1].Message, StringComparison.Ordinal);
+        Assert.Contains("full", notifications.Raised[2].Message, StringComparison.Ordinal);
     }
 
     private async Task<(IOpenLibrary Library, IndexedFolder Folder)> CreateAsync()

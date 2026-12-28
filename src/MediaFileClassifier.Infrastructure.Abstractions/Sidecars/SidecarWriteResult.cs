@@ -35,4 +35,9 @@ public enum SidecarWriteResult
     /// Another program has the sidecar open or changed it during the write. Trying again later can work.
     /// </summary>
     InUse,
+
+    /// <summary>
+    /// The disk is full. The next sidecar would fail as well.
+    /// </summary>
+    DiskFull,
 }

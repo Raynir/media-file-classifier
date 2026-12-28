@@ -133,7 +133,11 @@ An item removed from the library loses its history when its AI results are clean
 
 - **Queue:** the edit history. `LibrarySettings.SidecarFolders` holds each folder's mode and the ID of the last history change its sidecars have, so waiting writes survive a restart or a disconnected drive. The history also names the removed tags and cleared fields (`SidecarContent`).
 - **What the history doesn't name:** later analyzers of an item's first analysis log nothing. `ItemsMetadataChanged` names those items, and the stored position stays before the item's `first` line while its job is unfinished (`GetResumePositionAsync`).
-- **All items** are written after turning sidecars on, and when history rows are missing after the stored position because the history was cleared or pruned.
+- **All items** are written after turning sidecars on, and when history rows are missing after the stored position because the history was cleared or pruned. Change IDs are never reused, so a missing ID is a deleted row. Rows that pruning has only marked are still read.
+- **Moved and paired files:** `SidecarsNeeded` names items that need a sidecar at their place although no value changed. After a move outside the app the old sidecar stays (DNEW-568). These requests are kept in memory only.
+- **Skipped files:** a folder with read-only or failed files (`SidecarFolder.HasSkipped`) is checked in full once when the library is opened again (DNEW-569).
+- **Full disk:** the run of the folder stops at the first file, and its position stays (DNEW-570).
+- **Monitoring** ignores the sidecars and the temporary `.mfc-tmp` files, so a write starts no import job.
 - **Pairs:** both files get the shown item's values.
 - **Problems** are counted per run (`SidecarTally`), recorded as one `Sidecars` activity, and shown by `SidecarProblemNotifier` once per folder and problem. A run that only wrote one sidecar isn't recorded.
 

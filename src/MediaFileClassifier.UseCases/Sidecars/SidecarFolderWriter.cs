@@ -57,7 +57,8 @@ public sealed partial class SidecarFolderWriter(
     /// <param name="changed">The changed items with the fields and tags that changed.</param>
     /// <param name="tally">The counts so far.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The new counts, or null if the folder's drive went away: the batch has to be written again.</returns>
+    /// <returns>The new counts, or null if the folder's drive went away: the batch has to be written again. So it has to with
+    /// <see cref="SidecarTally.IsDiskFull"/>.</returns>
     public async Task<SidecarTally?> WriteAsync(
         IOpenLibrary library,
         IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>> changed,
@@ -94,6 +95,10 @@ public sealed partial class SidecarFolderWriter(
                         LogDamaged(file.Path);
                         tally = tally with { Damaged = tally.Damaged + 1 };
                         break;
+                    case SidecarWriteResult.DiskFull:
+                        // The others would fail too, so they wait with this one (DNEW-570).
+                        LogDiskFull(tally.Folder.DisplayPath);
+                        return tally with { IsDiskFull = true };
                     case SidecarWriteResult.InUse when attempt < MaxAttempts:
                         inUse.Add(file);
                         break;
@@ -155,7 +160,7 @@ public sealed partial class SidecarFolderWriter(
         return pending;
     }
 
-    // Null when it failed in a way the writer has no result for, such as a full disk.
+    // Null when it failed in a way the writer has no result for, such as an invalid path.
     private async Task<SidecarWriteResult?> TryWriteAsync(Pending file, CancellationToken cancellationToken)
     {
         try
@@ -174,6 +179,9 @@ public sealed partial class SidecarFolderWriter(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The sidecar of {Path} is damaged and was left as it is")]
     private partial void LogDamaged(string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The disk is full; the sidecars of {Folder} wait for the next run")]
+    private partial void LogDiskFull(string folder);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The sidecar of {Path} stayed open in another program and wasn't written")]
     private partial void LogInUse(string path);

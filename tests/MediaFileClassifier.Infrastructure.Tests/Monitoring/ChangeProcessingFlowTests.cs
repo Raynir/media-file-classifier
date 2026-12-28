@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Tests.Import;
+using MediaFileClassifier.Infrastructure.Tests.Sidecars;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.Testing.Sizing;
@@ -18,6 +19,8 @@ using MediaFileClassifier.UseCases.Monitoring.ChangeProcessing;
 using MediaFileClassifier.UseCases.Rescan;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using MediaFileClassifier.UseCases.Sidecars;
+using MediatR;
 
 namespace MediaFileClassifier.Infrastructure.Tests.Monitoring;
 
@@ -29,12 +32,13 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
 {
     private readonly ManualClock clock = new(DateTimeOffset.UtcNow);
     private readonly MonitoringPause monitoringPause = new();
+    private readonly RecordedSidecarNeeds sidecars = new();
     private ImportTestBed bed = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync() => bed = await ImportTestBed.CreateAsync(configure: services =>
-        services.AddSingleton(provider => new ChangeProcessor(provider.GetRequiredService<HeldDeletes>(), clock, NullLogger<ChangeProcessor>.Instance, provider.GetRequiredService<IJobSystem>(), monitoringPause)));
+        services.AddSingleton<INotificationHandler<SidecarsNeeded>>(sidecars).AddSingleton(provider => new ChangeProcessor(provider.GetRequiredService<HeldDeletes>(), clock, NullLogger<ChangeProcessor>.Instance, provider.GetRequiredService<IJobSystem>(), monitoringPause)));
 
     public async ValueTask DisposeAsync() => await bed.DisposeAsync();
 
@@ -119,6 +123,7 @@ public sealed class ChangeProcessingFlowTests : IAsyncLifetime
         var items = await bed.ItemsAsync();
         var moved = Assert.Single(items);
         Assert.Equal((item.Id, target, item.Status), (moved.Id, moved.Path.Value, moved.Status));
+        Assert.Equal([item.Id], sidecars.Items);
         Assert.True(moved.IsFavorite);
         Assert.Contains((await bed.Library.Metadata.GetAsync(item.Id, Token)).Tags, tag => tag.Tag.Value == "holiday");
         Assert.Equal(registered, bed.Registered.Received.Count);

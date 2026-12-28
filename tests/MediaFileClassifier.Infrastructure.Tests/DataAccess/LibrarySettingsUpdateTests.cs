@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
+using Microsoft.Data.Sqlite;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
 
@@ -120,5 +121,43 @@ public sealed class LibrarySettingsUpdateTests : IAsyncLifetime
         await bed.ReopenAsync();
 
         Assert.Equal(VisualDuplicateSensitivity.Loose, bed.Library.Library.Settings.VisualDuplicateSensitivity);
+    }
+
+    [Fact]
+    public async Task SidecarFoldersAndHistoryRetention_SurviveAReopenTogether()
+    {
+        var folder = new SidecarFolder(Id<IndexedFolder>.New(), SidecarMode.On) { Position = 7, WritesAll = true };
+        Assert.False(bed.Library.Library.Settings.SidecarsEnabled);
+
+        await bed.Library.UpdateSettingsAsync(
+            settings => settings.With(folder) with { SidecarsEnabled = true, HistoryRetention = HistoryRetention.ThirtyDays }, Token);
+        await bed.ReopenAsync();
+
+        var settings = bed.Library.Library.Settings;
+        Assert.True(settings.SidecarsEnabled);
+        Assert.Equal([folder], settings.SidecarFolders);
+        Assert.Equal(HistoryRetention.ThirtyDays, settings.HistoryRetention);
+    }
+
+    [Theory]
+    [InlineData("""{"thumbnailTileSize":321}""", HistoryRetention.OneYear, false)]
+    [InlineData("""{"thumbnailTileSize":321,"historyRetention":"Forever"}""", HistoryRetention.Forever, false)]
+    [InlineData("""{"thumbnailTileSize":321,"sidecarsEnabled":true}""", HistoryRetention.OneYear, true)]
+    public async Task SettingsStoredByEarlierVersions_StillLoad(string json, HistoryRetention retention, bool sidecars)
+    {
+        await using (var connection = new SqliteConnection($"Data Source={bed.Temporary.DatabasePath}"))
+        {
+            await connection.OpenAsync(Token);
+            await using var command = connection.CreateCommand();
+            command.CommandText = """UPDATE "library" SET "settings" = $json""";
+            command.Parameters.AddWithValue("$json", json);
+            Assert.Equal(1, await command.ExecuteNonQueryAsync(Token));
+        }
+
+        await bed.ReopenAsync();
+
+        var settings = bed.Library.Library.Settings;
+        Assert.Equal((321, retention, sidecars), (settings.ThumbnailTileSize, settings.HistoryRetention, settings.SidecarsEnabled));
+        Assert.Empty(settings.SidecarFolders);
     }
 }

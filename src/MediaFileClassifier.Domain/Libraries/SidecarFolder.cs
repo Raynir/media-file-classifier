@@ -19,4 +19,10 @@ public sealed record SidecarFolder(Id<IndexedFolder> FolderId, SidecarMode Mode 
     /// Gets a value indicating whether every item of the folder still has to be written, as after turning sidecars on.
     /// </summary>
     public bool WritesAll { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether files were skipped, e.g. because the folder is read-only. The folder's items are
+    /// checked once more when the library is opened again (DNEW-569).
+    /// </summary>
+    public bool HasSkipped { get; init; }
 }

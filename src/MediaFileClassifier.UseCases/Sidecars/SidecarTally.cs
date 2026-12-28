@@ -29,7 +29,12 @@ public sealed record SidecarTally(IndexedFolder Folder)
     public int Failed { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the run stopped because the disk is full. The changes wait for the next run.
+    /// </summary>
+    public bool IsDiskFull { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether a sidecar couldn't be written.
     /// </summary>
-    public bool HasProblems => ReadOnly + Damaged + Failed > 0;
+    public bool HasProblems => IsDiskFull || ReadOnly + Damaged + Failed > 0;
 }

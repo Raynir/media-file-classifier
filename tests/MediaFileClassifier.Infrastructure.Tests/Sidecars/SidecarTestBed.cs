@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Xml.Linq;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
@@ -5,6 +6,8 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.Abstractions.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
@@ -18,6 +21,9 @@ using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
+using MediaFileClassifier.UseCases.Metadata.History.RestoreFromHistory;
+using MediaFileClassifier.UseCases.Metadata.UndoOperation;
+using MediaFileClassifier.UseCases.Pairs;
 using MediaFileClassifier.UseCases.Sidecars;
 using MediaFileClassifier.UseCases.Sidecars.ChangeSidecarMode;
 using MediatR;
@@ -122,6 +128,31 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     }
 
     /// <summary>
+    /// Pairs a RAW file with the picture next to it as the app does.
+    /// </summary>
+    public async Task PairAsAppAsync(MediaItem raw, MediaItem picture)
+    {
+        await Library.Items.ReplaceTechnicalMetadataAsync(new TechnicalMetadata { ItemId = raw.Id, ExtractedAt = LibraryTestBed.Start, ContainerFormat = RawPairing.RawFormat }, Token);
+        await Library.Items.ReplaceTechnicalMetadataAsync(new TechnicalMetadata { ItemId = picture.Id, ExtractedAt = LibraryTestBed.Start, ContainerFormat = RawPairing.JpegFormat }, Token);
+        using var updater = new ItemPairUpdater(publisher, LibraryBed.Clock);
+        await updater.UpdateAsync(Library, [], Token);
+        Assert.Equal(picture.Id, (await Library.Pairs.GetMainItemsAsync([raw.Id], Token))[raw.Id]);
+        await Synchronizer.IdleAsync();
+    }
+
+    /// <summary>
+    /// Renames a file outside the app, which then follows it.
+    /// </summary>
+    public async Task MoveAsync(MediaItem item, string to)
+    {
+        File.Move(PathOf(item.Path.Value), PathOf(to));
+        item.Relocate(Folder.Id, RelativePath.From(to));
+        await Library.Items.UpdateFilesAsync([item], Token);
+        await ((IPublisher)publisher).Publish(new SidecarsNeeded([item.Id]), Token);
+        await Synchronizer.IdleAsync();
+    }
+
+    /// <summary>
     /// Edits items as the app does, with the notification, and doesn't wait for the sidecars.
     /// </summary>
     public Task EditAsync(IReadOnlyList<MediaItem> items, params MetadataEdit[] edits) =>
@@ -138,6 +169,23 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     public async Task EditAndWriteAsync(MediaItem item, params MetadataEdit[] edits)
     {
         await EditAsync([item], edits);
+        await Synchronizer.IdleAsync();
+    }
+
+    /// <summary>
+    /// Restores everything an item had before its newest history entry, and gives the restore's own operation.
+    /// </summary>
+    public async Task<Id<MetadataOperation>> RestoreAsync(MediaItem item)
+    {
+        var newest = (await Library.MetadataHistory.GetItemHistoryAsync(item.Id, null, 1, Token)).Entries[0].Operation.OperationId;
+        var result = await new RestoreFromHistoryHandlers(session, publisher).Handle(new RestoreFromHistoryCommand(item.Id, newest, HistoryRestoreTarget.All), Token);
+        await Synchronizer.IdleAsync();
+        return result!.OperationId;
+    }
+
+    public async Task UndoAsync(Id<MetadataOperation> operation)
+    {
+        await new UndoMetadataOperationCommandHandler(session, publisher).Handle(new UndoMetadataOperationCommand(operation), Token);
         await Synchronizer.IdleAsync();
     }
 
@@ -226,15 +274,17 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     /// </summary>
     internal sealed class HookedWriter(ISidecarWriter inner) : ISidecarWriter
     {
-        private int writes;
+        private readonly ConcurrentQueue<string> paths = new();
 
         public Func<string, Task<SidecarWriteResult?>>? Before { get; set; }
 
-        public int Writes => Volatile.Read(ref writes);
+        public int Writes => paths.Count;
+
+        public IReadOnlyList<string> Paths => [.. paths];
 
         public async Task<SidecarWriteResult> WriteAsync(string mediaPath, SidecarUpdate update, CancellationToken cancellationToken)
         {
-            Interlocked.Increment(ref writes);
+            paths.Enqueue(mediaPath);
             return Before is { } before && await before(mediaPath).WaitAsync(cancellationToken) is { } result
                 ? result
                 : await inner.WriteAsync(mediaPath, update, cancellationToken);
@@ -258,7 +308,7 @@ internal sealed class SidecarTestBed : IAsyncDisposable
 
     private sealed class RecordingSender : FakeSender
     {
-        public System.Collections.Concurrent.ConcurrentQueue<RecordActivityCommand> Activities { get; } = new();
+        public ConcurrentQueue<RecordActivityCommand> Activities { get; } = new();
 
         protected override object? Handle(object request)
         {
@@ -272,10 +322,13 @@ internal sealed class SidecarTestBed : IAsyncDisposable
         async Task IPublisher.Publish<TNotification>(TNotification notification, CancellationToken cancellationToken)
         {
             await Publish(notification, cancellationToken);
-            if (notification is ItemsMetadataChanged changed)
+            var handler = new SidecarChangeHandler(bed.Synchronizer);
+            await (notification switch
             {
-                await new SidecarChangeHandler(bed.Synchronizer).Handle(changed, cancellationToken);
-            }
+                ItemsMetadataChanged changed => handler.Handle(changed, cancellationToken),
+                SidecarsNeeded needed => handler.Handle(needed, cancellationToken),
+                _ => Task.CompletedTask,
+            });
         }
     }
 }

@@ -8665,6 +8665,9 @@ Destination: {2}</value>
   <data name="Sidecars_Damaged" xml:space="preserve">
     <value>Some XMP sidecars in {0} are damaged and were left as they are. The log file names them.</value>
   </data>
+  <data name="Sidecars_DiskFull" xml:space="preserve">
+    <value>The disk of {0} is full, so XMP sidecars wait. They are written after the next change, or when you open the library again.</value>
+  </data>
   <data name="Sidecars_Failed" xml:space="preserve">
     <value>Some XMP sidecars in {0} couldn't be written. The log file names them.</value>
   </data>

@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
 using MediaFileClassifier.Testing.Timing;
@@ -221,26 +222,200 @@ public sealed class SidecarSynchronizerTests
         Assert.Equal(["dog"], bed.TagsOf("a.jpg"));
     }
 
-    [Fact]
-    public async Task HistoryClearedMeanwhile_StillWritesTheCurrentValues()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HistoryClearedOrPrunedMeanwhile_StillWritesTheCurrentValues(bool clears)
     {
         await using var bed = await SidecarTestBed.CreateAsync();
-        bed.LibraryBed.ChecksHistory = false;
+        bed.LibraryBed.PrunesHistory = true;
         var item = await bed.AddAsync("a.jpg");
         await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("cat"));
 
         await bed.CloseAsync();
         await bed.EditWhileClosedAsync(item, new MetadataEdit.AddTag("dog"));
-        await bed.RestartAsync(async () =>
-        {
-            await using var connection = new SqliteConnection($"Data Source={bed.LibraryBed.Temporary.DatabasePath}");
-            await connection.OpenAsync(Token);
-            await using var command = connection.CreateCommand();
-            command.CommandText = """DELETE FROM "metadata_log_change"; DELETE FROM "metadata_log_operation";""";
-            await command.ExecuteNonQueryAsync(Token);
-        });
+        await bed.RestartAsync(() => ForgetHistoryAsync(bed, clears));
 
         Assert.Equal(["cat", "dog"], bed.TagsOf("a.jpg"));
+        Assert.False(bed.State.WritesAll);
+    }
+
+    [Fact]
+    public async Task HistoryClearedWhileASidecarIsWritten_LosesNoChangeMadeMeanwhile()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        bed.LibraryBed.PrunesHistory = true;
+        var items = await bed.AddAsync(["a.jpg", "b.jpg"]);
+        var held = new TaskCompletionSource<SidecarWriteResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bed.Writer.Before = _ => held.Task;
+        await bed.EditAsync(items, new MetadataEdit.AddTag("cat"));
+        await TestWait.UntilAsync(() => bed.Writer.Writes > 0, () => "no write started");
+
+        await bed.EditAsync(items, new MetadataEdit.AddTag("dog"));
+        await ForgetHistoryAsync(bed, clears: true);
+        held.SetResult(null);
+        await bed.Synchronizer.IdleAsync();
+
+        Assert.All(items, item => Assert.Equal(["cat", "dog"], bed.TagsOf(item.Path.Value)));
+    }
+
+    [Fact]
+    public async Task HistoryMarkedForPruning_IsStillRead_AndDeletingItLaterWritesNothingAgain()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        bed.LibraryBed.PrunesHistory = true;
+        var items = await bed.AddAsync(["a.jpg", "b.jpg"]);
+        await bed.EditAsync(items, new MetadataEdit.AddTag("cat"), new MetadataEdit.AddTag("dog"));
+        await bed.Synchronizer.IdleAsync();
+
+        // The app stopped after pruning marked the operations and before it deleted their rows.
+        await bed.CloseAsync();
+        await bed.EditWhileClosedAsync(items[0], new MetadataEdit.RemoveTag(TagName.From("cat")));
+        await bed.RestartAsync(() => ExecuteAsync(
+            bed, """UPDATE "metadata_log_operation" SET "is_pruned" = 1, "operation_id" = lower(hex(randomblob(16))), "undoes" = NULL"""));
+        Assert.Equal(["dog"], bed.TagsOf("a.jpg"));
+
+        await ForgetHistoryAsync(bed, clears: false);
+        var before = bed.Writer.Writes;
+        await bed.EditAndWriteAsync(items[1], new MetadataEdit.AddTag("sofa"));
+
+        Assert.Equal(["cat", "dog", "sofa"], bed.TagsOf("b.jpg"));
+        Assert.DoesNotContain(bed.Writer.Paths.Skip(before), path => path.EndsWith("a.jpg", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RemovedItem_WhoseHistoryIsDeleted_HasTheOthersCheckedOnce()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var items = await bed.AddAsync(["a.jpg", "b.jpg"]);
+        await bed.EditAsync(items, new MetadataEdit.AddTag("cat"));
+        await bed.Synchronizer.IdleAsync();
+
+        await bed.CloseAsync();
+        await bed.EditWhileClosedAsync(items[0], new MetadataEdit.AddTag("dog"));
+        await bed.EditWhileClosedAsync(items[1], new MetadataEdit.RemoveTag(TagName.From("cat")), new MetadataEdit.AddTag("sofa"));
+        await bed.RestartAsync(() => ExecuteAsync(
+            bed, $"""UPDATE "media_item" SET "status" = {(int)MediaItemStatus.Excluded} WHERE "id" = '{items[0].Id}'; DELETE FROM "metadata_log_change" WHERE "item_id" = '{items[0].Id}'"""));
+
+        Assert.Equal(["sofa"], bed.TagsOf("b.jpg"));
+        Assert.Equal(["cat"], bed.TagsOf("a.jpg"));
+        Assert.False(bed.State.WritesAll);
+    }
+
+    [Fact]
+    public async Task Restore_AndItsUndo_UpdateTheSidecar()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("cat"), Title("Before"));
+        await bed.EditAndWriteAsync(item, new MetadataEdit.RemoveTag(TagName.From("cat")), new MetadataEdit.AddTag("dog"), Title("After"));
+
+        var restore = await bed.RestoreAsync(item);
+        Assert.Equal(["cat"], bed.TagsOf("a.jpg"));
+        Assert.Equal("Before", bed.TitleOf("a.jpg"));
+
+        await bed.UndoAsync(restore);
+        Assert.Equal(["dog"], bed.TagsOf("a.jpg"));
+        Assert.Equal("After", bed.TitleOf("a.jpg"));
+    }
+
+    [Fact]
+    public async Task RawPairedLater_GetsThePicturesValues()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var items = await bed.AddAsync(["a.jpg", "a.cr2"]);
+        await bed.EditAndWriteAsync(items[0], new MetadataEdit.AddTag("cat"));
+        Assert.False(bed.HasSidecar("a.cr2"));
+
+        await bed.PairAsAppAsync(items[1], items[0]);
+
+        Assert.Equal(["cat"], bed.TagsOf("a.cr2"));
+    }
+
+    [Fact]
+    public async Task FileMovedOutsideTheApp_GetsASidecarAtItsNewPath_AndTheOldOneStays()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("cat"));
+
+        await bed.MoveAsync(item, "b.jpg");
+
+        Assert.Equal(["cat"], bed.TagsOf("b.jpg"));
+        Assert.True(bed.HasSidecar("a.jpg"));
+    }
+
+    [Fact]
+    public async Task AnotherFolderThatIsAway_NeitherHoldsThePositionBack_NorRepeatsTheWrites()
+    {
+        // The library's other folder doesn't exist on the disk.
+        await using var bed = await SidecarTestBed.CreateAsync();
+        Assert.Equal(2, (await bed.Library.Folders.GetAllAsync(Token)).Count);
+        var items = await bed.AddAsync(["a.jpg", "b.jpg"]);
+        await bed.EditAndWriteAsync(items[0], new MetadataEdit.AddTag("cat"));
+        Assert.Equal(await bed.Library.SidecarChanges.GetLatestPositionAsync(Token), bed.State.Position);
+
+        var before = bed.Writer.Writes;
+        await bed.EditAndWriteAsync(items[1], new MetadataEdit.AddTag("dog"));
+
+        Assert.DoesNotContain(bed.Writer.Paths.Skip(before), path => path.EndsWith("a.jpg", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(SidecarWriteResult.AccessDenied)]
+    [InlineData(SidecarWriteResult.InUse)]
+    public async Task SkippedFiles_AreCheckedAgainWhenTheLibraryIsReopened_AndOnlyThen(SidecarWriteResult result)
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var items = await bed.AddAsync(["a.jpg", "b.jpg"]);
+        bed.Writer.Before = path => Task.FromResult<SidecarWriteResult?>(path.EndsWith("a.jpg", StringComparison.Ordinal) ? result : null);
+        await bed.EditAndWriteAsync(items[0], new MetadataEdit.AddTag("cat"));
+        Assert.True(bed.State.HasSkipped);
+        Assert.False(bed.HasSidecar("a.jpg"));
+        var first = bed.Writer.Writes;
+
+        bed.Writer.Before = null;
+        await bed.EditAndWriteAsync(items[1], new MetadataEdit.AddTag("dog"));
+        Assert.DoesNotContain(bed.Writer.Paths.Skip(first), path => path.EndsWith("a.jpg", StringComparison.Ordinal));
+
+        await bed.RestartAsync();
+        Assert.Equal(["cat"], bed.TagsOf("a.jpg"));
+        Assert.False(bed.State.HasSkipped);
+
+        var before = bed.Writer.Writes;
+        await bed.RestartAsync();
+        Assert.Equal(before, bed.Writer.Writes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiskFull_StopsTheRun_AndTheChangesWaitForTheNext(bool writesAll)
+    {
+        await using var bed = await SidecarTestBed.CreateAsync(enabled: !writesAll);
+        var items = await bed.AddAsync(["a.jpg", "b.jpg", "c.jpg"]);
+        if (!writesAll)
+        {
+            await bed.EditAsync(items, new MetadataEdit.AddTag("old"));
+            await bed.Synchronizer.IdleAsync();
+        }
+
+        await bed.CloseAsync();
+        var before = bed.Writer.Writes;
+        var position = bed.State.Position;
+        bed.Writer.Before = _ => Task.FromResult<SidecarWriteResult?>(SidecarWriteResult.DiskFull);
+        await bed.EditWhileClosedAsync(items[0], new MetadataEdit.AddTag("cat"));
+        await bed.EditWhileClosedAsync(items[1], new MetadataEdit.AddTag("cat"));
+        await bed.RestartAsync(() => bed.Library.UpdateSettingsAsync(settings => settings with { SidecarsEnabled = true }, Token));
+        Assert.Equal(before + 1, bed.Writer.Writes);
+        Assert.True(Assert.Single(bed.Reports[^1].Folders).IsDiskFull);
+        Assert.True(writesAll ? bed.State.WritesAll : bed.State.Position == position);
+        Assert.Equal(1, bed.Activities[^1].Counts![ActivityCounts.Failed]);
+
+        bed.Writer.Before = null;
+        await bed.EditAndWriteAsync(items[2], new MetadataEdit.AddTag("cat"));
+
+        Assert.All(items, item => Assert.Contains("cat", bed.TagsOf(item.Path.Value)));
         Assert.False(bed.State.WritesAll);
     }
 
@@ -341,4 +516,23 @@ public sealed class SidecarSynchronizerTests
     private static MetadataEdit Title(string text) => new MetadataEdit.SetField(DescriptiveField.Title, FieldValue.FromText(text));
 
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+
+    // Through the app's own deletion, either all of it or everything older than now.
+    private static async Task ForgetHistoryAsync(SidecarTestBed bed, bool clears)
+    {
+        var now = bed.LibraryBed.Clock.Tick() + TimeSpan.FromDays(1);
+        _ = clears
+            ? await bed.Library.MetadataHistory.ClearAsync(bed.Library.Library, now, Token)
+            : await bed.Library.MetadataHistory.PruneAsync(now, Token);
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2100", Justification = "The tests pass constant SQL and IDs.")]
+    private static async Task ExecuteAsync(SidecarTestBed bed, string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={bed.LibraryBed.Temporary.DatabasePath}");
+        await connection.OpenAsync(Token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync(Token);
+    }
 }

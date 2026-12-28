@@ -2,9 +2,10 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
-using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
+using MediaFileClassifier.UseCases.Sidecars;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Pairs;
@@ -51,6 +52,13 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
                 }
 
                 var written = await library.Pairs.ApplyAsync(queued, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                Id<MediaItem>[] hidden = [.. changed.Where(change => change.NewMainId is not null && written.Contains(change.ItemId)).Select(change => change.ItemId)];
+                if (hidden.Length > 0)
+                {
+                    // From now on they get the picture's values (DNEW-560).
+                    await publisher.Publish(new SidecarsNeeded(hidden), CancellationToken.None).ConfigureAwait(false);
+                }
+
                 List<Id<MediaItem>> shown = [.. changed.Where(change => change.NewMainId is null && written.Contains(change.ItemId)).Select(change => change.ItemId)];
                 if (shown.Count > 0)
                 {

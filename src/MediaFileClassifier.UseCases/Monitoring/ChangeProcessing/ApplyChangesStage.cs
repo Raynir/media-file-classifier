@@ -12,6 +12,8 @@ using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Import.Stages;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Rescan;
+using MediaFileClassifier.UseCases.Sidecars;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.Monitoring.ChangeProcessing;
@@ -43,6 +45,7 @@ namespace MediaFileClassifier.UseCases.Monitoring.ChangeProcessing;
 /// <param name="logger">Logger.</param>
 /// <param name="tally">Remembers what the job changed, for the activity log and the notification, or <see langword="null"/> for none.</param>
 /// <param name="scanGate">Keeps the registration apart from a rescan's reconcile (MFC-1040), or <see langword="null"/> where none runs.</param>
+/// <param name="publisher">Has the sidecars of moved files written, or <see langword="null"/> for none.</param>
 public sealed partial class ApplyChangesStage(
     IMediaFileSource files,
     IFolderDiscovery discovery,
@@ -52,7 +55,8 @@ public sealed partial class ApplyChangesStage(
     TimeProvider clock,
     ILogger<ApplyChangesStage> logger,
     MonitoringTally? tally = null,
-    FolderScanGate? scanGate = null) : IStageHandler, IDisposable
+    FolderScanGate? scanGate = null,
+    IPublisher? publisher = null) : IStageHandler, IDisposable
 {
     /// <summary>
     /// The most changes applied in one step, so a renamed folder of many files is read and written in a few steps.
@@ -177,10 +181,15 @@ public sealed partial class ApplyChangesStage(
 
         await EnqueueAsync(context, RescanStages.Check, batch.Check, cancellationToken).ConfigureAwait(false);
         var gone = await MarkMissingAsync(library, folder, items, batch, cancellationToken).ConfigureAwait(false);
-        var copied = await PairCopiesAsync(context, folders, gone, batch.Now, cancellationToken).ConfigureAwait(false);
+        var copied = await PairCopiesAsync(context, folders, gone, batch, cancellationToken).ConfigureAwait(false);
         var missing = gone.Count - copied;
         var registered = await RegisterAsync(library, folder, batch.New, cancellationToken).ConfigureAwait(false);
-        var moved = await PairMovesAsync(context, folder, folders, registered, batch.Now, cancellationToken).ConfigureAwait(false);
+        var moved = await PairMovesAsync(context, folder, folders, registered, batch, cancellationToken).ConfigureAwait(false);
+        if (batch.Relocated.Count > 0 && publisher is not null)
+        {
+            await publisher.Publish(new SidecarsNeeded(batch.Relocated), CancellationToken.None).ConfigureAwait(false);
+        }
+
         foreach (var item in registered.Where(item => !moved.Contains(item.Id)))
         {
             recentlyRegistered[item.Id] = (batch.Now, item.SizeBytes);
@@ -230,6 +239,7 @@ public sealed partial class ApplyChangesStage(
         item.Relocate(folder.Id, path);
         items.Moved(item, oldPath);
         batch.Relinked++;
+        batch.Relocated.Add(item.Id);
         batch.Written[item.Id] = item;
         if (item.Status == MediaItemStatus.Excluded)
         {
@@ -327,9 +337,10 @@ public sealed partial class ApplyChangesStage(
         WorkItemContext context,
         IReadOnlyList<IndexedFolder> folders,
         IReadOnlyList<MediaItem> missing,
-        DateTimeOffset now,
+        Batch batch,
         CancellationToken cancellationToken)
     {
+        var now = batch.Now;
         foreach (var (itemId, _) in recentlyRegistered.Where(entry => entry.Value.At < now - CopyWindow).ToList())
         {
             recentlyRegistered.Remove(itemId);
@@ -373,6 +384,7 @@ public sealed partial class ApplyChangesStage(
                 recentlyRegistered.Remove(copy.Id);
                 check.Add(item.Id);
                 paired++;
+                batch.Relocated.Add(item.Id);
 
                 // The copy's import may still have been running: a thumbnail it wrote after the first call is dropped too.
                 // Its other stages find no item and end (or fail on the missing row and are not recorded).
@@ -423,7 +435,7 @@ public sealed partial class ApplyChangesStage(
         IndexedFolder folder,
         IReadOnlyList<IndexedFolder> folders,
         IReadOnlyList<MediaItem> registered,
-        DateTimeOffset now,
+        Batch batch,
         CancellationToken cancellationToken)
     {
         if (registered.Count == 0)
@@ -450,11 +462,12 @@ public sealed partial class ApplyChangesStage(
             item.UpdateFile(found.SizeBytes, found.FileCreatedAt, found.FileModifiedAt, item.Hashes);
             if (item.Status == MediaItemStatus.Missing)
             {
-                item.ChangeStatus(MediaItemStatus.Pending, now);
+                item.ChangeStatus(MediaItemStatus.Pending, batch.Now);
                 check.Add(item.Id);
             }
 
             await library.Items.UpdateFilesAsync([item], cancellationToken).ConfigureAwait(false);
+            batch.Relocated.Add(item.Id);
         }
 
         await EnqueueAsync(context, RescanStages.Check, check, cancellationToken).ConfigureAwait(false);
@@ -530,6 +543,8 @@ public sealed partial class ApplyChangesStage(
         public List<RelativePath> New { get; } = [];
 
         public List<RelativePath> Gone { get; } = [];
+
+        public List<Id<MediaItem>> Relocated { get; } = [];
 
         public int Relinked { get; set; }
     }

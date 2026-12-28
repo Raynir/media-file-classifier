@@ -36,7 +36,7 @@ public sealed class SidecarProblemNotifier(INotificationService notifications, L
 
             foreach (var tally in notification.Folders)
             {
-                (int Count, string Problem)[] problems = [(tally.ReadOnly, "Sidecars_ReadOnly"), (tally.Damaged, "Sidecars_Damaged"), (tally.Failed, "Sidecars_Failed")];
+                (int Count, string Problem)[] problems = [(tally.ReadOnly, "Sidecars_ReadOnly"), (tally.Damaged, "Sidecars_Damaged"), (tally.Failed, "Sidecars_Failed"), (tally.IsDiskFull ? 1 : 0, "Sidecars_DiskFull")];
                 news.AddRange(problems.Where(problem => problem.Count > 0 && told.Add((tally.Folder.Id, problem.Problem))).Select(problem => (tally.Folder, problem.Problem)));
             }
         }

@@ -6,6 +6,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Libraries;
+using MediaFileClassifier.UseCases.Sidecars;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.Rescan;
@@ -18,7 +20,13 @@ namespace MediaFileClassifier.UseCases.Rescan;
 /// <param name="clock">Clock for status changes.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="gate">Keeps the reconcile apart from imports registering files (MFC-1040).</param>
-public sealed partial class ReconcileStage(Reconciler reconciler, TimeProvider clock, ILogger<ReconcileStage> logger, FolderScanGate gate) : IStageHandler
+/// <param name="publisher">Has the sidecars of moved files written, or <see langword="null"/> for none.</param>
+public sealed partial class ReconcileStage(
+    Reconciler reconciler,
+    TimeProvider clock,
+    ILogger<ReconcileStage> logger,
+    FolderScanGate gate,
+    IPublisher? publisher = null) : IStageHandler
 {
     /// <summary>
     /// Number of items written per transaction, the writer's batch size (D072).
@@ -159,6 +167,11 @@ public sealed partial class ReconcileStage(Reconciler reconciler, TimeProvider c
         foreach (var batch in moved.Chunk(BatchSize))
         {
             await library.Items.UpdateFilesAsync(batch, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (moved.Count > 0 && publisher is not null)
+        {
+            await publisher.Publish(new SidecarsNeeded([.. moved.Select(item => item.Id)]), CancellationToken.None).ConfigureAwait(false);
         }
 
         // Changed or back: the check stage fingerprints them (E02-S04-T03). A returning item is Pending meanwhile.

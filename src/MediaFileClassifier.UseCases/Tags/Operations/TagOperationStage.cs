@@ -229,7 +229,12 @@ public sealed partial class TagOperationStage(TagOperationQueue queue, IPublishe
                 ActivityEventType.TagChange,
                 hasFailed ? ActivitySeverity.Error : ActivitySeverity.Info,
                 string.Join(", ", ended.Sources.Select(source => source.Value)) + (ended.Target is { } target ? $" → {target}" : string.Empty),
-                new Dictionary<string, long> { [isUndo ? ActivityCounts.Restored : ActivityCounts.Items] = isUndo ? ended.RestoredItems : ended.ChangedItems })
+                new Dictionary<string, long>
+                {
+                    [isUndo ? ActivityCounts.Restored : ActivityCounts.Items] = isUndo ? ended.RestoredItems : ended.ChangedItems,
+                    [ActivityCounts.TagKind] = (long)ended.Kind,
+                    [ActivityCounts.TagSources] = ended.Sources.Count,
+                })
             {
                 Library = library,
             },

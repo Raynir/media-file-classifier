@@ -1,0 +1,272 @@
+# The Tags page (MFC-500, E07-S05): the three tabs, the dialogs, the notifications, the tag box hint and the activity log.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/tags.smoke --out artifacts/ui-smoke/tags
+
+window 1400x900
+command view.theme-light
+library sample
+
+# Tags of the user's own, and the AI ones a seeded run brings.
+seed-runs differ jpeg-exif.jpg
+seed-confidence gif-animated.gif
+command view.details-expanded
+select webp-animated.webp
+wait 500ms
+scroll-to TagInput
+focus TagInput
+type dog
+key Enter
+wait 300ms
+type puppy
+key Enter
+wait 300ms
+scroll-to SaveButton
+focus SaveButton
+key Space
+wait 1500ms
+select video-short.mp4
+wait 500ms
+scroll-to TagInput
+focus TagInput
+type dog
+key Enter
+wait 300ms
+scroll-to SaveButton
+focus SaveButton
+key Space
+wait 1500ms
+command view.details-collapsed
+
+nav tags
+wait-for visible TagList
+wait 800ms
+shot 01-list-light
+command view.theme-dark
+wait 500ms
+shot 02-list-dark
+window 690x800
+wait 500ms
+shot 03-narrow-dark
+command view.theme-light
+wait 500ms
+shot 04-narrow-light
+
+# The dialogs, at the usual size.
+window 1400x900
+wait 500ms
+focus TagList
+key Down
+wait 300ms
+key F2
+wait-for dialog
+wait 500ms
+dialog-shot 05-rename
+dialog-type dog
+wait 400ms
+dialog-shot 06-rename-to-existing
+dialog-key Escape
+# The first Escape closes the suggestions, the second the dialog.
+dialog-key Escape
+wait-for no-dialog
+
+key Delete
+wait-for dialog
+wait 500ms
+dialog-shot 07-delete
+dialog-key Escape
+wait-for no-dialog
+
+focus TickAllBox
+key Space
+wait 300ms
+shot 08-selection-bar
+focus MergeButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-shot 09-merge
+command view.theme-dark
+wait 500ms
+dialog-shot 10-merge-dark
+dialog-key Escape
+wait-for no-dialog
+focus DeleteButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-shot 11-delete-many-dark
+dialog-key Escape
+wait-for no-dialog
+focus TickAllBox
+key Space
+
+# An operation that waits while processing is paused, then finishes with its notification.
+command view.processing-queue
+wait-for dialog
+dialog-click Pause all processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+focus TagList
+key Down
+key F2
+wait-for dialog
+dialog-type hound
+dialog-key Enter
+wait-for no-dialog
+wait 1500ms
+shot 12-running-dark
+command view.theme-light
+wait 500ms
+shot 13-running-light
+command view.processing-queue
+wait-for dialog
+dialog-click Resume processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+wait 2s
+shot 14-done-toast
+# The toast's Show in Changes lands on the newest row.
+focus SecondActionButton
+key Space
+wait 1s
+shot 14b-show-in-changes
+
+# The Changes tab lists the rename, and the Rules tab the rule it added.
+window 1400x900
+focus TagsTab
+key Right
+key Right
+wait-for visible ChangeList
+wait 500ms
+shot 15-changes-light
+
+focus ChangesTab
+key Left
+wait-for visible MergedList
+wait 500ms
+focus BlockTagButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-type blurry
+wait 400ms
+dialog-shot 16-block-unused
+dialog-key Escape
+wait-for no-dialog
+focus BlockTagButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-type dog
+wait 400ms
+dialog-key Escape
+dialog-shot 17-block-used
+dialog-key Enter
+wait 700ms
+dialog-shot 18-block-delete
+dialog-key Escape
+wait-for no-dialog
+focus AddRuleButton
+key Space
+wait-for dialog
+wait 500ms
+dialog-type kitty
+wait 300ms
+dialog-key Tab
+dialog-type cat
+wait 300ms
+dialog-shot 19-add-rule
+dialog-key Enter
+wait-for no-dialog
+wait 700ms
+shot 20-rules-light
+command view.theme-dark
+window 690x800
+wait 700ms
+shot 21-rules-narrow-dark
+focus TagsTab
+key Right
+key Right
+wait 700ms
+shot 22-changes-narrow-dark
+window 1400x900
+wait 500ms
+shot 23-changes-dark
+
+# The running bar in a narrow window while processing is paused (stopping a change that hasn't started drops it),
+# then the undo question of the earlier rename, wide and narrow.
+command view.processing-queue
+wait-for dialog
+dialog-click Pause all processing
+wait 500ms
+dialog-key Escape
+wait-for no-dialog
+focus ChangesTab
+key Right
+key Left
+key Left
+wait-for visible TagList
+focus TagList
+key Down
+key F2
+wait-for dialog
+dialog-type kitten
+dialog-key Enter
+wait-for no-dialog
+wait 1500ms
+window 690x800
+wait 700ms
+shot 24-running-narrow-dark
+focus StopButton
+key Space
+wait 1500ms
+window 1400x900
+focus TagsTab
+key Right
+key Right
+wait 700ms
+command view.theme-light
+wait 500ms
+focus UndoChangeButton
+key Space
+wait-for dialog
+wait 700ms
+dialog-shot 25-undo-question
+dialog-key Escape
+wait-for no-dialog
+window 690x800
+wait 700ms
+shot 26-changes-narrow-light
+focus UndoChangeButton
+key Space
+wait-for dialog
+wait 700ms
+dialog-shot 27-undo-question-narrow
+dialog-key Escape
+wait-for no-dialog
+
+# The hint in the tag box for the renamed tag, and the rename in the activity log.
+window 1400x900
+nav all
+wait 500ms
+command view.details-expanded
+select video-short.mp4
+wait 700ms
+scroll-to TagInput
+focus TagInput
+wait 300ms
+type beach
+key Enter
+wait 700ms
+scroll-to TagHint
+shot 28-hint-light
+command view.theme-dark
+wait 500ms
+shot 29-hint-dark
+command view.activity-log
+wait-for dialog
+wait 700ms
+dialog-shot 30-activity-log
+

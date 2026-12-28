@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Tags"
+             x:Class="MediaFileClassifier.Ui.Views.Tags.MergeTagsDialogView"
+             x:DataType="vm:MergeTagsDialogViewModel"
+             Width="440">
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+    <TextBlock Classes="Title" Text="{Binding Title}" TextWrapping="Wrap" />
+    <StackPanel Spacing="{DynamicResource Space.XS}">
+      <TextBlock Classes="Label" Text="{l:Loc Tags_Merge_Keep}" IsVisible="{Binding !IsInto}" />
+      <ItemsControl x:Name="Choices" ItemsSource="{Binding Choices}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TagChoiceViewModel">
+            <RadioButton GroupName="KeptTag" IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding Name}">
+              <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+                <TextBlock Text="{Binding Name}" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="Secondary" Text="{Binding ItemsText}" />
+              </StackPanel>
+            </RadioButton>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="Label" Text="{l:Loc Tags_Merge_Into}" IsVisible="{Binding IsInto}" />
+      <AutoCompleteBox x:Name="NameBox" Text="{Binding OtherName}" ItemsSource="{Binding Suggestions}" FilterMode="StartsWith" MinimumPrefixLength="1" AutomationProperties.Name="{l:Loc Tags_Merge_Into}" />
+      <TextBlock x:Name="ErrorText" Classes="FieldError" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock x:Name="SummaryText" Text="{Binding SummaryText}" IsVisible="{Binding SummaryText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+    <TextBlock Text="{l:Loc Tags_Merge_Sources}" TextWrapping="Wrap" />
+    <TextBlock x:Name="FutureText" Text="{Binding FutureText}" IsVisible="{Binding FutureText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding SavedSearchesText, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" VerticalAlignment="Top" />
+      <TextBlock x:Name="SavedSearchesText" Grid.Column="1" Text="{Binding SavedSearchesText}" TextWrapping="Wrap" />
+    </Grid>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="CancelButton" Content="{l:Loc Tags_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button x:Name="ConfirmButton" Content="{l:Loc Tags_Merge_Button}" Command="{Binding ConfirmCommand}" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

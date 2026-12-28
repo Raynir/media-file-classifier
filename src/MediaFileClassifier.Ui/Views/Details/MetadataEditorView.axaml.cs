@@ -31,6 +31,9 @@ public sealed partial class MetadataEditorView : UserControl
         TagInput.SelectionChanged += OnSuggestionChosen;
         TagList.AddHandler(KeyDownEvent, OnChipKeyDown);
         TagList.AddHandler(Button.ClickEvent, OnChipButtonClick);
+
+        // The hint's buttons go away with it, so the focus returns to the tag box.
+        TagHint.AddHandler(Button.ClickEvent, (_, _) => TagInput.Focus());
         EditorRoot.Classes.Set("ReadOnlyMode", false);
     }
 

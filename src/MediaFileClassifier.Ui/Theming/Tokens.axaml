@@ -147,6 +147,11 @@
   <Thickness x:Key="Padding.Header">16</Thickness>
   <Thickness x:Key="Padding.Control">12,6</Thickness>
   <Thickness x:Key="Padding.Compact">4</Thickness>
+  <!-- The Tags page: its running and selection bars, the flush tab host and the gap under the tab strip. -->
+  <Thickness x:Key="Padding.Bar">8</Thickness>
+  <Thickness x:Key="Padding.None">0</Thickness>
+  <Thickness x:Key="Padding.Chip">4,0</Thickness>
+  <Thickness x:Key="Margin.TabContent">0,8,0,0</Thickness>
   <!-- Details panel tabs (Figma 29:2884). -->
   <Thickness x:Key="Padding.Tab">20,0</Thickness>
   <!-- A collapsed panel's strip: Padding.Compact across, level with Padding.Header vertically. -->

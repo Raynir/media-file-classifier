@@ -7,6 +7,7 @@ using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.Ui.ViewModels.Review;
+using MediaFileClassifier.Ui.ViewModels.Tags;
 
 namespace MediaFileClassifier.Ui.Libraries;
 
@@ -21,6 +22,7 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="review">The Review page view model.</param>
 /// <param name="runComparison">Creates a re-analysis comparison, or <see langword="null"/> when it isn't offered.</param>
 /// <param name="importReport">The metadata import's report page, or <see langword="null"/> where there's none.</param>
+/// <param name="tags">The Tags page (E07-S05), or <see langword="null"/> where there's none.</param>
 /// <param name="singleReview">Single-item review (E08-S02), or <see langword="null"/> when it isn't offered.</param>
 public sealed class BrowserPages(
     ShellRegions regions,
@@ -29,7 +31,8 @@ public sealed class BrowserPages(
     ReviewPageViewModel review,
     Func<RunComparisonViewModel>? runComparison = null,
     Lazy<SingleReviewViewModel>? singleReview = null,
-    Lazy<ImportReportViewModel>? importReport = null)
+    Lazy<ImportReportViewModel>? importReport = null,
+    Lazy<TagsViewModel>? tags = null)
     : IRunComparisonHost
 {
     private ViewModelBase? beforeSingleReview;
@@ -41,6 +44,11 @@ public sealed class BrowserPages(
     /// Gets a value indicating whether the Duplicates view is in the main content area.
     /// </summary>
     public bool IsDuplicatesShown => ReferenceEquals(regions.Browser, duplicates);
+
+    /// <summary>
+    /// Gets a value indicating whether the Tags page is in the main content area.
+    /// </summary>
+    public bool IsTagsShown => tags is { IsValueCreated: true } created && ReferenceEquals(regions.Browser, created.Value);
 
     /// <summary>
     /// Gets a value indicating whether the Review page is in the main content area.
@@ -78,6 +86,7 @@ public sealed class BrowserPages(
             return;
         }
 
+        LeaveTags();
         var page = importReport.Value;
         if (!IsImportReportShown)
         {
@@ -117,6 +126,7 @@ public sealed class BrowserPages(
         }
 
         LeaveImportReport();
+        LeaveTags();
         if (!IsReviewShown)
         {
             if (IsDuplicatesShown)
@@ -145,6 +155,7 @@ public sealed class BrowserPages(
         }
 
         LeaveImportReport();
+        LeaveTags();
         if (!IsDuplicatesShown)
         {
             if (IsReviewShown)
@@ -160,6 +171,55 @@ public sealed class BrowserPages(
         }
 
         _ = duplicates.ActivateAsync();
+    }
+
+    /// <summary>
+    /// Shows the Tags page, then runs what needs it there. Leaving a comparison may ask first; Stay runs nothing.
+    /// </summary>
+    /// <param name="shown">What runs once the page is shown.</param>
+    public void ShowTags(Action shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        if (tags is null || !LeaveRunComparison(() => ShowTags(shown)))
+        {
+            return;
+        }
+
+        ShowTags();
+        shown();
+    }
+
+    /// <summary>
+    /// Shows the Tags page in place of the media browser, and loads it.
+    /// </summary>
+    public void ShowTags()
+    {
+        if (tags is null || !LeaveRunComparison(ShowTags))
+        {
+            return;
+        }
+
+        LeaveImportReport();
+        var page = tags.Value;
+        if (!IsTagsShown)
+        {
+            if (IsReviewShown)
+            {
+                review.Deactivate();
+            }
+            else if (IsDuplicatesShown)
+            {
+                duplicates.Deactivate();
+            }
+            else
+            {
+                replaced = regions.Browser;
+            }
+
+            regions.Browser = page;
+        }
+
+        _ = page.ActivateAsync();
     }
 
     /// <summary>
@@ -183,6 +243,10 @@ public sealed class BrowserPages(
         else if (IsImportReportShown)
         {
             importReport!.Value.Deactivate();
+        }
+        else if (IsTagsShown)
+        {
+            tags!.Value.Deactivate();
         }
         else
         {
@@ -300,6 +364,17 @@ public sealed class BrowserPages(
         if (IsImportReportShown)
         {
             importReport!.Value.Deactivate();
+            regions.Browser = replaced;
+            replaced = null;
+        }
+    }
+
+    // Another page takes the Tags page's place: what it replaced stays remembered.
+    private void LeaveTags()
+    {
+        if (IsTagsShown)
+        {
+            tags!.Value.Deactivate();
             regions.Browser = replaced;
             replaced = null;
         }

@@ -314,7 +314,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
     // entry can be picked once more. A page such as Review that came back keeps its entry.
     private void OnRunComparisonClosed()
     {
-        if (selected?.Open is null || pages is null || pages.IsReviewShown || pages.IsDuplicatesShown || pages.IsRunComparisonShown)
+        if (selected?.Open is null || pages is null || pages.IsReviewShown || pages.IsDuplicatesShown || pages.IsTagsShown || pages.IsRunComparisonShown)
         {
             return;
         }

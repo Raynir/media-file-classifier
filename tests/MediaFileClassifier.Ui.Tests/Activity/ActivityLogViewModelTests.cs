@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Testing.Activity;
 using MediaFileClassifier.Testing.Timing;
@@ -194,6 +195,28 @@ public sealed class ActivityLogViewModelTests
         changes.Raise();
 
         Assert.Empty(posted);
+    }
+
+    [Theory]
+    [InlineData(MetadataOperationKind.TagRename, "puppy → dog", 1, "Tag puppy renamed to dog")]
+    [InlineData(MetadataOperationKind.TagMerge, "puppy → dog", 1, "Tag puppy merged into dog")]
+    [InlineData(MetadataOperationKind.TagMerge, "puppy, doggy → dog", 2, "Tags puppy, doggy merged into dog")]
+    [InlineData(MetadataOperationKind.TagDelete, "blur", 1, "Tag blur deleted")]
+    [InlineData(MetadataOperationKind.TagDelete, "blur, dark", 2, "Tags blur, dark deleted")]
+    public void TagChange_IsOneSentence_AndAnUndoneOneKeepsItOnTheSecondLine(MetadataOperationKind kind, string subject, int tags, string sentence)
+    {
+        var presentation = new ActivityPresentation(TestLocalizer.EnUs());
+        ActivityEvent Event(string count) => new(
+            Id<ActivityEvent>.New(), ActivityEventType.TagChange, ActivitySeverity.Info, Now, subject,
+            new Dictionary<string, long> { [count] = 418, [ActivityCounts.TagKind] = (long)kind, [ActivityCounts.TagSources] = tags }, null, null);
+
+        var done = Event(ActivityCounts.Items);
+        Assert.Equal(sentence, presentation.Title(done));
+        Assert.Equal("Items: 418", presentation.Detail(done));
+
+        var undone = Event(ActivityCounts.Restored);
+        Assert.Equal("Tag change undone", presentation.Title(undone));
+        Assert.EndsWith(sentence, presentation.Detail(undone), StringComparison.Ordinal);
     }
 
     [Theory]

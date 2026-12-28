@@ -50,11 +50,19 @@ public sealed class ShortcutHandler
             .Select(Shortcuts.GetScope)
             .OfType<string>() ?? [];
 
+    private static bool IsOwnKey(Control? focused, KeyEventArgs e)
+        => focused?.GetSelfAndVisualAncestors()
+            .OfType<Control>()
+            .Select(Shortcuts.GetOwnKeys)
+            .OfType<string>()
+            .Any(keys => keys.Split(' ').Any(gesture => KeyGesture.Parse(gesture).Matches(e))) == true;
+
     private void OnKeyDownBeforeFocusedControl(object? sender, KeyEventArgs e)
     {
         var chord = new KeyChord(e.PhysicalKey, e.KeyModifiers);
         var focused = FocusedElement(sender);
-        if (e.Handled || (focused is TextBox && TextInputRules.IsReservedForText(chord)) || TextInputRules.IsActivationKeyForButton(focused, chord))
+        if (e.Handled || (focused is TextBox && TextInputRules.IsReservedForText(chord)) || TextInputRules.IsActivationKeyForButton(focused, chord)
+            || IsOwnKey(focused, e))
         {
             return;
         }

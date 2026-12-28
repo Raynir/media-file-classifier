@@ -98,7 +98,8 @@ internal sealed class LibrarySettingsConverter()
             settings.SidecarsEnabled ? true : null,
             settings.SidecarFolders.Count > 0
                 ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll, folder.HasSkipped, folder.Since))]
-                : null),
+                : null,
+            settings.TagsSort.Length > 0 ? settings.TagsSort : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -117,6 +118,7 @@ internal sealed class LibrarySettingsConverter()
                 : LibrarySettings.DefaultEmbeddingSwitchThreshold,
             LastFilters = stored.LastFilters ?? string.Empty,
             CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
+            TagsSort = stored.TagsSort ?? string.Empty,
 
             // An unknown period of a newer version keeps everything rather than deleting too much.
             HistoryRetention = stored.HistoryRetention is not { } retention ? HistoryRetention.OneYear
@@ -267,7 +269,8 @@ internal sealed record LibrarySettingsJson(
     string? CollectionsExpanded = null,
     string? HistoryRetention = null,
     bool? SidecarsEnabled = null,
-    SidecarFolderJson[]? SidecarFolders = null);
+    SidecarFolderJson[]? SidecarFolders = null,
+    string? TagsSort = null);
 
 /// <summary>
 /// Stored shape of <see cref="SidecarFolder"/>.

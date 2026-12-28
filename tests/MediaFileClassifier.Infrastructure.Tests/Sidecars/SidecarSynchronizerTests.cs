@@ -594,6 +594,14 @@ public sealed class SidecarSynchronizerTests
     {
         await using var bed = await SidecarTestBed.CreateAsync(batchSize: BatchSize);
         var items = await bed.AddAsync([.. Enumerable.Range(0, BatchSize + 1).Select(number => $"{number:D4}.jpg")]);
+
+        // Read from the history alone: items named by the app are written before the first batch is stored.
+        await bed.CloseAsync();
+        foreach (var item in items)
+        {
+            await bed.EditWhileClosedAsync(item, new MetadataEdit.AddTag("cat"));
+        }
+
         var first = 0;
         bed.Writer.Before = _ => Interlocked.Increment(ref first) switch
         {
@@ -602,9 +610,10 @@ public sealed class SidecarSynchronizerTests
             _ => Task.FromResult<SidecarWriteResult?>(null),
         };
 
-        await bed.EditAsync(items, new MetadataEdit.AddTag("cat"));
+        var held = bed.RestartAsync();
         await TestWait.UntilAsync(() => bed.Writer.Writes > BatchSize, () => $"{bed.Writer.Writes} writes started");
         await bed.CloseAsync();
+        await held;
         Assert.True(bed.State.HasSkipped);
 
         bed.Writer.Before = null;

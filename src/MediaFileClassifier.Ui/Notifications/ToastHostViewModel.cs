@@ -117,7 +117,7 @@ public sealed class ToastHostViewModel : ViewModelBase
 
     private async Task RunActionAsync(ToastViewModel toast)
     {
-        if (toast.Notification.Action is not { } action)
+        if (toast.ChosenAction is not { } action)
         {
             return;
         }

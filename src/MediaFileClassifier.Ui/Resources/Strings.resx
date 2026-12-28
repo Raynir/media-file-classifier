@@ -4170,6 +4170,21 @@
   <data name="Activity_Title_Analysis" xml:space="preserve">
     <value>Analysis finished</value>
   </data>
+  <data name="Activity_Tag_Delete" xml:space="preserve">
+    <value>Tags {0} deleted</value>
+  </data>
+  <data name="Activity_Tag_Delete_One" xml:space="preserve">
+    <value>Tag {0} deleted</value>
+  </data>
+  <data name="Activity_Tag_Merge" xml:space="preserve">
+    <value>Tags {0} merged into {1}</value>
+  </data>
+  <data name="Activity_Tag_Merge_One" xml:space="preserve">
+    <value>Tag {0} merged into {1}</value>
+  </data>
+  <data name="Activity_Tag_Rename" xml:space="preserve">
+    <value>Tag {0} renamed to {1}</value>
+  </data>
   <data name="Activity_Title_BulkEdit" xml:space="preserve">
     <value>Items edited</value>
   </data>
@@ -8619,6 +8634,546 @@ Destination: {2}</value>
   </data>
   <data name="Filter_Unit_Mb" xml:space="preserve">
     <value>MB</value>
+  </data>
+  <data name="Navigation_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Setting_TagsSort" xml:space="preserve">
+    <value>Order of the tags</value>
+  </data>
+  <data name="Tags_Title" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Tags_Find" xml:space="preserve">
+    <value>Find a tag</value>
+  </data>
+  <data name="Tags_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Tags_Sort" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="Tags_Source_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Tags_Source_HasAi" xml:space="preserve">
+    <value>Has AI</value>
+  </data>
+  <data name="Tags_Source_HasYours" xml:space="preserve">
+    <value>Has yours</value>
+  </data>
+  <data name="Tags_Source_OnlyAi" xml:space="preserve">
+    <value>Only AI</value>
+  </data>
+  <data name="Tags_Source_OnlyYours" xml:space="preserve">
+    <value>Only yours</value>
+  </data>
+  <data name="Tags_Source_FromFiles" xml:space="preserve">
+    <value>From files</value>
+  </data>
+  <data name="Tags_Sort_MostUsed" xml:space="preserve">
+    <value>Most used</value>
+  </data>
+  <data name="Tags_Sort_LeastUsed" xml:space="preserve">
+    <value>Least used</value>
+  </data>
+  <data name="Tags_Sort_NameAscending" xml:space="preserve">
+    <value>Name A–Z</value>
+  </data>
+  <data name="Tags_Sort_NameDescending" xml:space="preserve">
+    <value>Name Z–A</value>
+  </data>
+  <data name="Tags_Column_Name" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="Tags_Column_Items" xml:space="preserve">
+    <value>Items</value>
+  </data>
+  <data name="Tags_Column_Ai" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="Tags_Column_Yours" xml:space="preserve">
+    <value>Yours</value>
+  </data>
+  <data name="Tags_Column_File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="Tags_SortBy" xml:space="preserve">
+    <value>Sort by {0}</value>
+  </data>
+  <data name="Tags_Items" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Tags_Items_One" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="Tags_Narrow_Ai" xml:space="preserve">
+    <value>{0} AI</value>
+  </data>
+  <data name="Tags_Narrow_Yours" xml:space="preserve">
+    <value>{0} yours</value>
+  </data>
+  <data name="Tags_Narrow_File" xml:space="preserve">
+    <value>{0} file</value>
+  </data>
+  <data name="Tags_Row_Ai" xml:space="preserve">
+    <value>{0} from AI</value>
+  </data>
+  <data name="Tags_Row_Yours" xml:space="preserve">
+    <value>{0} yours</value>
+  </data>
+  <data name="Tags_Row_File" xml:space="preserve">
+    <value>{0} from files</value>
+  </data>
+  <data name="Tags_Select" xml:space="preserve">
+    <value>Select {0}</value>
+  </data>
+  <data name="Tags_More" xml:space="preserve">
+    <value>More actions for {0}</value>
+  </data>
+  <data name="Tags_List" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Tags_ShowItems" xml:space="preserve">
+    <value>Show items</value>
+  </data>
+  <data name="Tags_Selected" xml:space="preserve">
+    <value>{0} tags selected</value>
+  </data>
+  <data name="Tags_Selected_One" xml:space="preserve">
+    <value>1 tag selected</value>
+  </data>
+  <data name="Tags_Selected_Hidden" xml:space="preserve">
+    <value>{0} selected, {1} not shown</value>
+  </data>
+  <data name="Tags_ClearSelection" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="Tags_Found" xml:space="preserve">
+    <value>{0} tags</value>
+  </data>
+  <data name="Tags_Found_One" xml:space="preserve">
+    <value>1 tag</value>
+  </data>
+  <data name="Tags_Loading" xml:space="preserve">
+    <value>Loading tags</value>
+  </data>
+  <data name="Tags_Empty_Title" xml:space="preserve">
+    <value>No tags yet</value>
+  </data>
+  <data name="Tags_Empty_Text" xml:space="preserve">
+    <value>Tags show here once items are analyzed or you add your own.</value>
+  </data>
+  <data name="Tags_NothingFound" xml:space="preserve">
+    <value>No tag matches "{0}".</value>
+  </data>
+  <data name="Tags_ClearSearch" xml:space="preserve">
+    <value>Clear search</value>
+  </data>
+  <data name="Tags_Failed" xml:space="preserve">
+    <value>Couldn't read the tags.</value>
+  </data>
+  <data name="Tags_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Tags_SelectAll" xml:space="preserve">
+    <value>Select all shown tags</value>
+  </data>
+  <data name="Tags_Action_Rename" xml:space="preserve">
+    <value>Rename…</value>
+  </data>
+  <data name="Tags_Action_Merge" xml:space="preserve">
+    <value>Merge…</value>
+  </data>
+  <data name="Tags_Action_MergeInto" xml:space="preserve">
+    <value>Merge into…</value>
+  </data>
+  <data name="Tags_Action_Delete" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="Tags_List_And" xml:space="preserve">
+    <value>{0} and {1}</value>
+  </data>
+  <data name="Tags_Rename_Title" xml:space="preserve">
+    <value>Rename “{0}”</value>
+  </data>
+  <data name="Tags_Rename_NewName" xml:space="preserve">
+    <value>New name</value>
+  </data>
+  <data name="Tags_Rename_Button" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Tags_Merge_Button" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="Tags_Rename_Affected_One" xml:space="preserve">
+    <value>1 item changes. New AI results use the new name too.</value>
+  </data>
+  <data name="Tags_Rename_Affected" xml:space="preserve">
+    <value>{0} items change. New AI results use the new name too.</value>
+  </data>
+  <data name="Tags_Rename_Exists" xml:space="preserve">
+    <value>“{0}” already exists ({1}). The two tags will be merged.</value>
+  </data>
+  <data name="Tags_Error_Empty" xml:space="preserve">
+    <value>Enter a name.</value>
+  </data>
+  <data name="Tags_Error_Comma" xml:space="preserve">
+    <value>A tag can’t have a comma or semicolon.</value>
+  </data>
+  <data name="Tags_Error_TooLong" xml:space="preserve">
+    <value>Use at most {0} characters.</value>
+  </data>
+  <data name="Tags_Merge_Title" xml:space="preserve">
+    <value>Merge {0} tags</value>
+  </data>
+  <data name="Tags_Merge_TitleInto" xml:space="preserve">
+    <value>Merge “{0}”</value>
+  </data>
+  <data name="Tags_Merge_Keep" xml:space="preserve">
+    <value>Keep this name</value>
+  </data>
+  <data name="Tags_Merge_Other" xml:space="preserve">
+    <value>Another name</value>
+  </data>
+  <data name="Tags_Merge_Into" xml:space="preserve">
+    <value>Merge into</value>
+  </data>
+  <data name="Tags_Merge_Summary_One" xml:space="preserve">
+    <value>{0} becomes {1} on {2}.</value>
+  </data>
+  <data name="Tags_Merge_Summary" xml:space="preserve">
+    <value>{0} become {1} on {2}.</value>
+  </data>
+  <data name="Tags_Merge_Sources" xml:space="preserve">
+    <value>AI tags stay AI tags, yours stay yours.</value>
+  </data>
+  <data name="Tags_Merge_Future" xml:space="preserve">
+    <value>New AI results use {0} too.</value>
+  </data>
+  <data name="Tags_Delete_Title" xml:space="preserve">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data name="Tags_Delete_TitleMany" xml:space="preserve">
+    <value>Delete {0} tags?</value>
+  </data>
+  <data name="Tags_Delete_Button" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Tags_Delete_Body_One" xml:space="preserve">
+    <value>It’s removed from {0}: {1}.</value>
+  </data>
+  <data name="Tags_Delete_Body" xml:space="preserve">
+    <value>They’re removed from {0}: {1}.</value>
+  </data>
+  <data name="Tags_Delete_FromAi" xml:space="preserve">
+    <value>{0} from AI</value>
+  </data>
+  <data name="Tags_Delete_Yours" xml:space="preserve">
+    <value>{0} of yours</value>
+  </data>
+  <data name="Tags_Delete_FromFile" xml:space="preserve">
+    <value>{0} from files</value>
+  </data>
+  <data name="Tags_Delete_Block" xml:space="preserve">
+    <value>Don’t let AI add it again</value>
+  </data>
+  <data name="Tags_Delete_BlockOn" xml:space="preserve">
+    <value>Also applies to keywords in files. You can still add it yourself.</value>
+  </data>
+  <data name="Tags_Delete_BlockOff" xml:space="preserve">
+    <value>The next analysis can add it again.</value>
+  </data>
+  <data name="Tags_SavedSearches_One" xml:space="preserve">
+    <value>Used in 1 saved search, which won’t find it anymore: {0}</value>
+  </data>
+  <data name="Tags_SavedSearches" xml:space="preserve">
+    <value>Used in {0} saved searches, which won’t find it anymore: {1}</value>
+  </data>
+  <data name="Tags_SavedSearches_More" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="Tags_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Tags_Running_Rename" xml:space="preserve">
+    <value>Renaming {0} to {1}…</value>
+  </data>
+  <data name="Tags_Running_Merge" xml:space="preserve">
+    <value>Merging {0} into {1}…</value>
+  </data>
+  <data name="Tags_Running_Delete" xml:space="preserve">
+    <value>Deleting {0}…</value>
+  </data>
+  <data name="Tags_Running_Undo" xml:space="preserve">
+    <value>Undoing…</value>
+  </data>
+  <data name="Tags_Running_Progress" xml:space="preserve">
+    <value>{0} of {1} items</value>
+  </data>
+  <data name="Tags_Running_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Tags_Running_Waiting" xml:space="preserve">
+    <value>+{0} waiting</value>
+  </data>
+  <data name="Tags_Running_Name" xml:space="preserve">
+    <value>{0}, {1} percent</value>
+  </data>
+  <data name="Tags_Done_Rename" xml:space="preserve">
+    <value>{0} was renamed to {1} on {2}.</value>
+  </data>
+  <data name="Tags_Done_Merge_One" xml:space="preserve">
+    <value>{0} was merged into {1} on {2}.</value>
+  </data>
+  <data name="Tags_Done_Merge" xml:space="preserve">
+    <value>{0} were merged into {1} on {2}.</value>
+  </data>
+  <data name="Tags_Done_Delete_One" xml:space="preserve">
+    <value>{0} was deleted from {1}.</value>
+  </data>
+  <data name="Tags_Done_Delete" xml:space="preserve">
+    <value>{0} were deleted from {1}.</value>
+  </data>
+  <data name="Tags_Done_Block_One" xml:space="preserve">
+    <value>{0} was deleted from {1} and blocked.</value>
+  </data>
+  <data name="Tags_Done_Block" xml:space="preserve">
+    <value>{0} were deleted from {1} and blocked.</value>
+  </data>
+  <data name="Tags_Done_Failed" xml:space="preserve">
+    <value>Couldn’t finish: {0} of {1} items were changed.</value>
+  </data>
+  <data name="Tags_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Tags_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Tags_Undo_Title" xml:space="preserve">
+    <value>Undo “{0}”?</value>
+  </data>
+  <data name="Tags_Undo_Arrow" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="Tags_Undo_Back_One" xml:space="preserve">
+    <value>{0} comes back on {1}.</value>
+  </data>
+  <data name="Tags_Undo_Back" xml:space="preserve">
+    <value>{0} come back on {1}.</value>
+  </data>
+  <data name="Tags_Undo_Skipped_One" xml:space="preserve">
+    <value>1 item changed since and keeps its tags.</value>
+  </data>
+  <data name="Tags_Undo_Skipped" xml:space="preserve">
+    <value>{0} items changed since and keep their tags.</value>
+  </data>
+  <data name="Tags_Undo_Rule" xml:space="preserve">
+    <value>The rule is removed too.</value>
+  </data>
+  <data name="Tags_ImportRunning" xml:space="preserve">
+    <value>Tags can’t be changed while an import runs.</value>
+  </data>
+  <data name="Tags_NotStarted" xml:space="preserve">
+    <value>The tags couldn’t be changed.</value>
+  </data>
+  <data name="Tags_Tab_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Tags_Tab_TagsCount" xml:space="preserve">
+    <value>Tags {0}</value>
+  </data>
+  <data name="Tags_Tab_Rules" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="Tags_Tab_RulesCount" xml:space="preserve">
+    <value>Rules {0}</value>
+  </data>
+  <data name="Tags_Tab_Changes" xml:space="preserve">
+    <value>Changes</value>
+  </data>
+  <data name="Tags_ShowInChanges" xml:space="preserve">
+    <value>Show in Changes</value>
+  </data>
+  <data name="Tags_Rules_Find" xml:space="preserve">
+    <value>Find a rule</value>
+  </data>
+  <data name="Tags_Rules_AddButton" xml:space="preserve">
+    <value>Add merge rule…</value>
+  </data>
+  <data name="Tags_Rules_BlockButton" xml:space="preserve">
+    <value>Block a tag…</value>
+  </data>
+  <data name="Tags_Rules_Merged" xml:space="preserve">
+    <value>Merged and renamed</value>
+  </data>
+  <data name="Tags_Rules_Blocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="Tags_Rules_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Tags_Rules_Unblock" xml:space="preserve">
+    <value>Unblock</value>
+  </data>
+  <data name="Tags_Rules_Arrow" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="Tags_Rules_Name" xml:space="preserve">
+    <value>{0} become {1}</value>
+  </data>
+  <data name="Tags_Rules_Name_One" xml:space="preserve">
+    <value>{0} becomes {1}</value>
+  </data>
+  <data name="Tags_Rules_BlockedName" xml:space="preserve">
+    <value>{0} is blocked</value>
+  </data>
+  <data name="Tags_Rules_RemoveName" xml:space="preserve">
+    <value>Remove rule for {0}</value>
+  </data>
+  <data name="Tags_Rules_UnblockName" xml:space="preserve">
+    <value>Unblock {0}</value>
+  </data>
+  <data name="Tags_Rules_Removed" xml:space="preserve">
+    <value>Rule removed.</value>
+  </data>
+  <data name="Tags_Rules_NotChanged" xml:space="preserve">
+    <value>Couldn't change the rules.</value>
+  </data>
+  <data name="Tags_Rules_Empty" xml:space="preserve">
+    <value>No rules yet. Merging, renaming or blocking a tag adds one.</value>
+  </data>
+  <data name="Tags_Rules_NothingFound" xml:space="preserve">
+    <value>No rule matches "{0}".</value>
+  </data>
+  <data name="Tags_Rules_Failed" xml:space="preserve">
+    <value>Couldn't read the rules.</value>
+  </data>
+  <data name="Tags_Rules_BuiltIn" xml:space="preserve">
+    <value>Built-in clean-up (singular forms, common synonyms) also applies.</value>
+  </data>
+  <data name="Tags_Rules_AddTitle" xml:space="preserve">
+    <value>Add merge rule</value>
+  </data>
+  <data name="Tags_Rules_BlockTitle" xml:space="preserve">
+    <value>Block a tag</value>
+  </data>
+  <data name="Tags_Rules_Tag" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="Tags_Rules_MergeInto" xml:space="preserve">
+    <value>Merge into</value>
+  </data>
+  <data name="Tags_Rules_Add" xml:space="preserve">
+    <value>Add rule</value>
+  </data>
+  <data name="Tags_Rules_Block" xml:space="preserve">
+    <value>Block</value>
+  </data>
+  <data name="Tags_Rules_Continue" xml:space="preserve">
+    <value>Continue…</value>
+  </data>
+  <data name="Tags_Rules_UsesMerge" xml:space="preserve">
+    <value>"{0}" is on {1}, which will change.</value>
+  </data>
+  <data name="Tags_Rules_UsesBlock" xml:space="preserve">
+    <value>"{0}" is on {1}. Blocking it deletes it from them.</value>
+  </data>
+  <data name="Tags_Changes_List" xml:space="preserve">
+    <value>Tag changes</value>
+  </data>
+  <data name="Tags_Changes_Merged" xml:space="preserve">
+    <value>merged</value>
+  </data>
+  <data name="Tags_Changes_Renamed" xml:space="preserve">
+    <value>renamed</value>
+  </data>
+  <data name="Tags_Changes_Deleted" xml:space="preserve">
+    <value>deleted</value>
+  </data>
+  <data name="Tags_Changes_Undone" xml:space="preserve">
+    <value>undone</value>
+  </data>
+  <data name="Tags_Changes_UndoStopped" xml:space="preserve">
+    <value>undo stopped</value>
+  </data>
+  <data name="Tags_Changes_Stopped" xml:space="preserve">
+    <value>stopped, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Failed" xml:space="preserve">
+    <value>failed, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Running" xml:space="preserve">
+    <value>running, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Undoing" xml:space="preserve">
+    <value>undoing, {0} of {1}</value>
+  </data>
+  <data name="Tags_Changes_Waiting" xml:space="preserve">
+    <value>waiting</value>
+  </data>
+  <data name="Tags_Changes_Today" xml:space="preserve">
+    <value>today {0}</value>
+  </data>
+  <data name="Tags_Changes_Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Tags_Changes_Empty" xml:space="preserve">
+    <value>No tag changes yet.</value>
+  </data>
+  <data name="Tags_Changes_Failed_Read" xml:space="preserve">
+    <value>Couldn't read the changes.</value>
+  </data>
+  <data name="Tags_Hint_Keep" xml:space="preserve">
+    <value>Keep {0}</value>
+  </data>
+  <data name="Tags_Hint_Merged" xml:space="preserve">
+    <value>You merged {0} into {1}.</value>
+  </data>
+  <data name="Tags_Hint_Renamed" xml:space="preserve">
+    <value>You renamed {0} to {1}.</value>
+  </data>
+  <data name="Tags_Hint_Use" xml:space="preserve">
+    <value>Use {0}</value>
+  </data>
+  <data name="Tags_Changes_Kept_Forever" xml:space="preserve">
+    <value>Changes are kept forever, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_NinetyDays" xml:space="preserve">
+    <value>Changes are kept for 90 days, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_OneYear" xml:space="preserve">
+    <value>Changes are kept for 1 year, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_ThirtyDays" xml:space="preserve">
+    <value>Changes are kept for 30 days, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Kept_TwoYears" xml:space="preserve">
+    <value>Changes are kept for 2 years, like the edit history.</value>
+  </data>
+  <data name="Tags_Changes_Name_Merge" xml:space="preserve">
+    <value>{0} merged into {1}</value>
+  </data>
+  <data name="Tags_Changes_Name_Rename" xml:space="preserve">
+    <value>{0} renamed to {1}</value>
+  </data>
+  <data name="Tags_Changes_Name_Delete" xml:space="preserve">
+    <value>{0} deleted</value>
+  </data>
+  <data name="Tags_Changes_Doing_Merge" xml:space="preserve">
+    <value>merging {0} into {1}</value>
+  </data>
+  <data name="Tags_Changes_Doing_Rename" xml:space="preserve">
+    <value>renaming {0} to {1}</value>
+  </data>
+  <data name="Tags_Changes_Doing_Delete" xml:space="preserve">
+    <value>deleting {0}</value>
+  </data>
+  <data name="Tags_Changes_ContinueName" xml:space="preserve">
+    <value>Continue {0}</value>
+  </data>
+  <data name="Tags_Changes_UndoName" xml:space="preserve">
+    <value>Undo {0}</value>
   </data>
   <data name="Details_Tab_History" xml:space="preserve">
     <value>History</value>

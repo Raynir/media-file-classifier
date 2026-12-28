@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Analysis.GetDescriberFields;
@@ -8,6 +9,8 @@ using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Metadata.GetItemMetadata;
 using MediaFileClassifier.UseCases.Metadata.SuggestTags;
+using MediaFileClassifier.UseCases.Tags.ChangeTagRules;
+using MediaFileClassifier.UseCases.Tags.GetTagOperations;
 
 namespace MediaFileClassifier.Ui.Tests.Details;
 
@@ -85,6 +88,12 @@ internal sealed class MetadataEditorSender : FakeSender
 
     public List<string?> Prefixes { get; } = [];
 
+    public TagRuleSet Rules { get; set; } = TagRuleSet.Empty;
+
+    public Exception? RulesFailure { get; set; }
+
+    public List<TagOperation> Operations { get; } = [];
+
     protected override object? Handle(object request)
     {
         switch (request)
@@ -108,6 +117,10 @@ internal sealed class MetadataEditorSender : FakeSender
                 return (IReadOnlyList<TagSuggestionItem>)[.. KnownTags
                     .Where(tag => string.IsNullOrEmpty(query.Prefix) || tag.Text.StartsWith(query.Prefix, StringComparison.OrdinalIgnoreCase))
                     .Take(query.Limit)];
+            case GetTagRulesQuery:
+                return RulesFailure is { } rulesFailure ? throw rulesFailure : Rules;
+            case GetTagOperationsQuery:
+                return (IReadOnlyList<TagOperation>)[.. Operations];
             default:
                 return base.Handle(request);
         }

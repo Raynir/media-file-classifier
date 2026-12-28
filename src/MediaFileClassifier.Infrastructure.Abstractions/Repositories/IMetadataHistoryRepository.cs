@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.History;
@@ -116,6 +117,16 @@ public interface IMetadataHistoryRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of changed values deleted.</returns>
     Task<int> PruneAsync(DateTimeOffset? cutoff, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Clears the history as <see cref="PruneAsync"/> does without a time, and lets it start now. Both happen in one
+    /// transaction, so a clearing that is stopped before it changes nothing.
+    /// </summary>
+    /// <param name="library">The open library's record, which gets the new date once it's stored.</param>
+    /// <param name="now">Current time.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of changed values deleted.</returns>
+    Task<int> ClearAsync(Library library, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Works out the space the history takes in the library file, to about a tenth. It reads the whole history.

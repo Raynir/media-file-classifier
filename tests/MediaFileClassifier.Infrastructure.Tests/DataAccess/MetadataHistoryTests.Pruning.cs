@@ -58,6 +58,43 @@ public sealed partial class MetadataHistoryTests
     }
 
     [Fact]
+    public async Task Prune_KeepsAWholeChainOfOverlaps()
+    {
+        bed.PrunesHistory = true;
+        var item = await AddItemAsync();
+        var first = new MetadataOperation(MetadataOperationKind.BulkEdit);
+        var second = new MetadataOperation(MetadataOperationKind.BulkEdit);
+        await EditAsync([item], Set("Before all"));
+        await SetAsync(item, first, "First");
+        await EditAsync([item], Set("Within the first"));
+        await SetAsync(item, second, "Second");
+        await SetAsync(item, first, "First again");
+        bed.Clock.Advance(TimeSpan.FromDays(10));
+        var cutoff = bed.Clock.GetUtcNow();
+        await SetAsync(item, second, "Second again");
+
+        // The second stays for its end, the first because it ended within the second, and the edit because it's within the first.
+        Assert.Equal(1, await bed.Library.MetadataHistory.CountPrunableAsync(cutoff, Token));
+        Assert.Equal(1, await bed.Library.MetadataHistory.PruneAsync(cutoff, Token));
+        Assert.Equal(3, (await HistoryAsync(item)).Entries.Count);
+    }
+
+    [Fact]
+    public async Task Clear_DuringAnUndo_KeepsTheEntryOfTheUndoToo()
+    {
+        bed.PrunesHistory = true;
+        var items = await AddItemsAsync(250);
+        var operation = await BulkEditAsync(items, Set("New"));
+        Task<int>? cleared = null;
+
+        await bed.Library.MetadataHistory.UndoAsync(operation, _ => cleared ??= bed.Library.MetadataHistory.PruneAsync(null, Token), null, Token);
+
+        await cleared!;
+        Assert.Equal(250, Assert.Single(await OperationsAsync(MetadataOperationKind.Undo)).ItemCount);
+        Assert.NotNull((await bed.Library.MetadataHistory.GetOperationAsync(operation, Token))!.UndoneAt);
+    }
+
+    [Fact]
     public async Task Prune_ThatIsStopped_HidesTheOperationAtOnce_AndGoesOnLater()
     {
         bed.PrunesHistory = true;

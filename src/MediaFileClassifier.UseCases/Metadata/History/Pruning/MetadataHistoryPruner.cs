@@ -54,7 +54,7 @@ public sealed class MetadataHistoryPruner(ILibrarySession session, TimeProvider 
     }
 
     /// <summary>
-    /// Deletes the whole history but what is running.
+    /// Deletes the whole history but what is running, and lets it start now.
     /// </summary>
     /// <param name="library">The library.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -63,7 +63,7 @@ public sealed class MetadataHistoryPruner(ILibrarySession session, TimeProvider 
     {
         ArgumentNullException.ThrowIfNull(library);
 
-        return RunAsync(library, token => library.MetadataHistory.PruneAsync(null, token), cancellationToken);
+        return RunAsync(library, token => library.MetadataHistory.ClearAsync(library.Library, clock.GetUtcNow(), token), cancellationToken);
     }
 
     /// <inheritdoc />

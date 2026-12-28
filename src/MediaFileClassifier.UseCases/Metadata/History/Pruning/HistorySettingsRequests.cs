@@ -88,14 +88,9 @@ public sealed class HistorySettingsHandlers(ILibrarySession session, TimeProvide
     /// <inheritdoc />
     public async Task Handle(ClearHistoryCommand request, CancellationToken cancellationToken)
     {
-        if (session.Current is not { } library)
+        if (session.Current is { } library)
         {
-            return;
+            await pruner.ClearAsync(library, cancellationToken).ConfigureAwait(false);
         }
-
-        // The date first: with the deletion stopped half-way the history is gone already.
-        library.Library.RestartHistory(clock.GetUtcNow());
-        await library.UpdateLibraryAsync(library.Library, cancellationToken).ConfigureAwait(false);
-        await pruner.ClearAsync(library, cancellationToken).ConfigureAwait(false);
     }
 }

@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
@@ -14,11 +15,11 @@ internal sealed partial class MetadataHistoryRepository
     /// <summary>
     /// The most rows a transaction deletes, so other writes wait only shortly.
     /// </summary>
-    internal const int PruneBatchSize = 5000;
+    internal const int PruneBatchSize = 2000;
 
     // What a row takes besides its texts: the item's ID in the table and both indexes, numbers, and room in the pages.
     // SQLite's own count (dbstat) isn't in the build the app uses. Checked in MetadataHistoryPerformanceTests.
-    private const int RowOverhead = 200;
+    private const int RowOverhead = 170;
 
     // The operations being undone right now, whose rows the undo still reads.
     private readonly List<Id<MetadataOperation>> undoing = [];
@@ -38,7 +39,29 @@ internal sealed partial class MetadataHistoryRepository
     public async Task<int> PruneAsync(DateTimeOffset? cutoff, CancellationToken cancellationToken = default)
     {
         await writer.ExecuteAsync((db, token) => MarkAsync(db, cutoff, token), cancellationToken).ConfigureAwait(false);
+        return await DeleteMarkedAsync(cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <inheritdoc />
+    public async Task<int> ClearAsync(Library library, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+
+        // The date goes with the mark: a clearing that is stopped before it changes neither, and one stopped later has both.
+        await writer.ExecuteAsync(
+            async (db, token) =>
+            {
+                await db.Libraries.Where(row => row.Id == library.Id)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.HistoryStartedAt, now), token).ConfigureAwait(false);
+                return await MarkAsync(db, null, token).ConfigureAwait(false);
+            },
+            _ => library.RestartHistory(now),
+            cancellationToken).ConfigureAwait(false);
+        return await DeleteMarkedAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<int> DeleteMarkedAsync(CancellationToken cancellationToken)
+    {
         var total = 0;
         while (true)
         {
@@ -77,15 +100,27 @@ internal sealed partial class MetadataHistoryRepository
 
         if (cutoff is not { } end)
         {
-            return (db.MetadataLogOperations.Where(operation => !running.Contains(operation.OperationId)), DateTimeOffset.MaxValue);
+            // The entry of an undo that runs stays with what it undoes, so it can be stopped and go on.
+            return (
+                db.MetadataLogOperations.Where(operation => !running.Contains(operation.OperationId)
+                    && (operation.Undoes == null || !running.Contains(operation.Undoes.Value))),
+                DateTimeOffset.MaxValue);
         }
 
         // Nothing that ended after a kept operation started goes: the new value of a change is the old value of the next
-        // one, so a gap would lose it.
-        var firstKept = await db.MetadataLogOperations.Where(operation => operation.LastChangedAt >= end || running.Contains(operation.OperationId))
-            .MinAsync(operation => (DateTimeOffset?)operation.StartedAt, cancellationToken).ConfigureAwait(false);
-        end = firstKept < end ? firstKept.Value : end;
-        return (db.MetadataLogOperations.Where(operation => operation.LastChangedAt < end), end);
+        // one, so a gap would lose it. What stays for that can have started earlier still, so look again until nothing does.
+        while (true)
+        {
+            var current = end;
+            var firstKept = await db.MetadataLogOperations.Where(operation => operation.LastChangedAt >= current || running.Contains(operation.OperationId))
+                .MinAsync(operation => (DateTimeOffset?)operation.StartedAt, cancellationToken).ConfigureAwait(false);
+            if (firstKept is not { } start || start >= current)
+            {
+                return (db.MetadataLogOperations.Where(operation => operation.LastChangedAt < current), current);
+            }
+
+            end = start;
+        }
     }
 
     private static IQueryable<TagOperation> ActiveTagOperations(LibraryDbContext db) => db.TagOperations.Where(operation =>

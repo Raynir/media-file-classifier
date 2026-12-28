@@ -88,6 +88,20 @@ public sealed class MetadataHistoryPrunerTests : IAsyncLifetime
         Assert.Equal(HistoryRetention.OneYear, bed.Library.Library.Settings.HistoryRetention);
     }
 
+    [Fact]
+    public async Task Clear_ThatDoesNotHappen_KeepsTheHistoryAndItsDate()
+    {
+        await EditAsync("A");
+        var started = bed.Library.Library.HistoryStartedAt;
+        bed.Clock.Advance(TimeSpan.FromDays(1));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Handlers.Handle(new ClearHistoryCommand(), new CancellationToken(canceled: true)));
+
+        Assert.Equal((1, started), (await CountAsync(), bed.Library.Library.HistoryStartedAt));
+        await bed.ReopenAsync();
+        Assert.Equal(started, bed.Library.Library.HistoryStartedAt);
+    }
+
     [Theory]
     [InlineData(HistoryRetention.ThirtyDays, "2026-02-28")]
     [InlineData(HistoryRetention.NinetyDays, "2025-12-30")]

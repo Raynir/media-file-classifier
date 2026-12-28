@@ -4170,6 +4170,21 @@
   <data name="Activity_Title_Analysis" xml:space="preserve">
     <value>Analysis finished</value>
   </data>
+  <data name="Activity_Tag_Delete" xml:space="preserve">
+    <value>Tags {0} deleted</value>
+  </data>
+  <data name="Activity_Tag_Delete_One" xml:space="preserve">
+    <value>Tag {0} deleted</value>
+  </data>
+  <data name="Activity_Tag_Merge" xml:space="preserve">
+    <value>Tags {0} merged into {1}</value>
+  </data>
+  <data name="Activity_Tag_Merge_One" xml:space="preserve">
+    <value>Tag {0} merged into {1}</value>
+  </data>
+  <data name="Activity_Tag_Rename" xml:space="preserve">
+    <value>Tag {0} renamed to {1}</value>
+  </data>
   <data name="Activity_Title_BulkEdit" xml:space="preserve">
     <value>Items edited</value>
   </data>

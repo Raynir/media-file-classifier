@@ -59,4 +59,10 @@ public static class ActivityCounts
     /// Set to 1 on the row of an undone metadata import.
     /// </summary>
     public const string Undone = "undone";
+
+    /// <summary>Which change a tag operation made: the number of its operation kind. Words the event, never shown.</summary>
+    public const string TagKind = "tagKind";
+
+    /// <summary>How many tags a tag operation changed. Words the event, never shown.</summary>
+    public const string TagSources = "tagSources";
 }

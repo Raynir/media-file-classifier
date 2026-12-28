@@ -20,8 +20,8 @@ internal static class MetadataChangeLog
     // was undone can be undone again, for what it changed since.
     private const string UpsertOperation = """
         INSERT INTO "metadata_log_operation"
-            ("operation_id", "kind", "started_at", "last_changed_at", "item_count", "job_id", "detail", "undoes", "keeps_tag_layers")
-        VALUES ($operation, $kind, $now, $now, 1, $job, $detail, $undoes, $keeps)
+            ("operation_id", "kind", "started_at", "last_changed_at", "item_count", "job_id", "detail", "undoes", "keeps_tag_layers", "is_pruned")
+        VALUES ($operation, $kind, $now, $now, 1, $job, $detail, $undoes, $keeps, 0)
         ON CONFLICT ("operation_id") DO UPDATE SET
             "last_changed_at" = max("last_changed_at", excluded."last_changed_at"),
             "undone_at" = NULL,

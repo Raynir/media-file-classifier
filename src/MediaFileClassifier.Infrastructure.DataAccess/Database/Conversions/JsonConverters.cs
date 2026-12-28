@@ -94,6 +94,7 @@ internal sealed class LibrarySettingsConverter()
             settings.ReviewPageSize == LibrarySettings.DefaultReviewPageSize ? null : settings.ReviewPageSize,
             settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize,
             settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null,
+            settings.HistoryRetention == HistoryRetention.OneYear ? null : settings.HistoryRetention.ToString(),
             settings.SidecarsEnabled ? true : null,
             settings.SidecarFolders.Count > 0
                 ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll))]
@@ -116,6 +117,11 @@ internal sealed class LibrarySettingsConverter()
                 : LibrarySettings.DefaultEmbeddingSwitchThreshold,
             LastFilters = stored.LastFilters ?? string.Empty,
             CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
+
+            // An unknown period of a newer version keeps everything rather than deleting too much.
+            HistoryRetention = stored.HistoryRetention is not { } retention ? HistoryRetention.OneYear
+                : Enum.TryParse<HistoryRetention>(retention, out var known) && Enum.IsDefined(known) ? known
+                : HistoryRetention.Forever,
             ProcessingPaused = stored.ProcessingPaused ?? false,
             SidecarsEnabled = stored.SidecarsEnabled ?? false,
 
@@ -257,6 +263,7 @@ internal sealed record LibrarySettingsJson(
     int? ReviewPageSize = null,
     int? ReviewTileSize = null,
     string? CollectionsExpanded = null,
+    string? HistoryRetention = null,
     bool? SidecarsEnabled = null,
     SidecarFolderJson[]? SidecarFolders = null);
 

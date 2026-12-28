@@ -1,6 +1,8 @@
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.Abstractions.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
@@ -33,6 +35,46 @@ public interface IMetadataHistoryRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads a page of an item's history, newest first, one entry per operation.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="before">The <see cref="ItemHistoryPage.Next"/> of the page before, or <see langword="null"/> for the first page.</param>
+    /// <param name="limit">The most entries to return.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The page; empty for an item without a history.</returns>
+    Task<ItemHistoryPage> GetItemHistoryAsync(Id<MediaItem> itemId, long? before, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Works out what <see cref="RestoreAsync"/> would do now, without changing anything.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="operationId">The operation whose change of the item is taken back.</param>
+    /// <param name="target">Which values.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The preview, or <see langword="null"/> if the item has no such entry, for example because it was pruned.</returns>
+    Task<HistoryRestorePreview?> PreviewRestoreAsync(
+        Id<MediaItem> itemId,
+        Id<MetadataOperation> operationId,
+        HistoryRestoreTarget target,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts values of an item back to what they were before a change, also if they were changed again since (D1167).
+    /// The restore is an operation of its own, which <see cref="UndoAsync"/> undoes. Values that can't be restored are
+    /// left out.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="operationId">The operation whose change of the item is taken back.</param>
+    /// <param name="target">Which values.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>What was written, without keys if nothing had to change; <see langword="null"/> if the item has no such entry.</returns>
+    Task<HistoryRestoreResult?> RestoreAsync(
+        Id<MediaItem> itemId,
+        Id<MetadataOperation> operationId,
+        HistoryRestoreTarget target,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Counts what <see cref="UndoAsync"/> would put back now and what it would skip, without changing anything.
     /// </summary>
     /// <param name="operationId">The operation.</param>
@@ -56,6 +98,42 @@ public interface IMetadataHistoryRepository
         Action<IReadOnlyList<Id<MediaItem>>>? written = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts the changes <see cref="PruneAsync"/> would delete now.
+    /// </summary>
+    /// <param name="cutoff">The time, or <see langword="null"/> for the whole history.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of changed values.</returns>
+    Task<int> CountPrunableAsync(DateTimeOffset? cutoff, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes whole operations whose last change is before a time (D1170), with the tag operations and deleted custom
+    /// fields that only they could bring back. An operation stays as long as one that started before its end stays, so
+    /// what is kept has no gaps. Running tag operations and undos stay. One short transaction takes the operations out
+    /// of the history; their rows are deleted in small batches, and a stopped deletion goes on with the next call.
+    /// </summary>
+    /// <param name="cutoff">The time, or <see langword="null"/> to clear the history: everything but what is running.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of changed values deleted.</returns>
+    Task<int> PruneAsync(DateTimeOffset? cutoff, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Clears the history as <see cref="PruneAsync"/> does without a time, and lets it start now. Both happen in one
+    /// transaction, so a clearing that is stopped before it changes nothing.
+    /// </summary>
+    /// <param name="library">The open library's record, which gets the new date once it's stored.</param>
+    /// <param name="now">Current time.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of changed values deleted.</returns>
+    Task<int> ClearAsync(Library library, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Works out the space the history takes in the library file, to about a tenth. It reads the whole history.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The size in bytes.</returns>
+    Task<long> GetSizeAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>

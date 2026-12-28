@@ -18,9 +18,10 @@ internal static class HistoryCheck
     /// Lists what the history doesn't account for.
     /// </summary>
     /// <param name="databasePath">The library's database.</param>
+    /// <param name="isPruned">Whether the test pruned the history, so that values can be older than their last change.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>One line per gap; none if the history is complete.</returns>
-    public static async Task<IReadOnlyList<string>> FindGapsAsync(string databasePath, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<string>> FindGapsAsync(string databasePath, bool isPruned, CancellationToken cancellationToken)
     {
         await using var db = await new LibraryConnectionFactory(databasePath).CreateContextAsync(cancellationToken: cancellationToken);
         if (!(await db.Database.GetAppliedMigrationsAsync(cancellationToken)).Any())
@@ -39,7 +40,7 @@ internal static class HistoryCheck
         List<string> gaps = [];
         foreach (var chunk in ids.Chunk(500))
         {
-            var changes = (await db.MetadataLogChanges.AsNoTracking().Where(change => chunk.Contains(change.ItemId)).OrderBy(change => change.Id)
+            var changes = (await db.MetadataLogChanges.AsNoTracking().Where(change => chunk.Contains(change.ItemId) && db.MetadataLogOperations.Any(operation => operation.Id == change.OperationRowId)).OrderBy(change => change.Id)
                 .ToListAsync(cancellationToken)).ToLookup(change => change.ItemId);
             foreach (var metadata in (await ItemMetadataRepository.LoadManyAsync(db, chunk, cancellationToken)).Values)
             {
@@ -52,7 +53,7 @@ internal static class HistoryCheck
                 // What came with a first analysis or import isn't logged value by value. An analysis brings no user values,
                 // though.
                 var first = changes[metadata.ItemId].Where(change => change.Key == MetadataKey.FirstValues).Select(change => change.OperationRowId).ToList();
-                if (!first.Exists(imports.Contains))
+                if (!isPruned && !first.Exists(imports.Contains))
                 {
                     gaps.AddRange(MetadataSnapshot.Of(new Domain.Metadata.ItemMetadata(metadata.ItemId)).ChangesTo(shown)
                         .Where(change => !logged.ContainsKey(change.Key)

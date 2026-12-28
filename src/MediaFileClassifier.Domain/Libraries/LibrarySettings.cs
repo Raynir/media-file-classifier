@@ -235,6 +235,11 @@ public sealed record LibrarySettings
     }
 
     /// <summary>
+    /// Gets how long the edit history is kept (D1170).
+    /// </summary>
+    public HistoryRetention HistoryRetention { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether XMP sidecars are written next to the media files (E07-S10). A folder can differ,
     /// see <see cref="SidecarFolders"/>.
     /// </summary>

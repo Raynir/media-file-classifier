@@ -105,6 +105,13 @@ internal sealed class TagOperationBed : IAsyncDisposable
             operation => $"the operation to be {state}; it's {operation?.State.ToString() ?? "missing"}, waiting: {operation?.Waiting}"))!;
     }
 
+    /// <summary>
+    /// Waits until an operation's job has ended. The changed items are announced and the activity is recorded after the
+    /// operation's last state, so a test that reads either waits for the job and not only for the state.
+    /// </summary>
+    /// <param name="operation">The operation, as last read.</param>
+    /// <param name="state">The state the job ends in.</param>
+    /// <returns>A task that completes when the job is in that state.</returns>
     public async Task UntilJobEndsAsync(TagOperation operation, ProcessingJobState state) =>
         await TestWait.UntilAsync(token => Open.Jobs.GetJobAsync(operation.JobId!.Value, token), job => job?.State == state, job => $"the job to be {state}; it's {job?.State}");
 

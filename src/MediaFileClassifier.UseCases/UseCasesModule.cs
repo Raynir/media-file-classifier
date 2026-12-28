@@ -139,6 +139,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Maintenance.RedoOnDecoderAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();
         services.TryAddSingleton<Tags.Operations.TagOperationQueue>();
+        services.TryAddSingleton<Metadata.History.Pruning.MetadataHistoryPruner>();
         services.TryAddSingleton<Tags.Operations.TagOperationRequests>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Tags.Operations.TagOperationStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Analysis.Pipeline.AnalysisStage>());

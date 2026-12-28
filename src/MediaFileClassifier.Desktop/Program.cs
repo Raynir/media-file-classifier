@@ -147,6 +147,9 @@ internal static partial class Program
             // Exact duplicate groups follow the items as they are imported, changed and removed (E12-S01-T02).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Duplicates.DuplicateGroupMaintainer>().Start();
 
+            // The edit history is kept as long as the library says (E07-S07-T03).
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Metadata.History.Pruning.MetadataHistoryPruner>().Start();
+
             // New and changed files in the Online folders are noticed while the app runs (E04-S01).
             host.Services.GetRequiredService<FolderWatchManager>().Start();
 

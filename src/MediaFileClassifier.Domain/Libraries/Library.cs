@@ -14,7 +14,7 @@ public sealed class Library
     /// <summary>
     /// Schema version written by this build.
     /// </summary>
-    public const int CurrentSchemaVersion = 36;
+    public const int CurrentSchemaVersion = 37;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Library"/> class from stored values.
@@ -88,6 +88,16 @@ public sealed class Library
         ArgumentNullException.ThrowIfNull(settings);
 
         Settings = settings;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Notes that the edit history was cleared, so it starts now.
+    /// </summary>
+    /// <param name="now">Current time.</param>
+    public void RestartHistory(DateTimeOffset now)
+    {
+        HistoryStartedAt = now;
         Touch(now);
     }
 

@@ -48,6 +48,11 @@ public sealed class MetadataChangeHandler(
                 details().Strip?.Reload(notification.ItemIds);
             }
 
+            if (notification.Change != ItemMetadataChange.Favorite)
+            {
+                details().History?.OnChanged(notification.ItemIds);
+            }
+
             _ = grid().RefreshNowAsync();
         });
 

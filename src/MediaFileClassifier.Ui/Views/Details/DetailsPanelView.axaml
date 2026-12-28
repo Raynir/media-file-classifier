@@ -479,6 +479,9 @@
       <TabItem Header="{l:Loc Details_Tab_Transcript}" IsVisible="{Binding HasTranscriptTab}">
         <v:TranscriptTabView DataContext="{Binding Transcript}" />
       </TabItem>
+      <TabItem Header="{l:Loc Details_Tab_History}" IsVisible="{Binding History, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <v:HistoryTabView DataContext="{Binding History}" />
+      </TabItem>
     </TabControl>
   </DockPanel>
 </UserControl>

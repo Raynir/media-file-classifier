@@ -84,6 +84,8 @@ internal static partial class Program
         try
         {
             var builder = Host.CreateApplicationBuilder(args);
+            // Before AddInfrastructure, which registers the system clock only if there is none.
+            AddSmokeServices(builder.Services);
             builder.Services
                 .AddSerilog()
                 .AddSingleton<IAppPaths>(appPaths)
@@ -299,6 +301,8 @@ internal static partial class Program
 
     // The UI smoke tool (MFC-1006) implements these in Debug builds only, in Smoke/Program.Smoke.cs.
     static partial void StartSmoke(string[] args, ref AppPaths appPaths, ref int? exitCode);
+
+    static partial void AddSmokeServices(IServiceCollection services);
 
     static partial void AddSmokeLogSink(LoggerConfiguration configuration);
 

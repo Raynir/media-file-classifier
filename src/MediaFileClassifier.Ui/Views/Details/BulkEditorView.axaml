@@ -224,6 +224,13 @@
             <TextBlock Classes="FieldError"
                        Text="{Binding TagError}"
                        IsVisible="{Binding TagError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ContentControl x:Name="TagHint" Content="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:TagHintViewModel">
+                  <v:TagHintView />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
           </StackPanel>
         </Expander>
         <!-- Membership applies at once and is outside the draft (E11-S02-T04); the view takes its view-model from the panel. -->

@@ -457,7 +457,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 var control = FindVisible(step.Argument)
                     ?? Dialog()?.GetVisualDescendants().OfType<Control>().FirstOrDefault(candidate => candidate.IsEffectivelyVisible && candidate.Name == step.Argument)
                     ?? throw new SmokeStepException($"no visible control '{step.Argument}'");
-                if (!control.Focus())
+                // A composite such as AutoCompleteBox or ListBox takes the focus through its text box or first row.
+                if (!control.Focus() && control.GetVisualDescendants().OfType<Control>().FirstOrDefault(part => part is TextBox or ListBoxItem)?.Focus() != true)
                 {
                     throw new SmokeStepException($"'{step.Argument}' can't take the focus");
                 }

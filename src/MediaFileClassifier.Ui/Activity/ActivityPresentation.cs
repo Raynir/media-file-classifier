@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Activity;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Ui.Localization;
 
 namespace MediaFileClassifier.Ui.Activity;
@@ -80,6 +81,11 @@ public sealed class ActivityPresentation(Localizer localizer)
             return localizer.Get("Activity_Title_TagChangeUndone");
         }
 
+        if (activity.Type == ActivityEventType.TagChange && TagSentence(activity) is { } sentence)
+        {
+            return sentence;
+        }
+
         // A metadata import's row (E07-S09): how many items matched, or that it was undone.
         if (activity.Type == ActivityEventType.LibraryImport && activity.Count(ActivityCounts.MetadataImport) > 0)
         {
@@ -115,11 +121,41 @@ public sealed class ActivityPresentation(Localizer localizer)
         }
 
         // The subject is a long path, so it goes last, where the line trims it.
-        if (activity.Subject is { } subject)
+        // A tag change that succeeded says it all in its title; an undone or failed one keeps the sentence here.
+        if (activity.Type == ActivityEventType.TagChange && TagSentence(activity) is { } sentence)
+        {
+            if (activity.Severity == ActivitySeverity.Error || activity.Counts.ContainsKey(ActivityCounts.Restored))
+            {
+                parts.Add(sentence);
+            }
+        }
+        else if (activity.Subject is { } subject)
         {
             parts.Add(subject);
         }
 
         return string.Join(localizer.Get("Activity_DetailSeparator"), parts);
+    }
+
+    // "Tag puppy merged into dog", from the subject "puppy → dog" (or "puppy, doggy" for a delete). Events without a
+    // kind keep the generic title.
+    private string? TagSentence(ActivityEvent activity)
+    {
+        if (activity.Subject is not { } subject)
+        {
+            return null;
+        }
+
+        var arrow = subject.LastIndexOf(" → ", StringComparison.Ordinal);
+        var sources = arrow < 0 ? subject : subject[..arrow];
+        var target = arrow < 0 ? string.Empty : subject[(arrow + 3)..];
+        var many = activity.Count(ActivityCounts.TagSources) > 1;
+        return (MetadataOperationKind)activity.Count(ActivityCounts.TagKind) switch
+        {
+            MetadataOperationKind.TagRename => localizer.Format("Activity_Tag_Rename", sources, target),
+            MetadataOperationKind.TagMerge => localizer.Format(many ? "Activity_Tag_Merge" : "Activity_Tag_Merge_One", sources, target),
+            MetadataOperationKind.TagDelete => localizer.Format(many ? "Activity_Tag_Delete" : "Activity_Tag_Delete_One", sources),
+            _ => null,
+        };
     }
 }

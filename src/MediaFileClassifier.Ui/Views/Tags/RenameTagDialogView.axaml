@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Tags"
+             x:Class="MediaFileClassifier.Ui.Views.Tags.RenameTagDialogView"
+             x:DataType="vm:RenameTagDialogViewModel"
+             Width="440">
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+    <TextBlock Classes="Title" Text="{Binding Title}" TextWrapping="Wrap" />
+    <StackPanel Spacing="{DynamicResource Space.XS}">
+      <TextBlock Classes="Label" Text="{l:Loc Tags_Rename_NewName}" />
+      <AutoCompleteBox x:Name="NameBox" Text="{Binding NewName}" ItemsSource="{Binding Suggestions}" FilterMode="StartsWith" MinimumPrefixLength="1" AutomationProperties.Name="{l:Loc Tags_Rename_NewName}" />
+      <TextBlock x:Name="ErrorText" Classes="FieldError" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+      <TextBlock x:Name="ExistsText" Text="{Binding ExistsText}" IsVisible="{Binding ExistsText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
+    </StackPanel>
+    <TextBlock x:Name="AffectedText" Text="{Binding AffectedText}" TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding SavedSearchesText, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" VerticalAlignment="Top" />
+      <TextBlock x:Name="SavedSearchesText" Grid.Column="1" Text="{Binding SavedSearchesText}" TextWrapping="Wrap" />
+    </Grid>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="CancelButton" Content="{l:Loc Tags_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button x:Name="ConfirmButton" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -44,6 +44,11 @@ public sealed class LibraryNavigation : INavigationContributor
     /// </summary>
     public const string DuplicatesKey = "duplicates";
 
+    /// <summary>
+    /// The key of the Tags entry (E07-S05-T01).
+    /// </summary>
+    public const string TagsKey = "tags";
+
     private readonly ISender sender;
     private readonly TimeProvider clock;
     private readonly PendingReviewCount? pendingCount;
@@ -94,6 +99,10 @@ public sealed class LibraryNavigation : INavigationContributor
         Section.Entries.Add(pendingReview);
         Section.Entries.Add(newSuggestions);
         Section.Entries.Add(duplicates);
+        Section.Entries.Add(new NavigationEntry(TagsKey, localizer.Get("Navigation_Tags"), "Icon.Tag", scope: null)
+        {
+            Open = pages is null ? null : pages.ShowTags,
+        });
     }
 
     /// <inheritdoc />

@@ -71,13 +71,15 @@
                     AutomationProperties.Name="{l:Loc Toast_Dismiss}">
               <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
             </Button>
-            <Button Grid.Row="1"
-                    Grid.Column="1"
-                    Margin="{DynamicResource Margin.ToastAction}"
-                    HorizontalAlignment="Left"
-                    Content="{Binding ActionLabel}"
-                    IsVisible="{Binding HasAction}"
-                    Command="{Binding RunActionCommand}" />
+            <StackPanel Grid.Row="1"
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="{DynamicResource Space.S}"
+                        Margin="{DynamicResource Margin.ToastAction}"
+                        IsVisible="{Binding HasAction}">
+              <Button Content="{Binding ActionLabel}" Command="{Binding RunActionCommand}" />
+              <Button x:Name="SecondActionButton" Content="{Binding SecondActionLabel}" IsVisible="{Binding HasSecondAction}" Command="{Binding RunSecondActionCommand}" />
+            </StackPanel>
           </Grid>
         </Border>
       </DataTemplate>

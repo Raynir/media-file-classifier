@@ -94,7 +94,8 @@ internal sealed class LibrarySettingsConverter()
             settings.ReviewPageSize == LibrarySettings.DefaultReviewPageSize ? null : settings.ReviewPageSize,
             settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize,
             settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null,
-            settings.HistoryRetention == HistoryRetention.OneYear ? null : settings.HistoryRetention.ToString()),
+            settings.HistoryRetention == HistoryRetention.OneYear ? null : settings.HistoryRetention.ToString(),
+            settings.TagsSort.Length > 0 ? settings.TagsSort : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -113,6 +114,7 @@ internal sealed class LibrarySettingsConverter()
                 : LibrarySettings.DefaultEmbeddingSwitchThreshold,
             LastFilters = stored.LastFilters ?? string.Empty,
             CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
+            TagsSort = stored.TagsSort ?? string.Empty,
 
             // An unknown period of a newer version keeps everything rather than deleting too much.
             HistoryRetention = stored.HistoryRetention is not { } retention ? HistoryRetention.OneYear
@@ -249,7 +251,8 @@ internal sealed record LibrarySettingsJson(
     int? ReviewPageSize = null,
     int? ReviewTileSize = null,
     string? CollectionsExpanded = null,
-    string? HistoryRetention = null);
+    string? HistoryRetention = null,
+    string? TagsSort = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

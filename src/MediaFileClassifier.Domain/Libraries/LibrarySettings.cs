@@ -41,6 +41,7 @@ public sealed record LibrarySettings
     private readonly double embeddingSwitchThreshold = DefaultEmbeddingSwitchThreshold;
     private readonly string lastFilters = string.Empty;
     private readonly string collectionsExpanded = string.Empty;
+    private readonly string tagsSort = string.Empty;
     private readonly IReadOnlyList<ResourcePool> pausedPools = [];
     private readonly int retainedPreviousRuns = 1;
     private readonly int thumbnailTileSize = DefaultThumbnailTileSize;
@@ -132,6 +133,19 @@ public sealed record LibrarySettings
         {
             ArgumentNullException.ThrowIfNull(value);
             collectionsExpanded = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the order of the Tags page's list (E07-S05-T01), or an empty string for the default.
+    /// </summary>
+    public string TagsSort
+    {
+        get => tagsSort;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            tagsSort = value;
         }
     }
 

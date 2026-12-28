@@ -34,6 +34,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     private int loads;
     private int suggestionRequests;
     private ItemMetadataView? shown;
+    private int hintRequests;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MetadataEditorViewModel"/> class.
@@ -147,6 +148,17 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     public partial string? Notice { get; internal set; }
 
     /// <summary>
+    /// Gets the hint about the tag just typed, when the library's tag rules merged or renamed it.
+    /// </summary>
+    [ObservableProperty]
+    public partial TagHintViewModel? Hint { get; private set; }
+
+    /// <summary>
+    /// Gets the lookup of the hint for the last typed tag, for tests.
+    /// </summary>
+    public Task HintLoading { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
     /// Gets or sets the text typed into the tag input.
     /// </summary>
     [ObservableProperty]
@@ -197,6 +209,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         ApplyTags(shown);
         NewTagText = string.Empty;
         TagError = null;
+        ClearHint();
         SaveError = null;
         Notice = null;
         UpdateDirty();
@@ -217,11 +230,14 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         }
 
         TagError = null;
+        ClearHint();
         var existing = Tags.FirstOrDefault(chip => string.Equals(chip.Text, clean, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            AddChip(new TagChipViewModel(clean, MetadataSource.User, stage: TagStage.Added));
+            var added = new TagChipViewModel(clean, MetadataSource.User, stage: TagStage.Added);
+            AddChip(added);
             UpdateDirty();
+            HintLoading = LoadHintAsync(added);
         }
         else if (existing.Stage is TagStage.Removed or TagStage.Rejected)
         {
@@ -377,6 +393,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     partial void OnNewTagTextChanged(string value)
     {
         TagError = null;
+        if (value.Length > 0)
+        {
+            ClearHint();
+        }
+
         SuggestionsLoading = LoadSuggestionsAsync(value);
     }
 
@@ -486,6 +507,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
     private void RefreshLabels()
     {
+        Hint?.Refresh();
         foreach (var field in AllFields.Append(Transcript))
         {
             field.Label = localizer.Get(field.LabelKey);
@@ -494,6 +516,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
     private void UpdateDirty()
     {
+        if (Hint is { } hint && !Tags.Any(chip => chip.Stage == TagStage.Added && string.Equals(chip.Text, hint.Typed, StringComparison.OrdinalIgnoreCase)))
+        {
+            ClearHint();
+        }
+
         IsDirty = AllFields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged);
         if (!IsDirty)
         {
@@ -559,6 +586,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         ApplyTags(view);
         NewTagText = string.Empty;
         TagError = null;
+        ClearHint();
         Notice = null;
         UpdateDirty();
     }
@@ -583,6 +611,46 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
         HasTags = Tags.Count > 0;
     }
+
+    private void ClearHint()
+    {
+        hintRequests++;
+        Hint = null;
+    }
+
+    private async Task LoadHintAsync(TagChipViewModel chip)
+    {
+        var request = hintRequests;
+        (string Target, bool Renamed)? found;
+        try
+        {
+            found = await TagHintViewModel.FindAsync(sender, chip.Text);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogHintFailed(logger, ex);
+            return;
+        }
+
+        if (request == hintRequests && found is { } ruled && Tags.Contains(chip) && chip.Stage == TagStage.Added)
+        {
+            Hint = new TagHintViewModel(localizer, chip.Text, ruled.Target, ruled.Renamed, UseHinted, ClearHint);
+        }
+    }
+
+    private void UseHinted(TagHintViewModel hint)
+    {
+        var typed = Tags.FirstOrDefault(chip => string.Equals(chip.Text, hint.Typed, StringComparison.OrdinalIgnoreCase));
+        if (typed is not null)
+        {
+            RemoveTag(typed);
+        }
+
+        AddTag(hint.Target);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't check the typed tag against the tag rules")]
+    private static partial void LogHintFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't save the metadata edits")]
     private static partial void LogSaveFailed(ILogger logger, Exception exception);

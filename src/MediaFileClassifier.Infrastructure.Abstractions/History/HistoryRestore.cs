@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.History;
@@ -82,4 +83,11 @@ public sealed record HistoryRestoreValue(MetadataKey Key, MetadataState Now, Met
 /// <param name="OperationId">Its entry in the history, which undoes it.</param>
 /// <param name="Keys">The values that changed.</param>
 /// <param name="Unavailable">The number of values that couldn't be restored.</param>
-public sealed record HistoryRestoreResult(Id<MetadataOperation> OperationId, IReadOnlyList<MetadataKey> Keys, int Unavailable);
+public sealed record HistoryRestoreResult(Id<MetadataOperation> OperationId, IReadOnlyList<MetadataKey> Keys, int Unavailable)
+{
+    /// <summary>
+    /// Gets the picture the item is hidden behind by now, or <see langword="null"/> if it's shown. A hidden item isn't
+    /// restored, as the user wouldn't see the values: nothing was written, and the view that asked is out of date.
+    /// </summary>
+    public Id<MediaItem>? HiddenBehind { get; init; }
+}

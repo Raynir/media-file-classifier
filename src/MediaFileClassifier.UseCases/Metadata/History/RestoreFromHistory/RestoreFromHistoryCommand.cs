@@ -21,7 +21,8 @@ public sealed record PreviewHistoryRestoreQuery(Id<MediaItem> ItemId, Id<Metadat
 /// <summary>
 /// Puts a field, the tags or all values of an item back to what they were before a change (MFC-530). The restore is an
 /// entry of its own: <see cref="UndoOperation.UndoMetadataOperationCommand"/> with its ID undoes it. The answer is
-/// <see langword="null"/> if the entry isn't in the history any more.
+/// <see langword="null"/> if the entry isn't in the history any more. A RAW file that was paired with a picture meanwhile
+/// isn't restored: the answer names the picture, and the view has to load again.
 /// </summary>
 /// <param name="ItemId">The item.</param>
 /// <param name="OperationId">The operation of the history entry.</param>

@@ -60,6 +60,14 @@ internal sealed partial class MetadataHistoryRepository
                 }
 
                 var operation = new MetadataOperation(MetadataOperationKind.Restore) { KeepsTagLayers = restore.KeepsTagLayers };
+
+                // A RAW file can have been paired since the view was loaded. Checked here, so no import comes in between.
+                var pair = await db.ItemPairs.AsNoTracking().FirstOrDefaultAsync(row => row.ItemId == itemId, token).ConfigureAwait(false);
+                if (pair is not null)
+                {
+                    return new HistoryRestoreResult(operation.Id, [], 0) { HiddenBehind = pair.MainItemId };
+                }
+
                 List<MetadataKey> keys = [.. restore.Before.ChangesTo(MetadataSnapshot.Of(restore.Metadata, restore.KeepsTagLayers)).Select(change => change.Key)];
                 if (keys.Count > 0)
                 {

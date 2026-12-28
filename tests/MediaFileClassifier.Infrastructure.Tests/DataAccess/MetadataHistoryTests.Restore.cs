@@ -206,6 +206,28 @@ public sealed partial class MetadataHistoryTests
     }
 
     [Fact]
+    public async Task Restore_OfAnItemThatIsHiddenBehindAPictureByNow_IsRefused_AndNamesThePicture()
+    {
+        var items = await AddItemsAsync(2);
+        var (raw, picture) = (items[0], items[1]);
+        await EditAsync([raw], Set("Old"));
+        await EditAsync([raw], Set("New"));
+        var entry = (await HistoryAsync(raw)).Entries[0];
+        await using (var db = await ContextAsync())
+        {
+            db.ItemPairs.Add(new ItemPair(raw.Id, picture.Id, bed.Clock.GetUtcNow()));
+            await db.SaveChangesAsync(Token);
+        }
+
+        var result = await RestoreAsync(raw, entry, HistoryRestoreTarget.All);
+
+        Assert.Equal((picture.Id, 0), (result!.HiddenBehind, result.Keys.Count));
+        Assert.Equal("New", Shown(await GetAsync(raw)).Text);
+        Assert.Null(Shown(await GetAsync(picture)).Text);
+        Assert.Empty(await OperationsAsync(MetadataOperationKind.Restore));
+    }
+
+    [Fact]
     public async Task Restore_WithNothingToChange_OrAnUnknownEntry_WritesNothing()
     {
         var item = await AddItemAsync();

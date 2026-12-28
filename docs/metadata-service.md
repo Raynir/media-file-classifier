@@ -113,6 +113,7 @@ A change's new value isn't stored, only a fingerprint: the new value is the old 
 - A value that came from the AI or the file follows it again.
 - For a tag operation across the library, the item's original tag rows come back in their layers. If the AI run is gone, its tag becomes the user's.
 - A restore may go past the limit of 200 tags, as undo and import do.
+- A RAW file that was paired with a picture meanwhile isn't restored, as the user wouldn't see it. `HistoryRestoreResult.HiddenBehind` names the picture, and the view loads again.
 - Earlier values of a custom field that was deleted or has another type now are shown but not restored. The same goes for a deleted choice.
 
 **Pruning:** `MetadataHistoryPruner` deletes entries older than the library's setting, one minute after the library opens and then daily. `SetHistoryRetentionCommand` and `ClearHistoryCommand` do it at once and return when the rows are gone. `CountPrunableHistoryQuery` counts the values they would delete, for the question before it. They send no notification.

@@ -413,9 +413,16 @@ public sealed partial class SidecarSynchronizer(
                 // Turned on just now. Changes made from here on come after this position, also while the items are written.
                 // Or folders were merged into this one meanwhile.
                 var latest = await library.SidecarChanges.GetLatestPositionAsync(token).ConfigureAwait(false);
-                stored = stored with { Position = latest, WritesAll = true, Since = stored.Since ?? latest };
                 positions.Remove(folder.Id);
-                await library.UpdateSettingsAsync(current => current.With(Progress(current, stored)), token).ConfigureAwait(false);
+                await library.UpdateSettingsAsync(
+                    current =>
+                    {
+                        // A merge may have set an earlier start just now.
+                        var entry = current.GetSidecarFolder(folder.Id);
+                        stored = entry with { Position = latest, WritesAll = true, Since = entry.Since ?? latest };
+                        return current.With(stored);
+                    },
+                    token).ConfigureAwait(false);
             }
 
             if (retried.Add(folder.Id) && stored.HasSkipped)
@@ -427,7 +434,7 @@ public sealed partial class SidecarSynchronizer(
                 }
             }
 
-            var resume = stored.Position.Value;
+            var resume = stored.Position!.Value;
             var position = positions.GetValueOrDefault(folder.Id, resume);
             var writesAll = stored.WritesAll;
             while (true)
@@ -484,7 +491,7 @@ public sealed partial class SidecarSynchronizer(
                 }
 
                 // The skipped files are stored with the position that leaves them behind.
-                var progress = stored with { Position = resume, WritesAll = writesAll, HasSkipped = stored.HasSkipped || tally.ReadOnly + tally.Failed > 0 };
+                var progress = stored with { Position = resume, WritesAll = writesAll, HasSkipped = stored.HasSkipped || tally.HasSkipped };
                 if (progress != stored)
                 {
                     stored = progress;
@@ -534,7 +541,7 @@ public sealed partial class SidecarSynchronizer(
                 last = page[^1];
             }
 
-            await StoreAsync(stored with { WritesAll = false, HasSkipped = stored.HasSkipped || tally.ReadOnly + tally.Failed > 0 }, token).ConfigureAwait(false);
+            await StoreAsync(stored with { WritesAll = false, HasSkipped = stored.HasSkipped || tally.HasSkipped }, token).ConfigureAwait(false);
             return tally;
         }
 

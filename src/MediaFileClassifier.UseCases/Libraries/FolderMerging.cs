@@ -73,13 +73,16 @@ public sealed class FolderMerging(ILogger logger, IJobSystem? jobs, FullHashJobs
 
         // Its excluded subfolders stay excluded. Its other rules give way to the parent's.
         parent.ChangeRules(parent.Rules with { ExcludePatterns = [.. parent.Rules.ExcludePatterns, .. child.Rules.ExcludePatternsUnder(relativePath)] });
+
+        // Read before the folder is gone, as the synchronizer then drops its entry.
+        var sidecars = library.Library.Settings.GetSidecarFolder(child.Id);
         var moved = await library.Folders.MergeIntoAsync(parent, child.Id, relativePath, cancellationToken).ConfigureAwait(false);
         logger.LogInformation("Merged {Child} into {Parent}: {Count} items moved", child.DisplayPath, parent.DisplayPath, moved);
 
         // The items are the parent's now, whatever happens next.
         await library.UpdateSettingsAsync(
             current => current
-                .With(current.GetSidecarFolder(parent.Id).Merge(current.GetSidecarFolder(child.Id)))
+                .With(current.GetSidecarFolder(parent.Id).Merge(sidecars))
                 .With(new SidecarFolder(child.Id)),
             CancellationToken.None).ConfigureAwait(false);
         if (publisher is not null)

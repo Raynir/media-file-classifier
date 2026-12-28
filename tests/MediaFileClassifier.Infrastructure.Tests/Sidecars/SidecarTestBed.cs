@@ -174,7 +174,7 @@ internal sealed class SidecarTestBed : IAsyncDisposable
         await new FolderMerging(NullLogger.Instance, null, null, publisher).MergeAsync(Library, Folder, inner, name, Token);
     }
 
-    public Task NeedAsync(MediaItem item) => ((IPublisher)publisher).Publish(new SidecarsNeeded([item.Id]), Token);
+    public Task NeedAsync(MediaItem item) => ((IPublisher)publisher).Publish(new SidecarsNeeded([item.Id, item.Id]), Token);
 
     public async Task MoveAsync(MediaItem item, string to)
     {

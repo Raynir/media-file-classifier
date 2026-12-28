@@ -359,15 +359,36 @@ public sealed class SidecarSynchronizerTests
         var item = await bed.AddAsync("a.jpg");
         await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("cat"), Title("Old"));
         File.Move(bed.PathOf("a.jpg"), bed.PathOf("away"));
+        item.ChangeStatus(MediaItemStatus.Missing, bed.LibraryBed.Clock.Tick());
+        await bed.Library.Items.UpdateFilesAsync([item], Token);
         await bed.EditAndWriteAsync(item, new MetadataEdit.RemoveTag(TagName.From("cat")), new MetadataEdit.AddTag("dog"), Title("New"));
         Assert.Equal(["cat"], bed.TagsOf("a.jpg"));
+        Assert.False(bed.State.HasSkipped);
 
+        // Named twice, as a file renamed twice in one batch is.
         File.Move(bed.PathOf("away"), bed.PathOf("a.jpg"));
         await bed.NeedAsync(item);
         await bed.Synchronizer.IdleAsync();
 
         Assert.Equal(["dog"], bed.TagsOf("a.jpg"));
         Assert.Equal("New", bed.TitleOf("a.jpg"));
+    }
+
+    [Fact]
+    public async Task FileThatWasAwayUnnoticed_CatchesUpAtTheNextOpening_WithoutANotice()
+    {
+        await using var bed = await SidecarTestBed.CreateAsync();
+        var item = await bed.AddAsync("a.jpg");
+        await bed.EditAndWriteAsync(item, new MetadataEdit.AddTag("cat"), new MetadataEdit.AddTag("dog"));
+        var reports = bed.Reports.Count;
+        File.Move(bed.PathOf("a.jpg"), bed.PathOf("away"));
+        await bed.EditAndWriteAsync(item, new MetadataEdit.RemoveTag(TagName.From("cat")));
+        File.Move(bed.PathOf("away"), bed.PathOf("a.jpg"));
+        Assert.Equal(reports, bed.Reports.Count);
+
+        await bed.RestartAsync();
+
+        Assert.Equal(["dog"], bed.TagsOf("a.jpg"));
     }
 
     [Fact]
@@ -713,6 +734,14 @@ public sealed class SidecarSynchronizerTests
         {
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"Writing took {watch.Elapsed}");
         }
+
+        // All of them once more, with their history, though nothing changed.
+        var written = bed.Activities.Count;
+        await bed.SetModeAsync(SidecarMode.Off);
+        watch.Restart();
+        await bed.SetModeAsync(SidecarMode.On);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{Count} up-to-date items checked: {watch.ElapsedMilliseconds} ms");
+        Assert.Equal(written, bed.Activities.Count);
     }
 
     private static MetadataEdit Title(string text) => new MetadataEdit.SetField(DescriptiveField.Title, FieldValue.FromText(text));

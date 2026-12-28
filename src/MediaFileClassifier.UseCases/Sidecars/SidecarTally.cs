@@ -29,6 +29,17 @@ public sealed record SidecarTally(IndexedFolder Folder)
     public int Failed { get; init; }
 
     /// <summary>
+    /// Gets the number of files that weren't there although the library doesn't know that yet. The user isn't told: a
+    /// rescan finds out.
+    /// </summary>
+    public int Gone { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether files were skipped that have to be looked at again (DNEW-569).
+    /// </summary>
+    public bool HasSkipped => ReadOnly + Failed + Gone > 0;
+
+    /// <summary>
     /// Gets a value indicating whether the run stopped because the disk is full. The changes wait for the next run.
     /// </summary>
     public bool IsDiskFull { get; init; }

@@ -112,8 +112,12 @@ public sealed partial class SidecarFolderWriter(
                     case null:
                         tally = tally with { Failed = tally.Failed + 1 };
                         break;
+                    case SidecarWriteResult.MediaMissing when !file.IsMissing:
+                        // It may be back before a rescan notices, and then nothing else asks for its sidecar.
+                        tally = tally with { Gone = tally.Gone + 1 };
+                        break;
                     default:
-                        // Unchanged, or a file that was deleted or moved: a rescan finds out.
+                        // Unchanged, or a missing file: it's named again when it's back.
                         break;
                 }
             }
@@ -168,7 +172,7 @@ public sealed partial class SidecarFolderWriter(
                 : need.Keys;
             if (SidecarContent.Of(values, keys) is { } update)
             {
-                pending.Add(new Pending(Path.Combine(folder.PlatformHandle, item.Path.Value.Replace('/', Path.DirectorySeparatorChar)), update));
+                pending.Add(new Pending(Path.Combine(folder.PlatformHandle, item.Path.Value.Replace('/', Path.DirectorySeparatorChar)), update, item.Status == MediaItemStatus.Missing));
             }
         }
 
@@ -204,5 +208,5 @@ public sealed partial class SidecarFolderWriter(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the sidecar of {Path} failed")]
     private partial void LogFailed(Exception exception, string path);
 
-    private sealed record Pending(string Path, SidecarUpdate Update);
+    private sealed record Pending(string Path, SidecarUpdate Update, bool IsMissing);
 }

@@ -22,7 +22,7 @@ public sealed class SidecarChangeHandler(SidecarSynchronizer synchronizer) :
         ArgumentNullException.ThrowIfNull(notification);
         if ((notification.Change & Written) != 0)
         {
-            synchronizer.Request(notification.ItemIds.ToDictionary(id => id, _ => SidecarNeed.Update));
+            synchronizer.Request(notification.ItemIds.Distinct().ToDictionary(id => id, _ => SidecarNeed.Update));
         }
 
         return Task.CompletedTask;
@@ -32,7 +32,7 @@ public sealed class SidecarChangeHandler(SidecarSynchronizer synchronizer) :
     public Task Handle(SidecarsNeeded notification, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        synchronizer.Request(notification.ItemIds.ToDictionary(
+        synchronizer.Request(notification.ItemIds.Distinct().ToDictionary(
             id => id,
             id => notification.Foreign.TryGetValue(id, out var keys) ? SidecarNeed.Check with { Keys = keys } : SidecarNeed.Check));
         return Task.CompletedTask;

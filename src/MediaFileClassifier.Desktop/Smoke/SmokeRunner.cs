@@ -17,9 +17,11 @@ using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.Domain.Transcripts;
@@ -47,6 +49,8 @@ using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.CustomFields.CreateCustomField;
+using MediaFileClassifier.UseCases.CustomFields.DeleteCustomField;
 using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
@@ -223,6 +227,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedActivityAsync();
             case "seed-duplicates":
                 return await SeedDuplicatesAsync();
+            case "seed-custom-fields":
+                return await SeedCustomFieldsAsync();
             case "seed-visual-duplicates":
                 return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
@@ -374,7 +380,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 var button = (Dialog() ?? throw new SmokeStepException("no dialog is open")).GetVisualDescendants()
                     .OfType<Button>()
                     .FirstOrDefault(candidate => candidate.IsEffectivelyVisible && (candidate.Name == step.Argument || candidate.Content as string == step.Argument
-                        || AutomationProperties.GetName(candidate)?.StartsWith(step.Argument + ", ", StringComparison.Ordinal) == true))
+                        || AutomationProperties.GetName(candidate) == step.Argument || AutomationProperties.GetName(candidate)?.StartsWith(step.Argument + ", ", StringComparison.Ordinal) == true))
                     ?? throw new SmokeStepException($"the dialog has no visible button '{step.Argument}'");
                 if (button.Command is { } buttonCommand)
                 {
@@ -400,7 +406,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     return null;
                 }
 
-                if (button is CheckBox box)
+                if (button is Avalonia.Controls.Primitives.ToggleButton box)
                 {
                     box.IsChecked = box.IsChecked != true;
                     return null;
@@ -1021,6 +1027,51 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{await library.Duplicates.CountAsync(null, CancellationToken.None)} groups";
     }
 
+    // Fields of every kind the Custom fields dialog shows (E07-S06): values on the first four items, one of them a text
+    // that isn't a number, so a type change has an item that doesn't fit, and a deleted field with a value.
+    private async Task<string> SeedCustomFieldsAsync()
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var items = (await library.Items.GetPageAsync(0, 4, CancellationToken.None)).ToList();
+        if (items.Count < 4)
+        {
+            throw new SmokeStepException("the library needs four items");
+        }
+
+        var sender = services.GetRequiredService<ISender>();
+        async Task<Id<CustomField>> CreateAsync(string name, CustomFieldType type, string? unit = null, params string[] choices)
+        {
+            var result = await sender.Send(new CreateCustomFieldCommand(name, type, unit, choices));
+            return result.FieldId ?? throw new SmokeStepException($"the field '{name}' was refused: {result.Error}");
+        }
+
+        async Task SetAsync(int item, MetadataEdit edit)
+        {
+            var result = await sender.Send(new EditMetadataCommand([items[item].Id], [edit]));
+            if (result.Error is not null)
+            {
+                throw new SmokeStepException($"a value was refused: {result.Error}");
+            }
+        }
+
+        var eventField = await CreateAsync("Event", CustomFieldType.Choice, null, "Wedding", "Birthday", "Holiday");
+        var rating = await CreateAsync("Rating", CustomFieldType.Rating);
+        var source = await CreateAsync("Source", CustomFieldType.Text);
+        await CreateAsync("Distance", CustomFieldType.Number, "km");
+        var remarks = await CreateAsync("Remarks", CustomFieldType.Text);
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            await SetAsync(i, new MetadataEdit.SetCustomChoice(eventField, i == 0 ? "Wedding" : "Birthday"));
+            await SetAsync(i, new MetadataEdit.SetCustomField(source, CustomFieldValue.FromText(i == 0 ? "Grandma's album" : (i * 10).ToString(CultureInfo.CurrentCulture))));
+        }
+
+        await SetAsync(0, new MetadataEdit.SetCustomField(rating, CustomFieldValue.FromRating(4)));
+        await SetAsync(1, new MetadataEdit.SetCustomField(remarks, CustomFieldValue.FromText("Scanned")));
+        var deleted = await sender.Send(new DeleteCustomFieldCommand(remarks));
+        return deleted.Error is null ? "4 fields, 1 deleted" : throw new SmokeStepException($"the field wasn't deleted: {deleted.Error}");
+    }
+
     // Gives the first two sample images perceptual hashes two bits apart and checks them, so the library has a visual
     // near-duplicate group (E12-S02).
     private async Task<string> SeedVisualDuplicatesAsync()
@@ -1546,7 +1597,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         }
     }
 
-    private Window? Dialog() => window.OwnedWindows.LastOrDefault();
+    // The newest one: a dialog can ask its question in a window of its own (Custom fields, MFC-512).
+    private Window? Dialog()
+    {
+        var dialog = window.OwnedWindows.LastOrDefault();
+        while (dialog?.OwnedWindows.LastOrDefault() is { } child)
+        {
+            dialog = child;
+        }
+
+        return dialog;
+    }
 
     /// <summary>
     /// Gets the window of the open popup (a flyout, a context menu or a combo box drop-down), or <see langword="null"/>.
@@ -1555,7 +1616,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// </summary>
     private TopLevel? OpenPopup()
     {
-        foreach (var control in window.GetVisualDescendants().OfType<Control>())
+        foreach (var control in window.GetVisualDescendants().Concat(Dialog()?.GetVisualDescendants() ?? []).OfType<Control>())
         {
             Control? content = null;
             if (control is ComboBox { IsDropDownOpen: true } combo)

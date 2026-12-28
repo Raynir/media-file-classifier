@@ -117,6 +117,7 @@
                 <ListBox.Styles>
                   <Style Selector="ListBoxItem" x:DataType="vm:CustomFieldChoiceRow">
                     <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                    <Setter Property="Padding" Value="12,2" />
                   </Style>
                 </ListBox.Styles>
               </ListBox>
@@ -138,7 +139,7 @@
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
           <Button x:Name="DeleteFieldButton" Content="{l:Loc CustomFields_DeleteField}" Command="{Binding DeleteFieldCommand}" />
           <Button x:Name="RevertButton" Grid.Column="2" Content="{l:Loc CustomFields_Cancel}" Command="{Binding RevertCommand}" IsEnabled="{Binding !IsBusy}" />
-          <Button x:Name="SaveButton" Grid.Column="3" Content="{Binding Editor.SaveText}" Command="{Binding SaveCommand}" />
+          <Button x:Name="SaveButton" Grid.Column="3" Content="{Binding Editor?.SaveText}" Command="{Binding SaveCommand}" />
         </Grid>
       </Grid>
     </Grid>

@@ -23,6 +23,10 @@ public sealed class EmptySidecarChangeReader : ISidecarChangeReader
         Task.FromResult<IReadOnlyDictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>>(new Dictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>());
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<Id<MediaItem>>> ListSameNameItemsAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Id<MediaItem>>>([]);
+
+    /// <inheritdoc />
     public Task<long> GetResumePositionAsync(long after, long through, CancellationToken cancellationToken = default) => Task.FromResult(through);
 
     /// <inheritdoc />

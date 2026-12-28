@@ -9175,6 +9175,12 @@ Destination: {2}</value>
   <data name="Tags_Changes_UndoName" xml:space="preserve">
     <value>Undo {0}</value>
   </data>
+  <data name="Setting_ReadsSidecars" xml:space="preserve">
+    <value>Read XMP sidecar files</value>
+  </data>
+  <data name="Setting_ReadsSidecars_Help" xml:space="preserve">
+    <value>When a new file is imported, takes the title, description and keywords from the .xmp file next to it as your own values. Files already in the library aren't read again.</value>
+  </data>
   <data name="Setting_SidecarsEnabled" xml:space="preserve">
     <value>Write XMP sidecar files</value>
   </data>

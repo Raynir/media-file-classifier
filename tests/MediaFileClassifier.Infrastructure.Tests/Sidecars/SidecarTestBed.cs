@@ -188,6 +188,36 @@ internal sealed class SidecarTestBed : IAsyncDisposable
     /// <summary>
     /// Edits items as the app does, with the notification, and doesn't wait for the sidecars.
     /// </summary>
+    public async Task ImportAsync(MediaItem item, ISidecarReader? reader = null)
+    {
+        var importer = new SidecarImporter(
+            publisher,
+            LibraryBed.Clock,
+            NullLogger<SidecarImporter>.Instance,
+            reader ?? new XmpSidecarReader(new SidecarLocator(), NullLogger<XmpSidecarReader>.Instance),
+            TimeSpan.Zero);
+        await importer.ImportAsync(Library, item, Folder, Token);
+        await Synchronizer.IdleAsync();
+    }
+
+    /// <summary>
+    /// Writes a sidecar as another tool would.
+    /// </summary>
+    /// <param name="relativePath">The sidecar's path.</param>
+    /// <param name="keywords">Its keywords.</param>
+    /// <param name="title">Its title, or null for none.</param>
+    /// <param name="description">Its description, or null for none.</param>
+    public void WriteSidecar(string relativePath, IEnumerable<string> keywords, string? title = null, string? description = null) =>
+        File.WriteAllText(PathOf(relativePath), TestSidecar.Create(keywords, title, description));
+
+    /// <summary>
+    /// Gets the item's user tags.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The tags in ordinal order.</returns>
+    public async Task<IReadOnlyList<string>> UserTagsAsync(MediaItem item) =>
+        [.. (await Library.Metadata.GetAsync(item.Id, Token)).Tags.Where(tag => tag.Source == MetadataSource.User).Select(tag => tag.Tag.Value).Order(StringComparer.Ordinal)];
+
     public Task EditAsync(IReadOnlyList<MediaItem> items, params MetadataEdit[] edits) =>
         new EditMetadataCommandHandler(session, LibraryBed.Clock, publisher)
             .Handle(new EditMetadataCommand([.. items.Select(item => item.Id)], edits), Token);

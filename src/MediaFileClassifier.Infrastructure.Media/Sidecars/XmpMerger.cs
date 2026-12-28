@@ -53,6 +53,31 @@ internal static class XmpMerger
         return !XNode.DeepEquals(original, document);
     }
 
+    /// <summary>
+    /// Reads the values the app knows.
+    /// </summary>
+    /// <param name="document">The sidecar.</param>
+    /// <param name="path">Where it was read from.</param>
+    /// <returns>The values.</returns>
+    /// <exception cref="InvalidDataException">The document isn't XMP, or a value has a shape XMP doesn't allow.</exception>
+    public static SidecarReadResult Read(XDocument document, string path)
+    {
+        var rdf = FindRdf(document);
+        var subject = Dc + "subject";
+        return new SidecarReadResult(SidecarReadStatus.Read, path)
+        {
+            Title = ReadText(rdf, Dc + "title"),
+            Description = ReadText(rdf, Dc + "description"),
+            Keywords =
+            [
+                .. FindElements(rdf, subject).SelectMany(ReadTags)
+                    .Concat(FindAttributes(rdf, subject).SelectMany(attribute => ToTag(attribute.Value)))
+                    .Distinct()
+                    .Select(tag => tag.Value),
+            ],
+        };
+    }
+
     private static XElement FindRdf(XDocument document)
     {
         var root = document.Root;
@@ -97,6 +122,19 @@ internal static class XmpMerger
         elements.ForEach(element => SetText(element, value));
     }
 
+    // The text that SetText would replace; without a default one, the first language is it (XMP specification).
+    private static string? ReadText(XElement rdf, XName name) =>
+        FindElements(rdf, name)
+            .Select(property => FindArray(property) is { } array
+                ? array.Elements(Rdf + "li").ToList() is { Count: > 0 } items ? GetText(FindDefault(items) ?? items[0]) : null
+                : property.Value)
+            .Concat(FindAttributes(rdf, name).Select(attribute => attribute.Value))
+            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
+
+    private static XElement? FindDefault(List<XElement> items) =>
+        items.Find(item => string.Equals((string?)item.Attribute(Language), DefaultLanguage, StringComparison.OrdinalIgnoreCase))
+            ?? items.Find(item => item.Attribute(Language) is null);
+
     private static void SetText(XElement property, string value)
     {
         if (FindArray(property) is not { } array)
@@ -112,8 +150,7 @@ internal static class XmpMerger
 
         array.Name = Rdf + "Alt";
         var items = array.Elements(Rdf + "li").ToList();
-        var defaultItem = items.Find(item => string.Equals((string?)item.Attribute(Language), DefaultLanguage, StringComparison.OrdinalIgnoreCase))
-            ?? items.Find(item => item.Attribute(Language) is null);
+        var defaultItem = FindDefault(items);
         if (defaultItem is null)
         {
             AddItem(array, value, DefaultLanguage, first: true);

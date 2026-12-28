@@ -69,6 +69,34 @@ internal sealed class SidecarChangeReader(LibraryConnectionFactory connections) 
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<Id<MediaItem>>> ListSameNameItemsAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default)
+    {
+        var id = itemId.ToString();
+        return connections.ReadAsync<IReadOnlyList<Id<MediaItem>>>(
+            async (db, token) =>
+            {
+                // As ItemPairRepository finds a RAW file's pictures: the stem ends with the last dot, the range is read
+                // from ix_media_item_path_nocase, and '/' is the character after '.'. Longer names (photo.edit.jpg) are
+                // other files.
+                var ids = await db.Database.SqlQuery<string>(
+                    $"""
+                    WITH "own" AS (
+                        SELECT "folder_id", rtrim("path", replace("path", '.', '')) AS "stem" FROM "media_item" WHERE "id" = {id})
+                    SELECT m."id" AS "Value"
+                    FROM "own" o
+                    JOIN "media_item" m ON m."folder_id" = o."folder_id"
+                        AND m."path" COLLATE NOCASE >= o."stem"
+                        AND m."path" COLLATE NOCASE < substr(o."stem", 1, length(o."stem") - 1) || '/'
+                    WHERE m."id" <> {id}
+                        AND instr(substr(m."path", length(o."stem") + 1), '.') = 0
+                        AND instr(substr(m."path", length(o."stem") + 1), '/') = 0
+                    """).ToListAsync(token).ConfigureAwait(false);
+                return ids.ConvertAll(Id<MediaItem>.Parse);
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<long> GetResumePositionAsync(long after, long through, CancellationToken cancellationToken = default) =>
         connections.ReadAsync(
             async (db, token) =>

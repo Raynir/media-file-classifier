@@ -99,7 +99,8 @@ internal sealed class LibrarySettingsConverter()
             settings.SidecarFolders.Count > 0
                 ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll, folder.HasSkipped, folder.Since))]
                 : null,
-            settings.TagsSort.Length > 0 ? settings.TagsSort : null),
+            settings.TagsSort.Length > 0 ? settings.TagsSort : null,
+            settings.ReadsSidecars ? null : false),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -126,6 +127,7 @@ internal sealed class LibrarySettingsConverter()
                 : HistoryRetention.Forever,
             ProcessingPaused = stored.ProcessingPaused ?? false,
             SidecarsEnabled = stored.SidecarsEnabled ?? false,
+            ReadsSidecars = stored.ReadsSidecars ?? true,
 
             // A mode this version doesn't know writes nothing: the safe choice for files next to the user's media.
             SidecarFolders = [.. (stored.SidecarFolders ?? []).Select(folder => new SidecarFolder(
@@ -270,7 +272,8 @@ internal sealed record LibrarySettingsJson(
     string? HistoryRetention = null,
     bool? SidecarsEnabled = null,
     SidecarFolderJson[]? SidecarFolders = null,
-    string? TagsSort = null);
+    string? TagsSort = null,
+    bool? ReadsSidecars = null);
 
 /// <summary>
 /// Stored shape of <see cref="SidecarFolder"/>.

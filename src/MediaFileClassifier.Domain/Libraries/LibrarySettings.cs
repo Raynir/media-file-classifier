@@ -260,6 +260,12 @@ public sealed record LibrarySettings
     public bool SidecarsEnabled { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether a new file's title, description and keywords are taken from an XMP sidecar next to
+    /// it (E07-S10-T05). It doesn't depend on <see cref="SidecarsEnabled"/>.
+    /// </summary>
+    public bool ReadsSidecars { get; init; } = true;
+
+    /// <summary>
     /// Gets the sidecar choice and progress of folders. A folder that isn't listed follows <see cref="SidecarsEnabled"/>.
     /// </summary>
     public IReadOnlyList<SidecarFolder> SidecarFolders

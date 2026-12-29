@@ -35,7 +35,7 @@ internal sealed class TagOperationBed : IAsyncDisposable
 {
     private readonly List<ItemsMetadataChanged> published = [];
     private ServiceProvider services = null!;
-    private CancellationToken workToken;
+    private TaskCompletionSource workCancelled = null!;
     private int added;
 
     private TagOperationBed(LibraryTestBed library) => Library = library;
@@ -116,7 +116,8 @@ internal sealed class TagOperationBed : IAsyncDisposable
         await TestWait.UntilAsync(token => Open.Jobs.GetJobAsync(operation.JobId!.Value, token), job => job?.State == state, job => $"the job to be {state}; it's {job?.State}");
 
     /// <summary>
-    /// Pauses a running operation's job and lets its grace period pass, until its work is told to stop.
+    /// Pauses a running operation's job and lets its grace period pass, until its work is told to stop, and so is
+    /// everything the work made from its token.
     /// </summary>
     /// <param name="operationId">The operation.</param>
     /// <returns>A task that completes when the work's token is cancelled.</returns>
@@ -125,7 +126,7 @@ internal sealed class TagOperationBed : IAsyncDisposable
         var running = await Open.TagOperations.FindAsync(operationId, Token);
         await Scheduler.PauseJobAsync(running!.JobId!.Value, Token);
         Library.Clock.Advance(JobScheduler.StopGracePeriod);
-        await TestWait.UntilAsync(() => workToken.IsCancellationRequested, () => "the paused work to be cancelled");
+        await workCancelled.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
     }
 
     /// <summary>
@@ -206,7 +207,12 @@ internal sealed class TagOperationBed : IAsyncDisposable
 
         public Task HandleAsync(WorkItemContext context, CancellationToken cancellationToken)
         {
-            bed.workToken = cancellationToken;
+            // Not the token's IsCancellationRequested: that is true before the tokens linked to it are cancelled, so the
+            // work could still write its next items (MFC-1234). Callbacks run last registered first, so this one, made
+            // before the stage makes its own, runs after them.
+            var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            cancellationToken.Register(() => cancelled.TrySetResult());
+            bed.workCancelled = cancelled;
             return inner.HandleAsync(context, cancellationToken);
         }
     }

@@ -18,6 +18,7 @@ internal static class Program
           check      Extension loading, filter and transaction checks on a small library.
           production Benchmark the app's search index on a copy of a real library (E01-S04-T07).
           facets     Time the extended filters and the facet counts on that library (MFC-767).
+          fields     Time the filters of custom fields and their counts on a copy of a real library (MFC-521).
 
         Options (run, generate):
           --items 10000,100000       Item counts.
@@ -57,6 +58,8 @@ internal static class Program
                     return Production.ProductionBenchmark.Run(rest);
                 case "facets":
                     return Production.FacetBenchmark.RunAsync(rest).GetAwaiter().GetResult();
+                case "fields":
+                    return Production.FieldFilterBenchmark.RunAsync(rest).GetAwaiter().GetResult();
                 case "worker":
                     return Worker.Run(WorkerOptions.Parse(rest));
                 default:

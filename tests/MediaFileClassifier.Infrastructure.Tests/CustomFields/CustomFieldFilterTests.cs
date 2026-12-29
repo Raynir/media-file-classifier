@@ -6,13 +6,20 @@ using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 using MediaFileClassifier.Infrastructure.Search;
+using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Search;
+using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.UseCases;
+using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomFieldChoice;
 using MediaFileClassifier.UseCases.CustomFields.GetCustomFieldSearches;
 using MediaFileClassifier.UseCases.CustomFields.UndoCustomFieldOperation;
 using MediaFileClassifier.UseCases.CustomFields.UpdateCustomField;
 using MediaFileClassifier.UseCases.Search.Filters;
+using MediaFileClassifier.UseCases.Search.SearchResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -246,6 +253,86 @@ public sealed class CustomFieldFilterTests : CustomFieldTestBase
         Assert.Equal(["Best", "Zoo"], await SendAsync(new GetCustomFieldSearchesQuery(field)));
     }
 
+    [Fact]
+    public async Task LibraryOpened_FiltersOfCustomFieldsComeBack_OnceTheFieldsAreRead()
+    {
+        var field = await CreateAsync("Stars", CustomFieldType.Rating);
+        var state = await StateAsync(field, new MultiSelectValue(["5"]));
+        var session = new TestSession(null);
+        var app = CreateApp(session, FilterStateSerializer.Serialize(state));
+
+        await session.SetCurrentAsync(Bed.Open);
+        app.Store.IsLibraryOpen = true;
+        await app.Persistence.Restored;
+
+        Assert.Equal(state, app.Source.Filters);
+        Assert.Equal(state, app.Serializer.Deserialize(app.Store.Get(FilterSettings.LastFilters)));
+
+        // Another library, without the field and with nothing stored.
+        await using var other = await LibraryTestBed.CreateAsync();
+        app.Store.SetValue(FilterSettings.LastFilters, string.Empty);
+        app.Store.IsLibraryOpen = false;
+        await session.SetCurrentAsync(other.Library);
+        app.Store.IsLibraryOpen = true;
+        await app.Fields.EnsureLoadedAsync();
+
+        Assert.True(app.Source.Filters.IsEmpty);
+        Assert.Empty(app.Registry.CustomFields);
+    }
+
+    [Fact]
+    public async Task FieldsReplacedByAnotherLibrarys_BeforeItsFiltersAreRestored_SaveNothing()
+    {
+        var field = await CreateAsync("Stars", CustomFieldType.Rating);
+        var state = await StateAsync(field, new MultiSelectValue(["5"]));
+        var session = new TestSession(null);
+        var app = CreateApp(session, FilterStateSerializer.Serialize(state));
+        await session.SetCurrentAsync(Bed.Open);
+        app.Store.IsLibraryOpen = true;
+        await app.Persistence.Restored;
+        await using var other = await LibraryTestBed.CreateAsync();
+        var writes = app.Store.WriteCount;
+
+        await session.SetCurrentAsync(other.Library);
+        await app.Fields.EnsureLoadedAsync();
+
+        Assert.True(app.Source.Filters.IsEmpty);
+        Assert.Equal(writes, app.Store.WriteCount);
+    }
+
+    [Fact]
+    public async Task FilterInForce_GoesWithItsField_AndStaysAwayAfterTheUndo()
+    {
+        var stars = await CreateAsync("Stars", CustomFieldType.Rating);
+        var distance = await CreateAsync("Distance", CustomFieldType.Number);
+        var kept = await StateAsync(distance, new RangeValue(1, null));
+        var source = Bed.Services.GetRequiredService<SearchResultSource>();
+        source.SetFilters(kept.Set((await FilterAsync(stars)).Id, new MultiSelectValue(["5"])));
+
+        var deleted = await SendAsync(new DeleteCustomFieldCommand(stars));
+
+        Assert.Equal(kept, source.Filters);
+
+        await SendAsync(new UndoCustomFieldOperationCommand(deleted.OperationId!.Value));
+
+        Assert.Equal(kept, source.Filters);
+        Assert.Equal(2, Registry.CustomFields.Count);
+    }
+
+    private App CreateApp(TestSession session, string stored)
+    {
+        var registry = new FilterRegistry([]);
+        var serializer = new FilterStateSerializer(registry, NullLogger<FilterStateSerializer>.Instance);
+        var fields = new CustomFieldFilters(session, registry, new CustomFieldFilterFactory(Bed.Library.Clock), NullLogger<CustomFieldFilters>.Instance);
+        var store = new InMemorySettingsStore { IsLibraryOpen = true };
+        store.SetValue(FilterSettings.RestoreOnStart, true);
+        store.SetValue(FilterSettings.LastFilters, stored);
+        store.IsLibraryOpen = false;
+        var sender = new FakeSender();
+        var source = new SearchResultSource(new LibraryItemsSource(sender, session, Bed.Library.Clock), sender, registry);
+        return new App(registry, serializer, fields, store, source, new FilterStatePersistence(source, store, serializer, NullLogger<FilterStatePersistence>.Instance, fields));
+    }
+
     private static DateTimeOffset At(int year, int month, int day) => new(year, month, day, 0, 0, 0, TimeSpan.Zero);
 
     private static string Text(CustomFieldValue choice) => choice.ChoiceId!.Value.Value.ToString();
@@ -301,4 +388,6 @@ public sealed class CustomFieldFilterTests : CustomFieldTestBase
 
     private Task SaveAsync(string name, string? filters) => Bed.Open.SavedSearches.AddAsync(
         new SavedSearch(Id<SavedSearch>.New(), name, SavedSearchQuery.ForText("dog", filters, SortMode.Relevance, false), Bed.Library.Clock.Tick()), Token);
+
+    private sealed record App(FilterRegistry Registry, FilterStateSerializer Serializer, CustomFieldFilters Fields, InMemorySettingsStore Store, SearchResultSource Source, FilterStatePersistence Persistence);
 }

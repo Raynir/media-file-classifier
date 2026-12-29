@@ -108,11 +108,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
         Editor.Saved += OnEditorSaved;
         Editor.CustomFields.Connect(settings, commands is not null && commands.TryGet(CustomFieldCommands.CustomFields, out var manage)
-            ? async () =>
-            {
-                await manage.ExecuteAsync();
-                await Editor.MergeChangesAsync(new HashSet<DescriptiveField>(), tagsChanged: false);
-            }
+            ? manage.ExecuteAsync
             : null);
         Title = localizer.Get("Review_Title");
         if (commands is not null)

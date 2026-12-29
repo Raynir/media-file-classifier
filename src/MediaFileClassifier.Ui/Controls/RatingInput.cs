@@ -28,6 +28,9 @@ public sealed class RatingInput : TemplatedControl
     public RatingInput()
     {
         Focusable = true;
+
+        // Review's Left and Right, and other shortcuts on these keys, leave them to the stars.
+        Shortcuts.Shortcuts.SetOwnKeys(this, "Left Right Delete Back D0 D1 D2 D3 D4 D5 NumPad0 NumPad1 NumPad2 NumPad3 NumPad4 NumPad5");
         Background = Brushes.Transparent;
         AutomationProperties.SetControlTypeOverride(this, AutomationControlType.Slider);
         var panel = new StackPanel { Orientation = Orientation.Horizontal };

@@ -179,7 +179,22 @@ public sealed partial class CustomFieldInputViewModel : ObservableObject
     /// <param name="next">The definition, of the same type.</param>
     internal void Redefine(CustomFieldDefinition next)
     {
+        // A choice picked and not saved yet follows a rename, and goes with a delete: saving its old name would add it again.
+        var picked = IsChoice && IsDirty ? Find(Text.Trim()) : null;
         definition = next;
+        if (picked is not null)
+        {
+            var now = next.Choices.FirstOrDefault(choice => choice.Id == picked.Id);
+            if (now is null)
+            {
+                Discard();
+            }
+            else
+            {
+                Text = now.Name;
+            }
+        }
+
         RefreshOptions();
         Validate();
         OnPropertyChanged(string.Empty);

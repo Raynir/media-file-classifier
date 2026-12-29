@@ -9922,4 +9922,13 @@ Destination: {2}</value>
   <data name="MyFields_Error_TooLong" xml:space="preserve">
     <value>Use at most {0} characters.</value>
   </data>
+  <data name="Editor_Error_CustomFieldMissing" xml:space="preserve">
+    <value>That field or choice no longer exists.</value>
+  </data>
+  <data name="Editor_Error_ChoiceInvalid" xml:space="preserve">
+    <value>A choice must be one line of up to {0} characters.</value>
+  </data>
+  <data name="Editor_Error_TooManyChoices" xml:space="preserve">
+    <value>A choice field can have up to {0} choices.</value>
+  </data>
 </root>

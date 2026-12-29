@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
@@ -18,17 +19,26 @@ namespace MediaFileClassifier.Ui.Browser;
 /// <param name="commands">The Favorite command.</param>
 /// <param name="details">The details panel, resolved when a change arrives.</param>
 /// <param name="navigation">The navigation panel, resolved when a change arrives, or <see langword="null"/> for none.</param>
+/// <param name="review">Single Review, whose editor shows the custom fields too.</param>
 public sealed class MetadataChangeHandler(
     Func<ThumbnailGridViewModel> grid,
     FavoriteCommands commands,
     Func<DetailsPanelViewModel> details,
-    Func<NavigationPanelViewModel>? navigation = null)
+    Func<NavigationPanelViewModel>? navigation = null,
+    Lazy<ViewModels.Review.SingleReviewViewModel>? review = null)
     : INotificationHandler<ItemsMetadataChanged>, INotificationHandler<CustomFieldsChanged>
 {
     /// <inheritdoc />
     public Task Handle(CustomFieldsChanged notification, CancellationToken cancellationToken)
     {
-        Dispatcher.UIThread.Post(() => details().ReloadCustomFields());
+        Dispatcher.UIThread.Post(() =>
+        {
+            details().ReloadCustomFields();
+            if (review is { IsValueCreated: true })
+            {
+                _ = review.Value.Editor.MergeChangesAsync(new HashSet<DescriptiveField>(), tagsChanged: false);
+            }
+        });
         return Task.CompletedTask;
     }
 

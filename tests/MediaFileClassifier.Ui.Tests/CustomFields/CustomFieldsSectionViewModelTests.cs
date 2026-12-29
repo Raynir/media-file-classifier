@@ -209,6 +209,39 @@ public sealed class CustomFieldsSectionViewModelTests
         Assert.Equal(sender.Id("Source"), focused);
     }
 
+    [Theory]
+    [InlineData("Anniversary", "Anniversary")]
+    [InlineData(null, "")]
+    public async Task APickedChoice_FollowsARename_AndGoesWithADelete(string? renamed, string expected)
+    {
+        var editor = await LoadedAsync();
+        Input(editor, "Event").Text = "Wedding";
+        var index = sender.Fields.FindIndex(field => field.Field.Name == "Event");
+        var field = sender.Fields[index];
+        var picked = field.Choices[0];
+        sender.Fields[index] = field with
+        {
+            Choices = renamed is null
+                ? [field.Choices[1]]
+                : [new CustomFieldChoice { Id = picked.Id, FieldId = picked.FieldId, Name = renamed }, field.Choices[1]],
+        };
+
+        await editor.MergeChangesAsync(new HashSet<Domain.Metadata.DescriptiveField>(), tagsChanged: false);
+
+        Assert.Equal(expected, Input(editor, "Event").Text);
+        Assert.Equal(renamed is not null, editor.IsDirty);
+    }
+
+    [Fact]
+    public void EveryRefusalOfASave_HasAText()
+    {
+        var localizer = TestLocalizer.EnUs();
+
+        Assert.All(
+            Enum.GetNames<MetadataValidationCode>(),
+            code => Assert.NotEqual("Editor_Error_" + code, localizer.Get("Editor_Error_" + code)));
+    }
+
     private static CustomFieldInputViewModel Input(MetadataEditorViewModel editor, string name) =>
         editor.CustomFields.Inputs.Single(input => input.Name == name);
 

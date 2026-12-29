@@ -589,7 +589,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         }
     }
 
-    private void Apply(ItemMetadataView? view, IReadOnlyList<CustomFieldDefinition> definitions)
+    private void Apply(ItemMetadataView? view, IReadOnlyList<CustomFieldDefinition>? definitions)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
         provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;

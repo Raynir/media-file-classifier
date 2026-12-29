@@ -59,7 +59,7 @@ public sealed partial class MetadataEditorViewModel
         MergeInto(view, definitions, changedFields, tagsChanged);
     }
 
-    private void MergeInto(ItemMetadataView? view, IReadOnlyList<CustomFieldDefinition> definitions, IReadOnlySet<DescriptiveField> changedFields, bool tagsChanged)
+    private void MergeInto(ItemMetadataView? view, IReadOnlyList<CustomFieldDefinition>? definitions, IReadOnlySet<DescriptiveField> changedFields, bool tagsChanged)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
         provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;

@@ -125,6 +125,10 @@
       <Setter Property="MaxHeight" Value="0" />
       <Setter Property="Margin" Value="0" />
     </Style>
+    <!-- The custom fields' stars, lists and calendar are inert too (MFC-517). -->
+    <Style Selector="DockPanel#EditorRoot.ReadOnlyMode ItemsControl#FieldList">
+      <Setter Property="IsEnabled" Value="False" />
+    </Style>
     <Style Selector="DockPanel#EditorRoot.ReadOnlyMode TextBox">
       <Setter Property="IsHitTestVisible" Value="False" />
       <Setter Property="Focusable" Value="False" />

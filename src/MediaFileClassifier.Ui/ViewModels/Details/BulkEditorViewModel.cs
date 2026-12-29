@@ -690,7 +690,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
         Apply(view, definitions);
     }
 
-    private void Apply(BulkMetadataView? view, IReadOnlyList<CustomFieldDefinition> definitions)
+    private void Apply(BulkMetadataView? view, IReadOnlyList<CustomFieldDefinition>? definitions)
     {
         shown = view;
         ItemCount = view?.ItemCount ?? ItemCount;

@@ -112,10 +112,10 @@ public sealed partial class CustomFieldsSectionViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Reads the library's fields. A failure is logged and shows none.
+    /// Reads the library's fields. A failure is logged, and gives <see langword="null"/>: the fields shown stay.
     /// </summary>
     /// <returns>The fields.</returns>
-    internal async Task<IReadOnlyList<CustomFieldDefinition>> GetDefinitionsAsync()
+    internal async Task<IReadOnlyList<CustomFieldDefinition>?> GetDefinitionsAsync()
     {
         try
         {
@@ -124,7 +124,7 @@ public sealed partial class CustomFieldsSectionViewModel : ViewModelBase
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogLoadFailed(logger, ex);
-            return [];
+            return null;
         }
     }
 
@@ -136,11 +136,11 @@ public sealed partial class CustomFieldsSectionViewModel : ViewModelBase
     /// <param name="keepStaged">Whether staged changes stay.</param>
     /// <returns>The names of the fields whose stored value changed under a staged change.</returns>
     internal List<string> Load(
-        IReadOnlyList<CustomFieldDefinition> definitions,
+        IReadOnlyList<CustomFieldDefinition>? definitions,
         IReadOnlyDictionary<Id<CustomField>, CustomFieldValue>? values,
         bool keepStaged = false)
     {
-        SetFields(definitions, keepStaged);
+        SetFields(definitions);
         var overlapping = new List<string>();
         foreach (var input in Inputs)
         {
@@ -160,9 +160,9 @@ public sealed partial class CustomFieldsSectionViewModel : ViewModelBase
     /// <param name="definitions">The library's fields.</param>
     /// <param name="view">The selection, or <see langword="null"/> for none.</param>
     /// <param name="keepStaged">Whether staged changes stay.</param>
-    internal void LoadBulk(IReadOnlyList<CustomFieldDefinition> definitions, BulkMetadataView? view, bool keepStaged = false)
+    internal void LoadBulk(IReadOnlyList<CustomFieldDefinition>? definitions, BulkMetadataView? view, bool keepStaged = false)
     {
-        SetFields(definitions, keepStaged);
+        SetFields(definitions);
         foreach (var input in Inputs)
         {
             input.LoadBulk(view?.CustomFields.GetValueOrDefault(input.Id), view?.ItemCount ?? 0, keepStaged);
@@ -172,8 +172,19 @@ public sealed partial class CustomFieldsSectionViewModel : ViewModelBase
     }
 
     // An input stays while its field keeps its type, so a merge doesn't take the focus or a staged change away.
-    private void SetFields(IReadOnlyList<CustomFieldDefinition> definitions, bool keepStaged)
+    private void SetFields(IReadOnlyList<CustomFieldDefinition>? definitions)
     {
+        // The single, the bulk and Review's editor share the setting.
+        if (Settings is { } settings)
+        {
+            IsExpanded = !settings.Current.MyFieldsCollapsed;
+        }
+
+        if (definitions is null)
+        {
+            return;
+        }
+
         var existing = Inputs.ToDictionary(input => input.Id);
         var next = new List<CustomFieldInputViewModel>(definitions.Count);
         foreach (var definition in definitions.OrderBy(definition => definition.Field.Position))

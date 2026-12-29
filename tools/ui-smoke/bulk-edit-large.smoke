@@ -1,7 +1,6 @@
 # Bulk editing a large selection: ranges of 2, 100, 500, 1,000 and 1,508 items, then Ctrl+A over 1,600.
 #   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/bulk-edit-large.smoke --out artifacts/ui-smoke/bulk
-# NOTE: Enter in the bulk tag box is a KeyBinding, which the `key` step does not trigger yet: apply
-# mfc-notes/1.10.0/bulk-edit-smoke-key.patch first. Takes about 3 minutes; wait for the full-run lock.
+# Takes about 3 minutes; wait for the full-run lock.
 window 1400x900
 library sample
 library import 1600

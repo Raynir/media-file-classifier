@@ -150,6 +150,27 @@ public sealed class CustomFieldSortTests : CustomFieldTestBase
     }
 
     [Fact]
+    public async Task EditedValue_MovesTheItem_WhileSortedByTheField()
+    {
+        var field = await CreateAsync("Distance", CustomFieldType.Number);
+        var second = await Bed.AddItemAsync(2);
+        await SetAsync(Bed.Item, field, CustomFieldValue.FromNumber(1));
+        await SetAsync(second, field, CustomFieldValue.FromNumber(2));
+        await Persistence.LoadFieldsAsync();
+        Source.SetSort(SortChoice.Natural(Assert.Single(Source.SortFields)));
+        Assert.Equal([second.Id, Bed.Item.Id], await ShownAsync());
+
+        await SetAsync(Bed.Item, field, CustomFieldValue.FromNumber(3));
+        Assert.Equal([Bed.Item.Id, second.Id], await ShownAsync());
+
+        // Without its value the item goes last, in either direction.
+        await SetAsync(Bed.Item, field, (CustomFieldValue?)null);
+        Assert.Equal([second.Id, Bed.Item.Id], await ShownAsync());
+        Source.SetSort(Source.Sort with { Descending = false });
+        Assert.Equal([second.Id, Bed.Item.Id], await ShownAsync());
+    }
+
+    [Fact]
     public async Task RenamedAndMovedFields_UpdateTheMenu_WithoutListingAgain()
     {
         var first = await CreateAsync("First", CustomFieldType.Number);
@@ -171,6 +192,13 @@ public sealed class CustomFieldSortTests : CustomFieldTestBase
 
     private static UpdateCustomFieldCommand Change(CustomFieldDefinition definition, string name, CustomFieldType type) =>
         new(new CustomFieldUpdate(definition.Field.Id, name, type, null, []));
+
+    // What the grid reads after an edit (MetadataChangeHandler).
+    private async Task<List<Id<MediaItem>>> ShownAsync()
+    {
+        Source.OnCustomValuesChanged(Bed.Published.LastOrDefault()?.CustomFields ?? new HashSet<Id<CustomField>>());
+        return [.. (await Source.GetPageAsync(0, 100, Token)).Select(item => item.Id)];
+    }
 
     private async Task<List<Id<MediaItem>>> ListAsync(Id<CustomField> field, bool ascending) =>
         [.. (await Bed.Open.Search.ListAsync(SearchFilter.None, SortMode.CustomField, ascending, 0, 100, null, field, Token)).Documents.Select(document => document.ItemId)];

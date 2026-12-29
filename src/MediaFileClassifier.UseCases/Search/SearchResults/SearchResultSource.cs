@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
@@ -444,6 +445,25 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
     {
         pages.Clear();
         Replace(old => Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters));
+    }
+
+    /// <summary>
+    /// Takes over new values of custom fields: answers kept from before are dropped, and results sorted by one of the
+    /// fields are listed again, since the items may have moved (MFC-1228).
+    /// </summary>
+    /// <param name="fields">The fields whose values changed; empty when it can be any.</param>
+    /// <returns>Whether the results are listed again.</returns>
+    public bool OnCustomValuesChanged(IReadOnlySet<Id<CustomField>> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        if (current.Sort.FieldId is { } sorted && (fields.Count == 0 || fields.Contains(sorted)))
+        {
+            Refresh();
+            return true;
+        }
+
+        pages.Clear();
+        return false;
     }
 
     /// <summary>

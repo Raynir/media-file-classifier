@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -738,6 +739,37 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Equal([items[1].Id], page.Select(item => item.Id));
         Assert.Equal(SearchFields.Title, source.GetMatch(items[1].Id)!.Fields);
         Assert.Equal(1, source.Summary!.TotalCount);
+    }
+
+    [Fact]
+    public async Task NewCustomValues_ListAgainWhatIsSortedByTheField_AndForgetTheKeptPages()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        var field = new SortField(Id<CustomField>.New(), "Distance", CustomFieldType.Number, []);
+        source.SetSortFields([field]);
+        source.SetText("boat");
+        source.SetSort(SortChoice.Natural(field));
+        sender.Hits = [.. new[] { 0, 1 }.Select(index => new SearchHit(items[index].Id, 1, 1, null, SearchFields.Title))];
+        Assert.Equal([items[0].Id, items[1].Id], await source.GetIdsAsync(0, 10, null, Token));
+        await source.GetPageAsync(0, 10, Token);
+        var changes = 0;
+        source.Changed += (_, _) => changes++;
+
+        // Another field moves nothing here, but a page kept for a search sorted by it would be old.
+        var calls = sender.SearchCalls;
+        Assert.False(source.OnCustomValuesChanged(new HashSet<Id<CustomField>> { Id<CustomField>.New() }));
+        await source.GetPageAsync(0, 10, Token);
+        Assert.Equal((0, calls + 1), (changes, sender.SearchCalls));
+
+        sender.Hits = [.. new[] { 1, 0 }.Select(index => new SearchHit(items[index].Id, 1, 1, null, SearchFields.Title))];
+        Assert.True(source.OnCustomValuesChanged(new HashSet<Id<CustomField>> { field.Id }));
+        Assert.Equal([items[1].Id, items[0].Id], (await source.GetPageAsync(0, 10, Token)).Select(item => item.Id));
+        Assert.Equal([items[1].Id, items[0].Id], await source.GetIdsAsync(0, 10, null, Token));
+
+        // An empty set means any field.
+        Assert.True(source.OnCustomValuesChanged(new HashSet<Id<CustomField>>()));
+        Assert.Equal(2, changes);
     }
 
     [Fact]

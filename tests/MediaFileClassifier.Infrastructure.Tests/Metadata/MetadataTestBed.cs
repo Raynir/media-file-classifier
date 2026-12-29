@@ -9,6 +9,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
+using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Media;
@@ -83,6 +84,7 @@ internal sealed class MetadataTestBed : IAsyncDisposable
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddSingleton<ICustomFieldFilterFactory>(new CustomFieldFilterFactory(library.Clock))
             .AddSingleton<ISearchIndex, SearchIndex>()
+            .AddSingleton<ISearchImageCopier, SearchImageCopier>()
             .AddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], library.Clock))
             .AddSingleton(FormatTestSupport.CreateRegistry())
             .AddUseCases()

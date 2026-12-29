@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -92,6 +94,38 @@ public static class CustomFieldFilterId
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Reads which fields stored filters use, whether or not they exist.
+    /// </summary>
+    /// <param name="filtersJson">The filters as they are stored, or <see langword="null"/> for none.</param>
+    /// <returns>The fields; none when the filters can't be read.</returns>
+    public static IReadOnlyCollection<Id<CustomField>> FieldsOf(string? filtersJson)
+    {
+        var fields = new HashSet<Id<CustomField>>();
+        if (string.IsNullOrWhiteSpace(filtersJson))
+        {
+            return fields;
+        }
+
+        try
+        {
+            foreach (var filter in JsonNode.Parse(filtersJson)?["filters"] as JsonArray ?? [])
+            {
+                if (filter is JsonObject entry && entry["id"] is JsonValue id && id.TryGetValue<string>(out var text) && TryParse(text, out var field, out _))
+                {
+                    fields.Add(field);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
+        {
+            // The app shows no filters for it either.
+            fields.Clear();
+        }
+
+        return fields;
     }
 
     private static string Name(CustomFieldType type) => type switch

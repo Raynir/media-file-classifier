@@ -191,6 +191,21 @@ public sealed class LibraryPackageCustomFieldTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Selection_CarriesTheFieldASavedSearchFiltersBy()
+    {
+        var (from, _) = await PairAsync();
+        var field = await AddAsync(source, "Stars", CustomFieldType.Rating);
+        await AddAsync(source, "Unused", CustomFieldType.Number);
+        var filters = FilterStateSerializer.Serialize(FilterState.Empty.Set(CustomFieldFilterId.Of(field, CustomFieldType.Rating), new MultiSelectValue(["3"])));
+        await source.Library.SavedSearches.AddAsync(SavedSearch.Create("Best", SavedSearchQuery.ForText("dog", filters, SortMode.Name, false), T0), Token);
+
+        await source.Library.PackageWriter.WriteAsync(
+            LibraryPackageOptions.Default with { Scope = PackageScope.Selection, ItemIds = [from.Id] }, PackagePath, cancellationToken: Token);
+
+        Assert.Equal("Stars", Assert.Single(PackageFile.Rows(PackagePath, "SELECT name FROM custom_fields"))[0]);
+    }
+
+    [Fact]
     public async Task Format11Package_WithoutATable_IsRefused()
     {
         await WriteAsync();

@@ -300,6 +300,9 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
     public void SetFilters(FilterState filters)
     {
         ArgumentNullException.ThrowIfNull(filters);
+
+        // A list read earlier, such as the recent searches, may still filter by a field that is gone since.
+        filters = filterRegistry?.Prune(filters) ?? filters;
         Replace(old => old.Filters.Equals(filters) ? null : Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, filters));
     }
 

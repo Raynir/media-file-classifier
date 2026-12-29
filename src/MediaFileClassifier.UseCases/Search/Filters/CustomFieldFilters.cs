@@ -21,6 +21,7 @@ public sealed partial class CustomFieldFilters(ILibrarySession session, FilterRe
     private IOpenLibrary? library;
     private Task? load;
     private int reads;
+    private bool isLoaded;
 
     /// <summary>
     /// Gets the library the filters belong to.
@@ -32,6 +33,20 @@ public sealed partial class CustomFieldFilters(ILibrarySession session, FilterRe
             lock (syncRoot)
             {
                 return library;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the filters are those of the library's fields: they were read, and that didn't fail.
+    /// </summary>
+    internal bool IsLoaded
+    {
+        get
+        {
+            lock (syncRoot)
+            {
+                return isLoaded;
             }
         }
     }
@@ -66,6 +81,7 @@ public sealed partial class CustomFieldFilters(ILibrarySession session, FilterRe
             }
 
             library = current;
+            isLoaded = current is null || (isLoaded && !isOther);
             isCleared = isOther && registry.ReplaceCustomFields([]);
             var read = ++reads;
 
@@ -91,6 +107,7 @@ public sealed partial class CustomFieldFilters(ILibrarySession session, FilterRe
             lock (syncRoot)
             {
                 // A later read, e.g. of the library opened since, has the last word.
+                isLoaded |= read == reads;
                 isChanged = read == reads && registry.ReplaceCustomFields(filters);
             }
 
@@ -117,6 +134,18 @@ public sealed partial class CustomFieldFilters(ILibrarySession session, FilterRe
                     load = null;
                 }
             }
+        }
+
+        // Whoever waits for this read needs the filters, which only the later one registers.
+        Task? later;
+        lock (syncRoot)
+        {
+            later = read == reads ? null : load;
+        }
+
+        if (later is not null)
+        {
+            await later.ConfigureAwait(false);
         }
     }
 }

@@ -32,7 +32,7 @@ public sealed class SavedSearchManager
     private readonly ISavedSearchDialogs dialogs;
     private readonly Localizer localizer;
     private readonly INotificationService notifications;
-    private (Id<SavedSearch> Id, SearchDefinition Previous)? undo;
+    private (Id<SavedSearch> Id, SearchDefinition Previous, SavedSearchQuery? Stored)? undo;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SavedSearchManager"/> class.
@@ -167,9 +167,9 @@ public sealed class SavedSearchManager
             return;
         }
 
-        undo = (opened.Id, opened.Search);
+        undo = (opened.Id, opened.Search, opened.Stored);
         Updated?.Invoke(this, opened.Id);
-        SetOpened(opened with { Search = current });
+        SetOpened(opened with { Search = current, Stored = null });
         notifications.Notify(new Notification(
             localizer.Format("SavedSearch_Toast_Updated", opened.Name),
             NotificationSeverity.Success,
@@ -183,7 +183,7 @@ public sealed class SavedSearchManager
     /// <returns>A task that completes when it's put back.</returns>
     public async Task UndoUpdateAsync()
     {
-        if (undo is not var (id, previous))
+        if (undo is not var (id, previous, stored))
         {
             return;
         }
@@ -191,7 +191,7 @@ public sealed class SavedSearchManager
         undo = null;
         try
         {
-            if (await sender.Send(new UpdateSavedSearchCommand(id, previous)) != SaveSearchOutcome.Saved)
+            if (await sender.Send(new UpdateSavedSearchCommand(id, previous) { Stored = stored }) != SaveSearchOutcome.Saved)
             {
                 return;
             }
@@ -205,7 +205,7 @@ public sealed class SavedSearchManager
         Updated?.Invoke(this, id);
         if (Opened is { } opened && opened.Id == id)
         {
-            SetOpened(opened with { Search = previous });
+            SetOpened(opened with { Search = previous, Stored = stored });
         }
     }
 
@@ -241,7 +241,7 @@ public sealed class SavedSearchManager
         }
 
         ShowSearch?.Invoke(search);
-        SetOpened(new OpenedSearch(id, opened.Name, search));
+        SetOpened(new OpenedSearch(id, opened.Name, search) { Stored = opened.Stored });
         if (opened.IsFieldGone)
         {
             notifications.Notify(new Notification(localizer.Get("SavedSearch_FilterGone"), NotificationSeverity.Warning, Key: ToastKey));
@@ -352,4 +352,11 @@ public sealed class SavedSearchManager
 /// <param name="Id">Its ID.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="Search">The search it stores.</param>
-public sealed record OpenedSearch(Id<SavedSearch> Id, string Name, SearchDefinition Search);
+public sealed record OpenedSearch(Id<SavedSearch> Id, string Name, SearchDefinition Search)
+{
+    /// <summary>
+    /// Gets the search as it is stored, when it was opened: with the filters of deleted custom fields, which
+    /// <see cref="Search"/> leaves out.
+    /// </summary>
+    public SavedSearchQuery? Stored { get; init; }
+}

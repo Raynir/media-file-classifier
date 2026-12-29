@@ -170,6 +170,7 @@ public sealed class SavedSearchUiTests
         var app = new App(localizer);
         var stored = new SearchDefinition("beach", FilterState.Empty, SortChoice.SearchDefault);
         var id = app.Sender.Add("Beach", stored);
+        app.Sender.StoredQuery = SavedSearchQuery.ForText("beach", "{}", SortMode.Relevance, false);
         await app.Manager.OpenAsync(id);
         Assert.Equal("beach", app.Bar.Text);
         Assert.True(app.Star.IsFilled);
@@ -190,8 +191,10 @@ public sealed class SavedSearchUiTests
         Assert.Equal("Updated “Beach”", toast.Message);
         Assert.Equal(SavedSearchManager.UndoCommandId, toast.Action?.CommandId);
 
+        Assert.Null(app.Sender.PutBack);
         await app.Manager.UndoUpdateAsync();
 
+        Assert.Same(app.Sender.StoredQuery, app.Sender.PutBack);
         Assert.True(app.Sender.Find(id)!.Search.IsSameSearch(stored));
         Assert.True(app.Star.IsModified);
         Assert.False(app.Manager.CanUndo);
@@ -360,6 +363,12 @@ internal sealed class StoreSender : FakeSender
     /// <summary>Gets or sets a value indicating whether an opened search had a filter of a deleted field.</summary>
     public bool IsFieldGone { get; set; }
 
+    /// <summary>Gets or sets the stored form of the opened search.</summary>
+    public SavedSearchQuery? StoredQuery { get; set; }
+
+    /// <summary>Gets the stored form the last update put back, or <see langword="null"/>.</summary>
+    public SavedSearchQuery? PutBack { get; private set; }
+
     public int SearchCount { get; private set; }
 
     /// <summary>Gets or sets the count a saved text search finds; the length of its text unless set.</summary>
@@ -405,6 +414,7 @@ internal sealed class StoreSender : FakeSender
                 return new SaveSearchResult(SaveSearchOutcome.Saved, Add(save.Name.Trim(), save.Search));
             case UpdateSavedSearchCommand update when Find(update.Id) is { } found:
                 Saved[Saved.IndexOf(found)] = found with { Search = update.Search };
+                PutBack = update.Stored;
                 return SaveSearchOutcome.Saved;
             case UpdateSavedSearchCommand:
                 return SaveSearchOutcome.NotFound;
@@ -429,7 +439,7 @@ internal sealed class StoreSender : FakeSender
             case CountSavedSearchQuery count:
                 return Count(count.Id);
             case OpenSavedSearchQuery open:
-                return Find(open.Id) is { } opened ? new OpenedSavedSearch(opened.Name, opened.Search, IsFieldGone) : null;
+                return Find(open.Id) is { } opened ? new OpenedSavedSearch(opened.Name, opened.Search, IsFieldGone) { Stored = StoredQuery } : null;
             default:
                 return base.Handle(request);
         }

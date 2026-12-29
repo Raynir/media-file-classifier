@@ -9,6 +9,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.DataAccess.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -681,11 +682,13 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
                     models.Add(model);
                 }
 
-                // Its field goes along even if no included item has a value, or the import would lose the order.
+                // Its fields go along even if no included item has a value, or the import would lose the order or a filter.
                 if (query.SortFieldId is { } sortField)
                 {
                     usedCustomFields.Add(sortField);
                 }
+
+                usedCustomFields.UnionWith(CustomFieldFilterId.FieldsOf(query.FiltersJson));
 
                 table.Insert(
                     PackageEncoding.Id(search.Id),
@@ -707,7 +710,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
             }
         }
 
-        // Every field of a whole library, otherwise those with a value on an included item or that a saved search sorts by; each with all its choices.
+        // Every field of a whole library, otherwise those with a value on an included item or that a saved search sorts or filters by; each with all its choices.
         private async Task WriteCustomFieldsAsync(CancellationToken cancellationToken)
         {
             var all = await db.CustomFields.Where(field => field.DeletedAt == null).OrderBy(field => field.Position).ToListAsync(cancellationToken).ConfigureAwait(false);

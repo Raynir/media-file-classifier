@@ -18,6 +18,8 @@ using MediaFileClassifier.UseCases.CustomFields.DeleteCustomFieldChoice;
 using MediaFileClassifier.UseCases.CustomFields.GetCustomFieldSearches;
 using MediaFileClassifier.UseCases.CustomFields.UndoCustomFieldOperation;
 using MediaFileClassifier.UseCases.CustomFields.UpdateCustomField;
+using MediaFileClassifier.UseCases.SavedSearches.OpenSavedSearch;
+using MediaFileClassifier.UseCases.SavedSearches.UpdateSavedSearch;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using Microsoft.Extensions.DependencyInjection;
@@ -157,6 +159,38 @@ public sealed class CustomFieldFilterTests : CustomFieldTestBase
         state = state.Set(CustomFieldFilterId.Of(distance, CustomFieldType.Number), new RangeValue(1, null));
 
         Assert.Equal("2", await FindAsync(state));
+    }
+
+    [Theory]
+    [InlineData(CustomFieldType.Text)]
+    [InlineData(CustomFieldType.Number)]
+    [InlineData(CustomFieldType.Date)]
+    [InlineData(CustomFieldType.Choice)]
+    [InlineData(CustomFieldType.Rating)]
+    public async Task EachType_FindsTheSame_AloneAndWithAnotherField(CustomFieldType type)
+    {
+        var field = await CreateAsync("Field", type, type == CustomFieldType.Choice ? ["Wedding", "Birthday"] : []);
+        var every = await CreateAsync("Every", CustomFieldType.Number);
+        var (match, other, filter, orNone) = type switch
+        {
+            CustomFieldType.Text => (CustomFieldValue.FromText("anna"), CustomFieldValue.FromText("bob"), (FilterValue)new TextValue("ann"), (FilterValue)new TextValue("ann") { OrNone = true }),
+            CustomFieldType.Number => (CustomFieldValue.FromNumber(5), CustomFieldValue.FromNumber(50), new RangeValue(1, 10), new RangeValue(1, 10) { OrNone = true }),
+            CustomFieldType.Date => (CustomFieldValue.FromDate(new DateOnly(2020, 5, 1)), CustomFieldValue.FromDate(new DateOnly(2021, 5, 1)), new DateRangeValue(null, At(2020, 1, 1), At(2021, 1, 1)), new DateRangeValue(null, At(2020, 1, 1), At(2021, 1, 1)) { OrNone = true }),
+            CustomFieldType.Rating => (CustomFieldValue.FromRating(4), CustomFieldValue.FromRating(2), new MultiSelectValue(["3"]), new MultiSelectValue([ICustomFieldFilter.NoValue])),
+            _ => (await ChoiceAsync(field, "Wedding"), await ChoiceAsync(field, "Birthday"), Pick(await ChoiceAsync(field, "Wedding")), new MultiSelectValue([Text(await ChoiceAsync(field, "Wedding")), ICustomFieldFilter.NoValue])),
+        };
+        await AddAsync(field, match, other, null);
+        foreach (var item in items)
+        {
+            await SetAsync(item, every, CustomFieldValue.FromNumber(1));
+        }
+
+        foreach (var (value, expected) in new[] { (filter, "1"), (orNone, type == CustomFieldType.Rating ? "3" : "1,3") })
+        {
+            var alone = await StateAsync(field, value);
+            Assert.Equal(expected, await FindAsync(alone));
+            Assert.Equal(expected, await FindAsync(alone.Set(CustomFieldFilterId.Of(every, CustomFieldType.Number), new RangeValue(1, 1))));
+        }
     }
 
     [Theory]
@@ -309,6 +343,101 @@ public sealed class CustomFieldFilterTests : CustomFieldTestBase
     }
 
     [Fact]
+    public async Task FiltersClearedWhileTheFieldsAreRead_StayCleared()
+    {
+        var date = new DateFilter(Bed.Library.Clock);
+        var field = await CreateAsync("Stars", CustomFieldType.Rating);
+        var state = (await StateAsync(field, new MultiSelectValue(["5"]))).Set(date.Id, new DateRangeValue("today", null, null));
+        var session = new TestSession(null);
+        var app = CreateApp(session, FilterStateSerializer.Serialize(state), date);
+        using var gate = new ManualResetEventSlim();
+        app.Registry.CustomFieldsChanged += (_, _) => gate.Wait(TimeSpan.FromSeconds(30));
+
+        await session.SetCurrentAsync(Bed.Open);
+        app.Store.IsLibraryOpen = true;
+        Assert.NotNull(app.Source.Filters.Get(date.Id));
+        app.Source.SetFilters(FilterState.Empty);
+        gate.Set();
+        await app.Persistence.Restored;
+
+        Assert.True(app.Source.Filters.IsEmpty);
+    }
+
+    [Fact]
+    public async Task FieldsThatCannotBeRead_LeaveTheStoredFiltersAlone()
+    {
+        var date = new DateFilter(Bed.Library.Clock);
+        var field = await CreateAsync("Stars", CustomFieldType.Rating);
+        var stored = await StoreAsync(field, new MultiSelectValue(["5"]));
+        var broken = await LibraryTestBed.CreateAsync();
+        await broken.DisposeAsync();
+        var session = new TestSession(null);
+        var app = CreateApp(session, stored, date);
+
+        await session.SetCurrentAsync(broken.Library);
+        app.Store.IsLibraryOpen = true;
+        await app.Persistence.Restored;
+        app.Source.SetFilters(FilterState.Empty.Set(date.Id, new DateRangeValue("today", null, null)));
+
+        Assert.False(app.Fields.IsLoaded);
+        Assert.Equal(stored, app.Store.Get(FilterSettings.LastFilters));
+    }
+
+    [Fact]
+    public async Task UpdateOfASavedSearchWithAGoneFilter_UndonePutsTheStoredFilterBack()
+    {
+        var field = await CreateAsync("Stars", CustomFieldType.Rating);
+        var stored = await StoreAsync(field, new MultiSelectValue(["5"]));
+        await SaveAsync("Best", stored);
+        var id = Assert.Single(await Bed.Open.SavedSearches.GetAllAsync(Token)).Id;
+        await SendAsync(new DeleteCustomFieldCommand(field));
+        var opened = await SendAsync(new OpenSavedSearchQuery(id));
+        Assert.True(opened!.IsFieldGone);
+
+        await SendAsync(new UpdateSavedSearchCommand(id, opened.Search! with { Text = "cat" }));
+        await SendAsync(new UpdateSavedSearchCommand(id, opened.Search!) { Stored = opened.Stored });
+
+        var query = Assert.Single(await Bed.Open.SavedSearches.GetAllAsync(Token)).Query;
+        Assert.Equal(("dog", stored), (query.Text, query.FiltersJson));
+    }
+
+    [Fact]
+    public async Task SupersededRead_CompletesOnlyOnceTheFieldsAreRegistered()
+    {
+        await CreateAsync("Stars", CustomFieldType.Rating);
+        for (var i = 0; i < 20; i++)
+        {
+            var app = CreateApp(new TestSession(Bed.Open), string.Empty);
+            var first = app.Fields.ReloadAsync();
+            _ = app.Fields.ReloadAsync();
+            await first;
+            Assert.Single(app.Registry.CustomFields);
+        }
+    }
+
+    [Fact]
+    public async Task FilterOfADeletedField_FromAListReadBefore_IsNotApplied()
+    {
+        var field = await CreateAsync("Stars", CustomFieldType.Rating);
+        var state = await StateAsync(field, new MultiSelectValue(["5"]));
+        var app = CreateApp(new TestSession(Bed.Open), string.Empty);
+        await SendAsync(new DeleteCustomFieldCommand(field));
+        await app.Fields.ReloadAsync();
+
+        app.Source.SetFilters(state);
+
+        Assert.True(app.Source.Filters.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not JSON")]
+    [InlineData("[]")]
+    [InlineData("""{"filters":[{"id":5},7,{"id":"tags"}]}""")]
+    public void FieldsOfStoredFilters_UnreadableOrWithoutAny_AreNone(string? json) => Assert.Empty(CustomFieldFilterId.FieldsOf(json));
+
+    [Fact]
     public async Task FieldsReplacedByAnotherLibrarys_BeforeItsFiltersAreRestored_SaveNothing()
     {
         var field = await CreateAsync("Stars", CustomFieldType.Rating);
@@ -347,9 +476,9 @@ public sealed class CustomFieldFilterTests : CustomFieldTestBase
         Assert.Equal(2, Registry.CustomFields.Count);
     }
 
-    private App CreateApp(TestSession session, string stored)
+    private App CreateApp(TestSession session, string stored, params IFilterDefinition[] builtIn)
     {
-        var registry = new FilterRegistry([]);
+        var registry = new FilterRegistry(builtIn);
         var serializer = new FilterStateSerializer(registry, NullLogger<FilterStateSerializer>.Instance);
         var fields = new CustomFieldFilters(session, registry, new CustomFieldFilterFactory(Bed.Library.Clock), NullLogger<CustomFieldFilters>.Instance);
         var store = new InMemorySettingsStore { IsLibraryOpen = true };

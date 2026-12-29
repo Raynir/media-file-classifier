@@ -18,7 +18,13 @@ public sealed record OpenSavedSearchQuery(Id<SavedSearch> Id) : IRequest<OpenedS
 /// <param name="Name">Its name, for the results header.</param>
 /// <param name="Search">The search, or <see langword="null"/> when it can't run: its "find similar" items are all gone.</param>
 /// <param name="IsFieldGone">Whether a filter is left out, since its custom field or choice was deleted or the field got another type.</param>
-public sealed record OpenedSavedSearch(string Name, SearchDefinition? Search, bool IsFieldGone = false);
+public sealed record OpenedSavedSearch(string Name, SearchDefinition? Search, bool IsFieldGone = false)
+{
+    /// <summary>
+    /// Gets the search as it is stored, with the filters left out of <see cref="Search"/>.
+    /// </summary>
+    public SavedSearchQuery? Stored { get; init; }
+}
 
 /// <summary>
 /// Handles <see cref="OpenSavedSearchQuery"/>.
@@ -41,6 +47,6 @@ public sealed class OpenSavedSearchQueryHandler(ILibrarySession session, SavedSe
         return new OpenedSavedSearch(
             saved.Name,
             await converter.ToDefinitionAsync(saved.Query, cancellationToken).ConfigureAwait(false),
-            await converter.IsFieldGoneAsync(saved.Query).ConfigureAwait(false));
+            await converter.IsFieldGoneAsync(saved.Query).ConfigureAwait(false)) { Stored = saved.Query };
     }
 }

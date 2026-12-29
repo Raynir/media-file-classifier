@@ -92,6 +92,22 @@ Each custom field has a filter, made by `ICustomFieldFilterFactory` (`CustomFiel
 - **Packages:** an imported saved search gets the IDs of the library's own fields and choices (`PackageFilterMapper`). A filter of a field that wasn't imported is left out and counted in the report.
 - **SQL:** the condition is `+d.item_id IN (…)` over the index on (`field_id`, `number`, `item_id`). The plus makes SQLite read the page in its order and test each item, instead of sorting every match. With filters of two or more fields it is `EXISTS` over the item's own value instead, found by the table's key: the first filter that fails ends the test. Sets of document IDs were slower with SQLite's default page cache of 2 MB.
 
+| Filter (100,000 items) | Items | Browse by date, ms | Keyword that every item has, ms |
+|---|--:|--:|--:|
+| none | 100,000 | 4 | 145 |
+| text contains | 9,999 | 117 | 159 |
+| number, half | 50,008 | 119 | 184 |
+| number, few | 102 | 37 | 90 |
+| date, half | 50,021 | 108 | 178 |
+| choice, one | 5,000 | 27 | 109 |
+| choice, ten or none | 50,000 | 150 | 202 |
+| rating, 3 and up | 60,000 | 90 | 180 |
+| rating, 1 and up | 100,000 | 146 | 230 |
+| rating + number + choice | 14,999 | 105 (246 with sets) | 203 (232) |
+| all five types | 3,108 | 137 (852 with sets) | 216 (545) |
+
+Medians of 7 runs at 4 to 10% CPU load (28 CPUs, `fields` benchmark, 2026-12-29). The single filters and the two last rows are from two runs. Browsing is within the 200 ms of D031. A keyword that matches every item is the exception already accepted above. When other programs used the machine, the single filters took up to twice as long: in the second run text took 243 ms and half the numbers 227 ms.
+
 ## Unified text search (E09-S01)
 
 `SearchMediaQuery` (MediatR, `UseCases/Search/SearchMedia`) is the call the search bar makes. It normalises the text (`SearchText`: NFC, invisible characters out, white space collapsed, 256 characters at most), encodes it with `SemanticQueryEncoder`, and runs one `ISearchIndex` query with both text and vector. Empty text browses by date taken, newest first, when the sort is Relevance.

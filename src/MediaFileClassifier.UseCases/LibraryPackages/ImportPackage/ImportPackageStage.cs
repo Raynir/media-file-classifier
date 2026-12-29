@@ -210,7 +210,7 @@ public sealed class ImportPackageStage(
             var setup = await support.CreateOptionsAsync(
                 library,
                 includeLibraryData: true,
-                (filters, collections) => PackageFilterMapper.Map(filters, matches.Folders, collections),
+                (filters, ids) => PackageFilterMapper.Map(filters, matches.Folders, ids),
                 () => context.BeginFinalStep(cancellationToken),
                 cancellationToken).ConfigureAwait(false);
             var options = setup.Options;

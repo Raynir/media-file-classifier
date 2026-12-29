@@ -3,6 +3,8 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Search;
 using MediaFileClassifier.UseCases;
@@ -71,6 +73,7 @@ internal sealed class MetadataTestBed : IAsyncDisposable
             .AddSingleton<ILibrarySession>(new TestSession(library.Library))
             .AddSingleton<TimeProvider>(library.Clock)
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
+            .AddSingleton<ICustomFieldFilterFactory>(new CustomFieldFilterFactory(library.Clock))
             .AddUseCases()
             .AddSingleton<INotificationHandler<ItemsMetadataChanged>>(new Recorder(published, failPublishing))
             .BuildServiceProvider();

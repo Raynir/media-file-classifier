@@ -133,6 +133,14 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
             };
         }
 
+        if (filterRegistry is not null)
+        {
+            // A filter of a field that was deleted or got another type goes; it doesn't come back with an undo.
+            filterRegistry.CustomFieldsChanged += (_, _) => Replace(old => filterRegistry.Prune(old.Filters) is var kept && ReferenceEquals(kept, old.Filters)
+                ? null
+                : Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, kept));
+        }
+
         browse.Changed += (_, _) =>
         {
             // The scope or the items changed: a search starts over inside the new scope, on the current items.

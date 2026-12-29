@@ -98,7 +98,7 @@ public sealed record PackageMergeOptions
 
     /// <summary>
     /// Gets how a saved search's filters are rewritten for this library, from the package's filters and the library's
-    /// collection of each package collection; by default they stay as they are.
+    /// ID of each collection, custom field and choice of the package; by default they stay as they are.
     /// </summary>
     public Func<string, IReadOnlyDictionary<Guid, Guid>, PackageFilterMapping> MapFilters { get; init; } = (filters, _) => new(filters, 0);
 

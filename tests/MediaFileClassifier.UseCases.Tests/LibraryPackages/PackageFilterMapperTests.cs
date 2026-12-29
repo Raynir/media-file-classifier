@@ -31,6 +31,10 @@ public sealed class PackageFilterMapperTests
     [InlineData("""{"id":"collection","value":{"values":["C1"]}}""", """{"id":"collection","value":{"values":["T2"]}}""", 0)]
     [InlineData("""{"id":"collection","value":{"values":["C1+","C2"]}}""", """{"id":"collection","value":{"values":["T2+"]}}""", 1)]
     [InlineData("""{"id":"collection","value":{"values":["C2"]}},""" + Rating, Rating, 1)]
+    [InlineData("""{"id":"custom-field/number/C1","value":{"min":1,"max":null,"orNone":true}}""", """{"id":"custom-field/number/T2","value":{"min":1,"max":null,"orNone":true}}""", 0)]
+    [InlineData("""{"id":"custom-field/choice/S1","value":{"values":["C1","C2","none"]}}""", """{"id":"custom-field/choice/S1","value":{"values":["T2","none"]}}""", 1)]
+    [InlineData("""{"id":"custom-field/text/C2","value":{"text":"Anna"}},""" + Rating, Rating, 1)]
+    [InlineData("""{"id":"custom-field/choice/S1","value":{"values":["C2"]}},""" + Rating, Rating, 1)]
     [InlineData(Rating + """,{"id":"folder","value":{"folders":["F1"],"includeSubfolders":true,"later":1}}""", Rating + """,{"id":"folder","value":{"folders":["T1/Photos"],"includeSubfolders":true,"later":1}}""", 0)]
     public void Map_IdsOfThePackage_BecomeTheLibrarysAndKeepTheRest(string filters, string expected, int dropped)
     {

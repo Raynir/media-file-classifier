@@ -76,9 +76,21 @@ public sealed record MultiSelectValue : FilterValue
 /// <param name="Max">The largest value, or <see langword="null"/>.</param>
 public sealed record RangeValue(double? Min, double? Max) : FilterValue
 {
+    /// <summary>
+    /// Gets a value indicating whether items without a value match too. Only the filters of custom fields use it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OrNone { get; init; }
+
     /// <inheritdoc />
     [JsonIgnore]
-    public override bool IsEmpty => Min is null && Max is null;
+    public override bool IsEmpty => !HasRange && !OrNone;
+
+    /// <summary>
+    /// Gets a value indicating whether either end is set.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasRange => Min is not null || Max is not null;
 }
 
 /// <summary>
@@ -90,9 +102,48 @@ public sealed record RangeValue(double? Min, double? Max) : FilterValue
 /// <param name="To">The end of a custom range, exclusive, or <see langword="null"/>.</param>
 public sealed record DateRangeValue(string? Preset, DateTimeOffset? From, DateTimeOffset? To) : FilterValue
 {
+    /// <summary>
+    /// Gets a value indicating whether items without a value match too. Only the filters of custom fields use it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OrNone { get; init; }
+
     /// <inheritdoc />
     [JsonIgnore]
-    public override bool IsEmpty => string.IsNullOrWhiteSpace(Preset) && From is null && To is null;
+    public override bool IsEmpty => !HasRange && !OrNone;
+
+    /// <summary>
+    /// Gets a value indicating whether a preset or either end is set.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasRange => !string.IsNullOrWhiteSpace(Preset) || From is not null || To is not null;
+}
+
+/// <summary>
+/// The value of a <see cref="FilterValueKind.Text"/> filter: an item matches if its text contains it, ignoring case.
+/// </summary>
+public sealed record TextValue : FilterValue
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TextValue"/> class.
+    /// </summary>
+    /// <param name="text">The text to find, which is trimmed, or <see langword="null"/>.</param>
+    public TextValue(string? text) => Text = text?.Trim() ?? string.Empty;
+
+    /// <summary>
+    /// Gets the text to find; empty for none.
+    /// </summary>
+    public string Text { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether items without a value match too.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OrNone { get; init; }
+
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override bool IsEmpty => Text.Length == 0 && !OrNone;
 }
 
 /// <summary>

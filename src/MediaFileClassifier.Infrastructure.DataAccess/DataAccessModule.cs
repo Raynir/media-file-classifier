@@ -56,6 +56,7 @@ public static class DataAccessModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IFilterDefinition, Search.Filters.HasDuplicatesFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IFilterDefinition, Search.Filters.ContainsSpeechFilter>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IFilterDefinition, Search.Filters.HideOfflineFilter>());
+        services.TryAddSingleton<ICustomFieldFilterFactory, Search.Filters.CustomFieldFilterFactory>();
         return services;
     }
 }

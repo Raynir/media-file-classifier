@@ -11,7 +11,7 @@ namespace MediaFileClassifier.Ui.Search.Filters;
 /// a box left empty has no limit. A preset is a plain range, recognised by its limits. What is typed applies on Enter, on
 /// leaving the box or <see cref="ApplyDelay"/> after typing; an unreadable value or a From above To isn't applied.
 /// </summary>
-public sealed partial class RangeFilterViewModel : FilterEditorViewModel, IDisposable
+public sealed partial class RangeFilterViewModel : NoValueFilterViewModel, IDisposable
 {
     private readonly TimeProvider clock;
     private readonly DatePresetViewModel any;
@@ -38,7 +38,7 @@ public sealed partial class RangeFilterViewModel : FilterEditorViewModel, IDispo
         if (definition is IFilterRangeInfo info)
         {
             Format = info.Format;
-            Unit = info.UnitKey is null ? null : localizer.Find(info.UnitKey);
+            Unit = info.Unit ?? (info.UnitKey is null ? null : localizer.Find(info.UnitKey));
             Minimum = info.Minimum;
             Maximum = info.Maximum;
         }
@@ -136,16 +136,16 @@ public sealed partial class RangeFilterViewModel : FilterEditorViewModel, IDispo
     public bool HasError => Error is not null;
 
     /// <inheritdoc />
-    public override FilterValue? Value => applied;
+    public override FilterValue? Value => OrNone ? (applied ?? new RangeValue(null, null)) with { OrNone = true } : applied;
 
     /// <inheritdoc />
     public override string Describe(FilterValue value)
     {
-        if (value is not RangeValue range)
-        {
-            return string.Empty;
-        }
+        return value is RangeValue range ? WithNoValue(DescribeRange(range), range.OrNone) : string.Empty;
+    }
 
+    private string DescribeRange(RangeValue range)
+    {
         if (PresetOf(range) is { } preset)
         {
             return preset.Text;
@@ -154,6 +154,8 @@ public sealed partial class RangeFilterViewModel : FilterEditorViewModel, IDispo
         string Text(double end) => RangeText.Chip(end, Format, Unit, Localizer);
         return (range.Min, range.Max) switch
         {
+            // The unit of a custom field goes after both numbers: "5 – 20 km".
+            ({ } min, { } max) when Format == RangeFormat.Exact => Localizer.Format("Filter_RangeBetween", RangeText.Chip(min, Format, null, Localizer), Text(max)),
             ({ } min, { } max) => Localizer.Format("Filter_RangeBetween", Text(min), Text(max)),
             ({ } min, null) => Localizer.Format("Filter_RangeOver", Text(min)),
             (null, { } max) => Localizer.Format("Filter_RangeUpTo", Text(max)),
@@ -218,7 +220,9 @@ public sealed partial class RangeFilterViewModel : FilterEditorViewModel, IDispo
     protected override void LoadCore(FilterValue? value)
     {
         timer?.Stop();
-        applied = value as RangeValue;
+        var range = value as RangeValue;
+        LoadNoValue(range is { OrNone: true });
+        applied = range is { HasRange: true } ? range with { OrNone = false } : null;
         Error = null;
         Select(applied);
         Show(applied);

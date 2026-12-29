@@ -180,4 +180,5 @@ The user defines own fields of five types: Text, Number (up to 15 digits, with a
 
 - When duplicates merge, the kept file's value wins and empty fields are filled from the others.
 - `CustomFieldFormat` reads and shows values in the user's culture, or in the neutral format for files.
+- Filters: [search-index.md](search-index.md), "Custom field filters". `GetCustomFieldSearchesQuery` names the saved searches that use a field, for the question before it is deleted.
 - Export and import: [library-package-format.md](library-package-format.md).

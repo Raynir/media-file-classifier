@@ -24,6 +24,12 @@ public interface IFilterDefinition
     string DisplayNameKey { get; }
 
     /// <summary>
+    /// Gets the filter's display name as is, for one the user named, or <see langword="null"/> to look up
+    /// <see cref="DisplayNameKey"/>.
+    /// </summary>
+    string? DisplayName => null;
+
+    /// <summary>
     /// Gets the filter's position in the filter panel: lower comes first.
     /// </summary>
     int Order { get; }

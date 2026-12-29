@@ -7,9 +7,12 @@ using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.DataAccess.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Testing.Files;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.Search.Filters;
 
 namespace MediaFileClassifier.Infrastructure.Tests.LibraryPackages;
 
@@ -185,6 +188,21 @@ public sealed class LibraryPackageCustomFieldTests : IAsyncLifetime
             LibraryPackageOptions.Default with { Scope = PackageScope.Selection, ItemIds = [from.Id] }, PackagePath, cancellationToken: Token);
 
         Assert.Equal("Distance", Assert.Single(PackageFile.Rows(PackagePath, "SELECT name FROM custom_fields"))[0]);
+    }
+
+    [Fact]
+    public async Task Selection_CarriesTheFieldASavedSearchFiltersBy()
+    {
+        var (from, _) = await PairAsync();
+        var field = await AddAsync(source, "Stars", CustomFieldType.Rating);
+        await AddAsync(source, "Unused", CustomFieldType.Number);
+        var filters = FilterStateSerializer.Serialize(FilterState.Empty.Set(CustomFieldFilterId.Of(field, CustomFieldType.Rating), new MultiSelectValue(["3"])));
+        await source.Library.SavedSearches.AddAsync(SavedSearch.Create("Best", SavedSearchQuery.ForText("dog", filters, SortMode.Name, false), T0), Token);
+
+        await source.Library.PackageWriter.WriteAsync(
+            LibraryPackageOptions.Default with { Scope = PackageScope.Selection, ItemIds = [from.Id] }, PackagePath, cancellationToken: Token);
+
+        Assert.Equal("Stars", Assert.Single(PackageFile.Rows(PackagePath, "SELECT name FROM custom_fields"))[0]);
     }
 
     [Fact]
@@ -405,6 +423,26 @@ public sealed class LibraryPackageCustomFieldTests : IAsyncLifetime
         Assert.Equal(ReviewStatus.Unreviewed, (await target.Library.Items.GetAsync(to.Id, Token))!.ReviewStatus);
         Assert.Equal(ReviewStatus.Unreviewed, (await source.Library.Items.GetAsync(from.Id, Token))!.ReviewStatus);
         Assert.Equal((await source.Library.Items.GetAsync(from2.Id, Token))!.ReviewStatus, (await target.Library.Items.GetAsync(to2.Id, Token))!.ReviewStatus);
+    }
+
+    [Fact]
+    public async Task SavedSearch_FiltersByTheLibrarysOwnFieldAndChoice()
+    {
+        var theirs = await AddAsync(source, "Event", CustomFieldType.Choice, null, "Wedding");
+        var own = await AddAsync(target, "Event", CustomFieldType.Choice, null, "Wedding");
+        var filters = FilterStateSerializer.Serialize(FilterState.Empty.Set(
+            CustomFieldFilterId.Of(theirs, CustomFieldType.Choice),
+            new MultiSelectValue([(await ChoiceAsync(source, theirs, "Wedding")).ChoiceId!.Value.ToString()])));
+        await source.Library.SavedSearches.AddAsync(
+            new SavedSearch(Id<SavedSearch>.New(), "Weddings", SavedSearchQuery.ForText(string.Empty, filters, SortMode.Date, true), source.Clock.Tick()), Token);
+        await WriteAsync();
+
+        await MergeWrittenAsync(new PackageMergeOptions { IncludeLibraryData = true, MapFilters = (json, ids) => PackageFilterMapper.Map(json, new PackageFolderMap([]), ids) });
+
+        var expected = FilterState.Empty.Set(
+            CustomFieldFilterId.Of(own, CustomFieldType.Choice),
+            new MultiSelectValue([(await ChoiceAsync(target, own, "Wedding")).ChoiceId!.Value.ToString()]));
+        Assert.Equal(FilterStateSerializer.Serialize(expected), Assert.Single(await target.Library.SavedSearches.GetAllAsync(Token)).Query.FiltersJson);
     }
 
     private static async Task<Id<CustomField>> AddAsync(LibraryTestBed bed, string name, CustomFieldType type, string? unit = null, params string[] choices)

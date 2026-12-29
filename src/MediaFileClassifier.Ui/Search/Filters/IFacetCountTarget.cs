@@ -13,6 +13,11 @@ internal interface IFacetCountTarget
     event EventHandler? NamedValuesChanged;
 
     /// <summary>
+    /// Gets a value indicating whether the control shows counts for its filter.
+    /// </summary>
+    bool HasCounts => true;
+
+    /// <summary>
     /// Gets the values to count, for a filter that counts only those on screen (tags and collections), or
     /// <see langword="null"/> to count every value.
     /// </summary>

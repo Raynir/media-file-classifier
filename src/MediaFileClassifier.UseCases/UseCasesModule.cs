@@ -33,6 +33,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Search.Filters.FilterRegistry>();
         services.TryAddSingleton<Search.Query.QueryMapper>();
         services.TryAddSingleton<Infrastructure.Abstractions.AI.IAnalysisProvenanceSource, Analysis.Outdated.AnalysisProvenanceSource>();
+        services.TryAddSingleton<Search.Filters.CustomFieldFilters>();
         services.TryAddSingleton<Search.Filters.FilterStateSerializer>();
         services.TryAddSingleton<Search.Filters.FilterStatePersistence>();
         services.TryAddSingleton<Search.SearchResults.SortStatePersistence>();

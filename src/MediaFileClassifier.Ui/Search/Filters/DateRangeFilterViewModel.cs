@@ -10,7 +10,7 @@ namespace MediaFileClassifier.Ui.Search.Filters;
 /// from <see cref="IFilterPresets"/>. A preset and a custom range exclude each other: picking one clears the other. The
 /// last day of the custom range is inclusive here; the value's end is the next midnight.
 /// </summary>
-public sealed partial class DateRangeFilterViewModel : FilterEditorViewModel
+public sealed partial class DateRangeFilterViewModel : NoValueFilterViewModel
 {
     private readonly DatePresetViewModel anyTime;
     private readonly DatePresetViewModel custom;
@@ -79,6 +79,7 @@ public sealed partial class DateRangeFilterViewModel : FilterEditorViewModel
             DateRangeValue value = SelectedPreset.Id is { } preset && preset != FilterPresetList.Custom
                 ? new(preset, null, null)
                 : new(null, first is { } from ? new DateTimeOffset(from.Date) : null, last is { } to ? new DateTimeOffset(to.Date.AddDays(1)) : null);
+            value = value with { OrNone = OrNone };
             return value.IsEmpty ? null : value;
         }
     }
@@ -86,11 +87,11 @@ public sealed partial class DateRangeFilterViewModel : FilterEditorViewModel
     /// <inheritdoc />
     public override string Describe(FilterValue value)
     {
-        if (value is not DateRangeValue range)
-        {
-            return string.Empty;
-        }
+        return value is DateRangeValue range ? WithNoValue(DescribeDays(range), range.OrNone) : string.Empty;
+    }
 
+    private string DescribeDays(DateRangeValue range)
+    {
         if (range.Preset is { } preset)
         {
             return Presets.FirstOrDefault(item => item.Id == preset)?.Text ?? preset;
@@ -113,7 +114,8 @@ public sealed partial class DateRangeFilterViewModel : FilterEditorViewModel
         var range = value as DateRangeValue;
         Silently(() =>
         {
-            var own = range is { Preset: null, IsEmpty: false };
+            LoadNoValue(range is { OrNone: true });
+            var own = range is { Preset: null, HasRange: true };
             SelectedPreset = Presets.FirstOrDefault(item => item.Id is not null && item.Id == range?.Preset) ?? (own ? custom : anyTime);
             if (range?.Preset is { } preset)
             {

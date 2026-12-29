@@ -44,4 +44,14 @@ public enum FilterValueKind
     /// A temporary list of items, set by the app rather than by a control.
     /// </summary>
     ItemList,
+
+    /// <summary>
+    /// Pick one value from a list, kept as a <see cref="MultiSelectValue"/> of one.
+    /// </summary>
+    SingleSelect,
+
+    /// <summary>
+    /// A text to find (<see cref="TextValue"/>).
+    /// </summary>
+    Text,
 }

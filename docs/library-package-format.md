@@ -30,7 +30,7 @@ A package holds what a target device needs to search the media without analysing
 | Rejected tags | `TagRejection` | Tombstones, so removed tags don't come back on the target. |
 | Collections and memberships | `Collection`, `CollectionMembership` | |
 | Saved searches | `SavedSearch` | Folder filters refer to folder IDs in the package. |
-| Custom fields and their values | `CustomField`, `CustomFieldChoice`, `CustomFieldEntry` | Since 1.1. For a whole library every field, otherwise those an included item has a value of or a saved search is sorted by, each with all its choices. Deleted fields and choices are left out. |
+| Custom fields and their values | `CustomField`, `CustomFieldChoice`, `CustomFieldEntry` | Since 1.1. For a whole library every field, otherwise those an included item has a value of or a saved search is sorted or filtered by, each with all its choices. Deleted fields and choices are left out. |
 | Model registrations | `ModelRegistration` | Every model an included run or embedding refers to. |
 | Embeddings | `Embedding` | **By default only the active search model's.** Export options: all models, or none (E07-S08-T02). |
 

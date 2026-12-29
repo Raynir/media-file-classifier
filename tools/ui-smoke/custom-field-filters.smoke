@@ -1,0 +1,139 @@
+# The filters of custom fields (MFC-521, E07-S06): the group My fields with its counts, the rating drop-down, the chips,
+# a saved search whose field is deleted, and the delete question that names it, in both themes.
+# Leave the computer alone meanwhile: a popup closes when another window becomes active ("no popup is open").
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/custom-field-filters.smoke --out artifacts/ui-smoke/custom-field-filters
+
+window 1400x1000
+command view.theme-light
+wait-for visible SetupWizardView
+focus SkipSetup
+key Enter
+wait-for hidden SetupWizardView
+library sample
+wait-for items 8
+nav all
+wait-for items 8
+seed-custom-fields
+wait 1s
+
+# My fields is the last group: the open ones close, so the panel has room.
+focus FiltersButton
+key Space
+wait-for popup
+wait 500ms
+popup-key Tab
+popup-key Left
+popup-key Tab
+popup-key Left
+popup-key Tab
+popup-key Left
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Right
+wait 1s
+popup-shot 01-my-fields-light
+
+# Event: the first choice and "No value".
+popup-key Tab
+popup-key Space
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Space
+
+# Rating: its drop-down with the counts.
+popup-key Tab
+popup-key Alt+Down
+wait 500ms
+popup-shot 02-rating-light
+popup-key Down
+popup-key Enter
+wait 500ms
+
+# A text and "No value" of Source, "No value" of Distance.
+popup-key Tab
+popup-type cam
+popup-key Tab
+popup-key Space
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Space
+wait 1s
+popup-shot 03-set-light
+# "No value" of the date field, after its preset, days and calendar buttons.
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+wait 300ms
+popup-shot 04-date-light
+popup-key Escape
+wait 1s
+shot 05-chips-light
+
+# The same panel in dark, with the drop-down.
+command view.theme-dark
+wait 500ms
+focus FiltersButton
+key Space
+wait-for popup
+wait 500ms
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+wait 1s
+popup-shot 06-my-fields-dark
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Tab
+popup-key Alt+Down
+wait 500ms
+popup-shot 07-rating-dark
+popup-key Escape
+popup-key Escape
+wait 500ms
+shot 08-chips-dark
+
+# The star saves the search; deleting its field names it, and opening it says that a filter is gone.
+focus StarButton
+key Space
+wait 600ms
+popup-key Tab
+popup-key Tab
+popup-key Space
+wait 1s
+start library.customFields
+wait-for dialog
+wait 500ms
+dialog-click DeleteFieldButton
+wait 500ms
+dialog-shot 09-delete-question-dark
+dialog-click Delete
+wait 1s
+dialog-click CloseButton
+wait-for no-dialog
+wait 1s
+shot 10-filter-removed-dark
+nav all
+wait 6s
+nav Event: Wedding, No value · Rating: 1 sta
+wait 1s
+shot 11-filter-gone-dark
+command view.theme-light
+start library.customFields
+wait-for dialog
+wait 500ms
+dialog-click DeleteFieldButton
+wait 500ms
+dialog-shot 12-delete-question-light
+dialog-click Cancel
+dialog-click CloseButton
+wait-for no-dialog

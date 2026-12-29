@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Editing;
+using MediaFileClassifier.Ui.ViewModels.CustomFields;
 using MediaFileClassifier.UseCases.CustomFields;
 using MediaFileClassifier.UseCases.CustomFields.CreateCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomFieldChoice;
@@ -212,6 +213,22 @@ public sealed class CustomFieldsViewModelTests
         Assert.Equal(deleted ? 0 : 1, bed.Model.Fields.Count);
         Assert.Equal(deleted ? "Field \"Event\" deleted." : null, bed.Model.NoticeText);
         Assert.Equal(deleted, bed.Model.CanUndo);
+    });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Used in 1 saved search: Weddings", "Weddings")]
+    [InlineData("Used in 2 saved searches: Birthdays, Weddings", "Birthdays", "Weddings")]
+    public Task DeletingAFieldNamesTheSavedSearchesThatUseIt(string? expected, params string[] searches) => TestApp.RunAsync(async () =>
+    {
+        var bed = new CustomFieldsBed();
+        bed.Add("Event", CustomFieldType.Text, used: 3);
+        bed.Sender.Searches.AddRange(searches);
+        await bed.Model.LoadAsync();
+
+        await bed.Model.DeleteFieldCommand.ExecuteAsync(null);
+
+        Assert.Equal(expected, Assert.IsType<DeleteFieldQuestionViewModel>(bed.Dialogs.Questions.Single()).SearchesText);
     });
 
     [Fact]

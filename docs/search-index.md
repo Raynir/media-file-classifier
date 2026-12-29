@@ -74,6 +74,40 @@ The date and resolution filters list their presets through `IFilterOptions` (val
 - **Folder** uses `FolderValue(Folders, IncludeSubfolders)` and its own kind, `Folder`. Folder entries are kept with `/` separators and no empty segments, so one folder written two ways is one value. Subfolder names ignore case in every alphabet, as on Windows and in the folder tree: the paths go through `fold_case`, a SQL function every library connection registers (`ToUpperInvariant`), since SQLite's own case folding covers ASCII only. Without subfolders, an item must be directly in the folder: no `/` in its path, or none after the subfolder's. `IFilterOptions` gives the indexed folders by path for no prefix (Offline ones with `FilterOption.IsOffline`, D025: they can still be picked) and the subfolders of a folder or subfolder for its value as the prefix, from the items' paths like the folder tree. A value whose folder ID can't be read matches nothing.
 - **Tags** match effective tags, as `ItemMetadata.GetEffectiveTags` resolves them (`EffectiveTagSql`): user tags; AI tags of a run that is active, completed and not rejected, unless the user rejected the tag on the item; technical tags unless rejected. Tags compare by `tag_key` (upper case, D071), after trimming and collapsing white space. `IFilterOptions` autocompletes from the effective tags starting with the typed text, most items first, at most 20 (`IItemMetadataRepository.GetEffectiveTagsAsync`).
 
+### Custom field filters (MFC-521, E07-S06)
+
+Each custom field has a filter, made by `ICustomFieldFilterFactory` (`CustomFieldFilters.cs` in DataAccess). `CustomFieldFilters` (use cases) reads the open library's fields, puts their filters into `FilterRegistry` after the built-in ones and does so again after every `CustomFieldsChanged`. `FilterRegistry.CustomFieldsChanged` says that the list is new.
+
+| Field type | Kind | Matches |
+|---|---|---|
+| Text | text | values that contain the text, ignoring case in every alphabet |
+| Number | range | values in the range, both ends included |
+| Date | date range | the presets of the Date filter, or a range of days |
+| Choice | multi-select | any of the choices, by ID |
+| Rating | single select | that many stars and up (`1` to `5`) |
+
+- **No value:** the choice and rating filters have it as the value `none`; the others have `OrNone` in their value, so "5 to 20, or no value" works.
+- **The filter's ID holds the type:** `custom-field/<type>/<field ID>`. A filter stored for another type is therefore one of a filter that doesn't exist, and undoing the type change makes it work again. Renaming a field or choice changes nothing, as only IDs are stored.
+- **What no longer exists is dropped when it's read**, never in the stored search: `FilterStateSerializer.Deserialize` leaves out unknown fields and choices and says so, and `OpenedSavedSearch.IsFieldGone` makes the UI tell the user. In the current view, `SearchResultSource` removes such a filter as soon as the fields change.
+- **Packages:** an imported saved search gets the IDs of the library's own fields and choices (`PackageFilterMapper`). A filter of a field that wasn't imported is left out and counted in the report.
+- **SQL:** the condition is `+d.item_id IN (…)` over the index on (`field_id`, `number`, `item_id`). The plus makes SQLite read the page in its order and test each item, instead of sorting every match. With filters of two or more fields it is `EXISTS` over the item's own value instead, found by the table's key: the first filter that fails ends the test. Sets of document IDs were slower with SQLite's default page cache of 2 MB.
+
+| Filter (100,000 items) | Items | Browse by date, ms | Keyword that every item has, ms |
+|---|--:|--:|--:|
+| none | 100,000 | 4 | 145 |
+| text contains | 9,999 | 117 | 159 |
+| number, half | 50,008 | 119 | 184 |
+| number, few | 102 | 37 | 90 |
+| date, half | 50,021 | 108 | 178 |
+| choice, one | 5,000 | 27 | 109 |
+| choice, ten or none | 50,000 | 150 | 202 |
+| rating, 3 and up | 60,000 | 90 | 180 |
+| rating, 1 and up | 100,000 | 146 | 230 |
+| rating + number + choice | 14,999 | 105 (246 with sets) | 203 (232) |
+| all five types | 3,108 | 137 (852 with sets) | 216 (545) |
+
+Medians of 7 runs at 4 to 10% CPU load (28 CPUs, `fields` benchmark, 2026-12-29). The single filters and the two last rows are from two runs. Browsing is within the 200 ms of D031. A keyword that matches every item is the exception already accepted above. When other programs used the machine, the single filters took up to twice as long: in the second run text took 243 ms and half the numbers 227 ms.
+
 ## Unified text search (E09-S01)
 
 `SearchMediaQuery` (MediatR, `UseCases/Search/SearchMedia`) is the call the search bar makes. It normalises the text (`SearchText`: NFC, invisible characters out, white space collapsed, 256 characters at most), encodes it with `SemanticQueryEncoder`, and runs one `ISearchIndex` query with both text and vector. Empty text browses by date taken, newest first, when the sort is Relevance.

@@ -8,6 +8,10 @@
   <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
     <TextBlock Classes="Title" Text="{Binding Title}" TextWrapping="Wrap" />
     <TextBlock x:Name="ValuesText" Text="{Binding ValuesText}" TextWrapping="Wrap" />
+    <DockPanel IsVisible="{Binding SearchesText, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon DockPanel.Dock="Left" Classes="FilterError" Data="{StaticResource Icon.Warning}" Margin="{DynamicResource Padding.Compact}" />
+      <TextBlock x:Name="SearchesText" Text="{Binding SearchesText}" TextWrapping="Wrap" />
+    </DockPanel>
     <TextBlock x:Name="UndoText" Text="{Binding UndoText}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
       <Button x:Name="CancelButton" Content="{l:Loc CustomFields_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />

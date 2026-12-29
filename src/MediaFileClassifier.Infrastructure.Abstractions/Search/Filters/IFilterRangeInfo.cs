@@ -12,6 +12,11 @@ public interface IFilterRangeInfo
     string? UnitKey { get; }
 
     /// <summary>
+    /// Gets the unit as is, for one the user named, or <see langword="null"/> to look up <see cref="UnitKey"/>.
+    /// </summary>
+    string? Unit => null;
+
+    /// <summary>
     /// Gets the lowest value the box accepts, or <see langword="null"/> for no lower bound.
     /// </summary>
     double? Minimum { get; }
@@ -40,4 +45,7 @@ public enum RangeFormat
 
     /// <summary>Values in bytes; a plain number typed is megabytes, and <c>500 KB</c> and <c>1.5 GB</c> work too.</summary>
     FileSize,
+
+    /// <summary>Numbers with all their digits, read as the values of a number field are.</summary>
+    Exact,
 }

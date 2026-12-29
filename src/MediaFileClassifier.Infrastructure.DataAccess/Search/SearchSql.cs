@@ -70,6 +70,9 @@ internal sealed class SearchSql : IFilterSql
         + (orderJoin ?? string.Empty);
 
     /// <inheritdoc />
+    public bool HasSeveralCustomFields { get; private set; }
+
+    /// <inheritdoc />
     public string ItemId => "d.\"item_id\"";
 
     /// <inheritdoc />
@@ -275,6 +278,8 @@ internal sealed class SearchSql : IFilterSql
         {
             conditions.Add($"""m."imported_at" >= {Add(since.ToUnixTimeMilliseconds())}""");
         }
+
+        HasSeveralCustomFields = filter.Conditions?.Count(condition => condition.Definition is ICustomFieldFilter) > 1;
 
         // Registered filters (E10-S01) build their own conditions through IFilterSql, which joins what they read.
         foreach (var condition in filter.Conditions ?? [])

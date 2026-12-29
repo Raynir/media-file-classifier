@@ -504,6 +504,12 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 // Presses a key in the open popup (flyout, context menu or combo drop-down), on its focused control (MFC-1013).
                 var keyPopup = OpenPopup() ?? throw new SmokeStepException("no popup is open");
                 return PressKey(step.Argument, keyPopup.FocusManager?.GetFocusedElement() as Interactive ?? keyPopup);
+            case "popup-type":
+                // Types into the focused text box of the open popup, e.g. a filter of the Filters panel (MFC-521).
+                var typePopup = OpenPopup() ?? throw new SmokeStepException("no popup is open");
+                var typeTarget = typePopup.FocusManager?.GetFocusedElement() as TextBox ?? throw new SmokeStepException("the popup's focus is not on a text box");
+                typeTarget.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = step.Argument, Source = typeTarget });
+                return null;
             case "popup-shot":
                 var popup = OpenPopup() ?? throw new SmokeStepException("no popup is open");
                 Directory.CreateDirectory(options.OutputDirectory);
@@ -1684,7 +1690,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
             if (content is not null && TopLevel.GetTopLevel(content) is { } top && top != window)
             {
-                return top;
+                // A drop-down open inside the flyout, e.g. the rating of the Filters panel, is on top of it (MFC-521).
+                var inner = top.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(box => box.IsDropDownOpen)?
+                    .GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault(popup => popup.IsOpen)?.Child;
+                return (inner is null ? null : TopLevel.GetTopLevel(inner)) ?? top;
             }
         }
 

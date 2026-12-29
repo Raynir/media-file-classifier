@@ -125,7 +125,7 @@ public sealed class FacetCountsLoader
         }
     }
 
-    private static IEnumerable<IFacetCountTarget> Targets(FilterGroupViewModel group) => group.Editors.OfType<IFacetCountTarget>();
+    private static IEnumerable<IFacetCountTarget> Targets(FilterGroupViewModel group) => group.Editors.OfType<IFacetCountTarget>().Where(target => target.HasCounts);
 
     private static Dictionary<string, IReadOnlyList<string>> NamedValues(FilterGroupViewModel group) =>
         group.Editors

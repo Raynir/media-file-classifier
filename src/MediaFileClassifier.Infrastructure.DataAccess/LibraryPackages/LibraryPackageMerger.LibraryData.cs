@@ -153,7 +153,16 @@ internal sealed partial class LibraryPackageMerger
             }
 
             var own = await db.SavedSearches.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-            var collections = collectionMap.ToDictionary(pair => pair.Key, pair => pair.Value.Value);
+            var ids = collectionMap.ToDictionary(pair => pair.Key, pair => pair.Value.Value);
+            foreach (var (field, mapped) in fieldMap)
+            {
+                ids[field.Value] = mapped.Id.Value;
+                foreach (var (choice, target) in mapped.Choices)
+                {
+                    ids[choice.Value] = target.Value;
+                }
+            }
+
             foreach (var search in incoming)
             {
                 List<Id<MediaItem>> similar =
@@ -166,7 +175,7 @@ internal sealed partial class LibraryPackageMerger
                     continue;
                 }
 
-                var filters = search.FiltersJson is { } json ? options.MapFilters(json, collections) : new PackageFilterMapping(null, 0);
+                var filters = search.FiltersJson is { } json ? options.MapFilters(json, ids) : new PackageFilterMapping(null, 0);
 
                 // An order by a field that didn't come along, e.g. because it was deleted, is the default one: relevance for a
                 // search, the newest items first for filters alone, which have no relevance.

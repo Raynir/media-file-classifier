@@ -107,6 +107,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             filter.AvailabilityChanged += (_, _) => UiDispatch.Post(Rebuild);
         }
 
+        registry.CustomFieldsChanged += (_, _) => UiDispatch.Post(Rebuild);
         source.Changed += (_, _) => UiDispatch.Post(Sync);
         if (sync is not null)
         {
@@ -366,13 +367,13 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     {
         var state = source.Filters;
 
-        // Filters set from outside, such as a saved search, also drop what was typed into a range and not applied.
+        // Filters set from outside, such as a saved search, also drop what was typed into a box and not applied.
         var outside = shownState is not null && !ReferenceEquals(state, shownState) && !ReferenceEquals(state, ownState);
         shownState = state;
         foreach (var editor in Editors)
         {
             var value = state.Get(editor.Id);
-            if (!Equals(editor.Value, value) || (outside && editor is RangeFilterViewModel))
+            if (!Equals(editor.Value, value) || (outside && editor is RangeFilterViewModel or TextFilterViewModel))
             {
                 editor.Load(value);
             }

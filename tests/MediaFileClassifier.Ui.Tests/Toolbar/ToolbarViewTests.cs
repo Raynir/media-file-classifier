@@ -258,6 +258,7 @@ public sealed class ToolbarViewTests
             .AddSingleton<Infrastructure.Abstractions.Libraries.ILibrarySession>(new FakeBrowserSession(open: false))
             .AddLogging()
             .AddSingleton<Infrastructure.Abstractions.Formats.IMediaFormatRegistry>(new Infrastructure.Media.Formats.MediaFormatRegistry([]))
+            .AddSingleton<Infrastructure.Abstractions.Search.Filters.ICustomFieldFilterFactory>(new Search.Filters.NoCustomFieldFilterFactory())
             .AddUseCases()
             .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
             .AddUi();

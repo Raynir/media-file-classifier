@@ -13,7 +13,14 @@ namespace MediaFileClassifier.UseCases.SavedSearches.UpdateSavedSearch;
 /// </summary>
 /// <param name="Id">The saved search.</param>
 /// <param name="Search">The search it runs from now on.</param>
-public sealed record UpdateSavedSearchCommand(Id<SavedSearch> Id, SearchDefinition Search) : IRequest<SaveSearchOutcome>;
+public sealed record UpdateSavedSearchCommand(Id<SavedSearch> Id, SearchDefinition Search) : IRequest<SaveSearchOutcome>
+{
+    /// <summary>
+    /// Gets the stored search an undo puts back as it was, or <see langword="null"/> to store <see cref="Search"/>. It
+    /// keeps the filters of deleted custom fields, which work again when the field comes back.
+    /// </summary>
+    public SavedSearchQuery? Stored { get; init; }
+}
 
 /// <summary>
 /// Handles <see cref="UpdateSavedSearchCommand"/>.
@@ -33,12 +40,12 @@ public sealed class UpdateSavedSearchCommandHandler(ILibrarySession session, Sav
             return SaveSearchOutcome.NotFound;
         }
 
-        if (!request.Search.HasContent)
+        if (request.Stored is null && !request.Search.HasContent)
         {
             return SaveSearchOutcome.NothingToSave;
         }
 
-        if (await converter.ToQueryAsync(request.Search, cancellationToken).ConfigureAwait(false) is not { } query)
+        if ((request.Stored ?? await converter.ToQueryAsync(request.Search, cancellationToken).ConfigureAwait(false)) is not { } query)
         {
             return SaveSearchOutcome.ImageUnavailable;
         }

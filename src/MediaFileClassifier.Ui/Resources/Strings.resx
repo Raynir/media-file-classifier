@@ -1909,6 +1909,9 @@
     <value>Couldn't delete the saved search. {0}</value>
     <comment>{0} is the reason.</comment>
   </data>
+  <data name="SavedSearch_FilterGone" xml:space="preserve">
+    <value>A filter of this search no longer exists.</value>
+  </data>
   <data name="SavedSearch_ItemsGone" xml:space="preserve">
     <value>“{0}” can't run: the items it finds similar ones to are no longer in the library.</value>
     <comment>{0} is the saved search name.</comment>
@@ -8512,6 +8515,45 @@ Destination: {2}</value>
   <data name="Filter_Group_Custom" xml:space="preserve">
     <value>My fields</value>
   </data>
+  <data name="Filter_NoValue" xml:space="preserve">
+    <value>No value</value>
+  </data>
+  <data name="Filter_NoRating" xml:space="preserve">
+    <value>No rating</value>
+  </data>
+  <data name="Filter_Rating_1" xml:space="preserve">
+    <value>1 star and up</value>
+  </data>
+  <data name="Filter_Rating_2" xml:space="preserve">
+    <value>2 stars and up</value>
+  </data>
+  <data name="Filter_Rating_3" xml:space="preserve">
+    <value>3 stars and up</value>
+  </data>
+  <data name="Filter_Rating_4" xml:space="preserve">
+    <value>4 stars and up</value>
+  </data>
+  <data name="Filter_Rating_5" xml:space="preserve">
+    <value>5 stars</value>
+  </data>
+  <data name="Filter_Contains" xml:space="preserve">
+    <value>contains</value>
+  </data>
+  <data name="Filter_TextContains" xml:space="preserve">
+    <value>contains "{0}"</value>
+  </data>
+  <data name="Filter_NameContains" xml:space="preserve">
+    <value>{0} contains</value>
+  </data>
+  <data name="Filter_NameAtLeast" xml:space="preserve">
+    <value>{0} at least</value>
+  </data>
+  <data name="Filter_NameFilter" xml:space="preserve">
+    <value>{0} filter</value>
+  </data>
+  <data name="Filter_Choice_Search" xml:space="preserve">
+    <value>Search choices…</value>
+  </data>
   <data name="Filter_GroupExpandedName_One" xml:space="preserve">
     <value>{0}, {1} filter set, expanded</value>
   </data>
@@ -9423,6 +9465,12 @@ Destination: {2}</value>
   </data>
   <data name="CustomFields_DeleteFieldValues_Other" xml:space="preserve">
     <value>Its values on {0} items are deleted too.</value>
+  </data>
+  <data name="CustomFields_UsedInSearches_One" xml:space="preserve">
+    <value>Used in 1 saved search: {1}</value>
+  </data>
+  <data name="CustomFields_UsedInSearches_Other" xml:space="preserve">
+    <value>Used in {0} saved searches: {1}</value>
   </data>
   <data name="CustomFields_UndoFor_ThirtyDays" xml:space="preserve">
     <value>You can undo this for 30 days under Recently deleted.</value>

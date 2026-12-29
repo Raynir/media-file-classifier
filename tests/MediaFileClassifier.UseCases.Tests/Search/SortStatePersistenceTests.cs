@@ -1,5 +1,8 @@
 #pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
@@ -49,13 +52,16 @@ public sealed class SortStatePersistenceTests
     [InlineData("Shape asc")]
     [InlineData("99 asc")]
     [InlineData("name asc")]
+    [InlineData("CustomField asc")]
+    [InlineData("CustomField: asc")]
+    [InlineData("CustomField:event asc")]
     [InlineData(null)]
     public void TryParse_RejectsWhatIsNotAnOrder(string? text) => Assert.False(SortChoice.TryParse(text, out _));
 
     [Fact]
     public void TryParse_ReadsWhatToStringWrites()
     {
-        foreach (var mode in Enum.GetValues<SortMode>())
+        foreach (var mode in Enum.GetValues<SortMode>().Except([SortMode.CustomField]))
         {
             foreach (var descending in new[] { false, true })
             {
@@ -105,4 +111,86 @@ public sealed class SortStatePersistenceTests
         Assert.Equal(SortChoice.BrowseDefault, source.BrowseSort);
         Assert.Equal(browse == "garbage" ? new SortChoice(SortMode.Relevance, false) : SortChoice.SearchDefault, source.SearchSort);
     }
+
+    [Theory]
+    [InlineData(CustomFieldType.Number, true)]
+    [InlineData(CustomFieldType.Date, true)]
+    [InlineData(CustomFieldType.Rating, true)]
+    [InlineData(CustomFieldType.Choice, false)]
+    public void Natural_StartsAField_LargestFirst_AndChoicesInTheirOrder(CustomFieldType type, bool descending)
+    {
+        var choice = SortChoice.Natural(Field(type));
+
+        Assert.Equal((SortMode.CustomField, descending, !descending), (choice.Mode, choice.Descending, choice.ReverseSort));
+        Assert.True(SortChoice.TryParse(choice.ToString(), out var read));
+        Assert.Equal(choice, read);
+    }
+
+    [Fact]
+    public void FieldOrder_IsKeptInItsLibrary_AndTheOtherOrderForTheRest()
+    {
+        store.IsLibraryOpen = true;
+        _ = new SortStatePersistence(source, store);
+        source.SetSort(new SortChoice(SortMode.Name, Descending: false));
+
+        var byField = SortChoice.Natural(Field(CustomFieldType.Number));
+        source.SetSortFields(null);
+        source.SetSort(byField);
+
+        Assert.Equal(byField.ToString(), store.Get(SortSettings.BrowseFieldSort));
+        Assert.Equal("Name asc", store.Get(SortSettings.BrowseSort));
+
+        // The next library has no order of its own; this one gets its order back.
+        store.IsLibraryOpen = false;
+        Assert.Equal(new SortChoice(SortMode.Name, false), source.BrowseSort);
+        store.IsLibraryOpen = true;
+        Assert.Equal(byField, source.BrowseSort);
+    }
+
+    [Fact]
+    public void AnotherOrder_ReplacesTheFieldOrderOfTheLibrary()
+    {
+        store.IsLibraryOpen = true;
+        store.SetValue(SortSettings.BrowseFieldSort, SortChoice.Natural(Field(CustomFieldType.Date)).ToString());
+        _ = new SortStatePersistence(source, store);
+
+        source.SetSort(new SortChoice(SortMode.Size, Descending: true));
+
+        Assert.Equal(string.Empty, store.Get(SortSettings.BrowseFieldSort));
+        Assert.Equal("Size desc", store.Get(SortSettings.BrowseSort));
+    }
+
+    [Fact]
+    public async Task ResultsThatChangeBeforeTheOpenedLibraryWasRead_LeaveItsFieldOrder()
+    {
+        store.IsLibraryOpen = true;
+        var session = new FakeLibrarySession();
+        _ = new SortStatePersistence(source, store, session);
+        var byField = SortChoice.Natural(Field(CustomFieldType.Date));
+        store.SetValue(SortSettings.BrowseFieldSort, byField.ToString());
+
+        // The filters are restored first, which changes the results.
+        await session.SetCurrentAsync(new FakeOpenLibrary(LibraryLayout.For(Path.GetTempPath(), "sort"), "sort"));
+        source.SetText("car");
+        Assert.Equal(byField.ToString(), store.Get(SortSettings.BrowseFieldSort));
+
+        store.IsLibraryOpen = true;
+        Assert.Equal(byField.ToString(), store.Get(SortSettings.BrowseFieldSort));
+    }
+
+    [Theory]
+    [InlineData("garbage")]
+    [InlineData("Name asc")]
+    public void UnreadableFieldOrder_GivesTheOrderOfEveryLibrary(string stored)
+    {
+        store.IsLibraryOpen = true;
+        store.SetValue(SortSettings.BrowseFieldSort, stored);
+        store.SetValue(SortSettings.BrowseSort, "Size asc");
+
+        _ = new SortStatePersistence(source, store);
+
+        Assert.Equal(new SortChoice(SortMode.Size, false), source.BrowseSort);
+    }
+
+    private static SortField Field(CustomFieldType type) => new(Id<CustomField>.New(), "Field", type, []);
 }

@@ -110,7 +110,7 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
                     return SearchResults.Empty with { VectorSearchSkipped = true };
                 }
 
-                var listed = await store.ListAsync(query.Filter, query.Sort, query.ReverseSort, query.Offset, query.Limit, null, cancellationToken).ConfigureAwait(false);
+                var listed = await store.ListAsync(query.Filter, query.Sort, query.ReverseSort, query.Offset, query.Limit, null, query.SortFieldId, cancellationToken).ConfigureAwait(false);
                 return new SearchResults(
                     [.. listed.Documents.Select(document => new SearchHit(document.ItemId, 0, null, null, SearchFields.None))],
                     listed.TotalCount,
@@ -295,7 +295,7 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
         CancellationToken cancellationToken)
     {
         var matches = await store.FindKeywordMatchesAsync(
-            new KeywordSearch(terms, query.Filter, query.Ranking.FieldWeights, query.Sort, query.ReverseSort, query.Offset, query.Limit),
+            new KeywordSearch(terms, query.Filter, query.Ranking.FieldWeights, query.Sort, query.ReverseSort, query.Offset, query.Limit) { SortFieldId = query.SortFieldId },
             cancellationToken).ConfigureAwait(false);
         var page = matches.Matches
             .Select((match, i) => new Entry(
@@ -336,6 +336,7 @@ public sealed class SearchIndex : ISearchIndex, IItemVectorSimilarity, IDisposab
             query.Offset,
             query.Limit,
             entries.Keys,
+            query.SortFieldId,
             cancellationToken).ConfigureAwait(false);
         return ([.. sorted.Documents.Select(document => entries[document.DocumentId])], ranked.Count, lessRelevant, outdated, limitReached);
     }

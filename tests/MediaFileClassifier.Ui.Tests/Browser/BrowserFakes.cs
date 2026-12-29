@@ -81,6 +81,16 @@ internal sealed class FakeResultSource : IMediaResultSource, IResultAnnotations
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Moves a result to another place without raising <see cref="Changed"/>, as an edited value of the sorted field does.
+    /// </summary>
+    public void Move(int from, int to)
+    {
+        var id = ids[from];
+        ids.RemoveAt(from);
+        ids.Insert(to, id);
+    }
+
     public Task<int> CountAsync(CancellationToken cancellationToken) => Task.FromResult(ids.Count);
 
     public Task<IReadOnlyList<MediaItemSummary>> GetPageAsync(int offset, int limit, CancellationToken cancellationToken)

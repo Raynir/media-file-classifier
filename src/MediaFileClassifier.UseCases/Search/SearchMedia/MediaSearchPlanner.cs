@@ -36,7 +36,7 @@ internal sealed class MediaSearchPlanner(SemanticQueryEncoder encoder, FilterReg
     /// <returns>The plan.</returns>
     public async Task<MediaSearchPlan> PlanAsync(SearchMediaQuery request, CancellationToken cancellationToken)
     {
-        var page = new SearchQuery { Sort = request.Sort, ReverseSort = request.ReverseSort, Offset = request.Offset, Limit = request.Limit };
+        var page = new SearchQuery { Sort = request.Sort, ReverseSort = request.ReverseSort, SortFieldId = request.SortFieldId, Offset = request.Offset, Limit = request.Limit };
         if (request.ReferenceImage is { } image)
         {
             // No relevance cut (decided for E09-S04): the text thresholds don't fit image-to-image similarities, which are much

@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Added
 
 - Custom fields (Library ▸ Custom fields…): add text, number, date, choice and rating fields, rename and reorder them, change a type when every value fits, delete fields and choices, and undo it (MFC-512).
+- Sort by custom fields (MFC-1228): number, date, choice and rating fields are in the Sort menu under a divider, in both directions, with items without a value last. The order is remembered per library and kept in saved searches.
 - A History tab in the details panel lists an item's changes and restores an earlier value of a field, the tags or a whole change, with Undo (MFC-530). Unsaved edits of the same values, also staged bulk edits, are asked about first.
 - Settings ▸ Library ▸ Edit history sets how long the open library keeps its history, shows the space it takes and clears it, asking before entries are deleted (MFC-533).
 - Tags page (MFC-203, E07-S05): every tag of the library with its counts, which can be renamed, merged or deleted on every item in the background, with Stop, Continue and Undo. Its Rules tab lists the old and blocked names that later analyses follow, and its Changes tab the changes made. The tag boxes point out a merged or renamed tag and offer the new name, and each change is one sentence in the activity log.

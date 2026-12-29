@@ -200,6 +200,7 @@ internal static class PackageSchema
             filters_json TEXT,
             sort TEXT NOT NULL,
             sort_descending INTEGER NOT NULL,
+            sort_field_id BLOB,
             similar_item_ids TEXT NOT NULL,
             similar_name TEXT,
             image_name TEXT,

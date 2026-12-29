@@ -40,12 +40,12 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
         var (sort, descending) = (search.Sort.Mode, search.Sort.Descending);
         if (search.Similar is { } similar)
         {
-            return SavedSearchQuery.ForSimilar(similar.ItemIds, similar.Name, filters, sort, descending);
+            return SavedSearchQuery.ForSimilar(similar.ItemIds, similar.Name, filters, sort, descending).WithSortField(search.Sort.FieldId);
         }
 
         if (search.Image is not { } image)
         {
-            return SavedSearchQuery.ForText(search.Text, filters, sort, descending);
+            return SavedSearchQuery.ForText(search.Text, filters, sort, descending).WithSortField(search.Sort.FieldId);
         }
 
         SearchVector? vector;
@@ -65,7 +65,7 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
 
         // A picture that is its small copy already (from a saved search or the history) comes back as it is.
         var copy = await copier.CopyAsync(image.Image.Data, cancellationToken).ConfigureAwait(false);
-        return copy is null ? null : SavedSearchQuery.ForImage(image.Name, vector.Vector, vector.ModelId, copy, filters, sort, descending);
+        return copy is null ? null : SavedSearchQuery.ForImage(image.Name, vector.Vector, vector.ModelId, copy, filters, sort, descending).WithSortField(search.Sort.FieldId);
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
         }
 
         var filters = serializer.Deserialize(query.FiltersJson);
-        var sort = new SortChoice(query.Sort, query.SortDescending);
+        var sort = new SortChoice(query.Sort, query.SortDescending) { FieldId = query.SortFieldId };
         switch (query.Kind)
         {
             case SavedSearchKind.Similar:

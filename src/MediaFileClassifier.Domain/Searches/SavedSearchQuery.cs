@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.Domain.Searches;
 
@@ -64,6 +65,12 @@ public sealed record SavedSearchQuery
     /// Gets whether the order runs descending: Z to A, newest, largest first.
     /// </summary>
     public bool SortDescending { get; private init; } = true;
+
+    /// <summary>
+    /// Gets the field the results are sorted by, if <see cref="Sort"/> is <see cref="SortMode.CustomField"/>. The field
+    /// may have been deleted since; it stays here, so the order returns if the deletion is undone.
+    /// </summary>
+    public Id<CustomField>? SortFieldId { get; private init; }
 
     /// <summary>
     /// Gets the items of a "find similar" search, the first one first; empty for other kinds.
@@ -233,6 +240,13 @@ public sealed record SavedSearchQuery
         return ForText(kind == SavedSearchKind.Text ? text : null, filtersJson, sort, descending);
     }
 
+    /// <summary>
+    /// Names the field a <see cref="SortMode.CustomField"/> order sorts by.
+    /// </summary>
+    /// <param name="fieldId">The field.</param>
+    /// <returns>The same search with the field; any other order has none, so it stays as it is.</returns>
+    public SavedSearchQuery WithSortField(Id<CustomField>? fieldId) => Sort == SortMode.CustomField ? this with { SortFieldId = fieldId } : this;
+
     /// <inheritdoc />
     public bool Equals(SavedSearchQuery? other) =>
         other is not null
@@ -241,6 +255,7 @@ public sealed record SavedSearchQuery
         && FiltersJson == other.FiltersJson
         && Sort == other.Sort
         && SortDescending == other.SortDescending
+        && SortFieldId == other.SortFieldId
         && SimilarItemIds.SequenceEqual(other.SimilarItemIds)
         && SimilarName == other.SimilarName
         && ImageName == other.ImageName

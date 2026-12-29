@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.UseCases.Search.Filters;
@@ -43,6 +45,11 @@ public sealed record SearchMediaQuery : IRequest<MediaSearchResults>
     /// Gets whether to reverse the sort's natural direction (see <see cref="SearchQuery.ReverseSort"/>).
     /// </summary>
     public bool ReverseSort { get; init; }
+
+    /// <summary>
+    /// Gets the field <see cref="SortMode.CustomField"/> sorts by.
+    /// </summary>
+    public Id<CustomField>? SortFieldId { get; init; }
 
     /// <summary>
     /// Gets the number of results to skip.

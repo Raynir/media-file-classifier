@@ -30,7 +30,7 @@ A package holds what a target device needs to search the media without analysing
 | Rejected tags | `TagRejection` | Tombstones, so removed tags don't come back on the target. |
 | Collections and memberships | `Collection`, `CollectionMembership` | |
 | Saved searches | `SavedSearch` | Folder filters refer to folder IDs in the package. |
-| Custom fields and their values | `CustomField`, `CustomFieldChoice`, `CustomFieldEntry` | Since 1.1. For a whole library every field, otherwise those an included item has a value of, each with all its choices. Deleted fields and choices are left out. |
+| Custom fields and their values | `CustomField`, `CustomFieldChoice`, `CustomFieldEntry` | Since 1.1. For a whole library every field, otherwise those an included item has a value of or a saved search is sorted by, each with all its choices. Deleted fields and choices are left out. |
 | Model registrations | `ModelRegistration` | Every model an included run or embedding refers to. |
 | Embeddings | `Embedding` | **By default only the active search model's.** Export options: all models, or none (E07-S08-T02). |
 
@@ -122,7 +122,7 @@ Format 1.1; 1.0 was fixed by E07-S08-T01 (`PackageSchema` in `Infrastructure.Dat
 | `transcript_segments` | `item_id`, `segment_index` | `start_ms`, `end_ms`, `text` |
 | `collections` | `id` | `name`, `parent_id`, `created_at`, `cover_item_id`, `include_sub_collections` |
 | `collection_memberships` | `collection_id`, `item_id` | `added_at`, `position` |
-| `saved_searches` | `id` | `name`, `kind`, `query_text`, `filters_json`, `sort`, `sort_descending`, `similar_item_ids`, `similar_name`, `image_name`, `image_embedding`, `image_model_id`, `image_copy`, `created_at`, `updated_at` |
+| `saved_searches` | `id` | `name`, `kind`, `query_text`, `filters_json`, `sort`, `sort_descending`, `sort_field_id` (1.1), `similar_item_ids`, `similar_name`, `image_name`, `image_embedding`, `image_model_id`, `image_copy`, `created_at`, `updated_at` |
 | `embeddings` | `id` | `item_id`, `model_id`, `kind`, `keyframe_id`, `dimension`, `vector`, `created_at` |
 | `custom_fields` (1.1) | `id` | `name`, `type`, `unit`, `position`, `created_at` |
 | `custom_field_choices` (1.1) | `id` | `field_id`, `name`, `position` |
@@ -164,7 +164,7 @@ Roughly, for 100k items: the metadata is 0.5–1 GB (the active AI layer alone i
 - A schema migration that touches exported data must update the writer's mapping. A round-trip test (export, then import into an empty library, then compare) catches a mapping that wasn't updated.
 - `source_schema_version` in the manifest is for diagnostics only. The reader never decides anything from it.
 - The first implemented format (E07-S08) is `1.0`.
-- `1.1` (MFC-1227) adds the three tables of custom fields. A 1.0 package without them still opens; a 1.1 package that lacks one is refused, and an app that reads 1.0 ignores them.
+- `1.1` (MFC-1227) adds the three tables of custom fields, and `saved_searches.sort_field_id` (MFC-1228). An import maps that ID to the library's own field; a search whose field was deleted gets the default order: relevance, or the newest first if it has only filters. A 1.0 package without them still opens; a 1.1 package that lacks one is refused, and an app that reads 1.0 ignores them.
 
 ### What bumps which number
 

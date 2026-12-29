@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -166,21 +167,27 @@ internal sealed partial class LibraryPackageMerger
                 }
 
                 var filters = search.FiltersJson is { } json ? options.MapFilters(json, collections) : new PackageFilterMapping(null, 0);
+
+                // An order by a field that didn't come along, e.g. because it was deleted, is the default one: relevance for a
+                // search, the newest items first for filters alone, which have no relevance.
+                var sortField = search.SortFieldId is { } id && fieldMap.TryGetValue(id, out var field) ? field.Id : (Id<CustomField>?)null;
+                var hasSort = search.Sort != SortMode.CustomField || sortField is not null;
+                var defaultSort = search.Kind == SavedSearchKind.Text && string.IsNullOrWhiteSpace(search.Text) ? SortMode.Date : SortMode.Relevance;
                 var query = SavedSearchQuery.FromStored(
                     search.Kind,
                     search.Text,
                     filters.FiltersJson,
-                    search.Sort,
-                    search.SortDescending,
+                    hasSort ? search.Sort : defaultSort,
+                    !hasSort || search.SortDescending,
                     similar,
                     search.SimilarName,
                     search.ImageName,
                     search.ImageEmbedding is { } vector ? HalfVectorConverter.FromBytes(vector) : null,
                     search.ImageModelId is { } model ? await MapModelAsync(model, cancellationToken).ConfigureAwait(false) : null,
-                    search.ImageCopy);
+                    search.ImageCopy).WithSortField(sortField);
                 if (same is not null)
                 {
-                    if (!IsSameSearch(same, search.Name, query))
+                    if (!IsSameSearch(same, search.Name, query, search.SortFieldId))
                     {
                         libraryData = libraryData with { SavedSearchesKept = libraryData.SavedSearchesKept + 1 };
                     }
@@ -206,16 +213,16 @@ internal sealed partial class LibraryPackageMerger
         }
 
         // Compared as the package stores them: half-precision picture vectors, and picture names without a path. A name
-        // that an earlier import changed to "… (imported)" is the same.
-        private static bool IsSameSearch(SavedSearch own, string incomingName, SavedSearchQuery incoming)
+        // that an earlier import changed to "… (imported)" is the same, and so is the order by a field that is deleted here.
+        private static bool IsSameSearch(SavedSearch own, string incomingName, SavedSearchQuery incoming, Id<CustomField>? incomingField)
         {
             var query = own.Query;
             return (SavedSearch.IsSameName(own.Name, incomingName) || IsImportedName(own.Name, incomingName))
                 && query.Kind == incoming.Kind
                 && query.Text == incoming.Text
                 && query.FiltersJson == incoming.FiltersJson
-                && query.Sort == incoming.Sort
-                && query.SortDescending == incoming.SortDescending
+                && ((query.Sort == incoming.Sort && query.SortDescending == incoming.SortDescending && query.SortFieldId == incoming.SortFieldId)
+                    || (incoming.SortFieldId is null && query.SortFieldId is { } field && field == incomingField))
                 && query.SimilarItemIds.ToHashSet().SetEquals(incoming.SimilarItemIds)
                 && query.SimilarName == incoming.SimilarName
                 && FileName(query.ImageName) == FileName(incoming.ImageName)

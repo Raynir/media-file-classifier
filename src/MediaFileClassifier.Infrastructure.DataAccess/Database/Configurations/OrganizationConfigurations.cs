@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +71,9 @@ internal sealed class SavedSearchConfiguration : IEntityTypeConfiguration<SavedS
         builder.Property<string?>("FiltersJson");
         builder.Property<SortMode>("Sort");
         builder.Property<bool>("SortDescending");
+
+        // No foreign key: a deleted field keeps its row for a while only, and the saved search outlives it.
+        builder.Property<Id<CustomField>?>("SortFieldId");
         builder.Property<IReadOnlyList<Id<MediaItem>>>("SimilarItemIds").HasConversion(new ItemIdListConverter(), new ItemIdListComparer());
         builder.Property<string?>("SimilarName");
         builder.Property<string?>("ImageName");

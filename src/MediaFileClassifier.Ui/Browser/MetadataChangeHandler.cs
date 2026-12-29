@@ -3,6 +3,7 @@ using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Metadata;
+using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
 
 namespace MediaFileClassifier.Ui.Browser;
@@ -16,11 +17,13 @@ namespace MediaFileClassifier.Ui.Browser;
 /// <param name="grid">The thumbnail grid.</param>
 /// <param name="commands">The Favorite command.</param>
 /// <param name="details">The details panel, resolved when a change arrives.</param>
+/// <param name="results">The results, listed again when they're sorted by a custom field that changed.</param>
 /// <param name="navigation">The navigation panel, resolved when a change arrives, or <see langword="null"/> for none.</param>
 public sealed class MetadataChangeHandler(
     Func<ThumbnailGridViewModel> grid,
     FavoriteCommands commands,
     Func<DetailsPanelViewModel> details,
+    SearchResultSource results,
     Func<NavigationPanelViewModel>? navigation = null)
     : INotificationHandler<ItemsMetadataChanged>
 {
@@ -53,7 +56,8 @@ public sealed class MetadataChangeHandler(
                 details().History?.OnChanged(notification.ItemIds);
             }
 
-            _ = grid().RefreshNowAsync();
+            var isReordered = notification.Change.HasFlag(ItemMetadataChange.CustomFields) && results.OnCustomValuesChanged(notification.CustomFields);
+            _ = grid().RefreshNowAsync(isReordered);
         });
 
         return Task.CompletedTask;

@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Search;
@@ -37,6 +38,7 @@ public interface ISearchStore
     /// <param name="offset">Number of documents to skip.</param>
     /// <param name="limit">Maximum number of documents to return.</param>
     /// <param name="onlyDocumentIds">If given, only these documents, e.g. vector results to sort by date.</param>
+    /// <param name="sortField">The field <see cref="SortMode.CustomField"/> sorts by.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The page and the number of documents over all pages.</returns>
     Task<DocumentPage> ListAsync(
@@ -46,6 +48,7 @@ public interface ISearchStore
         int offset,
         int limit,
         IReadOnlyCollection<int>? onlyDocumentIds = null,
+        Id<CustomField>? sortField = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -115,6 +118,11 @@ public sealed record KeywordSearch(
     /// the page's own count. The page is the same either way.
     /// </summary>
     public bool NeedsTotal { get; init; } = true;
+
+    /// <summary>
+    /// Gets the field <see cref="SortMode.CustomField"/> sorts by.
+    /// </summary>
+    public Id<CustomField>? SortFieldId { get; init; }
 }
 
 /// <summary>

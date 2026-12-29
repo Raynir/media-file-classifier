@@ -1587,6 +1587,10 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("sort_descending");
 
+                    b.Property<string>("SortFieldId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("sort_field_id");
+
                     b.Property<long>("UpdatedAt")
                         .HasColumnType("INTEGER")
                         .HasColumnName("updated_at");

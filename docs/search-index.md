@@ -90,6 +90,25 @@ Benchmark at 100k items (MFC-762, 28 logical CPUs; ms):
 - **Search as you type sorted by name** (`--typing-sort Name`; the hybrid candidates are sorted in SQL): search p50 / p95 98 / 128 (1-2 letters), 125 / 474 (3-5), 203 / 436 (6+), 157 / 413 (all), no slower than relevance order in the same build (97 / 120, 130 / 519, 241 / 520, 186 / 501), which matches MFC-989.
 - **Upgrade to schema 12:** the first open of the 100k library took 8.5 s (the sort keys are filled when it opens) against 1.9 s afterwards. If the model is missing, the vector index isn't ready or encoding fails, the keyword results come back alone and `MediaSearchResults.Semantic` says why. The relevance cut per model is in `SemanticRelevanceThresholds`; a model without an entry shows every neighbour.
 
+### By a custom field (MFC-1228)
+
+- **Menu:** Number, Date, Choice and Rating fields follow the app's own orders under a divider, in the user's order. Number, Date and Rating start largest, newest and best first; a choice starts in the order of its list. Text fields aren't offered. Items without a value, or with a deleted choice, come last in both directions.
+- **Query:** `SearchSql.OrderBy` joins the value of each item (`custom_value` by its primary key, and the choice's position) and SQLite sorts the matching rows. Equal values follow the document ID in the direction of the sort. Nothing is read off an index, so the first page costs more than in a built-in order; the user accepted these times.
+- **Which fields exist** is read by `SortStatePersistence` when a library opens and by `SortFieldsHandler` after `CustomFieldsChanged`. When the field in use is deleted or becomes a Text field, `SearchResultSource` uses the default order but keeps the choice, so an undo brings the order back. A rename or a new place in the list changes only the menu.
+- **Edited values:** `MetadataChangeHandler` calls `SearchResultSource.OnCustomValuesChanged`, which drops the cached first pages and lists the results again if they're sorted by the field. `SetSortFields` drops the pages too, since choices may have a new order. Otherwise the ID list behind Shift+click would still be in the old order.
+- **Remembered** per library, in the library settings `search.fieldSort` and `browse.fieldSort`, because a field belongs to one library. `settings.json` keeps the last built-in order for the others.
+
+At 100k items, p50 in ms (`benchmarks -- sorts`):
+
+| Field | First page | First page, one media type | 90,000 items down |
+|---|--:|--:|--:|
+| Number | 78 | 175 | 356 |
+| Date | 81 | 182 | 397 |
+| Choice | 96 | 182 | 171 |
+| Rating | 90 | 176 | 160 |
+
+A word search sorted by a custom field takes 234 to 245 ms, against 205 ms by name.
+
 ## Search as you type (E09-S02)
 
 `SearchBarViewModel` searches 200 ms after the last keystroke (`DefaultDelay`; 300 ms until MFC-990), `SearchResultSource` cancels the search before it, and a search that was replaced never hands its answer on, even when it had finished. Two caches make going back instant: `SemanticQueryEncoder` keeps 256 query vectors, and `SearchPageCache` keeps the first page of the last 32 text searches (64 cached answers) (reset when the scope or items change; answers that lack the semantic search for a reason that can pass are never kept). The time from the last keystroke to the results is logged (`Search as you type: N ms ...`).

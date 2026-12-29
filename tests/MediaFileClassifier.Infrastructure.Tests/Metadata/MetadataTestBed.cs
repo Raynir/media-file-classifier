@@ -2,9 +2,16 @@ using System.Runtime.CompilerServices;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Infrastructure.Search;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
+using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Infrastructure.Tests.Search;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.UseCases;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.UndoBulkEdit;
@@ -70,7 +77,11 @@ internal sealed class MetadataTestBed : IAsyncDisposable
         var services = new ServiceCollection()
             .AddSingleton<ILibrarySession>(new TestSession(library.Library))
             .AddSingleton<TimeProvider>(library.Clock)
+            .AddSingleton<ISettingsStore, InMemorySettingsStore>()
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
+            .AddSingleton<ISearchIndex, SearchIndex>()
+            .AddSingleton<IAiProviderRegistry>(new AiProviderRegistry([], library.Clock))
+            .AddSingleton(FormatTestSupport.CreateRegistry())
             .AddUseCases()
             .AddSingleton<INotificationHandler<ItemsMetadataChanged>>(new Recorder(published, failPublishing))
             .BuildServiceProvider();

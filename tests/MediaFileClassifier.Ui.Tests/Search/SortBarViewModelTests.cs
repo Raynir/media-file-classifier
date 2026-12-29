@@ -1,6 +1,8 @@
 #pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.UseCases;
@@ -92,6 +94,67 @@ public sealed class SortBarViewModelTests
         Assert.True(button.IsVisible);
         window.Close();
     });
+
+    [Fact]
+    public Task CustomFields_FollowTheAppsOrders_UnderADivider_AndSortInTheirUsualDirection() => TestApp.RunAsync(() =>
+    {
+        var bar = Create(out var source);
+        var distance = Field("Distance", CustomFieldType.Number);
+        var event1 = Field("Event", CustomFieldType.Choice);
+        source.SetSortFields([distance, event1]);
+        Pump.Until(() => bar.Modes.Count == 6);
+
+        Assert.Equal(["Distance", "Event"], bar.Modes.Skip(4).Select(mode => mode.Text));
+        Assert.Equal("Distance", Assert.Single(bar.Modes, mode => mode.HasDivider).Text);
+
+        bar.SelectedMode = bar.Modes[4];
+        Assert.Equal(new SortChoice(SortMode.CustomField, Descending: true) { FieldId = distance.Id }, source.Sort);
+
+        // Another field is another order, though the mode is the same.
+        bar.SelectedMode = bar.Modes[5];
+        Assert.Equal(new SortChoice(SortMode.CustomField, Descending: false) { FieldId = event1.Id }, source.Sort);
+
+        bar.ToggleDirectionCommand.Execute(null);
+        Assert.Equal(new SortChoice(SortMode.CustomField, Descending: true) { FieldId = event1.Id }, source.Sort);
+    });
+
+    [Fact]
+    public Task RenamedOrDeletedField_ChangesTheMenu_AndTheSelection() => TestApp.RunAsync(() =>
+    {
+        var bar = Create(out var source);
+        var field = Field("Distance", CustomFieldType.Number);
+        source.SetSortFields([field]);
+        source.SetSort(SortChoice.Natural(field));
+        Pump.Until(() => bar.SelectedMode?.Text == "Distance");
+
+        source.SetSortFields([field with { Name = "Length" }]);
+        Pump.Until(() => bar.SelectedMode?.Text == "Length");
+
+        source.SetSortFields([]);
+        Pump.Until(() => bar.SelectedMode?.Mode == SortMode.Date);
+        Assert.Equal(4, bar.Modes.Count);
+    });
+
+    [Fact]
+    public Task Divider_IsOnTheFirstFieldsRowOnly() => TestApp.RunAsync(() =>
+    {
+        var bar = Create(out var source);
+        source.SetSortFields([Field("Distance", CustomFieldType.Number), Field("Stars", CustomFieldType.Rating)]);
+        Pump.Until(() => bar.Modes.Count == 6);
+        var view = new SortBarView { DataContext = bar };
+        var window = new Window { Width = 400, Height = 500, Content = view };
+        window.Show();
+        var combo = view.GetVisualDescendants().OfType<ComboBox>().Single();
+        combo.IsDropDownOpen = true;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var tops = Enumerable.Range(0, 6).Select(i => ((ComboBoxItem)combo.ContainerFromIndex(i)!).BorderThickness.Top);
+
+        Assert.Equal([0, 0, 0, 0, 1, 0], tops);
+        window.Close();
+    });
+
+    private static SortField Field(string name, CustomFieldType type) => new(Id<CustomField>.New(), name, type, []);
 
     private static SortBarViewModel Create(out SearchResultSource source)
     {

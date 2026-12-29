@@ -42,6 +42,7 @@ public sealed class CountSavedSearchQueryHandler(ILibrarySession session, SavedS
                 Filters = search.Filters,
                 Sort = search.Sort.Mode,
                 ReverseSort = search.Sort.ReverseSort,
+                SortFieldId = search.Sort.FieldId,
                 Limit = 1,
                 IncludeMatchedFields = false,
             },

@@ -150,15 +150,15 @@ A new write path that logs to the history and raises `IItemMetadataRepository.Ch
 
 `SidecarImporter` takes the title, description and keywords of a new file's sidecar as user values. The media stage calls it after the thumbnails and before the item is stored as imported, so an interrupted import reads the sidecar again, and pairing and analysis already find the values.
 
-- **When:** only at a file's first import, while it has no technical metadata yet, and if `LibrarySettings.ReadsSidecars` ("Read XMP sidecar files") is on. This switch is on by default and independent of writing (DNEW-575). Files already in the library, changed photos and later changes of a sidecar are not read (DNEW-577).
-- **What:** texts fill only empty user fields (DNEW-576). `ISidecarReader` reads `dc:title`, `dc:description` and `dc:subject` from `photo.jpg.xmp`, or else from `photo.xmp`, also when several files share that one.
+- **When:** only at a file's first import, while it has no technical metadata yet, and if `LibrarySettings.ReadsSidecars` ("Read XMP sidecar files") is on. This switch is on by default and independent of writing (D1286). Files already in the library, changed photos and later changes of a sidecar are not read (D1288).
+- **What:** texts fill only empty user fields (D1287). `ISidecarReader` reads `dc:title`, `dc:description` and `dc:subject` from `photo.jpg.xmp`, or else from `photo.xmp`, also when several files share that one.
 - **Left out and logged:** keywords the tag editor refuses (over 100 characters, with a comma or semicolon) or beyond 200 tags, and texts over the limit. Shortened or split values would be written back beside the originals.
 - **Spelling:** keywords keep theirs, apart from repeated spaces. A cleaned one would be added to the sidecar next to the original.
 - **Tag rules** apply (D1178): a renamed or merged tag is imported under its new name, and a blocked one isn't. The sidecar keeps the old keyword (D1206).
 - **`photo.jpg.png`** doesn't read `photo.jpg.xmp` while `photo.jpg` is there: that is the other file's sidecar.
 - **Removed values don't come back:** the user's own tags and texts that the edit history names, and rejected tags, are skipped when the item no longer shows them. AI tags that a later analysis dropped don't count. Files with the same name count too (`ListSameNameItemsAsync`), because a RAW file and its JPEG become a pair only after the import. After the history was cleared, only rejections are known.
 - **Pairs:** each file reads its own sidecar, and the pairing merges the values: all tags, and the picture's texts first.
-- **History:** one `Import` line named after the sidecar (DNEW-578, D1209). It has no job ID, because all values come in one write.
+- **History:** one `Import` line named after the sidecar (D1289, D1209). It has no job ID, because all values come in one write.
 - **Written back:** the import is a logged edit, so with writing on the synchronizer looks at the sidecar once and finds it unchanged. A text without a default language, or with blanks around it, is put right once. The import isn't announced with `ItemsMetadataChanged`, because the browser would reload for every photo. If `photo.xmp` is shared, each file gets its own `photo.jpg.xmp` (D1203).
 - **Unreadable sidecars** are logged and never fail the import. One that another program is writing is tried three times, 2 seconds apart.
 - **Values this app wrote earlier**, AI ones included, come back as user values, because a sidecar doesn't say who wrote them.

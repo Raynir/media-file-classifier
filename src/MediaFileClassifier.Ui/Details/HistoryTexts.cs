@@ -117,7 +117,7 @@ internal sealed class HistoryTexts(Localizer localizer)
     private static string TagText(ItemHistoryValue value) =>
         value.After?.Value?.Items.FirstOrDefault() ?? value.Before.Value?.Items.FirstOrDefault() ?? value.Key.Tag!.Value;
 
-    // "+" added, "−" removed, "⊘" rejected, "✓" only the source changed, as when an AI tag is accepted (DNEW-584).
+    // "+" added, "−" removed, "⊘" rejected, "✓" only the source changed, as when an AI tag is accepted (D1294).
     private static (string Sign, string Word) TagChange(ItemHistoryValue value)
     {
         var (had, after) = (Has(value.Before), value.After);

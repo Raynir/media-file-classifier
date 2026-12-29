@@ -43,6 +43,12 @@ public sealed class BulkEditorViewTests
         Assert.Equal("40 items changed.", view.FindControl<TextBlock>("ResultText")!.Text);
         Assert.True(view.FindControl<Button>("UndoButton")!.IsVisible);
 
+        // The message gets all the room beside Undo, so its last word can't wrap out of sight (MFC-517).
+        window.UpdateLayout();
+        var text = view.FindControl<TextBlock>("ResultText")!;
+        var undo = view.FindControl<Button>("UndoButton")!;
+        Assert.InRange(undo.Bounds.Left - text.Bounds.Right, 0, 12);
+
         editor.UndoAsync().GetAwaiter().GetResult();
         Dispatcher.UIThread.RunJobs();
 

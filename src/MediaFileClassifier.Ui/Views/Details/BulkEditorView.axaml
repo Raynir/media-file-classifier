@@ -127,11 +127,13 @@
             BorderBrush="{DynamicResource Brush.Border.Divider}"
             BorderThickness="0,1,0,0"
             Padding="{DynamicResource Padding.Panel}">
-      <DockPanel LastChildFill="False">
-        <TextBlock DockPanel.Dock="Left" Classes="Secondary" x:Name="ResultText" TextWrapping="Wrap" VerticalAlignment="Center"
+      <!-- A Grid, so the message gets all the width beside Undo: docked, it was given only its measured width and could
+           wrap its last word out of sight. -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Secondary" x:Name="ResultText" TextWrapping="Wrap" VerticalAlignment="Center"
                    Text="{Binding ResultMessage}" />
-        <Button DockPanel.Dock="Right" x:Name="UndoButton" Content="{l:Loc Bulk_Undo}" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
-      </DockPanel>
+        <Button Grid.Column="1" x:Name="UndoButton" Content="{l:Loc Bulk_Undo}" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+      </Grid>
     </Border>
 
     <ScrollViewer IsEnabled="{Binding !IsSaving}">

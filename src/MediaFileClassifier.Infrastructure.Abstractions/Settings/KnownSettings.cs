@@ -112,6 +112,19 @@ public static class KnownSettings
         "search.lastFilters", SettingScope.Library, SettingCategories.Library, "Setting_LastFilters", defaultValue: string.Empty);
 
     /// <summary>
+    /// The order by a custom field last used while searching (E07-S06). Mirrors <c>LibrarySettings.SearchFieldSort</c>. It
+    /// isn't registered, so the settings window doesn't list it.
+    /// </summary>
+    public static readonly TextSetting SearchFieldSort = new(
+        "search.fieldSort", SettingScope.Library, SettingCategories.Library, "Setting_SearchSort", defaultValue: string.Empty);
+
+    /// <summary>
+    /// The order by a custom field last used while browsing, like <see cref="SearchFieldSort"/>.
+    /// </summary>
+    public static readonly TextSetting BrowseFieldSort = new(
+        "browse.fieldSort", SettingScope.Library, SettingCategories.Library, "Setting_BrowseSort", defaultValue: string.Empty);
+
+    /// <summary>
     /// The collections expanded in the navigation panel's tree (E11-S04, D706), as IDs separated by commas. Mirrors
     /// <c>LibrarySettings.CollectionsExpanded</c>. It isn't registered, so the settings window doesn't list it.
     /// </summary>

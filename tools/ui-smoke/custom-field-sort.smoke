@@ -1,0 +1,66 @@
+# Sorting by custom fields (MFC-1228, E07-S06): the open Sort menu with the fields under a divider, the grid sorted by a
+# choice in both directions and by a rating, and the default order after the field is deleted, in both themes.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/custom-field-sort.smoke --out artifacts/ui-smoke/custom-field-sort
+
+window 1400x900
+command view.theme-light
+wait-for visible SetupWizardView
+focus SkipSetup
+key Enter
+wait-for hidden SetupWizardView
+library sample
+seed-custom-fields
+wait 500ms
+
+# The menu: the app's own orders, a divider, then Event, Rating and Distance; Source is a text and isn't there.
+focus SortMode
+key Alt+Down
+wait-for popup
+wait 300ms
+popup-shot 01-menu-light
+
+# Event, in the order of its list: the item with Wedding, the ones with Birthday, then the items without a value.
+popup-key End
+popup-key Up
+popup-key Up
+popup-key Enter
+wait 1s
+shot 02-event-light
+focus SortDirection
+key Space
+wait 1s
+shot 03-event-reversed-light
+
+# Rating, best first, in the dark theme.
+command view.theme-dark
+focus SortMode
+key Alt+Down
+wait-for popup
+wait 300ms
+popup-key Down
+wait 300ms
+popup-shot 04-menu-dark
+popup-key Enter
+wait 1s
+shot 05-rating-dark
+
+# Without the field the grid is in its default order again, and the menu has no Rating.
+start library.customFields
+wait-for dialog
+wait 500ms
+dialog-key Down
+wait 300ms
+dialog-click DeleteFieldButton
+wait 500ms
+dialog-click Delete
+wait 1s
+dialog-click CloseButton
+wait-for no-dialog
+wait 1s
+shot 06-field-deleted-dark
+focus SortMode
+key Alt+Down
+wait-for popup
+wait 300ms
+popup-shot 07-menu-without-rating-dark

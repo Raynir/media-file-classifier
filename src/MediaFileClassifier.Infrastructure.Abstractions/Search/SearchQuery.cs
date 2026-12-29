@@ -1,3 +1,5 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Search;
@@ -34,6 +36,11 @@ public sealed record SearchQuery
     /// Gets the order. <see cref="SortMode.Relevance"/> with neither text nor vector lists the newest imports first.
     /// </summary>
     public SortMode Sort { get; init; } = SortMode.Relevance;
+
+    /// <summary>
+    /// Gets the field <see cref="SortMode.CustomField"/> sorts by.
+    /// </summary>
+    public Id<CustomField>? SortFieldId { get; init; }
 
     /// <summary>
     /// Gets whether to reverse the sort's natural direction: name A to Z, and newest, largest or most relevant first.

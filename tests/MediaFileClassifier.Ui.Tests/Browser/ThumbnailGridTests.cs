@@ -350,6 +350,22 @@ public sealed class ThumbnailGridTests
     });
 
     [Fact]
+    public Task SelectionFocus_FollowsItsItem_WhenTheResultsAreReordered() => TestApp.RunAsync(() =>
+    {
+        var (grid, _, source, _) = Create(50);
+        var (window, _) = Show(grid);
+        grid.ClickAsync(5, SelectionGesture.Replace).GetAwaiter().GetResult();
+        var selected = source.Ids[5];
+
+        source.Move(5, 2);
+        grid.RefreshNowAsync(isReordered: true).GetAwaiter().GetResult();
+
+        Assert.True(grid.Selection.IsSelected(selected));
+        Assert.Equal((1, 2), (grid.Selection.Count, grid.Selection.FocusIndex));
+        window.Close();
+    });
+
+    [Fact]
     public Task Grid_ShowingScrollingAndResizing_LogsNoBindingCastWarnings() => TestApp.RunAsync(() =>
     {
         var sink = new BindingWarningSink();

@@ -28,6 +28,10 @@ dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- --i
 # scenarios with --only, and add --statistics yes for a library the user has compacted.
 dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- facets --only "Browse: Status" --runs 5
 
+# Lists sorted by custom fields against the built-in orders (MFC-1228), on a copy of a 100k-item library with a value of
+# each type on every item. Preparing the copy takes over a minute; --work keeps it for the next run.
+dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- sorts --work <dir> --runs 5
+
 # All options.
 dotnet run -c Release --project benchmarks/MediaFileClassifier.Benchmarks -- --help
 ```

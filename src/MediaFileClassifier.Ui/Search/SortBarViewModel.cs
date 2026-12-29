@@ -43,17 +43,19 @@ public sealed partial class SortBarViewModel : ViewModelBase
             new(SortMode.Manual, localizer.Get("Sort_Manual")),
         ];
         source.Changed += (_, _) => UiDispatch.Post(Sync);
+        source.SortFieldsChanged += (_, _) => UiDispatch.Post(Sync);
         Sync();
     }
 
     /// <summary>
-    /// Gets the modes offered now: every mode while searching, all but relevance while browsing.
+    /// Gets the modes offered now: every mode while searching, all but relevance while browsing, and then the custom
+    /// fields that can be sorted by, under a divider (E07-S06).
     /// </summary>
     public ObservableCollection<SortOptionViewModel> Modes { get; } = [];
 
     /// <summary>
-    /// Gets or sets the mode chosen. Picking another one sorts by it in its usual direction: names A to Z, the others
-    /// newest or largest first.
+    /// Gets or sets the mode chosen. Picking another one sorts by it in its usual direction: names A to Z and
+    /// choices in the order of their list, the others newest or largest first.
     /// </summary>
     [ObservableProperty]
     public partial SortOptionViewModel? SelectedMode { get; set; }
@@ -111,9 +113,9 @@ public sealed partial class SortBarViewModel : ViewModelBase
 
     partial void OnSelectedModeChanged(SortOptionViewModel? value)
     {
-        if (!isSyncing && value is not null && value.Mode != source.Sort.Mode)
+        if (!isSyncing && value is not null && !value.Matches(source.Sort))
         {
-            source.SetSort(value.Mode == SortMode.Manual ? SortChoice.ManualOrder : SortChoice.Natural(value.Mode));
+            source.SetSort(value.Field is { } field ? SortChoice.Natural(field) : value.Mode == SortMode.Manual ? SortChoice.ManualOrder : SortChoice.Natural(value.Mode));
         }
     }
 
@@ -128,7 +130,7 @@ public sealed partial class SortBarViewModel : ViewModelBase
                 SortMode.Relevance => source.IsSearchContext,
                 SortMode.Manual => source.IsCollectionOpen && !source.IsSearchContext,
                 _ => true,
-            }).ToList();
+            }).Concat(source.SortFields.Select((field, i) => new SortOptionViewModel(SortMode.CustomField, field.Name, field, HasDivider: i == 0))).ToList();
             if (!Modes.SequenceEqual(offered))
             {
                 Modes.Clear();
@@ -139,7 +141,7 @@ public sealed partial class SortBarViewModel : ViewModelBase
             }
 
             var sort = source.Sort;
-            SelectedMode = offered.FirstOrDefault(option => option.Mode == sort.Mode);
+            SelectedMode = offered.FirstOrDefault(option => option.Matches(sort));
             IsDescending = sort.Descending;
             IsDirectionVisible = sort.Mode is not (SortMode.Relevance or SortMode.Manual);
             SortTip = localizer.Get(source.IsManualPaused ? "Sort_ManualPaused" : "Sort_Label");

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
@@ -82,6 +83,7 @@ internal sealed record PackageSavedSearch(
     string? FiltersJson,
     SortMode Sort,
     bool SortDescending,
+    Id<CustomField>? SortFieldId,
     IReadOnlyList<Guid> SimilarItemIds,
     string? SimilarName,
     string? ImageName,
@@ -611,10 +613,14 @@ internal sealed class PackageRows(SqliteConnection connection)
 
     public List<PackageSavedSearch> ReadSavedSearches(ref int skipped)
     {
+        // Packages of format 1.0 have no sort_field_id.
+        using var columns = Command($"SELECT count(*) FROM pragma_table_info('{T.SavedSearches}') WHERE name = 'sort_field_id'");
+        var sortField = Convert.ToInt32(columns.ExecuteScalar(), CultureInfo.InvariantCulture) > 0 ? "sort_field_id" : "NULL";
         using var command = Command(
             $"""
             SELECT id, name, kind, query_text, filters_json, sort, sort_descending, similar_item_ids, similar_name,
-                image_name, image_embedding, image_model_id, image_copy, created_at, updated_at
+                image_name, image_embedding, image_model_id, image_copy, created_at, updated_at,
+                {sortField}
             FROM {T.SavedSearches} ORDER BY id
             """);
         using var reader = command.ExecuteReader();
@@ -636,6 +642,7 @@ internal sealed class PackageRows(SqliteConnection connection)
                 reader.IsDBNull(4) ? null : reader.GetString(4),
                 sort,
                 reader.GetInt64(6) != 0,
+                reader.IsDBNull(15) ? null : new Id<CustomField>(PackageEncoding.ReadGuid((byte[])reader[15])),
                 reader.IsDBNull(7)
                     ? []
                     : [.. (JsonSerializer.Deserialize(reader.GetString(7), DataAccessJsonContext.Default.StringArray) ?? []).Select(Guid.Parse)],

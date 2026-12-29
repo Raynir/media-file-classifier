@@ -95,6 +95,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     private bool restoringSize;
     private bool refreshing;
     private bool refreshAgain;
+    private bool reordered;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ThumbnailGridViewModel"/> class.
@@ -849,9 +850,12 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// Reloads the results now instead of after the usual delay, e.g. when a favorite changed (E11-S01), so every
     /// tile updates at once.
     /// </summary>
+    /// <param name="isReordered">Whether items may have moved among the results, so the selection's focus has to follow
+    /// its item even if their number is the same.</param>
     /// <returns>A task that completes when the results are reloaded.</returns>
-    public Task RefreshNowAsync()
+    public Task RefreshNowAsync(bool isReordered = false)
     {
+        reordered |= isReordered;
         refreshTimer.Stop();
         return isActive ? RefreshAsync() : Task.CompletedTask;
     }
@@ -1036,7 +1040,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         }
 
         pages.Invalidate(resetScroll ? 0 : shift);
-        var moved = count != Count || shift != 0;
+        var moved = count != Count || shift != 0 || reordered;
+        reordered = false;
         if (count != Count || resetScroll)
         {
             Count = count;

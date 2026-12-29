@@ -110,6 +110,17 @@ public sealed record LibrarySettings
     }
 
     /// <summary>
+    /// Gets the order by a custom field last used while searching, as the search's own text, or an empty string if the
+    /// order was another one. It's kept per library because a custom field belongs to one (E07-S06).
+    /// </summary>
+    public string SearchFieldSort { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the order by a custom field last used while browsing, like <see cref="SearchFieldSort"/>.
+    /// </summary>
+    public string BrowseFieldSort { get; init; } = string.Empty;
+
+    /// <summary>
     /// Gets the filters in force when the library was last used, as the search's own JSON, or an empty string if none
     /// were saved. They're kept per library because folders and tags belong to one (D314).
     /// </summary>

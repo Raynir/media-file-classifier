@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.Search"
+             xmlns:views="using:MediaFileClassifier.Ui.Views.Search"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              x:Class="MediaFileClassifier.Ui.Views.Search.SortBarView"
              x:DataType="vm:SortBarViewModel">
@@ -8,6 +9,14 @@
     The sort control at the end of the results header (E10-S04-T02), as in the wireframe's "Relevance" dropdown, with a
     direction button that hides for relevance. Provisional until the T00 design is signed off.
   -->
+  <UserControl.Styles>
+    <!-- The divider is on the list's row, not in the item template, which also draws the closed control. -->
+    <Style Selector="ComboBoxItem" x:DataType="vm:SortOptionViewModel">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Divider}" />
+      <Setter Property="BorderThickness" Value="{Binding HasDivider, Converter={x:Static views:SortBarView.DividerAbove}}" />
+    </Style>
+  </UserControl.Styles>
+
   <StackPanel Orientation="Horizontal"
               Spacing="{DynamicResource Space.XS}"
               Margin="{DynamicResource Padding.Compact}"
@@ -16,12 +25,13 @@
               ItemsSource="{Binding Modes}"
               SelectedItem="{Binding SelectedMode}"
               MinWidth="120"
+              MaxWidth="240"
               VerticalAlignment="Center"
               AutomationProperties.Name="{l:Loc Sort_Label}"
               ToolTip.Tip="{Binding SortTip}">
       <ComboBox.ItemTemplate>
         <DataTemplate x:DataType="vm:SortOptionViewModel">
-          <TextBlock Text="{Binding Text}" />
+          <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>

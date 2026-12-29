@@ -83,6 +83,7 @@ public sealed class FindSimilarQueryHandler(ISearchIndex index, ILibrarySession 
                 Filter = request.Filters.ApplyTo(request.Filter, filters),
                 Sort = request.Sort,
                 ReverseSort = request.ReverseSort,
+                SortFieldId = request.SortFieldId,
                 Offset = request.Offset,
                 Limit = request.Limit,
                 IncludeMatchedFields = false,

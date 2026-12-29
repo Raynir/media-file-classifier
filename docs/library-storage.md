@@ -188,6 +188,7 @@ The schema is built with EF Core from the domain entities (`docs/domain-model.md
   - A deleted field or choice keeps its row with `deleted_at` and `deleted_by` (the operation), so the history can name it and an undo can bring it back. Every query of live fields must filter on `deleted_at`; the unique name indexes do. Pruning the history must delete the rows of the operations it removes.
   - `custom_value` repeats the field's `type`. `text` holds a text, `choice_id` a choice, and `number` a number, a date (`DateOnly.DayNumber`) or a rating, so filters and sorting use one index (`field_id`, `number`, `item_id`).
   - Texts and choice names are in `search_text.other`.
+  - **Saved searches (schema 38):** `saved_search.sort_field_id` is the field a search is sorted by, null for the built-in orders. It has no foreign key: the ID stays when the field is deleted, so an undo brings the order back, and until then the search runs in the default order.
   - `package_import_conflict.custom_field_id` names the field of an import conflict.
 - **Metadata updates:** `IItemMetadataRepository.UpdateAsync` loads the item's rows into an `ItemMetadata`, applies the domain change, and replaces the item's rows, all in one write.
 

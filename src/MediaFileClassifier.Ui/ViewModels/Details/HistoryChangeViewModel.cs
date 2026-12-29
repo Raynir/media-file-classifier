@@ -10,7 +10,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Details;
 /// <param name="Label">The field's name.</param>
 /// <param name="Was">The value before, or <see langword="null"/> for the tags.</param>
 /// <param name="Now">The value the change left, or <see langword="null"/> for the tags and where the history can't tell.</param>
-/// <param name="WasSource">The source of <paramref name="Was"/>, only when both read the same (DNEW-584).</param>
+/// <param name="WasSource">The source of <paramref name="Was"/>, only when both read the same (D1294).</param>
 /// <param name="NowSource">The source of <paramref name="Now"/>, only when both read the same.</param>
 /// <param name="Tags">The tags with their signs, or <see langword="null"/> for a field.</param>
 /// <param name="Blocked">Why there's no Restore button, or <see langword="null"/> when there is one.</param>

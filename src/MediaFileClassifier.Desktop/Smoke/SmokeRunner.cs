@@ -1552,6 +1552,13 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     {
         SmokeScript.TryParseKey(gestureText, out var parsed);
         var gesture = parsed!;
+        var bound = (target as InputElement)?.KeyBindings.FirstOrDefault(b => b.Gesture.Key == gesture.Key && b.Gesture.KeyModifiers == gesture.KeyModifiers);
+        if (bound?.Command is { } command && command.CanExecute(bound.CommandParameter))
+        {
+            command.Execute(bound.CommandParameter);
+            return "key binding";
+        }
+
         foreach (var routedEvent in new[] { InputElement.KeyDownEvent, InputElement.KeyUpEvent })
         {
             target.RaiseEvent(new KeyEventArgs

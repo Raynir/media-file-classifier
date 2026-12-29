@@ -24,6 +24,8 @@ public static class FilterEditorFactory
         FilterValueKind.Resolution => new ResolutionFilterViewModel(filter, localizer),
         FilterValueKind.Boolean when filter is ITickBoxFilter => new BooleanFilterViewModel(filter, localizer),
         FilterValueKind.Boolean => new YesNoFilterViewModel(filter, localizer),
+        FilterValueKind.SingleSelect => new SingleSelectFilterViewModel(filter, localizer),
+        FilterValueKind.Text => new TextFilterViewModel(filter, localizer, clock),
         FilterValueKind.IncludeExclude => new TagFilterViewModel(filter, localizer),
         _ => throw new ArgumentOutOfRangeException(nameof(filter), filter.Kind, $"Filter {filter.Id} has a kind without a control."),
     };
@@ -38,7 +40,7 @@ public static class FilterEditorFactory
     /// <returns>The control, or <see langword="null"/>.</returns>
     public static FilterEditorViewModel? TryCreate(IFilterDefinition filter, Localizer localizer, TimeProvider? clock = null) =>
         filter.Kind is FilterValueKind.MultiSelect or FilterValueKind.Range or FilterValueKind.DateRange or FilterValueKind.Resolution
-            or FilterValueKind.Boolean or FilterValueKind.IncludeExclude
+            or FilterValueKind.Boolean or FilterValueKind.IncludeExclude or FilterValueKind.SingleSelect or FilterValueKind.Text
             ? Create(filter, localizer, clock)
             : null;
 }

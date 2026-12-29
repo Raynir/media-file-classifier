@@ -17,10 +17,12 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     /// <param name="localizer">The localized texts.</param>
     /// <param name="depth">How deep it sits in a tree of options (E11-S04), 0 for the top level.</param>
     /// <param name="hasChildren">Whether it has sub-options, so it offers the + subs toggle.</param>
-    public FilterOptionViewModel(string value, string text, Localizer localizer, int depth = 0, bool hasChildren = false)
+    /// <param name="label">What the accessible name says instead of the text, or <see langword="null"/>.</param>
+    public FilterOptionViewModel(string value, string text, Localizer localizer, int depth = 0, bool hasChildren = false, string? label = null)
     {
         Value = value;
         Text = text;
+        Label = label ?? text;
         Depth = depth;
         HasChildren = hasChildren;
         Facet = new FacetCountViewModel(localizer);
@@ -45,7 +47,9 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     /// <summary>
     /// Gets the accessible name of the check box: the text and the count.
     /// </summary>
-    public string AccessibleName => Facet.Name(Text);
+    public string AccessibleName => Facet.Name(Label);
+
+    private string Label { get; }
 
     /// <summary>
     /// Gets how deep the option sits in a tree of options (E11-S04), 0 for the top level.

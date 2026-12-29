@@ -13,6 +13,7 @@ using MediaFileClassifier.UseCases.CustomFields.CreateCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomFieldChoice;
 using MediaFileClassifier.UseCases.CustomFields.GetCustomFields;
+using MediaFileClassifier.UseCases.CustomFields.GetCustomFieldSearches;
 using MediaFileClassifier.UseCases.CustomFields.ReorderCustomFields;
 using MediaFileClassifier.UseCases.CustomFields.UndoCustomFieldOperation;
 using MediaFileClassifier.UseCases.CustomFields.UpdateCustomField;
@@ -57,6 +58,9 @@ internal sealed class CustomFieldsBed
 
         public List<DeletedCustomField> Deleted { get; } = [];
 
+        // The names of the saved searches that filter by a field.
+        public List<string> Searches { get; } = [];
+
         public List<object> Changes { get; } = [];
 
         public CustomFieldTypeCheck Check { get; set; } = new(0, [], 0);
@@ -67,6 +71,7 @@ internal sealed class CustomFieldsBed
         protected override object? Handle(object request) => request switch
         {
             GetCustomFieldsQuery => new CustomFieldsView([.. Fields], new CustomFieldUsage(FieldUsage, ChoiceUsage), [.. Deleted]),
+            GetCustomFieldSearchesQuery => (IReadOnlyList<string>)[.. Searches],
             GetHistorySettingsQuery => new HistorySettings(HistoryRetention.OneYear, DateTimeOffset.UnixEpoch),
             CheckCustomFieldTypeQuery => Check,
             CreateCustomFieldCommand create => Change(create, () => Create(create)),

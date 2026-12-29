@@ -15,7 +15,68 @@
   
 
 
+  <UserControl.Resources>
+    <!-- "No value" of a custom field, with its count (E07-S06). -->
+    <DataTemplate x:Key="NoValueBox" DataType="vm:FilterOptionViewModel" x:DataType="vm:FilterOptionViewModel">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                   Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                   Margin="{DynamicResource Padding.Compact}" />
+        <CheckBox Classes="FacetValue" Classes.Zero="{Binding Facet.IsZero}"
+                  Content="{Binding Text}" IsChecked="{Binding IsChecked}"
+                  AutomationProperties.Name="{Binding AccessibleName}" />
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
   <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:SingleSelectFilterViewModel" x:DataType="vm:SingleSelectFilterViewModel">
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <TextBlock Classes="Secondary" Text="{Binding Title}" />
+        <ComboBox ItemsSource="{Binding Options}"
+                  SelectedItem="{Binding Selected}"
+                  HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{Binding BoxName}">
+          <ComboBox.Styles>
+            <Style Selector="ComboBoxItem" x:DataType="vm:FilterOptionViewModel">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+              <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+            </Style>
+          </ComboBox.Styles>
+          <ComboBox.SelectionBoxItemTemplate>
+            <DataTemplate x:DataType="vm:FilterOptionViewModel">
+              <TextBlock Text="{Binding Text}" />
+            </DataTemplate>
+          </ComboBox.SelectionBoxItemTemplate>
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:FilterOptionViewModel">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                           Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                           Margin="{DynamicResource Padding.Compact}" />
+                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:TextFilterViewModel" x:DataType="vm:TextFilterViewModel">
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <TextBlock Classes="Secondary" Text="{Binding Title}" />
+        <TextBox Text="{Binding Text}"
+                 MaxLength="{x:Static vm:TextFilterViewModel.MaxLength}"
+                 PlaceholderText="{l:Loc Filter_Contains}"
+                 AutomationProperties.Name="{Binding BoxName}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ApplyCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <ContentControl Content="{Binding NoValue}" IsVisible="{Binding HasNoValue}" ContentTemplate="{StaticResource NoValueBox}" />
+      </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="vm:ResolutionFilterViewModel" x:DataType="vm:ResolutionFilterViewModel">
       <StackPanel Spacing="{DynamicResource Space.XS}">
         <TextBlock Classes="Secondary" Text="{Binding Title}" />
@@ -50,7 +111,7 @@
                IsVisible="{Binding HasSearch}"
                PlaceholderText="{Binding SearchPrompt}"
                AutomationProperties.Name="{Binding SearchPrompt}" />
-      <ItemsControl ItemsSource="{Binding VisibleOptions}">
+      <ItemsControl ItemsSource="{Binding VisibleOptions}" AutomationProperties.Name="{Binding ListName}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterOptionViewModel">
             <DockPanel Margin="{Binding Indent}">
@@ -97,6 +158,7 @@
                               HorizontalAlignment="Stretch"
                               AutomationProperties.Name="{Binding ToName}" />
         </Grid>
+        <ContentControl Content="{Binding NoValue}" IsVisible="{Binding HasNoValue}" ContentTemplate="{StaticResource NoValueBox}" />
       </StackPanel>
           </StackPanel>
     </DataTemplate>
@@ -147,6 +209,7 @@
                      TextWrapping="Wrap"
                      AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
+        <ContentControl Content="{Binding NoValue}" IsVisible="{Binding HasNoValue}" ContentTemplate="{StaticResource NoValueBox}" />
       </StackPanel>
     </DataTemplate>
 

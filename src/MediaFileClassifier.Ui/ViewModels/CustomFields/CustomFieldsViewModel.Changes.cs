@@ -10,6 +10,7 @@ using MediaFileClassifier.UseCases.CustomFields;
 using MediaFileClassifier.UseCases.CustomFields.CreateCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomFieldChoice;
+using MediaFileClassifier.UseCases.CustomFields.GetCustomFieldSearches;
 using MediaFileClassifier.UseCases.CustomFields.UndoCustomFieldOperation;
 using MediaFileClassifier.UseCases.CustomFields.UpdateCustomField;
 using Microsoft.Extensions.Logging;
@@ -284,7 +285,8 @@ public sealed partial class CustomFieldsViewModel
             && !await dialogs.ConfirmAsync(new DeleteFieldQuestionViewModel(
                 localizer.Format("CustomFields_DeleteFieldTitle", field.Name),
                 localizer.Format(count == 1 ? "CustomFields_DeleteFieldValues_One" : "CustomFields_DeleteFieldValues_Other", count),
-                undoForText)))
+                undoForText,
+                await UsedInSearchesAsync(field.Id))))
         {
             return;
         }
@@ -309,6 +311,22 @@ public sealed partial class CustomFieldsViewModel
         if (await ReadAsync())
         {
             Open(Fields.Count > 0 ? Fields[Math.Clamp(index, 0, Fields.Count - 1)].Id : null);
+        }
+    }
+
+    // Which saved searches lose a filter with the field. Without an answer the question still comes.
+    private async Task<string?> UsedInSearchesAsync(Id<CustomField> field)
+    {
+        try
+        {
+            var names = await sender.Send(new GetCustomFieldSearchesQuery(field));
+            return names.Count == 0
+                ? null
+                : localizer.Format(names.Count == 1 ? "CustomFields_UsedInSearches_One" : "CustomFields_UsedInSearches_Other", names.Count, string.Join(", ", names));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
         }
     }
 

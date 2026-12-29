@@ -81,6 +81,14 @@ internal abstract class CustomFieldFilter<TValue>(CustomFieldDefinition definiti
         $"""SELECT v."item_id" FROM "custom_value" v WHERE v."field_id" = {sql.Parameter(definition.Field.Id.Value.ToString())}{(condition is null ? string.Empty : $" AND {condition}")}""";
 
     /// <summary>
+    /// Builds the left side of an <c>IN</c>. The plus keeps SQLite from starting with the matching items and sorting them
+    /// all, which takes twice as long when half the library matches: it reads the page in order and tests each item.
+    /// </summary>
+    /// <param name="sql">The SQL builder.</param>
+    /// <returns>The item's ID.</returns>
+    protected static string Item(IFilterSql sql) => "+" + sql.ItemId;
+
+    /// <summary>
     /// Builds the filter's condition.
     /// </summary>
     /// <param name="sql">The SQL builder.</param>
@@ -92,12 +100,12 @@ internal abstract class CustomFieldFilter<TValue>(CustomFieldDefinition definiti
         var parts = new List<string>(2);
         if (condition is not null)
         {
-            parts.Add($"{sql.ItemId} IN ({Items(sql, condition)})");
+            parts.Add($"{Item(sql)} IN ({Items(sql, condition)})");
         }
 
         if (orNone)
         {
-            parts.Add($"{sql.ItemId} NOT IN ({Items(sql, null)})");
+            parts.Add($"{Item(sql)} NOT IN ({Items(sql, null)})");
         }
 
         return parts.Count == 0 ? "0" : string.Join(" OR ", parts);
@@ -145,6 +153,9 @@ internal sealed class CustomNumberFilter(CustomFieldDefinition definition, int o
 
     /// <inheritdoc />
     public double? Maximum => null;
+
+    /// <inheritdoc />
+    public RangeFormat Format => RangeFormat.Exact;
 
     /// <inheritdoc />
     public override FilterValue GetFacetValue(string value, FilterValue? current) => new RangeValue(null, null) { OrNone = true };
@@ -267,7 +278,7 @@ internal sealed class CustomChoiceFilter(CustomFieldDefinition definition, int o
         var parts = new List<string>(2);
         if (choices.Count > 0)
         {
-            parts.Add($"""{sql.ItemId} IN (SELECT v."item_id" FROM "custom_value" v WHERE v."choice_id" IN ({string.Join(", ", choices)}))""");
+            parts.Add($"""{Item(sql)} IN (SELECT v."item_id" FROM "custom_value" v WHERE v."choice_id" IN ({string.Join(", ", choices)}))""");
         }
 
         if (choices.Count < value.Values.Count)

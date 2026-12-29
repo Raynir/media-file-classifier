@@ -242,6 +242,11 @@ public sealed class SavedSearchManager
 
         ShowSearch?.Invoke(search);
         SetOpened(new OpenedSearch(id, opened.Name, search));
+        if (opened.IsFieldGone)
+        {
+            notifications.Notify(new Notification(localizer.Get("SavedSearch_FilterGone"), NotificationSeverity.Warning, Key: ToastKey));
+        }
+
         return true;
     }
 

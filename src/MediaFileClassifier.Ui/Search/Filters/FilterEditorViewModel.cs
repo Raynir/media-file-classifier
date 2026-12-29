@@ -21,7 +21,7 @@ public abstract class FilterEditorViewModel : ViewModelBase
     {
         Definition = definition;
         Localizer = localizer;
-        Title = localizer.Get(definition.DisplayNameKey);
+        Title = definition.DisplayName ?? localizer.Get(definition.DisplayNameKey);
     }
 
     /// <summary>

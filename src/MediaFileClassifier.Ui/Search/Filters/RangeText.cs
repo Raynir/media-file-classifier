@@ -1,4 +1,5 @@
 using System.Globalization;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Ui.Localization;
 
@@ -32,9 +33,10 @@ public static class RangeText
         {
             RangeFormat.Duration => Seconds(text, culture),
             RangeFormat.FileSize => Bytes(text, culture),
+            RangeFormat.Exact => CustomFieldFormat.TryReadNumber(text, culture, out var exact) ? exact.Number : null,
             _ => Number(text, culture),
         };
-        return value is { } number && double.IsFinite(number) && (format == RangeFormat.Number || (number >= 0 && number <= Limit(format))) ? number : null;
+        return value is { } number && double.IsFinite(number) && (format is RangeFormat.Number or RangeFormat.Exact || (number >= 0 && number <= Limit(format))) ? number : null;
     }
 
     /// <summary>
@@ -48,6 +50,9 @@ public static class RangeText
     {
         RangeFormat.Duration => Length(TimeSpan.FromSeconds(Math.Clamp(Math.Round(value), 0, MaxSeconds)), culture),
         RangeFormat.FileSize => (value / Megabyte).ToString("0.##", culture),
+        // A decimal has no rounding noise, but holds nothing beyond 28 digits.
+        RangeFormat.Exact when Math.Abs(value) < 1e28 => ((decimal)value).ToString("0.###############", culture),
+        RangeFormat.Exact => value.ToString(culture),
         _ => value.ToString("0.##", culture),
     };
 

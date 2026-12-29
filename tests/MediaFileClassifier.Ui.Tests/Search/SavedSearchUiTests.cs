@@ -109,6 +109,21 @@ public sealed class SavedSearchUiTests
         Assert.Equal("Filtered search", app.Star.Form!.Name);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Open_WithAFilterOfADeletedField_SaysSo(bool gone) => TestApp.RunAsync(async () =>
+    {
+        var app = new App(localizer);
+        app.Sender.Add("Weddings", new SearchDefinition("beach", FilterState.Empty, SortChoice.SearchDefault));
+        app.Sender.IsFieldGone = gone;
+
+        Assert.True(await app.Manager.OpenAsync(app.Sender.Saved.Single().Id));
+
+        Assert.Equal("beach", app.Source.Text);
+        Assert.Equal(gone ? ["A filter of this search no longer exists."] : [], app.Notifications.Raised.Select(raised => raised.Message));
+    });
+
     [Fact]
     public Task NameField_ChecksTheRuleAsYouType() => TestApp.RunAsync(async () =>
     {
@@ -342,6 +357,9 @@ internal sealed class StoreSender : FakeSender
 
     public Exception? Failure { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether an opened search had a filter of a deleted field.</summary>
+    public bool IsFieldGone { get; set; }
+
     public int SearchCount { get; private set; }
 
     /// <summary>Gets or sets the count a saved text search finds; the length of its text unless set.</summary>
@@ -411,7 +429,7 @@ internal sealed class StoreSender : FakeSender
             case CountSavedSearchQuery count:
                 return Count(count.Id);
             case OpenSavedSearchQuery open:
-                return Find(open.Id) is { } opened ? new OpenedSavedSearch(opened.Name, opened.Search) : null;
+                return Find(open.Id) is { } opened ? new OpenedSavedSearch(opened.Name, opened.Search, IsFieldGone) : null;
             default:
                 return base.Handle(request);
         }

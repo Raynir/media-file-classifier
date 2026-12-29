@@ -45,4 +45,7 @@ public enum RangeFormat
 
     /// <summary>Values in bytes; a plain number typed is megabytes, and <c>500 KB</c> and <c>1.5 GB</c> work too.</summary>
     FileSize,
+
+    /// <summary>Numbers with all their digits, read as the values of a number field are.</summary>
+    Exact,
 }

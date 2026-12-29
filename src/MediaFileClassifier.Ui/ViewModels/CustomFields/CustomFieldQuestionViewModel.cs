@@ -30,12 +30,17 @@ public abstract partial class CustomFieldQuestionViewModel(string title) : ViewM
 /// <summary>
 /// Whether to delete a field that has values.
 /// </summary>
-public sealed class DeleteFieldQuestionViewModel(string title, string valuesText, string undoText) : CustomFieldQuestionViewModel(title)
+public sealed class DeleteFieldQuestionViewModel(string title, string valuesText, string undoText, string? searchesText = null) : CustomFieldQuestionViewModel(title)
 {
     /// <summary>
     /// Gets how many items lose a value.
     /// </summary>
     public string ValuesText { get; } = valuesText;
+
+    /// <summary>
+    /// Gets which saved searches filter by the field, or <see langword="null"/> for none.
+    /// </summary>
+    public string? SearchesText { get; } = searchesText;
 
     /// <summary>
     /// Gets how long it can be undone.

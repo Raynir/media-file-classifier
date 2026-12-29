@@ -36,6 +36,7 @@ internal static class FieldFilterBenchmark
           --source <dir>  Library to copy, read-only (default: C:\gb2\data\libs\Bench.mfc).
           --work <dir>    Where the copy is kept and reused (default: %TEMP%\mfc-field-bench).
           --runs 10       Runs per scenario, after two warm-up runs.
+          --counts yes    "no" leaves out the counts of the panel, which take most of the time.
         """;
 
     private static readonly (string Name, CustomFieldType Type, int EveryNth)[] Fields =
@@ -53,6 +54,7 @@ internal static class FieldFilterBenchmark
         var source = @"C:\gb2\data\libs\Bench.mfc";
         var work = Path.Combine(Path.GetTempPath(), "mfc-field-bench");
         var runs = 10;
+        var counts = true;
         for (var i = 0; i < args.Length; i += 2)
         {
             var value = i + 1 < args.Length ? args[i + 1] : throw new ArgumentException($"{args[i]} needs a value.");
@@ -66,6 +68,9 @@ internal static class FieldFilterBenchmark
                     break;
                 case "--runs":
                     runs = int.Parse(value, CultureInfo.InvariantCulture);
+                    break;
+                case "--counts":
+                    counts = value != "no";
                     break;
                 default:
                     throw new ArgumentException($"Unknown option {args[i]}.{Environment.NewLine}{Usage}");
@@ -126,8 +131,8 @@ internal static class FieldFilterBenchmark
             [
                 await TimeAsync(runs, () => index.SearchAsync(new SearchQuery { Filter = filter, Sort = SortMode.Date })),
                 await TimeAsync(runs, () => index.SearchAsync(new SearchQuery { Text = "img", Filter = filter })),
-                await TimeAsync(runs, () => CountAsync(string.Empty, state)),
-                await TimeAsync(runs, () => CountAsync("img", state)),
+                counts ? await TimeAsync(runs, () => CountAsync(string.Empty, state)) : "-",
+                counts ? await TimeAsync(runs, () => CountAsync("img", state)) : "-",
             ];
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {name} | {items:N0} | {string.Join(" | ", cells)} |"));
         }

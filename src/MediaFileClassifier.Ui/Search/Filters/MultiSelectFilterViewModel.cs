@@ -15,6 +15,9 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, 
     // A list longer than this gets a search box (E11-S02-T05).
     private const int SearchThreshold = 8;
 
+    // The choices of a custom field, without "No value" (E07-S06).
+    private const int ChoiceSearchThreshold = 10;
+
     private readonly Dictionary<string, string> names = new(StringComparer.Ordinal);
     private FacetCounts? counts;
     private IReadOnlyList<string> pending = [];
@@ -48,12 +51,18 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, 
     /// <summary>
     /// Gets a value indicating whether the list is long enough to show a search box.
     /// </summary>
-    public bool HasSearch => Options.Count > SearchThreshold;
+    public bool HasSearch => IsCustomField ? Options.Count - 1 > ChoiceSearchThreshold : Options.Count > SearchThreshold;
 
     /// <summary>
     /// Gets the search box's placeholder and accessible name, which says what the list holds.
     /// </summary>
-    public string SearchPrompt => Localizer.Get(Id == "file-format" ? "Filter_Format_Search" : "Filter_Collection_Search");
+    public string SearchPrompt => Localizer.Get(
+        IsCustomField ? "Filter_Choice_Search" : Id == "file-format" ? "Filter_Format_Search" : "Filter_Collection_Search");
+
+    /// <summary>
+    /// Gets the accessible name of the list.
+    /// </summary>
+    public string ListName => Localizer.Format("Filter_NameFilter", Title);
 
     /// <summary>
     /// Gets a value indicating whether a search matches no option.
@@ -64,6 +73,8 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, 
     /// Gets a value indicating whether the options stand for things that can go away (see <see cref="IFilterOptions.ValuesAreEntities"/>).
     /// </summary>
     public bool ValuesAreEntities => Definition is IFilterOptions { ValuesAreEntities: true };
+
+    private bool IsCustomField => Definition is ICustomFieldFilter;
 
     /// <summary>
     /// Gets a value indicating whether the options were loaded, so values missing from them can be told from values not
@@ -124,7 +135,7 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, 
         {
             var text = TextOf(option.DisplayNameKey, option.DisplayName ?? option.Value);
             names[option.Value] = text;
-            var item = new FilterOptionViewModel(option.Value, text, Localizer, option.Depth, option.HasChildren);
+            var item = new FilterOptionViewModel(option.Value, text, Localizer, option.Depth, option.HasChildren, LabelOf(option.Value, text));
             item.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(FilterOptionViewModel.IsChecked) or nameof(FilterOptionViewModel.IncludeSubOptions))
@@ -212,7 +223,17 @@ public sealed partial class MultiSelectFilterViewModel : FilterEditorViewModel, 
 
     /// <inheritdoc />
     public override string Describe(FilterValue value) =>
-        value is MultiSelectValue multi ? string.Join(", ", multi.Values.Select(NameOf)) : string.Empty;
+        value is MultiSelectValue multi ? string.Join(", ", InListOrder(multi.Values).Select(NameOf)) : string.Empty;
+
+    // A choice's value is an ID, so the stored order says nothing: the names go in the field's order.
+    private IEnumerable<string> InListOrder(IReadOnlyList<string> values) =>
+        IsCustomField && OptionsLoaded
+            ? Options.Select(option => option.Value).Where(value => values.Contains(value, StringComparer.Ordinal))
+            : values;
+
+    // "No value" alone doesn't say of what.
+    private string? LabelOf(string value, string text) =>
+        IsCustomField && value == ICustomFieldFilter.NoValue ? Localizer.Format("Filter_Chip", Title, text) : null;
 
     // The option's name, and "+ sub-collections" after it when the value includes them and the option has some (E11-S04).
     private string NameOf(string value)

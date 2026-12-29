@@ -4,6 +4,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.10.0 — 2026-12-29
+
 ### Added
 
 - Custom fields (Library ▸ Custom fields…): add text, number, date, choice and rating fields, rename and reorder them, change a type when every value fits, delete fields and choices, and undo it (MFC-512).

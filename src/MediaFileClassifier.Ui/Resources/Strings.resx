@@ -9877,4 +9877,49 @@ Destination: {2}</value>
   <data name="History_UnsavedBulk" xml:space="preserve">
     <value>You have unsaved changes to {0} selected items.</value>
   </data>
+  <data name="MyFields_Section" xml:space="preserve">
+    <value>My fields</value>
+  </data>
+  <data name="MyFields_Manage" xml:space="preserve">
+    <value>Manage…</value>
+  </data>
+  <data name="MyFields_Empty" xml:space="preserve">
+    <value>Add your own fields, such as Event or Rating.</value>
+  </data>
+  <data name="MyFields_AddField" xml:space="preserve">
+    <value>Add field…</value>
+  </data>
+  <data name="MyFields_AddChoice" xml:space="preserve">
+    <value>Add "{0}"</value>
+  </data>
+  <data name="MyFields_NoRating" xml:space="preserve">
+    <value>No rating</value>
+  </data>
+  <data name="MyFields_Clear" xml:space="preserve">
+    <value>Clear {0}</value>
+  </data>
+  <data name="MyFields_PickDate" xml:space="preserve">
+    <value>Choose a date for {0}</value>
+  </data>
+  <data name="MyFields_ShowChoices" xml:space="preserve">
+    <value>Show the choices of {0}</value>
+  </data>
+  <data name="MyFields_NumberName" xml:space="preserve">
+    <value>{0} in {1}</value>
+  </data>
+  <data name="MyFields_RatingName" xml:space="preserve">
+    <value>{0}, {1} of {2} stars</value>
+  </data>
+  <data name="MyFields_RatingNone" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="MyFields_Error_Number" xml:space="preserve">
+    <value>Enter a number, such as {0}.</value>
+  </data>
+  <data name="MyFields_Error_Date" xml:space="preserve">
+    <value>Enter a date, such as {0}.</value>
+  </data>
+  <data name="MyFields_Error_TooLong" xml:space="preserve">
+    <value>Use at most {0} characters.</value>
+  </data>
 </root>

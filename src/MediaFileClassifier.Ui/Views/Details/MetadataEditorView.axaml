@@ -313,6 +313,7 @@
             </ContentControl>
           </StackPanel>
         </Expander>
+        <v:CustomFieldsSectionView DataContext="{Binding CustomFields}" />
         <!-- Membership applies at once and is outside the draft (E11-S02-T04); the view takes its view-model from the panel. -->
         <vc:DetailsCollectionsView />
       </StackPanel>

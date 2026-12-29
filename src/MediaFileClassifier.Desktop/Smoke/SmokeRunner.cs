@@ -1060,6 +1060,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         var rating = await CreateAsync("Rating", CustomFieldType.Rating);
         var source = await CreateAsync("Source", CustomFieldType.Text);
         await CreateAsync("Distance", CustomFieldType.Number, "km");
+        var taken = await CreateAsync("Taken over on", CustomFieldType.Date);
         var remarks = await CreateAsync("Remarks", CustomFieldType.Text);
 
         for (var i = 0; i < items.Count; i++)
@@ -1069,9 +1070,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         }
 
         await SetAsync(0, new MetadataEdit.SetCustomField(rating, CustomFieldValue.FromRating(4)));
+        await SetAsync(0, new MetadataEdit.SetCustomField(taken, CustomFieldValue.FromDate(new DateOnly(2026, 12, 24))));
         await SetAsync(1, new MetadataEdit.SetCustomField(remarks, CustomFieldValue.FromText("Scanned")));
         var deleted = await sender.Send(new DeleteCustomFieldCommand(remarks));
-        return deleted.Error is null ? "4 fields, 1 deleted" : throw new SmokeStepException($"the field wasn't deleted: {deleted.Error}");
+        return deleted.Error is null ? "5 fields, 1 deleted" : throw new SmokeStepException($"the field wasn't deleted: {deleted.Error}");
     }
 
     // Gives the first two sample images perceptual hashes two bits apart and checks them, so the library has a visual

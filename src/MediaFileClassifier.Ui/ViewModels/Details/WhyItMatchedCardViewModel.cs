@@ -2,7 +2,9 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Text;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Ui.Localization;
@@ -103,6 +105,11 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
     public Action<DescriptiveField>? FocusField { get; set; }
 
     /// <summary>
+    /// Gets or sets what a click on a custom field's row does: scrolls its input into view and focuses it.
+    /// </summary>
+    public Action<Id<CustomField>>? FocusCustomField { get; set; }
+
+    /// <summary>
     /// Gets the rows; empty while browsing.
     /// </summary>
     [ObservableProperty]
@@ -160,11 +167,17 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
         // "Notes and details" has no badge, but it's in the card (the notes, the summary and the AI's lists).
         if (match.Fields.HasFlag(SearchFields.Other))
         {
+            // Custom texts and choices are in the same index column, and each is named (D1190).
+            var custom = AddCustomRows(rows, editor, terms);
+
             var otherField = new[] { DescriptiveField.Notes, DescriptiveField.Summary, DescriptiveField.Objects, DescriptiveField.Scenes, DescriptiveField.Actions, DescriptiveField.Emotions }
                 .Cast<DescriptiveField?>()
                 .FirstOrDefault(field => MatchExcerpt.Around(Text(editor, field!.Value), terms) is not null);
             var other = otherField is { } found ? Text(editor, found) : null;
-            Add(rows, match, SearchFields.Other, "Icon.Description", "Search_Field_Other", other, terms, excerpt: true, editorField: otherField);
+            if (otherField is not null || !custom)
+            {
+                Add(rows, match, SearchFields.Other, "Icon.Description", "Search_Field_Other", other, terms, excerpt: true, editorField: otherField);
+            }
         }
 
         if (match.IsSemantic)
@@ -183,6 +196,25 @@ public sealed partial class WhyItMatchedCardViewModel : ViewModelBase
         }
 
         Rows = rows;
+    }
+
+    private bool AddCustomRows(List<MatchRowViewModel> rows, MetadataEditorViewModel editor, IReadOnlyList<string> terms)
+    {
+        var added = false;
+        foreach (var input in editor.CustomFields.Inputs)
+        {
+            if (input.StoredText is { Length: > 0 } text && MatchExcerpt.Around(text, terms) is { } excerpt)
+            {
+                var id = input.Id;
+                rows.Add(new MatchRowViewModel(MatchBadge.IconFor("Icon.Description"), input.Name, excerpt.ReplaceLineEndings(" "), [], terms, null, null, null)
+                {
+                    FocusFieldCommand = new RelayCommand(() => FocusCustomField?.Invoke(id)),
+                });
+                added = true;
+            }
+        }
+
+        return added;
     }
 
     private static string? Text(MetadataEditorViewModel editor, DescriptiveField field) =>

@@ -1,4 +1,5 @@
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.UseCases.Metadata;
 using MediaFileClassifier.UseCases.Metadata.GetItemMetadata;
@@ -41,6 +42,7 @@ public sealed partial class MetadataEditorViewModel
             return;
         }
 
+        var definitions = await CustomFields.GetDefinitionsAsync();
         if (load != loads || ItemId != id || IsSaving)
         {
             // Another item or load took over, or a save started while the metadata was read.
@@ -50,18 +52,18 @@ public sealed partial class MetadataEditorViewModel
         // The staged state is read only now, after the await, so edits made while reading are kept too.
         if (!IsDirty)
         {
-            Apply(view);
+            Apply(view, definitions);
             return;
         }
 
-        MergeInto(view, changedFields, tagsChanged);
+        MergeInto(view, definitions, changedFields, tagsChanged);
     }
 
-    private void MergeInto(ItemMetadataView? view, IReadOnlySet<DescriptiveField> changedFields, bool tagsChanged)
+    private void MergeInto(ItemMetadataView? view, IReadOnlyList<CustomFieldDefinition> definitions, IReadOnlySet<DescriptiveField> changedFields, bool tagsChanged)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
         provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;
-        var overlapping = new List<string>();
+        var overlapping = CustomFields.Load(definitions, view?.CustomValues, keepStaged: true);
         foreach (var field in AllFields.Append(Transcript))
         {
             var stored = view is null ? new FieldMetadataView(field.Field, null, null, null, null, null) : view[field.Field];

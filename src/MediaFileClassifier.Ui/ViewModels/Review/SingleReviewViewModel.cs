@@ -5,7 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
@@ -82,6 +84,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// <param name="strip">The keyframe strip under videos, or <see langword="null"/>.</param>
     /// <param name="logger">Logs what could not be loaded.</param>
     /// <param name="commands">The command registry, refreshed as the state changes so the shortcuts follow it, or <see langword="null"/>.</param>
+    /// <param name="settings">Remembers whether the "My fields" section is open.</param>
     public SingleReviewViewModel(
         ISender sender,
         PreviewLoader previews,
@@ -90,7 +93,8 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         VideoPlayerViewModel? video = null,
         KeyframeStripViewModel? strip = null,
         ILogger<SingleReviewViewModel>? logger = null,
-        CommandRegistry? commands = null)
+        CommandRegistry? commands = null,
+        ISettingsService? settings = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
@@ -103,6 +107,13 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         Strip = strip;
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
         Editor.Saved += OnEditorSaved;
+        Editor.CustomFields.Connect(settings, commands is not null && commands.TryGet(CustomFieldCommands.CustomFields, out var manage)
+            ? async () =>
+            {
+                await manage.ExecuteAsync();
+                await Editor.MergeChangesAsync(new HashSet<DescriptiveField>(), tagsChanged: false);
+            }
+            : null);
         Title = localizer.Get("Review_Title");
         if (commands is not null)
         {

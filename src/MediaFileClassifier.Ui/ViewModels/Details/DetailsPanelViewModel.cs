@@ -6,6 +6,9 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
@@ -108,6 +111,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// <param name="results">The result list, which says where a search result matched (E09-S06), or
     /// <see langword="null"/> for no match bar.</param>
     /// <param name="history">The History tab (E07-S07), or <see langword="null"/> for none.</param>
+    /// <param name="settings">Remembers whether the "My fields" section is open.</param>
     /// <param name="transcript">The Transcript tab of videos (E06-S09-T06), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
@@ -131,7 +135,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         IMediaResultSource? results = null,
         TranscriptTabViewModel? transcript = null,
         PairedFilesViewModel? pairedFiles = null,
-        HistoryTabViewModel? history = null)
+        HistoryTabViewModel? history = null,
+        ISettingsService? settings = null)
     {
         History = history;
         PairedFiles = pairedFiles;
@@ -174,7 +179,13 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             strip.OpenPlayer = OpenInPlayer;
         }
 
-        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch, OpenInTranscript = OpenInTranscript, FocusField = field => FieldFocusRequested?.Invoke(this, field) };
+        WhyCard = new WhyItMatchedCardViewModel(localizer)
+        {
+            SeekTo = SeekToMatch,
+            OpenInTranscript = OpenInTranscript,
+            FocusField = field => FieldFocusRequested?.Invoke(this, field),
+            FocusCustomField = field => CustomFieldFocusRequested?.Invoke(this, field),
+        };
         MatchBar = new MatchBarViewModel(localizer) { SeekTo = SeekToMatch, OpenInPlayerCommand = strip?.OpenInPlayerCommand };
 
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
@@ -182,6 +193,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         WatchCardTexts();
         BulkEditor = new BulkEditorViewModel(sender, localizer, logger, undoStore);
         BulkEditor.PropertyChanged += OnBulkEditorChanged;
+        Func<Task>? manage = commands.TryGet(CustomFieldCommands.CustomFields, out var manageFields) ? manageFields.ExecuteAsync : null;
+        Editor.CustomFields.Connect(settings, manage);
+        BulkEditor.CustomFields.Connect(settings, manage);
+        Editor.CustomFields.Changed += (_, _) => RefreshCard();
         selection.Changed += OnSelectionChanged;
         this.folderStatus = folderStatus;
         if (folderStatus is not null)
@@ -252,6 +267,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// take keyboard focus (E09-S06, MFC-1181).
     /// </summary>
     public event EventHandler<DescriptiveField>? FieldFocusRequested;
+
+    /// <summary>
+    /// Raised when the row of a custom field in the "Why it matched" card was clicked: its input should scroll into view
+    /// and take focus.
+    /// </summary>
+    public event EventHandler<Id<CustomField>>? CustomFieldFocusRequested;
 
     /// <summary>
     /// Gets the shown item, or <see langword="null"/>.
@@ -508,6 +529,22 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         IsFocusPending = true;
         FocusRequested?.Invoke(this, EventArgs.Empty);
         return Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// Shows the library's custom fields again after they changed. Staged changes stay.
+    /// </summary>
+    public void ReloadCustomFields()
+    {
+        if (IsBulk)
+        {
+            _ = BulkEditor.RefreshCustomFieldsAsync();
+        }
+
+        if (Item is not null)
+        {
+            _ = Editor.MergeChangesAsync(new HashSet<DescriptiveField>(), tagsChanged: false);
+        }
     }
 
     /// <summary>

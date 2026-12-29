@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
+using MediaFileClassifier.UseCases.CustomFields;
 using MediaFileClassifier.UseCases.Metadata;
 using MediatR;
 
@@ -22,8 +23,15 @@ public sealed class MetadataChangeHandler(
     FavoriteCommands commands,
     Func<DetailsPanelViewModel> details,
     Func<NavigationPanelViewModel>? navigation = null)
-    : INotificationHandler<ItemsMetadataChanged>
+    : INotificationHandler<ItemsMetadataChanged>, INotificationHandler<CustomFieldsChanged>
 {
+    /// <inheritdoc />
+    public Task Handle(CustomFieldsChanged notification, CancellationToken cancellationToken)
+    {
+        Dispatcher.UIThread.Post(() => details().ReloadCustomFields());
+        return Task.CompletedTask;
+    }
+
     /// <inheritdoc />
     public Task Handle(ItemsMetadataChanged notification, CancellationToken cancellationToken)
     {
@@ -37,7 +45,9 @@ public sealed class MetadataChangeHandler(
                 commands.Reload();
             }
 
-            if (notification.Change.HasFlag(ItemMetadataChange.Fields) || notification.Change.HasFlag(ItemMetadataChange.Tags))
+            if (notification.Change.HasFlag(ItemMetadataChange.Fields)
+                || notification.Change.HasFlag(ItemMetadataChange.Tags)
+                || notification.Change.HasFlag(ItemMetadataChange.CustomFields))
             {
                 details().Reload(notification.ItemIds, notification.Fields, notification.Change.HasFlag(ItemMetadataChange.Tags));
                 navigation?.Invoke().RequestCountsRefresh();

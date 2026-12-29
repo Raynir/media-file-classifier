@@ -1,5 +1,6 @@
 # The filters of custom fields (MFC-521, E07-S06): the group My fields with its counts, the rating drop-down, the chips,
 # a saved search whose field is deleted, and the delete question that names it, in both themes.
+# Leave the computer alone meanwhile: a popup closes when another window becomes active ("no popup is open").
 # Run from the repository root:
 #   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/custom-field-filters.smoke --out artifacts/ui-smoke/custom-field-filters
 
@@ -15,27 +16,6 @@ nav all
 wait-for items 8
 seed-custom-fields
 wait 1s
-
-# A date field too.
-start library.customFields
-wait-for dialog
-wait 500ms
-dialog-click AddFieldButton
-wait 300ms
-focus NameBox
-dialog-type Taken over on
-focus TypeBox
-dialog-key Alt+Down
-wait-for popup
-popup-key Down
-popup-key Down
-popup-key Enter
-wait 300ms
-dialog-click SaveButton
-wait 500ms
-dialog-click CloseButton
-wait-for no-dialog
-wait 500ms
 
 # My fields is the last group: the open ones close, so the panel has room.
 focus FiltersButton

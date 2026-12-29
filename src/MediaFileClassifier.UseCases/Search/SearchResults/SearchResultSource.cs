@@ -377,6 +377,8 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
     {
         Replace(old =>
         {
+            // Also pages of searches that aren't shown now: they may be sorted by a field whose choices were reordered.
+            pages.Clear();
             var before = old.Sort.FieldId is { } id ? sortFields?.FirstOrDefault(field => field.Id == id) : null;
             sortFields = fields;
             var sort = CurrentSort(old.IsSearchContext);
@@ -387,7 +389,6 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
                 return null;
             }
 
-            pages.Clear();
             return Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
         });
         SortFieldsChanged?.Invoke(this, EventArgs.Empty);

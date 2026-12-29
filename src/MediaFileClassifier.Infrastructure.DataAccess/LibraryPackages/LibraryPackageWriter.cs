@@ -681,6 +681,12 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
                     models.Add(model);
                 }
 
+                // Its field goes along even if no included item has a value, or the import would lose the order.
+                if (query.SortFieldId is { } sortField)
+                {
+                    usedCustomFields.Add(sortField);
+                }
+
                 table.Insert(
                     PackageEncoding.Id(search.Id),
                     search.Name,
@@ -701,7 +707,7 @@ internal sealed class LibraryPackageWriter(LibraryConnectionFactory connections,
             }
         }
 
-        // Every field of a whole library, otherwise those with a value on an included item; each with all its choices.
+        // Every field of a whole library, otherwise those with a value on an included item or that a saved search sorts by; each with all its choices.
         private async Task WriteCustomFieldsAsync(CancellationToken cancellationToken)
         {
             var all = await db.CustomFields.Where(field => field.DeletedAt == null).OrderBy(field => field.Position).ToListAsync(cancellationToken).ConfigureAwait(false);

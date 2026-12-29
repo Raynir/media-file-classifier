@@ -2,6 +2,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
@@ -157,6 +158,24 @@ public sealed class SortStatePersistenceTests
 
         Assert.Equal(string.Empty, store.Get(SortSettings.BrowseFieldSort));
         Assert.Equal("Size desc", store.Get(SortSettings.BrowseSort));
+    }
+
+    [Fact]
+    public async Task ResultsThatChangeBeforeTheOpenedLibraryWasRead_LeaveItsFieldOrder()
+    {
+        store.IsLibraryOpen = true;
+        var session = new FakeLibrarySession();
+        _ = new SortStatePersistence(source, store, session);
+        var byField = SortChoice.Natural(Field(CustomFieldType.Date));
+        store.SetValue(SortSettings.BrowseFieldSort, byField.ToString());
+
+        // The filters are restored first, which changes the results.
+        await session.SetCurrentAsync(new FakeOpenLibrary(LibraryLayout.For(Path.GetTempPath(), "sort"), "sort"));
+        source.SetText("car");
+        Assert.Equal(byField.ToString(), store.Get(SortSettings.BrowseFieldSort));
+
+        store.IsLibraryOpen = true;
+        Assert.Equal(byField.ToString(), store.Get(SortSettings.BrowseFieldSort));
     }
 
     [Theory]

@@ -773,6 +773,28 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ReorderedChoices_ForgetThePagesKeptInTheirOldOrder()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        var (first, second) = (Id<CustomFieldChoice>.New(), Id<CustomFieldChoice>.New());
+        var field = new SortField(Id<CustomField>.New(), "Event", CustomFieldType.Choice, [first, second]);
+        source.SetSortFields([field]);
+        source.SetText("boat");
+        source.SetSort(SortChoice.Natural(field));
+        sender.Hits = [new SearchHit(items[0].Id, 1, 1, null, SearchFields.Title)];
+        await source.GetPageAsync(0, 10, Token);
+        source.SetSort(SortChoice.Natural(SortMode.Name));
+
+        // The field isn't in use now, so the results stay, but its order is another one when it's picked again.
+        source.SetSortFields([field with { Choices = [second, first] }]);
+        sender.Hits = [new SearchHit(items[1].Id, 1, 1, null, SearchFields.Title)];
+        source.SetSort(SortChoice.Natural(field));
+
+        Assert.Equal([items[1].Id], (await source.GetPageAsync(0, 10, Token)).Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task TheCache_IsKeyedByTheOptionsAndTheScope_AndForgetsWhenTheScopeOrItemsChange()
     {
         await OpenLibraryAsync(2);

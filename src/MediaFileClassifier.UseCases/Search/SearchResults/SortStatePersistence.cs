@@ -20,6 +20,7 @@ public sealed partial class SortStatePersistence
     private readonly ILogger<SortStatePersistence>? logger;
     private int reads;
     private bool isReady;
+    private IOpenLibrary? restoredFor;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SortStatePersistence"/> class.
@@ -82,6 +83,7 @@ public sealed partial class SortStatePersistence
     {
         // Until the library that is open has had its turn, the orders still belong to the previous one: nothing is saved.
         isReady = false;
+        restoredFor = session?.Current;
         Interlocked.Increment(ref reads);
         source.SetSortFields(null);
         var hasLibrary = store.IsAvailable(SettingScope.Library);
@@ -104,7 +106,9 @@ public sealed partial class SortStatePersistence
 
     private void Save()
     {
-        if (!isReady)
+        // Another handler of the same event, e.g. the one that restores the filters, can change the results before Restore
+        // ran for a library that just opened. Saving then would write the previous library's orders into it.
+        if (!isReady || !ReferenceEquals(restoredFor, session?.Current))
         {
             return;
         }

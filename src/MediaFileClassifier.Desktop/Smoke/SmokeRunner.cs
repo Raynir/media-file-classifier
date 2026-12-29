@@ -100,6 +100,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         .Where(group => group.Key != Key.None)
         .ToDictionary(group => group.Key, group => group.First());
 
+    private InputElement? lastFocused;
+    private bool deactivated;
+
     /// <summary>
     /// Gets the report lines so far.
     /// </summary>
@@ -112,6 +115,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// <returns>The failed step and why, or <see langword="null"/> when every step passed.</returns>
     public async Task<string?> RunAsync(IReadOnlyList<SmokeStep> steps)
     {
+        TrackFocus();
         // Backups are suggested in Documents, which a run must not write to.
         services.GetRequiredService<LibraryBackupSettings>().Documents = Path.Combine(options.DataDirectory, "documents");
 
@@ -1580,7 +1584,37 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{gesture.Key}/{PhysicalKeys.GetValueOrDefault(gesture.Key)} {gesture.KeyModifiers} to {target.GetType().Name}";
     }
 
-    private Interactive FocusedOrWindow() => window.FocusManager?.GetFocusedElement() as Interactive ?? window;
+    // Windows takes the keyboard focus off the window when another one is activated, and a key then goes to the menu.
+    // A script types on while somebody uses the computer, so the last focused control gets the focus back (MFC-517).
+    private Interactive FocusedOrWindow()
+    {
+        if (window.FocusManager?.GetFocusedElement() is Interactive focused)
+        {
+            return focused;
+        }
+
+        if (deactivated && lastFocused is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
+            && TopLevel.GetTopLevel(lastFocused) == window)
+        {
+            lastFocused.Focus();
+            return lastFocused;
+        }
+
+        return window;
+    }
+
+    private void TrackFocus()
+    {
+        window.Deactivated += (_, _) => deactivated = true;
+        window.AddHandler(
+            InputElement.GotFocusEvent,
+            (_, e) =>
+            {
+                lastFocused = e.Source as InputElement;
+                deactivated = false;
+            },
+            handledEventsToo: true);
+    }
 
     private async Task WaitForAsync(SmokeStep step)
     {

@@ -293,7 +293,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `command <id>` | Runs an app command by ID, e.g. `view.details-expanded`, `view.theme-dark`, `item.open` (see `CommandRegistry` and the `*Commands` classes). Fails if it's disabled. |
 | `focus <control>` | Focuses a control by `x:Name` or type name, e.g. `focus SearchBox`; a control of the open dialog or settings window is found by `x:Name`. |
 | `scroll-to <control>` | Scrolls the control with that `x:Name` or type name into view in its scroll viewer, e.g. `scroll-to TagInput` for a panel longer than the window. |
-| `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. When the control has a matching key binding (`KeyBindings`), the step runs its command instead, because Avalonia runs bindings only for real input. Bindings of its parents are not run. |
+| `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. When the control has a matching key binding (`KeyBindings`), the step runs its command instead, because Avalonia runs bindings only for real input. Bindings of its parents are not run. When Windows has taken the keyboard focus off the window (another one was activated), the control that had it gets it back first. |
 | `type <text>` | Types text into the focused control. |
 | `wait <duration>` | Waits, e.g. `wait 500ms`, `wait 2s`. |
 | `wait-for <condition> [timeout]` | Waits for `idle` (no pending jobs), `items <n>`, `visible <control>` or `hidden <control>` (by `x:Name` or type name), `dialog-visible <control>` (in the newest dialog, e.g. a confirmation opened from the settings window), `dialog`, `no-dialog`, `popup` or `no-popup`; default 30 s. |

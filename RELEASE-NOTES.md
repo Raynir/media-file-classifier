@@ -4,6 +4,29 @@ What's new in each version of Media File Classifier, in plain words. These are t
 
 ## Unreleased
 
+## 1.10.0 — 2026-12-29
+
+### New
+
+- **Your own fields.** Add text, number, date, choice and rating fields, such as Event, Source or Rating, in Library › Custom fields…. Fill them in for one item or many at once, then search and filter by them, and sort by any that isn't text. Exports and imports of metadata carry them too. If you change or delete a field, you can undo it.
+- **A Tags page.** Tags in the navigation lists every tag in your library with its number of items. Rename, merge or delete a tag on all items at once, and undo it later. The app remembers merged, renamed and blocked tags, so AI analysis doesn't bring the old names back.
+- **Edit history.** The new History tab in the details panel shows how an item's details and tags changed, and what changed them: you, the AI or an import. Restore an earlier value, the tags or a whole change. The history starts when you first open your library in this version and is kept for a year. In Settings › Library › Edit history you can keep it for longer or shorter, or clear it.
+- **Share details with other photo tools.** The app can write titles, descriptions and tags, including the AI's, to small .xmp files next to your photos and videos. The photos and videos themselves are never changed, and what other tools stored in an .xmp file is kept. This is off until you turn on "Write XMP sidecar files" in Settings › Library, or for single folders in the Folders dialog.
+- **Read details from other photo tools.** When you import new files that have an .xmp file next to them, the app takes over the title, description and keywords from it. You can turn this off in Settings › Library. Files already in your library aren't read again.
+- **More filters:** duration, file size, orientation, contains text, import date and has location.
+- **Counts in the filters.** Each choice in the Filters panel shows how many items it would find.
+
+### Improved
+
+- AI analysis looks at every scene of a video, up to 16, so short scenes are no longer missed as easily. In videos longer than 10 minutes, a faster check can still miss some. Finding scenes takes extra time, and you can turn it off in Settings › Processing. Videos already analyzed stay as they are until you analyze them again.
+- The Filters panel is sorted into groups you can collapse, and yes/no filters can be set to Any, Yes or No.
+- The "Has duplicates" filter is much faster in large libraries.
+
+### Fixed
+
+- A search or filter that found nothing said that your library had no media. The app now says that nothing matched, and an empty folder says "Nothing here yet."
+- After saving changes to many items, the message that confirms it could be cut off.
+
 ## 1.9.0 — 2026-12-27
 
 ### New

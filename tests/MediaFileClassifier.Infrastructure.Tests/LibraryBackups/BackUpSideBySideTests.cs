@@ -30,8 +30,13 @@ public sealed class BackUpSideBySideTests
             Token);
         try
         {
-            // A backup that ends before it gets to the gate has failed; its result says how.
+            // A backup that ends before it gets to the gate has failed, and the test says how.
             await Task.WhenAny(started.Task, held).WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
+            if (!started.Task.IsCompleted)
+            {
+                Assert.Fail($"The backup ended before it got to its gate: {(await held).Failure}");
+            }
+
             var again = await first.SendAsync(new BackUpLibraryCommand(first.Temporary.Combine("again")), Token);
             var other = await second.SendAsync(new BackUpLibraryCommand(second.Temporary.Combine("other")), Token);
 

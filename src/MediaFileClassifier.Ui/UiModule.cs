@@ -2,6 +2,7 @@ using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Tags;
@@ -28,6 +29,7 @@ using MediaFileClassifier.Ui.Shortcuts;
 using MediaFileClassifier.Ui.StatusBar;
 using MediaFileClassifier.Ui.Theming;
 using MediaFileClassifier.Ui.Toolbar;
+using MediaFileClassifier.Ui.ViewModels.CustomFields;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Analysis;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -43,6 +45,7 @@ using MediaFileClassifier.Ui.ViewModels.Tags;
 using MediaFileClassifier.Ui.ViewModels.Processing;
 using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.Ui.ViewModels.Settings;
+using MediaFileClassifier.Ui.Views.CustomFields;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Analysis;
 using MediaFileClassifier.Ui.Views.Browser;
@@ -124,6 +127,9 @@ public static class UiModule
             .Register<ThumbnailGridViewModel, ThumbnailGridView>()
             .Register<IndexedFoldersViewModel, IndexedFoldersView>()
             .Register<ExcludedItemsViewModel, ExcludedItemsView>()
+            .Register<CustomFieldsViewModel, CustomFieldsView>()
+            .Register<DeleteFieldQuestionViewModel, DeleteFieldQuestionView>()
+            .Register<DeleteChoiceQuestionViewModel, DeleteChoiceQuestionView>()
             .Register<LibraryInfoViewModel, LibraryInfoView>()
             .Register<ProcessingPanelViewModel, ProcessingPanelView>()
             .Register<ActivityLogViewModel, ActivityLogView>()
@@ -230,6 +236,10 @@ public static class UiModule
         services.AddSingleton<Func<IndexedFoldersViewModel>>(provider => provider.GetRequiredService<IndexedFoldersViewModel>);
         services.AddTransient<ExcludedItemsViewModel>();
         services.AddSingleton<Func<ExcludedItemsViewModel>>(provider => provider.GetRequiredService<ExcludedItemsViewModel>);
+        services.AddTransient<CustomFieldsViewModel>();
+        services.AddSingleton<Func<CustomFieldsViewModel>>(provider => provider.GetRequiredService<CustomFieldsViewModel>);
+        services.TryAddSingleton<ICustomFieldDialogs, CustomFieldDialogs>();
+        services.TryAddSingleton(provider => new CustomFieldItemsNavigator(provider));
         services.AddTransient<DeleteLibraryViewModel>();
         services.AddSingleton<Func<DeleteLibraryViewModel>>(provider => provider.GetRequiredService<DeleteLibraryViewModel>);
         services.AddSingleton<LeaveLibraryGuard>();
@@ -345,6 +355,7 @@ public static class UiModule
             provider.GetService<ILibrarySession>(),
             provider.GetService<LibraryOpener>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ExcludedItemsCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CustomFieldCommands>());
         services.AddSingleton<PendingReviewCount>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ReviewCommands>());
         services.AddSingleton<RescanRunner>();

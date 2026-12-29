@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.CustomFields"
+             x:Class="MediaFileClassifier.Ui.Views.CustomFields.DeleteFieldQuestionView"
+             x:DataType="vm:DeleteFieldQuestionViewModel"
+             Width="440">
+  <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
+    <TextBlock Classes="Title" Text="{Binding Title}" TextWrapping="Wrap" />
+    <TextBlock x:Name="ValuesText" Text="{Binding ValuesText}" TextWrapping="Wrap" />
+    <TextBlock x:Name="UndoText" Text="{Binding UndoText}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="CancelButton" Content="{l:Loc CustomFields_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button x:Name="ConfirmButton" Content="{l:Loc CustomFields_Delete}" Command="{Binding ConfirmCommand}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

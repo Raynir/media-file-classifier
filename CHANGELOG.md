@@ -6,6 +6,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- Custom fields (Library ▸ Custom fields…): add text, number, date, choice and rating fields, rename and reorder them, change a type when every value fits, delete fields and choices, and undo it (MFC-512).
 - A History tab in the details panel lists an item's changes and restores an earlier value of a field, the tags or a whole change, with Undo (MFC-530). Unsaved edits of the same values, also staged bulk edits, are asked about first.
 - Settings ▸ Library ▸ Edit history sets how long the open library keeps its history, shows the space it takes and clears it, asking before entries are deleted (MFC-533).
 - Tags page (MFC-203, E07-S05): every tag of the library with its counts, which can be renamed, merged or deleted on every item in the background, with Stop, Continue and Undo. Its Rules tab lists the old and blocked names that later analyses follow, and its Changes tab the changes made. The tag boxes point out a merged or renamed tag and offer the new name, and each change is one sentence in the activity log.
@@ -17,12 +18,13 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Reading XMP sidecars (MFC-545, E07-S10): a new file takes the title, description and keywords from the `.xmp` file next to it as your own values. "Read XMP sidecar files" in Settings ▸ Library turns it off. Files already in the library are not read again.
 - New filters: duration, file size, orientation, contains text, import date and has location (MFC-765).
 - The Filters panel is in groups that collapse, and each yes/no filter can be set to Any, Yes or No (MFC-1229).
-- Counts of filter values, without UI yet (MFC-767, E10-S06): how many items each value of a filter would find, exact when browsing and among the results found in a search. They run after the results and stop when new results replace them. In large libraries, Has duplicates is much faster, and so is a tag combined with filters such as duration.
+- Counts of filter values (MFC-767, MFC-768, E10-S06): the Filters panel shows how many items each value of a filter would find, exact when browsing and among the results found in a search. They run after the results and stop when new results replace them. In large libraries, Has duplicates is much faster, and so is a tag combined with filters such as duration.
 - Keyframes by scene (MFC-201, E06-S13): analysis finds the scene changes of a video with FFmpeg and looks at every scene, up to 16, so short scenes aren't missed. Videos longer than 10 minutes get a faster check that can miss some. Settings ▸ Processing turns it off or changes the limit. Videos already analyzed keep their keyframes until they are analyzed again.
 - Evaluation: a `text-check` command times a vision model with and without "Skip pictures without text" (MFC-399, E06-S14). On photos mostly without text the option saves 18% of the OCR time. Tesseract was measured and is not added: it makes three times the errors of the built-in OCR (MFC-397).
 
 ### Fixed
 
+- A search or filters that match nothing no longer say that the library has no media, and an empty folder or other view says "Nothing here yet." (MFC-1231).
 - Tests: the review queue benchmark no longer fails the Nightly on rows it wrote past the edit history (MFC-203).
 - Tests: the restore-during-work tests fail at once with the backup's or restore's own error when it ends early, instead of timing out after 30 seconds (MFC-1224).
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Identity;
@@ -316,6 +317,40 @@ public sealed class CustomFieldFilterUiTests
         drop.IsDropDownOpen = false;
         window.Close();
     });
+
+    [Fact]
+    public Task RatingPickedFromTheOpenDropDown_Filters_AndTheFocusStaysInThePanel() => TestApp.RunAsync(async () =>
+    {
+        await CreateAsync();
+        bar.Groups[^1].IsExpanded = true;
+        var panel = new FilterPanelView { DataContext = bar };
+        var button = new Button { Content = "Filters", Flyout = new Flyout { Content = panel } };
+        var window = new Window { Width = 600, Height = 1200, Content = button };
+        window.Show();
+        button.Focus();
+        button.Flyout.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+        var drop = panel.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == "Rating at least");
+
+        drop.Focus(NavigationMethod.Tab);
+        Press(drop, Key.Down, KeyModifiers.Alt);
+        Assert.True(drop.IsDropDownOpen);
+        var row = drop.ContainerFromIndex(3)!;
+        row.Focus(NavigationMethod.Directional);
+        Press(row, Key.Enter);
+
+        Assert.False(drop.IsDropDownOpen);
+        await ChipAsync("Rating: 3 stars and up");
+        Assert.Equal(new MultiSelectValue(["3"]), Filter(rating));
+        Assert.True(drop.IsKeyboardFocusWithin);
+        window.Close();
+    });
+
+    private static void Press(Control target, Key key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers, Source = target });
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static CustomFieldDefinition Field(string name, CustomFieldType type, string? unit = null, params string[] choices)
     {

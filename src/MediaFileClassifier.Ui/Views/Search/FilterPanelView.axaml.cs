@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Data.Converters;
+using Avalonia.Threading;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Search.Filters;
 
@@ -69,6 +70,22 @@ public partial class FilterPanelView : UserControl
             counting?.SetOpen(false);
             counting = wanted;
             counting?.SetOpen(true);
+        }
+    }
+
+    // A drop-down that closes in the flyout leaves the focus in the window behind it, so Tab would go on there.
+    private void OnDropDownClosed(object? sender, EventArgs e)
+    {
+        if (sender is ComboBox box)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                // A click on another control of the panel keeps its focus, and one outside has closed the flyout.
+                if (shown && !IsKeyboardFocusWithin && box.IsEffectivelyVisible)
+                {
+                    box.Focus(NavigationMethod.Tab);
+                }
+            });
         }
     }
 

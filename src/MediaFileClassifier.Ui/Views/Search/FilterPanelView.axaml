@@ -35,6 +35,7 @@
         <TextBlock Classes="Secondary" Text="{Binding Title}" />
         <ComboBox ItemsSource="{Binding Options}"
                   SelectedItem="{Binding Selected}"
+                  DropDownClosed="OnDropDownClosed"
                   HorizontalAlignment="Stretch"
                   AutomationProperties.Name="{Binding BoxName}">
           <ComboBox.Styles>
@@ -82,6 +83,7 @@
         <TextBlock Classes="Secondary" Text="{Binding Title}" />
         <ComboBox ItemsSource="{Binding Presets}"
                   SelectedItem="{Binding SelectedPreset}"
+                  DropDownClosed="OnDropDownClosed"
                   HorizontalAlignment="Stretch"
                   AutomationProperties.Name="{Binding Title}">
           <ComboBox.ItemTemplate>
@@ -139,6 +141,7 @@
       <StackPanel Spacing="{DynamicResource Space.S}">
         <ComboBox ItemsSource="{Binding Presets}"
                   SelectedItem="{Binding SelectedPreset}"
+                  DropDownClosed="OnDropDownClosed"
                   HorizontalAlignment="Stretch"
                   AutomationProperties.Name="{Binding Title}">
           <ComboBox.ItemTemplate>
@@ -168,6 +171,7 @@
         <TextBlock Classes="Secondary" Text="{Binding Title}" />
         <ComboBox ItemsSource="{Binding Presets}"
                   SelectedItem="{Binding SelectedPreset}"
+                  DropDownClosed="OnDropDownClosed"
                   IsVisible="{Binding HasPresets}"
                   HorizontalAlignment="Stretch"
                   AutomationProperties.Name="{Binding Title}">

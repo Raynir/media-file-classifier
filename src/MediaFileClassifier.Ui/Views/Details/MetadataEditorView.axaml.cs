@@ -4,7 +4,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.ViewModels.Details;
 
@@ -81,6 +83,30 @@ public sealed partial class MetadataEditorView : UserControl
 
         box.BringIntoView();
         box.Focus(NavigationMethod.Tab);
+    }
+
+    /// <summary>
+    /// Scrolls the input of a custom field into view and focuses it, opening its section first.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    public void FocusCustomField(Id<CustomField> field)
+    {
+        if (Editor is { } editor)
+        {
+            editor.CustomFields.IsExpanded = true;
+        }
+
+        // Once a section that was closed is laid out.
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                var input = this.GetVisualDescendants().OfType<Control>().FirstOrDefault(candidate =>
+                    candidate is TextBox or AutoCompleteBox && candidate.IsEffectivelyVisible
+                    && candidate.DataContext is CustomFieldInputViewModel model && model.Id == field);
+                input?.BringIntoView();
+                input?.Focus(NavigationMethod.Tab);
+            },
+            DispatcherPriority.Loaded);
     }
 
     private MetadataEditorViewModel? Editor => DataContext as MetadataEditorViewModel;

@@ -1,0 +1,186 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="using:MediaFileClassifier.Ui.Details"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Details.CustomFieldsSectionView"
+             x:DataType="d:CustomFieldsSectionViewModel">
+  <!-- The "My fields" section of the single and the bulk editor (E07-S06-T03, design E07-S06 section 4). -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.FieldLabel">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.EditedMark">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Provenance.Edited.Foreground}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.FieldError">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.FieldDirty">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Provenance.Edited.Foreground}" />
+      <Setter Property="BorderThickness" Value="2,0,0,0" />
+      <Setter Property="Padding" Value="8,0,0,0" />
+    </Style>
+    <Style Selector="Border.FieldDirty:not(.Dirty)">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,0,0,0" />
+    </Style>
+  </UserControl.Styles>
+
+  <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
+    <Expander.Header>
+      <DockPanel>
+        <Button DockPanel.Dock="Right"
+                Classes="Small"
+                Content="{l:Loc MyFields_Manage}"
+                Command="{Binding ManageCommand}"
+                IsVisible="{Binding CanManage}" />
+        <TextBlock Text="{l:Loc MyFields_Section}" VerticalAlignment="Center" />
+      </DockPanel>
+    </Expander.Header>
+    <StackPanel Spacing="{DynamicResource Space.S}">
+      <StackPanel Spacing="{DynamicResource Space.XS}" IsVisible="{Binding !HasFields}">
+        <TextBlock Classes="Tertiary" Text="{l:Loc MyFields_Empty}" TextWrapping="Wrap" />
+        <Button Classes="Small"
+                Content="{l:Loc MyFields_AddField}"
+                Command="{Binding ManageCommand}"
+                IsVisible="{Binding CanManage}" />
+      </StackPanel>
+      <ItemsControl x:Name="FieldList" ItemsSource="{Binding Inputs}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="d:CustomFieldInputViewModel">
+            <Border Classes="FieldDirty" Classes.Dirty="{Binding IsDirty}" Margin="{DynamicResource Padding.Field}">
+              <StackPanel Spacing="{DynamicResource Space.XS}">
+                <WrapPanel Orientation="Horizontal">
+                  <WrapPanel.Styles>
+                    <Style Selector="WrapPanel > :is(Control)">
+                      <Setter Property="Margin" Value="0,0,8,2" />
+                    </Style>
+                  </WrapPanel.Styles>
+                  <TextBlock Classes="FieldLabel" Text="{Binding Name}" />
+                  <TextBlock Classes="EditedMark" Text="{l:Loc Editor_Edited}" IsVisible="{Binding IsDirty}" />
+                  <Button Classes="Small"
+                          Content="{l:Loc Bulk_Clear}"
+                          Command="{Binding ClearCommand}"
+                          IsVisible="{Binding CanClearMixed}"
+                          AutomationProperties.Name="{Binding ClearName}" />
+                  <Button Classes="Small"
+                          Content="{l:Loc Editor_FieldUndo}"
+                          Command="{Binding UndoCommand}"
+                          IsVisible="{Binding IsDirty}" />
+                </WrapPanel>
+
+                <TextBox x:Name="ValueText"
+                         IsVisible="{Binding IsText}"
+                         Text="{Binding Text}"
+                         PlaceholderText="{Binding Placeholder}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MaxHeight="160"
+                         AutomationProperties.Name="{Binding InputName}" />
+
+                <DockPanel IsVisible="{Binding IsNumber}" HorizontalSpacing="{DynamicResource Space.XS}">
+                  <TextBlock DockPanel.Dock="Right"
+                             Text="{Binding Unit}"
+                             IsVisible="{Binding HasUnit}"
+                             VerticalAlignment="Center" />
+                  <TextBox x:Name="ValueNumber"
+                           Text="{Binding Text}"
+                           PlaceholderText="{Binding Placeholder}"
+                           AutomationProperties.Name="{Binding InputName}" />
+                </DockPanel>
+
+                <DockPanel IsVisible="{Binding IsDate}" HorizontalSpacing="{DynamicResource Space.XS}">
+                  <Button x:Name="DateButton"
+                          DockPanel.Dock="Right"
+                          Classes="Icon"
+                          ToolTip.Tip="{Binding CalendarName}"
+                          AutomationProperties.Name="{Binding CalendarName}">
+                    <PathIcon Data="{DynamicResource Icon.Calendar}" Width="16" Height="16" />
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight">
+                        <Calendar SelectedDate="{Binding PickedDate, Mode=TwoWay}" DisplayDate="{Binding CalendarMonth, Mode=OneWay}" />
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                  <TextBox x:Name="ValueDate"
+                           Text="{Binding Text}"
+                           PlaceholderText="{Binding Placeholder}"
+                           AutomationProperties.Name="{Binding InputName}" />
+                </DockPanel>
+
+                <DockPanel IsVisible="{Binding IsChoice}" HorizontalSpacing="{DynamicResource Space.XS}">
+                  <Button DockPanel.Dock="Right"
+                          Classes="Icon"
+                          Command="{Binding ClearCommand}"
+                          IsVisible="{Binding CanClearValue}"
+                          ToolTip.Tip="{Binding ClearName}"
+                          AutomationProperties.Name="{Binding ClearName}">
+                    <PathIcon Data="{DynamicResource Icon.Close}" Width="14" Height="14" />
+                  </Button>
+                  <Button DockPanel.Dock="Right"
+                          Classes="Icon ChoiceDropDown"
+                          ToolTip.Tip="{Binding ChoicesName}"
+                          AutomationProperties.Name="{Binding ChoicesName}">
+                    <PathIcon Data="{DynamicResource Icon.ChevronDown}" Width="14" Height="14" />
+                  </Button>
+                  <AutoCompleteBox x:Name="ValueChoice"
+                                   ItemFilter="{Binding ChoiceFilter}"
+                                   ValueMemberBinding="{Binding Name, DataType=d:CustomChoiceOption}"
+                                   ItemsSource="{Binding Options}"
+                                   Text="{Binding Text}"
+                                   MinimumPrefixLength="0"
+                                   PlaceholderText="{Binding Placeholder}"
+                                   HorizontalAlignment="Stretch"
+                                   AutomationProperties.Name="{Binding InputName}">
+                    <AutoCompleteBox.ItemTemplate>
+                      <DataTemplate x:DataType="d:CustomChoiceOption">
+                        <TextBlock Text="{Binding Label}" />
+                      </DataTemplate>
+                    </AutoCompleteBox.ItemTemplate>
+                  </AutoCompleteBox>
+                </DockPanel>
+
+                <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsRating}">
+                  <c:RatingInput Value="{Binding Stars}"
+                                 Foreground="{DynamicResource Brush.Icon}"
+                                 AutomationProperties.Name="{Binding RatingName}" />
+                  <TextBlock Text="{Binding RatingText}" VerticalAlignment="Center" />
+                  <Button Classes="Icon"
+                          Command="{Binding ClearCommand}"
+                          IsVisible="{Binding CanClearValue}"
+                          ToolTip.Tip="{Binding ClearName}"
+                          AutomationProperties.Name="{Binding ClearName}">
+                    <PathIcon Data="{DynamicResource Icon.Close}" Width="14" Height="14" />
+                  </Button>
+                </WrapPanel>
+
+                <TextBlock Classes="Tertiary"
+                           Text="{Binding Counts}"
+                           IsVisible="{Binding Counts, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <StackPanel Orientation="Horizontal"
+                            Spacing="{DynamicResource Space.XS}"
+                            IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <PathIcon Data="{DynamicResource Icon.Warning}"
+                            Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                            Width="12"
+                            Height="12" />
+                  <TextBlock Classes="FieldError"
+                             Text="{Binding Error}"
+                             AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Expander>
+</UserControl>

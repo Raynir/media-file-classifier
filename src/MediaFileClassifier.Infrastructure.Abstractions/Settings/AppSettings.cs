@@ -72,4 +72,10 @@ public sealed record AppSettings
     }
 
     = new();
+
+    /// <summary>
+    /// Gets a value indicating whether the editors' "My fields" section is closed (E07-S06-T03). Added without a schema
+    /// bump: a file without it reads as open.
+    /// </summary>
+    public bool MyFieldsCollapsed { get; init; }
 }

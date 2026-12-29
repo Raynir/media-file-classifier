@@ -5,6 +5,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -69,8 +70,15 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             Create(DescriptiveField.Summary, "Editor_Field_Summary"),
             Create(DescriptiveField.Notes, "Editor_Field_Notes"),
         ];
+        CustomFields = new CustomFieldsSectionViewModel(sender, localizer, this.logger);
+        CustomFields.Changed += (_, _) => UpdateDirty();
         localizer.Changed += (_, _) => RefreshLabels();
     }
+
+    /// <summary>
+    /// Gets the "My fields" section: the library's custom fields (E07-S06).
+    /// </summary>
+    public CustomFieldsSectionViewModel CustomFields { get; }
 
     /// <summary>
     /// Gets the fields a bulk edit can set: title, description, summary and notes.
@@ -206,6 +214,42 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     public Task LoadAsync(IReadOnlyList<Id<MediaItem>> itemIds) => Loading = LoadCoreAsync(itemIds);
 
     /// <summary>
+    /// Shows the library's custom fields again after they changed. Staged changes stay.
+    /// </summary>
+    /// <returns>A task that completes when the fields are filled.</returns>
+    internal async Task RefreshCustomFieldsAsync()
+    {
+        if (ItemIds.Count == 0 || IsSaving)
+        {
+            return;
+        }
+
+        if (!IsDirty)
+        {
+            await LoadAsync(ItemIds);
+            return;
+        }
+
+        var load = loads;
+        var definitions = await CustomFields.GetDefinitionsAsync();
+        BulkMetadataView? view;
+        try
+        {
+            view = await sender.Send(new GetBulkMetadataQuery(ItemIds));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoadFailed(logger, ex);
+            return;
+        }
+
+        if (load == loads && !IsSaving)
+        {
+            CustomFields.LoadBulk(definitions, view, keepStaged: true);
+        }
+    }
+
+    /// <summary>
     /// Asks to save: a save of more than <see cref="ConfirmThreshold"/> items first asks the user to confirm, in the
     /// Save bar; the next request saves.
     /// </summary>
@@ -233,7 +277,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     {
         var ids = ItemIds;
         var edits = BuildEdits();
-        if (IsSaving || undoing || ids.Count == 0 || edits.Count == 0)
+        if (IsSaving || undoing || ids.Count == 0 || edits.Count == 0 || CustomFields.HasError)
         {
             return;
         }
@@ -347,6 +391,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             field.Discard();
         }
 
+        CustomFields.Discard();
         ApplyTags(shown);
         NewTagText = string.Empty;
         TagError = null;
@@ -431,13 +476,18 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
 
     // What a restore from the history would be overwritten by at the next save (E07-S07). Tags count as one, as in the
     // single item's editor.
-    internal bool HasStaged(IReadOnlyList<MetadataKey> keys) => StagedFields(keys).Any() || StagedTags(keys);
+    internal bool HasStaged(IReadOnlyList<MetadataKey> keys) => StagedFields(keys).Any() || StagedTags(keys) || CustomFields.Staged(keys).Any();
 
     internal void DiscardStaged(IReadOnlyList<MetadataKey> keys)
     {
         foreach (var field in StagedFields(keys).ToList())
         {
             field.Discard();
+        }
+
+        foreach (var input in CustomFields.Staged(keys).ToList())
+        {
+            input.Discard();
         }
 
         if (StagedTags(keys))
@@ -465,6 +515,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     {
         var edits = new List<MetadataEdit>();
         edits.AddRange(Fields.Select(field => field.ToEdit()).OfType<MetadataEdit>());
+        edits.AddRange(CustomFields.BuildEdits());
 
         // Removals and rejections go first, so a tag staged for removal and typed again nets out in the service.
         edits.AddRange(Tags.Where(chip => chip.Stage == TagStage.Removed).Select(chip => (MetadataEdit)new MetadataEdit.RemoveTag(TagName.From(chip.Text))));
@@ -545,7 +596,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private bool CanSave() => IsDirty && !IsSaving;
+    private bool CanSave() => IsDirty && !IsSaving && !CustomFields.HasError;
 
     private void OnUndoChanged(object? sender, EventArgs e)
     {
@@ -585,7 +636,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             ClearHint();
         }
 
-        IsDirty = Fields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged);
+        IsDirty = Fields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged) || CustomFields.IsDirty;
         IsConfirming = false;
         RequestSaveCommand.NotifyCanExecuteChanged();
         if (!IsDirty)
@@ -629,16 +680,17 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             }
         }
 
+        var definitions = itemIds.Count == 0 ? [] : await CustomFields.GetDefinitionsAsync();
         if (load != loads)
         {
             return;
         }
 
         IsLoading = false;
-        Apply(view);
+        Apply(view, definitions);
     }
 
-    private void Apply(BulkMetadataView? view)
+    private void Apply(BulkMetadataView? view, IReadOnlyList<CustomFieldDefinition>? definitions)
     {
         shown = view;
         ItemCount = view?.ItemCount ?? ItemCount;
@@ -654,6 +706,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             }
         }
 
+        CustomFields.LoadBulk(definitions, view);
         ApplyTags(view);
         NewTagText = string.Empty;
         TagError = null;

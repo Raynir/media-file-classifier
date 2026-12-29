@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Added
 
 - Custom fields (Library ▸ Custom fields…): add text, number, date, choice and rating fields, rename and reorder them, change a type when every value fits, delete fields and choices, and undo it (MFC-512).
+- Custom field values (MFC-517): a "My fields" section in the item's editor, the bulk editor and Review, and "Why it matched" names the field a search found.
 - Sort by custom fields (MFC-1228): number, date, choice and rating fields are in the Sort menu under a divider, in both directions, with items without a value last. The order is remembered per library and kept in saved searches.
 - A History tab in the details panel lists an item's changes and restores an earlier value of a field, the tags or a whole change, with Undo (MFC-530). Unsaved edits of the same values, also staged bulk edits, are asked about first.
 - Settings ▸ Library ▸ Edit history sets how long the open library keeps its history, shows the space it takes and clears it, asking before entries are deleted (MFC-533).

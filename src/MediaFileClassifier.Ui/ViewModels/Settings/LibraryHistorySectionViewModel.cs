@@ -93,7 +93,7 @@ public sealed partial class LibraryHistorySectionViewModel : LibrarySectionViewM
     [NotifyCanExecuteChangedFor(nameof(AskClearCommand))]
     public partial bool IsAsking { get; private set; }
 
-    /// <summary>Gets a value indicating whether history is being deleted (DNEW-583).</summary>
+    /// <summary>Gets a value indicating whether history is being deleted (D1293).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChoose))]
     [NotifyCanExecuteChangedFor(nameof(AskClearCommand))]

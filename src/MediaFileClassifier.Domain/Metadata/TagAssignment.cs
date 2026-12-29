@@ -187,6 +187,23 @@ public sealed class TagAssignment
         return new(itemId, tag, MetadataSource.User, null, null, null, UserValueOrigin.Accepted, run, now, form, derived && form is not null);
     }
 
+    /// <summary>
+    /// Copies the assignment under another name, with the same source and provenance (D1175).
+    /// </summary>
+    /// <param name="tag">The new name.</param>
+    /// <param name="otherForm">The new name's written other-language form; without one it's derived from the dictionary.</param>
+    /// <returns>The copy.</returns>
+    public TagAssignment Renamed(TagName tag, string? otherForm)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+
+        // Only the spelling changes: the form still fits.
+        var (form, derived) = tag == Tag ? (OtherForm, IsOtherFormDerived)
+            : string.IsNullOrWhiteSpace(otherForm) ? (Derive(tag), true)
+            : (otherForm, false);
+        return new(ItemId, tag, Source, RunId, ModelId, Confidence, Origin, AcceptedFrom, CreatedAt, form, derived);
+    }
+
     private static string? Derive(TagName tag)
     {
         ArgumentNullException.ThrowIfNull(tag);

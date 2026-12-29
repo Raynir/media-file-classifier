@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
@@ -35,12 +36,14 @@ internal sealed partial class LibraryPackageMerger(
     public async Task<PackageMergeResult> MergeAsync(
         string packagePath,
         IReadOnlyList<PackageMergePair> pairs,
+        MetadataOperation operation,
         PackageMergeOptions? options = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
         ArgumentNullException.ThrowIfNull(pairs);
+        ArgumentNullException.ThrowIfNull(operation);
 
         await using var package = new SqliteConnection(
             new SqliteConnectionStringBuilder { DataSource = packagePath, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
@@ -50,8 +53,9 @@ internal sealed partial class LibraryPackageMerger(
             {
                 var rows = new PackageRows(package);
                 rows.Prepare();
-                var merge = new Merge(db, rows, options ?? new PackageMergeOptions(), timeProvider.GetUtcNow(), retainedPreviousRuns());
+                var merge = new Merge(db, rows, options ?? new PackageMergeOptions(), operation, timeProvider.GetUtcNow(), retainedPreviousRuns());
                 await merge.LoadModelsAsync(token).ConfigureAwait(false);
+                await merge.LoadCustomFieldsAsync(token).ConfigureAwait(false);
                 var done = 0;
                 foreach (var pair in pairs)
                 {
@@ -103,7 +107,7 @@ internal sealed partial class LibraryPackageMerger(
     private static bool IsNewer(DateTimeOffset? incoming, DateTimeOffset? target) =>
         incoming is { } time && (target is not { } other || time > other);
 
-    private sealed partial class Merge(LibraryDbContext db, PackageRows rows, PackageMergeOptions options, DateTimeOffset now, int retained)
+    private sealed partial class Merge(LibraryDbContext db, PackageRows rows, PackageMergeOptions options, MetadataOperation operation, DateTimeOffset now, int retained)
     {
         private readonly Dictionary<Id<ModelRegistration>, ModelRegistration> packageModels = [];
         private readonly Dictionary<Id<ModelRegistration>, Id<ModelRegistration>> modelMap = [];
@@ -171,6 +175,7 @@ internal sealed partial class LibraryPackageMerger(
 
             var metadata = await ItemMetadataRepository.LoadExistingAsync(db, target, cancellationToken).ConfigureAwait(false);
             var before = Effective(metadata);
+            var snapshot = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
             var signature = Signature(metadata);
 
             // Read once: an unknown source is counted once, however many steps use the tags.
@@ -196,10 +201,11 @@ internal sealed partial class LibraryPackageMerger(
                 change.Add(incomingTags.Count > 0, PackageItemChangeKinds.Technical);
             }
 
-            var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, suggestions);
+            var result = new ItemMetadata(target, technical, user.Values, metadata.Runs, metadata.AiValues, tags, rejections, suggestions, metadata.CustomValues);
+            await MergeCustomValuesAsync(pair, result, change, cancellationToken).ConfigureAwait(false);
             if (Signature(result) != signature)
             {
-                await ItemMetadataRepository.ReplaceAsync(db, result, cancellationToken).ConfigureAwait(false);
+                await ItemMetadataRepository.ReplaceAsync(db, result, snapshot, operation, now, cancellationToken).ConfigureAwait(false);
             }
 
             if (!pair.IsOfHiddenFile)
@@ -221,7 +227,8 @@ internal sealed partial class LibraryPackageMerger(
 
             change.Add(favorite != item.IsFavorite, PackageItemChangeKinds.Favorite);
             change.Add(review != item.ReviewStatus || outcome != item.ReviewOutcome, PackageItemChangeKinds.ReviewStatus);
-            if (Effective(result) != before && review == ReviewStatus.Reviewed && !IsReviewedAsMerged(pair, item, incoming, result, packageTags))
+            if (Effective(result) != before && review == ReviewStatus.Reviewed
+                && !await IsReviewedAsMergedAsync(pair, item, incoming, result, packageTags, cancellationToken).ConfigureAwait(false))
             {
                 // Not before either side's change, so a repeat import doesn't take the package's status after all.
                 (review, outcome, reviewAt) = (ReviewStatus.Unreviewed, null, Latest(now, incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt));
@@ -269,12 +276,13 @@ internal sealed partial class LibraryPackageMerger(
         }
 
         // Whether the package's later review was of exactly what the item shows now, so it still holds (a restore).
-        private bool IsReviewedAsMerged(
+        private async Task<bool> IsReviewedAsMergedAsync(
             PackageMergePair pair,
             MediaItem item,
             PackageItemState incoming,
             ItemMetadata result,
-            List<TagAssignment> packageTags)
+            List<TagAssignment> packageTags,
+            CancellationToken cancellationToken)
         {
             if (pair.IsOfHiddenFile || incoming.ReviewStatus != ReviewStatus.Reviewed || !IsNewer(incoming.ReviewStatusChangedAt, item.ReviewStatusChangedAt))
             {
@@ -297,14 +305,16 @@ internal sealed partial class LibraryPackageMerger(
                 runs.SelectMany(run => rows.ReadAiValues(run.Id, ref ignored).Select(value => new AiFieldValue(
                     run.Id, target, value.Field, value.Value, value.ModelId, value.Confidence, value.CreatedAt))),
                 packageTags.Where(tag => tag.RunId is not { } run || runIds.Contains(run)),
-                rows.ReadRejections(pair.PackageItemId, target));
+                rows.ReadRejections(pair.PackageItemId, target),
+                customValues: await ReadCustomValuesAsync(pair.PackageItemId, countSkipped: false, cancellationToken).ConfigureAwait(false));
             return Effective(reviewed) == Effective(result);
         }
 
-        // The effective values and tags, as text, to see whether the merge changed what the item shows.
+        // The effective values, tags and custom field values, as text, to see whether the merge changed what the item shows.
         private static string Effective(ItemMetadata metadata) =>
             string.Join('\n', metadata.GetEffectiveValues().Select(value => $"{value.Field}={value.Value}").Order(StringComparer.Ordinal))
-            + "\n#" + string.Join('\n', metadata.GetEffectiveTags().Select(tag => tag.Tag.Value.ToUpperInvariant()).Order(StringComparer.Ordinal));
+            + "\n#" + string.Join('\n', metadata.GetEffectiveTags().Select(tag => tag.Tag.Value.ToUpperInvariant()).Order(StringComparer.Ordinal))
+            + "\n#" + string.Join('\n', metadata.CustomValues.Select(entry => $"{entry.FieldId}={entry.Value.ToLogValue().Text}").Order(StringComparer.Ordinal));
 
         // Everything ReplaceAsync writes, to skip a write that changes nothing (a repeat import).
         private static string Signature(ItemMetadata metadata) => string.Join(
@@ -314,6 +324,7 @@ internal sealed partial class LibraryPackageMerger(
                 .Concat(metadata.Tags.Select(tag => $"t{tag.Tag.Value}{tag.Source}{tag.RunId?.Value}{tag.CreatedAt:o}"))
                 .Concat(metadata.Rejections.Select(rejection => $"x{rejection.Tag.Value}{rejection.RejectedAt:o}"))
                 .Concat(metadata.TechnicalValues.Select(value => $"f{value.Field}{PackageEncoding.Value(value.Value)}"))
+                .Concat(metadata.CustomValues.Select(entry => $"c{entry.FieldId}{entry.Value.ToLogValue().Text}{entry.UpdatedAt:o}"))
                 .Concat(metadata.TagSuggestions.Select(suggestion => $"s{suggestion}"))
                 .Order(StringComparer.Ordinal));
 

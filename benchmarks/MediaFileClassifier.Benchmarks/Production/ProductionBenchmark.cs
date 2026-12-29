@@ -8,7 +8,9 @@ using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Searches;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -137,6 +139,7 @@ internal static class ProductionBenchmark
 
         var libraryDirectory = Path.Combine(options.WorkDirectory, "Bench.mfc");
         using var services = new ServiceCollection()
+            .AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance)
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddDataAccess()
             .BuildServiceProvider();
@@ -472,10 +475,11 @@ internal static class ProductionBenchmark
                 var tags = entry.Tags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(TagName.From).ToList();
                 await library.Metadata.UpdateAsync(
                     entry.Id,
+                    new MetadataOperation(MetadataOperationKind.FileRead),
                     metadata =>
                     {
                         metadata.SetTechnicalValues(values);
-                        metadata.SetTechnicalTags(tags, now);
+                        metadata.SetTechnicalTags(tags, TagRuleSet.Empty, now);
                     },
                     token);
                 if (Interlocked.Increment(ref done) % 10_000 == 0)

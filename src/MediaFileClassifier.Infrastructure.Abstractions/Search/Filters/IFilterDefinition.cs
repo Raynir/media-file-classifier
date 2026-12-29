@@ -24,9 +24,20 @@ public interface IFilterDefinition
     string DisplayNameKey { get; }
 
     /// <summary>
+    /// Gets the filter's display name as is, for one the user named, or <see langword="null"/> to look up
+    /// <see cref="DisplayNameKey"/>.
+    /// </summary>
+    string? DisplayName => null;
+
+    /// <summary>
     /// Gets the filter's position in the filter panel: lower comes first.
     /// </summary>
     int Order { get; }
+
+    /// <summary>
+    /// Gets the group of the Filters flyout the filter is in.
+    /// </summary>
+    FilterGroup Group => FilterGroup.Status;
 
     /// <summary>
     /// Gets the kind of filter, which picks its control in the filter panel.
@@ -72,6 +83,9 @@ public abstract class FilterDefinition<TValue> : IFilterDefinition
 
     /// <inheritdoc />
     public abstract int Order { get; }
+
+    /// <inheritdoc />
+    public virtual FilterGroup Group => FilterGroup.Status;
 
     /// <inheritdoc />
     public abstract FilterValueKind Kind { get; }

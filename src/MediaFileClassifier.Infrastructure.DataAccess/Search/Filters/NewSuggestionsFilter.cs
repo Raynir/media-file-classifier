@@ -6,7 +6,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// "Has new AI suggestions" (E06-S07-T06): a user-owned field with a differing new AI value, or a tag suggestion
 /// (added or removed, E06-S07-T04).
 /// </summary>
-internal sealed class NewSuggestionsFilter : FilterDefinition<BooleanValue>
+internal sealed class NewSuggestionsFilter : FilterDefinition<BooleanValue>, IYesNoFacet
 {
     public const string FilterId = "suggestions";
 
@@ -17,7 +17,7 @@ internal sealed class NewSuggestionsFilter : FilterDefinition<BooleanValue>
     public override string DisplayNameKey => "Filter_NewSuggestions";
 
     /// <inheritdoc />
-    public override int Order => 530;
+    public override int Order => 520;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Boolean;

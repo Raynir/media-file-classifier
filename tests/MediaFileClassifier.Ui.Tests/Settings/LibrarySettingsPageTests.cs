@@ -42,7 +42,7 @@ public sealed class LibrarySettingsPageTests : IDisposable
         var sections = category.Entries.OfType<CustomSettingsSectionViewModel>().Select(section => section.Content.GetType()).ToList();
 
         Assert.Equal(
-            [typeof(LibraryInformationSectionViewModel), typeof(LibraryFoldersSectionViewModel), typeof(LibraryMaintenanceSectionViewModel), typeof(LibraryBackupsSectionViewModel), typeof(LibraryExcludedItemsSectionViewModel)],
+            [typeof(LibraryInformationSectionViewModel), typeof(LibraryFoldersSectionViewModel), typeof(LibraryMaintenanceSectionViewModel), typeof(LibraryBackupsSectionViewModel), typeof(LibraryHistorySectionViewModel), typeof(LibraryExcludedItemsSectionViewModel)],
             sections);
         // The sections of the page come around the settings other Stories add: information and folders first.
         Assert.IsType<CustomSettingsSectionViewModel>(category.Entries[0]);

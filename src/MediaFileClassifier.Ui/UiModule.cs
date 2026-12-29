@@ -2,8 +2,10 @@ using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Duplicates;
+using MediaFileClassifier.Ui.Tags;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Libraries.Statistics;
@@ -27,6 +29,7 @@ using MediaFileClassifier.Ui.Shortcuts;
 using MediaFileClassifier.Ui.StatusBar;
 using MediaFileClassifier.Ui.Theming;
 using MediaFileClassifier.Ui.Toolbar;
+using MediaFileClassifier.Ui.ViewModels.CustomFields;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Analysis;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -38,9 +41,11 @@ using MediaFileClassifier.Ui.ViewModels.Models;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Activity;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
+using MediaFileClassifier.Ui.ViewModels.Tags;
 using MediaFileClassifier.Ui.ViewModels.Processing;
 using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.Ui.ViewModels.Settings;
+using MediaFileClassifier.Ui.Views.CustomFields;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Analysis;
 using MediaFileClassifier.Ui.Views.Browser;
@@ -52,6 +57,7 @@ using MediaFileClassifier.Ui.Views.Models;
 using MediaFileClassifier.Ui.Views.Navigation;
 using MediaFileClassifier.Ui.Views.Activity;
 using MediaFileClassifier.Ui.Views.Duplicates;
+using MediaFileClassifier.Ui.Views.Tags;
 using MediaFileClassifier.Ui.Views.Processing;
 using MediaFileClassifier.Ui.Views.Review;
 using MediaFileClassifier.Ui.Views.SavedSearches;
@@ -121,10 +127,19 @@ public static class UiModule
             .Register<ThumbnailGridViewModel, ThumbnailGridView>()
             .Register<IndexedFoldersViewModel, IndexedFoldersView>()
             .Register<ExcludedItemsViewModel, ExcludedItemsView>()
+            .Register<CustomFieldsViewModel, CustomFieldsView>()
+            .Register<DeleteFieldQuestionViewModel, DeleteFieldQuestionView>()
+            .Register<DeleteChoiceQuestionViewModel, DeleteChoiceQuestionView>()
             .Register<LibraryInfoViewModel, LibraryInfoView>()
             .Register<ProcessingPanelViewModel, ProcessingPanelView>()
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
+            .Register<TagsViewModel, TagsView>()
+            .Register<RenameTagDialogViewModel, RenameTagDialogView>()
+            .Register<MergeTagsDialogViewModel, MergeTagsDialogView>()
+            .Register<DeleteTagsDialogViewModel, DeleteTagsDialogView>()
+            .Register<AddTagRuleDialogViewModel, AddTagRuleDialogView>()
+            .Register<UndoTagDialogViewModel, UndoTagDialogView>()
             .Register<ReviewPageViewModel, ReviewPageView>()
             .Register<ResolveGroupDialogViewModel, ResolveGroupDialogView>()
             .Register<BulkResolveDialogViewModel, BulkResolveDialogView>()
@@ -147,6 +162,7 @@ public static class UiModule
             .Register<AnalysisProfileViewModel, AnalysisProfileView>()
             .Register<EndpointsViewModel, EndpointsView>()
             .Register<LibraryInformationSectionViewModel, LibraryInformationSectionView>()
+            .Register<LibraryHistorySectionViewModel, LibraryHistorySectionView>()
             .Register<LibraryMaintenanceSectionViewModel, LibraryMaintenanceSectionView>()
             .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
@@ -220,6 +236,10 @@ public static class UiModule
         services.AddSingleton<Func<IndexedFoldersViewModel>>(provider => provider.GetRequiredService<IndexedFoldersViewModel>);
         services.AddTransient<ExcludedItemsViewModel>();
         services.AddSingleton<Func<ExcludedItemsViewModel>>(provider => provider.GetRequiredService<ExcludedItemsViewModel>);
+        services.AddTransient<CustomFieldsViewModel>();
+        services.AddSingleton<Func<CustomFieldsViewModel>>(provider => provider.GetRequiredService<CustomFieldsViewModel>);
+        services.TryAddSingleton<ICustomFieldDialogs, CustomFieldDialogs>();
+        services.TryAddSingleton(provider => new CustomFieldItemsNavigator(provider));
         services.AddTransient<DeleteLibraryViewModel>();
         services.AddSingleton<Func<DeleteLibraryViewModel>>(provider => provider.GetRequiredService<DeleteLibraryViewModel>);
         services.AddSingleton<LeaveLibraryGuard>();
@@ -260,6 +280,18 @@ public static class UiModule
         services.AddSingleton<LibraryBackupsSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_BackupsHeading", provider.GetRequiredService<LibraryBackupsSectionViewModel>) { Order = 350 });
+        services.AddSingleton(provider => new LibraryHistorySectionViewModel(
+            provider.GetRequiredService<ILibrarySession>(),
+            provider.GetRequiredService<ISender>(),
+            provider.GetRequiredService<Localizer>(),
+            () =>
+            {
+                // Deleting history sends no notification: the History tab and the Tags page read it again.
+                provider.GetRequiredService<DetailsPanelViewModel>().History?.OnChanged(null);
+                provider.GetRequiredService<TagsViewModel>().ReloadAfterHistoryRemoved();
+            }));
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Library, "History_Settings_Heading", provider.GetRequiredService<LibraryHistorySectionViewModel>) { Order = 360 });
         services.AddSingleton<LibraryMaintenanceSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
             SettingCategories.Library, "LibrarySection_MaintenanceHeading", provider.GetRequiredService<LibraryMaintenanceSectionViewModel>) { Order = 300 });
@@ -323,6 +355,7 @@ public static class UiModule
             provider.GetService<ILibrarySession>(),
             provider.GetService<LibraryOpener>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ExcludedItemsCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CustomFieldCommands>());
         services.AddSingleton<PendingReviewCount>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ReviewCommands>());
         services.AddSingleton<RescanRunner>();
@@ -400,7 +433,9 @@ public static class UiModule
         services.AddSetting(SavedSearchNavigation.ShowCounts);
         services.AddSingleton<Func<DetailsPanelViewModel>>(provider => provider.GetRequiredService<DetailsPanelViewModel>);
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Metadata.ItemsMetadataChanged>, MetadataChangeHandler>();
+        services.AddSingleton<MediatR.INotificationHandler<UseCases.CustomFields.CustomFieldsChanged>, MetadataChangeHandler>();
         services.AddSingleton<MediatR.INotificationHandler<UseCases.Collections.CollectionsChanged>, CollectionChangeHandler>();
+        services.AddSingleton<MediatR.INotificationHandler<UseCases.Sidecars.SidecarsSynchronized>, Sidecars.SidecarProblemNotifier>();
         services.TryAddSingleton<ITextClipboard, AvaloniaTextClipboard>();
         services.AddSingleton<BrowserContextMenu>();
 
@@ -423,6 +458,7 @@ public static class UiModule
             provider.GetService<ILogger<KeyframeStripViewModel>>()));
         services.AddSingleton<TranscriptTabViewModel>();
         services.AddSingleton<PairedFilesViewModel>();
+        services.AddSingleton<HistoryTabViewModel>();
         services.AddSingleton<DetailsPanelViewModel>();
         services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
             provider.GetRequiredService<DetailsPanelViewModel>(),
@@ -549,6 +585,13 @@ public static class UiModule
         services.AddSingleton<KeeperRuleSettings>();
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
+
+        // Tags page (E07-S05).
+        services.TryAddSingleton<ITagItemsNavigator>(provider => new TagItemsNavigator(provider));
+        services.TryAddSingleton<ITagDialogs, TagDialogs>();
+        services.AddSingleton<TagOperationMonitor>();
+        services.AddSingleton<TagsViewModel>();
+        services.AddSingleton(provider => new Lazy<TagsViewModel>(provider.GetRequiredService<TagsViewModel>));
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
         // The grid needs the thumbnail cache; a host without one (some headless tests) has no grid and Review shows only Single review.

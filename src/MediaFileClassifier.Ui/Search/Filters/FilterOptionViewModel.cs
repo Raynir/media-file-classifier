@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels;
 
 namespace MediaFileClassifier.Ui.Search.Filters;
@@ -13,16 +14,19 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     /// </summary>
     /// <param name="value">The value stored in the filter.</param>
     /// <param name="text">The text shown.</param>
-    /// <param name="countText">How many items it matches, or <see langword="null"/> for no count.</param>
+    /// <param name="localizer">The localized texts.</param>
     /// <param name="depth">How deep it sits in a tree of options (E11-S04), 0 for the top level.</param>
     /// <param name="hasChildren">Whether it has sub-options, so it offers the + subs toggle.</param>
-    public FilterOptionViewModel(string value, string text, string? countText = null, int depth = 0, bool hasChildren = false)
+    /// <param name="label">What the accessible name says instead of the text, or <see langword="null"/>.</param>
+    public FilterOptionViewModel(string value, string text, Localizer localizer, int depth = 0, bool hasChildren = false, string? label = null)
     {
         Value = value;
         Text = text;
-        CountText = countText;
+        Label = label ?? text;
         Depth = depth;
         HasChildren = hasChildren;
+        Facet = new FacetCountViewModel(localizer);
+        Facet.PropertyChanged += (_, _) => OnPropertyChanged(nameof(AccessibleName));
     }
 
     /// <summary>
@@ -36,9 +40,16 @@ public sealed partial class FilterOptionViewModel : ViewModelBase
     public string Text { get; }
 
     /// <summary>
-    /// Gets how many items the option matches, or <see langword="null"/> for no count.
+    /// Gets the count at the end of the row (E10-S06).
     /// </summary>
-    public string? CountText { get; }
+    public FacetCountViewModel Facet { get; }
+
+    /// <summary>
+    /// Gets the accessible name of the check box: the text and the count.
+    /// </summary>
+    public string AccessibleName => Facet.Name(Label);
+
+    private string Label { get; }
 
     /// <summary>
     /// Gets how deep the option sits in a tree of options (E11-S04), 0 for the top level.

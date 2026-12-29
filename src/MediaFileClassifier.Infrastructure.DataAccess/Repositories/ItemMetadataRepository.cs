@@ -3,9 +3,12 @@ using System.Reflection;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.DataAccess.CustomFields;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
+using MediaFileClassifier.Infrastructure.DataAccess.History;
 using MediaFileClassifier.Infrastructure.DataAccess.Review;
 using MediaFileClassifier.Infrastructure.DataAccess.Search;
 using Microsoft.Data.Sqlite;
@@ -50,21 +53,24 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
     /// <inheritdoc />
     public Task<(ItemMetadata Metadata, TResult Result)> UpdateAsync<TResult>(
         Id<MediaItem> itemId,
+        MetadataOperation operation,
         Func<ItemMetadata, TResult> change,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(change);
 
-        return UpdateOneAsync(itemId, change, cancellationToken);
+        return UpdateOneAsync(itemId, operation, change, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<ItemMetadata> UpdateAsync(Id<MediaItem> itemId, Action<ItemMetadata> change, CancellationToken cancellationToken = default)
+    public async Task<ItemMetadata> UpdateAsync(Id<MediaItem> itemId, MetadataOperation operation, Action<ItemMetadata> change, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
 
         var (metadata, _) = await UpdateAsync(
             itemId,
+            operation,
             value =>
             {
                 change(value);
@@ -77,11 +83,13 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
     /// <inheritdoc />
     public async Task<IReadOnlyList<Id<MediaItem>>> UpdateManyAsync(
         IReadOnlyCollection<Id<MediaItem>> itemIds,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         Action<IReadOnlyList<Id<MediaItem>>>? written = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(itemIds);
+        ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(change);
 
         var changed = new List<Id<MediaItem>>();
@@ -98,9 +106,10 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
                     foreach (var itemId in batch.Where(existing.Contains))
                     {
                         var metadata = loaded[itemId];
+                        var before = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
                         if (change(metadata))
                         {
-                            await ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                            await ReplaceAsync(db, metadata, before, operation, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                             result.Add(itemId);
                         }
                     }
@@ -120,19 +129,19 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
     }
 
     /// <inheritdoc />
-    public Task AddTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, TagName tag, CancellationToken cancellationToken = default)
+    public Task AddTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, TagName tag, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tag);
 
-        return UpdateManyAsync(itemIds, metadata => metadata.AddTag(tag, timeProvider.GetUtcNow()), cancellationToken);
+        return UpdateManyAsync(itemIds, operation, metadata => metadata.AddTag(tag, timeProvider.GetUtcNow()), cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task RemoveTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, TagName tag, CancellationToken cancellationToken = default)
+    public Task RemoveTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, TagName tag, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tag);
 
-        return UpdateManyAsync(itemIds, metadata => metadata.RejectTag(tag, timeProvider.GetUtcNow()), cancellationToken);
+        return UpdateManyAsync(itemIds, operation, metadata => metadata.RejectTag(tag, timeProvider.GetUtcNow()), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -200,7 +209,7 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
     }
 
     /// <inheritdoc />
-    public async Task RemoveAiResultsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default)
+    public async Task RemoveAiResultsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(itemIds);
 
@@ -209,6 +218,13 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
             await writer.ExecuteAsync(
                 async (db, token) =>
                 {
+                    // Removing an item from the library removes its history with it (D1173), so nothing is logged for it.
+                    await MetadataChangeLog.DeleteForRemovedItemsAsync(db, batch, token).ConfigureAwait(false);
+                    var existing = await db.MediaItems.Where(item => batch.Contains(item.Id)).Select(item => new { item.Id, item.Status }).ToListAsync(token).ConfigureAwait(false);
+                    var ids = existing.ConvertAll(item => item.Id);
+                    var logged = existing.Where(item => item.Status != MediaItemStatus.Excluded).Select(item => item.Id).ToList();
+                    var before = (await LoadManyAsync(db, logged, token).ConfigureAwait(false)).ToDictionary(pair => pair.Key, pair => MetadataSnapshot.Of(pair.Value));
+
                     // Dependents first, as in ReplaceAsync: values, tags and suggestions refer to the runs.
                     await db.TagSuggestions.Where(suggestion => batch.Contains(suggestion.ItemId)).ExecuteDeleteAsync(token).ConfigureAwait(false);
                     await db.TagAssignments.Where(tag => batch.Contains(tag.ItemId) && tag.Source == MetadataSource.AI).ExecuteDeleteAsync(token).ConfigureAwait(false);
@@ -218,11 +234,17 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
                     await LowestConfidence.ResetAsync(db, batch, token).ConfigureAwait(false);
 
                     // The search text held the AI values; it's written again from the user and technical ones.
-                    var existing = await db.MediaItems.Where(item => batch.Contains(item.Id)).Select(item => item.Id).ToListAsync(token).ConfigureAwait(false);
-                    foreach (var metadata in (await LoadManyAsync(db, existing, token).ConfigureAwait(false)).Values)
+                    foreach (var metadata in (await LoadManyAsync(db, ids, token).ConfigureAwait(false)).Values)
                     {
                         await SearchStore.UpdateTextAsync(db, metadata, token).ConfigureAwait(false);
+                        if (before.TryGetValue(metadata.ItemId, out var snapshot))
+                        {
+                            await MetadataChangeLog.AddAsync(db, metadata, snapshot, operation, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
+                        }
                     }
+
+                    await db.SaveChangesAsync(token).ConfigureAwait(false);
+                    db.ChangeTracker.Clear();
                 },
                 cancellationToken).ConfigureAwait(false);
             RaiseChanged();
@@ -237,6 +259,7 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
 
     private async Task<(ItemMetadata Metadata, TResult Result)> UpdateOneAsync<TResult>(
         Id<MediaItem> itemId,
+        MetadataOperation operation,
         Func<ItemMetadata, TResult> change,
         CancellationToken cancellationToken)
     {
@@ -244,8 +267,9 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
             async (db, token) =>
             {
                 var metadata = await LoadExistingAsync(db, itemId, token).ConfigureAwait(false);
+                var before = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
                 var result = change(metadata);
-                await ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                await ReplaceAsync(db, metadata, before, operation, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                 return (metadata, result);
             },
             cancellationToken).ConfigureAwait(false);
@@ -305,7 +329,8 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var suggestions = await db.TagSuggestions.AsNoTracking().Where(suggestion => suggestion.ItemId == itemId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new ItemMetadata(itemId, technical, user, runs, ai, tags, rejections, suggestions);
+        var custom = await CustomValueStore.LoadAsync(db, [itemId], cancellationToken).ConfigureAwait(false);
+        return new ItemMetadata(itemId, technical, user, runs, ai, tags, rejections, suggestions, custom[itemId]);
     }
 
     /// <summary>
@@ -335,9 +360,10 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(rejection => rejection.ItemId);
         var suggestions = (await db.TagSuggestions.AsNoTracking().Where(suggestion => ids.Contains(suggestion.ItemId))
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(suggestion => suggestion.ItemId);
+        var custom = await CustomValueStore.LoadAsync(db, ids, cancellationToken).ConfigureAwait(false);
         return ids.ToDictionary(
             id => id,
-            id => new ItemMetadata(id, technical[id], user[id], runs[id], ai[id], tags[id], rejections[id], suggestions[id]));
+            id => new ItemMetadata(id, technical[id], user[id], runs[id], ai[id], tags[id], rejections[id], suggestions[id], custom[id]));
     }
 
     internal static async Task<ItemMetadata> LoadExistingAsync(LibraryDbContext db, Id<MediaItem> itemId, CancellationToken cancellationToken)
@@ -350,7 +376,13 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
         return await LoadAsync(db, itemId, cancellationToken).ConfigureAwait(false);
     }
 
-    internal static async Task ReplaceAsync(LibraryDbContext db, ItemMetadata metadata, CancellationToken cancellationToken)
+    internal static async Task ReplaceAsync(
+        LibraryDbContext db,
+        ItemMetadata metadata,
+        MetadataSnapshot before,
+        MetadataOperation operation,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var itemId = metadata.ItemId;
 
@@ -370,13 +402,15 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
         db.TagAssignments.AddRange(metadata.Tags);
         db.TagRejections.AddRange(metadata.Rejections);
         db.TagSuggestions.AddRange(metadata.TagSuggestions);
+        await CustomValueStore.ReplaceAsync(db, metadata, cancellationToken).ConfigureAwait(false);
+        await MetadataChangeLog.AddAsync(db, metadata, before, operation, now, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         db.ChangeTracker.Clear();
         await LowestConfidence.RefreshAsync(db, itemId, cancellationToken).ConfigureAwait(false);
         await SearchStore.UpdateTextAsync(db, metadata, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task UpdateManyAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, Action<ItemMetadata> change, CancellationToken cancellationToken)
+    private async Task UpdateManyAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, Action<ItemMetadata> change, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(itemIds);
 
@@ -389,8 +423,9 @@ internal sealed partial class ItemMetadataRepository(LibraryConnectionFactory co
                     foreach (var itemId in batch)
                     {
                         var metadata = await LoadExistingAsync(db, itemId, token).ConfigureAwait(false);
+                        var before = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
                         change(metadata);
-                        await ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                        await ReplaceAsync(db, metadata, before, operation, timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                     }
                 },
                 cancellationToken).ConfigureAwait(false);

@@ -47,11 +47,18 @@ internal sealed class OpenLibrary : IOpenLibrary
         this.heldLock = heldLock;
         this.timeProvider = timeProvider;
         Folders = new FolderRepository(connections, writer);
-        var items = new MediaItemRepository(connections, writer, loggerFactory.CreateLogger<MediaItemRepository>());
+        var items = new MediaItemRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<MediaItemRepository>());
         Items = items;
         Pairs = new ItemPairRepository(connections, writer, items);
+        SidecarChanges = new SidecarChangeReader(connections);
         var metadata = new ItemMetadataRepository(connections, writer, timeProvider, loggerFactory.CreateLogger<ItemMetadataRepository>());
         Metadata = metadata;
+        MetadataHistory = new MetadataHistoryRepository(connections, writer, metadata, timeProvider);
+        CustomFields = new CustomFieldRepository(connections, writer, metadata, timeProvider);
+        var tagRules = new TagRuleRepository(connections, writer, loggerFactory.CreateLogger<TagRuleRepository>());
+        TagRules = tagRules;
+        TagOperations = new TagOperationRepository(connections, writer, tagRules);
+        Tags = new TagRepository(connections);
         Models = new ModelRegistrationRepository(connections, writer);
         Jobs = new JobRepository(connections, writer);
         Keyframes = new KeyframeRepository(connections, writer);
@@ -128,6 +135,21 @@ internal sealed class OpenLibrary : IOpenLibrary
     public IItemMetadataRepository Metadata { get; }
 
     /// <inheritdoc />
+    public IMetadataHistoryRepository MetadataHistory { get; }
+
+    /// <inheritdoc />
+    public ICustomFieldRepository CustomFields { get; }
+
+    /// <inheritdoc />
+    public ITagRuleRepository TagRules { get; }
+
+    /// <inheritdoc />
+    public ITagRepository Tags { get; }
+
+    /// <inheritdoc />
+    public ITagOperationRepository TagOperations { get; }
+
+    /// <inheritdoc />
     public IModelRegistrationRepository Models { get; }
 
     /// <inheritdoc />
@@ -165,6 +187,9 @@ internal sealed class OpenLibrary : IOpenLibrary
 
     /// <inheritdoc />
     public IItemPairRepository Pairs { get; }
+
+    /// <inheritdoc />
+    public Abstractions.Sidecars.ISidecarChangeReader SidecarChanges { get; }
 
     /// <inheritdoc />
     public IReviewQueue ReviewQueue { get; }

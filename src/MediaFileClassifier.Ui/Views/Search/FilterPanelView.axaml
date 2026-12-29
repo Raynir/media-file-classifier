@@ -15,14 +15,75 @@
   
 
 
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <ItemsControl ItemsSource="{Binding Editors}" Margin="{DynamicResource Padding.FilterGroup}">
-      <ItemsControl.DataTemplates>
+  <UserControl.Resources>
+    <!-- "No value" of a custom field, with its count (E07-S06). -->
+    <DataTemplate x:Key="NoValueBox" DataType="vm:FilterOptionViewModel" x:DataType="vm:FilterOptionViewModel">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                   Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                   Margin="{DynamicResource Padding.Compact}" />
+        <CheckBox Classes="FacetValue" Classes.Zero="{Binding Facet.IsZero}"
+                  Content="{Binding Text}" IsChecked="{Binding IsChecked}"
+                  AutomationProperties.Name="{Binding AccessibleName}" />
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:SingleSelectFilterViewModel" x:DataType="vm:SingleSelectFilterViewModel">
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <TextBlock Classes="Secondary" Text="{Binding Title}" />
+        <ComboBox ItemsSource="{Binding Options}"
+                  SelectedItem="{Binding Selected}"
+                  DropDownClosed="OnDropDownClosed"
+                  HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{Binding BoxName}">
+          <ComboBox.Styles>
+            <Style Selector="ComboBoxItem" x:DataType="vm:FilterOptionViewModel">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+              <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+            </Style>
+          </ComboBox.Styles>
+          <ComboBox.SelectionBoxItemTemplate>
+            <DataTemplate x:DataType="vm:FilterOptionViewModel">
+              <TextBlock Text="{Binding Text}" />
+            </DataTemplate>
+          </ComboBox.SelectionBoxItemTemplate>
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:FilterOptionViewModel">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                           Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                           Margin="{DynamicResource Padding.Compact}" />
+                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:TextFilterViewModel" x:DataType="vm:TextFilterViewModel">
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <TextBlock Classes="Secondary" Text="{Binding Title}" />
+        <TextBox Text="{Binding Text}"
+                 MaxLength="{x:Static vm:TextFilterViewModel.MaxLength}"
+                 PlaceholderText="{l:Loc Filter_Contains}"
+                 AutomationProperties.Name="{Binding BoxName}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ApplyCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <ContentControl Content="{Binding NoValue}" IsVisible="{Binding HasNoValue}" ContentTemplate="{StaticResource NoValueBox}" />
+      </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="vm:ResolutionFilterViewModel" x:DataType="vm:ResolutionFilterViewModel">
       <StackPanel Spacing="{DynamicResource Space.XS}">
         <TextBlock Classes="Secondary" Text="{Binding Title}" />
         <ComboBox ItemsSource="{Binding Presets}"
                   SelectedItem="{Binding SelectedPreset}"
+                  DropDownClosed="OnDropDownClosed"
                   HorizontalAlignment="Stretch"
                   AutomationProperties.Name="{Binding Title}">
           <ComboBox.ItemTemplate>
@@ -50,20 +111,23 @@
       <!-- A long list (collections) gets a search box (E11-S02-T05). -->
       <TextBox Text="{Binding Search, Mode=TwoWay}"
                IsVisible="{Binding HasSearch}"
-               PlaceholderText="{l:Loc Filter_Collection_Search}"
-               AutomationProperties.Name="{l:Loc Filter_Collection_Search}" />
-      <ItemsControl ItemsSource="{Binding VisibleOptions}">
+               PlaceholderText="{Binding SearchPrompt}"
+               AutomationProperties.Name="{Binding SearchPrompt}" />
+      <ItemsControl ItemsSource="{Binding VisibleOptions}" AutomationProperties.Name="{Binding ListName}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterOptionViewModel">
             <DockPanel Margin="{Binding Indent}">
-              <TextBlock DockPanel.Dock="Right" Classes="Tertiary" Text="{Binding CountText}" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}"
-                         IsVisible="{Binding CountText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock DockPanel.Dock="Right" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                         Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                         Margin="{DynamicResource Padding.Compact}" />
               <!-- The + subs toggle of a parent (E11-S04): a ticked parent also takes its sub-collections. -->
               <ToggleButton DockPanel.Dock="Right" Classes="FilterChip" Content="{l:Loc Filter_SubsToggle}"
                             IsChecked="{Binding IncludeSubOptions}"
                             IsVisible="{Binding OffersSubOptions}"
                             AutomationProperties.Name="{l:Loc Filter_SubsToggleName}" />
-              <CheckBox Content="{Binding Text}" IsChecked="{Binding IsChecked}" />
+              <CheckBox Classes="FacetValue" Classes.Zero="{Binding Facet.IsZero}"
+                        Content="{Binding Text}" IsChecked="{Binding IsChecked}"
+                        AutomationProperties.Name="{Binding AccessibleName}" />
             </DockPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -77,8 +141,9 @@
       <StackPanel Spacing="{DynamicResource Space.S}">
         <ComboBox ItemsSource="{Binding Presets}"
                   SelectedItem="{Binding SelectedPreset}"
+                  DropDownClosed="OnDropDownClosed"
                   HorizontalAlignment="Stretch"
-                  AutomationProperties.Name="{l:Loc Filter_DatePreset}">
+                  AutomationProperties.Name="{Binding Title}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="vm:DatePresetViewModel">
               <TextBlock Text="{Binding Text}" />
@@ -89,13 +154,14 @@
           <CalendarDatePicker Grid.Column="0"
                               SelectedDate="{Binding FromDate}"
                               HorizontalAlignment="Stretch"
-                              AutomationProperties.Name="{l:Loc Filter_DateFromBox}" />
+                              AutomationProperties.Name="{Binding FromName}" />
           <TextBlock Grid.Column="1" Text="–" VerticalAlignment="Center" />
           <CalendarDatePicker Grid.Column="2"
                               SelectedDate="{Binding ToDate}"
                               HorizontalAlignment="Stretch"
-                              AutomationProperties.Name="{l:Loc Filter_DateToBox}" />
+                              AutomationProperties.Name="{Binding ToName}" />
         </Grid>
+        <ContentControl Content="{Binding NoValue}" IsVisible="{Binding HasNoValue}" ContentTemplate="{StaticResource NoValueBox}" />
       </StackPanel>
           </StackPanel>
     </DataTemplate>
@@ -103,26 +169,85 @@
     <DataTemplate DataType="vm:RangeFilterViewModel" x:DataType="vm:RangeFilterViewModel">
       <StackPanel Spacing="{DynamicResource Space.XS}">
         <TextBlock Classes="Secondary" Text="{Binding Title}" />
-      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-        <TextBox Width="{DynamicResource Size.FilterRangeBox}"
-                 Text="{Binding MinText}"
-                 PlaceholderText="{l:Loc Filter_RangeFrom}"
-                 AutomationProperties.Name="{l:Loc Filter_RangeFrom}" />
-        <TextBlock Text="–" VerticalAlignment="Center" />
-        <TextBox Width="{DynamicResource Size.FilterRangeBox}"
-                 Text="{Binding MaxText}"
-                 PlaceholderText="{l:Loc Filter_RangeTo}"
-                 AutomationProperties.Name="{l:Loc Filter_RangeTo}" />
-        <TextBlock Classes="Secondary"
-                   Text="{Binding Unit}"
-                   IsVisible="{Binding Unit, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   VerticalAlignment="Center" />
+        <ComboBox ItemsSource="{Binding Presets}"
+                  SelectedItem="{Binding SelectedPreset}"
+                  DropDownClosed="OnDropDownClosed"
+                  IsVisible="{Binding HasPresets}"
+                  HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{Binding Title}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:DatePresetViewModel">
+              <TextBlock Text="{Binding Text}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <TextBox Width="{DynamicResource Size.FilterRangeBox}"
+                   Text="{Binding MinText}"
+                   PlaceholderText="{l:Loc Filter_RangeFrom}"
+                   AutomationProperties.Name="{Binding MinName}"
+                   AutomationProperties.HelpText="{Binding Error}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding ApplyCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <TextBlock Text="–" VerticalAlignment="Center" />
+          <TextBox Width="{DynamicResource Size.FilterRangeBox}"
+                   Text="{Binding MaxText}"
+                   PlaceholderText="{l:Loc Filter_RangeTo}"
+                   AutomationProperties.Name="{Binding MaxName}"
+                   AutomationProperties.HelpText="{Binding Error}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding ApplyCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <TextBlock Classes="Secondary"
+                     Text="{Binding Unit}"
+                     IsVisible="{Binding Unit, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasError}">
+          <PathIcon Classes="FilterError" Data="{StaticResource Icon.Warning}" />
+          <TextBlock Classes="FilterError"
+                     Text="{Binding Error}"
+                     TextWrapping="Wrap"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <ContentControl Content="{Binding NoValue}" IsVisible="{Binding HasNoValue}" ContentTemplate="{StaticResource NoValueBox}" />
       </StackPanel>
-          </StackPanel>
     </DataTemplate>
 
     <DataTemplate DataType="vm:BooleanFilterViewModel" x:DataType="vm:BooleanFilterViewModel">
       <CheckBox Content="{Binding Title}" IsChecked="{Binding IsOn}" />
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:YesNoFilterViewModel" x:DataType="vm:YesNoFilterViewModel">
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <TextBlock Classes="Secondary" Text="{Binding Title}" />
+        <StackPanel Classes="YesNo"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Left"
+                    AutomationProperties.Name="{Binding Title}">
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" Content="{l:Loc Filter_Any}" IsChecked="{Binding IsAny}" IsTabStop="{Binding IsAny}" />
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" IsChecked="{Binding IsYes}" IsTabStop="{Binding IsYes}"
+                       AutomationProperties.Name="{Binding YesName}" ToolTip.Tip="{Binding YesCount.ToolTip}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes.ZeroLabel="{Binding YesCount.IsZero}" Text="{l:Loc Filter_Yes}" VerticalAlignment="Center" />
+              <TextBlock Classes="FacetCount InSegment" Classes.Grey="{Binding YesCount.IsGrey}" Text="{Binding YesCount.Text}"
+                         AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Classes="Segment" GroupName="{Binding Id}" IsChecked="{Binding IsNo}" IsTabStop="{Binding IsNo}"
+                       AutomationProperties.Name="{Binding NoName}" ToolTip.Tip="{Binding NoCount.ToolTip}">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes.ZeroLabel="{Binding NoCount.IsZero}" Text="{l:Loc Filter_No}" VerticalAlignment="Center" />
+              <TextBlock Classes="FacetCount InSegment" Classes.Grey="{Binding NoCount.IsGrey}" Text="{Binding NoCount.Text}"
+                         AutomationProperties.AccessibilityView="Raw" />
+            </StackPanel>
+          </RadioButton>
+        </StackPanel>
+        <TextBlock Classes="Tertiary" Text="{Binding NoNote}" IsVisible="{Binding ShowsNoNote}" TextWrapping="Wrap" />
+      </StackPanel>
     </DataTemplate>
 
     <DataTemplate DataType="vm:TagFilterViewModel" x:DataType="vm:TagFilterViewModel">
@@ -140,21 +265,25 @@
         </TextBox>
         <ItemsControl ItemsSource="{Binding Suggestions}" IsVisible="{Binding HasSuggestions}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <Grid ColumnDefinitions="*,Auto,Auto">
-                <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <Button Grid.Column="1"
+            <DataTemplate x:DataType="vm:TagSuggestionViewModel">
+              <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.Name="{Binding AccessibleName}" />
+                <TextBlock Grid.Column="1" Classes="FacetCount" Classes.Grey="{Binding Facet.IsGrey}"
+                           Text="{Binding Facet.Text}" ToolTip.Tip="{Binding Facet.ToolTip}" AutomationProperties.AccessibilityView="Raw"
+                           Margin="{DynamicResource Padding.Compact}" />
+                <Button Grid.Column="2"
                         Classes="Icon"
                         Content="+"
                         Command="{Binding $parent[ItemsControl].((vm:TagFilterViewModel)DataContext).AddIncludeCommand}"
-                        CommandParameter="{Binding}"
+                        CommandParameter="{Binding Name}"
                         ToolTip.Tip="{l:Loc Filter_TagsInclude}"
                         AutomationProperties.Name="{l:Loc Filter_TagsInclude}" />
-                <Button Grid.Column="2"
+                <Button Grid.Column="3"
                         Classes="Icon"
                         Content="−"
                         Command="{Binding $parent[ItemsControl].((vm:TagFilterViewModel)DataContext).AddExcludeCommand}"
-                        CommandParameter="{Binding}"
+                        CommandParameter="{Binding Name}"
                         ToolTip.Tip="{l:Loc Filter_TagsExclude}"
                         AutomationProperties.Name="{l:Loc Filter_TagsExclude}" />
               </Grid>
@@ -199,7 +328,49 @@
       </StackPanel>
           </StackPanel>
     </DataTemplate>
-  </ItemsControl.DataTemplates>
-    </ItemsControl>
-  </ScrollViewer>
+  </UserControl.DataTemplates>
+
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.FilterGroup}">
+      <Button DockPanel.Dock="Right"
+              x:Name="ClearAllButton"
+              Classes="FilterChip"
+              Content="{l:Loc Filter_ClearAll}"
+              Command="{Binding ClearAllCommand}" />
+      <TextBlock Text="{l:Loc Filter_Button}" FontWeight="{DynamicResource FontWeight.Title}" VerticalAlignment="Center" />
+    </DockPanel>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl ItemsSource="{Binding Groups}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:FilterGroupViewModel">
+            <StackPanel>
+              <ToggleButton Classes="FilterGroup"
+                            IsChecked="{Binding IsExpanded}"
+                            AutomationProperties.Name="{Binding AccessibleName}">
+                <DockPanel>
+                  <Panel DockPanel.Dock="Left" Margin="{DynamicResource Padding.Compact}">
+                    <PathIcon Classes="FilterGroupChevron" Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding IsExpanded}" />
+                    <PathIcon Classes="FilterGroupChevron" Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !IsExpanded}" />
+                  </Panel>
+                  <Border DockPanel.Dock="Right" Classes="FilterGroupCount" IsVisible="{Binding HasSet}">
+                    <TextBlock Text="{Binding SetCount}" />
+                  </Border>
+                  <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource FontWeight.Title}" VerticalAlignment="Center" />
+                </DockPanel>
+              </ToggleButton>
+              <ItemsControl ItemsSource="{Binding Editors}"
+                            IsVisible="{Binding IsExpanded}"
+                            Margin="{DynamicResource Padding.FilterGroup}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{DynamicResource Space.M}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

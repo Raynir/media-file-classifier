@@ -82,3 +82,103 @@ With several items selected the details panel shows the bulk editor. `GetBulkMet
 Save sends one `EditMetadataCommand` for the whole selection, so the writes, the 200-tag check and the single `ItemsMetadataChanged` work as described above. More than 20 items ask for a confirmation in the Save bar first. More than 500 items show progress (`EditMetadataCommand.Progress`, reported after each item and shown once per batch) and a Stop button; stopping keeps the batches already written. Tagging 10,000 items takes about 6 s in 100 batches and keeps the UI thread free; the undo of that takes about 2 s.
 
 Undo is kept in memory for the session only (D038). With `CaptureUndo`, the handler takes `ItemMetadata.CaptureUserLayer()` (the user's field values, user tags, tombstones and tag suggestions) of each item before applying the edits and keeps those of the items that changed in `BulkUndoStore`, replacing the previous operation. `UndoBulkEditCommand` writes them back with `RestoreUserLayer` through `UpdateManyAsync` and publishes one change; items edited in between are overwritten. The store is emptied after an undo and when another library is opened. The undo is offered in the bar under the editor and as Edit, Undo (any time there is something to undo) and as `Ctrl+Z` while several items are selected (not in text fields).
+
+## Edit history and undo of an operation (E07-S07)
+
+Every write of descriptive metadata is logged in the transaction that writes it, so a cancelled or failed write leaves neither the value nor its log entry. `ItemMetadataRepository` compares what the item showed before and after (`MetadataSnapshot`) and stores one change per field or tag whose visible value or source changed (D1165). A cancelled bulk write keeps the batches already written, with their entries. The tables are described in [library-storage.md](library-storage.md).
+
+**A new write path** passes a `MetadataOperation` to the repository; the compiler asks for it. All writes with the same operation `Id` share one entry, whose item count grows with each batch.
+
+- `Kind` says what the operation is. Kinds for tag management (`TagRename`, `TagMerge`, `TagDelete`) and custom fields (`CustomFieldChange`, `CustomFieldDelete`, `CustomFieldChoiceDelete`) exist already. The numbers are stored, so never renumber them.
+- `Id` is new by default. An operation that can be stopped and continued must store its ID and use it again. An analysis derives its ID from job, analyzer and model.
+- `JobId` is the job that ran it. `Detail` holds the names the title needs (`Name`, `NewName`) and `Data`, free text for what the undo of a rule or field definition needs.
+- `KeepsTagLayers` is on for the three tag kinds. The log then keeps every stored row of a changed tag, also of the AI's and the file's layer, and the undo puts each row back in its layer. A tag of an AI run that was replaced since moves to the newer run, if that run holds the tag the operation gave in its place. `ItemMetadata.CaptureTagLayers` and `RestoreTagLayers` are the domain side.
+
+An item's first analysis, and an import into an item that showed nothing before, are one line without values (`MetadataKey.FirstValues`).
+
+A change's new value isn't stored, only a fingerprint: the new value is the old value of the next change of the same item and key, or the current one if there is none. So a write that isn't logged would make the history wrong. `MetadataWritePathTests` fails when code outside the two logging methods writes the metadata tables, and `LibraryTestBed` checks each test's library for values that differ from what their last change left. AI and file values of an item whose first analysis is one line, and everything that came with a first import, can't be checked that way.
+
+**Undo:** `UndoMetadataOperationCommand(OperationId, Progress)` undoes one logged operation, also after a restart. `IMetadataHistoryRepository.PreviewUndoAsync` gives the counts beforehand without changing anything, and `GetOperationsAsync` lists entries by kind, newest first.
+
+- A value that changed since stays as it is and is counted in `MetadataUndoCounts` (D1172). For an operation with `KeepsTagLayers` an item is undone whole or skipped whole, so a merge never comes back by half.
+- The undo is an operation of its own (`Undoes` names the undone one), written in batches of 100 items. A stopped undo goes on under the same entry when it's called again. `UndoneAt` is set with the last batch, and undoing twice does nothing. An operation that goes on after its undo can be undone again for what it changed since. `Undo` entries can't be undone.
+- Values behind a line without values can't be put back; the item counts as skipped. If every value was skipped, the operation isn't marked as undone.
+- Undo restores items only. Rules, tag definitions and field definitions are up to the feature's own command, which calls this for the items.
+- Bulk edits keep their session undo (D415), logged as an `Undo` entry.
+
+**History of an item:** `GetItemHistoryQuery(ItemId, Before, Limit)` gives a page of entries, newest first, one per operation; pass the page's `Next` as `Before` for the next one. An entry has the operation, the time, the model of an analysis, and its values before and after. A null `Before` or `After` means that the history can't tell. `Restore` says for each value whether it can be restored, and why not.
+
+**Restore:** `RestoreFromHistoryCommand(ItemId, OperationId, Target)` puts back what the item had before the entry: one value, its tags or everything. `PreviewHistoryRestoreQuery` shows the result first. The restore is an operation of its own and can be undone like any other.
+
+- A value that came from the AI or the file follows it again.
+- For a tag operation across the library, the item's original tag rows come back in their layers. If the AI run is gone, its tag becomes the user's.
+- A restore may go past the limit of 200 tags, as undo and import do.
+- A RAW file that was paired with a picture meanwhile isn't restored, as the user wouldn't see it. `HistoryRestoreResult.HiddenBehind` names the picture, and the view loads again.
+- Earlier values of a custom field that was deleted or has another type now are shown but not restored. The same goes for a deleted choice.
+
+**Pruning:** `MetadataHistoryPruner` deletes entries older than the library's setting, one minute after the library opens and then daily. `SetHistoryRetentionCommand` and `ClearHistoryCommand` do it at once and return when the rows are gone. `CountPrunableHistoryQuery` counts the values they would delete, for the question before it. They send no notification.
+
+- An operation is deleted only if no operation that stays started before it ended. A gap would lose values, because a change's new value is the old value of the next one. So an edit made during a long operation stays until that one is old too.
+- Tag operations that run or wait stay, also when the history is cleared. Stopped and failed ones go when they are old. Tag rules always stay.
+- Deleted custom fields and choices go with the operation that deleted them, so it can't be undone any more.
+- An operation that goes on after it was pruned gets a new entry.
+
+**Custom fields** use the key `MetadataKey.OfCustomField(id)` and are logged and undone like other values; see the next section.
+
+An item removed from the library loses its history when its AI results are cleaned up; its user values stay.
+
+## XMP sidecars (E07-S10)
+
+`SidecarSynchronizer` (`UseCases/Sidecars`) keeps the sidecars up to date. It starts 3 seconds after the last change, at most 30 seconds after the first, and writes one file at a time.
+
+- **Queue:** the edit history. `LibrarySettings.SidecarFolders` holds each folder's mode and the ID of the last history change its sidecars have, so waiting writes survive a restart or a disconnected drive. The history also names the removed tags and cleared fields (`SidecarContent`).
+- **What the history doesn't name:** later analyzers of an item's first analysis log nothing. `ItemsMetadataChanged` names those items, and the stored position stays before the item's `first` line while its job is unfinished (`GetResumePositionAsync`).
+- **All items** are written after turning sidecars on, and when history rows are missing after the stored position because the history was cleared or pruned. Change IDs are never reused, so a missing ID is a deleted row. Rows that pruning has only marked are still read.
+- **Changes a sidecar missed:** when all items are written, and for items named by `SidecarsNeeded`, the item's history since the folder first got sidecars (`SidecarFolder.Since`, kept while they are off) names the tags and fields to take out (D1284). An ordinary edit takes out only what it changed.
+- **Moved, returned and paired files:** `SidecarsNeeded` names items that need a sidecar at their place although no value changed. For a RAW file that loses its picture it also has the picture's tags and fields (`Foreign`). After a move outside the app the old sidecar stays (D1279). These requests are kept in memory only.
+- **Skipped files:** a folder with read-only or failed files (`SidecarFolder.HasSkipped`) is checked in full once when the library is opened again (D1280). The mark is stored together with the position that leaves the files behind.
+- **Turned off, or the folder is being removed:** a run stops before the next file, or before the next batch.
+- **Merged folders:** the outer folder's progress is reset, so all its items are written again. An inner Off stays in force unless the outer folder has a choice of its own (D1285). A running pass notices the reset when it stores its position, and starts over.
+- **Full disk:** the run of the folder stops at the first file, and its position stays (D1281).
+- **Monitoring** ignores the sidecars and the temporary `.mfc-tmp` files, so a write starts no import job.
+- **Pairs:** both files get the shown item's values.
+- **Problems** are counted per run (`SidecarTally`), recorded as one `Sidecars` activity, and shown by `SidecarProblemNotifier` once per folder and problem. A run that only wrote one sidecar isn't recorded.
+
+A new write path that logs to the history and raises `IItemMetadataRepository.Changed` needs nothing more.
+
+### Importing sidecars (E07-S10-T05)
+
+`SidecarImporter` takes the title, description and keywords of a new file's sidecar as user values. The media stage calls it after the thumbnails and before the item is stored as imported, so an interrupted import reads the sidecar again, and pairing and analysis already find the values.
+
+- **When:** only at a file's first import, while it has no technical metadata yet, and if `LibrarySettings.ReadsSidecars` ("Read XMP sidecar files") is on. This switch is on by default and independent of writing (D1286). Files already in the library, changed photos and later changes of a sidecar are not read (D1288).
+- **What:** texts fill only empty user fields (D1287). `ISidecarReader` reads `dc:title`, `dc:description` and `dc:subject` from `photo.jpg.xmp`, or else from `photo.xmp`, also when several files share that one.
+- **Left out and logged:** keywords the tag editor refuses (over 100 characters, with a comma or semicolon) or beyond 200 tags, and texts over the limit. Shortened or split values would be written back beside the originals.
+- **Spelling:** keywords keep theirs, apart from repeated spaces. A cleaned one would be added to the sidecar next to the original.
+- **Tag rules** apply (D1178): a renamed or merged tag is imported under its new name, and a blocked one isn't. The sidecar keeps the old keyword (D1206).
+- **`photo.jpg.png`** doesn't read `photo.jpg.xmp` while `photo.jpg` is there: that is the other file's sidecar.
+- **Removed values don't come back:** the user's own tags and texts that the edit history names, and rejected tags, are skipped when the item no longer shows them. AI tags that a later analysis dropped don't count. Files with the same name count too (`ListSameNameItemsAsync`), because a RAW file and its JPEG become a pair only after the import. After the history was cleared, only rejections are known.
+- **Pairs:** each file reads its own sidecar, and the pairing merges the values: all tags, and the picture's texts first.
+- **History:** one `Import` line named after the sidecar (D1289, D1209). It has no job ID, because all values come in one write.
+- **Written back:** the import is a logged edit, so with writing on the synchronizer looks at the sidecar once and finds it unchanged. A text without a default language, or with blanks around it, is put right once. The import isn't announced with `ItemsMetadataChanged`, because the browser would reload for every photo. If `photo.xmp` is shared, each file gets its own `photo.jpg.xmp` (D1203).
+- **Unreadable sidecars** are logged and never fail the import. One that another program is writing is tried three times, 2 seconds apart.
+- **Values this app wrote earlier**, AI ones included, come back as user values, because a sidecar doesn't say who wrote them.
+
+## Custom fields (E07-S06)
+
+The user defines own fields of five types: Text, Number (up to 15 digits, with an optional unit), Date, Choice and Rating (1 to 5).
+
+**Definitions:** the commands in `UseCases/CustomFields` create, update, reorder and delete fields and choices. `GetCustomFieldsQuery` reads them, with use counts and the deleted fields that can come back. They return `CustomFieldResult` with an error code, or the operation to undo, and publish `CustomFieldsChanged`. They are refused while an import runs.
+
+- At most 50 fields and 200 choices per field can be added by hand (`CustomFieldLimits`). An import or an undo may go past that.
+- A change that rewrites values (deleting a field or choice, changing a type) is **one write transaction** with progress (DNEW-480): cancelling or a failure puts everything back, and other writes wait meanwhile. Measured on the developer machine (Release, 100,000 items with a value each): 18 s for a rating to a number, 17 s for renaming all choices, and 26 to 29 s for text to choice, deleting the field and undoing either (`CustomFieldPerformanceTests`).
+- A type changes only when every value fits (D1183); `CheckCustomFieldTypeQuery` names the items that don't. Values of hidden and removed items don't block it: they are cleared, and the undo brings them back. Choices that only their values need are made too, past the limit of 200 if necessary (DNEW-496).
+- `UndoCustomFieldOperationCommand` restores the definition first, then the values that weren't changed since. A name that is taken meanwhile becomes "{name} (restored)". A value set since a type change on an item that is now hidden or removed is cleared when it does not fit the old type, and counted in `SkippedItems` (DNEW-494).
+- A type change of a choice field that no item uses is logged without items, so its list can be brought back (DNEW-492). The history lists it with 0 items.
+- A change of the values, or its undo, drops the bulk edit that `UndoBulkEditCommand` could still take back: that would restore the whole user layer, old custom values included (DNEW-497). The bulk edit stays undoable from the history.
+
+**Values:** `MetadataEdit.SetCustomField` and `SetCustomChoice` go through `EditMetadataCommand`, so single edits, bulk edits, RAW and JPEG pairs and undo work as for other fields. `ItemMetadata.CustomValues` has an item's values, `BulkMetadataView.CustomFields` the shared and mixed ones. `ItemsMetadataChanged` has the flag `CustomFields`; an empty set of fields means any.
+
+- When duplicates merge, the kept file's value wins and empty fields are filled from the others.
+- `CustomFieldFormat` reads and shows values in the user's culture, or in the neutral format for files.
+- Filters: [search-index.md](search-index.md), "Custom field filters". `GetCustomFieldSearchesQuery` names the saved searches that use a field, for the question before it is deleted.
+- Export and import: [library-package-format.md](library-package-format.md).

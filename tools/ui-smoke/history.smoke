@@ -1,0 +1,189 @@
+# The History tab, its restore popup and the Edit history settings (MFC-530, MFC-533, E07-S07).
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/history.smoke --out artifacts/ui-smoke/history
+
+window 1400x1300
+command view.theme-light
+library sample
+wait 1500ms
+focus SkipSetup
+key Space
+wait 500ms
+seed-runs differ jpeg-exif.jpg
+command view.details-expanded
+select jpeg-exif.jpg
+wait 800ms
+
+# 60 older edits: more than one page, and older than the shorter periods chosen below.
+seed-history 60 100 jpeg-exif.jpg
+wait 500ms
+
+# Two edits of the user's own, the second with a long description.
+focus ValueBox
+key Ctrl+A
+type Murka asleep on the windowsill
+scroll-to TagInput
+focus TagInput
+type sleeping
+key Enter
+wait 300ms
+scroll-to SaveButton
+focus SaveButton
+key Space
+wait 1500ms
+focus ValueBox
+key Ctrl+A
+type Murka awake again and watching the garden birds from the windowsill in the afternoon sun
+scroll-to SaveButton
+focus SaveButton
+key Space
+wait 1500ms
+
+details-tab history
+wait-for visible Changes
+wait 800ms
+shot 01-tab-light
+command view.theme-dark
+wait 500ms
+shot 02-tab-dark
+window 690x1100
+command view.details-expanded
+wait 800ms
+shot 03-tab-narrow-dark
+command view.theme-light
+wait 500ms
+shot 04-tab-narrow-light
+window 1400x1300
+wait 500ms
+
+# The end of the list loads the older page; End again reaches the oldest entry.
+focus Changes
+key End
+wait 1500ms
+shot 04b-end-of-first-page
+key End
+wait 800ms
+shot 04c-older-loaded
+key Home
+wait 500ms
+
+# Open the second card with the keyboard, then its buttons.
+focus Changes
+key Home
+key Down
+key Right
+wait 500ms
+shot 05-expanded-light
+
+# Restore all of the newest change with several fields: the popup, Esc, then Restore.
+focus Changes
+key Home
+key Down
+key Tab
+key Space
+wait-for popup
+wait 500ms
+popup-shot 06-restore-all-light
+popup-key Escape
+wait-for no-popup
+wait 300ms
+shot 07-after-esc
+command view.theme-dark
+wait 500ms
+focus Changes
+key Home
+key Down
+key Tab
+key Space
+wait-for popup
+wait 500ms
+popup-shot 08-restore-all-dark
+popup-key Tab
+popup-key Enter
+wait 1500ms
+shot 09-restored-dark
+command view.theme-light
+wait 500ms
+shot 10-restored-light
+
+# With several items selected and a clashing bulk edit staged, the popup says so.
+command edit.select-all
+wait 800ms
+details-tab overview
+focus ValueBox
+type One title for all of them
+wait 500ms
+details-tab history
+wait 800ms
+focus Changes
+key Home
+key Tab
+key Space
+wait-for popup
+wait 500ms
+popup-shot 10b-bulk-unsaved-light
+popup-key Escape
+wait-for no-popup
+details-tab overview
+focus CancelButton
+key Space
+wait 500ms
+select jpeg-exif.jpg
+wait 800ms
+details-tab history
+wait 500ms
+
+# A restore over unsaved changes asks first.
+details-tab overview
+scroll-to TagInput
+focus TagInput
+type unsaved
+key Enter
+wait 500ms
+details-tab history
+wait 500ms
+focus Changes
+key Home
+key Tab
+key Space
+wait-for popup
+wait 500ms
+popup-shot 11-unsaved-light
+popup-key Escape
+wait-for no-popup
+
+# The tab's "Change…" opens the settings.
+focus ChangeRetention
+key Space
+wait-for dialog
+wait 1500ms
+dialog-shot 12-settings-light
+dialog-scroll ClearHistoryButton
+wait 500ms
+dialog-shot 13-section-light
+
+# A shorter period than the seeded entries are old asks before it deletes them; Cancel keeps them.
+dialog-focus RetentionBox
+dialog-key Up
+wait 800ms
+dialog-scroll ConfirmDeleteButton
+dialog-shot 13b-shorter-period-light
+dialog-click CancelDeleteButton
+wait 500ms
+dialog-scroll ClearHistoryButton
+dialog-click ClearHistoryButton
+wait 800ms
+dialog-scroll ConfirmDeleteButton
+dialog-shot 14-question-light
+dialog-focus CancelDeleteButton
+command view.theme-dark
+wait 500ms
+dialog-shot 15-question-dark
+dialog-size 620x700
+wait 500ms
+dialog-scroll ConfirmDeleteButton
+dialog-shot 16-question-narrow-dark
+dialog-click ConfirmDeleteButton
+wait 2s
+dialog-scroll ClearHistoryButton
+dialog-shot 17-cleared-dark

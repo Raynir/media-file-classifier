@@ -10,6 +10,12 @@ namespace MediaFileClassifier.Ui.Shortcuts;
 public sealed class Shortcuts
 {
     /// <summary>
+    /// The gestures that the element handles itself while focus is inside it.
+    /// </summary>
+    public static readonly AttachedProperty<string?> OwnKeysProperty =
+        AvaloniaProperty.RegisterAttached<Shortcuts, Control, string?>("OwnKeys");
+
+    /// <summary>
     /// The scope of the shortcuts that work while focus is inside the element.
     /// </summary>
     public static readonly AttachedProperty<string?> ScopeProperty =
@@ -32,4 +38,19 @@ public sealed class Shortcuts
     /// <param name="element">The element.</param>
     /// <param name="value">One of <see cref="ShortcutScopes"/>, or <c>null</c>.</param>
     public static void SetScope(Control element, string? value) => element.SetValue(ScopeProperty, value);
+
+    /// <summary>
+    /// Gets the gestures that a part of the window handles itself, so no app command takes them while the focus is
+    /// there, e.g. "F2 Ctrl+F".
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns>The gestures, separated by spaces, or <c>null</c>.</returns>
+    public static string? GetOwnKeys(Control element) => element.GetValue(OwnKeysProperty);
+
+    /// <summary>
+    /// Sets the gestures that a part of the window handles itself.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <param name="value">The gestures, separated by spaces.</param>
+    public static void SetOwnKeys(Control element, string? value) => element.SetValue(OwnKeysProperty, value);
 }

@@ -89,6 +89,15 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     /// </summary>
     public bool HasAction => Notification.Action is not null;
 
+    /// <summary>Gets the second action's label.</summary>
+    public string? SecondActionLabel => Notification.SecondAction?.Label;
+
+    /// <summary>Gets a value indicating whether there's a second action button.</summary>
+    public bool HasSecondAction => Notification.SecondAction is not null;
+
+    /// <summary>Gets the action whose button was pressed.</summary>
+    internal NotificationAction? ChosenAction { get; private set; }
+
     /// <summary>
     /// Gets a value indicating whether the toast stays until it's dismissed.
     /// </summary>
@@ -145,8 +154,18 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     /// </summary>
     /// <returns>A task that completes when the action has run.</returns>
     [RelayCommand]
-    public async Task RunActionAsync()
+    public Task RunActionAsync() => RunAsync(Notification.Action);
+
+    /// <summary>
+    /// Runs the second action, then closes the toast.
+    /// </summary>
+    /// <returns>A task that completes when the action did.</returns>
+    [RelayCommand]
+    public Task RunSecondActionAsync() => RunAsync(Notification.SecondAction);
+
+    private async Task RunAsync(NotificationAction? action)
     {
+        ChosenAction = action;
         actionRan = true;
         try
         {

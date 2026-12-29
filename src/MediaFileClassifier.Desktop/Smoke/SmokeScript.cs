@@ -40,9 +40,9 @@ internal static class SmokeScript
 
     private static readonly HashSet<string> Verbs = new(StringComparer.Ordinal)
     {
-        "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-review", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
-        "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates",
-        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy",
+        "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-review", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-type", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
+        "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates", "seed-custom-fields",
+        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "seed-history", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy",
     };
 
     /// <summary>
@@ -200,10 +200,15 @@ internal static class SmokeScript
                     ? null
                     : "expected differ, agree or staged, then a file name, e.g. 'differ jpeg-exif.jpg'";
                 break;
+            case "seed-history":
+                error = step.Argument.Split(' ', 3) is [var edits, var days, _] && int.TryParse(edits, out var seeded) && seeded > 0 && int.TryParse(days, out var age) && age >= 0
+                    ? null
+                    : "expected a number of edits, their age in days and a file name, e.g. '60 100 jpeg-exif.jpg'";
+                break;
             case "key" or "dialog-key" or "popup-key":
                 error = TryParseKey(step.Argument, out _) ? null : "expected a key such as Space, Right, Ctrl+2 or Ctrl+Shift+F";
                 break;
-            case "damage-library" or "unplug-folder" or "plug-folder" or "seed-activity" or "seed-crash" or "seed-duplicates" or "seed-visual-duplicates" or "swap-drive" or "activate-search-model" or "block-backups":
+            case "damage-library" or "unplug-folder" or "plug-folder" or "seed-activity" or "seed-crash" or "seed-duplicates" or "seed-visual-duplicates" or "seed-custom-fields" or "swap-drive" or "activate-search-model" or "block-backups":
                 error = step.Argument.Length == 0 ? null : "expected no argument";
                 break;
             case "shot" or "dialog-shot":

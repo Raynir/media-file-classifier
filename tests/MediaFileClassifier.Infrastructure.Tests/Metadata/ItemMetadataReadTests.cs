@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Tests.TestSupport;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Metadata.GetItemMetadata;
@@ -154,7 +155,7 @@ public sealed class ItemMetadataReadTests : IAsyncLifetime
                     new TechnicalFieldValue(id, DescriptiveField.Title, FieldValue.FromText("IMG_00001"), clock.Tick()),
                     new TechnicalFieldValue(id, DescriptiveField.Description, FieldValue.FromText("Camera caption"), clock.Tick()),
                 ]);
-                metadata.SetTechnicalTags(Enumerable.Range(0, 10).Select(i => TagName.From($"keyword {i}")), clock.Tick());
+                metadata.SetTechnicalTags(Enumerable.Range(0, 10).Select(i => TagName.From($"keyword {i}")), TagRuleSet.Empty, clock.Tick());
             },
             Token);
         foreach (var analyzer in new[] { "describe", "ocr" })

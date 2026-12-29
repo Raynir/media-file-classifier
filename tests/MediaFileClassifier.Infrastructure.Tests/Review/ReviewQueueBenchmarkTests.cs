@@ -22,7 +22,11 @@ public sealed class ReviewQueueBenchmarkTests : IAsyncLifetime
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public async ValueTask InitializeAsync() => bed = await LibraryTestBed.CreateAsync();
+    public async ValueTask InitializeAsync()
+    {
+        bed = await LibraryTestBed.CreateAsync();
+        bed.ChecksHistory = false; // The runs and suggestions are written straight into the tables.
+    }
 
     public ValueTask DisposeAsync() => bed.DisposeAsync();
 

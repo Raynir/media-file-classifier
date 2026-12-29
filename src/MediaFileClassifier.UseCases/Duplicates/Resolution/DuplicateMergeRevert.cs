@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Collections;
@@ -51,6 +52,7 @@ internal static class DuplicateMergeRevert
                 [.. (all?.KeptFields ?? []).Union(outcome.KeptFields).Except(reverted)])
             {
                 RemovedCollections = [.. (all?.RemovedCollections ?? []).Union(outcome.RemovedCollections)],
+                RemovedCustomFields = [.. (all?.RemovedCustomFields ?? []).Union(outcome.RemovedCustomFields)],
             };
         }
 
@@ -67,7 +69,7 @@ internal static class DuplicateMergeRevert
         MetadataMergeRevertOutcome outcome;
         try
         {
-            (_, outcome) = await library.Metadata.UpdateAsync(keeperId, keeper => MetadataMergeRevert.Apply(keeper, record, now), CancellationToken.None)
+            (_, outcome) = await library.Metadata.UpdateAsync(keeperId, MetadataOperation.UndoOf(MetadataOperationKind.DuplicateMerge), keeper => MetadataMergeRevert.Apply(keeper, record, now), CancellationToken.None)
                 .ConfigureAwait(false);
         }
         catch (KeyNotFoundException)
@@ -75,11 +77,12 @@ internal static class DuplicateMergeRevert
             return null;
         }
 
-        var change = (outcome.RevertedFields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.RemovedTags.Count > 0 ? ItemMetadataChange.Tags : 0);
+        var change = (outcome.RevertedFields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.RemovedTags.Count > 0 ? ItemMetadataChange.Tags : 0)
+            | (outcome.RemovedCustomFields.Count > 0 ? ItemMetadataChange.CustomFields : 0);
         if (change != 0)
         {
             await publisher.Publish(
-                new ItemsMetadataChanged([keeperId], change) { Fields = outcome.RevertedFields.ToHashSet() },
+                new ItemsMetadataChanged([keeperId], change) { Fields = outcome.RevertedFields.ToHashSet(), CustomFields = outcome.RemovedCustomFields.ToHashSet() },
                 CancellationToken.None).ConfigureAwait(false);
         }
 

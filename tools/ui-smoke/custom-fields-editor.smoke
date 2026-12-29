@@ -1,0 +1,77 @@
+# Custom fields in the editor, the bulk editor and search (MFC-517, E07-S06).
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/custom-fields-editor.smoke --out artifacts/ui-smoke/custom-fields-editor
+
+window 1400x1500
+command view.theme-light
+wait-for visible SetupWizardView
+focus SkipSetup
+key Enter
+wait-for hidden SetupWizardView
+library sample
+
+# A library without fields: one line with "Add field…".
+select jpeg-exif.jpg
+command view.details-expanded
+wait-for visible Preview
+wait 500ms
+scroll-to CustomFieldsSectionView
+wait 300ms
+shot 01-no-fields
+
+seed-custom-fields
+select gif-animated.gif
+select jpeg-exif.jpg
+wait 800ms
+scroll-to CustomFieldsSectionView
+wait 300ms
+shot 02-item
+focus DateButton
+key Space
+wait 500ms
+popup-shot 02b-calendar
+popup-key Escape
+
+# Every kind of edit, an error that blocks Save, and a new choice.
+focus ValueText
+key Ctrl+A
+type Lighthouse trip
+focus ValueNumber
+type abc
+focus ValueChoice
+key Ctrl+A
+type Picnic
+wait 500ms
+scroll-to CustomFieldsSectionView
+shot 03-edited-and-error
+command view.theme-dark
+wait 500ms
+shot 04-edited-dark
+command view.theme-light
+focus CancelButton
+key Enter
+wait 500ms
+
+# Search finds a text and a choice, and "Why it matched" names the field.
+focus SearchBox
+type grandma
+key Enter
+wait 1500ms
+command edit.select-all
+wait 800ms
+shot 05-search
+
+# Bulk: several items, "Multiple values" and the counts.
+focus SearchBox
+key Ctrl+A
+key Delete
+key Enter
+wait 1500ms
+command edit.select-all
+wait 1500ms
+scroll-to CustomFieldsSectionView
+wait 300ms
+shot 06-bulk
+command view.theme-dark
+wait 500ms
+shot 07-bulk-dark

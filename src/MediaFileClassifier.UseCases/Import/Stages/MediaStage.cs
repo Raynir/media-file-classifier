@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.UseCases.Sidecars;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -23,6 +24,7 @@ namespace MediaFileClassifier.UseCases.Import.Stages;
 /// <param name="formats">Detects the file's format, which picks the extractor and thumbnailer.</param>
 /// <param name="thumbnails">Makes and stores the thumbnails.</param>
 /// <param name="hashJobs">Queues full hashing.</param>
+/// <param name="sidecars">Takes the values of a new file's sidecar.</param>
 /// <param name="publisher">Publishes <see cref="MediaItemRegistered"/>.</param>
 /// <param name="clock">The clock.</param>
 /// <param name="logger">Logger.</param>
@@ -31,6 +33,7 @@ public partial class MediaStage(
     IMediaFormatRegistry formats,
     IThumbnailCache thumbnails,
     FullHashJobs hashJobs,
+    SidecarImporter sidecars,
     IPublisher publisher,
     TimeProvider clock,
     ILogger<MediaStage> logger) : ItemStage(clock, logger)
@@ -83,6 +86,10 @@ public partial class MediaStage(
         }
 
         metadata = metadata with { Warnings = [.. metadata.Warnings, .. thumbnail.Warnings] };
+
+        // Before the item is stored as imported: an interrupted import reads the sidecar again, and pairing and analysis
+        // already find the user's values.
+        await sidecars.ImportAsync(context.Library, item, folder, cancellationToken).ConfigureAwait(false);
         item.ChangeStatus(MediaItemStatus.Pending, Clock.GetUtcNow());
         await context.Library.Items.UpdateAsync(item, metadata, cancellationToken).ConfigureAwait(false);
 

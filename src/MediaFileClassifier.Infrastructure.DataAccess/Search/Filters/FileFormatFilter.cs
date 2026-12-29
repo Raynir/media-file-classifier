@@ -9,7 +9,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// extensions. Formats the registry no longer knows are ignored, and a value with none known matches nothing.
 /// </summary>
 /// <param name="formats">The format registry.</param>
-internal sealed class FileFormatFilter(IMediaFormatRegistry formats) : FilterDefinition<MultiSelectValue>, IFilterOptions
+internal sealed class FileFormatFilter(IMediaFormatRegistry formats) : FilterDefinition<MultiSelectValue>, IListFacet
 {
     /// <summary>
     /// The filter's ID.
@@ -24,6 +24,9 @@ internal sealed class FileFormatFilter(IMediaFormatRegistry formats) : FilterDef
 
     /// <inheritdoc />
     public override int Order => 200;
+
+    /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Media;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;

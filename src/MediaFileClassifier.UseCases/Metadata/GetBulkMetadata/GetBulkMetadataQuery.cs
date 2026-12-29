@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediatR;
 
@@ -26,6 +27,11 @@ public sealed record BulkMetadataView(int ItemCount, IReadOnlyList<BulkFieldView
     /// Gets an empty view, for no items.
     /// </summary>
     public static BulkMetadataView Empty { get; } = new(0, [], []);
+
+    /// <summary>
+    /// Gets the custom fields that at least one item has a value in.
+    /// </summary>
+    public IReadOnlyDictionary<Id<CustomField>, BulkCustomFieldView> CustomFields { get; init; } = new Dictionary<Id<CustomField>, BulkCustomFieldView>();
 
     /// <summary>
     /// Gets one field's aggregate.
@@ -56,6 +62,14 @@ public sealed record BulkFieldView(
     int SuggestionCount);
 
 /// <summary>
+/// One custom field over a selection.
+/// </summary>
+/// <param name="Shared">The value every item has, or <see langword="null"/>.</param>
+/// <param name="IsMixed">Whether the items have different values, or only some have one.</param>
+/// <param name="ItemsWithValue">The number of items with a value.</param>
+public sealed record BulkCustomFieldView(CustomFieldValue? Shared, bool IsMixed, int ItemsWithValue);
+
+/// <summary>
 /// One tag over a selection.
 /// </summary>
 /// <param name="Tag">The tag.</param>
@@ -84,6 +98,7 @@ public sealed class GetBulkMetadataQueryHandler(ILibrarySession session) : IRequ
 
         var fields = DescriptiveFields.All.ToDictionary(field => field, _ => new FieldTally());
         var tags = new Dictionary<TagName, TagTally>();
+        var custom = new Dictionary<Id<CustomField>, Dictionary<CustomFieldValue, int>>();
         var count = 0;
         foreach (var batch in request.ItemIds.Distinct().Chunk(BatchSize))
         {
@@ -96,6 +111,16 @@ public sealed class GetBulkMetadataQueryHandler(ILibrarySession session) : IRequ
                 foreach (var (field, tally) in fields)
                 {
                     tally.Add(metadata, field);
+                }
+
+                foreach (var entry in metadata.CustomValues)
+                {
+                    if (!custom.TryGetValue(entry.FieldId, out var values))
+                    {
+                        custom[entry.FieldId] = values = [];
+                    }
+
+                    values[entry.Value] = values.GetValueOrDefault(entry.Value) + 1;
                 }
 
                 foreach (var tag in metadata.GetEffectiveTags())
@@ -116,7 +141,17 @@ public sealed class GetBulkMetadataQueryHandler(ILibrarySession session) : IRequ
             [.. tags
                 .Select(pair => new BulkTagView(pair.Key, pair.Value.Items, pair.Value.User, pair.Value.Ai, pair.Value.Suggestions))
                 .OrderByDescending(tag => tag.ItemCount)
-                .ThenBy(tag => tag.Tag.Value, StringComparer.OrdinalIgnoreCase)]);
+                .ThenBy(tag => tag.Tag.Value, StringComparer.OrdinalIgnoreCase)])
+        {
+            CustomFields = custom.ToDictionary(pair => pair.Key, pair => ToView(pair.Value, count)),
+        };
+    }
+
+    private static BulkCustomFieldView ToView(Dictionary<CustomFieldValue, int> values, int itemCount)
+    {
+        var withValue = values.Values.Sum();
+        var isMixed = values.Count > 1 || withValue < itemCount;
+        return new BulkCustomFieldView(isMixed ? null : values.Keys.Single(), isMixed, withValue);
     }
 
     private sealed class FieldTally

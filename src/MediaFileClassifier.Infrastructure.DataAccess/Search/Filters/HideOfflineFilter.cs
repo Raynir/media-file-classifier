@@ -8,7 +8,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// "Hide offline items" (E14-S07-T03): leaves out the items whose indexed folder is Offline (D025), in every search
 /// mode. The value off filters nothing, so the filter is a plain on/off switch in the filter panel.
 /// </summary>
-internal sealed class HideOfflineFilter : FilterDefinition<BooleanValue>
+internal sealed class HideOfflineFilter : FilterDefinition<BooleanValue>, ITickBoxFilter
 {
     /// <summary>The filter ID.</summary>
     public const string FilterId = "hide-offline";

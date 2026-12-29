@@ -3,12 +3,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.SearchResults;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.Search.Filters;
 
@@ -42,6 +44,13 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     private readonly LibraryItemsSource? browse;
     private readonly ILibrarySession? session;
     private readonly SearchQuerySync? sync;
+
+    // The state this panel set last and the one it showed last, to tell a state set from outside.
+    private FilterState? ownState;
+    private FilterState? shownState;
+    private readonly ISettingsStore? settings;
+    private readonly TimeProvider? clock;
+    private readonly HashSet<FilterGroup> openGroups;
     private List<Task> optionLoads = [];
     private bool inCollection;
 
@@ -57,8 +66,11 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     /// <see langword="null"/> to never hide it.</param>
     /// <param name="session">The open library, whose changes reload the lists of collections (E11-S02-T05), or
     /// <see langword="null"/> for none.</param>
+    /// <param name="settings">Where the open groups are remembered, if anywhere.</param>
+    /// <param name="clock">The clock of delayed input, or <see langword="null"/> for the system's.</param>
     /// <param name="sync">Says which filters the search text sets, for the keyboard marker on their chips
     /// (E09-S10-T03), or <see langword="null"/> for no marker.</param>
+    /// <param name="logger">Logs counts that failed, or <see langword="null"/>.</param>
     public FilterBarViewModel(
         SearchResultSource source,
         FilterRegistry registry,
@@ -66,10 +78,16 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         FilterStatePersistence? persistence = null,
         LibraryItemsSource? browse = null,
         ILibrarySession? session = null,
-        SearchQuerySync? sync = null)
+        SearchQuerySync? sync = null,
+        ISettingsStore? settings = null,
+        TimeProvider? clock = null,
+        ILogger<FilterBarViewModel>? logger = null)
     {
         _ = persistence;
         this.sync = sync;
+        this.settings = settings;
+        this.clock = clock;
+        openGroups = ParseGroups(settings?.Get(FilterSettings.OpenGroups) ?? FilterSettings.OpenGroups.Default);
 
         this.browse = browse;
         this.session = session;
@@ -89,6 +107,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             filter.AvailabilityChanged += (_, _) => UiDispatch.Post(Rebuild);
         }
 
+        registry.CustomFieldsChanged += (_, _) => UiDispatch.Post(Rebuild);
         source.Changed += (_, _) => UiDispatch.Post(Sync);
         if (sync is not null)
         {
@@ -105,13 +124,25 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             session.CurrentChanged += (_, _) => UiDispatch.Post(ReloadEntityOptions);
         }
 
+        Counts = new FacetCountsLoader(source, Groups, clock ?? TimeProvider.System, logger);
+        source.Changed += (_, _) => UiDispatch.Post(Counts.OnSourceChanged);
         Rebuild();
     }
+
+    /// <summary>
+    /// Gets what fetches the counts beside the flyout's values (E10-S06).
+    /// </summary>
+    public FacetCountsLoader Counts { get; }
 
     /// <summary>
     /// Gets a control for each available filter, in panel order.
     /// </summary>
     public ObservableCollection<FilterEditorViewModel> Editors { get; } = [];
+
+    /// <summary>
+    /// Gets the flyout's groups that have a control, in order (D1193).
+    /// </summary>
+    public ObservableCollection<FilterGroupViewModel> Groups { get; } = [];
 
     /// <summary>
     /// Gets the quick filter chips that apply now.
@@ -148,14 +179,56 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     /// Removes every filter in force (E10-S02-T02).
     /// </summary>
     [RelayCommand]
-    public void ClearAll() => source.SetFilters(Editors.Aggregate(source.Filters, (state, editor) => state.Remove(editor.Id)));
+    public void ClearAll()
+    {
+        // Also throws away what was typed and not applied.
+        foreach (var editor in Editors)
+        {
+            editor.Load(null);
+        }
+
+        SetOwnFilters(Editors.Aggregate(source.Filters.Remove(ItemListValue.FilterId), (state, editor) => state.Remove(editor.Id)));
+    }
 
     partial void OnActiveCountChanged(int value) => OnPropertyChanged(nameof(ButtonText));
 
     private static bool Is(FilterState state, string id, IReadOnlyList<string> types) =>
         state.Get(id) is MultiSelectValue multi && multi.Values.SequenceEqual(types, StringComparer.Ordinal);
 
-    private void Apply(Func<FilterState, FilterState> change) => source.SetFilters(change(source.Filters));
+    private static HashSet<FilterGroup> ParseGroups(string names) =>
+    [
+        .. names.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => Enum.TryParse<FilterGroup>(name, out var group) ? group : (FilterGroup?)null)
+            .OfType<FilterGroup>(),
+    ];
+
+    private void OnGroupExpanded(FilterGroupViewModel group)
+    {
+        Counts.Update();
+
+        var changed = group.IsExpanded ? openGroups.Add(group.Group) : openGroups.Remove(group.Group);
+        if (!changed || settings is null)
+        {
+            return;
+        }
+
+        try
+        {
+            settings.SetValue(FilterSettings.OpenGroups, string.Join(',', openGroups.Order()));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The group stays as it is until the app closes; the settings store has logged why.
+        }
+    }
+
+    private void Apply(Func<FilterState, FilterState> change) => SetOwnFilters(change(source.Filters));
+
+    private void SetOwnFilters(FilterState state)
+    {
+        ownState = state;
+        source.SetFilters(state);
+    }
 
     /// <summary>
     /// Loads the lists of filters whose values stand for things that can go away, such as collections, again (E11-S02-T05):
@@ -187,7 +260,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             {
                 if (source.Filters.Get(filter.Id) is not null)
                 {
-                    source.SetFilters(source.Filters.Remove(filter.Id));
+                    SetOwnFilters(source.Filters.Remove(filter.Id));
                 }
             }
         }
@@ -195,13 +268,14 @@ public sealed partial class FilterBarViewModel : ViewModelBase
         Rebuild();
     }
 
-    private void OnEditorChanged(FilterEditorViewModel editor) => source.SetFilters(source.Filters.Set(editor.Id, editor.Value));
+    private void OnEditorChanged(FilterEditorViewModel editor) => SetOwnFilters(source.Filters.Set(editor.Id, editor.Value));
 
     private void Rebuild()
     {
         foreach (var editor in Editors)
         {
             editor.ValueChanged -= OnEditorValueChanged;
+            (editor as IDisposable)?.Dispose();
         }
 
         Editors.Clear();
@@ -213,7 +287,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
                 continue;
             }
 
-            if (FilterEditorFactory.TryCreate(filter, localizer) is not { } editor)
+            if (FilterEditorFactory.TryCreate(filter, localizer, clock) is not { } editor)
             {
                 continue;
             }
@@ -224,11 +298,24 @@ public sealed partial class FilterBarViewModel : ViewModelBase
                 optionLoads.Add(LoadOptionsAsync(multi));
             }
 
+            if (editor is IFacetCountTarget counted)
+            {
+                counted.NamedValuesChanged += (_, _) => Counts.Update();
+            }
+
             Editors.Add(editor);
+        }
+
+        Groups.Clear();
+        foreach (var group in Editors.GroupBy(editor => editor.Definition.Group).OrderBy(group => group.Key))
+        {
+            var ordered = group.OrderBy(editor => editor.Definition.Order).ToList();
+            Groups.Add(new FilterGroupViewModel(group.Key, ordered, localizer, openGroups.Contains(group.Key), OnGroupExpanded));
         }
 
         OnPropertyChanged(nameof(IsVisible));
         Sync();
+        Counts.Reset();
     }
 
     private async Task LoadOptionsAsync(MultiSelectFilterViewModel editor)
@@ -261,7 +348,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             var kept = current.Values.Where(value => MultiSelectFilterViewModel.IsOffered(value, offered)).ToList();
             if (kept.Count != current.Values.Count)
             {
-                source.SetFilters(kept.Count == 0 ? source.Filters.Remove(editor.Id) : source.Filters.Set(editor.Id, new MultiSelectValue(kept)));
+                SetOwnFilters(kept.Count == 0 ? source.Filters.Remove(editor.Id) : source.Filters.Set(editor.Id, new MultiSelectValue(kept)));
             }
         }
     }
@@ -279,16 +366,25 @@ public sealed partial class FilterBarViewModel : ViewModelBase
     private void Sync()
     {
         var state = source.Filters;
+
+        // Filters set from outside, such as a saved search, also drop what was typed into a box and not applied.
+        var outside = shownState is not null && !ReferenceEquals(state, shownState) && !ReferenceEquals(state, ownState);
+        shownState = state;
         foreach (var editor in Editors)
         {
             var value = state.Get(editor.Id);
-            if (!Equals(editor.Value, value))
+            if (!Equals(editor.Value, value) || (outside && editor is RangeFilterViewModel or TextFilterViewModel))
             {
                 editor.Load(value);
             }
         }
 
         ActiveCount = Editors.Count(editor => state.Get(editor.Id) is not null);
+        foreach (var group in Groups)
+        {
+            group.SetCount = group.Editors.Count(editor => state.Get(editor.Id) is not null);
+        }
+
         UpdateQuickFilters(state);
         UpdateChips(state);
     }
@@ -358,6 +454,15 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             }
         }
 
+        if (state.Get(ItemListValue.FilterId) is ItemListValue list)
+        {
+            chips.Add(new FilterChipViewModel(
+                ItemListValue.FilterId,
+                list.Label,
+                localizer.Format("Filter_ChipRemove", list.Label),
+                () => Apply(current => current.Remove(ItemListValue.FilterId))));
+        }
+
         if (!chips.SequenceEqual(Chips))
         {
             Chips.Clear();
@@ -387,7 +492,7 @@ public sealed partial class FilterBarViewModel : ViewModelBase
             wanted.AddRange([all, images, videos]);
         }
 
-        if (Editors.Any(editor => editor.Id == FavoritesFilterId && editor is BooleanFilterViewModel))
+        if (Editors.Any(editor => editor.Id == FavoritesFilterId && editor is YesNoFilterViewModel))
         {
             wanted.Add(favorites);
         }

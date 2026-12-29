@@ -26,15 +26,30 @@ public sealed class OpenLibrarySettingValues : ILibrarySettingValues
         [KnownSettings.MonitoringEnabled.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.MonitoringEnabled),
             (settings, json) => settings with { MonitoringEnabled = json.GetBoolean() }),
+        [KnownSettings.SidecarsEnabled.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.SidecarsEnabled),
+            (settings, json) => settings with { SidecarsEnabled = json.GetBoolean() }),
+        [KnownSettings.ReadsSidecars.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.ReadsSidecars),
+            (settings, json) => settings with { ReadsSidecars = json.GetBoolean() }),
         [KnownSettings.ConfidenceThreshold.Key] = new(
             settings => JsonSerializer.SerializeToElement((int)Math.Round(settings.ConfidenceThreshold * 100)),
             (settings, json) => settings with { ConfidenceThreshold = json.GetInt32() / 100.0 }),
         [KnownSettings.LastFilters.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.LastFilters),
             (settings, json) => settings with { LastFilters = json.GetString() ?? string.Empty }),
+        [KnownSettings.SearchFieldSort.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.SearchFieldSort),
+            (settings, json) => settings with { SearchFieldSort = json.GetString() ?? string.Empty }),
+        [KnownSettings.BrowseFieldSort.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.BrowseFieldSort),
+            (settings, json) => settings with { BrowseFieldSort = json.GetString() ?? string.Empty }),
         [KnownSettings.CollectionsExpanded.Key] = new(
             settings => JsonSerializer.SerializeToElement(settings.CollectionsExpanded),
             (settings, json) => settings with { CollectionsExpanded = json.GetString() ?? string.Empty }),
+        [KnownSettings.TagsSort.Key] = new(
+            settings => JsonSerializer.SerializeToElement(settings.TagsSort),
+            (settings, json) => settings with { TagsSort = json.GetString() ?? string.Empty }),
     };
 
     private readonly ILibrarySession session;

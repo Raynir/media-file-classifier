@@ -84,6 +84,8 @@ internal static partial class Program
         try
         {
             var builder = Host.CreateApplicationBuilder(args);
+            // Before AddInfrastructure, which registers the system clock only if there is none.
+            AddSmokeServices(builder.Services);
             builder.Services
                 .AddSerilog()
                 .AddSingleton<IAppPaths>(appPaths)
@@ -134,6 +136,9 @@ internal static partial class Program
             // Folder statuses follow drives and shares coming and going (E14-S07-T04).
             host.Services.GetRequiredService<FolderAvailabilityMonitor>().Start();
 
+            // Tells how a tag operation ended, also one that a restart goes on with (MFC-500).
+            host.Services.GetRequiredService<MediaFileClassifier.Ui.Tags.TagOperationMonitor>();
+
             // Finished imports, rescans and analysis jobs are recorded in the activity log (E15-S04).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Activity.ActivityJobRecorder>().Start();
 
@@ -142,9 +147,13 @@ internal static partial class Program
 
             // RAW files are paired with their JPEG or HEIC as files are imported, moved and removed (E03-S08-T06).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Pairs.ItemPairMaintainer>().Start();
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Sidecars.SidecarSynchronizer>().Start();
 
             // Exact duplicate groups follow the items as they are imported, changed and removed (E12-S01-T02).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Duplicates.DuplicateGroupMaintainer>().Start();
+
+            // The edit history is kept as long as the library says (E07-S07-T03).
+            host.Services.GetRequiredService<MediaFileClassifier.UseCases.Metadata.History.Pruning.MetadataHistoryPruner>().Start();
 
             // New and changed files in the Online folders are noticed while the app runs (E04-S01).
             host.Services.GetRequiredService<FolderWatchManager>().Start();
@@ -292,6 +301,8 @@ internal static partial class Program
 
     // The UI smoke tool (MFC-1006) implements these in Debug builds only, in Smoke/Program.Smoke.cs.
     static partial void StartSmoke(string[] args, ref AppPaths appPaths, ref int? exitCode);
+
+    static partial void AddSmokeServices(IServiceCollection services);
 
     static partial void AddSmokeLogSink(LoggerConfiguration configuration);
 

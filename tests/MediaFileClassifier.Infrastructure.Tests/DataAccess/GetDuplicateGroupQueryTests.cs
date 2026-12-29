@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Duplicates.Review;
 
@@ -57,6 +58,23 @@ public sealed class GetDuplicateGroupQueryTests : IAsyncLifetime
         Assert.Equal(2, tagged.TagCount);
         Assert.True(tagged.IsFavorite);
         Assert.Equal(3, tagged.UserMetadataCount);
+        Assert.Equal(items[0].Id, detail.Suggestion!.ItemId);
+        Assert.Equal(KeeperRule.MostUserMetadata, detail.Suggestion.DecidingRule);
+    }
+
+    [Fact]
+    public async Task Handle_CountsFilledCustomFieldsAsEdits_AndSuggestsTheMemberWithThem()
+    {
+        var items = await GroupOfThreeAsync();
+        var group = await OnlyGroupAsync();
+        var field = new CustomField { Id = Id<CustomField>.New(), Name = "Location", Type = CustomFieldType.Text };
+        await bed.Library.CustomFields.AddAsync(field, [], Token);
+        await bed.Library.Metadata.UpdateAsync(items[0].Id, metadata => metadata.SetCustomValue(field.Id, CustomFieldValue.FromText("Rome"), Now), Token);
+
+        var detail = await Handler().Handle(new GetDuplicateGroupQuery(group.Id), Token);
+
+        Assert.Equal(1, detail!.Members.Single(member => member.ItemId == items[0].Id).EditedFieldCount);
+        Assert.All(detail.Members.Where(member => member.ItemId != items[0].Id), member => Assert.Equal(0, member.EditedFieldCount));
         Assert.Equal(items[0].Id, detail.Suggestion!.ItemId);
         Assert.Equal(KeeperRule.MostUserMetadata, detail.Suggestion.DecidingRule);
     }

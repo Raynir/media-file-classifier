@@ -153,6 +153,19 @@ public sealed class ListViewTests
         window.Close();
     });
 
+    [Fact]
+    public Task SelectItem_SelectsIt_OnlyWhereTheResultsHaveIt() => TestApp.RunAsync(async () =>
+    {
+        var (grid, source) = Create(10);
+        await grid.ActivateAsync();
+
+        Assert.True(await grid.SelectItemAsync(source.Ids[3]));
+        Assert.False(await grid.SelectItemAsync(MediaFileClassifier.Domain.Identity.Id<MediaFileClassifier.Domain.Media.MediaItem>.New()));
+
+        Assert.Equal(source.Ids[3], grid.Selection.FocusedId);
+        Assert.Equal(1, grid.Selection.Count);
+    });
+
     internal static (ThumbnailGridViewModel Grid, FakeResultSource Source) Create(int count, ISettingsStore? settings = null)
     {
         var source = new FakeResultSource(count);

@@ -65,8 +65,8 @@ internal sealed class RestoreTestBed : IAsyncDisposable
     private RestoreTestBed(LibraryTestBed bed, IStageHandler[] handlers)
     {
         Bed = bed;
-        Backups = new LibraryBackupFiles(bed.Store, bed.Clock, NullLogger<LibraryBackupFiles>.Instance);
-        Files = new LibraryRestoreFiles(Backups, bed.Store, bed.Clock, NullLogger<LibraryRestoreFiles>.Instance);
+        Backups = new LibraryBackupFiles(bed.Store, bed.Clock, new Logger<LibraryBackupFiles>(Logged));
+        Files = new LibraryRestoreFiles(Backups, bed.Store, bed.Clock, new Logger<LibraryRestoreFiles>(Logged));
         if (handlers.Length > 0)
         {
             var values = new InMemorySettingsStore();
@@ -85,6 +85,7 @@ internal sealed class RestoreTestBed : IAsyncDisposable
             .AddSingleton<ILibraryLocations, LibraryLocations>()
             .AddSingleton<ILibraryDeleter, LibraryDeleter>()
             .AddSingleton<LibraryWorkRegistry>()
+            .AddSingleton<MediaFileClassifier.UseCases.Libraries.BackUpLibrary.RunningBackups>()
             .AddSingleton<MediaFileClassifier.UseCases.Libraries.ScheduledBackups.RestoreChoice>()
             .AddTransient<MediaFileClassifier.UseCases.Libraries.ScheduledBackups.AutomaticBackupPruner>()
             .AddSingleton<PackageExports>()
@@ -132,6 +133,11 @@ internal sealed class RestoreTestBed : IAsyncDisposable
     /// Gets or sets what happens when the library is about to open. It can throw.
     /// </summary>
     public Func<Task> BeforeOpen { get; set; } = () => Task.CompletedTask;
+
+    /// <summary>
+    /// Gets the errors the backup and restore files logged.
+    /// </summary>
+    public RecordingLoggerFactory Logged { get; } = new();
 
     public KeptLibraryCleanup Cleanup => services.GetRequiredService<KeptLibraryCleanup>();
 

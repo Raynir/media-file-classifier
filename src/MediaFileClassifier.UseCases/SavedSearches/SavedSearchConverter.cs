@@ -18,7 +18,13 @@ namespace MediaFileClassifier.UseCases.SavedSearches;
 /// <param name="encoder">Encodes the reference picture, or hands back its stored embedding.</param>
 /// <param name="copier">Makes the picture's small copy.</param>
 /// <param name="serializer">Writes and reads the filters.</param>
-public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryEncoder encoder, ISearchImageCopier copier, FilterStateSerializer serializer)
+/// <param name="customFields">The filters of custom fields, or <see langword="null"/> for none.</param>
+public sealed class SavedSearchConverter(
+    ILibrarySession session,
+    SemanticQueryEncoder encoder,
+    ISearchImageCopier copier,
+    FilterStateSerializer serializer,
+    CustomFieldFilters? customFields = null)
 {
     /// <summary>
     /// The media type of a stored copy.
@@ -40,12 +46,12 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
         var (sort, descending) = (search.Sort.Mode, search.Sort.Descending);
         if (search.Similar is { } similar)
         {
-            return SavedSearchQuery.ForSimilar(similar.ItemIds, similar.Name, filters, sort, descending);
+            return SavedSearchQuery.ForSimilar(similar.ItemIds, similar.Name, filters, sort, descending).WithSortField(search.Sort.FieldId);
         }
 
         if (search.Image is not { } image)
         {
-            return SavedSearchQuery.ForText(search.Text, filters, sort, descending);
+            return SavedSearchQuery.ForText(search.Text, filters, sort, descending).WithSortField(search.Sort.FieldId);
         }
 
         SearchVector? vector;
@@ -65,7 +71,7 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
 
         // A picture that is its small copy already (from a saved search or the history) comes back as it is.
         var copy = await copier.CopyAsync(image.Image.Data, cancellationToken).ConfigureAwait(false);
-        return copy is null ? null : SavedSearchQuery.ForImage(image.Name, vector.Vector, vector.ModelId, copy, filters, sort, descending);
+        return copy is null ? null : SavedSearchQuery.ForImage(image.Name, vector.Vector, vector.ModelId, copy, filters, sort, descending).WithSortField(search.Sort.FieldId);
     }
 
     /// <summary>
@@ -83,8 +89,8 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
             return null;
         }
 
-        var filters = serializer.Deserialize(query.FiltersJson);
-        var sort = new SortChoice(query.Sort, query.SortDescending);
+        var (filters, _) = await ReadFiltersAsync(query).ConfigureAwait(false);
+        var sort = new SortChoice(query.Sort, query.SortDescending) { FieldId = query.SortFieldId };
         switch (query.Kind)
         {
             case SavedSearchKind.Similar:
@@ -107,5 +113,27 @@ public sealed class SavedSearchConverter(ILibrarySession session, SemanticQueryE
             default:
                 return new SearchDefinition(query.Text, filters, sort);
         }
+    }
+
+    /// <summary>
+    /// Tells whether a saved search filters by a custom field or choice that is gone, so opening it can say so.
+    /// </summary>
+    /// <param name="query">The stored search.</param>
+    /// <returns>Whether part of its filters is ignored.</returns>
+    public async Task<bool> IsFieldGoneAsync(SavedSearchQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return (await ReadFiltersAsync(query).ConfigureAwait(false)).IsFieldGone;
+    }
+
+    private async Task<(FilterState Filters, bool IsFieldGone)> ReadFiltersAsync(SavedSearchQuery query)
+    {
+        if (customFields is not null)
+        {
+            await customFields.EnsureLoadedAsync().ConfigureAwait(false);
+        }
+
+        var filters = serializer.Deserialize(query.FiltersJson, out var isFieldGone);
+        return (filters, isFieldGone);
     }
 }

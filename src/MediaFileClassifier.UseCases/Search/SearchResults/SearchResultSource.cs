@@ -2,12 +2,15 @@ using System.Collections.Concurrent;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Browsing.Selection;
+using MediaFileClassifier.UseCases.Search.CountFacets;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
@@ -86,7 +89,7 @@ public sealed record SimilarSource(Id<MediaItem> ItemId, string Name, DateTimeOf
 /// that item first, marked Source; it doesn't count in the summary's total (D053). Text typed or a reference image
 /// replaces it, and it replaces a reference image.
 /// </summary>
-public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
+public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations, IExplainsEmptyResults
 {
     private const int IdPageSize = SearchQuery.MaxLimit;
 
@@ -98,8 +101,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     private SortChoice searchSort = SortChoice.SearchDefault;
     private SortChoice browseSort = SortChoice.BrowseDefault;
     private SortChoice collectionSort = SortChoice.ManualOrder;
+    private IReadOnlyList<SortField>? sortFields;
     private object? sortedCollection;
-    private ActiveSearch current;
+    private volatile ActiveSearch current;
+    private volatile ResultTurn turn = new();
+    private (BrowseScope Scope, object? Library) turnSubject;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SearchResultSource"/> class.
@@ -116,6 +122,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
         // Each source has its own: browsing by date goes through the search, and replacing it cancels it.
         current = Create(string.Empty, showLessRelevant: false, SearchFilter.None);
+        turnSubject = browse.Subject;
         foreach (var filter in filterRegistry?.All ?? [])
         {
             // A filter that comes or goes changes what an active filter state means: search again.
@@ -126,6 +133,14 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
                     Replace(old => Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters));
                 }
             };
+        }
+
+        if (filterRegistry is not null)
+        {
+            // A filter of a field that was deleted or got another type goes; it doesn't come back with an undo.
+            filterRegistry.CustomFieldsChanged += (_, _) => Replace(old => filterRegistry.Prune(old.Filters) is var kept && ReferenceEquals(kept, old.Filters)
+                ? null
+                : Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, kept));
         }
 
         browse.Changed += (_, _) =>
@@ -144,6 +159,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     /// Raised, on any thread, when <see cref="Summary"/> changes.
     /// </summary>
     public event EventHandler? SummaryChanged;
+
+    /// <summary>
+    /// Raised after <see cref="SortFields"/> changed. The results may still be the same.
+    /// </summary>
+    public event EventHandler? SortFieldsChanged;
 
     /// <summary>
     /// Gets the search text as typed, or an empty string while browsing.
@@ -178,6 +198,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     public bool IsSearchContext => current.IsSearchContext;
 
     /// <summary>
+    /// Gets the custom fields the results can be sorted by, in the user's order (E07-S06).
+    /// </summary>
+    public IReadOnlyList<SortField> SortFields => sortFields ?? [];
+
+    /// <summary>
     /// Gets the order of the results shown now: <see cref="SearchSort"/> or <see cref="BrowseSort"/>.
     /// </summary>
     public SortChoice Sort => current.Sort;
@@ -209,7 +234,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     /// Gets a value indicating whether the manual order is chosen but paused, because there's text, a picture or an item
     /// to search with (D701).
     /// </summary>
-    public bool IsManualPaused => IsCollectionOpen && collectionSort.Mode == SortMode.Manual && IsSearchContext;
+    public bool IsManualPaused => IsCollectionOpen && Usable(collectionSort, SortChoice.ManualOrder).Mode == SortMode.Manual && IsSearchContext;
 
     /// <summary>
     /// Gets the order used while searching; relevance by default.
@@ -275,6 +300,9 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     public void SetFilters(FilterState filters)
     {
         ArgumentNullException.ThrowIfNull(filters);
+
+        // A list read earlier, such as the recent searches, may still filter by a field that is gone since.
+        filters = filterRegistry?.Prune(filters) ?? filters;
         Replace(old => old.Filters.Equals(filters) ? null : Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, filters));
     }
 
@@ -350,13 +378,41 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     }
 
     /// <summary>
+    /// Sets the custom fields the results can be sorted by. An order by a field that isn't among them, because it was
+    /// deleted or became a Text field, gives way to the default one, but stays chosen, so it returns with the field. The
+    /// results are listed again only if this changes their order.
+    /// </summary>
+    /// <param name="fields">The fields, or <see langword="null"/> while they aren't read yet: until then a remembered
+    /// order is taken as it is, so the results of a library that opens aren't listed twice.</param>
+    public void SetSortFields(IReadOnlyList<SortField>? fields)
+    {
+        Replace(old =>
+        {
+            // Also pages of searches that aren't shown now: they may be sorted by a field whose choices were reordered.
+            pages.Clear();
+            var before = old.Sort.FieldId is { } id ? sortFields?.FirstOrDefault(field => field.Id == id) : null;
+            sortFields = fields;
+            var sort = CurrentSort(old.IsSearchContext);
+            var isSameOrder = sort == old.Sort
+                && (before is null || fields?.FirstOrDefault(field => field.Id == before.Id) is not { } after || after.SortsLike(before));
+            if (isSameOrder)
+            {
+                return null;
+            }
+
+            return Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
+        });
+        SortFieldsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Gets the whole search set up now (E09-S09-T01): text, picture or "find similar" items, filters and the order in use.
     /// </summary>
     /// <returns>The search.</returns>
     public SearchDefinition Capture()
     {
         var search = current;
-        return new SearchDefinition(search.Text, search.Filters, search.Sort, search.Image, search.Similar);
+        return new SearchDefinition(search.Text, search.Filters, search.ChosenSort, search.Image, search.Similar);
     }
 
     /// <summary>
@@ -404,6 +460,25 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     }
 
     /// <summary>
+    /// Takes over new values of custom fields: answers kept from before are dropped, and results sorted by one of the
+    /// fields are listed again, since the items may have moved (MFC-1228).
+    /// </summary>
+    /// <param name="fields">The fields whose values changed; empty when it can be any.</param>
+    /// <returns>Whether the results are listed again.</returns>
+    public bool OnCustomValuesChanged(IReadOnlySet<Id<CustomField>> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        if (current.Sort.FieldId is { } sorted && (fields.Count == 0 || fields.Contains(sorted)))
+        {
+            Refresh();
+            return true;
+        }
+
+        pages.Clear();
+        return false;
+    }
+
+    /// <summary>
     /// Includes or leaves out the less relevant semantic matches of the current search.
     /// </summary>
     /// <param name="show">Whether to include them.</param>
@@ -412,6 +487,19 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
     /// <inheritdoc />
     public async Task<int> CountAsync(CancellationToken cancellationToken)
+    {
+        var results = turn;
+        var count = await CountResultsAsync(cancellationToken).ConfigureAwait(false);
+        if (count == 0)
+        {
+            // No page follows.
+            results.Shown.TrySetResult();
+        }
+
+        return count;
+    }
+
+    private async Task<int> CountResultsAsync(CancellationToken cancellationToken)
     {
         var search = current;
         if (!search.IsSearch)
@@ -440,7 +528,71 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
     }
 
     /// <inheritdoc />
+    public async Task<EmptyResultsReason> GetEmptyReasonAsync(CancellationToken cancellationToken)
+    {
+        // The browse source counts the scope without the search and the filters.
+        if (await browse.CountAsync(cancellationToken).ConfigureAwait(false) > 0)
+        {
+            return EmptyResultsReason.NoMatch;
+        }
+
+        return await sender.Send(new CountLibraryItemsQuery(), cancellationToken).ConfigureAwait(false) > 0
+            ? EmptyResultsReason.EmptyScope
+            : EmptyResultsReason.EmptyLibrary;
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<MediaItemSummary>> GetPageAsync(int offset, int limit, CancellationToken cancellationToken)
+    {
+        var results = turn;
+        var page = await GetResultPageAsync(offset, limit, cancellationToken).ConfigureAwait(false);
+        results.Shown.TrySetResult();
+        return page;
+    }
+
+    /// <summary>
+    /// Gets a token that is replaced with each new set of results: new text, filters, order or scope, not changed items.
+    /// </summary>
+    public object ResultsVersion => turn;
+
+    /// <summary>
+    /// Counts the values of filters among the results (E10-S06). It starts once the first page of the results is there, so
+    /// it never delays them, and new results (another search, filter or scope) cancel it.
+    /// </summary>
+    /// <param name="groups">The groups of filters to count.</param>
+    /// <param name="values">The values to count of some filters, as in <see cref="CountFacetsQuery.Values"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The counts, or <see langword="null"/> if the results were replaced meanwhile.</returns>
+    public async Task<FacetCountResults?> CountFacetsAsync(
+        IReadOnlyCollection<FilterGroup> groups,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? values,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        ResultTurn results;
+        IRequest<MediaSearchResults> search;
+        lock (syncRoot)
+        {
+            results = turn;
+
+            // Plain browsing keeps one search for every scope, so the scope is read now.
+            search = (current.IsSearch ? current : Create(string.Empty, showLessRelevant: false, ScopeFilter(), filters: current.Filters)).Query(0, 1, includeFields: false);
+        }
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, results.Cancellation.Token);
+        try
+        {
+            await results.Shown.Task.WaitAsync(linked.Token).ConfigureAwait(false);
+            var counts = await sender.Send(new CountFacetsQuery(search, groups) { Values = values ?? new Dictionary<string, IReadOnlyList<string>>() }, linked.Token).ConfigureAwait(false);
+            return results.Cancellation.IsCancellationRequested ? null : counts;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && results.Cancellation.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private async Task<IReadOnlyList<MediaItemSummary>> GetResultPageAsync(int offset, int limit, CancellationToken cancellationToken)
     {
         var search = current;
         if (!search.IsSearch)
@@ -690,6 +842,15 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         return new SearchFilter { FolderId = filter.FolderId, Subfolder = filter.Subfolder, ImportedSince = filter.ImportedSince, IsFavorite = filter.IsFavorite, CollectionId = filter.CollectionId, IncludeSubCollections = filter.IncludeSubCollections };
     }
 
+    private SortChoice ChosenSort(bool isSearchContext) => isSearchContext ? searchSort : IsCollectionOpen ? collectionSort : browseSort;
+
+    private SortChoice CurrentSort(bool isSearchContext) =>
+        Usable(ChosenSort(isSearchContext), isSearchContext ? SortChoice.SearchDefault : IsCollectionOpen ? SortChoice.ManualOrder : SortChoice.BrowseDefault);
+
+    // The chosen order, or the default one if it sorts by a field that can't be sorted by now.
+    private SortChoice Usable(SortChoice chosen, SortChoice fallback) =>
+        chosen.Mode == SortMode.CustomField && sortFields is { } known && !known.Any(field => field.Id == chosen.FieldId) ? fallback : chosen;
+
     private ActiveSearch Create(
         string text,
         bool showLessRelevant,
@@ -701,12 +862,14 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         var state = filters ?? FilterState.Empty;
         var hasConditions = filterRegistry is null ? !state.IsEmpty : state.ToConditions(filterRegistry).Count > 0;
         var isSearchContext = text.Length > 0 || image is not null || similar is not null;
-        return new ActiveSearch(text, showLessRelevant, filter, image, similar, state, hasConditions, isSearchContext ? searchSort : IsCollectionOpen ? collectionSort : browseSort);
+        return new ActiveSearch(text, showLessRelevant, filter, image, similar, state, hasConditions, CurrentSort(isSearchContext), ChosenSort(isSearchContext));
     }
 
     private void Restart()
     {
         ActiveSearch old;
+        ResultTurn? oldTurn;
+        bool isReplaced;
         lock (syncRoot)
         {
             old = current;
@@ -722,20 +885,34 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
             var next = Create(old.Text, old.ShowLessRelevant, ScopeFilter(), old.Image, old.Similar, old.Filters);
 
             // Plain browsing in the item list's order needs no search; a new scope can bring another order (a collection's).
-            if (!old.IsSearch && !next.IsSearch)
+            isReplaced = old.IsSearch || next.IsSearch;
+            if (isReplaced)
             {
-                return;
+                current = next;
             }
 
-            current = next;
+            // After the search: who reads the new turn must get the new search, or its answer would count as shown.
+            // Changed items alone are no new results: during an import they'd cancel every count.
+            var subject = browse.Subject;
+            oldTurn = subject == turnSubject ? null : turn;
+            if (oldTurn is not null)
+            {
+                turn = new ResultTurn();
+                turnSubject = subject;
+            }
         }
 
-        old.Cancellation.Cancel();
+        oldTurn?.Cancellation.Cancel();
+        if (isReplaced)
+        {
+            old.Cancellation.Cancel();
+        }
     }
 
     private void Replace(Func<ActiveSearch, ActiveSearch?> change)
     {
         ActiveSearch old;
+        ResultTurn oldTurn;
         lock (syncRoot)
         {
             old = current;
@@ -745,8 +922,11 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
             }
 
             current = next;
+            oldTurn = turn;
+            turn = new ResultTurn();
         }
 
+        oldTurn.Cancellation.Cancel();
         old.Cancellation.Cancel();
         if (!current.IsSearch)
         {
@@ -767,6 +947,15 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         SummaryChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    // One set of results on show, also when plain browsing goes to another scope.
+    private sealed class ResultTurn
+    {
+        public CancellationTokenSource Cancellation { get; } = new();
+
+        // Done when the first page was read, or there's none.
+        public TaskCompletionSource Shown { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
     private sealed class ActiveSearch(
         string text,
         bool showLessRelevant,
@@ -775,7 +964,8 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         SimilarSource? similar = null,
         FilterState? filters = null,
         bool hasConditions = false,
-        SortChoice? sort = null)
+        SortChoice? sort = null,
+        SortChoice? chosenSort = null)
     {
         // The order of the M1 browse results (D177), which the library's item list gives without the search index.
         private static readonly SortChoice RepositoryOrder = new(SortMode.ImportDate, Descending: true);
@@ -793,6 +983,9 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         public FilterState Filters { get; } = filters ?? FilterState.Empty;
 
         public SortChoice Sort { get; } = sort ?? SortChoice.BrowseDefault;
+
+        // What the user chose: another order than Sort only while its custom field can't be sorted by.
+        public SortChoice ChosenSort { get; } = chosenSort ?? sort ?? SortChoice.BrowseDefault;
 
         public bool IsSearchContext => Text.Length > 0 || Image is not null || Similar is not null;
 
@@ -816,7 +1009,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
         public ConcurrentDictionary<Id<MediaItem>, ResultMatch> Matches { get; } = new();
 
         public IRequest<MediaSearchResults> Query(int offset, int limit, bool includeFields) => Similar is { } similar
-            ? new FindSimilarQuery(similar.ItemIds) { Filter = Filter, Filters = Filters, Sort = Sort.Mode, ReverseSort = Sort.ReverseSort, Offset = offset, Limit = limit }
+            ? new FindSimilarQuery(similar.ItemIds) { Filter = Filter, Filters = Filters, Sort = Sort.Mode, ReverseSort = Sort.ReverseSort, SortFieldId = Sort.FieldId, Offset = offset, Limit = limit }
             : new SearchMediaQuery
             {
                 Text = Text,
@@ -826,6 +1019,7 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations
 
                 Sort = Sort.Mode,
                 ReverseSort = Sort.ReverseSort,
+                SortFieldId = Sort.FieldId,
                 Offset = offset,
                 Limit = limit,
                 IncludeMatchedFields = includeFields,

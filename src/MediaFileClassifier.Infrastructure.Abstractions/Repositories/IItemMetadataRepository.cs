@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 
@@ -46,6 +47,7 @@ public interface IItemMetadataRepository
     /// </summary>
     /// <typeparam name="TResult">What the change returns.</typeparam>
     /// <param name="itemId">The item.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="change">The change, e.g. <c>m =&gt; m.ApplyRun(run, values, tags, 1)</c>. It runs on the writer,
     /// so it must not wait for other library writes.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -53,6 +55,7 @@ public interface IItemMetadataRepository
     /// <exception cref="KeyNotFoundException">The item doesn't exist.</exception>
     Task<(ItemMetadata Metadata, TResult Result)> UpdateAsync<TResult>(
         Id<MediaItem> itemId,
+        MetadataOperation operation,
         Func<ItemMetadata, TResult> change,
         CancellationToken cancellationToken = default);
 
@@ -60,11 +63,12 @@ public interface IItemMetadataRepository
     /// Loads an item's metadata, applies a change and stores the result, as one write (D072).
     /// </summary>
     /// <param name="itemId">The item.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="change">The change, e.g. <c>m =&gt; m.EditValue(field, value, now)</c>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The changed metadata.</returns>
     /// <exception cref="KeyNotFoundException">The item doesn't exist.</exception>
-    Task<ItemMetadata> UpdateAsync(Id<MediaItem> itemId, Action<ItemMetadata> change, CancellationToken cancellationToken = default);
+    Task<ItemMetadata> UpdateAsync(Id<MediaItem> itemId, MetadataOperation operation, Action<ItemMetadata> change, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Applies a change to many items (E07-S01). Each item is loaded, changed and stored with its keyword index row in
@@ -72,6 +76,7 @@ public interface IItemMetadataRepository
     /// between batches (D072). If one batch fails or is cancelled, the batches before it stay written.
     /// </summary>
     /// <param name="itemIds">The items. Items that don't exist are skipped.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="change">The change; it returns whether it changed the item. Items it didn't change aren't stored.
     /// It runs on the writer, so it must not wait for other library writes.</param>
     /// <param name="written">Called after each batch commits, with the items the batch changed.</param>
@@ -79,6 +84,7 @@ public interface IItemMetadataRepository
     /// <returns>The items that were changed, in the order given.</returns>
     Task<IReadOnlyList<Id<MediaItem>>> UpdateManyAsync(
         IReadOnlyCollection<Id<MediaItem>> itemIds,
+        MetadataOperation operation,
         Func<ItemMetadata, bool> change,
         Action<IReadOnlyList<Id<MediaItem>>>? written = null,
         CancellationToken cancellationToken = default);
@@ -89,10 +95,11 @@ public interface IItemMetadataRepository
     /// turn between batches (D072). If one fails or is cancelled, the batches before it stay written.
     /// </summary>
     /// <param name="itemIds">The items.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="tag">The tag.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when every item is tagged.</returns>
-    Task AddTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, TagName tag, CancellationToken cancellationToken = default);
+    Task AddTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, TagName tag, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Removes a tag from many items and leaves tombstones, so neither the file nor an AI run adds it again (E07).
@@ -100,10 +107,11 @@ public interface IItemMetadataRepository
     /// turn between batches (D072). If one fails or is cancelled, the batches before it stay written.
     /// </summary>
     /// <param name="itemIds">The items.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="tag">The tag.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when the tag is removed from every item.</returns>
-    Task RemoveTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, TagName tag, CancellationToken cancellationToken = default);
+    Task RemoveTagAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, TagName tag, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the tags the user has given any item, with the number of items each, e.g. for tag autocompletion.
@@ -130,7 +138,8 @@ public interface IItemMetadataRepository
     /// <see cref="IEmbeddingRepository.RemoveForItemsAsync"/>.
     /// </summary>
     /// <param name="itemIds">The items.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="cancellationToken">Cancellation token. Batches already written stay written.</param>
     /// <returns>A task that completes when every batch is committed.</returns>
-    Task RemoveAiResultsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default);
+    Task RemoveAiResultsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, MetadataOperation operation, CancellationToken cancellationToken = default);
 }

@@ -1,10 +1,13 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
+using MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -363,7 +366,7 @@ public sealed class ResolvePackageImportHandler(
                     Changes = [.. merge.Changes.SelectMany(change => matched.GetValueOrDefault((change.PackageItemId, change.TargetItemId), []).Select(id => change with { TargetItemId = id }).Prepend(change))],
                 }),
             };
-            var (merges, stop) = await MergePartsAsync(library, package.ReadPath, targets, matched, options, request.Progress, cancellationToken).ConfigureAwait(false);
+            var (merges, stop) = await MergePartsAsync(library, package.ReadPath, targets, matched, FromPackage(overview.Import), options, request.Progress, cancellationToken).ConfigureAwait(false);
 
             // The parts are saved. However the merge ended, the views and the embedding queue must hear of them.
             var merge = Combine(merges);
@@ -375,12 +378,19 @@ public sealed class ResolvePackageImportHandler(
         }
     }
 
+    // The package's file name stands for the library's name, which the export suggests for it.
+    private static MetadataOperation FromPackage(PackageImport import) => new(MetadataOperationKind.Import)
+    {
+        Detail = new MetadataOperationDetail { Name = Path.GetFileNameWithoutExtension(import.PackageName) },
+    };
+
     // Merges part by part, until all are merged or something stops it.
     private async Task<(IReadOnlyList<PackageMergeResult> Merges, PackageResolveOutcome? Stop)> MergePartsAsync(
         IOpenLibrary library,
         string packagePath,
         IReadOnlyList<PackageMergePair> pairs,
         Dictionary<(Guid PackageItemId, Id<MediaItem> PictureId), List<Id<MediaItem>>> matched,
+        MetadataOperation operation,
         PackageMergeOptions options,
         IProgress<PackageResolveProgress>? progress,
         CancellationToken cancellationToken)
@@ -395,7 +405,7 @@ public sealed class ResolvePackageImportHandler(
             {
                 // Other writes ran since the last part, so a file can have got its picture meanwhile.
                 var current = merges.Count == 0 ? part : await RedirectAsync(library, part, matched, cancellationToken).ConfigureAwait(false);
-                merges.Add(await library.PackageMerger.MergeAsync(packagePath, current, options, null, cancellationToken).ConfigureAwait(false));
+                merges.Add(await library.PackageMerger.MergeAsync(packagePath, current, operation, options, null, cancellationToken).ConfigureAwait(false));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -460,13 +470,18 @@ public sealed class ResolvePackageImportHandler(
             [.. merges.SelectMany(merge => merge.Conflicts)],
             merges.Sum(merge => merge.SkippedRows))
         {
+            LibraryData = new()
+            {
+                CustomFieldsAdded = merges.Sum(merge => merge.LibraryData.CustomFieldsAdded),
+                CustomFieldChoicesAdded = merges.Sum(merge => merge.LibraryData.CustomFieldChoicesAdded),
+            },
             ItemsToEmbed = [.. merges.SelectMany(merge => merge.ItemsToEmbed).Distinct()],
             MergedPackageItemIds = [.. merges.SelectMany(merge => merge.MergedPackageItemIds)],
         };
 
     private async Task<PackageResolveResult> ResolveConflictsAsync(IOpenLibrary library, ResolvePackageConflictsCommand request, CancellationToken cancellationToken)
     {
-        if (await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false) is null)
+        if (await library.ImportReport.GetAsync(cancellationToken).ConfigureAwait(false) is not { } report)
         {
             return new(PackageResolveOutcome.NoReport);
         }
@@ -492,6 +507,19 @@ public sealed class ResolvePackageImportHandler(
                 return new(PackageResolveOutcome.ItemGone, GoneItemIds: gone);
             }
 
+            if (open.Exists(conflict => conflict.Kind == PackageConflictKind.CustomField))
+            {
+                // One whose field or choice is gone or changed since the caller read it stays undecided.
+                var fields = (await library.CustomFields.GetAllAsync(cancellationToken: cancellationToken).ConfigureAwait(false)).ToDictionary(field => field.Field.Id);
+                var lost = open.Where(conflict => conflict.Kind == PackageConflictKind.CustomField
+                        && !GetImportConflictsQueryHandler.CanTake(
+                            conflict.CustomFieldId is { } id ? fields.GetValueOrDefault(id) : null,
+                            CustomFieldValue.FromLogValue(conflict.Incoming)))
+                    .Select(conflict => conflict.Id).ToHashSet();
+                open.RemoveAll(conflict => lost.Contains(conflict.Id));
+                ids.RemoveAll(lost.Contains);
+            }
+
             if (open.Count > 0)
             {
                 // A value for a file that got its picture since goes to the picture (MFC-675); its review state is its own.
@@ -501,6 +529,7 @@ public sealed class ResolvePackageImportHandler(
                         .. open.Select(conflict => conflict.ToMergeConflict()).Select(conflict =>
                             conflict.Kind != PackageConflictKind.ReviewStatus && mains.TryGetValue(conflict.TargetItemId, out var main) ? conflict with { TargetItemId = main } : conflict),
                     ],
+                    FromPackage(report.Import),
                     cancellationToken).ConfigureAwait(false);
             }
         }

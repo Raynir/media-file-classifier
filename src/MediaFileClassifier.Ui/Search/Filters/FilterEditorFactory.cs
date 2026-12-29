@@ -13,15 +13,19 @@ public static class FilterEditorFactory
     /// </summary>
     /// <param name="filter">The filter.</param>
     /// <param name="localizer">UI strings.</param>
+    /// <param name="clock">The clock of delayed input, or <see langword="null"/> for the system's.</param>
     /// <returns>The control.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The filter's kind has no control.</exception>
-    public static FilterEditorViewModel Create(IFilterDefinition filter, Localizer localizer) => filter.Kind switch
+    public static FilterEditorViewModel Create(IFilterDefinition filter, Localizer localizer, TimeProvider? clock = null) => filter.Kind switch
     {
         FilterValueKind.MultiSelect => new MultiSelectFilterViewModel(filter, localizer),
-        FilterValueKind.Range => new RangeFilterViewModel(filter, localizer),
+        FilterValueKind.Range => new RangeFilterViewModel(filter, localizer, clock),
         FilterValueKind.DateRange => new DateRangeFilterViewModel(filter, localizer),
         FilterValueKind.Resolution => new ResolutionFilterViewModel(filter, localizer),
-        FilterValueKind.Boolean => new BooleanFilterViewModel(filter, localizer),
+        FilterValueKind.Boolean when filter is ITickBoxFilter => new BooleanFilterViewModel(filter, localizer),
+        FilterValueKind.Boolean => new YesNoFilterViewModel(filter, localizer),
+        FilterValueKind.SingleSelect => new SingleSelectFilterViewModel(filter, localizer),
+        FilterValueKind.Text => new TextFilterViewModel(filter, localizer, clock),
         FilterValueKind.IncludeExclude => new TagFilterViewModel(filter, localizer),
         _ => throw new ArgumentOutOfRangeException(nameof(filter), filter.Kind, $"Filter {filter.Id} has a kind without a control."),
     };
@@ -32,10 +36,11 @@ public static class FilterEditorFactory
     /// </summary>
     /// <param name="filter">The filter.</param>
     /// <param name="localizer">UI strings.</param>
+    /// <param name="clock">The clock of delayed input, or <see langword="null"/> for the system's.</param>
     /// <returns>The control, or <see langword="null"/>.</returns>
-    public static FilterEditorViewModel? TryCreate(IFilterDefinition filter, Localizer localizer) =>
+    public static FilterEditorViewModel? TryCreate(IFilterDefinition filter, Localizer localizer, TimeProvider? clock = null) =>
         filter.Kind is FilterValueKind.MultiSelect or FilterValueKind.Range or FilterValueKind.DateRange or FilterValueKind.Resolution
-            or FilterValueKind.Boolean or FilterValueKind.IncludeExclude
-            ? Create(filter, localizer)
+            or FilterValueKind.Boolean or FilterValueKind.IncludeExclude or FilterValueKind.SingleSelect or FilterValueKind.Text
+            ? Create(filter, localizer, clock)
             : null;
 }

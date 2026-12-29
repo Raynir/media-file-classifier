@@ -84,7 +84,8 @@
                     IsVisible="{Binding HasStagedAction}" />
           </WrapPanel>
           <TextBlock Classes="Tertiary" FontStyle="Italic" Text="{l:Loc Editor_NotAvailable}" IsVisible="{Binding IsNotAvailable}" />
-          <TextBox Text="{Binding Text}"
+          <TextBox x:Name="ValueBox"
+                   Text="{Binding Text}"
                    IsReadOnly="{Binding IsReadOnly}"
                    AcceptsReturn="{Binding !IsSingleLine}"
                    TextWrapping="Wrap"
@@ -123,6 +124,10 @@
       <Setter Property="MaxWidth" Value="0" />
       <Setter Property="MaxHeight" Value="0" />
       <Setter Property="Margin" Value="0" />
+    </Style>
+    <!-- The custom fields' stars, lists and calendar are inert too (MFC-517). -->
+    <Style Selector="DockPanel#EditorRoot.ReadOnlyMode ItemsControl#FieldList">
+      <Setter Property="IsEnabled" Value="False" />
     </Style>
     <Style Selector="DockPanel#EditorRoot.ReadOnlyMode TextBox">
       <Setter Property="IsHitTestVisible" Value="False" />
@@ -303,8 +308,16 @@
             <TextBlock Classes="FieldError"
                        Text="{Binding TagError}"
                        IsVisible="{Binding TagError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ContentControl x:Name="TagHint" Content="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:TagHintViewModel">
+                  <v:TagHintView />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
           </StackPanel>
         </Expander>
+        <v:CustomFieldsSectionView DataContext="{Binding CustomFields}" />
         <!-- Membership applies at once and is outside the draft (E11-S02-T04); the view takes its view-model from the panel. -->
         <vc:DetailsCollectionsView />
       </StackPanel>

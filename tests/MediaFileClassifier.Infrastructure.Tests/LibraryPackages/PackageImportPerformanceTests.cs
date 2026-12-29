@@ -75,6 +75,10 @@ public sealed class PackageImportPerformanceTests : IAsyncLifetime
     {
         source = await LibraryTestBed.CreateAsync();
         target = await LibraryTestBed.CreateAsync();
+
+        // The rows are written straight into the tables.
+        source.ChecksHistory = false;
+        target.ChecksHistory = false;
     }
 
     public async ValueTask DisposeAsync()
@@ -214,7 +218,7 @@ public sealed class PackageImportPerformanceTests : IAsyncLifetime
         command.CommandText = "ATTACH DATABASE $part AS part";
         command.Parameters.AddWithValue("$part", part);
         await command.ExecuteNonQueryAsync(Token);
-        var copies = LibraryPackageValidator.RequiredTables
+        var copies = LibraryPackageValidator.RequiredTables.Concat(LibraryPackageValidator.CustomFieldTables)
             .Except([T.Manifest, T.Library])
             .Select(table => $"INSERT OR IGNORE INTO main.{table} SELECT * FROM part.{table};");
         command.CommandText = $"BEGIN; {string.Concat(copies)} UPDATE main.{T.Manifest} SET value = (SELECT COUNT(*) FROM main.{T.Items}) WHERE key = '{LibraryPackageFormat.ManifestKeys.ItemCount}'; COMMIT;";

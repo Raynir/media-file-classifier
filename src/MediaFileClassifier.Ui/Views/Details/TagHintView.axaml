@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Details"
+             x:Class="MediaFileClassifier.Ui.Views.Details.TagHintView"
+             x:DataType="vm:TagHintViewModel">
+  <StackPanel Spacing="{DynamicResource Space.XS}">
+    <TextBlock x:Name="HintText" Classes="Secondary" Text="{Binding Text}" TextWrapping="Wrap"
+               AutomationProperties.LiveSetting="Polite" />
+    <WrapPanel>
+      <Button x:Name="UseHint" Content="{Binding UseText}" Command="{Binding UseCommand}"
+              Margin="{DynamicResource Padding.Compact}" />
+      <Button x:Name="KeepHint" Content="{Binding KeepText}" Command="{Binding KeepCommand}"
+              Margin="{DynamicResource Padding.Compact}" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

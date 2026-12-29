@@ -61,6 +61,28 @@ public static class KnownSettings
     };
 
     /// <summary>
+    /// Whether XMP sidecars are written next to the media files (E07-S10-T03), off by default (D017). It's stored in the
+    /// library; a folder can differ.
+    /// </summary>
+    public static readonly BooleanSetting SidecarsEnabled = new(
+        "sidecars.enabled", SettingScope.Library, SettingCategories.Library, "Setting_SidecarsEnabled", defaultValue: false)
+    {
+        HelpKey = "Setting_SidecarsEnabled_Help",
+        Order = 310,
+    };
+
+    /// <summary>
+    /// Whether new files take their title, description and keywords from an XMP sidecar next to them (E07-S10-T05). It's
+    /// stored in the library and doesn't depend on <see cref="SidecarsEnabled"/>.
+    /// </summary>
+    public static readonly BooleanSetting ReadsSidecars = new(
+        "sidecars.read", SettingScope.Library, SettingCategories.Library, "Setting_ReadsSidecars", defaultValue: true)
+    {
+        HelpKey = "Setting_ReadsSidecars_Help",
+        Order = 305,
+    };
+
+    /// <summary>
     /// Whether the library's folders are monitored for changes (E04-S06-T01): turned off, no folder is watched, and the
     /// library only changes through rescans. It's stored in the library; each folder's own mode comes on top.
     /// </summary>
@@ -90,9 +112,28 @@ public static class KnownSettings
         "search.lastFilters", SettingScope.Library, SettingCategories.Library, "Setting_LastFilters", defaultValue: string.Empty);
 
     /// <summary>
+    /// The order by a custom field last used while searching (E07-S06). Mirrors <c>LibrarySettings.SearchFieldSort</c>. It
+    /// isn't registered, so the settings window doesn't list it.
+    /// </summary>
+    public static readonly TextSetting SearchFieldSort = new(
+        "search.fieldSort", SettingScope.Library, SettingCategories.Library, "Setting_SearchSort", defaultValue: string.Empty);
+
+    /// <summary>
+    /// The order by a custom field last used while browsing, like <see cref="SearchFieldSort"/>.
+    /// </summary>
+    public static readonly TextSetting BrowseFieldSort = new(
+        "browse.fieldSort", SettingScope.Library, SettingCategories.Library, "Setting_BrowseSort", defaultValue: string.Empty);
+
+    /// <summary>
     /// The collections expanded in the navigation panel's tree (E11-S04, D706), as IDs separated by commas. Mirrors
     /// <c>LibrarySettings.CollectionsExpanded</c>. It isn't registered, so the settings window doesn't list it.
     /// </summary>
     public static readonly TextSetting CollectionsExpanded = new(
         "collections.expanded", SettingScope.Library, SettingCategories.Library, "Setting_CollectionsExpanded", defaultValue: string.Empty);
+
+    /// <summary>
+    /// The order of the Tags page's list (E07-S05-T01). It isn't registered, so the settings window doesn't list it.
+    /// </summary>
+    public static readonly TextSetting TagsSort = new(
+        "tags.sort", SettingScope.Library, SettingCategories.Library, "Setting_TagsSort", defaultValue: string.Empty);
 }

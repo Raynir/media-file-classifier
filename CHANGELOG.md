@@ -4,6 +4,38 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.10.0 — 2026-12-29
+
+### Added
+
+- Custom fields (Library ▸ Custom fields…): add text, number, date, choice and rating fields, rename and reorder them, change a type when every value fits, delete fields and choices, and undo it (MFC-512).
+- Custom field values (MFC-517): a "My fields" section in the item's editor, the bulk editor and Review, and "Why it matched" names the field a search found.
+- Sort by custom fields (MFC-1228): number, date, choice and rating fields are in the Sort menu under a divider, in both directions, with items without a value last. The order is remembered per library and kept in saved searches.
+- A History tab in the details panel lists an item's changes and restores an earlier value of a field, the tags or a whole change, with Undo (MFC-530). Unsaved edits of the same values, also staged bulk edits, are asked about first.
+- Settings ▸ Library ▸ Edit history sets how long the open library keeps its history, shows the space it takes and clears it, asking before entries are deleted (MFC-533).
+- Tags page (MFC-203, E07-S05): every tag of the library with its counts, which can be renamed, merged or deleted on every item in the background, with Stop, Continue and Undo. Its Rules tab lists the old and blocked names that later analyses follow, and its Changes tab the changes made. The tag boxes point out a merged or renamed tag and offer the new name, and each change is one sentence in the activity log.
+- Edit history (MFC-527, MFC-1226, E07-S07): the library logs every change of an item's fields and tags with the old value and what caused it: edits, bulk edits, reviews, analysis, imports and merges. A logged operation can be undone later, also after a restart; values changed since then stay as they are. The history starts when the library is created or upgraded to schema 34.
+- An item's edit history (MFC-530, E07-S07): every entry shows the values before and after, and one value, the tags or everything can be restored from it. A restore can be undone.
+- The edit history is deleted when it is older than a year (MFC-533, E07-S07). The library can keep it for 30 days, 90 days, two years or forever instead, and the whole history can be cleared. Entries that a kept one depends on stay until that one is old too.
+- Custom fields, without windows yet (MFC-512, MFC-515, MFC-1227, E07-S06): the library can hold own fields of the types Text, Number, Date, Choice and Rating, with values that are searched, logged and undone like other metadata. The metadata package carries them (format 1.1; 1.0 packages still open), and so do the CSV and JSON exports. An import joins fields with the same name and type, the report shows values that differ, and the Undo import dialog counts the fields changed since. Filled custom fields count as edits of a duplicate, so they also steer which copy is suggested to keep.
+- XMP sidecars (MFC-206, E07-S10), off by default: titles, descriptions and tags, AI values included, are written in the background to `photo.jpg.xmp` next to each file, for the whole library (Settings ▸ Library) or per folder (Folders dialog). An existing `photo.jpg.xmp` or `photo.xmp` is merged, keeping everything other tools stored. Media files are never changed
+- Reading XMP sidecars (MFC-545, E07-S10): a new file takes the title, description and keywords from the `.xmp` file next to it as your own values. "Read XMP sidecar files" in Settings ▸ Library turns it off. Files already in the library are not read again.
+- Custom field filters (MFC-521, E07-S06): the Filters panel has a group My fields with a filter for each custom field: any of the choices, a number of stars and up, a range of numbers or days, a contained text, and "No value" for all of them, with counts. Saved searches keep them. When a field or choice is deleted, or a field changes its type, its filter goes, and opening a saved search that had it says so; Undo brings it back. Deleting a field names the saved searches that use it.
+- New filters: duration, file size, orientation, contains text, import date and has location (MFC-765).
+- The Filters panel is in groups that collapse, and each yes/no filter can be set to Any, Yes or No (MFC-1229).
+- Counts of filter values (MFC-767, MFC-768, E10-S06): the Filters panel shows how many items each value of a filter would find, exact when browsing and among the results found in a search. They run after the results and stop when new results replace them. In large libraries, Has duplicates is much faster, and so is a tag combined with filters such as duration.
+- Keyframes by scene (MFC-201, E06-S13): analysis finds the scene changes of a video with FFmpeg and looks at every scene, up to 16, so short scenes aren't missed. Videos longer than 10 minutes get a faster check that can miss some. Settings ▸ Processing turns it off or changes the limit. Videos already analyzed keep their keyframes until they are analyzed again.
+- Evaluation: a `text-check` command times a vision model with and without "Skip pictures without text" (MFC-399, E06-S14). On photos mostly without text the option saves 18% of the OCR time. Tesseract was measured and is not added: it makes three times the errors of the built-in OCR (MFC-397).
+
+### Fixed
+
+- After a bulk save, the message beside Undo could lose its last words, showing "100 items" instead of "100 items changed." (MFC-517).
+- Tests: the paused tag operation tests wait until the work's linked tokens are cancelled too; on a slow runner the operation could write its last items and complete (MFC-1234).
+- Flaky backup tests (MFC-1234, tests only): test libraries copied from one template share a library ID, and the guard against two backups of one library was a static field, so a test could be told that another test's backup was already running. The guard is now one per app (the `RunningBackups` singleton), so the app behaves as before.
+- A search or filters that match nothing no longer say that the library has no media, and an empty folder or other view says "Nothing here yet." (MFC-1231).
+- Tests: the review queue benchmark no longer fails the Nightly on rows it wrote past the edit history (MFC-203).
+- Tests: the restore-during-work tests fail at once with the backup's or restore's own error when it ends early, instead of timing out after 30 seconds (MFC-1224).
+
 ## 1.9.0 — 2026-12-27
 
 ### Added

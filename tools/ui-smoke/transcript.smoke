@@ -39,12 +39,12 @@ focus FiltersButton
 key Enter
 wait-for popup
 # Shift+Tab wraps to the end of the flyout: the tags box, then Hide offline items, then Contains speech.
-popup-key Shift+Tab
+# Back past the closed Status and Places headings to Contains speech, which is at Any.
 popup-key Shift+Tab
 popup-key Shift+Tab
 popup-key Shift+Tab
 popup-shot 04-filters-flyout
-popup-key Space
+popup-key Right
 popup-key Escape
 wait-for no-popup 5s
 wait 1s

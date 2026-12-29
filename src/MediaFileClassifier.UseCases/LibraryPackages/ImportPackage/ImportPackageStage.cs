@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Matching;
 using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
+using MediaFileClassifier.UseCases.Tags.Operations;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -23,6 +25,7 @@ namespace MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 /// <param name="logger">Logger.</param>
 /// <param name="reader">Opens the package, or <c>null</c> where packages can't be read: the other jobs still run there.</param>
 /// <param name="matchers">Matches its items with the library's, or <c>null</c> like the reader.</param>
+/// <param name="tagOperations">The library-wide tag changes, which don't run during an import (D1182).</param>
 public sealed class ImportPackageStage(
     PackageImports imports,
     ISender sender,
@@ -30,7 +33,8 @@ public sealed class ImportPackageStage(
     TimeProvider clock,
     ILogger<ImportPackageStage> logger,
     ILibraryPackageReader? reader = null,
-    IFileMatcherFactory? matchers = null) : ILimitExemptStage
+    IFileMatcherFactory? matchers = null,
+    TagOperationQueue? tagOperations = null) : ILimitExemptStage
 {
     private const int CopyBufferSize = 1 << 20;
 
@@ -158,6 +162,9 @@ public sealed class ImportPackageStage(
         var started = Stopwatch.GetTimestamp();
         var library = run.Library;
         imports.Report(new PackageImportProgress(PackageImportStage.Backup));
+
+        // A library-wide tag change that is running ends first: the backup would hold half of it, and undoing the import would bring that back.
+        using var tags = tagOperations is null ? null : await tagOperations.HoldAsync(cancellationToken).ConfigureAwait(false);
         var backup = await sender.Send(new CreateLibraryBackupCommand { Library = library, LeaveOutUnfinishedJobs = PackageImportJobs.Job }, cancellationToken).ConfigureAwait(false);
         run.BackupPath = backup.Backup?.Path ?? throw BackupFailed(backup.Failure, library.Layout);
 
@@ -203,14 +210,20 @@ public sealed class ImportPackageStage(
             var setup = await support.CreateOptionsAsync(
                 library,
                 includeLibraryData: true,
-                (filters, collections) => PackageFilterMapper.Map(filters, matches.Folders, collections),
+                (filters, ids) => PackageFilterMapper.Map(filters, matches.Folders, ids),
                 () => context.BeginFinalStep(cancellationToken),
                 cancellationToken).ConfigureAwait(false);
             var options = setup.Options;
             searchModel = setup.SearchModel;
             imports.Report(new PackageImportProgress(PackageImportStage.Merging, 0, pairs.Count));
             merge = await library.PackageMerger
-                .MergeAsync(package.ReadPath, pairs, options, new Progress(imports, PackageImportStage.Merging, pairs.Count), cancellationToken)
+                .MergeAsync(
+                    package.ReadPath,
+                    pairs,
+                    new MetadataOperation(MetadataOperationKind.Import) { JobId = context.WorkItem.JobId, Detail = new MetadataOperationDetail { Name = summary.LibraryName } },
+                    options,
+                    new Progress(imports, PackageImportStage.Merging, pairs.Count),
+                    cancellationToken)
                 .ConfigureAwait(false);
             run.Merged = true;
         }
@@ -242,6 +255,7 @@ public sealed class ImportPackageStage(
                         ? []
                         : [.. summary.EmbeddingModels.Select(model => model.ModelName).Distinct().Where(name => !merge.UnavailableModels.Contains(name))],
                     Collections = await CollectionFingerprints.ReadAsync(library.Collections, CancellationToken.None).ConfigureAwait(false),
+                    CustomFields = await CustomFieldFingerprints.ReadAsync(library.CustomFields, CancellationToken.None).ConfigureAwait(false),
                 },
             };
             var previousBackup = (await library.ImportReport.GetAsync(CancellationToken.None).ConfigureAwait(false))?.Import.BackupFileName;

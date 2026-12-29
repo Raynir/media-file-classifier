@@ -10,6 +10,7 @@ namespace MediaFileClassifier.UseCases.Search.Filters;
 /// filter state restored at start (E10-S02-T03). The format is
 /// <c>{"version":1,"filters":[{"id":"media-type","value":{"values":["Video"]}}]}</c>; each value is read as its
 /// filter's value type. Reading never throws: filters no longer registered and unreadable values are skipped and logged.
+/// A filter of a custom field can only be read once <see cref="CustomFieldFilters"/> has registered it.
 /// </summary>
 /// <param name="registry">The registered filters.</param>
 /// <param name="logger">Logs what was skipped.</param>
@@ -35,6 +36,12 @@ public sealed partial class FilterStateSerializer(FilterRegistry registry, ILogg
         var filters = new JsonArray();
         foreach (var (id, value) in state.Values)
         {
+            // A temporary list lasts only as long as it is shown: it isn't kept with a library or a saved search.
+            if (value is ItemListValue)
+            {
+                continue;
+            }
+
             filters.Add(new JsonObject { ["id"] = id, ["value"] = JsonSerializer.SerializeToNode(value, value.GetType(), Options) });
         }
 
@@ -46,8 +53,17 @@ public sealed partial class FilterStateSerializer(FilterRegistry registry, ILogg
     /// </summary>
     /// <param name="json">The JSON, or <see langword="null"/> or blank for no filter.</param>
     /// <returns>The state, without the filters that couldn't be read.</returns>
-    public FilterState Deserialize(string? json)
+    public FilterState Deserialize(string? json) => Deserialize(json, out _);
+
+    /// <summary>
+    /// Reads a state, and tells whether it filtered by a custom field or a choice that is gone.
+    /// </summary>
+    /// <param name="json">The JSON, or <see langword="null"/> or blank for no filter.</param>
+    /// <param name="isFieldGone">Whether a field was deleted or got another type, or a choice was deleted.</param>
+    /// <returns>The state, without the filters that couldn't be read.</returns>
+    public FilterState Deserialize(string? json, out bool isFieldGone)
     {
+        isFieldGone = false;
         if (string.IsNullOrWhiteSpace(json))
         {
             return FilterState.Empty;
@@ -77,6 +93,7 @@ public sealed partial class FilterStateSerializer(FilterRegistry registry, ILogg
             var id = entry is JsonObject item && item["id"] is JsonValue idValue && idValue.TryGetValue<string>(out var text) ? text : null;
             if (string.IsNullOrWhiteSpace(id) || registry.Find(id) is not { } filter)
             {
+                isFieldGone |= CustomFieldFilterId.IsCustomField(id);
                 LogUnknownFilter(id);
                 continue;
             }
@@ -91,7 +108,9 @@ public sealed partial class FilterStateSerializer(FilterRegistry registry, ILogg
             }
         }
 
-        return state;
+        var pruned = registry.Prune(state);
+        isFieldGone |= !ReferenceEquals(pruned, state);
+        return pruned;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The saved filter state isn't valid JSON; no filter is restored")]

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -152,7 +153,16 @@ internal sealed partial class LibraryPackageMerger
             }
 
             var own = await db.SavedSearches.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-            var collections = collectionMap.ToDictionary(pair => pair.Key, pair => pair.Value.Value);
+            var ids = collectionMap.ToDictionary(pair => pair.Key, pair => pair.Value.Value);
+            foreach (var (field, mapped) in fieldMap)
+            {
+                ids[field.Value] = mapped.Id.Value;
+                foreach (var (choice, target) in mapped.Choices)
+                {
+                    ids[choice.Value] = target.Value;
+                }
+            }
+
             foreach (var search in incoming)
             {
                 List<Id<MediaItem>> similar =
@@ -165,22 +175,28 @@ internal sealed partial class LibraryPackageMerger
                     continue;
                 }
 
-                var filters = search.FiltersJson is { } json ? options.MapFilters(json, collections) : new PackageFilterMapping(null, 0);
+                var filters = search.FiltersJson is { } json ? options.MapFilters(json, ids) : new PackageFilterMapping(null, 0);
+
+                // An order by a field that didn't come along, e.g. because it was deleted, is the default one: relevance for a
+                // search, the newest items first for filters alone, which have no relevance.
+                var sortField = search.SortFieldId is { } id && fieldMap.TryGetValue(id, out var field) ? field.Id : (Id<CustomField>?)null;
+                var hasSort = search.Sort != SortMode.CustomField || sortField is not null;
+                var defaultSort = search.Kind == SavedSearchKind.Text && string.IsNullOrWhiteSpace(search.Text) ? SortMode.Date : SortMode.Relevance;
                 var query = SavedSearchQuery.FromStored(
                     search.Kind,
                     search.Text,
                     filters.FiltersJson,
-                    search.Sort,
-                    search.SortDescending,
+                    hasSort ? search.Sort : defaultSort,
+                    !hasSort || search.SortDescending,
                     similar,
                     search.SimilarName,
                     search.ImageName,
                     search.ImageEmbedding is { } vector ? HalfVectorConverter.FromBytes(vector) : null,
                     search.ImageModelId is { } model ? await MapModelAsync(model, cancellationToken).ConfigureAwait(false) : null,
-                    search.ImageCopy);
+                    search.ImageCopy).WithSortField(sortField);
                 if (same is not null)
                 {
-                    if (!IsSameSearch(same, search.Name, query))
+                    if (!IsSameSearch(same, search.Name, query, search.SortFieldId))
                     {
                         libraryData = libraryData with { SavedSearchesKept = libraryData.SavedSearchesKept + 1 };
                     }
@@ -206,16 +222,16 @@ internal sealed partial class LibraryPackageMerger
         }
 
         // Compared as the package stores them: half-precision picture vectors, and picture names without a path. A name
-        // that an earlier import changed to "… (imported)" is the same.
-        private static bool IsSameSearch(SavedSearch own, string incomingName, SavedSearchQuery incoming)
+        // that an earlier import changed to "… (imported)" is the same, and so is the order by a field that is deleted here.
+        private static bool IsSameSearch(SavedSearch own, string incomingName, SavedSearchQuery incoming, Id<CustomField>? incomingField)
         {
             var query = own.Query;
             return (SavedSearch.IsSameName(own.Name, incomingName) || IsImportedName(own.Name, incomingName))
                 && query.Kind == incoming.Kind
                 && query.Text == incoming.Text
                 && query.FiltersJson == incoming.FiltersJson
-                && query.Sort == incoming.Sort
-                && query.SortDescending == incoming.SortDescending
+                && ((query.Sort == incoming.Sort && query.SortDescending == incoming.SortDescending && query.SortFieldId == incoming.SortFieldId)
+                    || (incoming.SortFieldId is null && query.SortFieldId is { } field && field == incomingField))
                 && query.SimilarItemIds.ToHashSet().SetEquals(incoming.SimilarItemIds)
                 && query.SimilarName == incoming.SimilarName
                 && FileName(query.ImageName) == FileName(incoming.ImageName)
@@ -238,27 +254,32 @@ internal sealed partial class LibraryPackageMerger
         // The package's name, or "{name} (imported)", "{name} (imported 2)" and so on when it's in use (DNEW-5).
         private static string FindFreeName(string name, int maxLength, Predicate<string> isTaken)
         {
-            var trimmed = name.Trim();
             for (var number = 0; ; number++)
             {
-                var suffix = number switch
-                {
-                    0 => string.Empty,
-                    1 => " (imported)",
-                    _ => $" (imported {number})",
-                };
-                var length = Math.Min(trimmed.Length, maxLength - suffix.Length);
-                if (length < trimmed.Length && char.IsHighSurrogate(trimmed[length - 1]))
-                {
-                    length--;
-                }
-
-                var candidate = trimmed[..length].TrimEnd() + suffix;
+                var candidate = NumberedName(name, maxLength, number);
                 if (!isTaken(candidate))
                 {
                     return candidate;
                 }
             }
+        }
+
+        private static string NumberedName(string name, int maxLength, int number)
+        {
+            var trimmed = name.Trim();
+            var suffix = number switch
+            {
+                0 => string.Empty,
+                1 => " (imported)",
+                _ => $" (imported {number})",
+            };
+            var length = Math.Min(trimmed.Length, maxLength - suffix.Length);
+            if (length < trimmed.Length && char.IsHighSurrogate(trimmed[length - 1]))
+            {
+                length--;
+            }
+
+            return trimmed[..length].TrimEnd() + suffix;
         }
     }
 }

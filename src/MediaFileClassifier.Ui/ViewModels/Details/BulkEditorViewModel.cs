@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -40,6 +42,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     private BulkMetadataView? shown;
     private int loads;
     private CancellationTokenSource? loading;
+    private int hintRequests;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BulkEditorViewModel"/> class.
@@ -67,8 +70,15 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             Create(DescriptiveField.Summary, "Editor_Field_Summary"),
             Create(DescriptiveField.Notes, "Editor_Field_Notes"),
         ];
+        CustomFields = new CustomFieldsSectionViewModel(sender, localizer, this.logger);
+        CustomFields.Changed += (_, _) => UpdateDirty();
         localizer.Changed += (_, _) => RefreshLabels();
     }
+
+    /// <summary>
+    /// Gets the "My fields" section: the library's custom fields (E07-S06).
+    /// </summary>
+    public CustomFieldsSectionViewModel CustomFields { get; }
 
     /// <summary>
     /// Gets the fields a bulk edit can set: title, description, summary and notes.
@@ -115,6 +125,17 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     /// </summary>
     [ObservableProperty]
     public partial string? Notice { get; internal set; }
+
+    /// <summary>
+    /// Gets the hint about the tag just typed, when the library's tag rules merged or renamed it.
+    /// </summary>
+    [ObservableProperty]
+    public partial TagHintViewModel? Hint { get; private set; }
+
+    /// <summary>
+    /// Gets the lookup of the hint for the last typed tag, for tests.
+    /// </summary>
+    public Task HintLoading { get; private set; } = Task.CompletedTask;
 
     /// <summary>
     /// Gets or sets the text typed into the tag input.
@@ -193,6 +214,42 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     public Task LoadAsync(IReadOnlyList<Id<MediaItem>> itemIds) => Loading = LoadCoreAsync(itemIds);
 
     /// <summary>
+    /// Shows the library's custom fields again after they changed. Staged changes stay.
+    /// </summary>
+    /// <returns>A task that completes when the fields are filled.</returns>
+    internal async Task RefreshCustomFieldsAsync()
+    {
+        if (ItemIds.Count == 0 || IsSaving)
+        {
+            return;
+        }
+
+        if (!IsDirty)
+        {
+            await LoadAsync(ItemIds);
+            return;
+        }
+
+        var load = loads;
+        var definitions = await CustomFields.GetDefinitionsAsync();
+        BulkMetadataView? view;
+        try
+        {
+            view = await sender.Send(new GetBulkMetadataQuery(ItemIds));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoadFailed(logger, ex);
+            return;
+        }
+
+        if (load == loads && !IsSaving)
+        {
+            CustomFields.LoadBulk(definitions, view, keepStaged: true);
+        }
+    }
+
+    /// <summary>
     /// Asks to save: a save of more than <see cref="ConfirmThreshold"/> items first asks the user to confirm, in the
     /// Save bar; the next request saves.
     /// </summary>
@@ -220,7 +277,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     {
         var ids = ItemIds;
         var edits = BuildEdits();
-        if (IsSaving || undoing || ids.Count == 0 || edits.Count == 0)
+        if (IsSaving || undoing || ids.Count == 0 || edits.Count == 0 || CustomFields.HasError)
         {
             return;
         }
@@ -334,9 +391,11 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             field.Discard();
         }
 
+        CustomFields.Discard();
         ApplyTags(shown);
         NewTagText = string.Empty;
         TagError = null;
+        ClearHint();
         SaveError = null;
         UpdateDirty();
     }
@@ -356,10 +415,13 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
         }
 
         TagError = null;
+        ClearHint();
+        BulkTagViewModel? added = null;
         var existing = Tags.FirstOrDefault(chip => string.Equals(chip.Text, clean, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            AddChip(new BulkTagViewModel(clean, 0, ItemCount, 0, 0, TagStage.Added, localizer));
+            added = new BulkTagViewModel(clean, 0, ItemCount, 0, 0, TagStage.Added, localizer);
+            AddChip(added);
         }
         else if (existing.IsDropped)
         {
@@ -371,6 +433,11 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
         }
 
         UpdateDirty();
+        if (added is not null)
+        {
+            HintLoading = LoadHintAsync(added);
+        }
+
         return true;
     }
 
@@ -407,6 +474,39 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     public void UndoTag(BulkTagViewModel? chip) => Stage(chip, TagStage.Unchanged, chip is { IsStaged: true });
 
+    // What a restore from the history would be overwritten by at the next save (E07-S07). Tags count as one, as in the
+    // single item's editor.
+    internal bool HasStaged(IReadOnlyList<MetadataKey> keys) => StagedFields(keys).Any() || StagedTags(keys) || CustomFields.Staged(keys).Any();
+
+    internal void DiscardStaged(IReadOnlyList<MetadataKey> keys)
+    {
+        foreach (var field in StagedFields(keys).ToList())
+        {
+            field.Discard();
+        }
+
+        foreach (var input in CustomFields.Staged(keys).ToList())
+        {
+            input.Discard();
+        }
+
+        if (StagedTags(keys))
+        {
+            ApplyTags(shown);
+            NewTagText = string.Empty;
+            TagError = null;
+            ClearHint();
+        }
+
+        UpdateDirty();
+    }
+
+    private IEnumerable<BulkFieldViewModel> StagedFields(IReadOnlyList<MetadataKey> keys) =>
+        Fields.Where(field => field.ToEdit() is not null && keys.Contains(MetadataKey.Of(field.Field)));
+
+    private bool StagedTags(IReadOnlyList<MetadataKey> keys) =>
+        keys.Any(key => key.Tag is not null) && Tags.Any(chip => chip.Stage != TagStage.Unchanged);
+
     /// <summary>
     /// Lists the edits the staged changes stand for: nothing for a field the user didn't touch.
     /// </summary>
@@ -415,6 +515,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
     {
         var edits = new List<MetadataEdit>();
         edits.AddRange(Fields.Select(field => field.ToEdit()).OfType<MetadataEdit>());
+        edits.AddRange(CustomFields.BuildEdits());
 
         // Removals and rejections go first, so a tag staged for removal and typed again nets out in the service.
         edits.AddRange(Tags.Where(chip => chip.Stage == TagStage.Removed).Select(chip => (MetadataEdit)new MetadataEdit.RemoveTag(TagName.From(chip.Text))));
@@ -473,6 +574,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
 
     private void RefreshLabels()
     {
+        Hint?.Refresh();
         foreach (var field in Fields)
         {
             field.Label = localizer.Get(field.LabelKey);
@@ -494,7 +596,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private bool CanSave() => IsDirty && !IsSaving;
+    private bool CanSave() => IsDirty && !IsSaving && !CustomFields.HasError;
 
     private void OnUndoChanged(object? sender, EventArgs e)
     {
@@ -529,7 +631,12 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
 
     private void UpdateDirty()
     {
-        IsDirty = Fields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged);
+        if (Hint is { } hint && !Tags.Any(chip => chip.Stage == TagStage.Added && string.Equals(chip.Text, hint.Typed, StringComparison.OrdinalIgnoreCase)))
+        {
+            ClearHint();
+        }
+
+        IsDirty = Fields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged) || CustomFields.IsDirty;
         IsConfirming = false;
         RequestSaveCommand.NotifyCanExecuteChanged();
         if (!IsDirty)
@@ -573,16 +680,17 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             }
         }
 
+        var definitions = itemIds.Count == 0 ? [] : await CustomFields.GetDefinitionsAsync();
         if (load != loads)
         {
             return;
         }
 
         IsLoading = false;
-        Apply(view);
+        Apply(view, definitions);
     }
 
-    private void Apply(BulkMetadataView? view)
+    private void Apply(BulkMetadataView? view, IReadOnlyList<CustomFieldDefinition>? definitions)
     {
         shown = view;
         ItemCount = view?.ItemCount ?? ItemCount;
@@ -598,9 +706,11 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             }
         }
 
+        CustomFields.LoadBulk(definitions, view);
         ApplyTags(view);
         NewTagText = string.Empty;
         TagError = null;
+        ClearHint();
         UpdateDirty();
     }
 
@@ -632,6 +742,54 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
             }
         }
     }
+
+    partial void OnNewTagTextChanged(string value)
+    {
+        if (value.Length > 0)
+        {
+            ClearHint();
+        }
+    }
+
+    private void ClearHint()
+    {
+        hintRequests++;
+        Hint = null;
+    }
+
+    private async Task LoadHintAsync(BulkTagViewModel chip)
+    {
+        var request = hintRequests;
+        (string Target, bool Renamed)? found;
+        try
+        {
+            found = await TagHintViewModel.FindAsync(sender, chip.Text);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogHintFailed(logger, ex);
+            return;
+        }
+
+        if (request == hintRequests && found is { } ruled && Tags.Contains(chip) && chip.Stage == TagStage.Added)
+        {
+            Hint = new TagHintViewModel(localizer, chip.Text, ruled.Target, ruled.Renamed, UseHinted, ClearHint);
+        }
+    }
+
+    private void UseHinted(TagHintViewModel hint)
+    {
+        var typed = Tags.FirstOrDefault(chip => string.Equals(chip.Text, hint.Typed, StringComparison.OrdinalIgnoreCase));
+        if (typed is not null)
+        {
+            RemoveTag(typed);
+        }
+
+        AddTag(hint.Target);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't check the typed tag against the tag rules")]
+    private static partial void LogHintFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't save the bulk edit")]
     private static partial void LogSaveFailed(ILogger logger, Exception exception);

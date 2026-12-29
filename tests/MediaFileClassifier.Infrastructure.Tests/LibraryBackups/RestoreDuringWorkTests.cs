@@ -102,7 +102,7 @@ public sealed class RestoreDuringWorkTests : IAsyncLifetime
                 closing.Wait(TestWait.DefaultTimeout);
             })),
             Token);
-        await started.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+        await StartedBeforeEndAsync(running, result => result.Failure?.ToString() ?? "it succeeded");
 
         var restored = await PumpAsync(bed.RestoreAsync(backup, step =>
         {
@@ -188,7 +188,7 @@ public sealed class RestoreDuringWorkTests : IAsyncLifetime
                 }
             }),
             Token);
-        await started.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+        await StartedBeforeEndAsync(restoring, result => result.Failure?.ToString() ?? "it succeeded");
         await PumpAsync(bed.SendAsync(new OpenLibraryCommand(other.Temporary.LibraryDirectory), Token));
         opened.Set();
 
@@ -204,6 +204,19 @@ public sealed class RestoreDuringWorkTests : IAsyncLifetime
     {
         started.TrySetResult();
         await TestWait.NeverAsync(token);
+    }
+
+    // Waits for the call to get to its gate. One that ends first fails the test at once, with its own exception or
+    // result and the error it logged.
+    private async Task StartedBeforeEndAsync<T>(Task<T> call, Func<T, string> outcome)
+    {
+        await Task.WhenAny(started.Task, call).WaitAsync(TestWait.DefaultTimeout, Token);
+        if (!started.Task.IsCompleted)
+        {
+            var result = await call;
+            var errors = string.Join(Environment.NewLine, bed.Logged.Errors.Select(error => error.Exception));
+            Assert.Fail($"The call ended before it got to its gate: {outcome(result)}{Environment.NewLine}{errors}");
+        }
     }
 
     private Task<Domain.Identity.Id<ProcessingJob>> EnqueueAsync(string type, string stage, string? payload = null) =>

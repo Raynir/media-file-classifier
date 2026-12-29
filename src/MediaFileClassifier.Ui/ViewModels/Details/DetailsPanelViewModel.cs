@@ -6,6 +6,10 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Ui.CustomFields;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
@@ -106,6 +110,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// <param name="collections">The Collections section of the Overview tab (E11-S02-T04), or <see langword="null"/> for none.</param>
     /// <param name="results">The result list, which says where a search result matched (E09-S06), or
     /// <see langword="null"/> for no match bar.</param>
+    /// <param name="history">The History tab (E07-S07), or <see langword="null"/> for none.</param>
+    /// <param name="settings">Remembers whether the "My fields" section is open.</param>
     /// <param name="transcript">The Transcript tab of videos (E06-S09-T06), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
@@ -128,8 +134,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         DetailsCollectionsViewModel? collections = null,
         IMediaResultSource? results = null,
         TranscriptTabViewModel? transcript = null,
-        PairedFilesViewModel? pairedFiles = null)
+        PairedFilesViewModel? pairedFiles = null,
+        HistoryTabViewModel? history = null,
+        ISettingsService? settings = null)
     {
+        History = history;
         PairedFiles = pairedFiles;
         Transcript = transcript;
         if (transcript is not null)
@@ -170,7 +179,13 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             strip.OpenPlayer = OpenInPlayer;
         }
 
-        WhyCard = new WhyItMatchedCardViewModel(localizer) { SeekTo = SeekToMatch, OpenInTranscript = OpenInTranscript, FocusField = field => FieldFocusRequested?.Invoke(this, field) };
+        WhyCard = new WhyItMatchedCardViewModel(localizer)
+        {
+            SeekTo = SeekToMatch,
+            OpenInTranscript = OpenInTranscript,
+            FocusField = field => FieldFocusRequested?.Invoke(this, field),
+            FocusCustomField = field => CustomFieldFocusRequested?.Invoke(this, field),
+        };
         MatchBar = new MatchBarViewModel(localizer) { SeekTo = SeekToMatch, OpenInPlayerCommand = strip?.OpenInPlayerCommand };
 
         Editor = new MetadataEditorViewModel(sender, localizer, logger);
@@ -178,6 +193,10 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         WatchCardTexts();
         BulkEditor = new BulkEditorViewModel(sender, localizer, logger, undoStore);
         BulkEditor.PropertyChanged += OnBulkEditorChanged;
+        Func<Task>? manage = commands.TryGet(CustomFieldCommands.CustomFields, out var manageFields) ? manageFields.ExecuteAsync : null;
+        Editor.CustomFields.Connect(settings, manage);
+        BulkEditor.CustomFields.Connect(settings, manage);
+        Editor.CustomFields.Changed += (_, _) => RefreshCard();
         selection.Changed += OnSelectionChanged;
         this.folderStatus = folderStatus;
         if (folderStatus is not null)
@@ -186,6 +205,26 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         }
 
         layout.PropertyChanged += OnLayoutChanged;
+        if (history is not null)
+        {
+            history.HasUnsaved = keys => IsBulk ? IsInBulkEdit && BulkEditor.HasStaged(keys) : Editor.HasStaged(keys);
+            history.UnsavedItems = () => IsBulk ? BulkEditor.ItemIds.Count : null;
+            history.SaveUnsaved = keys => IsBulk ? SaveBulkEditAsync() : SaveStagedEditAsync(keys);
+            history.DiscardUnsaved = keys =>
+            {
+                if (IsBulk)
+                {
+                    BulkEditor.DiscardStaged(keys);
+                }
+                else
+                {
+                    Editor.DiscardStaged(keys);
+                }
+            };
+            history.ShowPicture = ShowPictureAsync;
+            UpdateHistoryOpen();
+        }
+
         if (guard is not null)
         {
             // Closing the panel is guarded here; the guard registration is dropped on dispose.
@@ -196,6 +235,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             layout.Details.PropertyChanged += OnPanelChanged;
         }
     }
+
+    /// <summary>
+    /// Gets the History tab, or <see langword="null"/> when the panel has none.
+    /// </summary>
+    public HistoryTabViewModel? History { get; }
 
     /// <summary>
     /// Gets the Transcript tab, or <see langword="null"/> when the panel has none.
@@ -223,6 +267,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// take keyboard focus (E09-S06, MFC-1181).
     /// </summary>
     public event EventHandler<DescriptiveField>? FieldFocusRequested;
+
+    /// <summary>
+    /// Raised when the row of a custom field in the "Why it matched" card was clicked: its input should scroll into view
+    /// and take focus.
+    /// </summary>
+    public event EventHandler<Id<CustomField>>? CustomFieldFocusRequested;
 
     /// <summary>
     /// Gets the shown item, or <see langword="null"/>.
@@ -426,7 +476,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     }
 
     /// <summary>
-    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical, 2 for Transcript (videos only).
+    /// Gets or sets the open tab's index: 0 for Overview, 1 for Technical, 2 for Transcript (videos only), 3 for History.
     /// </summary>
     public int SelectedTab
     {
@@ -443,6 +493,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             {
                 (int)DetailsTab.Technical => DetailsTab.Technical,
                 (int)DetailsTab.Transcript when HasTranscriptTab => DetailsTab.Transcript,
+                (int)DetailsTab.History => DetailsTab.History,
                 _ => DetailsTab.Overview,
             };
         }
@@ -478,6 +529,22 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         IsFocusPending = true;
         FocusRequested?.Invoke(this, EventArgs.Empty);
         return Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// Shows the library's custom fields again after they changed. Staged changes stay.
+    /// </summary>
+    public void ReloadCustomFields()
+    {
+        if (IsBulk)
+        {
+            _ = BulkEditor.RefreshCustomFieldsAsync();
+        }
+
+        if (Item is not null)
+        {
+            _ = Editor.MergeChangesAsync(new HashSet<DescriptiveField>(), tagsChanged: false);
+        }
     }
 
     /// <summary>
@@ -893,10 +960,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
     private void OnDetailsVisibilityChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SidePanel.IsExpanded) && !layout.Details.IsExpanded)
+        if (e.PropertyName != nameof(SidePanel.IsExpanded))
+        {
+            return;
+        }
+
+        if (!layout.Details.IsExpanded)
         {
             Animation?.Pause();
         }
+
+        UpdateHistoryOpen();
     }
 
     private void SetAnimation(AnimatedPreviewViewModel? animation)
@@ -948,6 +1022,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
                 break;
             case nameof(ShellLayout.DetailsTab):
                 OnPropertyChanged(nameof(SelectedTab));
+                UpdateHistoryOpen();
                 break;
         }
     }
@@ -1339,6 +1414,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
         var sameItem = item is not null && Item?.Id == item.Id;
         Item = item;
+        History?.SetItem(item?.Id, item is not null && IsBulk ? item.FileName : null);
         RefreshCard();
         _ = PairedFiles?.LoadAsync(item?.Id);
 
@@ -1362,6 +1438,71 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
             PreviewImageSize = TechnicalRowBuilder.ShownSize(item?.Technical) is { } size ? new Size(size.Width, size.Height) : default;
         }
         regions.Details = item is null ? null : this;
+    }
+
+    // A staged bulk edit can outlive the selection (D200), so the item whose history shows may not be one of its items.
+    private bool IsInBulkEdit => Item is { } item && BulkEditor.ItemIds.Contains(item.Id);
+
+    // The bulk editor's own save, of everything staged. Where it asks to confirm first, or can't write, its Save bar
+    // says so on the Overview tab, and nothing is restored yet.
+    private async Task<bool> SaveBulkEditAsync()
+    {
+        await BulkEditor.RequestSaveAsync();
+        var saved = !BulkEditor.IsConfirming && !BulkEditor.IsDirty && BulkEditor.SaveError is null;
+        if (!saved)
+        {
+            SelectedTab = (int)DetailsTab.Overview;
+        }
+
+        return saved;
+    }
+
+    // Why a save failed shows next to its field, on the Overview tab.
+    private async Task<bool> SaveStagedEditAsync(IReadOnlyList<MetadataKey> keys)
+    {
+        var saved = await Editor.SaveStagedAsync(keys);
+        if (!saved)
+        {
+            SelectedTab = (int)DetailsTab.Overview;
+        }
+
+        return saved;
+    }
+
+    // The History tab reads only while it can be seen.
+    private void UpdateHistoryOpen() => History?.SetOpen(layout.DetailsTab == DetailsTab.History && layout.Details.IsExpanded);
+
+    // The picture a RAW file is hidden behind by now shows instead of it (D1257); the next selection takes over.
+    private async Task ShowPictureAsync(Id<MediaItem> picture)
+    {
+        try
+        {
+            // Several selected items stay selected: the grid's refresh is enough.
+            if (IsBulk)
+            {
+                await grid().RefreshNowAsync();
+                return;
+            }
+
+            // Selecting the picture goes the usual way, which keeps an item with unsaved changes.
+            if (await grid().SelectItemAsync(picture) || Editor.IsDirty)
+            {
+                return;
+            }
+
+            // The results don't have it, e.g. it's filtered out: only the panel shows it.
+            var load = ++loads;
+            var item = await sender.Send(new GetItemDetailsQuery(picture));
+            if (load == loads && item is not null)
+            {
+                Show(item);
+                await LoadPreviewAsync(item);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoadFailed(logger, ex);
+        }
     }
 
     private void SetPreview(PreviewImage? image)

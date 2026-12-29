@@ -1,7 +1,9 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
@@ -112,8 +114,9 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         IReadOnlyCollection<TagAssignment> tags,
         int retainedPreviousRuns,
         AnalyzerState state,
+        Id<ProcessingJob>? jobId,
         CancellationToken cancellationToken = default) =>
-        ApplyAsync(run, values, tags, retainedPreviousRuns, state, null, cancellationToken);
+        ApplyAsync(run, values, tags, retainedPreviousRuns, state, null, jobId, cancellationToken);
 
     /// <inheritdoc />
     public Task<RunApplication> StoreTranscriptRunAsync(
@@ -123,13 +126,14 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         AnalyzerState state,
         ItemTranscript transcript,
         bool staged,
+        Id<ProcessingJob>? jobId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(transcript);
 
         return staged
             ? StageAsync(run, values, [], state, transcript, cancellationToken)
-            : ApplyAsync(run, values, [], retainedPreviousRuns, state, transcript, cancellationToken);
+            : ApplyAsync(run, values, [], retainedPreviousRuns, state, transcript, jobId, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -148,6 +152,7 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
         int retainedPreviousRuns,
         AnalyzerState state,
         ItemTranscript? transcript,
+        Id<ProcessingJob>? jobId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -161,8 +166,10 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             {
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
                 var hadStaged = metadata.GetStagedRun(run.Analyzer) is not null;
-                var application = metadata.ApplyRun(run, values, tags, retainedPreviousRuns);
-                await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                var before = MetadataSnapshot.Of(metadata);
+                var rules = await TagRuleRepository.LoadAsync(db, token).ConfigureAwait(false);
+                var application = metadata.ApplyRun(run, values, rules.Apply(tags), retainedPreviousRuns);
+                await ItemMetadataRepository.ReplaceAsync(db, metadata, before, MetadataOperation.Analysis(run, jobId), timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
                 if (transcript is not null)
                 {
@@ -220,8 +227,10 @@ internal sealed class AnalyzerStateRepository(LibraryConnectionFactory connectio
             async (db, token) =>
             {
                 var metadata = await ItemMetadataRepository.LoadExistingAsync(db, run.ItemId, token).ConfigureAwait(false);
-                var application = metadata.StageRun(run, values, tags);
-                await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                var before = MetadataSnapshot.Of(metadata);
+                var rules = await TagRuleRepository.LoadAsync(db, token).ConfigureAwait(false);
+                var application = metadata.StageRun(run, values, rules.Apply(tags));
+                await ItemMetadataRepository.ReplaceAsync(db, metadata, before, MetadataOperation.Analysis(run, null), timeProvider.GetUtcNow(), token).ConfigureAwait(false);
                 await ReplaceAsync(db, [state], token).ConfigureAwait(false);
                 if (transcript is not null)
                 {

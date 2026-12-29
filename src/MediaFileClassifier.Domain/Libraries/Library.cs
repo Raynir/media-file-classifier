@@ -14,7 +14,7 @@ public sealed class Library
     /// <summary>
     /// Schema version written by this build.
     /// </summary>
-    public const int CurrentSchemaVersion = 33;
+    public const int CurrentSchemaVersion = 38;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Library"/> class from stored values.
@@ -59,6 +59,11 @@ public sealed class Library
     /// </summary>
     public int SchemaVersion { get; }
 
+    /// <summary>
+    /// Gets the time the edit history starts: when the library was created, or upgraded to a version that keeps one.
+    /// </summary>
+    public DateTimeOffset HistoryStartedAt { get; private set; }
+
     public LibrarySettings Settings { get; private set; }
 
     /// <summary>
@@ -68,7 +73,7 @@ public sealed class Library
     /// <param name="now">Current time.</param>
     /// <returns>The new library.</returns>
     public static Library Create(string name, DateTimeOffset now) =>
-        new(Id<Library>.New(), name, now, now, CurrentSchemaVersion, new LibrarySettings());
+        new(Id<Library>.New(), name, now, now, CurrentSchemaVersion, new LibrarySettings()) { HistoryStartedAt = now };
 
     public void Rename(string name, DateTimeOffset now)
     {
@@ -83,6 +88,16 @@ public sealed class Library
         ArgumentNullException.ThrowIfNull(settings);
 
         Settings = settings;
+        Touch(now);
+    }
+
+    /// <summary>
+    /// Notes that the edit history was cleared, so it starts now.
+    /// </summary>
+    /// <param name="now">Current time.</param>
+    public void RestartHistory(DateTimeOffset now)
+    {
+        HistoryStartedAt = now;
         Touch(now);
     }
 

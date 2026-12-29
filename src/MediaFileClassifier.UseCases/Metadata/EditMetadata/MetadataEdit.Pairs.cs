@@ -26,7 +26,7 @@ public abstract partial record MetadataEdit
         {
             var before = raw.CaptureUserLayer();
             edit.ApplyTo(raw, now);
-            if (edit is SetField or RevertField or AddTag or RemoveTag or RejectTag)
+            if (edit is SetField or RevertField or SetCustomField or AddTag or RemoveTag or RejectTag)
             {
                 yield return edit;
                 continue;

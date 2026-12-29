@@ -1,5 +1,6 @@
 using Humanizer;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Tags;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 
 namespace MediaFileClassifier.UseCases.Tags;
@@ -9,7 +10,7 @@ namespace MediaFileClassifier.UseCases.Tags;
 /// capital that is only the first letter is lowered ("Dog" but not "USA" or "Eiffel Tower"), the last word of an English
 /// tag becomes singular, synonyms are mapped, generic tags are dropped and duplicates merged. "Dogs", "dog" and " Dog "
 /// all become "dog". Russian tags keep their word form: search stems them (E06-S04-T10). Tags the user types and tags
-/// read from the file aren't normalised (D047).
+/// read from the file aren't normalised (D047), but the library's own tag rules (D1178) apply to both AI and file tags.
 /// </summary>
 public sealed class TagNormalizer
 {
@@ -52,8 +53,9 @@ public sealed class TagNormalizer
     /// </summary>
     /// <param name="tags">The tags as the model wrote them.</param>
     /// <param name="forms">The forms the model wrote, keyed by the tag as written (case-insensitive), or <c>null</c>.</param>
+    /// <param name="libraryRules">The library's tag rules, applied last. A tag they rename gets the new name's form.</param>
     /// <returns>The distinct normalised tags, without generic ones, each with its form or <c>null</c>.</returns>
-    public IReadOnlyList<NormalizedTag> Normalize(IEnumerable<string?> tags, IReadOnlyDictionary<string, string>? forms)
+    public IReadOnlyList<NormalizedTag> Normalize(IEnumerable<string?> tags, IReadOnlyDictionary<string, string>? forms, TagRuleSet? libraryRules = null)
     {
         ArgumentNullException.ThrowIfNull(tags);
 
@@ -68,6 +70,16 @@ public sealed class TagNormalizer
             }
 
             var form = raw is not null && forms is not null && forms.TryGetValue(raw, out var written) ? CleanForm(written) : null;
+            if (libraryRules is not null)
+            {
+                if (libraryRules.Apply(tag, form) is not { } ruled)
+                {
+                    continue;
+                }
+
+                (tag, form) = ruled;
+            }
+
             if (positions.TryGetValue(tag, out var position))
             {
                 if (result[position].OtherForm is null && form is not null)

@@ -41,8 +41,10 @@ public sealed record LibrarySettings
     private readonly double embeddingSwitchThreshold = DefaultEmbeddingSwitchThreshold;
     private readonly string lastFilters = string.Empty;
     private readonly string collectionsExpanded = string.Empty;
+    private readonly string tagsSort = string.Empty;
     private readonly IReadOnlyList<ResourcePool> pausedPools = [];
     private readonly int retainedPreviousRuns = 1;
+    private readonly IReadOnlyList<SidecarFolder> sidecarFolders = [];
     private readonly int thumbnailTileSize = DefaultThumbnailTileSize;
     private readonly int reviewPageSize = DefaultReviewPageSize;
     private readonly int reviewTileSize = DefaultReviewTileSize;
@@ -108,6 +110,17 @@ public sealed record LibrarySettings
     }
 
     /// <summary>
+    /// Gets the order by a custom field last used while searching, as the search's own text, or an empty string if the
+    /// order was another one. It's kept per library because a custom field belongs to one (E07-S06).
+    /// </summary>
+    public string SearchFieldSort { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the order by a custom field last used while browsing, like <see cref="SearchFieldSort"/>.
+    /// </summary>
+    public string BrowseFieldSort { get; init; } = string.Empty;
+
+    /// <summary>
     /// Gets the filters in force when the library was last used, as the search's own JSON, or an empty string if none
     /// were saved. They're kept per library because folders and tags belong to one (D314).
     /// </summary>
@@ -132,6 +145,19 @@ public sealed record LibrarySettings
         {
             ArgumentNullException.ThrowIfNull(value);
             collectionsExpanded = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the order of the Tags page's list (E07-S05-T01), or an empty string for the default.
+    /// </summary>
+    public string TagsSort
+    {
+        get => tagsSort;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            tagsSort = value;
         }
     }
 
@@ -231,5 +257,67 @@ public sealed record LibrarySettings
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
             reviewTileSize = value;
         }
+    }
+
+    /// <summary>
+    /// Gets how long the edit history is kept (D1170).
+    /// </summary>
+    public HistoryRetention HistoryRetention { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether XMP sidecars are written next to the media files (E07-S10). A folder can differ,
+    /// see <see cref="SidecarFolders"/>.
+    /// </summary>
+    public bool SidecarsEnabled { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a new file's title, description and keywords are taken from an XMP sidecar next to
+    /// it (E07-S10-T05). It doesn't depend on <see cref="SidecarsEnabled"/>.
+    /// </summary>
+    public bool ReadsSidecars { get; init; } = true;
+
+    /// <summary>
+    /// Gets the sidecar choice and progress of folders. A folder that isn't listed follows <see cref="SidecarsEnabled"/>.
+    /// </summary>
+    public IReadOnlyList<SidecarFolder> SidecarFolders
+    {
+        get => sidecarFolders;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            sidecarFolders = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets the sidecar choice and progress of one folder.
+    /// </summary>
+    /// <param name="folderId">The folder.</param>
+    /// <returns>The entry, or a new one that follows the library.</returns>
+    public SidecarFolder GetSidecarFolder(Id<IndexedFolder> folderId) =>
+        sidecarFolders.FirstOrDefault(folder => folder.FolderId == folderId) ?? new SidecarFolder(folderId);
+
+    /// <summary>
+    /// Tells whether the files of a folder get sidecars.
+    /// </summary>
+    /// <param name="folderId">The folder.</param>
+    /// <returns><c>true</c> if sidecars are written.</returns>
+    public bool WritesSidecars(Id<IndexedFolder> folderId) => GetSidecarFolder(folderId).Mode switch
+    {
+        SidecarMode.On => true,
+        SidecarMode.Off => false,
+        _ => SidecarsEnabled,
+    };
+
+    /// <summary>
+    /// Replaces the entry of one folder. An entry that says no more than the default is dropped.
+    /// </summary>
+    /// <param name="folder">The new entry.</param>
+    /// <returns>The changed settings.</returns>
+    public LibrarySettings With(SidecarFolder folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var others = sidecarFolders.Where(other => other.FolderId != folder.FolderId);
+        return this with { SidecarFolders = folder == new SidecarFolder(folder.FolderId) ? [.. others] : [.. others, folder] };
     }
 }

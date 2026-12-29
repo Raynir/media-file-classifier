@@ -14,7 +14,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// </para>
 /// </summary>
 /// <param name="time">The clock and the local time zone.</param>
-internal sealed class DateFilter(TimeProvider time) : FilterDefinition<DateRangeValue>, IFilterPresets
+internal sealed class DateFilter(TimeProvider time) : FilterDefinition<DateRangeValue>, IFilterPresets, IFilterPresetDates
 {
     /// <summary>
     /// The filter's ID.
@@ -46,7 +46,10 @@ internal sealed class DateFilter(TimeProvider time) : FilterDefinition<DateRange
     /// </summary>
     public const string LastYear = "last-year";
 
-    private static readonly IReadOnlyList<FilterPreset> PresetList =
+    /// <summary>
+    /// The presets, which the date filters of custom fields offer too.
+    /// </summary>
+    internal static readonly IReadOnlyList<FilterPreset> PresetList =
     [
         new(Today, "Filter_Date_Today"),
         new(Last7Days, "Filter_Date_Last7Days"),
@@ -65,10 +68,25 @@ internal sealed class DateFilter(TimeProvider time) : FilterDefinition<DateRange
     public override int Order => 300;
 
     /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Dates;
+
+    /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.DateRange;
 
     /// <inheritdoc />
     public IReadOnlyList<FilterPreset> Presets => PresetList;
+
+    /// <inheritdoc />
+    public (DateTime First, DateTime Last)? DaysOf(string preset) => DaysOf(preset, time);
+
+    /// <summary>
+    /// Gets a preset's first and last day.
+    /// </summary>
+    /// <param name="preset">The preset's ID.</param>
+    /// <param name="time">The clock and the local time zone.</param>
+    /// <returns>The days, both included, or <see langword="null"/> for an unknown preset.</returns>
+    internal static (DateTime First, DateTime Last)? DaysOf(string preset, TimeProvider time) =>
+        Resolve(new DateRangeValue(preset, null, null), time.GetLocalNow().DateTime) is ({ } from, { } to) ? (from, to.AddDays(-1)) : null;
 
     /// <summary>
     /// Resolves a value to local clock times.

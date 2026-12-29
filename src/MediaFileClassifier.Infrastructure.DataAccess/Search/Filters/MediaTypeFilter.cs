@@ -8,7 +8,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// The media type filter (E10-S03): image, animated image, video. Values are the <see cref="MediaType"/> names; unknown
 /// names are ignored, and a value with none known matches nothing.
 /// </summary>
-internal sealed class MediaTypeFilter : FilterDefinition<MultiSelectValue>, IFilterOptions
+internal sealed class MediaTypeFilter : FilterDefinition<MultiSelectValue>, IListFacet
 {
     /// <summary>
     /// The filter's ID.
@@ -23,6 +23,9 @@ internal sealed class MediaTypeFilter : FilterDefinition<MultiSelectValue>, IFil
 
     /// <inheritdoc />
     public override int Order => 100;
+
+    /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Media;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;

@@ -8,6 +8,9 @@ namespace MediaFileClassifier.Ui.Search.Filters;
 /// </summary>
 internal static class FilterPresetList
 {
+    // The id of the "own range" choice, which no preset may take.
+    public const string Custom = "custom";
+
     public static IReadOnlyList<FilterPreset> Of(IFilterDefinition definition)
     {
         if (definition is IFilterPresets presets)

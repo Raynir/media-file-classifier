@@ -40,6 +40,11 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
         T.Transcripts, T.TranscriptSegments, T.Collections, T.CollectionMemberships, T.SavedSearches, T.Embeddings,
     ];
 
+    /// <summary>
+    /// The tables a package has from format 1.1 on.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> CustomFieldTables = [T.CustomFields, T.CustomFieldChoices, T.CustomFieldValues];
+
     /// <inheritdoc />
     public Task<LibraryPackageValidation> ValidateAsync(string packagePath, CancellationToken cancellationToken = default)
     {
@@ -200,7 +205,8 @@ internal sealed class LibraryPackageValidator : ILibraryPackageValidator
         }
 
         var parsed = state.Manifest = ParseManifest(values, problems);
-        var missing = RequiredTables.Where(table => !tables.Contains(table)).ToList();
+        var required = state.FormatVersion is { Minor: >= 1 } ? RequiredTables.Concat(CustomFieldTables) : RequiredTables;
+        var missing = required.Where(table => !tables.Contains(table)).ToList();
         if (missing.Count > 0)
         {
             problems.Add(new(LibraryPackageProblemKind.MissingTable, $"The package lacks the tables {string.Join(", ", missing)}."));

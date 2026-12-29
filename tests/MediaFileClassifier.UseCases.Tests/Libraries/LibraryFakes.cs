@@ -150,6 +150,16 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
 
     public MediaFileClassifier.Testing.Activity.InMemoryActivityRepository ActivityList { get; } = new();
 
+    public IMetadataHistoryRepository MetadataHistory => throw new NotSupportedException();
+
+    public ICustomFieldRepository CustomFields => throw new NotSupportedException();
+
+    public ITagRuleRepository TagRules { get; } = new MediaFileClassifier.Testing.FakeTagRules();
+
+    public ITagRepository Tags => throw new NotSupportedException();
+
+    public ITagOperationRepository TagOperations => throw new NotSupportedException();
+
     public IActivityRepository Activity => ActivityList;
 
     public IDuplicateGroupRepository? DuplicateList { get; set; }
@@ -171,6 +181,8 @@ internal sealed class FakeOpenLibrary(LibraryLayout layout, string name) : IOpen
     public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
     public IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
+
+    public MediaFileClassifier.Infrastructure.Abstractions.Sidecars.ISidecarChangeReader SidecarChanges { get; } = new MediaFileClassifier.Testing.Libraries.EmptySidecarChangeReader();
 
     public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 

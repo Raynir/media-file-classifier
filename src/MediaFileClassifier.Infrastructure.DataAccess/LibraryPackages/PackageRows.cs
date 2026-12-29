@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Text.Json;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.DataAccess.Database.Conversions;
@@ -44,6 +46,27 @@ internal sealed record PackageUserValue(
     Id<AnalysisRun>? SuggestionRunId,
     DateTimeOffset UpdatedAt);
 
+/// <summary>
+/// A custom field of a package, with its choices in their order.
+/// </summary>
+internal sealed record PackageCustomField(
+    Id<CustomField> Id,
+    string Name,
+    CustomFieldType Type,
+    string? Unit,
+    DateTimeOffset CreatedAt,
+    List<PackageCustomChoice> Choices);
+
+/// <summary>
+/// A choice of a <see cref="PackageCustomField"/>.
+/// </summary>
+internal sealed record PackageCustomChoice(Id<CustomFieldChoice> Id, string Name);
+
+/// <summary>
+/// An item's value of a custom field, with the package's IDs. The text is read once the field's type is known.
+/// </summary>
+internal sealed record PackageCustomValue(Id<CustomField> FieldId, string? Text, Id<CustomFieldChoice>? ChoiceId, DateTimeOffset UpdatedAt);
+
 internal sealed record PackageTranscript(Id<AnalysisRun> RunId, TranscriptKind Kind, string? Language, DateTimeOffset CreatedAt, List<TranscriptSegment> Segments);
 
 internal sealed record PackageEmbedding(EmbeddingKind Kind, bool IsOfKeyframe, int? KeyframeIndex, ReadOnlyMemory<float> Vector, DateTimeOffset CreatedAt);
@@ -60,6 +83,7 @@ internal sealed record PackageSavedSearch(
     string? FiltersJson,
     SortMode Sort,
     bool SortDescending,
+    Id<CustomField>? SortFieldId,
     IReadOnlyList<Guid> SimilarItemIds,
     string? SimilarName,
     string? ImageName,
@@ -76,6 +100,10 @@ internal sealed record PackageSavedSearch(
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "SQL from constants; values are parameters.")]
 internal sealed class PackageRows(SqliteConnection connection)
 {
+    private bool? hasCustomFields;
+
+    private bool HasCustomFields => hasCustomFields ??= FindCustomFields();
+
     /// <summary>
     /// Lists each item's rows of the tables that aren't keyed by item, once: the format has no index on them, so
     /// reading them item by item would scan the whole table for each. Temporary tables, so the package isn't changed.
@@ -219,6 +247,89 @@ internal sealed class PackageRows(SqliteConnection connection)
                 origin == UserValueOrigin.Accepted ? accepted : null,
                 reader.IsDBNull(6) ? null : new Id<AnalysisRun>(PackageEncoding.ReadGuid((byte[])reader[6])),
                 PackageEncoding.ReadTime(reader.GetString(7))));
+        }
+
+        return values;
+    }
+
+    /// <summary>
+    /// Reads the custom fields, in their order; none from a package of format 1.0.
+    /// </summary>
+    /// <param name="skipped">Counts the fields of a newer format's type.</param>
+    /// <returns>The fields.</returns>
+    public List<PackageCustomField> ReadCustomFields(ref int skipped)
+    {
+        var fields = new List<PackageCustomField>();
+        if (!HasCustomFields)
+        {
+            return fields;
+        }
+
+        var choices = new Dictionary<Id<CustomField>, List<PackageCustomChoice>>();
+        using (var command = Command($"SELECT id, field_id, name FROM {T.CustomFieldChoices} ORDER BY position, id"))
+        {
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var field = new Id<CustomField>(PackageEncoding.ReadGuid((byte[])reader[1]));
+                if (!choices.TryGetValue(field, out var list))
+                {
+                    choices[field] = list = [];
+                }
+
+                list.Add(new PackageCustomChoice(new Id<CustomFieldChoice>(PackageEncoding.ReadGuid((byte[])reader[0])), reader.GetString(2).Trim()));
+            }
+        }
+
+        using (var command = Command($"SELECT id, name, type, unit, created_at FROM {T.CustomFields} ORDER BY position, id"))
+        {
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var name = reader.GetString(1).Trim();
+                if (PackageEncoding.ReadName<CustomFieldType>(reader.GetString(2)) is not { } type || name.Length == 0)
+                {
+                    // A newer format's type.
+                    skipped++;
+                    continue;
+                }
+
+                var id = new Id<CustomField>(PackageEncoding.ReadGuid((byte[])reader[0]));
+                fields.Add(new PackageCustomField(
+                    id,
+                    name,
+                    type,
+                    reader.IsDBNull(3) || string.IsNullOrWhiteSpace(reader.GetString(3)) ? null : reader.GetString(3).Trim(),
+                    PackageEncoding.ReadTime(reader.GetString(4)),
+                    type == CustomFieldType.Choice ? choices.GetValueOrDefault(id, []) : []));
+            }
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// Reads an item's custom field values.
+    /// </summary>
+    /// <param name="itemId">The package item.</param>
+    /// <returns>The values.</returns>
+    public List<PackageCustomValue> ReadCustomValues(Guid itemId)
+    {
+        var values = new List<PackageCustomValue>();
+        if (!HasCustomFields)
+        {
+            return values;
+        }
+
+        using var command = Command($"SELECT field_id, value, choice_id, updated_at FROM {T.CustomFieldValues} WHERE item_id = $id", itemId);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            values.Add(new PackageCustomValue(
+                new Id<CustomField>(PackageEncoding.ReadGuid((byte[])reader[0])),
+                reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.IsDBNull(2) ? null : new Id<CustomFieldChoice>(PackageEncoding.ReadGuid((byte[])reader[2])),
+                PackageEncoding.ReadTime(reader.GetString(3))));
         }
 
         return values;
@@ -502,10 +613,14 @@ internal sealed class PackageRows(SqliteConnection connection)
 
     public List<PackageSavedSearch> ReadSavedSearches(ref int skipped)
     {
+        // Packages of format 1.0 have no sort_field_id.
+        using var columns = Command($"SELECT count(*) FROM pragma_table_info('{T.SavedSearches}') WHERE name = 'sort_field_id'");
+        var sortField = Convert.ToInt32(columns.ExecuteScalar(), CultureInfo.InvariantCulture) > 0 ? "sort_field_id" : "NULL";
         using var command = Command(
             $"""
             SELECT id, name, kind, query_text, filters_json, sort, sort_descending, similar_item_ids, similar_name,
-                image_name, image_embedding, image_model_id, image_copy, created_at, updated_at
+                image_name, image_embedding, image_model_id, image_copy, created_at, updated_at,
+                {sortField}
             FROM {T.SavedSearches} ORDER BY id
             """);
         using var reader = command.ExecuteReader();
@@ -527,6 +642,7 @@ internal sealed class PackageRows(SqliteConnection connection)
                 reader.IsDBNull(4) ? null : reader.GetString(4),
                 sort,
                 reader.GetInt64(6) != 0,
+                reader.IsDBNull(15) ? null : new Id<CustomField>(PackageEncoding.ReadGuid((byte[])reader[15])),
                 reader.IsDBNull(7)
                     ? []
                     : [.. (JsonSerializer.Deserialize(reader.GetString(7), DataAccessJsonContext.Default.StringArray) ?? []).Select(Guid.Parse)],
@@ -581,6 +697,12 @@ internal sealed class PackageRows(SqliteConnection connection)
             new Id<ModelRegistration>(root.GetProperty("model_id").GetGuid()),
             root.GetProperty("prompt_version").ValueKind == JsonValueKind.Null ? null : root.GetProperty("prompt_version").GetString(),
             PackageEncoding.ReadTime(root.GetProperty("run_at").GetString() ?? string.Empty));
+    }
+
+    private bool FindCustomFields()
+    {
+        using var command = Command($"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('{string.Join("', '", LibraryPackageValidator.CustomFieldTables)}')");
+        return (long)command.ExecuteScalar()! == LibraryPackageValidator.CustomFieldTables.Count;
     }
 
     private SqliteCommand Command(string sql, Guid? id = null)

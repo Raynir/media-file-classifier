@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.Domain.Searches;
 
@@ -69,7 +70,7 @@ public sealed class SavedSearch
         ImageName,
         ImageEmbedding,
         ImageModelId,
-        ImageCopy);
+        ImageCopy).WithSortField(SortFieldId);
 
     // The stored columns of Query; the domain reads them through Query.
     private SavedSearchKind Kind { get; set; }
@@ -84,6 +85,8 @@ public sealed class SavedSearch
     private SortMode Sort { get; set; } = SortMode.Relevance;
 
     private bool SortDescending { get; set; } = true;
+
+    private Id<CustomField>? SortFieldId { get; set; }
 
     private IReadOnlyList<Id<MediaItem>> SimilarItemIds { get; set; } = [];
 
@@ -166,6 +169,7 @@ public sealed class SavedSearch
         FiltersJson = query.FiltersJson;
         Sort = query.Sort;
         SortDescending = query.SortDescending;
+        SortFieldId = query.SortFieldId;
         SimilarItemIds = query.SimilarItemIds;
         SimilarName = query.SimilarName;
         ImageName = query.ImageName;

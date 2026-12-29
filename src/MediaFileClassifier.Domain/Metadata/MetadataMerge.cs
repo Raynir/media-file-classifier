@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.Domain.Metadata;
 
@@ -65,7 +66,14 @@ public static class MetadataMerge
             }
         }
 
-        return new MetadataMergeOutcome(added, copied, conflicts) { ChosenFields = chosen };
+        var customConflicts = new List<Id<CustomField>>();
+        var copiedCustom = MergeCustomValues(keeper, members, now, customConflicts);
+        return new MetadataMergeOutcome(added, copied, conflicts)
+        {
+            ChosenFields = chosen,
+            CopiedCustomFields = copiedCustom,
+            CustomConflicts = customConflicts,
+        };
     }
 
     private static List<TagName> MergeTags(ItemMetadata keeper, IReadOnlyList<ItemMetadata> members, DateTimeOffset now)
@@ -119,6 +127,29 @@ public static class MetadataMerge
         return copied;
     }
 
+    // An empty custom field of the keeper takes the first member's value; one with a value keeps it, and the outcome says
+    // that a member had another one.
+    private static List<CustomFieldEntry> MergeCustomValues(ItemMetadata keeper, IReadOnlyList<ItemMetadata> members, DateTimeOffset now, List<Id<CustomField>> conflicts)
+    {
+        var copied = new List<CustomFieldEntry>();
+        foreach (var group in members.SelectMany(member => member.CustomValues).GroupBy(value => value.FieldId))
+        {
+            if (keeper.GetCustomValue(group.Key) is null)
+            {
+                keeper.SetCustomValue(group.Key, group.First().Value, now);
+                copied.Add(new CustomFieldEntry(group.Key, group.First().Value, now));
+            }
+
+            var kept = keeper.GetCustomValue(group.Key);
+            if (group.Any(value => value.Value != kept))
+            {
+                conflicts.Add(group.Key);
+            }
+        }
+
+        return copied;
+    }
+
     private static IEnumerable<TagName> UserTags(ItemMetadata metadata) =>
         metadata.Tags.Where(tag => tag.Source == MetadataSource.User).Select(tag => tag.Tag).Distinct();
 }
@@ -137,12 +168,22 @@ public sealed record MetadataMergeOutcome(
     /// <summary>
     /// Gets a value indicating whether the keeper's metadata changed.
     /// </summary>
-    public bool Changed => AddedTags.Count > 0 || CopiedFields.Count > 0 || ChosenFields.Count > 0;
+    public bool Changed => AddedTags.Count > 0 || CopiedFields.Count > 0 || ChosenFields.Count > 0 || CopiedCustomFields.Count > 0;
 
     /// <summary>
     /// Gets the conflicting fields where the keeper took the value the user picked instead of keeping its own.
     /// </summary>
     public IReadOnlyList<DescriptiveField> ChosenFields { get; init; } = [];
+
+    /// <summary>
+    /// Gets the values of custom fields the keeper got.
+    /// </summary>
+    public IReadOnlyList<CustomFieldEntry> CopiedCustomFields { get; init; } = [];
+
+    /// <summary>
+    /// Gets the custom fields for which a member has another value than the keeper, which keeps its own.
+    /// </summary>
+    public IReadOnlyList<Id<CustomField>> CustomConflicts { get; init; } = [];
 }
 
 /// <summary>

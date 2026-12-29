@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.Tests.Search;
@@ -163,6 +164,18 @@ public sealed partial class ItemPairTests
     }
 
     [Fact]
+    public async Task Edit_OfTheHiddenRaw_WithANewChoice_GivesItToTheJpeg()
+    {
+        var (raw, jpeg) = await AddPairAsync();
+        var field = new CustomField { Id = Id<CustomField>.New(), Name = "Event", Type = CustomFieldType.Choice };
+        await Library.CustomFields.AddAsync(field, [], Token);
+
+        await EditAsync([raw.Id], [new MetadataEdit.SetCustomChoice(field.Id, "Trip")]);
+
+        Assert.Equal("Trip", (await Library.Metadata.GetAsync(jpeg.Id, Token)).GetCustomValue(field.Id)?.ChoiceName);
+    }
+
+    [Fact]
     public async Task Edit_ThatPutsTheJpegOverTheTagLimit_WritesNothing()
     {
         var (raw, jpeg) = await AddPairAsync();
@@ -177,9 +190,13 @@ public sealed partial class ItemPairTests
             },
             Token);
 
-        var result = await EditAsync([raw.Id], [new MetadataEdit.AddTag("new")]);
+        var field = new CustomField { Id = Id<CustomField>.New(), Name = "Event", Type = CustomFieldType.Choice };
+        await Library.CustomFields.AddAsync(field, [], Token);
+
+        var result = await EditAsync([raw.Id], [new MetadataEdit.AddTag("new"), new MetadataEdit.SetCustomChoice(field.Id, "Trip")]);
 
         Assert.Equal(MetadataValidationCode.TooManyTags, result.Error?.Code);
+        Assert.Empty(Assert.Single(await Library.CustomFields.GetAllAsync(cancellationToken: Token)).Choices);
         Assert.Empty(await UserTagsAsync(raw));
     }
 

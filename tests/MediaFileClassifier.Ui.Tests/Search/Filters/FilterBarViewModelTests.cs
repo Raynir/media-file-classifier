@@ -42,8 +42,10 @@ public sealed class FilterBarViewModelTests
     {
         var bar = Create(out var source, TestFilters.Favorites, TestFilters.Megapixels);
 
-        Editor<BooleanFilterViewModel>(bar, "favorite").IsOn = true;
-        Editor<RangeFilterViewModel>(bar, "test-range").MinText = "3";
+        Editor<YesNoFilterViewModel>(bar, "favorite").IsYes = true;
+        var range = Editor<RangeFilterViewModel>(bar, "test-range");
+        range.MinText = "3";
+        range.Apply();
 
         Assert.Equal(new BooleanValue(true), source.Filters.Get("favorite"));
         Assert.Equal(new RangeValue(3, null), source.Filters.Get("test-range"));
@@ -54,9 +56,9 @@ public sealed class FilterBarViewModelTests
     {
         var bar = Create(out var source, TestFilters.Favorites);
         source.SetFilters(FilterState.Empty.Set("favorite", new BooleanValue(true)));
-        Pump.Until(() => Editor<BooleanFilterViewModel>(bar, "favorite").IsOn);
+        Pump.Until(() => Editor<YesNoFilterViewModel>(bar, "favorite").IsYes);
 
-        Editor<BooleanFilterViewModel>(bar, "favorite").Clear();
+        Editor<YesNoFilterViewModel>(bar, "favorite").Clear();
 
         Assert.True(source.Filters.IsEmpty);
     });
@@ -70,7 +72,7 @@ public sealed class FilterBarViewModelTests
         source.SetFilters(FilterState.Empty.Set("test-range", new RangeValue(1, 2)).Set("favorite", new BooleanValue(true)));
         Pump.Until(() => bar.ActiveCount == 2);
 
-        Assert.True(Editor<BooleanFilterViewModel>(bar, "favorite").IsOn);
+        Assert.True(Editor<YesNoFilterViewModel>(bar, "favorite").IsYes);
         Assert.Equal("Filters (2)", bar.ButtonText);
     });
 
@@ -81,6 +83,7 @@ public sealed class FilterBarViewModelTests
         var range = Editor<RangeFilterViewModel>(bar, "test-range");
 
         range.MinText = "1.";
+        range.Apply();
         Pump.For(TimeSpan.FromMilliseconds(50));
 
         Assert.Equal("1.", range.MinText);
@@ -159,7 +162,7 @@ public sealed class FilterBarViewModelTests
             .Set("test-tags", new IncludeExcludeValue(["cat"], ["dog"], matchAll: false)));
         Pump.Until(() => bar.Chips.Count == 3);
 
-        Assert.Equal(["Type: Video, JPEG", "!Filter_Test_range!: ≥ 2", "!Filter_Test_tags!: cat; not dog"], bar.Chips.Select(chip => chip.Text));
+        Assert.Equal(["Type: Video, JPEG", "!Filter_Test_range!: over 2", "!Filter_Test_tags!: cat; not dog"], bar.Chips.Select(chip => chip.Text));
     });
 
     [Fact]
@@ -174,7 +177,7 @@ public sealed class FilterBarViewModelTests
         Assert.Null(source.Filters.Get("favorite"));
         Assert.NotNull(source.Filters.Get("test-range"));
         Pump.Until(() => bar.Chips.Count == 1);
-        Assert.False(Editor<BooleanFilterViewModel>(bar, "favorite").IsOn);
+        Assert.False(Editor<YesNoFilterViewModel>(bar, "favorite").IsYes);
     });
 
     [Fact]

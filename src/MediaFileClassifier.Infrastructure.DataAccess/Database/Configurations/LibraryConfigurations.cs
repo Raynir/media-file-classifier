@@ -19,6 +19,7 @@ internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
         builder.Property(library => library.ModifiedAt);
         builder.Property(library => library.SchemaVersion);
         builder.Property(library => library.Settings);
+        builder.Property(library => library.HistoryStartedAt);
     }
 }
 

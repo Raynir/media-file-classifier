@@ -67,6 +67,31 @@ public interface IOpenLibrary : IAsyncDisposable
     IAnalyzerStateRepository AnalyzerStates { get; }
 
     /// <summary>
+    /// Gets the edit history (E07-S07).
+    /// </summary>
+    IMetadataHistoryRepository MetadataHistory { get; }
+
+    /// <summary>
+    /// Gets the custom fields (E07-S06).
+    /// </summary>
+    ICustomFieldRepository CustomFields { get; }
+
+    /// <summary>
+    /// Gets the tag rules (E07-S05).
+    /// </summary>
+    ITagRuleRepository TagRules { get; }
+
+    /// <summary>
+    /// Gets the tags of the whole library with their counts (E07-S05).
+    /// </summary>
+    ITagRepository Tags { get; }
+
+    /// <summary>
+    /// Gets the library-wide tag operations (E07-S05).
+    /// </summary>
+    ITagOperationRepository TagOperations { get; }
+
+    /// <summary>
     /// Gets the activity log (E15-S04).
     /// </summary>
     IActivityRepository Activity { get; }
@@ -110,6 +135,11 @@ public interface IOpenLibrary : IAsyncDisposable
     /// Gets the RAW files hidden behind their JPEG or HEIC (E03-S08-T06).
     /// </summary>
     IItemPairRepository Pairs { get; }
+
+    /// <summary>
+    /// Gets the changes the XMP sidecars don't have yet (E07-S10-T03).
+    /// </summary>
+    Sidecars.ISidecarChangeReader SidecarChanges { get; }
 
     /// <summary>
     /// Gets the review queue and progress (E08-S01).

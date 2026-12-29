@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.Search.Popup;
+using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.History;
 using MediaFileClassifier.UseCases.Search.History.ClearRecentSearches;
 using MediaFileClassifier.UseCases.Search.History.GetRecentSearches;
@@ -50,6 +51,7 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
     private readonly TimeProvider clock;
     private readonly Action<Action> post;
     private readonly ILogger logger;
+    private readonly FilterRegistry? registry;
     private IReadOnlyList<RecentSearch> recent = [];
     private IOpenLibrary? watched;
     private int loadVersion;
@@ -68,6 +70,7 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
     /// <param name="clock">Gives the time, for "2 h ago".</param>
     /// <param name="post">Runs an action on the UI thread, or <see langword="null"/> for the Avalonia dispatcher.</param>
     /// <param name="logger">Logs a history that couldn't be read.</param>
+    /// <param name="registry">Tells when the custom fields change, which can take a filter from a row.</param>
     public RecentSearchesSection(
         ISender sender,
         SearchResultSource source,
@@ -77,7 +80,8 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
         FilterBarViewModel? filters = null,
         TimeProvider? clock = null,
         Action<Action>? post = null,
-        ILogger<RecentSearchesSection>? logger = null)
+        ILogger<RecentSearchesSection>? logger = null,
+        FilterRegistry? registry = null)
     {
         this.sender = sender;
         this.source = source;
@@ -88,7 +92,13 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
         this.clock = clock ?? TimeProvider.System;
         this.post = post ?? (action => Dispatcher.UIThread.Post(action));
         this.logger = logger ?? NullLogger<RecentSearchesSection>.Instance;
+        this.registry = registry;
         session.CurrentChanged += OnLibraryChanged;
+        if (registry is not null)
+        {
+            registry.CustomFieldsChanged += OnCustomFieldsChanged;
+        }
+
         Watch();
         Loading = LoadAsync();
     }
@@ -190,6 +200,11 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
     {
         isDisposed = true;
         session.CurrentChanged -= OnLibraryChanged;
+        if (registry is not null)
+        {
+            registry.CustomFieldsChanged -= OnCustomFieldsChanged;
+        }
+
         Unwatch();
     }
 
@@ -369,6 +384,8 @@ public sealed class RecentSearchesSection : ISearchPopupSection, IDisposable
             Reload();
         }
     }
+
+    private void OnCustomFieldsChanged(object? sender, EventArgs e) => post(Reload);
 
     private void OnLibraryChanged(object? sender, EventArgs e)
     {

@@ -74,6 +74,40 @@ The date and resolution filters list their presets through `IFilterOptions` (val
 - **Folder** uses `FolderValue(Folders, IncludeSubfolders)` and its own kind, `Folder`. Folder entries are kept with `/` separators and no empty segments, so one folder written two ways is one value. Subfolder names ignore case in every alphabet, as on Windows and in the folder tree: the paths go through `fold_case`, a SQL function every library connection registers (`ToUpperInvariant`), since SQLite's own case folding covers ASCII only. Without subfolders, an item must be directly in the folder: no `/` in its path, or none after the subfolder's. `IFilterOptions` gives the indexed folders by path for no prefix (Offline ones with `FilterOption.IsOffline`, D025: they can still be picked) and the subfolders of a folder or subfolder for its value as the prefix, from the items' paths like the folder tree. A value whose folder ID can't be read matches nothing.
 - **Tags** match effective tags, as `ItemMetadata.GetEffectiveTags` resolves them (`EffectiveTagSql`): user tags; AI tags of a run that is active, completed and not rejected, unless the user rejected the tag on the item; technical tags unless rejected. Tags compare by `tag_key` (upper case, D071), after trimming and collapsing white space. `IFilterOptions` autocompletes from the effective tags starting with the typed text, most items first, at most 20 (`IItemMetadataRepository.GetEffectiveTagsAsync`).
 
+### Custom field filters (MFC-521, E07-S06)
+
+Each custom field has a filter, made by `ICustomFieldFilterFactory` (`CustomFieldFilters.cs` in DataAccess). `CustomFieldFilters` (use cases) reads the open library's fields, puts their filters into `FilterRegistry` after the built-in ones and does so again after every `CustomFieldsChanged`. `FilterRegistry.CustomFieldsChanged` says that the list is new.
+
+| Field type | Kind | Matches |
+|---|---|---|
+| Text | text | values that contain the text, ignoring case in every alphabet |
+| Number | range | values in the range, both ends included |
+| Date | date range | the presets of the Date filter, or a range of days |
+| Choice | multi-select | any of the choices, by ID |
+| Rating | single select | that many stars and up (`1` to `5`) |
+
+- **No value:** the choice and rating filters have it as the value `none`; the others have `OrNone` in their value, so "5 to 20, or no value" works.
+- **The filter's ID holds the type:** `custom-field/<type>/<field ID>`. A filter stored for another type is therefore one of a filter that doesn't exist, and undoing the type change makes it work again. Renaming a field or choice changes nothing, as only IDs are stored.
+- **What no longer exists is dropped when it's read**, never in the stored search: `FilterStateSerializer.Deserialize` leaves out unknown fields and choices and says so, and `OpenedSavedSearch.IsFieldGone` makes the UI tell the user. In the current view, `SearchResultSource` removes such a filter as soon as the fields change.
+- **Packages:** an imported saved search gets the IDs of the library's own fields and choices (`PackageFilterMapper`). A filter of a field that wasn't imported is left out and counted in the report.
+- **SQL:** the condition is `+d.item_id IN (…)` over the index on (`field_id`, `number`, `item_id`). The plus makes SQLite read the page in its order and test each item, instead of sorting every match. With filters of two or more fields it is `EXISTS` over the item's own value instead, found by the table's key: the first filter that fails ends the test. Sets of document IDs were slower with SQLite's default page cache of 2 MB.
+
+| Filter (100,000 items) | Items | Browse by date, ms | Keyword that every item has, ms |
+|---|--:|--:|--:|
+| none | 100,000 | 4 | 145 |
+| text contains | 9,999 | 117 | 159 |
+| number, half | 50,008 | 119 | 184 |
+| number, few | 102 | 37 | 90 |
+| date, half | 50,021 | 108 | 178 |
+| choice, one | 5,000 | 27 | 109 |
+| choice, ten or none | 50,000 | 150 | 202 |
+| rating, 3 and up | 60,000 | 90 | 180 |
+| rating, 1 and up | 100,000 | 146 | 230 |
+| rating + number + choice | 14,999 | 105 (246 with sets) | 203 (232) |
+| all five types | 3,108 | 137 (852 with sets) | 216 (545) |
+
+Medians of 7 runs at 4 to 10% CPU load (28 CPUs, `fields` benchmark, 2026-12-29). The single filters and the two last rows are from two runs. Browsing is within the 200 ms of D031. A keyword that matches every item is the exception already accepted above. When other programs used the machine, the single filters took up to twice as long: in the second run text took 243 ms and half the numbers 227 ms.
+
 ## Unified text search (E09-S01)
 
 `SearchMediaQuery` (MediatR, `UseCases/Search/SearchMedia`) is the call the search bar makes. It normalises the text (`SearchText`: NFC, invisible characters out, white space collapsed, 256 characters at most), encodes it with `SemanticQueryEncoder`, and runs one `ISearchIndex` query with both text and vector. Empty text browses by date taken, newest first, when the sort is Relevance.
@@ -89,6 +123,25 @@ Benchmark at 100k items (MFC-762, 28 logical CPUs; ms):
 - **Paging**, pages of 1,000, every item in each order and direction: no gaps or duplicates. p50 / p95 per page without a filter: name 17 / 28, date 10-14 / 20, size 81 / 148, import date 16 / 26; with the "images" filter: name, date and import date 89-99 / 113-139, size 537-559 / 982-988. "list, by date" (100 items) is 5.6 ms p50, was 43 ms before the sort keys.
 - **Search as you type sorted by name** (`--typing-sort Name`; the hybrid candidates are sorted in SQL): search p50 / p95 98 / 128 (1-2 letters), 125 / 474 (3-5), 203 / 436 (6+), 157 / 413 (all), no slower than relevance order in the same build (97 / 120, 130 / 519, 241 / 520, 186 / 501), which matches MFC-989.
 - **Upgrade to schema 12:** the first open of the 100k library took 8.5 s (the sort keys are filled when it opens) against 1.9 s afterwards. If the model is missing, the vector index isn't ready or encoding fails, the keyword results come back alone and `MediaSearchResults.Semantic` says why. The relevance cut per model is in `SemanticRelevanceThresholds`; a model without an entry shows every neighbour.
+
+### By a custom field (MFC-1228)
+
+- **Menu:** Number, Date, Choice and Rating fields follow the app's own orders under a divider, in the user's order. Number, Date and Rating start largest, newest and best first; a choice starts in the order of its list. Text fields aren't offered. Items without a value, or with a deleted choice, come last in both directions.
+- **Query:** `SearchSql.OrderBy` joins the value of each item (`custom_value` by its primary key, and the choice's position) and SQLite sorts the matching rows. Equal values follow the document ID in the direction of the sort. Nothing is read off an index, so the first page costs more than in a built-in order; the user accepted these times.
+- **Which fields exist** is read by `SortStatePersistence` when a library opens and by `SortFieldsHandler` after `CustomFieldsChanged`. When the field in use is deleted or becomes a Text field, `SearchResultSource` uses the default order but keeps the choice, so an undo brings the order back. A rename or a new place in the list changes only the menu.
+- **Edited values:** `MetadataChangeHandler` calls `SearchResultSource.OnCustomValuesChanged`, which drops the cached first pages and lists the results again if they're sorted by the field. `SetSortFields` drops the pages too, since choices may have a new order. Otherwise the ID list behind Shift+click would still be in the old order.
+- **Remembered** per library, in the library settings `search.fieldSort` and `browse.fieldSort`, because a field belongs to one library. `settings.json` keeps the last built-in order for the others.
+
+At 100k items, p50 in ms (`benchmarks -- sorts`):
+
+| Field | First page | First page, one media type | 90,000 items down |
+|---|--:|--:|--:|
+| Number | 78 | 175 | 356 |
+| Date | 81 | 182 | 397 |
+| Choice | 96 | 182 | 171 |
+| Rating | 90 | 176 | 160 |
+
+A word search sorted by a custom field takes 234 to 245 ms, against 205 ms by name.
 
 ## Search as you type (E09-S02)
 
@@ -204,3 +257,17 @@ The benchmark gives about 30% of the items two to five Russian phrases in their 
 | hybrid, Russian | narrow: animated, not favorite | 67.7 | 148.3 | 171.0 | 372 |
 
 Every Russian row is within the 200 ms budget (D031). The English rows of the same run are the accepted exception above (keyword p50 181–242 ms, p95 297–580 ms); the keyword index rebuild took 26.5 s.
+
+## Facet counts (MFC-767)
+
+`CountFacetsQuery` says how many items each value of a filter would find (D1196 to D1200). `SearchResultSource.CountFacetsAsync` runs it for the results on show: after their first page, and cancelled by new results.
+
+- **A filter joins by implementing `IFacetFilter`**, usually through `IListFacet` (a list of values) or `IYesNoFacet` (Yes and No); nothing else has to be registered. Counts use the filter's own `ToSql`, so they can't differ from the results of picking the value. A filter with many values that each match few items adds `IItemsFacet`, one query of the items per value, as tags and collections do. Those two are counted only for the values the caller names, the ones it shows: finding the most used tags alone takes about 10 seconds at 100,000 items.
+- **One pass** over the results counts all filters that aren't set. Each set filter needs the results without it, so it takes one more search.
+- **During a search**, `FacetCounts.LimitReached` means "at least" (`12+`), and values not found are left out. It's set when the keyword list is full, or the similar list is full and its last hit would still show.
+- **A failed filter** is logged and left out. After 5 seconds the counts finished so far are returned, even if a step doesn't stop at once.
+- **Ask for one group at a time.** Each group's numbers then show when they're ready, and the limit is each group's own.
+
+Median ms at 100,000 items (`benchmarks ... facets`, 28 CPUs, 700,000 tag assignments, 20 tags of about 16,000 items each): Media 306, Places 413, Status 1,548, Content 2,614, all groups in one request 4,462. That misses the 500 ms target; the user accepted it, as the results never wait for counts.
+
+SQLite's planner statistics exist only in a library the user has compacted (`LibraryMaintenance.OptimizeAsync`), so measure without them, which is the benchmark's default. "Has duplicates" took over 15 seconds without them until its join order was fixed.

@@ -140,6 +140,7 @@ public sealed class AutomaticBackupPruningFilesTests : IAsyncLifetime
             files,
             new LibraryWorkRegistry(),
             new AutomaticBackupPruner(files, new RestoreChoice(), NullLogger<AutomaticBackupPruner>.Instance),
+            new RunningBackups(),
             NullLogger<BackUpLibraryCommandHandler>.Instance);
         var result = await handler.Handle(new BackUpLibraryCommand(Folder, IsAutomatic: true, KeepLast: keepLast), Token);
         return result.Backup!;

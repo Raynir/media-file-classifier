@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Ui.Localization;
 
@@ -10,9 +11,10 @@ namespace MediaFileClassifier.Ui.Search.Filters;
 /// A tag picker for a <see cref="FilterValueKind.IncludeExclude"/> filter (E10-S02-T01): tags to include (matching any
 /// or all of them) and tags to exclude, with suggestions from <see cref="IFilterOptions"/> as the user types.
 /// </summary>
-public sealed partial class TagFilterViewModel : FilterEditorViewModel
+public sealed partial class TagFilterViewModel : FilterEditorViewModel, IFacetCountTarget
 {
     private int lookup;
+    private FacetCounts? counts;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TagFilterViewModel"/> class.
@@ -37,7 +39,7 @@ public sealed partial class TagFilterViewModel : FilterEditorViewModel
     /// <summary>
     /// Gets the tags that start with what is typed.
     /// </summary>
-    public ObservableCollection<string> Suggestions { get; } = [];
+    public ObservableCollection<TagSuggestionViewModel> Suggestions { get; } = [];
 
     /// <summary>
     /// Gets or sets a value indicating whether an item must have every included tag (AND) rather than any (OR).
@@ -76,8 +78,7 @@ public sealed partial class TagFilterViewModel : FilterEditorViewModel
         var prefix = Query.Trim();
         if (prefix.Length == 0 || Definition is not IFilterOptions provider)
         {
-            Suggestions.Clear();
-            OnPropertyChanged(nameof(HasSuggestions));
+            ShowSuggestions([]);
             return;
         }
 
@@ -89,19 +90,75 @@ public sealed partial class TagFilterViewModel : FilterEditorViewModel
                 return;
             }
 
-            Suggestions.Clear();
-            foreach (var option in options.Select(option => TextOf(option.DisplayNameKey, option.DisplayName ?? option.Value)).Except([.. Include, .. Exclude]).Take(8))
-            {
-                Suggestions.Add(option);
-            }
-
-            OnPropertyChanged(nameof(HasSuggestions));
+            ShowSuggestions(options.Select(option => TextOf(option.DisplayNameKey, option.DisplayName ?? option.Value)).Except([.. Include, .. Exclude]).Take(8));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // No suggestions; typing a tag and pressing Enter still works.
-            Suggestions.Clear();
+            ShowSuggestions([]);
         }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler? NamedValuesChanged;
+
+    /// <inheritdoc />
+    IReadOnlyList<string>? IFacetCountTarget.NamedValues => [.. Suggestions.Select(suggestion => suggestion.Name)];
+
+    /// <inheritdoc />
+    void IFacetCountTarget.ShowCounts(FacetCounts? latest)
+    {
+        counts = latest;
+        foreach (var suggestion in Suggestions)
+        {
+            suggestion.Facet.Show(latest, suggestion.Name);
+        }
+    }
+
+    /// <inheritdoc />
+    void IFacetCountTarget.MarkCountsStale()
+    {
+        // A row made from now on mustn't show an earlier result's number as current.
+        counts = null;
+        foreach (var suggestion in Suggestions)
+        {
+            suggestion.Facet.MarkStale();
+        }
+    }
+
+    /// <inheritdoc />
+    void IFacetCountTarget.MarkCountsLoading()
+    {
+        foreach (var suggestion in Suggestions)
+        {
+            suggestion.Facet.MarkLoading();
+        }
+    }
+
+    // A tag that stays keeps its number until the next count.
+    private void ShowSuggestions(IEnumerable<string> names)
+    {
+        var kept = Suggestions.ToDictionary(suggestion => suggestion.Name, StringComparer.Ordinal);
+        var next = names.Distinct(StringComparer.Ordinal).Select(name => kept.GetValueOrDefault(name) ?? NewSuggestion(name)).ToList();
+        Suggestions.Clear();
+        foreach (var suggestion in next)
+        {
+            Suggestions.Add(suggestion);
+        }
+
+        OnPropertyChanged(nameof(HasSuggestions));
+        NamedValuesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private TagSuggestionViewModel NewSuggestion(string name)
+    {
+        var suggestion = new TagSuggestionViewModel(name, Localizer);
+        if (counts?.Counts.ContainsKey(name) == true)
+        {
+            suggestion.Facet.Show(counts, name);
+        }
+
+        return suggestion;
     }
 
     /// <inheritdoc />

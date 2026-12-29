@@ -1,11 +1,13 @@
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Testing.Activity;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Activity;
+using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Activity;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Activity.GetActivityPage;
@@ -195,6 +197,40 @@ public sealed class ActivityLogViewModelTests
         Assert.Empty(posted);
     }
 
+    [Theory]
+    [InlineData(MetadataOperationKind.TagRename, "puppy → dog", 1, "Tag puppy renamed to dog")]
+    [InlineData(MetadataOperationKind.TagMerge, "puppy → dog", 1, "Tag puppy merged into dog")]
+    [InlineData(MetadataOperationKind.TagMerge, "puppy, doggy → dog", 2, "Tags puppy, doggy merged into dog")]
+    [InlineData(MetadataOperationKind.TagDelete, "blur", 1, "Tag blur deleted")]
+    [InlineData(MetadataOperationKind.TagDelete, "blur, dark", 2, "Tags blur, dark deleted")]
+    public void TagChange_IsOneSentence_AndAnUndoneOneKeepsItOnTheSecondLine(MetadataOperationKind kind, string subject, int tags, string sentence)
+    {
+        var presentation = new ActivityPresentation(TestLocalizer.EnUs());
+        ActivityEvent Event(string count) => new(
+            Id<ActivityEvent>.New(), ActivityEventType.TagChange, ActivitySeverity.Info, Now, subject,
+            new Dictionary<string, long> { [count] = 418, [ActivityCounts.TagKind] = (long)kind, [ActivityCounts.TagSources] = tags }, null, null);
+
+        var done = Event(ActivityCounts.Items);
+        Assert.Equal(sentence, presentation.Title(done));
+        Assert.Equal("Items: 418", presentation.Detail(done));
+
+        var undone = Event(ActivityCounts.Restored);
+        Assert.Equal("Tag change undone", presentation.Title(undone));
+        Assert.EndsWith(sentence, presentation.Detail(undone), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ActivitySeverity.Info, ActivityCounts.Items, "Tags changed")]
+    [InlineData(ActivitySeverity.Error, ActivityCounts.Items, "Tag change failed")]
+    [InlineData(ActivitySeverity.Info, ActivityCounts.Restored, "Tag change undone")]
+    public void TagChange_HasATitlePerOutcome(ActivitySeverity severity, string count, string title)
+    {
+        var row = new ActivityEvent(
+            Id<ActivityEvent>.New(), ActivityEventType.TagChange, severity, Now, "puppy → dog", new Dictionary<string, long> { [count] = 0 }, null, null);
+
+        Assert.Equal(title, new ActivityPresentation(Localizer.Current).Title(row));
+    }
+
     [Fact]
     public async Task ShowItems_IsOnlyOnRowsWhoseFolderStillExists_AndOpensTheFolder()
     {
@@ -323,6 +359,18 @@ public sealed class ActivityLogViewModelTests
         await TestWait.UntilAsync(() => model.IsEmpty, () => "model.IsEmpty");
 
         Assert.Empty(model.Rows);
+    }
+
+    [Fact]
+    public async Task SidecarRow_ShowsItsCounts()
+    {
+        Add(ActivityEventType.Sidecars, Now, counts: new Dictionary<string, long> { [ActivityCounts.SidecarsWritten] = 120, [ActivityCounts.SidecarsReadOnly] = 8, [ActivityCounts.SidecarsDamaged] = 3 });
+        var model = CreateModel();
+
+        await model.RefreshAsync(Token);
+
+        var name = model.Rows.Single(row => row.IsEvent).AccessibleName;
+        Assert.All(["120", "8", "3"], count => Assert.Contains(count, name, StringComparison.Ordinal));
     }
 
     [Fact]

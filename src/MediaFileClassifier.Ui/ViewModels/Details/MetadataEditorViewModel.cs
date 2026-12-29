@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
@@ -34,6 +35,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     private int loads;
     private int suggestionRequests;
     private ItemMetadataView? shown;
+    private int hintRequests;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MetadataEditorViewModel"/> class.
@@ -63,6 +65,8 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
             Create(DescriptiveField.OcrText, "Editor_Field_OcrText"),
         ];
         Transcript = Create(DescriptiveField.Transcript, "Editor_Field_Transcript", isReadOnly: true);
+        CustomFields = new CustomFieldsSectionViewModel(sender, localizer, this.logger);
+        CustomFields.Changed += (_, _) => UpdateDirty();
         localizer.Changed += (_, _) => RefreshLabels();
     }
 
@@ -147,6 +151,17 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     public partial string? Notice { get; internal set; }
 
     /// <summary>
+    /// Gets the hint about the tag just typed, when the library's tag rules merged or renamed it.
+    /// </summary>
+    [ObservableProperty]
+    public partial TagHintViewModel? Hint { get; private set; }
+
+    /// <summary>
+    /// Gets the lookup of the hint for the last typed tag, for tests.
+    /// </summary>
+    public Task HintLoading { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
     /// Gets or sets the text typed into the tag input.
     /// </summary>
     [ObservableProperty]
@@ -174,6 +189,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     /// </summary>
     internal Task SuggestionsLoading { get; private set; } = Task.CompletedTask;
 
+    /// <summary>
+    /// Gets the "My fields" section: the library's custom fields (E07-S06).
+    /// </summary>
+    public CustomFieldsSectionViewModel CustomFields { get; }
+
     private IEnumerable<EditableFieldViewModel> AllFields => [.. Descriptive, .. Analysis];
 
     /// <summary>
@@ -194,9 +214,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
             field.Discard();
         }
 
+        CustomFields.Discard();
         ApplyTags(shown);
         NewTagText = string.Empty;
         TagError = null;
+        ClearHint();
         SaveError = null;
         Notice = null;
         UpdateDirty();
@@ -217,11 +239,14 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         }
 
         TagError = null;
+        ClearHint();
         var existing = Tags.FirstOrDefault(chip => string.Equals(chip.Text, clean, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            AddChip(new TagChipViewModel(clean, MetadataSource.User, stage: TagStage.Added));
+            var added = new TagChipViewModel(clean, MetadataSource.User, stage: TagStage.Added);
+            AddChip(added);
             UpdateDirty();
+            HintLoading = LoadHintAsync(added);
         }
         else if (existing.Stage is TagStage.Removed or TagStage.Rejected)
         {
@@ -295,7 +320,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     public async Task SaveAsync()
     {
         var saved = false;
-        if (ItemId is not { } id)
+        if (ItemId is not { } id || CustomFields.HasError)
         {
             return;
         }
@@ -346,10 +371,13 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     /// Lists the edits that make the item what the editor shows: nothing for a field that didn't change.
     /// </summary>
     /// <returns>The edits, in the order the service applies them.</returns>
-    internal List<MetadataEdit> BuildEdits()
+    internal List<MetadataEdit> BuildEdits() =>
+        [.. BuildEdits(AllFields.Where(field => field.IsDirty), includeTags: true), .. CustomFields.BuildEdits()];
+
+    private List<MetadataEdit> BuildEdits(IEnumerable<EditableFieldViewModel> fields, bool includeTags)
     {
         var edits = new List<MetadataEdit>();
-        foreach (var field in AllFields.Where(field => field.IsDirty))
+        foreach (var field in fields)
         {
             edits.Add(field switch
             {
@@ -359,6 +387,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
                 { SuggestionStaged: SuggestionStage.Dismissed } => new MetadataEdit.DismissFieldSuggestion(field.Field),
                 _ => new MetadataEdit.SetField(field.Field, field.ToValue()),
             });
+        }
+
+        if (!includeTags)
+        {
+            return edits;
         }
 
         // A tag's suggestion is dealt with only while nothing else is staged on the tag, which clears it anyway.
@@ -377,6 +410,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     partial void OnNewTagTextChanged(string value)
     {
         TagError = null;
+        if (value.Length > 0)
+        {
+            ClearHint();
+        }
+
         SuggestionsLoading = LoadSuggestionsAsync(value);
     }
 
@@ -451,7 +489,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         Suggestions = [.. found.Select(tag => tag.Text).Where(tag => !shownTags.Contains(tag)).Take(SuggestionLimit)];
     }
 
-    private bool CanSave() => IsDirty && !IsSaving;
+    private bool CanSave() => IsDirty && !IsSaving && !CustomFields.HasError;
 
     private void ShowError(MetadataValidationError error)
     {
@@ -486,6 +524,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
     private void RefreshLabels()
     {
+        Hint?.Refresh();
         foreach (var field in AllFields.Append(Transcript))
         {
             field.Label = localizer.Get(field.LabelKey);
@@ -494,7 +533,12 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
     private void UpdateDirty()
     {
-        IsDirty = AllFields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged);
+        if (Hint is { } hint && !Tags.Any(chip => chip.Stage == TagStage.Added && string.Equals(chip.Text, hint.Typed, StringComparison.OrdinalIgnoreCase)))
+        {
+            ClearHint();
+        }
+
+        IsDirty = AllFields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged) || CustomFields.IsDirty;
         if (!IsDirty)
         {
             // A notice is about staged changes.
@@ -522,13 +566,14 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         }
 
         var producible = itemId is null ? null : await GetProducibleFieldsAsync();
+        var definitions = itemId is null ? [] : await CustomFields.GetDefinitionsAsync();
         if (load != loads)
         {
             return;
         }
 
         provenances.Producible = producible;
-        Apply(view);
+        Apply(view, definitions);
     }
 
     private async Task<DescriberFields?> GetProducibleFieldsAsync()
@@ -544,7 +589,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         }
     }
 
-    private void Apply(ItemMetadataView? view)
+    private void Apply(ItemMetadataView? view, IReadOnlyList<CustomFieldDefinition>? definitions)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
         provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;
@@ -556,9 +601,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         HasTranscript = Transcript.HasText;
         shown = view;
         HasPreviousRun = view?.HasPreviousRun == true;
+        CustomFields.Load(definitions, view?.CustomValues);
         ApplyTags(view);
         NewTagText = string.Empty;
         TagError = null;
+        ClearHint();
         Notice = null;
         UpdateDirty();
     }
@@ -583,6 +630,46 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
 
         HasTags = Tags.Count > 0;
     }
+
+    private void ClearHint()
+    {
+        hintRequests++;
+        Hint = null;
+    }
+
+    private async Task LoadHintAsync(TagChipViewModel chip)
+    {
+        var request = hintRequests;
+        (string Target, bool Renamed)? found;
+        try
+        {
+            found = await TagHintViewModel.FindAsync(sender, chip.Text);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogHintFailed(logger, ex);
+            return;
+        }
+
+        if (request == hintRequests && found is { } ruled && Tags.Contains(chip) && chip.Stage == TagStage.Added)
+        {
+            Hint = new TagHintViewModel(localizer, chip.Text, ruled.Target, ruled.Renamed, UseHinted, ClearHint);
+        }
+    }
+
+    private void UseHinted(TagHintViewModel hint)
+    {
+        var typed = Tags.FirstOrDefault(chip => string.Equals(chip.Text, hint.Typed, StringComparison.OrdinalIgnoreCase));
+        if (typed is not null)
+        {
+            RemoveTag(typed);
+        }
+
+        AddTag(hint.Target);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't check the typed tag against the tag rules")]
+    private static partial void LogHintFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't save the metadata edits")]
     private static partial void LogSaveFailed(ILogger logger, Exception exception);

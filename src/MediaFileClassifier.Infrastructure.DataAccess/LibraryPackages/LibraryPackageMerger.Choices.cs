@@ -1,5 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -14,9 +16,11 @@ internal sealed partial class LibraryPackageMerger
     /// <inheritdoc />
     public async Task<IReadOnlyList<Id<MediaItem>>> TakeIncomingAsync(
         IReadOnlyList<PackageMergeConflict> conflicts,
+        MetadataOperation operation,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(conflicts);
+        ArgumentNullException.ThrowIfNull(operation);
         if (conflicts.Count == 0)
         {
             return [];
@@ -37,14 +41,20 @@ internal sealed partial class LibraryPackageMerger
                         continue;
                     }
 
-                    if (group.Any(conflict => conflict.Kind is PackageConflictKind.UserValue or PackageConflictKind.Tag))
+                    if (group.Any(conflict => conflict.Kind is PackageConflictKind.UserValue or PackageConflictKind.Tag or PackageConflictKind.CustomField))
                     {
                         var metadata = await ItemMetadataRepository.LoadExistingAsync(db, target, token).ConfigureAwait(false);
+                        var before = MetadataSnapshot.Of(metadata, operation.KeepsTagLayers);
                         foreach (var conflict in group)
                         {
                             if (conflict is { Kind: PackageConflictKind.UserValue, Field: { } field, Incoming: { } value })
                             {
                                 metadata.EditValue(field, value, now);
+                            }
+                            else if (conflict is { Kind: PackageConflictKind.CustomField, CustomFieldId: { } customField }
+                                && CustomFieldValue.FromLogValue(conflict.Incoming) is { } customValue)
+                            {
+                                metadata.SetCustomValue(customField, customValue, now);
                             }
                             else if (conflict is { Kind: PackageConflictKind.Tag, Tag: { } tag })
                             {
@@ -59,7 +69,7 @@ internal sealed partial class LibraryPackageMerger
                             }
                         }
 
-                        await ItemMetadataRepository.ReplaceAsync(db, metadata, token).ConfigureAwait(false);
+                        await ItemMetadataRepository.ReplaceAsync(db, metadata, before, operation, now, token).ConfigureAwait(false);
                     }
 
                     foreach (var conflict in group)

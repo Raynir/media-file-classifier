@@ -26,7 +26,7 @@ public sealed class SavedSearchRepositoryTests : IAsyncLifetime
 
     public ValueTask DisposeAsync() => bed.DisposeAsync();
 
-    public static TheoryData<string> Kinds => ["text", "filters", "image", "similar"];
+    public static TheoryData<string> Kinds => ["text", "filters", "field", "image", "similar"];
 
     [Theory]
     [MemberData(nameof(Kinds))]
@@ -177,6 +177,7 @@ public sealed class SavedSearchRepositoryTests : IAsyncLifetime
     {
         "text" => SavedSearchQuery.ForText("beach type:video -dog", """{"version":1,"filters":[]}""", SortMode.Name, descending: false),
         "filters" => SavedSearchQuery.ForText(null, """{"version":1,"filters":[{"id":"media-type","value":{"values":["Video"]}}]}""", SortMode.Size, descending: true),
+        "field" => SavedSearchQuery.ForText("beach", null, SortMode.CustomField, descending: false).WithSortField(new Id<Domain.Metadata.CustomFields.CustomField>(Guid.Parse("0193a7c4-0000-7000-8000-000000000002"))),
         "image" => SavedSearchQuery.ForImage(
             "sea.jpg",
             new[] { 0.1f, -0.2f, 0.30000001f, float.Epsilon },

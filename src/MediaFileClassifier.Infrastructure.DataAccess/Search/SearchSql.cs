@@ -3,6 +3,7 @@ using System.Text;
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
@@ -36,7 +37,7 @@ internal sealed class SearchSql : IFilterSql
     ];
 
     private readonly List<SqliteParameter> parameters = [];
-    private string? membershipOrderJoin;
+    private string? orderJoin;
 
     /// <summary>
     /// Gets the parameters added so far.
@@ -66,10 +67,16 @@ internal sealed class SearchSql : IFilterSql
         (NeedsSortKeys ? """JOIN "search_sort" s ON s."doc_id" = d."doc_id" """ : string.Empty)
         + (NeedsMediaItem ? """JOIN "media_item" m ON m."id" = d."item_id" """ : string.Empty)
         + (NeedsTechnicalMetadata ? """LEFT JOIN "technical_metadata" t ON t."item_id" = d."item_id" """ : string.Empty)
-        + (membershipOrderJoin ?? string.Empty);
+        + (orderJoin ?? string.Empty);
+
+    /// <inheritdoc />
+    public bool HasSeveralCustomFields { get; private set; }
 
     /// <inheritdoc />
     public string ItemId => "d.\"item_id\"";
+
+    /// <inheritdoc />
+    public string DocumentId => "d.\"doc_id\"";
 
     /// <inheritdoc />
     string IFilterSql.ItemDate
@@ -272,6 +279,8 @@ internal sealed class SearchSql : IFilterSql
             conditions.Add($"""m."imported_at" >= {Add(since.ToUnixTimeMilliseconds())}""");
         }
 
+        HasSeveralCustomFields = filter.Conditions?.Count(condition => condition.Definition is ICustomFieldFilter) > 1;
+
         // Registered filters (E10-S01) build their own conditions through IFilterSql, which joins what they read.
         foreach (var condition in filter.Conditions ?? [])
         {
@@ -320,16 +329,32 @@ internal sealed class SearchSql : IFilterSql
     /// <param name="relevance">The relevance expression, best first when ascending, or <c>null</c> to order
     /// <see cref="SortMode.Relevance"/> by newest import.</param>
     /// <param name="collection">The collection whose manual order <see cref="SortMode.Manual"/> follows.</param>
+    /// <param name="field">The field <see cref="SortMode.CustomField"/> sorts by. Without one, or once it is deleted or a
+    /// Text field, no item has a value.</param>
     /// <returns>The list, without the keywords.</returns>
-    public string OrderBy(SortMode sort, bool reverse, string? relevance = null, Id<Collection>? collection = null)
+    public string OrderBy(SortMode sort, bool reverse, string? relevance = null, Id<Collection>? collection = null, Id<CustomField>? field = null)
     {
         if (sort == SortMode.Manual && collection is { } manual)
         {
             // The collection's own order (E11-S03): items held only by a sub-collection have no position here and follow,
             // newest import first. Equal positions break by item, as the repository reads them.
             NeedsSortKeys = true;
-            membershipOrderJoin = $"""LEFT JOIN "collection_membership" o ON o."collection_id" = {Add(manual.ToString())} AND o."item_id" = d."item_id" """;
+            orderJoin = $"""LEFT JOIN "collection_membership" o ON o."collection_id" = {Add(manual.ToString())} AND o."item_id" = d."item_id" """;
             return """o."position" IS NULL, o."position", s."imported_at" DESC, d."item_id" """;
+        }
+
+        if (sort == SortMode.CustomField)
+        {
+            // Only one of the two keys is ever filled. The value is read per item by its primary key and the matching rows
+            // are sorted, since an index can't also give the items without a value, which come last in both directions.
+            var id = Add(field?.ToString());
+            orderJoin = $"""
+                LEFT JOIN "custom_field" cf ON cf."id" = {id} AND cf."deleted_at" IS NULL AND cf."type" <> {(int)CustomFieldType.Text}
+                LEFT JOIN "custom_value" cv ON cv."item_id" = d."item_id" AND cv."field_id" = cf."id"
+                LEFT JOIN "custom_field_choice" cc ON cc."id" = cv."choice_id" AND cc."deleted_at" IS NULL
+                """;
+            var direction = reverse ? "ASC" : "DESC";
+            return $"""coalesce(cv."number", cc."position") IS NULL, coalesce(cv."number", cc."position") {direction}, d."doc_id" {direction}""";
         }
 
         (string Expression, bool Ascending)[] keys = sort switch

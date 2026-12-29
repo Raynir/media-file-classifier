@@ -6,8 +6,10 @@ using System.Text.Json;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 using MediaFileClassifier.Infrastructure.DataAccess.Repositories;
 using Microsoft.Data.Sqlite;
@@ -29,6 +31,9 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
     /// Documents per rebuild write (D072).
     /// </summary>
     public const int RebuildBatchSize = MediaItemRepository.BatchSize;
+
+    // SQLite allows 2,000 result columns and 32,766 parameters in a statement.
+    private const int MaxTestedValues = 500;
 
     /// <inheritdoc />
     public Task<KeywordMatches> FindKeywordMatchesAsync(KeywordSearch search, CancellationToken cancellationToken = default)
@@ -104,6 +109,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
         int offset,
         int limit,
         IReadOnlyCollection<int>? onlyDocumentIds = null,
+        Id<CustomField>? sortField = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
@@ -111,7 +117,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
 
         var sql = new SearchSql();
         var where = OnlyDocuments(sql, sql.Where(filter), onlyDocumentIds);
-        var orderBy = sql.OrderBy(sort, reverse, collection: filter.CollectionId);
+        var orderBy = sql.OrderBy(sort, reverse, collection: filter.CollectionId, field: sortField);
         var text = $"""
             SELECT d."doc_id", d."item_id"
             FROM "search_document" d
@@ -157,6 +163,126 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
             : where + $"""
                  AND d."doc_id" IN (SELECT "value" FROM json_each({sql.Add(JsonSerializer.Serialize(documentIds))}))
                 """;
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<int[]>> CountFacetsAsync(FacetScope scope, IReadOnlyList<FacetRequest> facets, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(facets);
+
+        var counts = facets.Select(facet => new int[facet.Values.Count]).ToArray();
+        var terms = scope.Terms?.Where(SearchSql.IsSearchable).Distinct(StringComparer.Ordinal).ToList();
+        if (terms is { Count: 0 } || scope.OnlyDocumentIds is { Count: 0 })
+        {
+            return Task.FromResult<IReadOnlyList<int[]>>(counts);
+        }
+
+        return connections.ReadAsync<IReadOnlyList<int[]>>(
+            async (db, token) =>
+            {
+                await using var snapshot = await db.BeginSnapshotAsync(token).ConfigureAwait(false);
+                await StoppableSqlite.RunAsync(
+                    (SqliteConnection)db.Database.GetDbConnection(),
+                    async () =>
+                    {
+                        // One pass tests every document for all values of all filters but those that list their items.
+                        var tested = Enumerable.Range(0, facets.Count)
+                            .Where(facet => facets[facet].Filter is not IItemsFacet)
+                            .SelectMany(facet => facets[facet].Values.Select((_, value) => (Facet: facet, Value: value)))
+                            .ToList();
+                        foreach (var chunk in tested.Chunk(MaxTestedValues))
+                        {
+                            await CountTestedAsync(db, scope, terms, facets, chunk, counts, token).ConfigureAwait(false);
+                        }
+
+                        for (var facet = 0; facet < facets.Count; facet++)
+                        {
+                            if (facets[facet] is { Filter: IItemsFacet items, Values: { Count: > 0 } values })
+                            {
+                                await CountItemsAsync(db, scope, terms, items, values, counts[facet], token).ConfigureAwait(false);
+                            }
+                        }
+                    },
+                    onStep: null,
+                    token).ConfigureAwait(false);
+                return counts;
+            },
+            cancellationToken);
+    }
+
+    // Each value's condition is the filter's own, so a count is what picking the value would find.
+    private static async Task CountTestedAsync(
+        LibraryDbContext db,
+        FacetScope scope,
+        List<string>? terms,
+        IReadOnlyList<FacetRequest> facets,
+        (int Facet, int Value)[] tested,
+        int[][] counts,
+        CancellationToken cancellationToken)
+    {
+        var sql = new SearchSql();
+        var sums = tested.Select(entry =>
+        {
+            var (filter, values, current) = facets[entry.Facet];
+            return $"coalesce(sum({filter.ToSql(filter.GetFacetValue(values[entry.Value], current), sql) ?? "1"}), 0)";
+        }).ToList();
+        var from = FacetSource(sql, scope, terms, out var hits);
+        await QueryAsync(
+            db,
+            $"{(hits.Length == 0 ? string.Empty : "WITH " + hits)} SELECT {string.Join(", ", sums)} {from}",
+            sql.Parameters,
+            reader =>
+            {
+                for (var column = 0; column < tested.Length; column++)
+                {
+                    counts[tested[column].Facet][tested[column].Value] = reader.GetInt32(column);
+                }
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task CountItemsAsync(
+        LibraryDbContext db,
+        FacetScope scope,
+        List<string>? terms,
+        IItemsFacet filter,
+        IReadOnlyList<string> values,
+        int[] counts,
+        CancellationToken cancellationToken)
+    {
+        var sql = new SearchSql();
+        var items = filter.ToItemsSql(values, sql);
+        var from = FacetSource(sql, scope, terms, out var hits);
+        await QueryAsync(
+            db,
+            $"""
+            WITH {(hits.Length == 0 ? string.Empty : hits + ", ")}"facet"("item_id", "value") AS (SELECT DISTINCT * FROM ({items})),
+            "scope"("item_id") AS MATERIALIZED (SELECT d."item_id" {from})
+            SELECT f."value", count(*) FROM "facet" f JOIN "scope" c ON c."item_id" = f."item_id" GROUP BY f."value"
+            """,
+            sql.Parameters,
+            reader => counts[reader.GetInt32(0)] = reader.GetInt32(1),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    // The FROM and WHERE of a scope's documents. Built last: the joins depend on the columns read before.
+    private static string FacetSource(SearchSql sql, FacetScope scope, List<string>? terms, out string hits)
+    {
+        var text = new StringBuilder();
+        if (terms is not null)
+        {
+            AppendHits(text, sql, terms);
+        }
+
+        hits = text.ToString();
+        var where = OnlyDocuments(sql, sql.Where(scope.Filter), scope.OnlyDocumentIds);
+        return $"""
+            FROM "search_document" d
+            {(terms is null ? string.Empty : "JOIN hits h ON h.\"doc_id\" = d.\"doc_id\"")}
+            {sql.Joins}
+            WHERE {where}
+            """;
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<int, SearchFields>> GetMatchedFieldsAsync(
@@ -358,6 +484,31 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
     {
         var sql = new SearchSql();
         var text = new StringBuilder("WITH ");
+        AppendHits(text, sql, terms);
+        text.Append(", ");
+
+        // BM25 over the documents whose words match every term. Hits that matched a term only as a path substring
+        // aren't in it and rank last.
+        text.Append(CultureInfo.InvariantCulture, $"""ranked("doc_id", "rank") AS MATERIALIZED (SELECT "rowid", bm25("search_text", {Weights(search.Weights)}) FROM "search_text" WHERE "search_text" MATCH {sql.Add(all)}) """);
+
+        var where = sql.Where(search.Filter);
+        var orderBy = sql.OrderBy(search.Sort, search.Reverse, relevance: "r.\"rank\"", field: search.SortFieldId);
+        text.Append(CultureInfo.InvariantCulture, $"""
+            SELECT d."doc_id", d."item_id", r."rank", count(*) OVER ()
+            FROM hits h
+            JOIN "search_document" d ON d."doc_id" = h."doc_id"
+            {sql.Joins}
+            LEFT JOIN ranked r ON r."doc_id" = h."doc_id"
+            WHERE {where}
+            ORDER BY {orderBy}
+            LIMIT {sql.Add(search.Limit)} OFFSET {sql.Add(search.Offset)}
+            """);
+        return (text.ToString(), sql.Parameters);
+    }
+
+    // Common table expressions for the documents that match every term, ending in "hits".
+    private static void AppendHits(StringBuilder text, SearchSql sql, IReadOnlyList<string> terms)
+    {
         for (var i = 0; i < terms.Count; i++)
         {
             var term = terms[i];
@@ -372,25 +523,7 @@ internal sealed class SearchStore(LibraryConnectionFactory connections, LibraryW
 
         text.Append("""hits("doc_id") AS (""")
             .AppendJoin(" INTERSECT ", Enumerable.Range(0, terms.Count).Select(i => $"""SELECT "doc_id" FROM m{i}"""))
-            .Append("), ");
-
-        // BM25 over the documents whose words match every term. Hits that matched a term only as a path substring
-        // aren't in it and rank last.
-        text.Append(CultureInfo.InvariantCulture, $"""ranked("doc_id", "rank") AS MATERIALIZED (SELECT "rowid", bm25("search_text", {Weights(search.Weights)}) FROM "search_text" WHERE "search_text" MATCH {sql.Add(all)}) """);
-
-        var where = sql.Where(search.Filter);
-        var orderBy = sql.OrderBy(search.Sort, search.Reverse, relevance: "r.\"rank\"");
-        text.Append(CultureInfo.InvariantCulture, $"""
-            SELECT d."doc_id", d."item_id", r."rank", count(*) OVER ()
-            FROM hits h
-            JOIN "search_document" d ON d."doc_id" = h."doc_id"
-            {sql.Joins}
-            LEFT JOIN ranked r ON r."doc_id" = h."doc_id"
-            WHERE {where}
-            ORDER BY {orderBy}
-            LIMIT {sql.Add(search.Limit)} OFFSET {sql.Add(search.Offset)}
-            """);
-        return (text.ToString(), sql.Parameters);
+            .Append(')');
     }
 
     // The best BM25 matches of the first page only (MFC-989): no intersection, no count, and SQLite keeps just the top

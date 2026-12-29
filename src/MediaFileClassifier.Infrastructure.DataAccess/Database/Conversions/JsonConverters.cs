@@ -93,7 +93,16 @@ internal sealed class LibrarySettingsConverter()
             settings.ConfidenceThreshold == LibrarySettings.DefaultConfidenceThreshold ? null : settings.ConfidenceThreshold,
             settings.ReviewPageSize == LibrarySettings.DefaultReviewPageSize ? null : settings.ReviewPageSize,
             settings.ReviewTileSize == LibrarySettings.DefaultReviewTileSize ? null : settings.ReviewTileSize,
-            settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null),
+            settings.CollectionsExpanded.Length > 0 ? settings.CollectionsExpanded : null,
+            settings.HistoryRetention == HistoryRetention.OneYear ? null : settings.HistoryRetention.ToString(),
+            settings.SidecarsEnabled ? true : null,
+            settings.SidecarFolders.Count > 0
+                ? [.. settings.SidecarFolders.Select(folder => new SidecarFolderJson(folder.FolderId.Value, folder.Mode.ToString(), folder.Position, folder.WritesAll, folder.HasSkipped, folder.Since))]
+                : null,
+            settings.TagsSort.Length > 0 ? settings.TagsSort : null,
+            settings.ReadsSidecars ? null : false,
+            settings.SearchFieldSort.Length > 0 ? settings.SearchFieldSort : null,
+            settings.BrowseFieldSort.Length > 0 ? settings.BrowseFieldSort : null),
         DataAccessJsonContext.Default.LibrarySettingsJson);
 
     private static LibrarySettings FromJson(string json)
@@ -112,7 +121,28 @@ internal sealed class LibrarySettingsConverter()
                 : LibrarySettings.DefaultEmbeddingSwitchThreshold,
             LastFilters = stored.LastFilters ?? string.Empty,
             CollectionsExpanded = stored.CollectionsExpanded ?? string.Empty,
+            SearchFieldSort = stored.SearchFieldSort ?? string.Empty,
+            BrowseFieldSort = stored.BrowseFieldSort ?? string.Empty,
+            TagsSort = stored.TagsSort ?? string.Empty,
+
+            // An unknown period of a newer version keeps everything rather than deleting too much.
+            HistoryRetention = stored.HistoryRetention is not { } retention ? HistoryRetention.OneYear
+                : Enum.TryParse<HistoryRetention>(retention, out var known) && Enum.IsDefined(known) ? known
+                : HistoryRetention.Forever,
             ProcessingPaused = stored.ProcessingPaused ?? false,
+            SidecarsEnabled = stored.SidecarsEnabled ?? false,
+            ReadsSidecars = stored.ReadsSidecars ?? true,
+
+            // A mode this version doesn't know writes nothing: the safe choice for files next to the user's media.
+            SidecarFolders = [.. (stored.SidecarFolders ?? []).Select(folder => new SidecarFolder(
+                new Id<IndexedFolder>(folder.FolderId),
+                Enum.TryParse<SidecarMode>(folder.Mode, out var mode) && Enum.IsDefined(mode) ? mode : SidecarMode.Off)
+            {
+                Position = folder.Position,
+                WritesAll = folder.WritesAll,
+                HasSkipped = folder.HasSkipped,
+                Since = folder.Since,
+            })],
             QuickSyncOnOpen = stored.QuickSyncOnOpen ?? true,
             MonitoringEnabled = stored.MonitoringEnabled ?? true,
             ConfidenceThreshold = stored.ConfidenceThreshold is >= 0 and <= 1 and var confidence ? confidence : LibrarySettings.DefaultConfidenceThreshold,
@@ -242,7 +272,19 @@ internal sealed record LibrarySettingsJson(
     double? ConfidenceThreshold = null,
     int? ReviewPageSize = null,
     int? ReviewTileSize = null,
-    string? CollectionsExpanded = null);
+    string? CollectionsExpanded = null,
+    string? HistoryRetention = null,
+    bool? SidecarsEnabled = null,
+    SidecarFolderJson[]? SidecarFolders = null,
+    string? TagsSort = null,
+    bool? ReadsSidecars = null,
+    string? SearchFieldSort = null,
+    string? BrowseFieldSort = null);
+
+/// <summary>
+/// Stored shape of <see cref="SidecarFolder"/>.
+/// </summary>
+internal sealed record SidecarFolderJson(Guid FolderId, string Mode, long? Position = null, bool WritesAll = false, bool HasSkipped = false, long? Since = null);
 
 /// <summary>
 /// Stored shape of <see cref="AnalysisProfile"/>. Libraries stored before it read as <see cref="AnalysisProfile.Default"/>.

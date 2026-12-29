@@ -35,6 +35,46 @@ internal static class FramePositions
     }
 
     /// <summary>
+    /// Gets the positions to read in a video with scene changes (E06-S13): the middle of every scene. When the duration
+    /// gets more positions than there are scenes, the longest scenes are read more than once, at the midpoints of equal
+    /// slices. When there are more scenes than <see cref="FrameSamplingOptions.MaxFrames"/>, only the longest are read.
+    /// </summary>
+    /// <param name="duration">The video's duration.</param>
+    /// <param name="cuts">Where new scenes start. Cuts outside the video are ignored.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The positions, in order; empty with fewer than two scenes, when positions are uniform.</returns>
+    public static IReadOnlyList<TimeSpan> ForScenes(TimeSpan duration, IReadOnlyList<TimeSpan> cuts, FrameSamplingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(cuts);
+        TimeSpan[] starts = [TimeSpan.Zero, .. cuts.Where(cut => cut > TimeSpan.Zero && cut < duration).Distinct().Order()];
+        if (starts.Length < 2)
+        {
+            return [];
+        }
+
+        // OrderByDescending is stable, so the earlier of two equally long scenes comes first.
+        var scenes = starts
+            .Select((start, index) => (Start: start, Length: (index + 1 < starts.Length ? starts[index + 1] : duration) - start))
+            .OrderByDescending(scene => scene.Length)
+            .Take(options.MaxFrames)
+            .ToArray();
+        var reads = Enumerable.Repeat(1, scenes.Length).ToArray();
+        for (var spare = Count(duration, options) - scenes.Length; spare > 0; spare--)
+        {
+            // The scene with the longest stretch per read gets the next one.
+            var next = Enumerable.Range(0, scenes.Length).MaxBy(index => scenes[index].Length / reads[index]);
+            reads[next]++;
+        }
+
+        return
+        [
+            .. scenes
+                .SelectMany((scene, index) => Enumerable.Range(0, reads[index]).Select(slice => scene.Start + Midpoint(scene.Length, slice, reads[index])))
+                .Order(),
+        ];
+    }
+
+    /// <summary>
     /// Gets the frames to read in an animation, by display time: the frame shown at each position. An animation with
     /// no more frames than positions uses every frame. When the delays add up to nothing, every frame counts as
     /// equally long.

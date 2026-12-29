@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Collections;
@@ -24,7 +25,13 @@ namespace MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
 public sealed record MergeMetadataCommand(
     Id<MediaItem> KeeperId,
     IReadOnlyList<Id<MediaItem>> MemberIds,
-    IReadOnlyDictionary<DescriptiveField, FieldValue>? Choices = null) : IRequest<MergeMetadataResult>;
+    IReadOnlyDictionary<DescriptiveField, FieldValue>? Choices = null) : IRequest<MergeMetadataResult>
+{
+    /// <summary>
+    /// Gets the operation the merge belongs to, for the edit history (E07-S07).
+    /// </summary>
+    public MetadataOperation Operation { get; init; } = new(MetadataOperationKind.DuplicateMerge);
+}
 
 /// <summary>
 /// The outcome of <see cref="MergeMetadataCommand"/>.
@@ -144,6 +151,7 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
         UserLayerSnapshot? before = null;
         var (metadata, outcome) = await library.Metadata.UpdateAsync(
             request.KeeperId,
+            request.Operation,
             keeperMetadata =>
             {
                 before = keeperMetadata.CaptureUserLayer();
@@ -212,11 +220,12 @@ public sealed class MergeMetadataCommandHandler(ILibrarySession session, TimePro
     private static async Task PublishAsync(IPublisher publisher, Id<MediaItem> keeperId, MetadataMergeOutcome outcome, bool favoriteAdded)
     {
         HashSet<DescriptiveField> fields = [.. outcome.CopiedFields, .. outcome.ChosenFields];
-        var change = (fields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.AddedTags.Count > 0 ? ItemMetadataChange.Tags : 0);
+        var change = (fields.Count > 0 ? ItemMetadataChange.Fields : 0) | (outcome.AddedTags.Count > 0 ? ItemMetadataChange.Tags : 0)
+            | (outcome.CopiedCustomFields.Count > 0 ? ItemMetadataChange.CustomFields : 0);
         if (change != 0)
         {
             await publisher.Publish(
-                new ItemsMetadataChanged([keeperId], change) { Fields = fields },
+                new ItemsMetadataChanged([keeperId], change) { Fields = fields, CustomFields = outcome.CopiedCustomFields.Select(value => value.FieldId).ToHashSet() },
                 CancellationToken.None).ConfigureAwait(false);
         }
 

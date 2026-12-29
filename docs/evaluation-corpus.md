@@ -161,6 +161,35 @@ RapidOCR is the default OCR engine on every hardware class; the vision-language 
 
 With the short-line guard (MFC-334: a line needs two letters or digits, and three or fewer need confidence 0.8) the 960 px run reads 0.037 / 0.096 / 0.083 / 0.067, and 27 of the no-text photos have output instead of 37. All ten photos listed as stray-mark cases (photo-011, -034, -058, -070, -071, -078, -090, -098, -099, -123) give no text. The guard also drops a few real one-character lines such as a lone quantity "1" or "OK".
 
+The CPU times in the table are from before the CPU thread fix (MFC-1163). On 2026-12-27 the app default read 224 ms per image on the CPU and 198 ms with DirectML, with the same text as the stored results.
+
+**Tesseract was measured and dropped (E06-S14, MFC-397, 2026-12-27).** Tesseract 5.5.3 with `eng+rus`, on the same images, against 0.037 / 0.096 / 0.067 (Latin / Cyrillic / all) for RapidOCR:
+
+| Tesseract | CER Latin / Cyrillic / all | CER of the real photos | CPU ms per image | No-text with output |
+|---|---|---|---|---|
+| `tessdata_fast`, default layout (`--psm 3`) | 0.170 / 0.251 / 0.220 | 0.73 | 254 | 12 |
+| `tessdata_best`, default layout | 0.206 / 0.247 / 0.235 | 0.86 | 410 | 12 |
+| `tessdata_best`, sparse text (`--psm 11`), words from confidence 50 and lines from 60 | 0.135 / 0.271 / 0.199 | 0.57 | not timed | 48 |
+
+RapidOCR's CER on the real photos is 0.19. The Tesseract times are the command line's on 7 text images, 85 ms (`fast`) and 115 ms (`best`) of them start-up. All rows use the short-line guard.
+
+### Skipping pictures without text (E06-S14)
+
+`text-check` measures the "Skip pictures without text" option (D355) with a vision model. It sends each image to the text detector and to the model, so the times with and without the check come from the same calls. `--every <n>` takes every n-th image for a quick look.
+
+```powershell
+dotnet run -c Release --project tools/MediaFileClassifier.Evaluation -p:OnnxGpu=true -- text-check --models models/pp-ocrv5 --ep directml
+```
+
+Results of 2026-12-27 (MFC-399, qwen/qwen3-vl-4b in LM Studio, detector on DirectML, same laptop):
+
+| Images | Check off | Check on | Skipped | Skipped, though the model read text |
+|---|---|---|---|---|
+| 164 photos without text tags | 3,606 ms | 2,943 ms (-18%) | 65 | 6 |
+| 80 images with OCR ground truth | 1,763 ms | 1,833 ms (+4%) | 0 | 0 |
+
+Only 65 photos are skipped, because the detector also finds real incidental text and text-like shapes. The option doesn't apply to RapidOCR, whose first step is the same detector.
+
 ### Baseline runs
 
 `baselines.json` `references` pins one report per system, by name: its untuned baseline run. Every later run of that system shows each headline metric's change from it, both in the console and in the report's summary table ("Baseline run" and "vs baseline run"), next to the change from the previous run. If the labels changed since the baseline run, the report says so.

@@ -1,8 +1,10 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.LibraryPackages.ImportReport;
@@ -28,7 +30,23 @@ public sealed record ImportConflictEntry(
     FieldValue? CurrentValue = null,
     bool? CurrentFlag = null,
     ReviewOutcome? CurrentOutcome = null,
-    DateTimeOffset? CurrentChangedAt = null);
+    DateTimeOffset? CurrentChangedAt = null)
+{
+    /// <summary>Gets the custom field, for a custom field value; it can have been deleted since.</summary>
+    public CustomField? CustomField { get; init; }
+
+    /// <summary>Gets the library's custom field value now, or <see langword="null"/> without one.</summary>
+    public CustomFieldValue? CurrentCustomValue { get; init; }
+
+    /// <summary>Gets the package's custom field value.</summary>
+    public CustomFieldValue? IncomingCustomValue { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the package's value can be taken: not for a removed item, nor for a custom field
+    /// that was deleted, or changed so that it can't hold the value, since the import.
+    /// </summary>
+    public bool CanTakeIncoming { get; init; } = Item is not null;
+}
 
 /// <summary>
 /// Handles <see cref="GetImportConflictsQuery"/>.
@@ -68,7 +86,41 @@ public sealed class GetImportConflictsQueryHandler(ILibrarySession session)
             }
         }
 
-        return [.. conflicts.Select(conflict => Describe(conflict, items.GetValueOrDefault(conflict.ItemId), metadata.GetValueOrDefault(conflict.ItemId)))];
+        var fields = conflicts.Any(conflict => conflict.Kind == PackageConflictKind.CustomField)
+            ? (await library.CustomFields.GetAllAsync(includeDeleted: true, cancellationToken).ConfigureAwait(false)).ToDictionary(field => field.Field.Id)
+            : [];
+        return [.. conflicts.Select(conflict => conflict.Kind == PackageConflictKind.CustomField
+            ? DescribeCustomField(conflict, items.GetValueOrDefault(conflict.ItemId), metadata.GetValueOrDefault(conflict.ItemId), fields)
+            : Describe(conflict, items.GetValueOrDefault(conflict.ItemId), metadata.GetValueOrDefault(conflict.ItemId)))];
+    }
+
+    /// <summary>
+    /// Tells whether a field can still take the package's value: neither it nor the choice was deleted, and the type is the same.
+    /// </summary>
+    /// <param name="definition">The field, if it exists.</param>
+    /// <param name="incoming">The package's value.</param>
+    /// <returns>Whether it can.</returns>
+    internal static bool CanTake(CustomFieldDefinition? definition, CustomFieldValue? incoming) =>
+        incoming is not null && definition is { Field.DeletedAt: null } && definition.Field.Type == incoming.Type
+        && (incoming.ChoiceId is not { } choice || definition.Choices.Any(own => own.Id == choice && own.DeletedAt is null));
+
+    private static ImportConflictEntry DescribeCustomField(
+        PackageImportConflict conflict,
+        MediaItem? item,
+        ItemMetadata? metadata,
+        Dictionary<Id<CustomField>, CustomFieldDefinition> fields)
+    {
+        var definition = conflict.CustomFieldId is { } id ? fields.GetValueOrDefault(id) : null;
+        var incoming = CustomFieldValue.FromLogValue(conflict.Incoming);
+        var choice = incoming?.ChoiceId is { } choiceId ? definition?.Choices.FirstOrDefault(own => own.Id == choiceId) : null;
+        var current = item is not null && definition is not null ? metadata?.CustomValues.FirstOrDefault(entry => entry.FieldId == definition.Field.Id) : null;
+        return new(conflict, item, CurrentChangedAt: current?.UpdatedAt)
+        {
+            CustomField = definition?.Field,
+            CurrentCustomValue = current?.Value,
+            IncomingCustomValue = incoming?.ChoiceId is { } named ? CustomFieldValue.FromChoice(named, choice?.Name) : incoming,
+            CanTakeIncoming = item is not null && CanTake(definition, incoming),
+        };
     }
 
     private static ImportConflictEntry Describe(PackageImportConflict conflict, MediaItem? item, ItemMetadata? metadata)

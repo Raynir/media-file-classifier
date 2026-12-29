@@ -18,6 +18,7 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
 {
     private readonly FakeLibrarySession session = new();
     private readonly LibraryWorkRegistry work = new();
+    private readonly RunningBackups backups = new();
     private readonly FakeBackupFiles files = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -124,5 +125,6 @@ public sealed class BackUpLibraryTests : IAsyncLifetime
             files,
             work,
             new AutomaticBackupPruner(files, new RestoreChoice(), NullLogger<AutomaticBackupPruner>.Instance),
+            backups,
             NullLogger<BackUpLibraryCommandHandler>.Instance).Handle(command, Token);
 }

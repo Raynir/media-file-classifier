@@ -15,7 +15,8 @@ namespace MediaFileClassifier.UseCases.Search.History.GetRecentSearches;
 /// <param name="session">Holds the open library.</param>
 /// <param name="images">Finds the stored pictures.</param>
 /// <param name="serializer">Reads the filters.</param>
-public sealed class GetRecentSearchesQueryHandler(ILibrarySession session, ISearchImageStore images, FilterStateSerializer serializer)
+/// <param name="customFields">The filters of custom fields, or <see langword="null"/> for none.</param>
+public sealed class GetRecentSearchesQueryHandler(ILibrarySession session, ISearchImageStore images, FilterStateSerializer serializer, CustomFieldFilters? customFields = null)
     : IRequestHandler<GetRecentSearchesQuery, IReadOnlyList<RecentSearch>>
 {
     /// <inheritdoc />
@@ -25,6 +26,11 @@ public sealed class GetRecentSearchesQueryHandler(ILibrarySession session, ISear
         if (session.Current is not { } library)
         {
             return [];
+        }
+
+        if (customFields is not null)
+        {
+            await customFields.EnsureLoadedAsync().ConfigureAwait(false);
         }
 
         var entries = await library.SearchHistory.GetRecentAsync(cancellationToken: cancellationToken).ConfigureAwait(false);

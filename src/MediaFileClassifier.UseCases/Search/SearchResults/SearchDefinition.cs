@@ -1,3 +1,4 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
 
@@ -18,7 +19,7 @@ public sealed record SearchDefinition(string Text, FilterState Filters, SortChoi
     /// <summary>
     /// Gets a value indicating whether there's anything to save: text, a picture, "find similar" items or a filter (D783).
     /// </summary>
-    public bool HasContent => Text.Trim().Length > 0 || Image is not null || Similar is not null || !Filters.IsEmpty;
+    public bool HasContent => Text.Trim().Length > 0 || Image is not null || Similar is not null || !Filters.Remove(ItemListValue.FilterId).IsEmpty;
 
     /// <summary>
     /// Gets a value indicating whether the definition searches for something (text, a picture or items), so its order is

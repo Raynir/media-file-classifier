@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Import;
@@ -149,6 +150,8 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
         Assert.Equal(items.Select(item => item.Id).ToHashSet(), (await FoundAsync("terrier")).ToHashSet());
         var entry = (await bed.Library.DuplicateResolutions.GetAsync(result.ResolutionId!.Value, Token))!;
         Assert.Equal(["terrier"], entry.Resolution.Merge!.AddedTags.Select(tag => tag.Value));
+
+        Assert.Equal(1, Assert.Single(await bed.Library.MetadataHistory.GetOperationsAsync([MetadataOperationKind.DuplicateMerge], 0, 10, Token)).ItemCount);
     }
 
     [Fact]
@@ -344,6 +347,7 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     [Fact]
     public async Task Undo_Resolved_RemovedMembersComeBack_TheMergeIsReverted_AndTheEntryIsUndone()
     {
+        bed.LibraryBed.ChecksHistory = false; // A removed item loses its history (D1173) and comes back with its user values.
         var items = await AddCopiesAsync(3, hash: 7);
         await TagAsync([items[1]], "terrier");
         await SetTitleAsync(items[2], "Beach");
@@ -399,6 +403,7 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     [Fact]
     public async Task Undo_EditsMadeAfterTheMerge_Stay()
     {
+        bed.LibraryBed.ChecksHistory = false; // A removed item loses its history (D1173) and comes back with its user values.
         var items = await AddCopiesAsync(2, hash: 7);
         await SetTitleAsync(items[1], "Beach");
         await TagAsync([items[1]], "terrier");

@@ -127,11 +127,13 @@
             BorderBrush="{DynamicResource Brush.Border.Divider}"
             BorderThickness="0,1,0,0"
             Padding="{DynamicResource Padding.Panel}">
-      <DockPanel LastChildFill="False">
-        <TextBlock DockPanel.Dock="Left" Classes="Secondary" x:Name="ResultText" TextWrapping="Wrap" VerticalAlignment="Center"
+      <!-- A Grid, so the message gets all the width beside Undo: docked, it was given only its measured width and could
+           wrap its last word out of sight. -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Secondary" x:Name="ResultText" TextWrapping="Wrap" VerticalAlignment="Center"
                    Text="{Binding ResultMessage}" />
-        <Button DockPanel.Dock="Right" x:Name="UndoButton" Content="{l:Loc Bulk_Undo}" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
-      </DockPanel>
+        <Button Grid.Column="1" x:Name="UndoButton" Content="{l:Loc Bulk_Undo}" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+      </Grid>
     </Border>
 
     <ScrollViewer IsEnabled="{Binding !IsSaving}">
@@ -161,7 +163,7 @@
                               Command="{Binding UndoCommand}"
                               IsVisible="{Binding HasStagedAction}" />
                     </StackPanel>
-                    <TextBox Text="{Binding Text}"
+                    <TextBox x:Name="ValueBox" Text="{Binding Text}"
                              PlaceholderText="{Binding Placeholder}"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
@@ -224,8 +226,16 @@
             <TextBlock Classes="FieldError"
                        Text="{Binding TagError}"
                        IsVisible="{Binding TagError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ContentControl x:Name="TagHint" Content="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:TagHintViewModel">
+                  <v:TagHintView />
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
           </StackPanel>
         </Expander>
+        <v:CustomFieldsSectionView DataContext="{Binding CustomFields}" />
         <!-- Membership applies at once and is outside the draft (E11-S02-T04); the view takes its view-model from the panel. -->
         <vc:DetailsCollectionsView />
       </StackPanel>

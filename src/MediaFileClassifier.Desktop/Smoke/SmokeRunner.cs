@@ -1,4 +1,4 @@
-﻿#pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
+#pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
 #if DEBUG
 using System.Diagnostics;
 using ActivityEvent = MediaFileClassifier.Domain.Activity.ActivityEvent;
@@ -17,9 +17,11 @@ using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.Domain.Transcripts;
@@ -47,9 +49,12 @@ using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.CustomFields.CreateCustomField;
+using MediaFileClassifier.UseCases.CustomFields.DeleteCustomField;
 using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
 using MediaFileClassifier.Desktop.Platform;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
@@ -222,6 +227,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedActivityAsync();
             case "seed-duplicates":
                 return await SeedDuplicatesAsync();
+            case "seed-custom-fields":
+                return await SeedCustomFieldsAsync();
             case "seed-visual-duplicates":
                 return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
@@ -253,6 +260,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedTranscriptAsync(step.Argument);
             case "seed-runs":
                 return await SeedRunsAsync(step.Argument);
+            case "seed-history":
+                return await SeedHistoryAsync(step.Argument);
             case "seed-confidence":
                 return await SeedConfidenceAsync(step.Argument);
             case "choose-keyframe":
@@ -373,7 +382,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 var button = (Dialog() ?? throw new SmokeStepException("no dialog is open")).GetVisualDescendants()
                     .OfType<Button>()
                     .FirstOrDefault(candidate => candidate.IsEffectivelyVisible && (candidate.Name == step.Argument || candidate.Content as string == step.Argument
-                        || AutomationProperties.GetName(candidate)?.StartsWith(step.Argument + ", ", StringComparison.Ordinal) == true))
+                        || AutomationProperties.GetName(candidate) == step.Argument || AutomationProperties.GetName(candidate)?.StartsWith(step.Argument + ", ", StringComparison.Ordinal) == true))
                     ?? throw new SmokeStepException($"the dialog has no visible button '{step.Argument}'");
                 if (button.Command is { } buttonCommand)
                 {
@@ -399,7 +408,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                     return null;
                 }
 
-                if (button is CheckBox box)
+                if (button is Avalonia.Controls.Primitives.ToggleButton box)
                 {
                     box.IsChecked = box.IsChecked != true;
                     return null;
@@ -456,7 +465,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 var control = FindVisible(step.Argument)
                     ?? Dialog()?.GetVisualDescendants().OfType<Control>().FirstOrDefault(candidate => candidate.IsEffectivelyVisible && candidate.Name == step.Argument)
                     ?? throw new SmokeStepException($"no visible control '{step.Argument}'");
-                if (!control.Focus())
+                // A composite such as AutoCompleteBox or ListBox takes the focus through its text box or first row.
+                if (!control.Focus() && control.GetVisualDescendants().OfType<Control>().FirstOrDefault(part => part is TextBox or ListBoxItem)?.Focus() != true)
                 {
                     throw new SmokeStepException($"'{step.Argument}' can't take the focus");
                 }
@@ -494,6 +504,12 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 // Presses a key in the open popup (flyout, context menu or combo drop-down), on its focused control (MFC-1013).
                 var keyPopup = OpenPopup() ?? throw new SmokeStepException("no popup is open");
                 return PressKey(step.Argument, keyPopup.FocusManager?.GetFocusedElement() as Interactive ?? keyPopup);
+            case "popup-type":
+                // Types into the focused text box of the open popup, e.g. a filter of the Filters panel (MFC-521).
+                var typePopup = OpenPopup() ?? throw new SmokeStepException("no popup is open");
+                var typeTarget = typePopup.FocusManager?.GetFocusedElement() as TextBox ?? throw new SmokeStepException("the popup's focus is not on a text box");
+                typeTarget.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = step.Argument, Source = typeTarget });
+                return null;
             case "popup-shot":
                 var popup = OpenPopup() ?? throw new SmokeStepException("no popup is open");
                 Directory.CreateDirectory(options.OutputDirectory);
@@ -1019,6 +1035,53 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{await library.Duplicates.CountAsync(null, CancellationToken.None)} groups";
     }
 
+    // Fields of every kind the Custom fields dialog shows (E07-S06): values on the first four items, one of them a text
+    // that isn't a number, so a type change has an item that doesn't fit, and a deleted field with a value.
+    private async Task<string> SeedCustomFieldsAsync()
+    {
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var items = (await library.Items.GetPageAsync(0, 4, CancellationToken.None)).ToList();
+        if (items.Count < 4)
+        {
+            throw new SmokeStepException("the library needs four items");
+        }
+
+        var sender = services.GetRequiredService<ISender>();
+        async Task<Id<CustomField>> CreateAsync(string name, CustomFieldType type, string? unit = null, params string[] choices)
+        {
+            var result = await sender.Send(new CreateCustomFieldCommand(name, type, unit, choices));
+            return result.FieldId ?? throw new SmokeStepException($"the field '{name}' was refused: {result.Error}");
+        }
+
+        async Task SetAsync(int item, MetadataEdit edit)
+        {
+            var result = await sender.Send(new EditMetadataCommand([items[item].Id], [edit]));
+            if (result.Error is not null)
+            {
+                throw new SmokeStepException($"a value was refused: {result.Error}");
+            }
+        }
+
+        var eventField = await CreateAsync("Event", CustomFieldType.Choice, null, "Wedding", "Birthday", "Holiday");
+        var rating = await CreateAsync("Rating", CustomFieldType.Rating);
+        var source = await CreateAsync("Source", CustomFieldType.Text);
+        await CreateAsync("Distance", CustomFieldType.Number, "km");
+        var taken = await CreateAsync("Taken over on", CustomFieldType.Date);
+        var remarks = await CreateAsync("Remarks", CustomFieldType.Text);
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            await SetAsync(i, new MetadataEdit.SetCustomChoice(eventField, i == 0 ? "Wedding" : "Birthday"));
+            await SetAsync(i, new MetadataEdit.SetCustomField(source, CustomFieldValue.FromText(i == 0 ? "Grandma's album" : (i * 10).ToString(CultureInfo.CurrentCulture))));
+        }
+
+        await SetAsync(0, new MetadataEdit.SetCustomField(rating, CustomFieldValue.FromRating(4)));
+        await SetAsync(0, new MetadataEdit.SetCustomField(taken, CustomFieldValue.FromDate(new DateOnly(2026, 12, 24))));
+        await SetAsync(1, new MetadataEdit.SetCustomField(remarks, CustomFieldValue.FromText("Scanned")));
+        var deleted = await sender.Send(new DeleteCustomFieldCommand(remarks));
+        return deleted.Error is null ? "5 fields, 1 deleted" : throw new SmokeStepException($"the field wasn't deleted: {deleted.Error}");
+    }
+
     // Gives the first two sample images perceptual hashes two bits apart and checks them, so the library has a visual
     // near-duplicate group (E12-S02).
     private async Task<string> SeedVisualDuplicatesAsync()
@@ -1115,6 +1178,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         await library.Items.AddRangeAsync([.. old, .. added], CancellationToken.None);
         await library.Metadata.UpdateManyAsync(
             [.. old.Select(item => item.Id)],
+            new MetadataOperation(MetadataOperationKind.BulkEdit),
             metadata =>
             {
                 metadata.EditValue(DescriptiveField.Title, FieldValue.FromText("Harbour at dawn"), now);
@@ -1217,6 +1281,37 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     // Two describer runs need the AI model. This applies two completed runs as the analysis does, keeping the first as
     // the previous run, so the item has runs to compare (E08-S06): "differ" changes the title, the description, the
     // objects and the tags, and gives the title a user edit before the second run; "agree" gives both runs the same results.
+    private async Task<string> SeedHistoryAsync(string argument)
+    {
+        var parts = argument.Split(' ', 3);
+        var count = int.Parse(parts[0], CultureInfo.InvariantCulture);
+        var days = int.Parse(parts[1], CultureInfo.InvariantCulture);
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, parts[2], StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{parts[2]}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var clock = (SmokeTimeProvider)services.GetRequiredService<TimeProvider>();
+        clock.Behind = TimeSpan.FromDays(days);
+        try
+        {
+            for (var edit = 1; edit <= count; edit++)
+            {
+                var title = FieldValue.FromText(string.Create(CultureInfo.InvariantCulture, $"Seeded title {edit}"));
+                await library.Metadata.UpdateAsync(
+                    summary.Id,
+                    new MetadataOperation(MetadataOperationKind.Edit),
+                    metadata => metadata.EditValue(DescriptiveField.Title, title, clock.GetUtcNow()));
+            }
+        }
+        finally
+        {
+            clock.Behind = TimeSpan.Zero;
+        }
+
+        return $"{count} edits from {days} days ago";
+    }
+
     private async Task<string> SeedRunsAsync(string argument)
     {
         var space = argument.IndexOf(' ', StringComparison.Ordinal);
@@ -1256,7 +1351,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             : before;
         string[] tagsBefore = ["beach", "sea", "sunset"];
         string[] tagsAfter = differ ? ["beach", "dog", "sunset"] : tagsBefore;
-        await library.Metadata.UpdateAsync(summary.Id, metadata =>
+        await library.Metadata.UpdateAsync(summary.Id, new MetadataOperation(MetadataOperationKind.Edit), metadata =>
         {
             Apply(metadata, older, first, before, tagsBefore);
             if (differ)
@@ -1312,7 +1407,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     {
         if (!Enum.TryParse<MediaFileClassifier.Ui.Shell.DetailsTab>(name, ignoreCase: true, out var tab))
         {
-            throw new SmokeStepException("expected overview, technical or transcript");
+            throw new SmokeStepException("expected overview, technical, transcript or history");
         }
 
         var panel = services.GetRequiredService<DetailsPanelViewModel>();
@@ -1356,7 +1451,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         var transcript = ItemTranscript.For(run, kind, "en", segments, now);
         List<AiFieldValue> values = kind == TranscriptKind.Speech ? [AiFieldValue.For(run, DescriptiveField.Transcript, FieldValue.FromText(transcript.Text), null, now)] : [];
         var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Transcript, run.Id, now);
-        await library.AnalyzerStates.StoreTranscriptRunAsync(run, values, library.Library.Settings.RetainedPreviousRuns, state, transcript, false, CancellationToken.None);
+        await library.AnalyzerStates.StoreTranscriptRunAsync(run, values, library.Library.Settings.RetainedPreviousRuns, state, transcript, false, null, CancellationToken.None);
         return $"{kind}, {segments.Count} segments";
     }
 
@@ -1389,7 +1484,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             TagAssignment.Ai(run, TagName.From("sea"), null, now, null),
         ];
         var state = AnalyzerState.Done(summary.Id, AnalyzerKeys.Describer, run.Id, now);
-        await library.AnalyzerStates.ApplyRunAsync(run, values, tags, library.Library.Settings.RetainedPreviousRuns, state, CancellationToken.None);
+        await library.AnalyzerStates.ApplyRunAsync(run, values, tags, library.Library.Settings.RetainedPreviousRuns, state, null, CancellationToken.None);
 
         // An analysed item is Indexed, so it is in the review queue too (E08-S01, D623).
         var item = await library.Items.GetAsync(summary.Id, CancellationToken.None) ?? throw new SmokeStepException($"item '{fileName}' is gone");
@@ -1463,6 +1558,13 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     {
         SmokeScript.TryParseKey(gestureText, out var parsed);
         var gesture = parsed!;
+        var bound = (target as InputElement)?.KeyBindings.FirstOrDefault(b => b.Gesture.Key == gesture.Key && b.Gesture.KeyModifiers == gesture.KeyModifiers);
+        if (bound?.Command is { } command && command.CanExecute(bound.CommandParameter))
+        {
+            command.Execute(bound.CommandParameter);
+            return "key binding";
+        }
+
         foreach (var routedEvent in new[] { InputElement.KeyDownEvent, InputElement.KeyUpEvent })
         {
             target.RaiseEvent(new KeyEventArgs
@@ -1543,7 +1645,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         }
     }
 
-    private Window? Dialog() => window.OwnedWindows.LastOrDefault();
+    // The newest one: a dialog can ask its question in a window of its own (Custom fields, MFC-512).
+    private Window? Dialog()
+    {
+        var dialog = window.OwnedWindows.LastOrDefault();
+        while (dialog?.OwnedWindows.LastOrDefault() is { } child)
+        {
+            dialog = child;
+        }
+
+        return dialog;
+    }
 
     /// <summary>
     /// Gets the window of the open popup (a flyout, a context menu or a combo box drop-down), or <see langword="null"/>.
@@ -1552,7 +1664,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// </summary>
     private TopLevel? OpenPopup()
     {
-        foreach (var control in window.GetVisualDescendants().OfType<Control>())
+        foreach (var control in window.GetVisualDescendants().Concat(Dialog()?.GetVisualDescendants() ?? []).OfType<Control>())
         {
             Control? content = null;
             if (control is ComboBox { IsDropDownOpen: true } combo)
@@ -1562,6 +1674,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             else if (control is Button { Flyout: Avalonia.Controls.Primitives.FlyoutBase { IsOpen: true } flyout })
             {
                 content = (flyout as Flyout)?.Content as Control;
+            }
+            else if (Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(control) is Flyout { IsOpen: true } attached)
+            {
+                content = attached.Content as Control;
             }
             else if (control.ContextFlyout is Avalonia.Controls.Primitives.FlyoutBase { IsOpen: true } contextFlyout)
             {
@@ -1574,7 +1690,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
             if (content is not null && TopLevel.GetTopLevel(content) is { } top && top != window)
             {
-                return top;
+                // A drop-down open inside the flyout, e.g. the rating of the Filters panel, is on top of it (MFC-521).
+                var inner = top.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(box => box.IsDropDownOpen)?
+                    .GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault(popup => popup.IsOpen)?.Child;
+                return (inner is null ? null : TopLevel.GetTopLevel(inner)) ?? top;
             }
         }
 

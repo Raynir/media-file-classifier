@@ -40,24 +40,12 @@ public sealed class FindSimilarQueryHandler(ISearchIndex index, ILibrarySession 
         }
 
         var itemIds = request.ItemIds.Distinct().ToList();
-        var modelId = await ChooseModelAsync(library, itemIds, cancellationToken).ConfigureAwait(false);
-        if (modelId is not { } model)
+        if (await PlanAsync(library, request, filters, cancellationToken).ConfigureAwait(false) is not { } query)
         {
             return Empty(await MissingStatusAsync(library, itemIds, cancellationToken).ConfigureAwait(false));
         }
 
-        var results = await index.SearchAsync(
-            new SearchQuery
-            {
-                Vector = SearchVector.FromItems(model, itemIds),
-                Filter = request.Filters.ApplyTo(request.Filter, filters),
-                Sort = request.Sort,
-                ReverseSort = request.ReverseSort,
-                Offset = request.Offset,
-                Limit = request.Limit,
-                IncludeMatchedFields = false,
-            },
-            cancellationToken).ConfigureAwait(false);
+        var results = await index.SearchAsync(query, cancellationToken).ConfigureAwait(false);
         if (results.VectorSearchSkipped)
         {
             return new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Similar, SemanticSearchStatus.IndexNotReady, SkippedCount: results.SkippedCount);
@@ -71,8 +59,35 @@ public sealed class FindSimilarQueryHandler(ISearchIndex index, ILibrarySession 
 
         return new MediaSearchResults(results.Hits, results.TotalCount, [], SearchMode.Similar, SemanticSearchStatus.Used, SkippedCount: results.SkippedCount)
         {
+            LimitReached = results.LimitReached,
             UsedItemCount = itemIds.Count > 1 ? results.QueryItemsUsed : 0,
         };
+    }
+
+    /// <summary>
+    /// Makes the index's query of a search, for the results and for the facet counts.
+    /// </summary>
+    /// <param name="library">The open library.</param>
+    /// <param name="request">The search.</param>
+    /// <param name="filters">The registered filters.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The query, or <see langword="null"/> if no item has a vector to search with.</returns>
+    internal static async Task<SearchQuery?> PlanAsync(IOpenLibrary library, FindSimilarQuery request, FilterRegistry filters, CancellationToken cancellationToken)
+    {
+        var itemIds = request.ItemIds.Distinct().ToList();
+        return itemIds.Count == 0 || await ChooseModelAsync(library, itemIds, cancellationToken).ConfigureAwait(false) is not { } model
+            ? null
+            : new SearchQuery
+            {
+                Vector = SearchVector.FromItems(model, itemIds),
+                Filter = request.Filters.ApplyTo(request.Filter, filters),
+                Sort = request.Sort,
+                ReverseSort = request.ReverseSort,
+                SortFieldId = request.SortFieldId,
+                Offset = request.Offset,
+                Limit = request.Limit,
+                IncludeMatchedFields = false,
+            };
     }
 
     // The model whose vectors the query is in. During a model migration (E06-S07-T05) it is the active search model,

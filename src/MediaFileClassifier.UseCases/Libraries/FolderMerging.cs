@@ -4,6 +4,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Import;
+using MediaFileClassifier.UseCases.Sidecars;
+using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.UseCases.Libraries;
@@ -15,7 +17,8 @@ namespace MediaFileClassifier.UseCases.Libraries;
 /// <param name="logger">Logger.</param>
 /// <param name="jobs">Cancels the merged folders' work, if the platform has background processing.</param>
 /// <param name="hashJobs">Queues the full hashes the cancelled work didn't make.</param>
-public sealed class FolderMerging(ILogger logger, IJobSystem? jobs, FullHashJobs? hashJobs)
+/// <param name="publisher">Has the sidecars of the merged items written.</param>
+public sealed class FolderMerging(ILogger logger, IJobSystem? jobs, FullHashJobs? hashJobs, IPublisher? publisher = null)
 {
     /// <summary>
     /// Merges every indexed folder inside a folder into it.
@@ -70,8 +73,23 @@ public sealed class FolderMerging(ILogger logger, IJobSystem? jobs, FullHashJobs
 
         // Its excluded subfolders stay excluded. Its other rules give way to the parent's.
         parent.ChangeRules(parent.Rules with { ExcludePatterns = [.. parent.Rules.ExcludePatterns, .. child.Rules.ExcludePatternsUnder(relativePath)] });
+
+        // Read before the folder is gone, as the synchronizer then drops its entry.
+        var sidecars = library.Library.Settings.GetSidecarFolder(child.Id);
         var moved = await library.Folders.MergeIntoAsync(parent, child.Id, relativePath, cancellationToken).ConfigureAwait(false);
         logger.LogInformation("Merged {Child} into {Parent}: {Count} items moved", child.DisplayPath, parent.DisplayPath, moved);
+
+        // The items are the parent's now, whatever happens next.
+        await library.UpdateSettingsAsync(
+            current => current
+                .With(current.GetSidecarFolder(parent.Id).Merge(sidecars))
+                .With(new SidecarFolder(child.Id)),
+            CancellationToken.None).ConfigureAwait(false);
+        if (publisher is not null)
+        {
+            await publisher.Publish(new SidecarsNeeded([]), CancellationToken.None).ConfigureAwait(false);
+        }
+
         await QueueFullHashesAsync(library, parent, cancellationToken).ConfigureAwait(false);
     }
 

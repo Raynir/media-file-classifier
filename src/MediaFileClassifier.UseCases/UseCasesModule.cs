@@ -33,6 +33,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Search.Filters.FilterRegistry>();
         services.TryAddSingleton<Search.Query.QueryMapper>();
         services.TryAddSingleton<Infrastructure.Abstractions.AI.IAnalysisProvenanceSource, Analysis.Outdated.AnalysisProvenanceSource>();
+        services.TryAddSingleton<Search.Filters.CustomFieldFilters>();
         services.TryAddSingleton<Search.Filters.FilterStateSerializer>();
         services.TryAddSingleton<Search.Filters.FilterStatePersistence>();
         services.TryAddSingleton<Search.SearchResults.SortStatePersistence>();
@@ -51,6 +52,7 @@ public static class UseCasesModule
         services.AddSetting(Updates.UpdateSettings.Channel);
         services.TryAddSingleton<Libraries.LeaveLibrary.LibraryWorkRegistry>();
         services.TryAddSingleton<Libraries.ScheduledBackups.RestoreChoice>();
+        services.TryAddSingleton<Libraries.BackUpLibrary.RunningBackups>();
         services.TryAddTransient<Libraries.ScheduledBackups.AutomaticBackupPruner>();
         services.TryAddSingleton<Libraries.LeaveLibrary.LibrarySwitcher>();
         services.TryAddSingleton<Libraries.CheckFolderAvailability.FolderStatusChanges>();
@@ -69,6 +71,8 @@ public static class UseCasesModule
         services.TryAddSingleton<Monitoring.ReconnectCatchUp>();
         services.AddSetting(KnownSettings.QuickSyncOnOpen);
         services.AddSetting(KnownSettings.MonitoringEnabled);
+        services.AddSetting(KnownSettings.SidecarsEnabled);
+        services.AddSetting(KnownSettings.ReadsSidecars);
         services.AddSetting(KnownSettings.ConfidenceThreshold);
         services.TryAddSingleton<LibraryItemsSource>();
         services.TryAddSingleton<Metadata.UndoBulkEdit.BulkUndoStore>();
@@ -78,6 +82,9 @@ public static class UseCasesModule
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Activity.ActivityJobRecorder>());
         services.TryAddSingleton<Pairs.ItemPairUpdater>();
         services.TryAddSingleton<Pairs.ItemPairMaintainer>();
+        services.TryAddSingleton<Sidecars.SidecarFolderWriter>();
+        services.TryAddSingleton<Sidecars.SidecarImporter>();
+        services.TryAddSingleton<Sidecars.SidecarSynchronizer>();
         services.TryAddSingleton<Duplicates.Visual.VisualDuplicateDetector>();
         services.TryAddSingleton<Duplicates.DuplicateGroupMaintainer>();
         services.TryAddSingleton<Embeddings.ItemEmbeddingAnalyzer>();
@@ -94,6 +101,8 @@ public static class UseCasesModule
         services.TryAddSingleton<Analysis.AutoAnalyze.AutoAnalyzeBatcher>();
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Analysis.AutoAnalyze.AutoAnalyzeBatcher>());
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
+        services.AddSetting(KeyframeSettings.DetectScenes);
+        services.AddSetting(KeyframeSettings.FullDetectionMinutes);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 
         // Model tier from the hardware (E19-S03-T04).
@@ -123,6 +132,7 @@ public static class UseCasesModule
 
         // Library package import (E07-S09-T03).
         services.TryAddSingleton<LibraryPackages.PackageImports>();
+        services.TryAddSingleton<CustomFields.CustomFieldChanges>();
         services.TryAddSingleton<Libraries.RestoreLibrary.KeptLibraryCleanup>();
         services.TryAddSingleton<Libraries.RestoreLibrary.LibraryRestorer>();
         services.TryAddSingleton<LibraryPackages.ImportPackage.PackageItemMatcher>();
@@ -132,6 +142,10 @@ public static class UseCasesModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Maintenance.RedoPictures.RedoPictureStage>());
         services.TryAddSingleton<Maintenance.RedoOnDecoderAvailable>();
         services.TryAddSingleton<Tags.TagNormalizer>();
+        services.TryAddSingleton<Tags.Operations.TagOperationQueue>();
+        services.TryAddSingleton<Metadata.History.Pruning.MetadataHistoryPruner>();
+        services.TryAddSingleton<Tags.Operations.TagOperationRequests>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Tags.Operations.TagOperationStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStageHandler, Analysis.Pipeline.AnalysisStage>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExceptionClassifier, ImportExceptionClassifier>());
         return services;

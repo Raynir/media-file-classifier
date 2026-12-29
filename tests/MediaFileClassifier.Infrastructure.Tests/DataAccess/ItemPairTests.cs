@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -257,6 +258,37 @@ public sealed partial class ItemPairTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CustomValues_MoveToTheJpeg_AndBackToTheRaw_WhenThePairEnds()
+    {
+        var note = new CustomField { Id = Id<CustomField>.New(), Name = "Note", Type = CustomFieldType.Text };
+        var stars = new CustomField { Id = Id<CustomField>.New(), Name = "Stars", Type = CustomFieldType.Rating };
+        await Library.CustomFields.AddAsync(note, [], Token);
+        await Library.CustomFields.AddAsync(stars, [], Token);
+        var raw = await AddAsync("a/IMG_1.CR3");
+        await SetAsync(raw, note, CustomFieldValue.FromText("lighthouse"));
+        await SetAsync(raw, stars, CustomFieldValue.FromRating(2));
+        var jpeg = await AddAsync("a/IMG_1.jpg");
+        await updater.UpdateAsync(Library, [], Token);
+
+        Assert.Equal("lighthouse", await NoteAsync(jpeg));
+        Assert.Equal([jpeg.Id], await SearchAsync(new SearchQuery { Text = "lighthouse" }));
+
+        await SetAsync(jpeg, note, CustomFieldValue.FromText("harbour"));
+        await SetAsync(jpeg, stars, null);
+        await SetStatusAsync(jpeg, MediaItemStatus.Missing);
+        await updater.UpdateAsync(Library, [], Token);
+
+        Assert.Equal("harbour", await NoteAsync(raw));
+        Assert.Null((await Library.Metadata.GetAsync(raw.Id, Token)).GetCustomValue(stars.Id));
+        Assert.Contains(raw.Id, await SearchAsync(new SearchQuery { Text = "harbour" }));
+
+        Task SetAsync(MediaItem item, CustomField field, CustomFieldValue? value) =>
+            Library.Metadata.UpdateAsync(item.Id, metadata => metadata.SetCustomValue(field.Id, value, bed.Library.Clock.Tick()), Token);
+
+        async Task<string?> NoteAsync(MediaItem item) => (await Library.Metadata.GetAsync(item.Id, Token)).GetCustomValue(note.Id)?.Text;
+    }
+
+    [Fact]
     public async Task BothMissing_StayAPair()
     {
         var (raw, jpeg) = await AddPairAsync();
@@ -489,7 +521,7 @@ public sealed partial class ItemPairTests : IAsyncLifetime
         await bed.Session.SetCurrentAsync(Library);
         await updater.UpdateAsync(Library, [], Token);
 
-        Assert.Equal(33, Library.Library.SchemaVersion);
+        Assert.Equal(Domain.Libraries.Library.CurrentSchemaVersion, Library.Library.SchemaVersion);
         Assert.Equal(jpeg.Id, await MainOfAsync(raw));
         await AssertEditedAsync(jpeg, "kept");
         Assert.Equal([jpeg.Id], await SearchAsync(new SearchQuery { Text = "IMG" }));

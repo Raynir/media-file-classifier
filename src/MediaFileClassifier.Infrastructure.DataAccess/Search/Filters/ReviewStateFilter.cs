@@ -11,7 +11,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// filter, the count and the dot agree. Several can be chosen; an item matches when it has any of them. Unknown values are ignored, and a value with
 /// none known matches nothing.
 /// </summary>
-internal sealed class ReviewStateFilter : FilterDefinition<MultiSelectValue>, IFilterOptions
+internal sealed class ReviewStateFilter : FilterDefinition<MultiSelectValue>, IListFacet
 {
     /// <summary>
     /// The filter's ID.
@@ -53,7 +53,7 @@ internal sealed class ReviewStateFilter : FilterDefinition<MultiSelectValue>, IF
     public override string DisplayNameKey => "Filter_Review";
 
     /// <inheritdoc />
-    public override int Order => 510;
+    public override int Order => 500;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.MultiSelect;

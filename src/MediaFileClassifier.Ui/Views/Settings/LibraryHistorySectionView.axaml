@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.LibraryHistorySectionView"
+             x:DataType="vm:LibraryHistorySectionViewModel">
+  <!-- The period, the space used and Clear history… (E07-S07, design section 5). Questions are asked in place; focus
+       goes to Cancel, so Enter never deletes by accident (D1297). -->
+  <StackPanel Spacing="{DynamicResource Space.S}">
+    <TextBlock Classes="Secondary"
+               IsVisible="{Binding !HasLibrary}"
+               Text="{l:Loc History_Settings_NoLibrary}"
+               TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+      <TextBlock Text="{l:Loc History_Settings_Keep}" VerticalAlignment="Center" />
+      <ComboBox x:Name="RetentionBox"
+                MinWidth="140"
+                ItemsSource="{Binding Options}"
+                SelectedItem="{Binding SelectedOption}"
+                IsEnabled="{Binding CanChoose}"
+                AutomationProperties.Name="{l:Loc History_Settings_Keep}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:HistoryRetentionOption">
+            <TextBlock Text="{Binding Label}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </StackPanel>
+    <TextBlock Classes="Secondary" Text="{l:Loc History_Settings_Help}" TextWrapping="Wrap" />
+    <WrapPanel ItemSpacing="{DynamicResource Space.M}" LineSpacing="{DynamicResource Space.S}">
+      <Button x:Name="ClearHistoryButton"
+              Content="{l:Loc History_Settings_Clear}"
+              Command="{Binding AskClearCommand}" />
+      <TextBlock x:Name="SizeText"
+                 Classes="Secondary"
+                 VerticalAlignment="Center"
+                 Text="{Binding SizeText}" />
+    </WrapPanel>
+    <StackPanel x:Name="Prompt" IsVisible="{Binding IsAsking}" Spacing="{DynamicResource Space.S}">
+      <TextBlock x:Name="QuestionText" Text="{Binding Question}" TextWrapping="Wrap" />
+      <TextBlock x:Name="QuestionDetailText" Text="{Binding QuestionDetail}" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="CancelDeleteButton" Content="{l:Loc History_Settings_Cancel}" Command="{Binding CancelDeleteCommand}" />
+        <Button x:Name="ConfirmDeleteButton" Content="{l:Loc History_Settings_Delete}" Command="{Binding ConfirmDeleteCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <StackPanel x:Name="BusyPanel" IsVisible="{Binding IsDeleting}" Spacing="{DynamicResource Space.XS}">
+      <TextBlock Text="{l:Loc History_Settings_Busy}" />
+      <ProgressBar IsIndeterminate="True" AutomationProperties.Name="{l:Loc History_Settings_Busy}" />
+    </StackPanel>
+    <TextBlock x:Name="StatusText"
+               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               Text="{Binding Status}"
+               TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,189 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:v="using:MediaFileClassifier.Ui.Views.Details"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Details"
+             x:Class="MediaFileClassifier.Ui.Views.Details.HistoryTabView"
+             x:DataType="vm:HistoryTabViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox#Changes ListBoxItem" x:DataType="vm:HistoryChangeViewModel">
+      <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <!-- The card shows which change is selected: the item's own highlight would only fill the day heading above it. -->
+    <Style Selector="ListBox#Changes ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.HistoryCard">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Divider}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Compact}" />
+    </Style>
+    <Style Selector="ListBox#Changes ListBoxItem:selected Border.HistoryCard">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="TextBlock.HistoryLabel">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+      <Setter Property="MinWidth" Value="32" />
+    </Style>
+    <!-- A value reads as text; clicking it shows all of it. -->
+    <Style Selector="ToggleButton.HistoryValue">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="ToggleButton.HistoryValue /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    </Style>
+    <Style Selector="ToggleButton.HistoryValue TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="MaxLines" Value="2" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="ToggleButton.HistoryValue:checked TextBlock">
+      <Setter Property="MaxLines" Value="0" />
+    </Style>
+    <Style Selector="Border.Skeleton">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <TextBlock x:Name="ShowingText"
+               Classes="Secondary"
+               Margin="{DynamicResource Padding.Panel}"
+               Text="{Binding Showing}"
+               TextTrimming="CharacterEllipsis"
+               IsVisible="{Binding HasShowing}" />
+
+    <Panel Grid.Row="1">
+      <ListBox x:Name="Changes"
+               ItemsSource="{Binding Changes}"
+               SelectedItem="{Binding SelectedChange}"
+               IsVisible="{Binding HasChanges}"
+               Background="Transparent"
+               Padding="{DynamicResource Padding.Callout}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               AutomationProperties.Name="{l:Loc Details_Tab_History}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:HistoryChangeViewModel">
+            <StackPanel Spacing="{DynamicResource Space.XS}">
+              <TextBlock Classes="Secondary" FontWeight="{DynamicResource FontWeight.Label}" Text="{Binding Day}" IsVisible="{Binding HasDay}" />
+              <Border Classes="HistoryCard">
+                <StackPanel Spacing="{DynamicResource Space.XS}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                    <PathIcon Width="14" Height="14" VerticalAlignment="Top" Margin="{DynamicResource Padding.Row}"
+                              Data="{Binding IconKey, Converter={x:Static v:IconKeyConverter.Instance}}" />
+                    <TextBlock Grid.Column="1" FontWeight="{DynamicResource FontWeight.Label}" TextWrapping="Wrap" Text="{Binding Title}" />
+                    <TextBlock Grid.Column="2" Classes="Secondary" Text="{Binding Time}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBlock Classes="Secondary" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Model}" IsVisible="{Binding HasModel}" />
+                    <Button Grid.Column="1"
+                            x:Name="RestoreAll"
+                            Classes="RestoreAll"
+                            Content="{l:Loc History_RestoreAll}"
+                            IsVisible="{Binding CanRestoreAll}"
+                            AutomationProperties.Name="{Binding RestoreAllName}" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding VisibleRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HistoryRowViewModel">
+                        <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Padding.Field}" AutomationProperties.Name="{Binding AutomationName}">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBlock Classes="FieldLabel" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Label}" />
+                            <Panel Grid.Column="1">
+                              <Button Classes="RestoreRow"
+                                      Content="{l:Loc History_Restore}"
+                                      IsVisible="{Binding CanRestore}"
+                                      AutomationProperties.Name="{Binding RestoreName}" />
+                              <TextBlock Classes="Tertiary" Text="{Binding Blocked}" IsVisible="{Binding !CanRestore}" />
+                            </Panel>
+                          </Grid>
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="{Binding HasWas}">
+                            <TextBlock Classes="HistoryLabel" Text="{l:Loc History_Was}" />
+                            <ToggleButton Grid.Column="1" Classes="HistoryValue">
+                              <TextBlock Text="{Binding Was}" />
+                            </ToggleButton>
+                            <TextBlock Grid.Column="2" Classes="Tertiary Caption" Text="{Binding WasSource}" IsVisible="{Binding HasWasSource}" />
+                          </Grid>
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" IsVisible="{Binding HasNow}">
+                            <TextBlock Classes="HistoryLabel" Text="{l:Loc History_Now}" />
+                            <ToggleButton Grid.Column="1" Classes="HistoryValue">
+                              <TextBlock Text="{Binding Now}" />
+                            </ToggleButton>
+                            <TextBlock Grid.Column="2" Classes="Tertiary Caption" Text="{Binding NowSource}" IsVisible="{Binding HasNowSource}" />
+                          </Grid>
+                          <TextBlock Text="{Binding Tags}" TextWrapping="Wrap" IsVisible="{Binding IsTags}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button x:Name="More"
+                          Classes="More"
+                          Content="{Binding MoreText}"
+                          IsVisible="{Binding HasMore}"
+                          Command="{Binding $parent[ListBox].((vm:HistoryTabViewModel)DataContext).ToggleOpenCommand}"
+                          CommandParameter="{Binding}"
+                          AutomationProperties.Name="{Binding MoreText}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel x:Name="Skeleton" Spacing="{DynamicResource Space.M}" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding IsLoading}">
+        <Border Classes="Skeleton" Width="220" />
+        <Border Classes="Skeleton" Width="160" />
+        <Border Classes="Skeleton" Width="240" />
+      </StackPanel>
+
+      <StackPanel x:Name="EmptyState" Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Padding.Panel}" VerticalAlignment="Center" IsVisible="{Binding IsEmpty}">
+        <PathIcon Width="32" Height="32" Data="{StaticResource Icon.History}" Foreground="{DynamicResource Brush.Text.Tertiary}" />
+        <TextBlock HorizontalAlignment="Center" FontWeight="{DynamicResource FontWeight.Label}" Text="{l:Loc History_EmptyTitle}" />
+        <TextBlock Classes="Secondary" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Text="{l:Loc History_EmptyBody}" />
+      </StackPanel>
+
+      <StackPanel x:Name="FailedState" Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding IsFailed}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <PathIcon Width="16" Height="16" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Missing.Foreground}" />
+          <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{l:Loc History_Failed}" />
+        </Grid>
+        <Button x:Name="Retry" HorizontalAlignment="Left" Content="{l:Loc History_TryAgain}" Command="{Binding RetryCommand}" />
+      </StackPanel>
+    </Panel>
+
+    <WrapPanel Grid.Row="2" x:Name="FooterLine" Margin="{DynamicResource Padding.Panel}" IsVisible="{Binding HasFooter}">
+      <TextBlock Classes="Secondary" VerticalAlignment="Center" Margin="{DynamicResource Padding.Chip}" TextWrapping="Wrap" Text="{Binding Footer}" />
+      <HyperlinkButton x:Name="ChangeRetention"
+                       Padding="{DynamicResource Padding.None}"
+                       Content="{l:Loc History_Change}"
+                       Command="{Binding ChangeRetentionCommand}"
+                       IsVisible="{Binding CanChangeRetention}" />
+    </WrapPanel>
+  </Grid>
+</UserControl>

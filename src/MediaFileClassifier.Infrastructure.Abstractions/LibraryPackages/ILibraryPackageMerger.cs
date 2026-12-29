@@ -2,6 +2,8 @@ using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.Domain.Metadata.History;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 
@@ -20,6 +22,7 @@ public interface ILibraryPackageMerger
     /// <param name="pairs">The package item and the library item it merges into. A package item matched to several
     /// library items comes once per library item; several package items for one library item merge one after the
     /// other.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="options">Whether to merge the library's own data too, and which embeddings to take.</param>
     /// <param name="progress">Gets the number of pairs merged so far, now and then.</param>
     /// <param name="cancellationToken">Cancels the merge, which rolls it back.</param>
@@ -27,6 +30,7 @@ public interface ILibraryPackageMerger
     Task<PackageMergeResult> MergeAsync(
         string packagePath,
         IReadOnlyList<PackageMergePair> pairs,
+        MetadataOperation operation,
         PackageMergeOptions? options = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
@@ -36,10 +40,12 @@ public interface ILibraryPackageMerger
     /// action, so the values count as changed now, like an edit.
     /// </summary>
     /// <param name="conflicts">The conflicts whose incoming value replaces the library's.</param>
+    /// <param name="operation">The operation the change belongs to, for the edit history.</param>
     /// <param name="cancellationToken">Cancels the write, which rolls it back.</param>
     /// <returns>The library items that changed; an item no longer in the library is left out.</returns>
     Task<IReadOnlyList<Id<MediaItem>>> TakeIncomingAsync(
         IReadOnlyList<PackageMergeConflict> conflicts,
+        MetadataOperation operation,
         CancellationToken cancellationToken = default);
 }
 
@@ -86,8 +92,13 @@ public sealed record PackageMergeOptions
     public Func<ModelRegistration, bool>? IsSearchModel { get; init; }
 
     /// <summary>
+    /// Gets whether a name belongs to a built-in field, so a custom field can't have it.
+    /// </summary>
+    public Func<string, bool> IsBuiltInFieldName { get; init; } = _ => false;
+
+    /// <summary>
     /// Gets how a saved search's filters are rewritten for this library, from the package's filters and the library's
-    /// collection of each package collection; by default they stay as they are.
+    /// ID of each collection, custom field and choice of the package; by default they stay as they are.
     /// </summary>
     public Func<string, IReadOnlyDictionary<Guid, Guid>, PackageFilterMapping> MapFilters { get; init; } = (filters, _) => new(filters, 0);
 
@@ -227,6 +238,9 @@ public enum PackageItemChangeKinds
 
     /// <summary>The item was added to a collection.</summary>
     Collections = 256,
+
+    /// <summary>A custom field value was added.</summary>
+    CustomFields = 512,
 }
 
 /// <summary>
@@ -257,6 +271,18 @@ public sealed record PackageLibraryDataResult
 
     /// <summary>Gets the added saved searches that lost a folder or collection of their filters.</summary>
     public int SavedSearchesWithDroppedFilters { get; init; }
+
+    /// <summary>Gets the custom fields added.</summary>
+    public int CustomFieldsAdded { get; init; }
+
+    /// <summary>Gets the added custom fields that got another name, because theirs is in use with another type or unit.</summary>
+    public int CustomFieldsRenamed { get; init; }
+
+    /// <summary>Gets the package's custom fields that joined one of the library's.</summary>
+    public int CustomFieldsMatched { get; init; }
+
+    /// <summary>Gets the choices added to the library's own custom fields.</summary>
+    public int CustomFieldChoicesAdded { get; init; }
 }
 
 /// <summary>
@@ -275,6 +301,7 @@ public sealed record PackageLibraryDataResult
 /// <param name="IncomingOtherForm">The incoming tag's form in the other language, for a taken <see cref="PackageConflictKind.Tag"/>;
 /// missing when it has none or the conflict was stored before the forms were.</param>
 /// <param name="IncomingIsOtherFormDerived">Whether <paramref name="IncomingOtherForm"/> was derived from the dictionary.</param>
+/// <param name="CustomFieldId">The library's custom field, for a custom field value; <paramref name="Incoming"/> is then its <see cref="CustomFieldValue.ToLogValue"/>.</param>
 public sealed record PackageMergeConflict(
     Id<MediaItem> TargetItemId,
     Guid PackageItemId,
@@ -286,7 +313,8 @@ public sealed record PackageMergeConflict(
     ReviewOutcome? IncomingOutcome = null,
     DateTimeOffset? IncomingChangedAt = null,
     string? IncomingOtherForm = null,
-    bool IncomingIsOtherFormDerived = false);
+    bool IncomingIsOtherFormDerived = false,
+    Id<CustomField>? CustomFieldId = null);
 
 /// <summary>
 /// What a <see cref="PackageMergeConflict"/> is about.
@@ -312,4 +340,9 @@ public enum PackageConflictKind
     /// A review status or outcome that differs, with equal or no change times.
     /// </summary>
     ReviewStatus,
+
+    /// <summary>
+    /// A custom field value that differs on both sides.
+    /// </summary>
+    CustomField,
 }

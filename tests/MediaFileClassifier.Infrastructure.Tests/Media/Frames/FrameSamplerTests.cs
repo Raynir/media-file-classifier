@@ -5,6 +5,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Hashing;
 using MediaFileClassifier.Infrastructure.Media.Frames;
+using MediaFileClassifier.Infrastructure.Media.Metadata;
+using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using Microsoft.Extensions.DependencyInjection;
 using static MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails.ThumbnailTestSupport;
@@ -86,6 +88,67 @@ public sealed class FrameSamplerTests
     public async Task SampleAsync_VideoAnalysisUnavailable_GivesAWarning()
     {
         var sample = await SampleAsync(SampleMedia.ShortVideo, videoAnalysis: false);
+
+        Assert.Empty(sample.Frames);
+        Assert.Equal(FrameSamplingWarnings.FrameSamplingFfmpegUnavailable, Assert.Single(sample.Warnings).Code);
+    }
+
+    [Fact]
+    public async Task SampleAsync_DetectScenes_ReadsEveryScene()
+    {
+        RequireFfmpeg();
+        using var folder = new TemporaryFolder();
+        var video = await CreateSceneVideoAsync(folder.Path);
+
+        var uniform = await SampleAsync(video);
+        var scenes = await SampleAsync(video, Scenes);
+
+        // The scenes are 0-12, 12-13, 13-14 and 14-20 s.
+        Assert.Equal([2.5, 7.5, 12.5, 17.5], uniform.Frames.Select(frame => frame.Timestamp.TotalSeconds));
+        Assert.Equal([6, 12.5, 13.5, 17], scenes.Frames.Select(frame => frame.Timestamp.TotalSeconds));
+    }
+
+    [Fact]
+    public async Task SampleAsync_DetectScenes_WithoutSceneChanges_IsUniform()
+    {
+        RequireFfmpeg();
+
+        var uniform = await SampleAsync(SampleMedia.StaticCameraVideo);
+        var scenes = await SampleAsync(SampleMedia.StaticCameraVideo, Scenes);
+
+        Assert.Equal(uniform.FramesRead, scenes.FramesRead);
+        Assert.Equal(uniform.Frames.Select(frame => frame.Timestamp), scenes.Frames.Select(frame => frame.Timestamp));
+    }
+
+    [Fact]
+    public async Task SampleAsync_SceneDetectionTimesOut_IsUniform()
+    {
+        RequireFfmpeg();
+        using var folder = new TemporaryFolder();
+        var video = await CreateSceneVideoAsync(folder.Path);
+
+        var sample = await SampleAsync(video, Scenes with { SceneDetectionTimeout = TimeSpan.FromTicks(1) });
+
+        Assert.Empty(sample.Warnings);
+        Assert.Equal([2.5, 7.5, 12.5, 17.5], sample.Frames.Select(frame => frame.Timestamp.TotalSeconds));
+    }
+
+    [Fact]
+    public async Task SampleAsync_CancelledInSceneDetection_Throws_InsteadOfFallingBack()
+    {
+        RequireFfmpeg();
+        using var services = CreateServices();
+        var content = Content(SampleMedia.ActionVideo);
+        var (format, metadata) = await InspectAsync(services, content, "video-action.mp4");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => services.GetRequiredService<IFrameSampler>()
+            .SampleAsync(content, format, metadata, Scenes, new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
+    public async Task SampleAsync_DetectScenes_VideoAnalysisUnavailable_GivesAWarning()
+    {
+        var sample = await SampleAsync(SampleMedia.ActionVideo, Scenes, videoAnalysis: false);
 
         Assert.Empty(sample.Frames);
         Assert.Equal(FrameSamplingWarnings.FrameSamplingFfmpegUnavailable, Assert.Single(sample.Warnings).Code);
@@ -198,6 +261,26 @@ public sealed class FrameSamplerTests
         var keyframe = frame.ToKeyframe(itemId);
 
         Assert.Equal((itemId, 2, TimeSpan.FromSeconds(2.5), (int?)7, (ulong?)0xABCD), (keyframe.ItemId, keyframe.Index, keyframe.Timestamp, keyframe.FrameNumber, keyframe.PerceptualHash));
+    }
+
+    private static FrameSamplingOptions Scenes => FrameSamplingOptions.Default with { DetectScenes = true };
+
+    private static async Task<string> CreateSceneVideoAsync(string folder)
+    {
+        var path = Path.Combine(folder, "scenes.mp4");
+        string[] arguments =
+        [
+            "-nostdin", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=12",
+            "-f", "lavfi", "-i", "smptebars=size=160x120:rate=10:duration=1",
+            "-f", "lavfi", "-i", "mandelbrot=size=160x120:rate=10,trim=duration=1",
+            "-f", "lavfi", "-i", "rgbtestsrc=size=160x120:rate=10:duration=6",
+            "-filter_complex", "[0]format=yuv420p,setsar=1[a];[1]format=yuv420p,setsar=1[b];[2]format=yuv420p,setsar=1[c];[3]format=yuv420p,setsar=1[d];[a][b][c][d]concat=n=4",
+            path,
+        ];
+        await SceneDetector.RunAsync(
+            new FfprobeLocator(FfprobeLocator.GetDefaultSearchDirectories()).FindFfmpegFolder()!, arguments, TimeSpan.FromSeconds(60), Token);
+        return path;
     }
 
     private static async Task<FrameSample> SampleAsync(string path, FrameSamplingOptions? options = null, bool videoAnalysis = true)

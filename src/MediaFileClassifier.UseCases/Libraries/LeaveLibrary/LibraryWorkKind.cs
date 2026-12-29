@@ -11,7 +11,8 @@ public enum LibraryWorkKind
     MetadataExport,
 
     /// <summary>
-    /// A bulk action in the review queue. The items done so far keep their changes.
+    /// A bulk action in the review queue, or the undo of an operation from the edit history. The items done so far keep
+    /// their changes.
     /// </summary>
     BulkAction,
 

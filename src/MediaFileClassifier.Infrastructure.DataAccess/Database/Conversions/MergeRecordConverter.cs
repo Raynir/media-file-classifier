@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -30,7 +31,10 @@ internal sealed class MergeRecordConverter()
                 [.. record.Fields.Select(field => new MergedFieldJson(field.Field.ToString(), ToJson(field.Before), ToJson(field.After)!))],
                 record.FavoriteAdded,
                 record.AddedCollections.Count == 0 ? null : [.. record.AddedCollections.Select(id => id.ToString())],
-                record.PairItems.Count == 0 ? null : [.. record.PairItems.Select(id => id.ToString())]),
+                record.PairItems.Count == 0 ? null : [.. record.PairItems.Select(id => id.ToString())],
+                record.CustomValues.Count == 0
+                    ? null
+                    : [.. record.CustomValues.Select(value => new MergedCustomValueJson(value.FieldId.ToString(), value.Value.ToLogValue().Text, value.UpdatedAt))]),
             MergeRecordJsonContext.Default.MergeRecordJson);
 
     /// <summary>
@@ -62,6 +66,13 @@ internal sealed class MergeRecordConverter()
         {
             AddedCollections = [.. (stored.AddedCollections ?? []).Select(Id<Collection>.Parse)],
             PairItems = [.. (stored.PairItems ?? []).Select(Id<MediaItem>.Parse)],
+            CustomValues =
+            [
+                .. (stored.CustomValues ?? [])
+                    .Select(value => (Id: Id<CustomField>.Parse(value.Field), Value: CustomFieldValue.FromLogValue(FieldValue.FromText(value.Value)), value.At))
+                    .Where(value => value.Value is not null)
+                    .Select(value => new CustomFieldEntry(value.Id, value.Value!, value.At)),
+            ],
         };
     }
 
@@ -94,7 +105,23 @@ internal sealed class MergeRecordComparer()
 /// <param name="FavoriteAdded">Whether the keeper was marked favorite.</param>
 /// <param name="AddedCollections">The collections the keeper was added to; missing in entries written before schema 26.</param>
 /// <param name="PairItems">The files of the keeper's pair; missing when it had none, and in entries written before 1.9.0.</param>
-internal sealed record MergeRecordJson(string[]? AddedTags, string[]? UnrejectedTags, MergedFieldJson[]? Fields, bool FavoriteAdded, string[]? AddedCollections = null, string[]? PairItems = null);
+/// <param name="CustomValues">The values of custom fields added; missing when there were none, and in entries written before 1.10.0.</param>
+internal sealed record MergeRecordJson(
+    string[]? AddedTags,
+    string[]? UnrejectedTags,
+    MergedFieldJson[]? Fields,
+    bool FavoriteAdded,
+    string[]? AddedCollections = null,
+    string[]? PairItems = null,
+    MergedCustomValueJson[]? CustomValues = null);
+
+/// <summary>
+/// Stored shape of a custom value a merge added.
+/// </summary>
+/// <param name="Field">The field's ID.</param>
+/// <param name="Value">The value as the edit history stores it.</param>
+/// <param name="At">When it was set.</param>
+internal sealed record MergedCustomValueJson(string Field, string Value, DateTimeOffset At);
 
 /// <summary>
 /// Stored shape of a <see cref="MergedFieldChange"/>.

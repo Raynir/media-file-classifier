@@ -33,6 +33,8 @@ How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (M
 | `TemporaryFolder`, `TemporaryLibrary` | `Testing` | Disposable temp folder, and a library in one |
 | `TestPerformance` | `Testing` | Whether performance bounds are asserted (`MFC_PERF_TESTS=1`), see [Timing tests](#timing-tests-and-parallelism) |
 | `TestWait`, `ManualClock` | `Testing` | Waiting for a condition, and the one fake `TimeProvider`; see [Waiting in tests](#waiting-in-tests) |
+| `UnloggedWriteExtensions` | `Testing` | The metadata writes without a `MetadataOperation`, for tests that only set values up. They are logged as edits; production code has to say what it does |
+| `HistoryCheck` | `Infrastructure.Tests` | Finds values that differ from what the edit history says. `LibraryTestBed` runs it on dispose; set `ChecksHistory = false` when a test writes rows straight into the tables |
 | `TestLocalizer.EnUs()`, `FakeModelDialogs`, `TestServices`, `NoThumbnails` | `Ui.Tests` | Need the `Ui` project, so they can't live in `Testing` |
 
 ### Naming shared helpers
@@ -291,7 +293,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `command <id>` | Runs an app command by ID, e.g. `view.details-expanded`, `view.theme-dark`, `item.open` (see `CommandRegistry` and the `*Commands` classes). Fails if it's disabled. |
 | `focus <control>` | Focuses a control by `x:Name` or type name, e.g. `focus SearchBox`; a control of the open dialog or settings window is found by `x:Name`. |
 | `scroll-to <control>` | Scrolls the control with that `x:Name` or type name into view in its scroll viewer, e.g. `scroll-to TagInput` for a panel longer than the window. |
-| `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. |
+| `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. When the control has a matching key binding (`KeyBindings`), the step runs its command instead, because Avalonia runs bindings only for real input. Bindings of its parents are not run. |
 | `type <text>` | Types text into the focused control. |
 | `wait <duration>` | Waits, e.g. `wait 500ms`, `wait 2s`. |
 | `wait-for <condition> [timeout]` | Waits for `idle` (no pending jobs), `items <n>`, `visible <control>` or `hidden <control>` (by `x:Name` or type name), `dialog-visible <control>` (in the newest dialog, e.g. a confirmation opened from the settings window), `dialog`, `no-dialog`, `popup` or `no-popup`; default 30 s. |
@@ -299,9 +301,11 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `seed-duplicates` | Gives the first four items two shared content hashes and groups them, so the library has two Open duplicate groups (E12-S05): the library information window shows them, and the Has duplicates filter keeps those four items. |
 | `nav <key or label>` | Picks a navigation entry by its key (or its label, e.g. a collection's name), as a click does, e.g. `nav duplicates` or `nav favorites` (E12-S05-T03). Fails for an unknown key. |
 | `seed-visual-duplicates` | Gives the first two images perceptual hashes two bits apart and checks them, so the library has a visual near-duplicate group (E12-S02) for the Duplicates view. |
+| `seed-custom-fields` | Creates the fields Event (choice), Rating, Source (text) and Distance (number, km) with values on the first four items, and a deleted field Remarks, for the Custom fields dialog (`start library.customFields`; E07-S06). One Source value isn't a number, so changing Source to Number doesn't fit. |
+| `seed-history <edits> <days> <file name>` | Gives the item that many title edits dated that many days ago, so the History tab has older pages and a shorter history period has entries to delete. |
 | `seed-runs differ\|agree\|staged <file name>` | Applies two completed describer runs to the item, as the analysis does (that otherwise needs the AI model), keeping the first as its previous run, so Details offers Compare AI runs (E08-S06). `differ` changes the title, description, objects and tags between the runs and gives the title a user edit; `agree` gives both runs the same results; `staged` is `differ` with the second run staged (E08-S06-T03). The item is marked Indexed, so it is in the review and New suggestions queues. Seed before selecting the item. |
 | `seed-keyframes <file name>` | Samples the item's video or animation and stores its keyframes and their pictures, as the analysis does (keyframes otherwise need the AI model). The item's details must be reloaded to show them: select another item, then this one. |
-| `details-tab overview\|technical\|transcript` | Opens that tab of the details panel for the shown item (the tab strip can't take the focus); fails when the tab isn't offered for the item, e.g. Transcript for an image (E06-S09-T06). |
+| `details-tab overview\|technical\|transcript\|history` | Opens that tab of the details panel for the shown item (the tab strip can't take the focus); fails when the tab isn't offered for the item, e.g. Transcript for an image (E06-S09-T06). |
 | `seed-transcript speech\|nospeech\|noaudio <file name>` | Stores what the transcript analyzer stores for the video: an English transcript of six lines, or the no-speech or no-audio result, as the analysis does (that otherwise needs FFmpeg and a Whisper model; E06-S09-T06). Reload the details (select another item, then this one) to show the Transcript tab. |
 | `seed-match <video> <image>` | Stores vectors of a small smoke model for a video with seeded keyframes and for an image, so that `item.find-similar` from the image finds the video at its last keyframe (E09-S06-T03): the match bar and the best keyframe show when the video is then selected. |
 | `click-match-row <label>` | Does what a click on that row of the details panel's "Why it matched" card does, e.g. `click-match-row Description`: scrolls the editor field to the view and focuses it; fails without such a row or for a row with no field (MFC-1181). |
@@ -320,7 +324,8 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `dialog-click <button>` | Clicks a button of the open dialog, by its `x:Name`, its text or the start of its accessible name before a comma (a row of the collection picker), e.g. `dialog-click Remove`; a radio button is checked (MFC-830) and a check box is toggled (MFC-144). Fails if it's disabled. |
 | `dialog-key <gesture>` | Presses a key on the open dialog's focused control, e.g. `dialog-key Tab`; the report names the control that had the focus (MFC-131). |
 | `dialog-focus <control>` | Fails unless the open dialog's focus is on the control with that `x:Name` or type name, e.g. `dialog-focus CancelButton`: a dialog focuses its first input or default button when it opens (MFC-1012). |
-| `popup-key <gesture>` | Presses a key on the focused control of the open popup (a flyout, a context menu or a combo drop-down), e.g. `popup-key Tab`; the report names the control that had the focus. `key` goes to the main window's focused control, which is not in the popup (MFC-1013). |
+| `popup-key <gesture>` | Presses a key on the focused control of the open popup (a flyout, a context menu or a combo drop-down), e.g. `popup-key Tab`; the report names the control that had the focus. A drop-down open inside a flyout is the open popup. `key` goes to the main window's focused control, which is not in the popup (MFC-1013). |
+| `popup-type <text>` | Types text into the focused text box of the open popup, e.g. a filter in the Filters panel (MFC-521). |
 | `popup-shot <name>` | Saves `<name>.png` of the open popup. |
 | `dialog-type <text>` | Types text into the open dialog's focused text box, e.g. a typed confirmation (MFC-122). |
 | `dialog-size <w>x<h>` | Sizes the open dialog or settings window, e.g. to show a long page whole (MFC-133). |

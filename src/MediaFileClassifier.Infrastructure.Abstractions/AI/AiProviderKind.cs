@@ -16,7 +16,7 @@ public enum AiProviderKind
     OpenAiCompatible,
 
     /// <summary>
-    /// A wrapper around a native library, such as Whisper.net or Tesseract.
+    /// A wrapper around a native library, such as Whisper.net.
     /// </summary>
     NativeLibrary,
 

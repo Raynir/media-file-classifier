@@ -81,6 +81,16 @@ internal sealed class FakeResultSource : IMediaResultSource, IResultAnnotations
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Moves a result to another place without raising <see cref="Changed"/>, as an edited value of the sorted field does.
+    /// </summary>
+    public void Move(int from, int to)
+    {
+        var id = ids[from];
+        ids.RemoveAt(from);
+        ids.Insert(to, id);
+    }
+
     public Task<int> CountAsync(CancellationToken cancellationToken) => Task.FromResult(ids.Count);
 
     public Task<IReadOnlyList<MediaItemSummary>> GetPageAsync(int offset, int limit, CancellationToken cancellationToken)
@@ -172,6 +182,16 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
 
         public IAnalyzerStateRepository AnalyzerStates => throw new NotSupportedException();
 
+        public IMetadataHistoryRepository MetadataHistory => null!;
+
+        public ICustomFieldRepository CustomFields => null!;
+
+        public ITagRuleRepository TagRules { get; } = new MediaFileClassifier.Testing.FakeTagRules();
+
+        public ITagRepository Tags => null!;
+
+        public ITagOperationRepository TagOperations => null!;
+
         public IActivityRepository Activity { get; } = new MediaFileClassifier.Testing.Activity.InMemoryActivityRepository();
 
         // LibraryStatisticsMonitor reads this to watch for group changes; nothing here changes.
@@ -190,6 +210,8 @@ internal sealed class FakeBrowserSession(bool open = true) : ILibrarySession
         public IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
         public IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
+
+        public MediaFileClassifier.Infrastructure.Abstractions.Sidecars.ISidecarChangeReader SidecarChanges { get; } = new MediaFileClassifier.Testing.Libraries.EmptySidecarChangeReader();
 
         public Infrastructure.Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 

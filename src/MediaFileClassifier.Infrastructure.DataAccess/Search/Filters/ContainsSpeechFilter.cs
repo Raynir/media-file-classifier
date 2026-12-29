@@ -3,11 +3,10 @@ using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 
 /// <summary>
-/// "Contains speech" (E06-S09-T06, D892): the items with a stored speech transcript. Items whose transcription found
-/// no speech or no audio track are not included. The value off filters nothing, so the filter is a plain on/off
-/// checkbox in the filter panel. The lookup uses the transcript table's primary key.
+/// "Contains speech" (E06-S09-T06, D892): the items with a stored speech transcript. "No" is every other item,
+/// those not analyzed yet included (D1195). The lookup uses the transcript table's primary key.
 /// </summary>
-internal sealed class ContainsSpeechFilter : FilterDefinition<BooleanValue>
+internal sealed class ContainsSpeechFilter : FilterDefinition<BooleanValue>, IYesNoFacet, IFilterNoNote
 {
     /// <summary>The filter ID.</summary>
     public const string FilterId = "has-speech";
@@ -19,14 +18,21 @@ internal sealed class ContainsSpeechFilter : FilterDefinition<BooleanValue>
     public override string DisplayNameKey => "Filter_HasSpeech";
 
     /// <inheritdoc />
-    public override int Order => 545;
+    public override int Order => 720;
+
+    /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Content;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Boolean;
 
     /// <inheritdoc />
-    protected override string? ToSql(BooleanValue value, IFilterSql sql) =>
-        value.Value
-            ? $"""EXISTS (SELECT 1 FROM "transcript" t WHERE t."item_id" = {sql.ItemId} AND t."kind" = 0)"""
-            : null;
+    public string NoNoteKey => "Filter_IncludesNotAnalyzed";
+
+    /// <inheritdoc />
+    protected override string? ToSql(BooleanValue value, IFilterSql sql)
+    {
+        var has = $"""EXISTS (SELECT 1 FROM "transcript" t WHERE t."item_id" = {sql.ItemId} AND t."kind" = 0)""";
+        return value.Value ? has : $"NOT {has}";
+    }
 }

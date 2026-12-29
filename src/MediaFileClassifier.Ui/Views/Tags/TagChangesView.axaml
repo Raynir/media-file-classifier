@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Tags"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Tags.TagChangesView"
+             x:DataType="vm:TagChangesViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox#ChangeList ListBoxItem">
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <!-- Columns line up across the rows; a narrow page wraps each row's texts instead. -->
+    <Style Selector="WrapPanel.NarrowCells">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="UserControl.Narrow Grid.WideCells">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="UserControl.Narrow WrapPanel.NarrowCells">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.S}">
+    <Panel>
+      <ListBox x:Name="ChangeList"
+               Background="Transparent"
+               IsVisible="{Binding HasRows}"
+               ItemsSource="{Binding Rows}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               Grid.IsSharedSizeScope="True"
+               KeyboardNavigation.TabNavigation="Continue"
+               AutomationProperties.Name="{l:Loc Tags_Changes_List}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:TagChangeRowViewModel">
+            <Grid MinHeight="36" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.M}" AutomationProperties.Name="{Binding AutomationName}">
+              <Grid Classes="WideCells" HorizontalAlignment="Left" VerticalAlignment="Center" ColumnSpacing="{DynamicResource Space.M}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeTags" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeState" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeItems" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeDate" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="260" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding StateText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Classes="Secondary" Text="{Binding ItemsText}" TextAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="Secondary" Text="{Binding DateText}" VerticalAlignment="Center" />
+              </Grid>
+              <WrapPanel Classes="NarrowCells" ItemSpacing="{DynamicResource Space.M}" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{Binding StateText}" />
+                <TextBlock Classes="Secondary" Text="{Binding ItemsText}" />
+                <TextBlock Classes="Secondary" Text="{Binding DateText}" />
+              </WrapPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
+                <Button Classes="ContinueChange" Content="{l:Loc Tags_Changes_Continue}" IsVisible="{Binding CanContinue}"
+                        AutomationProperties.Name="{Binding ContinueName}"
+                        Command="{Binding ContinueCommand}"
+                        CommandParameter="{Binding}" />
+                <Button x:Name="UndoChangeButton" Classes="UndoChange" Content="{l:Loc Tags_Undo}" IsVisible="{Binding CanUndo}"
+                        AutomationProperties.Name="{Binding UndoName}"
+                        Command="{Binding UndoCommand}"
+                        CommandParameter="{Binding}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock x:Name="NoChanges" Classes="Secondary" Text="{l:Loc Tags_Changes_Empty}" IsVisible="{Binding HasNoChanges}"
+                 TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <StackPanel x:Name="ChangesFailed" IsVisible="{Binding HasFailed}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Secondary" Text="{l:Loc Tags_Changes_Failed_Read}" AutomationProperties.LiveSetting="Polite" />
+        <Button Content="{l:Loc Tags_Retry}" Command="{Binding RetryCommand}" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Panel>
+
+    <TextBlock Grid.Row="1" Classes="Caption Secondary" Text="{Binding KeptText}" TextWrapping="Wrap" />
+  </Grid>
+</UserControl>

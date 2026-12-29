@@ -7,6 +7,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Infrastructure.Abstractions.Sidecars;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
 using MediaFileClassifier.UseCases.Libraries;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
@@ -875,7 +876,8 @@ public sealed class FolderWatchManager : IDisposable
     /// </summary>
     private bool Includes(IndexedFolder folder, string path, bool isDirectory, bool isDeletion = false)
     {
-        if (ignore.IsIgnored(path))
+        // A sidecar write that is given up deletes its temporary file, and a deletion isn't checked for its extension.
+        if (ignore.IsIgnored(path) || path.EndsWith(ISidecarWriter.TemporarySuffix, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

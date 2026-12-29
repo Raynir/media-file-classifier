@@ -16,7 +16,8 @@ namespace MediaFileClassifier.Infrastructure.Media.Frames;
 /// <summary>
 /// Samples the keyframes of videos and animated images (E06-S02-T02, T03). Video frames come from FFmpeg, one exact
 /// seek per position, so the cost doesn't grow with the duration; GIF and WebP frames are decoded with SkiaSharp and
-/// sampled by display time. Without FFmpeg a video gets no frames and
+/// sampled by display time. The positions follow
+/// the scene changes when the options ask for it (E06-S13). Without FFmpeg a video gets no frames and
 /// <see cref="FrameSamplingWarnings.FrameSamplingFfmpegUnavailable"/>.
 /// </summary>
 /// <param name="capabilities">Tells whether FFmpeg was found at startup.</param>
@@ -77,7 +78,7 @@ public sealed partial class FrameSampler(
         var selector = new FrameSelector<Candidate>(options);
         Exception? lastError = null;
         var timeouts = 0;
-        foreach (var position in FramePositions.ForVideo(metadata.Duration, options))
+        foreach (var position in await PositionsAsync(content, folder, file.Path, metadata.Duration, options, cancellationToken).ConfigureAwait(false))
         {
             SKBitmap? frame;
             try
@@ -113,6 +114,30 @@ public sealed partial class FrameSampler(
         }
 
         return Result(selector);
+    }
+
+    // Scene detection only improves the choice of positions, so whatever goes wrong with it leaves the uniform ones.
+    private async Task<IReadOnlyList<TimeSpan>> PositionsAsync(
+        MediaContent content, string folder, string path, TimeSpan? duration, FrameSamplingOptions options, CancellationToken cancellationToken)
+    {
+        if (options.DetectScenes && duration is { } length && length > TimeSpan.Zero)
+        {
+            try
+            {
+                var cuts = await SceneDetector.FindCutsAsync(folder, path, length, options, cancellationToken).ConfigureAwait(false);
+                var positions = FramePositions.ForScenes(length, cuts, options);
+                if (positions.Count > 0)
+                {
+                    return positions;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                LogSceneDetectionFailed(logger, content.ItemId.Value, ex);
+            }
+        }
+
+        return FramePositions.ForVideo(duration, options);
     }
 
     private async Task<FrameSample> SampleAnimationAsync(MediaContent content, TechnicalMetadata metadata, FrameSamplingOptions options, CancellationToken cancellationToken)
@@ -179,6 +204,9 @@ public sealed partial class FrameSampler(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't sample the frames of item {ItemId}")]
     private static partial void LogFailed(ILogger logger, Guid itemId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the scenes of item {ItemId}; its keyframes are spread evenly")]
+    private static partial void LogSceneDetectionFailed(ILogger logger, Guid itemId, Exception exception);
 
     private sealed record Candidate(TimeSpan Timestamp, int? FrameNumber, ulong Hash, int Width, int Height, byte[] Pixels);
 }

@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -11,6 +12,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.LibraryItems;
+using MediaFileClassifier.UseCases.Search.CountFacets;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Tests.Search.Filters;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
@@ -563,6 +565,93 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.False(source.CanReorder);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("beach")]
+    public async Task FacetCounts_WaitForTheFirstPage(string text)
+    {
+        await OpenLibraryAsync(1);
+        source.SetText(text);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+        Assert.Null(sender.LastFacets);
+
+        await source.GetPageAsync(0, 10, Token);
+        sender.CountBlock.SetResult();
+
+        Assert.NotNull(await counting);
+        Assert.Equal(text, Assert.IsType<SearchMediaQuery>(sender.LastFacets!.Search).Text ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task FacetCounts_WithoutResults_StartAfterTheCount()
+    {
+        await OpenLibraryAsync(1);
+        source.SetText("nothing");
+        sender.CountBlock.SetResult();
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+
+        Assert.Equal(0, await source.CountAsync(Token));
+
+        Assert.NotNull(await counting);
+    }
+
+    [Theory]
+    [InlineData("text")]
+    [InlineData("filters")]
+    [InlineData("scope")]
+    [InlineData("library")]
+    public async Task FacetCounts_StillRunning_AreCancelledByNewResults(string change)
+    {
+        await OpenLibraryAsync(1);
+        await source.GetPageAsync(0, 10, Token);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+        await sender.CountingStarted.Task.WaitAsync(Token);
+
+        switch (change)
+        {
+            case "text":
+                source.SetText("new");
+                break;
+            case "filters":
+                source.SetFilters(Videos);
+                break;
+            case "library":
+                await OpenLibraryAsync(2);
+                break;
+            default:
+                browse.Scope = BrowseScope.RecentlyImported;
+                break;
+        }
+
+        Assert.Null(await counting);
+    }
+
+    [Fact]
+    public async Task FacetCounts_GoOnWhenItemsChange()
+    {
+        await OpenLibraryAsync(1);
+        await source.GetPageAsync(0, 10, Token);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, Token);
+        await sender.CountingStarted.Task.WaitAsync(Token);
+
+        library!.ItemList.RaiseChanged();
+        sender.CountBlock.SetResult();
+
+        Assert.NotNull(await counting);
+    }
+
+    [Fact]
+    public async Task FacetCounts_CancelledByTheCaller_Throw()
+    {
+        await OpenLibraryAsync(1);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var counting = source.CountFacetsAsync([FilterGroup.Media], null, cancellation.Token);
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => counting);
+    }
+
     [Fact]
     public async Task ANewTextCancelsTheSearchStillRunning_WithoutAnError()
     {
@@ -650,6 +739,59 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
         Assert.Equal([items[1].Id], page.Select(item => item.Id));
         Assert.Equal(SearchFields.Title, source.GetMatch(items[1].Id)!.Fields);
         Assert.Equal(1, source.Summary!.TotalCount);
+    }
+
+    [Fact]
+    public async Task NewCustomValues_ListAgainWhatIsSortedByTheField_AndForgetTheKeptPages()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        var field = new SortField(Id<CustomField>.New(), "Distance", CustomFieldType.Number, []);
+        source.SetSortFields([field]);
+        source.SetText("boat");
+        source.SetSort(SortChoice.Natural(field));
+        sender.Hits = [.. new[] { 0, 1 }.Select(index => new SearchHit(items[index].Id, 1, 1, null, SearchFields.Title))];
+        Assert.Equal([items[0].Id, items[1].Id], await source.GetIdsAsync(0, 10, null, Token));
+        await source.GetPageAsync(0, 10, Token);
+        var changes = 0;
+        source.Changed += (_, _) => changes++;
+
+        // Another field moves nothing here, but a page kept for a search sorted by it would be old.
+        var calls = sender.SearchCalls;
+        Assert.False(source.OnCustomValuesChanged(new HashSet<Id<CustomField>> { Id<CustomField>.New() }));
+        await source.GetPageAsync(0, 10, Token);
+        Assert.Equal((0, calls + 1), (changes, sender.SearchCalls));
+
+        sender.Hits = [.. new[] { 1, 0 }.Select(index => new SearchHit(items[index].Id, 1, 1, null, SearchFields.Title))];
+        Assert.True(source.OnCustomValuesChanged(new HashSet<Id<CustomField>> { field.Id }));
+        Assert.Equal([items[1].Id, items[0].Id], (await source.GetPageAsync(0, 10, Token)).Select(item => item.Id));
+        Assert.Equal([items[1].Id, items[0].Id], await source.GetIdsAsync(0, 10, null, Token));
+
+        // An empty set means any field.
+        Assert.True(source.OnCustomValuesChanged(new HashSet<Id<CustomField>>()));
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public async Task ReorderedChoices_ForgetThePagesKeptInTheirOldOrder()
+    {
+        await OpenLibraryAsync(2);
+        var items = library!.ItemList.Items;
+        var (first, second) = (Id<CustomFieldChoice>.New(), Id<CustomFieldChoice>.New());
+        var field = new SortField(Id<CustomField>.New(), "Event", CustomFieldType.Choice, [first, second]);
+        source.SetSortFields([field]);
+        source.SetText("boat");
+        source.SetSort(SortChoice.Natural(field));
+        sender.Hits = [new SearchHit(items[0].Id, 1, 1, null, SearchFields.Title)];
+        await source.GetPageAsync(0, 10, Token);
+        source.SetSort(SortChoice.Natural(SortMode.Name));
+
+        // The field isn't in use now, so the results stay, but its order is another one when it's picked again.
+        source.SetSortFields([field with { Choices = [second, first] }]);
+        sender.Hits = [new SearchHit(items[1].Id, 1, 1, null, SearchFields.Title)];
+        source.SetSort(SortChoice.Natural(field));
+
+        Assert.Equal([items[1].Id], (await source.GetPageAsync(0, 10, Token)).Select(item => item.Id));
     }
 
     [Fact]
@@ -949,6 +1091,12 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
 
         public SearchMediaQuery? LastQuery { get; private set; }
 
+        public CountFacetsQuery? LastFacets { get; private set; }
+
+        public TaskCompletionSource CountingStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource CountBlock { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public FindSimilarQuery? LastSimilar { get; private set; }
 
         public override async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
@@ -970,6 +1118,14 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
                 }
 
                 return (TResponse)(object)(IReadOnlyDictionary<Id<MediaItem>, TranscriptSegmentMatch>)moments.ItemIds.Where(Segments.ContainsKey).ToDictionary(id => id, id => Segments[id]);
+            }
+
+            if (request is CountFacetsQuery facets)
+            {
+                LastFacets = facets;
+                CountingStarted.TrySetResult();
+                await CountBlock.Task.WaitAsync(cancellationToken);
+                return (TResponse)(object)FacetCountResults.Empty;
             }
 
             if (request is not SearchMediaQuery query)

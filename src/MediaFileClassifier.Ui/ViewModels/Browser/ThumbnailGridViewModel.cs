@@ -95,6 +95,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     private bool restoringSize;
     private bool refreshing;
     private bool refreshAgain;
+    private bool reordered;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ThumbnailGridViewModel"/> class.
@@ -142,6 +143,9 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
                 if (e.PropertyName is nameof(CollectionHeaderViewModel.IsVisible) or nameof(CollectionHeaderViewModel.IsEmptyCollection))
                 {
                     OnPropertyChanged(nameof(ShowsEmptyCollection));
+                    OnPropertyChanged(nameof(ShowsEmptyLibrary));
+                    OnPropertyChanged(nameof(ShowsNoMatch));
+                    OnPropertyChanged(nameof(ShowsEmptyScope));
                     OnPropertyChanged(nameof(ShowsPlainEmpty));
                 }
             };
@@ -329,7 +333,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// Gets the number of results.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsEmptyCollection), nameof(ShowsPlainEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsEmptyCollection))]
+    [NotifyPropertyChangedFor(nameof(ShowsEmptyLibrary), nameof(ShowsNoMatch), nameof(ShowsEmptyScope), nameof(ShowsPlainEmpty))]
     public partial int Count { get; private set; }
 
     /// <summary>
@@ -343,9 +348,31 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     public bool ShowsEmptyCollection => IsEmpty && Header is { IsVisible: true, IsEmptyCollection: true };
 
     /// <summary>
-    /// Gets a value indicating whether the plain "nothing here" message shows.
+    /// Gets a value indicating whether a plain "nothing here" message shows: which one is up to why it's empty.
     /// </summary>
     public bool ShowsPlainEmpty => IsEmpty && !ShowsEmptyCollection;
+
+    /// <summary>
+    /// Gets a value indicating whether the message for a library without media shows.
+    /// </summary>
+    public bool ShowsEmptyLibrary => ShowsPlainEmpty && EmptyReason == EmptyResultsReason.EmptyLibrary;
+
+    /// <summary>
+    /// Gets a value indicating whether the message says that the search and filters match nothing (MFC-1231).
+    /// </summary>
+    public bool ShowsNoMatch => ShowsPlainEmpty && EmptyReason == EmptyResultsReason.NoMatch;
+
+    /// <summary>
+    /// Gets a value indicating whether the message says that the folder or other scope holds nothing (MFC-1231).
+    /// </summary>
+    public bool ShowsEmptyScope => ShowsPlainEmpty && EmptyReason == EmptyResultsReason.EmptyScope;
+
+    /// <summary>
+    /// Gets or sets why there's nothing to show, as of the last refresh that found nothing.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsEmptyLibrary), nameof(ShowsNoMatch), nameof(ShowsEmptyScope))]
+    private partial EmptyResultsReason EmptyReason { get; set; }
 
     /// <summary>
     /// Gets or sets the tile width, in device-independent pixels. It snaps to <see cref="TileSizeStep"/> within
@@ -823,11 +850,31 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// Reloads the results now instead of after the usual delay, e.g. when a favorite changed (E11-S01), so every
     /// tile updates at once.
     /// </summary>
+    /// <param name="isReordered">Whether items may have moved among the results, so the selection's focus has to follow
+    /// its item even if their number is the same.</param>
     /// <returns>A task that completes when the results are reloaded.</returns>
-    public Task RefreshNowAsync()
+    public Task RefreshNowAsync(bool isReordered = false)
     {
+        reordered |= isReordered;
         refreshTimer.Stop();
         return isActive ? RefreshAsync() : Task.CompletedTask;
+    }
+
+    // Reads the results again and selects the item alone. False if they don't have it.
+    internal async Task<bool> SelectItemAsync(Id<MediaItem> id)
+    {
+        await RefreshNowAsync();
+        var index = await source.PositionOfAsync(id, CancellationToken.None);
+
+        // The position is also where a missing item would be.
+        var found = await source.GetIdsAsync(index, 1, null, CancellationToken.None);
+        if (found.Count == 0 || found[0] != id)
+        {
+            return false;
+        }
+
+        await selection.ApplyAsync(index, SelectionGesture.Replace);
+        return true;
     }
 
     /// <summary>
@@ -971,6 +1018,16 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        // Before the count changes, so the wrong message doesn't flash; also when it stays zero.
+        if (count == 0 && source is IExplainsEmptyResults explains)
+        {
+            EmptyReason = await explains.GetEmptyReasonAsync(CancellationToken.None);
+            if (!isActive)
+            {
+                return;
+            }
+        }
+
         Header?.SetShownCount(count);
 
         // Keep the first visible item in place when results change above it. At the top, new items show.
@@ -983,7 +1040,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         }
 
         pages.Invalidate(resetScroll ? 0 : shift);
-        var moved = count != Count || shift != 0;
+        var moved = count != Count || shift != 0 || reordered;
+        reordered = false;
         if (count != Count || resetScroll)
         {
             Count = count;

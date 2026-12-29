@@ -12,7 +12,7 @@ namespace MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
 /// can't be read matches nothing. Offline folders (D025) can be picked: their items stay in the library.
 /// </summary>
 /// <param name="session">The open library, whose folders the filter offers.</param>
-internal sealed class FolderFilter(ILibrarySession session) : FilterDefinition<FolderValue>, IFilterOptions
+internal sealed class FolderFilter(ILibrarySession session) : FilterDefinition<FolderValue>, IListFacet
 {
     /// <summary>
     /// The filter's ID.
@@ -27,6 +27,9 @@ internal sealed class FolderFilter(ILibrarySession session) : FilterDefinition<F
 
     /// <inheritdoc />
     public override int Order => 600;
+
+    /// <inheritdoc />
+    public override FilterGroup Group => FilterGroup.Places;
 
     /// <inheritdoc />
     public override FilterValueKind Kind => FilterValueKind.Folder;
@@ -71,6 +74,10 @@ internal sealed class FolderFilter(ILibrarySession session) : FilterDefinition<F
         var subfolders = await library.Items.GetSubfoldersAsync(folderId, subfolder, cancellationToken).ConfigureAwait(false);
         return [.. subfolders.Select(child => new FilterOption(ValueOf(folderId, subfolder.Length == 0 ? child.Name : $"{subfolder}/{child.Name}"), DisplayName: child.Name))];
     }
+
+    /// <inheritdoc />
+    public FilterValue GetFacetValue(string value, FilterValue? current) =>
+        new FolderValue([value], (current as FolderValue)?.IncludeSubfolders ?? true);
 
     /// <inheritdoc />
     protected override string? ToSql(FolderValue value, IFilterSql sql)

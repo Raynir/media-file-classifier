@@ -1,9 +1,11 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
-using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
+using MediaFileClassifier.UseCases.Sidecars;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Pairs;
@@ -40,15 +42,24 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         await running.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var operation = new MetadataOperation(MetadataOperationKind.Pairing);
             while (await library.Pairs.GetQueuedAsync(BatchSize, cancellationToken).ConfigureAwait(false) is { Count: > 0 } queued)
             {
                 List<ItemPairChange> changed = [.. queued.Where(change => change.IsChanged)];
+                var lent = await GetLentAsync(library, changed, cancellationToken).ConfigureAwait(false);
                 if (changed.Count > 0)
                 {
-                    await MoveMetadataAsync(library, changed, cancellationToken).ConfigureAwait(false);
+                    await MoveMetadataAsync(library, changed, operation, cancellationToken).ConfigureAwait(false);
                 }
 
                 var written = await library.Pairs.ApplyAsync(queued, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                Id<MediaItem>[] needSidecar = [.. changed.Select(change => change.ItemId).Where(written.Contains)];
+                if (needSidecar.Length > 0)
+                {
+                    // From now on they get the picture's values (D1271), or their own again instead of them.
+                    await publisher.Publish(new SidecarsNeeded(needSidecar) { Foreign = lent }, CancellationToken.None).ConfigureAwait(false);
+                }
+
                 List<Id<MediaItem>> shown = [.. changed.Where(change => change.NewMainId is null && written.Contains(change.ItemId)).Select(change => change.ItemId)];
                 if (shown.Count > 0)
                 {
@@ -72,15 +83,36 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
     /// <inheritdoc />
     public void Dispose() => running.Dispose();
 
+    // What the sidecars of files that lose their picture have from it.
+    private static async Task<Dictionary<Id<MediaItem>, IReadOnlySet<MetadataKey>>> GetLentAsync(IOpenLibrary library, List<ItemPairChange> changes, CancellationToken cancellationToken)
+    {
+        Id<MediaItem>[] pictures = [.. changes.Select(change => change.OldMainId).OfType<Id<MediaItem>>().Distinct()];
+        if (pictures.Length == 0)
+        {
+            return [];
+        }
+
+        var metadata = await library.Metadata.GetManyAsync(pictures, cancellationToken).ConfigureAwait(false);
+        return changes.Where(change => change.OldMainId is { } picture && metadata.ContainsKey(picture)).ToDictionary(
+            change => change.ItemId,
+            IReadOnlySet<MetadataKey> (change) => GetShownKeys(metadata[change.OldMainId!.Value]));
+    }
+
+    private static HashSet<MetadataKey> GetShownKeys(ItemMetadata metadata) =>
+    [
+        .. metadata.GetEffectiveTags().Select(tag => MetadataKey.Of(tag.Tag)),
+        .. new[] { DescriptiveField.Title, DescriptiveField.Description }.Where(field => metadata.GetEffectiveValue(field) is not null).Select(MetadataKey.Of),
+    ];
+
     private static bool IsEmpty(UserLayerSnapshot layer) =>
-        layer.UserValues.Count == 0 && layer.UserTags.Count == 0 && layer.Rejections.Count == 0;
+        layer.UserValues.Count == 0 && layer.UserTags.Count == 0 && layer.Rejections.Count == 0 && layer.CustomValues.Count == 0;
 
     // A switch to another search model deletes the old vectors, and a hidden file gets no new ones.
     private static async Task<bool> HasLostVectorsAsync(IOpenLibrary library, Id<MediaItem> itemId, CancellationToken cancellationToken) =>
         library.Library.Settings.ActiveSearchModelId is not null
         && (await library.Embeddings.GetAsync(itemId, cancellationToken).ConfigureAwait(false)).Count == 0;
 
-    private async Task MoveMetadataAsync(IOpenLibrary library, List<ItemPairChange> changes, CancellationToken cancellationToken)
+    private async Task MoveMetadataAsync(IOpenLibrary library, List<ItemPairChange> changes, MetadataOperation operation, CancellationToken cancellationToken)
     {
         // Most files have no user metadata, so what there is gets read for the whole batch first.
         Id<MediaItem>[] ids =
@@ -98,25 +130,26 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
         {
             if (change.OldMainId is { } oldMain && (edited.Contains(oldMain) || edited.Contains(change.ItemId)))
             {
-                await CopyAsync(library, oldMain, change.ItemId, cancellationToken).ConfigureAwait(false);
+                await CopyAsync(library, oldMain, change.ItemId, operation, cancellationToken).ConfigureAwait(false);
                 edited.Add(change.ItemId);
             }
 
             if (change.NewMainId is { } newMain && edited.Contains(change.ItemId))
             {
-                await MergeAsync(library, change.ItemId, newMain, cancellationToken).ConfigureAwait(false);
+                await MergeAsync(library, change.ItemId, newMain, operation, cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
     // Gives an item exactly the user metadata of another. What it had itself was merged into the other when they were
     // paired, and may have been changed there since.
-    private async Task CopyAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, CancellationToken cancellationToken)
+    private async Task CopyAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, MetadataOperation operation, CancellationToken cancellationToken)
     {
         // The tags the user rejected stay rejected, on either file: a merge doesn't carry them.
         var rejected = (await library.Metadata.GetAsync(from, cancellationToken).ConfigureAwait(false)).CaptureUserLayer().Rejections;
         await library.Metadata.UpdateAsync(
             to,
+            operation,
             item => item.RestoreUserLayer(new UserLayerSnapshot([], [], [.. item.CaptureUserLayer().Rejections, .. rejected.Select(rejection => rejection with { ItemId = to, RejectedFrom = null })], [])),
             cancellationToken).ConfigureAwait(false);
         await library.Items.SetFavoriteAsync([to], false, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
@@ -132,16 +165,16 @@ public sealed class ItemPairUpdater(IPublisher publisher, TimeProvider clock) : 
             await library.Collections.RemoveMembershipsAsync(stale, cancellationToken).ConfigureAwait(false);
         }
 
-        await MergeAsync(library, from, to, cancellationToken).ConfigureAwait(false);
+        await MergeAsync(library, from, to, operation, cancellationToken).ConfigureAwait(false);
 
         // Also where it was a member already: the user may have moved the picture since.
         await library.Collections.SharePlaceAsync(kept, to, from, CancellationToken.None).ConfigureAwait(false);
     }
 
     // Where the other file joins a collection, it takes the place of the first one.
-    private async Task MergeAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, CancellationToken cancellationToken)
+    private async Task MergeAsync(IOpenLibrary library, Id<MediaItem> from, Id<MediaItem> to, MetadataOperation operation, CancellationToken cancellationToken)
     {
-        var result = await MergeMetadataCommandHandler.MergeAsync(library, publisher, new MergeMetadataCommand(to, [from]), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var result = await MergeMetadataCommandHandler.MergeAsync(library, publisher, new MergeMetadataCommand(to, [from]) { Operation = operation }, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         await library.Collections.SharePlaceAsync(result.AddedCollections, to, from, CancellationToken.None).ConfigureAwait(false);
     }
 }

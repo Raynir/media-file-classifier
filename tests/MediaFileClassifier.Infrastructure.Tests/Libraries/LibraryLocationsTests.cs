@@ -125,6 +125,16 @@ public sealed class LibraryLocationsTests : IDisposable
 
         public Abstractions.Repositories.IAnalyzerStateRepository AnalyzerStates => throw new NotSupportedException();
 
+        public Abstractions.Repositories.IMetadataHistoryRepository MetadataHistory => throw new NotSupportedException();
+
+        public Abstractions.Repositories.ICustomFieldRepository CustomFields => throw new NotSupportedException();
+
+        public Abstractions.Repositories.ITagRuleRepository TagRules => throw new NotSupportedException();
+
+        public Abstractions.Repositories.ITagRepository Tags => throw new NotSupportedException();
+
+        public Abstractions.Repositories.ITagOperationRepository TagOperations => throw new NotSupportedException();
+
         public Abstractions.Repositories.IActivityRepository Activity => throw new NotSupportedException();
 
         public Abstractions.Repositories.IDuplicateGroupRepository Duplicates => throw new NotSupportedException();
@@ -142,6 +152,8 @@ public sealed class LibraryLocationsTests : IDisposable
         public Abstractions.Repositories.IVisualDuplicateRepository VisualDuplicates => throw new NotSupportedException();
 
         public Abstractions.Repositories.IItemPairRepository Pairs { get; } = new MediaFileClassifier.Testing.Libraries.InMemoryItemPairRepository();
+
+        public MediaFileClassifier.Infrastructure.Abstractions.Sidecars.ISidecarChangeReader SidecarChanges { get; } = new MediaFileClassifier.Testing.Libraries.EmptySidecarChangeReader();
 
         public Abstractions.Review.IReviewQueue ReviewQueue => throw new NotSupportedException();
 

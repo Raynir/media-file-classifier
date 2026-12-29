@@ -30,6 +30,11 @@ public sealed class FilterBarViewTests
         var barView = new FilterBarView { DataContext = bar };
         var window = new Window { Width = 800, Height = 600, Content = new StackPanel { Children = { barView, panel } } };
         window.Show();
+        foreach (var group in bar.Groups)
+        {
+            group.IsExpanded = true;
+        }
+
         Dispatcher();
 
         Assert.NotEmpty(panel.GetVisualDescendants().OfType<CheckBox>());

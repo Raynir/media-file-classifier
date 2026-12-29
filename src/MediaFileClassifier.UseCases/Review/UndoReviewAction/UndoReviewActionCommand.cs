@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Activity.RecordActivity;
@@ -97,12 +98,14 @@ public sealed class UndoReviewActionCommandHandler(
                 before.TryAdd(id, layer);
             }
 
+            var operation = MetadataOperation.UndoOf(MetadataOperationKind.Review);
             var followers = await PairedItems.FindFollowersAsync(library, before, entry.Hidden).ConfigureAwait(false);
             if (entry.Pictures.Count > 0)
             {
                 // The pictures' own layers, so with their suggestions.
                 await library.Metadata.UpdateManyAsync(
                     [.. entry.Pictures.Keys],
+                    operation,
                     metadata =>
                     {
                         metadata.RestoreUserLayer(entry.Pictures[metadata.ItemId]);
@@ -112,12 +115,13 @@ public sealed class UndoReviewActionCommandHandler(
                     CancellationToken.None).ConfigureAwait(false);
             }
 
-            await PairedItems.RestoreAsync(library, followers, others.AddRange).ConfigureAwait(false);
+            await PairedItems.RestoreAsync(library, followers, operation, others.AddRange).ConfigureAwait(false);
             entry = entry with { Hidden = null, Pictures = new Dictionary<Id<MediaItem>, UserLayerSnapshot>() };
 
             // Not cancellable: half an undo would leave the items in a mix that no one chose.
             await library.Items.RestoreReviewAsync(
                 entry.Snapshots.ToDictionary(pair => pair.Key, pair => pair.Value.Review),
+                operation,
                 metadata =>
                 {
                     metadata.RestoreReviewLayer(entry.Snapshots[metadata.ItemId].Metadata);
@@ -147,7 +151,7 @@ public sealed class UndoReviewActionCommandHandler(
                 try
                 {
                     await publisher.Publish(
-                        new ItemsMetadataChanged([.. restored, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags)
+                        new ItemsMetadataChanged([.. restored, .. others], ItemMetadataChange.Fields | ItemMetadataChange.Tags | ItemMetadataChange.CustomFields)
                         {
                             Fields = Enum.GetValues<DescriptiveField>().ToHashSet(),
                         },

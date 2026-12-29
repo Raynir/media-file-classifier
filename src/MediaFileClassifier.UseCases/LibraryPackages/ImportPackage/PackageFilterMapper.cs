@@ -1,13 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
 
 namespace MediaFileClassifier.UseCases.LibraryPackages.ImportPackage;
 
 /// <summary>
-/// Rewrites the filters of an imported saved search for the library: folder and collection IDs become the library's, and
-/// values that aren't in the library are dropped. It works on the stored JSON, so filters this app doesn't know stay.
+/// Rewrites the filters of an imported saved search for the library: the IDs of folders, collections, custom fields and
+/// their choices become the library's, and values that aren't in the library are dropped. It works on the stored JSON, so filters this app doesn't know stay.
 /// </summary>
 public static class PackageFilterMapper
 {
@@ -19,18 +21,18 @@ public static class PackageFilterMapper
     /// </summary>
     /// <param name="filtersJson">The filter state as stored in the package.</param>
     /// <param name="folders">Where the package's folders are in the library.</param>
-    /// <param name="collections">The library's collection ID by the package's.</param>
+    /// <param name="ids">The library's ID by the package's, of collections, custom fields and choices.</param>
     /// <returns>The filters, the same string when nothing changed, and how many values were dropped.</returns>
-    public static PackageFilterMapping Map(string filtersJson, PackageFolderMap folders, IReadOnlyDictionary<Guid, Guid> collections)
+    public static PackageFilterMapping Map(string filtersJson, PackageFolderMap folders, IReadOnlyDictionary<Guid, Guid> ids)
     {
         ArgumentNullException.ThrowIfNull(filtersJson);
         ArgumentNullException.ThrowIfNull(folders);
-        ArgumentNullException.ThrowIfNull(collections);
+        ArgumentNullException.ThrowIfNull(ids);
 
         try
         {
             return JsonNode.Parse(filtersJson) is JsonObject root && root["filters"] is JsonArray filters
-                ? Map(filtersJson, root, filters, folders, collections)
+                ? Map(filtersJson, root, filters, folders, ids)
                 : new(filtersJson, 0);
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
@@ -40,7 +42,7 @@ public static class PackageFilterMapper
         }
     }
 
-    private static PackageFilterMapping Map(string filtersJson, JsonObject root, JsonArray filters, PackageFolderMap folders, IReadOnlyDictionary<Guid, Guid> collections)
+    private static PackageFilterMapping Map(string filtersJson, JsonObject root, JsonArray filters, PackageFolderMap folders, IReadOnlyDictionary<Guid, Guid> ids)
     {
         var changed = false;
         var dropped = 0;
@@ -51,10 +53,28 @@ public static class PackageFilterMapper
                 continue;
             }
 
+            if (CustomFieldFilterId.TryParse(id, out var fieldId, out var type))
+            {
+                if (!ids.TryGetValue(fieldId.Value, out var own))
+                {
+                    filters.RemoveAt(i);
+                    changed = true;
+                    dropped++;
+                    continue;
+                }
+
+                if (own != fieldId.Value)
+                {
+                    filter["id"] = CustomFieldFilterId.Of(new Id<CustomField>(own), type);
+                    changed = true;
+                }
+            }
+
             var (name, mapped, lost) = id switch
             {
                 FolderFilter => MapFolders(value, folders),
-                CollectionFilter => MapCollections(value, collections),
+                CollectionFilter => MapCollections(value, ids),
+                _ when CustomFieldFilterId.TryParse(id, out _, out var kind) && kind == CustomFieldType.Choice => MapChoices(value, ids),
                 _ => default,
             };
             if (mapped is null)
@@ -106,7 +126,7 @@ public static class PackageFilterMapper
         return (Name, mapped.SequenceEqual(stored.Folders, StringComparer.Ordinal) ? entries : mapped, result.Dropped);
     }
 
-    private static (string Name, IReadOnlyList<string>? Mapped, int Dropped) MapCollections(JsonObject value, IReadOnlyDictionary<Guid, Guid> collections)
+    private static (string Name, IReadOnlyList<string>? Mapped, int Dropped) MapCollections(JsonObject value, IReadOnlyDictionary<Guid, Guid> ids)
     {
         const string Name = "values";
         if (Texts(value[Name]) is not { } entries)
@@ -117,10 +137,34 @@ public static class PackageFilterMapper
         var mapped = new List<string>(entries.Count);
         foreach (var entry in entries)
         {
-            if (Guid.TryParse(SubOptionValue.Of(entry), out var id) && collections.TryGetValue(id, out var target))
+            if (Guid.TryParse(SubOptionValue.Of(entry), out var id) && ids.TryGetValue(id, out var target))
             {
                 var text = target == id ? SubOptionValue.Of(entry) : target.ToString();
                 mapped.Add(SubOptionValue.Includes(entry) ? SubOptionValue.With(text) : text);
+            }
+        }
+
+        return (Name, [.. mapped.Distinct(StringComparer.Ordinal)], entries.Count - mapped.Count);
+    }
+
+    private static (string Name, IReadOnlyList<string>? Mapped, int Dropped) MapChoices(JsonObject value, IReadOnlyDictionary<Guid, Guid> ids)
+    {
+        const string Name = "values";
+        if (Texts(value[Name]) is not { } entries)
+        {
+            return default;
+        }
+
+        var mapped = new List<string>(entries.Count);
+        foreach (var entry in entries)
+        {
+            if (entry == ICustomFieldFilter.NoValue)
+            {
+                mapped.Add(entry);
+            }
+            else if (Guid.TryParse(entry, out var id) && ids.TryGetValue(id, out var target))
+            {
+                mapped.Add(target.ToString());
             }
         }
 

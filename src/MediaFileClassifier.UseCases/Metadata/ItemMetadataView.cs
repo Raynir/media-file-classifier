@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 
 namespace MediaFileClassifier.UseCases.Metadata;
 
@@ -33,6 +34,11 @@ public sealed record ItemMetadataView(
     /// Details offers Compare AI runs (E08-S06).
     /// </summary>
     public bool HasPreviousRun { get; init; }
+
+    /// <summary>
+    /// Gets the values of custom fields; a field without a value is missing. <see cref="CustomFields.GetCustomFields.GetCustomFieldsQuery"/> gives the fields.
+    /// </summary>
+    public IReadOnlyDictionary<Id<CustomField>, CustomFieldValue> CustomValues { get; init; } = new Dictionary<Id<CustomField>, CustomFieldValue>();
 
     /// <summary>
     /// Gets the confidence below which an AI value is highlighted as low, from 0 to 1 (E08-S05-T02).
@@ -68,6 +74,7 @@ public sealed record ItemMetadataView(
             [.. metadata.Rejections.OrderBy(rejection => rejection.RejectedAt)],
             metadata.HasNewAiSuggestions)
         {
+            CustomValues = metadata.CustomValues.ToDictionary(value => value.FieldId, value => value.Value),
             HasPreviousRun = metadata.CompareRuns()?.Runs.Any(pair => pair.PreviousRun is not null) == true,
         };
     }

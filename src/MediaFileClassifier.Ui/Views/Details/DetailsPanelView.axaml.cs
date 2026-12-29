@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Metadata.CustomFields;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Details;
 
@@ -49,6 +50,7 @@ public partial class DetailsPanelView : UserControl
             viewModel.FocusRequested -= OnFocusRequested;
             viewModel.EditRequested -= OnEditRequested;
             viewModel.FieldFocusRequested -= OnFieldFocusRequested;
+            viewModel.CustomFieldFocusRequested -= OnCustomFieldFocusRequested;
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
@@ -58,6 +60,7 @@ public partial class DetailsPanelView : UserControl
             viewModel.FocusRequested += OnFocusRequested;
             viewModel.EditRequested += OnEditRequested;
             viewModel.FieldFocusRequested += OnFieldFocusRequested;
+            viewModel.CustomFieldFocusRequested += OnCustomFieldFocusRequested;
             viewModel.PropertyChanged += OnViewModelPropertyChanged;
             ReportScreen();
             if (viewModel.IsFocusPending)
@@ -136,6 +139,8 @@ public partial class DetailsPanelView : UserControl
     }
 
     private void OnFieldFocusRequested(object? sender, DescriptiveField field) => Editor.FocusField(field);
+
+    private void OnCustomFieldFocusRequested(object? sender, Id<CustomField> field) => Editor.FocusCustomField(field);
 
     private void OnFocusRequested(object? sender, EventArgs e) =>
 

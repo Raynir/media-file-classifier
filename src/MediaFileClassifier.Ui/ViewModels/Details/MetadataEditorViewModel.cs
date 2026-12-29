@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
@@ -64,6 +65,8 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
             Create(DescriptiveField.OcrText, "Editor_Field_OcrText"),
         ];
         Transcript = Create(DescriptiveField.Transcript, "Editor_Field_Transcript", isReadOnly: true);
+        CustomFields = new CustomFieldsSectionViewModel(sender, localizer, this.logger);
+        CustomFields.Changed += (_, _) => UpdateDirty();
         localizer.Changed += (_, _) => RefreshLabels();
     }
 
@@ -186,6 +189,11 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     /// </summary>
     internal Task SuggestionsLoading { get; private set; } = Task.CompletedTask;
 
+    /// <summary>
+    /// Gets the "My fields" section: the library's custom fields (E07-S06).
+    /// </summary>
+    public CustomFieldsSectionViewModel CustomFields { get; }
+
     private IEnumerable<EditableFieldViewModel> AllFields => [.. Descriptive, .. Analysis];
 
     /// <summary>
@@ -206,6 +214,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
             field.Discard();
         }
 
+        CustomFields.Discard();
         ApplyTags(shown);
         NewTagText = string.Empty;
         TagError = null;
@@ -311,7 +320,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     public async Task SaveAsync()
     {
         var saved = false;
-        if (ItemId is not { } id)
+        if (ItemId is not { } id || CustomFields.HasError)
         {
             return;
         }
@@ -362,7 +371,8 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
     /// Lists the edits that make the item what the editor shows: nothing for a field that didn't change.
     /// </summary>
     /// <returns>The edits, in the order the service applies them.</returns>
-    internal List<MetadataEdit> BuildEdits() => BuildEdits(AllFields.Where(field => field.IsDirty), includeTags: true);
+    internal List<MetadataEdit> BuildEdits() =>
+        [.. BuildEdits(AllFields.Where(field => field.IsDirty), includeTags: true), .. CustomFields.BuildEdits()];
 
     private List<MetadataEdit> BuildEdits(IEnumerable<EditableFieldViewModel> fields, bool includeTags)
     {
@@ -479,7 +489,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         Suggestions = [.. found.Select(tag => tag.Text).Where(tag => !shownTags.Contains(tag)).Take(SuggestionLimit)];
     }
 
-    private bool CanSave() => IsDirty && !IsSaving;
+    private bool CanSave() => IsDirty && !IsSaving && !CustomFields.HasError;
 
     private void ShowError(MetadataValidationError error)
     {
@@ -528,7 +538,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
             ClearHint();
         }
 
-        IsDirty = AllFields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged);
+        IsDirty = AllFields.Any(field => field.IsDirty) || Tags.Any(chip => chip.IsStaged) || CustomFields.IsDirty;
         if (!IsDirty)
         {
             // A notice is about staged changes.
@@ -556,13 +566,14 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         }
 
         var producible = itemId is null ? null : await GetProducibleFieldsAsync();
+        var definitions = itemId is null ? [] : await CustomFields.GetDefinitionsAsync();
         if (load != loads)
         {
             return;
         }
 
         provenances.Producible = producible;
-        Apply(view);
+        Apply(view, definitions);
     }
 
     private async Task<DescriberFields?> GetProducibleFieldsAsync()
@@ -578,7 +589,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         }
     }
 
-    private void Apply(ItemMetadataView? view)
+    private void Apply(ItemMetadataView? view, IReadOnlyList<CustomFieldDefinition>? definitions)
     {
         provenances.ModelNames = view?.ModelNames ?? provenances.ModelNames;
         provenances.ConfidenceThreshold = view?.ConfidenceThreshold ?? provenances.ConfidenceThreshold;
@@ -590,6 +601,7 @@ public sealed partial class MetadataEditorViewModel : ViewModelBase
         HasTranscript = Transcript.HasText;
         shown = view;
         HasPreviousRun = view?.HasPreviousRun == true;
+        CustomFields.Load(definitions, view?.CustomValues);
         ApplyTags(view);
         NewTagText = string.Empty;
         TagError = null;

@@ -14,7 +14,8 @@ public sealed partial class MetadataEditorViewModel
     /// </summary>
     /// <param name="keys">The values.</param>
     /// <returns><see langword="true"/> if they are.</returns>
-    internal bool HasStaged(IReadOnlyList<MetadataKey> keys) => StagedFields(keys).Any() || StagedTags(keys);
+    internal bool HasStaged(IReadOnlyList<MetadataKey> keys) =>
+        StagedFields(keys).Any() || StagedTags(keys) || CustomFields.Staged(keys).Any();
 
     /// <summary>
     /// Saves the staged changes of these values only.
@@ -30,7 +31,14 @@ public sealed partial class MetadataEditorViewModel
 
         var saved = StagedFields(keys).Select(field => field.Field).ToHashSet();
         var savedTags = StagedTags(keys);
+        var custom = CustomFields.Staged(keys).ToList();
+        if (custom.Any(input => input.Error is not null))
+        {
+            return false;
+        }
+
         var edits = BuildEdits(StagedFields(keys), savedTags);
+        edits.AddRange(custom.Select(input => input.ToEdit()).OfType<MetadataEdit>());
         if (edits.Count == 0)
         {
             return true;
@@ -86,6 +94,11 @@ public sealed partial class MetadataEditorViewModel
         foreach (var field in StagedFields(keys).ToList())
         {
             field.Discard();
+        }
+
+        foreach (var input in CustomFields.Staged(keys).ToList())
+        {
+            input.Discard();
         }
 
         if (StagedTags(keys))

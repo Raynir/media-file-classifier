@@ -86,23 +86,21 @@
                          MaxHeight="160"
                          AutomationProperties.Name="{Binding InputName}" />
 
-                <DockPanel IsVisible="{Binding IsNumber}">
+                <DockPanel IsVisible="{Binding IsNumber}" HorizontalSpacing="{DynamicResource Space.XS}">
                   <TextBlock DockPanel.Dock="Right"
                              Text="{Binding Unit}"
                              IsVisible="{Binding HasUnit}"
-                             VerticalAlignment="Center"
-                             Margin="6,0,0,0" />
+                             VerticalAlignment="Center" />
                   <TextBox x:Name="ValueNumber"
                            Text="{Binding Text}"
                            PlaceholderText="{Binding Placeholder}"
                            AutomationProperties.Name="{Binding InputName}" />
                 </DockPanel>
 
-                <DockPanel IsVisible="{Binding IsDate}">
+                <DockPanel IsVisible="{Binding IsDate}" HorizontalSpacing="{DynamicResource Space.XS}">
                   <Button x:Name="DateButton"
                           DockPanel.Dock="Right"
                           Classes="Icon"
-                          Margin="4,0,0,0"
                           ToolTip.Tip="{Binding CalendarName}"
                           AutomationProperties.Name="{Binding CalendarName}">
                     <PathIcon Data="{DynamicResource Icon.Calendar}" Width="16" Height="16" />
@@ -118,10 +116,9 @@
                            AutomationProperties.Name="{Binding InputName}" />
                 </DockPanel>
 
-                <DockPanel IsVisible="{Binding IsChoice}">
+                <DockPanel IsVisible="{Binding IsChoice}" HorizontalSpacing="{DynamicResource Space.XS}">
                   <Button DockPanel.Dock="Right"
                           Classes="Icon"
-                          Margin="4,0,0,0"
                           Command="{Binding ClearCommand}"
                           IsVisible="{Binding CanClearValue}"
                           ToolTip.Tip="{Binding ClearName}"
@@ -130,7 +127,6 @@
                   </Button>
                   <Button DockPanel.Dock="Right"
                           Classes="Icon ChoiceDropDown"
-                          Margin="4,0,0,0"
                           ToolTip.Tip="{Binding ChoicesName}"
                           AutomationProperties.Name="{Binding ChoicesName}">
                     <PathIcon Data="{DynamicResource Icon.ChevronDown}" Width="14" Height="14" />
@@ -152,11 +148,11 @@
                   </AutoCompleteBox>
                 </DockPanel>
 
-                <WrapPanel Orientation="Horizontal" IsVisible="{Binding IsRating}">
+                <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsRating}">
                   <c:RatingInput Value="{Binding Stars}"
                                  Foreground="{DynamicResource Brush.Icon}"
                                  AutomationProperties.Name="{Binding RatingName}" />
-                  <TextBlock Text="{Binding RatingText}" Margin="8,0" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding RatingText}" VerticalAlignment="Center" />
                   <Button Classes="Icon"
                           Command="{Binding ClearCommand}"
                           IsVisible="{Binding CanClearValue}"

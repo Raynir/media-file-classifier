@@ -167,6 +167,6 @@ public sealed class AutomaticBackupPruningTests : IAsyncLifetime
     private AutomaticBackupPruner Pruner() => new(files, choice, NullLogger<AutomaticBackupPruner>.Instance);
 
     private Task<BackUpLibraryResult> BackUpAsync(bool automatic, int? keepLast) =>
-        new BackUpLibraryCommandHandler(session, files, new LibraryWorkRegistry(), Pruner(), NullLogger<BackUpLibraryCommandHandler>.Instance)
+        new BackUpLibraryCommandHandler(session, files, new LibraryWorkRegistry(), Pruner(), new RunningBackups(), NullLogger<BackUpLibraryCommandHandler>.Instance)
             .Handle(new BackUpLibraryCommand(Folder, IsAutomatic: automatic, KeepLast: keepLast), Token);
 }

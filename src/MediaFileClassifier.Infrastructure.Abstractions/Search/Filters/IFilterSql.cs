@@ -13,6 +13,11 @@ public interface IFilterSql
     string ItemId { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the search has filters of two or more custom fields.
+    /// </summary>
+    bool HasSeveralCustomFields { get; }
+
+    /// <summary>
     /// Gets the SQL of the item's row number in the text index (<c>search_text.rowid</c>).
     /// </summary>
     string DocumentId { get; }

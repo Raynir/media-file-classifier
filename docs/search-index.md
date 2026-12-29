@@ -90,7 +90,7 @@ Each custom field has a filter, made by `ICustomFieldFilterFactory` (`CustomFiel
 - **The filter's ID holds the type:** `custom-field/<type>/<field ID>`. A filter stored for another type is therefore one of a filter that doesn't exist, and undoing the type change makes it work again. Renaming a field or choice changes nothing, as only IDs are stored.
 - **What no longer exists is dropped when it's read**, never in the stored search: `FilterStateSerializer.Deserialize` leaves out unknown fields and choices and says so, and `OpenedSavedSearch.IsFieldGone` makes the UI tell the user. In the current view, `SearchResultSource` removes such a filter as soon as the fields change.
 - **Packages:** an imported saved search gets the IDs of the library's own fields and choices (`PackageFilterMapper`). A filter of a field that wasn't imported is left out and counted in the report.
-- **SQL:** the condition is `+d.item_id IN (…)` over the index on (`field_id`, `number`, `item_id`). The plus makes SQLite read the page in its order and test each item, instead of sorting every match. Sets of document IDs were slower with SQLite's default page cache of 2 MB.
+- **SQL:** the condition is `+d.item_id IN (…)` over the index on (`field_id`, `number`, `item_id`). The plus makes SQLite read the page in its order and test each item, instead of sorting every match. With filters of two or more fields it is `EXISTS` over the item's own value instead, found by the table's key: the first filter that fails ends the test. Sets of document IDs were slower with SQLite's default page cache of 2 MB.
 
 ## Unified text search (E09-S01)
 

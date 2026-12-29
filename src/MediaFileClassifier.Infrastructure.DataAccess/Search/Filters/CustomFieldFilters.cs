@@ -89,6 +89,23 @@ internal abstract class CustomFieldFilter<TValue>(CustomFieldDefinition definiti
     protected static string Item(IFilterSql sql) => "+" + sql.ItemId;
 
     /// <summary>
+    /// Gets the column of the number, day or stars in a condition. With several filters the plus keeps SQLite from reading
+    /// the range from the index for every item: the item's own row is found by its key.
+    /// </summary>
+    /// <param name="sql">The SQL builder.</param>
+    /// <returns>The column.</returns>
+    protected static string Number(IFilterSql sql) => sql.HasSeveralCustomFields ? "+v.\"number\"" : "v.\"number\"";
+
+    /// <summary>
+    /// Builds a test of the item's own value. Several filters are faster this way, as the first one that fails ends it;
+    /// a single one that matches few items is faster as a set (MFC-521).
+    /// </summary>
+    /// <param name="sql">The SQL builder.</param>
+    /// <param name="condition">The condition on <c>v</c>, the row of the value, or <see langword="null"/> for any value.</param>
+    /// <returns>The test.</returns>
+    protected string HasValue(IFilterSql sql, string? condition) => $"EXISTS ({Items(sql, condition)} AND v.\"item_id\" = {sql.ItemId})";
+
+    /// <summary>
     /// Builds the filter's condition.
     /// </summary>
     /// <param name="sql">The SQL builder.</param>
@@ -100,12 +117,12 @@ internal abstract class CustomFieldFilter<TValue>(CustomFieldDefinition definiti
         var parts = new List<string>(2);
         if (condition is not null)
         {
-            parts.Add($"{Item(sql)} IN ({Items(sql, condition)})");
+            parts.Add(sql.HasSeveralCustomFields ? HasValue(sql, condition) : $"{Item(sql)} IN ({Items(sql, condition)})");
         }
 
         if (orNone)
         {
-            parts.Add($"{Item(sql)} NOT IN ({Items(sql, null)})");
+            parts.Add(sql.HasSeveralCustomFields ? "NOT " + HasValue(sql, null) : $"{Item(sql)} NOT IN ({Items(sql, null)})");
         }
 
         return parts.Count == 0 ? "0" : string.Join(" OR ", parts);
@@ -166,12 +183,12 @@ internal sealed class CustomNumberFilter(CustomFieldDefinition definition, int o
         var conditions = new List<string>(2);
         if (value.Min is { } min)
         {
-            conditions.Add($"v.\"number\" >= {sql.Parameter(min)}");
+            conditions.Add($"{Number(sql)} >= {sql.Parameter(min)}");
         }
 
         if (value.Max is { } max)
         {
-            conditions.Add($"v.\"number\" <= {sql.Parameter(max)}");
+            conditions.Add($"{Number(sql)} <= {sql.Parameter(max)}");
         }
 
         return Matches(sql, conditions.Count == 0 ? null : string.Join(" AND ", conditions), value.OrNone);
@@ -211,12 +228,12 @@ internal sealed class CustomDateFilter(CustomFieldDefinition definition, int ord
         var conditions = new List<string>(2);
         if (range.From is { } from)
         {
-            conditions.Add($"v.\"number\" >= {sql.Parameter(DateOnly.FromDateTime(from).DayNumber)}");
+            conditions.Add($"{Number(sql)} >= {sql.Parameter(DateOnly.FromDateTime(from).DayNumber)}");
         }
 
         if (range.To is { } to)
         {
-            conditions.Add($"v.\"number\" < {sql.Parameter(DateOnly.FromDateTime(to).DayNumber)}");
+            conditions.Add($"{Number(sql)} < {sql.Parameter(DateOnly.FromDateTime(to).DayNumber)}");
         }
 
         return Matches(sql, string.Join(" AND ", conditions), value.OrNone);
@@ -278,7 +295,10 @@ internal sealed class CustomChoiceFilter(CustomFieldDefinition definition, int o
         var parts = new List<string>(2);
         if (choices.Count > 0)
         {
-            parts.Add($"""{Item(sql)} IN (SELECT v."item_id" FROM "custom_value" v WHERE v."choice_id" IN ({string.Join(", ", choices)}))""");
+            var picked = string.Join(", ", choices);
+            parts.Add(sql.HasSeveralCustomFields
+                ? HasValue(sql, $"+v.\"choice_id\" IN ({picked})")
+                : $"""{Item(sql)} IN (SELECT v."item_id" FROM "custom_value" v WHERE v."choice_id" IN ({picked}))""");
         }
 
         if (choices.Count < value.Values.Count)
@@ -337,7 +357,7 @@ internal sealed class CustomRatingFilter(CustomFieldDefinition definition, int o
     /// <inheritdoc />
     protected override string? ToSql(MultiSelectValue value, IFilterSql sql) =>
         value.Values is [var single] && Values.Contains(single)
-            ? Matches(sql, Stars(single) is { } stars ? $"v.\"number\" >= {sql.Parameter(stars)}" : null, orNone: single == ICustomFieldFilter.NoValue)
+            ? Matches(sql, Stars(single) is { } stars ? $"{Number(sql)} >= {sql.Parameter(stars)}" : null, orNone: single == ICustomFieldFilter.NoValue)
             : "0";
 
     private static int? Stars(string value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var stars) ? stars : null;

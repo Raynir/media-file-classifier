@@ -159,6 +159,34 @@ public sealed class CustomFieldFilterTests : CustomFieldTestBase
         Assert.Equal("2", await FindAsync(state));
     }
 
+    [Theory]
+    [InlineData(true, "3,2,1")]
+    [InlineData(false, "1,2,3")]
+    public async Task FiltersOfTwoFields_AndTheSortByAThird_WorkTogether(bool ascending, string expected)
+    {
+        var stars = await CreateAsync("Stars", CustomFieldType.Rating);
+        var source = await CreateAsync("Source", CustomFieldType.Text);
+        var distance = await CreateAsync("Distance", CustomFieldType.Number);
+        await AddAsync(stars, CustomFieldValue.FromRating(5), CustomFieldValue.FromRating(4), CustomFieldValue.FromRating(3), CustomFieldValue.FromRating(1), CustomFieldValue.FromRating(5));
+        for (var i = 0; i < items.Count; i++)
+        {
+            await SetAsync(items[i], distance, CustomFieldValue.FromNumber(30 - i));
+            await SetAsync(items[i], source, CustomFieldValue.FromText(i == 4 ? "station" : "harbour"));
+        }
+
+        var state = (await StateAsync(stars, new MultiSelectValue(["3"])))
+            .Set(CustomFieldFilterId.Of(source, CustomFieldType.Text), new TextValue("harbour"));
+        var filter = state.ApplyTo(SearchFilter.None, Registry);
+
+        var listed = await Bed.Open.Search.ListAsync(filter, SortMode.CustomField, ascending, 0, 10, null, distance, Token);
+        Assert.Equal(expected, Numbers(listed.Documents.Select(document => document.ItemId)));
+
+        var found = await Bed.Open.Search.FindKeywordMatchesAsync(
+            new KeywordSearch(["harbour"], filter, KeywordFieldWeights.Default, SortMode.CustomField, ascending, 0, 10) { SortFieldId = distance },
+            Token);
+        Assert.Equal(expected, Numbers(found.Matches.Select(match => match.ItemId)));
+    }
+
     [Fact]
     public async Task StoredFilter_ComesBackAsItWas()
     {
@@ -368,6 +396,9 @@ public sealed class CustomFieldFilterTests : CustomFieldTestBase
     private async Task<string> StoreAsync(Id<CustomField> field, FilterValue value) => FilterStateSerializer.Serialize(await StateAsync(field, value));
 
     private async Task<string> FindAsync(Id<CustomField> field, FilterValue value) => await FindAsync(await StateAsync(field, value));
+
+    private string Numbers(IEnumerable<Id<MediaItem>> found) =>
+        string.Join(',', found.Select(item => (items.IndexOf(item) + 1).ToString(CultureInfo.InvariantCulture)));
 
     private async Task<string> FindAsync(FilterState state)
     {

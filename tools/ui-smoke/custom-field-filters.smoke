@@ -72,8 +72,9 @@ popup-key Down
 popup-key Enter
 wait 500ms
 
-# "No value" of Source and Distance.
+# A text and "No value" of Source, "No value" of Distance.
 popup-key Tab
+popup-type cam
 popup-key Tab
 popup-key Space
 popup-key Tab
@@ -143,7 +144,7 @@ wait 1s
 shot 10-filter-removed-dark
 nav all
 wait 6s
-nav Filtered search
+nav Event: Wedding, No value · Rating: 1 sta
 wait 1s
 shot 11-filter-gone-dark
 command view.theme-light

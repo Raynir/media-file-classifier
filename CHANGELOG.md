@@ -25,6 +25,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- Tests: the paused tag operation tests wait until the work's linked tokens are cancelled too; on a slow runner the operation could write its last items and complete (MFC-1234).
+- Flaky backup tests (MFC-1234, tests only): test libraries copied from one template share a library ID, and the guard against two backups of one library was a static field, so a test could be told that another test's backup was already running. The guard is now one per app (the `RunningBackups` singleton), so the app behaves as before.
 - A search or filters that match nothing no longer say that the library has no media, and an empty folder or other view says "Nothing here yet." (MFC-1231).
 - Tests: the review queue benchmark no longer fails the Nightly on rows it wrote past the edit history (MFC-203).
 - Tests: the restore-during-work tests fail at once with the backup's or restore's own error when it ends early, instead of timing out after 30 seconds (MFC-1224).

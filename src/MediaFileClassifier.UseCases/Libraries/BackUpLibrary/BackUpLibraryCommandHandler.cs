@@ -1,6 +1,3 @@
-using System.Collections.Concurrent;
-using MediaFileClassifier.Domain.Identity;
-using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
@@ -19,19 +16,16 @@ namespace MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 /// <param name="files">Writes the backup.</param>
 /// <param name="work">Told about the backup, which ends when the library closes.</param>
 /// <param name="pruner">Deletes older automatic backups.</param>
+/// <param name="backups">The libraries being backed up.</param>
 /// <param name="logger">Logger.</param>
 public sealed partial class BackUpLibraryCommandHandler(
     ILibrarySession session,
     ILibraryBackupFiles files,
     LibraryWorkRegistry work,
     AutomaticBackupPruner pruner,
+    RunningBackups backups,
     ILogger<BackUpLibraryCommandHandler> logger) : IRequestHandler<BackUpLibraryCommand, BackUpLibraryResult>
 {
-    /// <summary>
-    /// The libraries being backed up: a second backup would remove the first one's temporary files.
-    /// </summary>
-    private static readonly ConcurrentDictionary<Id<Library>, byte> Running = new();
-
     /// <summary>
     /// Jobs a restore mustn't start again (D981): both need a file or a request that is gone by then.
     /// </summary>
@@ -48,7 +42,7 @@ public sealed partial class BackUpLibraryCommandHandler(
             return new BackUpLibraryResult(null, BackUpLibraryFailure.NoLibrary);
         }
 
-        if (!Running.TryAdd(library.Library.Id, 0))
+        if (!backups.TryStart(library.Library.Id))
         {
             return new BackUpLibraryResult(null, BackUpLibraryFailure.AlreadyRunning);
         }
@@ -79,7 +73,7 @@ public sealed partial class BackUpLibraryCommandHandler(
         }
         finally
         {
-            Running.TryRemove(library.Library.Id, out _);
+            backups.End(library.Library.Id);
         }
     }
 

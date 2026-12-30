@@ -270,7 +270,15 @@
   </DockPanel>
 
   <!-- Toasts (E15-S01), in the bottom-right corner above the status bar. -->
-  <vn:ToastHostView x:Name="ToastHost" DataContext="{Binding Toasts}" />
+  <!-- While the notification panel is open, the toasts stand to its left (E15-S02-T02). -->
+  <Panel x:Name="ToastArea">
+    <vn:ToastHostView x:Name="ToastHost" DataContext="{Binding Toasts}" />
+  </Panel>
+
+  <!-- The notification panel (E15-S02-T02), above the right end of the status bar. -->
+  <vn:NotificationPanelView x:Name="NotificationPanel"
+                            DataContext="{Binding NotificationPanel}"
+                            IsVisible="{Binding State.IsOpen, FallbackValue=False}" />
 
   <!-- Drop overlay (E03-S06): dims the window while files or folders are dragged over it. -->
   <Panel x:Name="DropOverlay"

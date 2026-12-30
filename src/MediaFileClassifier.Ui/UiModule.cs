@@ -99,6 +99,7 @@ public static class UiModule
             .Register<SettingsViewModel, SettingsView>()
             .Register<CloseQuestionViewModel, CloseQuestionView>()
             .Register<QuitUndoViewModel, QuitUndoView>()
+            .Register<NotificationBellViewModel, Views.Notifications.NotificationBellView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
             .Register<Updates.UpdateViewModel, UpdateView>()
@@ -179,6 +180,13 @@ public static class UiModule
         services.AddSingleton<NotificationService>();
         services.AddSingleton<INotificationService>(provider => provider.GetRequiredService<NotificationService>());
         services.AddSingleton<JobNotifications>();
+
+        // The notification history's bell and panel (E15-S02-T02).
+        services.AddSingleton<NotificationPanelState>();
+        services.AddSingleton<NotificationBellViewModel>();
+        services.AddSingleton<NotificationPanelViewModel>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, NotificationCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, NotificationBellSegment>());
         services.AddSingleton<ToastHostViewModel>();
         services.AddSingleton<ShellLayout>();
         services.AddSingleton<ShellRegions>();

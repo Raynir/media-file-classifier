@@ -2554,7 +2554,7 @@
     <value>Show informational notifications</value>
   </data>
   <data name="Setting_InformationalNotifications_Help" xml:space="preserve">
-    <value>Short messages such as "Analysis finished". Errors and warnings always show.</value>
+    <value>Short messages such as "Analysis finished". Errors and warnings always show. Results are kept in Notifications either way.</value>
   </data>
   <data name="Setting_MonitoringIgnorePatterns" xml:space="preserve">
     <value>Files to ignore while watching folders</value>
@@ -10045,5 +10045,74 @@ Destination: {2}</value>
   </data>
   <data name="Editor_Error_TooManyChoices" xml:space="preserve">
     <value>A choice field can have up to {0} choices.</value>
+  </data>
+  <data name="Command_Notifications" xml:space="preserve">
+    <value>_Notifications</value>
+  </data>
+  <data name="Notifications_Title" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notifications_ClearAll" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="Notifications_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Notifications_Cleared_One" xml:space="preserve">
+    <value>Cleared 1 notification.</value>
+  </data>
+  <data name="Notifications_Cleared_Many" xml:space="preserve">
+    <value>Cleared {0} notifications.</value>
+  </data>
+  <data name="Notifications_Removed" xml:space="preserve">
+    <value>Removed.</value>
+  </data>
+  <data name="Notifications_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Notifications_Empty" xml:space="preserve">
+    <value>No notifications</value>
+  </data>
+  <data name="Notifications_EmptyHint" xml:space="preserve">
+    <value>Results of imports, analysis and backups show up here for 30 days.</value>
+  </data>
+  <data name="Notifications_Unread_One" xml:space="preserve">
+    <value>1 unread notification</value>
+  </data>
+  <data name="Notifications_Unread_Many" xml:space="preserve">
+    <value>{0} unread notifications</value>
+  </data>
+  <data name="Notifications_Errors_One" xml:space="preserve">
+    <value>, 1 error</value>
+  </data>
+  <data name="Notifications_Errors_Many" xml:space="preserve">
+    <value>, {0} errors</value>
+  </data>
+  <data name="Notifications_Warnings_One" xml:space="preserve">
+    <value>, 1 warning</value>
+  </data>
+  <data name="Notifications_Warnings_Many" xml:space="preserve">
+    <value>, {0} warnings</value>
+  </data>
+  <data name="Notifications_FileMissing" xml:space="preserve">
+    <value>The file no longer exists.</value>
+  </data>
+  <data name="Notifications_Name_Unread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="Notifications_Name_Information" xml:space="preserve">
+    <value>Information</value>
+  </data>
+  <data name="Notifications_Name_Success" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="Notifications_Name_Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Notifications_Name_Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Notifications_Close" xml:space="preserve">
+    <value>Close</value>
   </data>
 </root>

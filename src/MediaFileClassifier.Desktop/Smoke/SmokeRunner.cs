@@ -22,6 +22,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.Domain.Transcripts;
@@ -225,6 +226,16 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return null;
             case "select":
                 return await SelectAsync(step.Argument);
+            case "notify":
+                SmokeScript.TryParseNotification(step.Argument, out var notification);
+                services.GetRequiredService<INotificationService>().Notify(notification!);
+                return null;
+            case "hide-window":
+                window.Hide();
+                return null;
+            case "show-window":
+                window.Show();
+                return null;
             case "seed-crash":
                 return await SeedCrashAsync();
             case "seed-activity":

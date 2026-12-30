@@ -2,6 +2,9 @@ using Avalonia.Controls;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Backups;
@@ -143,6 +146,68 @@ public sealed class WindowTrayTests
         bed.Icon.TogglePause();
         Assert.False(bed.Jobs.IsPaused);
         Assert.Equal(TrayBadge.Working, bed.Icon.Shown.Badge);
+    });
+
+    [Fact]
+    public Task IconThatFailsWhileHidden_BringsTheWindowBack() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Tray.TryHide();
+
+        bed.Icon.ShowFails = true;
+        bed.Show(TrayBed.Job("import", TrayBed.Stage()));
+        bed.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.True(bed.Window.IsVisible);
+        Assert.Null(bed.Tray.HiddenSince);
+    });
+
+    [Fact]
+    public Task Dialog_OfWorkThatEndsWhileHidden_WaitsForTheWindow() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new TrayBed();
+        bed.Tray.TryHide();
+        var dialog = new Window();
+
+        var answer = dialog.ShowDialogOnceVisibleAsync<bool>(bed.Window);
+        Assert.False(dialog.IsVisible);
+        bed.Icon.Open();
+
+        await TestWait.UntilAsync(() => dialog.IsVisible, () => "the dialog didn't open");
+        dialog.Close(true);
+        Assert.True(await answer);
+
+        // Without the window coming back there is nobody to answer.
+        bed.Tray.TryHide();
+        var unseen = new Window().ShowDialogOnceVisibleAsync<bool>(bed.Window);
+        bed.Set(CloseWindowBehavior.Quit);
+        bed.Icon.Quit();
+        Assert.False(await unseen);
+    });
+
+    [Fact]
+    public Task WorkOfAPausedAiPool_HasThePausedBadge() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Jobs.PausePool(ResourcePool.Ai);
+        bed.Show(TrayBed.Job(AnalysisStages.AnalysisJob, new StageProgress(AnalysisStages.Item, 148, 0, 0, false)));
+
+        bed.Tray.TryHide();
+
+        Assert.Equal(TrayBadge.Paused, bed.Icon.Shown!.Badge);
+    });
+
+    [Fact]
+    public Task ItemsThatFailInSeveralStages_CountOnce() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Tray.TryHide();
+        var stage = TrayBed.Stage(done: 0, failed: 12, total: 12);
+        bed.Progress.Finish(new JobFinishedEventArgs(new JobProgress(Id<ProcessingJob>.New(), "import", "A job", [stage, stage], null), ProcessingJobState.Completed));
+
+        bed.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal("Done. 12 items failed.", bed.Icon.Shown!.Status);
     });
 
     [Fact]

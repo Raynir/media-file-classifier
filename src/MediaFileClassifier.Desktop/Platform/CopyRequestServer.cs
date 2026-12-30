@@ -21,6 +21,7 @@ internal sealed partial class CopyRequestServer(IAppPaths paths, IEnumerable<ICo
 
     private readonly Dictionary<string, ICopyRequestHandler> handlers = handlers.ToDictionary(handler => handler.Name, StringComparer.Ordinal);
     private readonly CancellationTokenSource stopping = new();
+    private TimeProvider clock = TimeProvider.System;
 
     /// <summary>
     /// Listens from the app's start to its exit.
@@ -48,8 +49,10 @@ internal sealed partial class CopyRequestServer(IAppPaths paths, IEnumerable<ICo
     /// </summary>
     /// <param name="pipeName">The pipe.</param>
     /// <param name="onUiThread">Runs work on the UI thread.</param>
-    internal void Start(string pipeName, Func<Func<string?>, Task<string?>> onUiThread)
+    /// <param name="clock">The clock a request's time runs on, or <see langword="null"/> for the system's.</param>
+    internal void Start(string pipeName, Func<Func<string?>, Task<string?>> onUiThread, TimeProvider? clock = null)
     {
+        this.clock = clock ?? TimeProvider.System;
         try
         {
             _ = ListenAsync(pipeName, Create(pipeName), onUiThread, stopping.Token);
@@ -111,17 +114,18 @@ internal sealed partial class CopyRequestServer(IAppPaths paths, IEnumerable<ICo
         {
             try
             {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeout.CancelAfter(RequestTimeout);
+                using var time = new CancellationTokenSource(RequestTimeout, clock);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, time.Token);
                 var request = await CopyMessage.ReadAsync(pipe, timeout.Token).ConfigureAwait(false);
                 if (request.Count == 0)
                 {
                     return;
                 }
 
-                // A request of a newer version is unknown here; its sender goes on alone.
+                // A request of a newer version is unknown here; its sender goes on alone. So does one that waited too long
+                // for a busy UI thread: showing the window then would open a second one.
                 var answer = handlers.TryGetValue(request[0], out var handler)
-                    ? await onUiThread(() => handler.Handle(request.Count > 1 ? request[1] : null)).ConfigureAwait(false)
+                    ? await onUiThread(() => timeout.IsCancellationRequested ? null : handler.Handle(request.Count > 1 ? request[1] : null)).ConfigureAwait(false)
                     : null;
                 await CopyMessage.WriteAsync(pipe, answer is null ? [] : [answer], cancellationToken).ConfigureAwait(false);
             }

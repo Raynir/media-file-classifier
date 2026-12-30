@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Views.Libraries;
 using MediaFileClassifier.Ui.Views.Maintenance;
 
@@ -25,7 +26,7 @@ public class MaintenanceDialogs
     /// <returns>Whether the user chose the primary answer.</returns>
     public virtual async Task<bool> AskAsync(string message, string primary, string secondary) =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner }
-            && await new LibraryMessageWindow(message, primary, secondary).ShowDialog<bool>(owner);
+            && await new LibraryMessageWindow(message, primary, secondary).ShowDialogOnceVisibleAsync<bool>(owner);
 
     /// <summary>
     /// Shows a notice with one button.
@@ -37,7 +38,7 @@ public class MaintenanceDialogs
     {
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
         {
-            await new LibraryMessageWindow(message, close, null).ShowDialog<bool>(owner);
+            await new LibraryMessageWindow(message, close, null).ShowDialogOnceVisibleAsync<bool>(owner);
         }
     }
 
@@ -51,7 +52,7 @@ public class MaintenanceDialogs
     {
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
         {
-            await new LibraryMessageWindow(message, close, null).WithFfmpegLink().ShowDialog<bool>(owner);
+            await new LibraryMessageWindow(message, close, null).WithFfmpegLink().ShowDialogOnceVisibleAsync<bool>(owner);
         }
     }
 

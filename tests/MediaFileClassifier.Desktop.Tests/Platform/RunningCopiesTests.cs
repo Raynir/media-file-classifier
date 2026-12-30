@@ -90,6 +90,32 @@ public sealed class RunningCopiesTests : IDisposable
         Assert.Equal("x!", await Task.Run(() => RunningCopies.Ask(pipe, "echo", "x", TestWait.DefaultTimeout)));
     }
 
+    [Fact]
+    public async Task Request_ThatWaitedTooLongForTheUiThread_IsNotHandledAnymore()
+    {
+        var asked = false;
+        var handled = false;
+        var clock = new ManualClock();
+        var server = new CopyRequestServer(new AppPaths(folder), [new Handler("show", _ => (handled = true).ToString())], NullLogger<CopyRequestServer>.Instance);
+        servers.Add(server);
+        var pipe = RunningCopies.PipeName(folder, nextProcess++);
+        server.Start(
+            pipe,
+            work =>
+            {
+                // The UI thread is busy for longer than the request may take.
+                asked = true;
+                clock.Advance(TimeSpan.FromSeconds(6));
+                return Task.FromResult(work());
+            },
+            clock);
+
+        Assert.Null(await Task.Run(() => RunningCopies.Ask(pipe, "show", null, TestWait.DefaultTimeout)));
+
+        Assert.True(asked);
+        Assert.False(handled);
+    }
+
     public void Dispose() => servers.ForEach(server => server.Dispose());
 
     private static Task<bool> StartAsync(string dataDirectory) =>

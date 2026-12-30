@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Views.Libraries;
 using MediaFileClassifier.UseCases.Import.ImportFiles;
 using MediatR;
@@ -76,7 +77,7 @@ public sealed class FileImporter(ISender sender, Localizer localizer, IPlatformS
         var result = await ImportQuietlyAsync(files);
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
         {
-            await new LibraryMessageWindow(Describe(localizer, result), localizer.Get("Folders_Close"), null).ShowDialog<bool>(owner);
+            await new LibraryMessageWindow(Describe(localizer, result), localizer.Get("Folders_Close"), null).ShowDialogOnceVisibleAsync<bool>(owner);
         }
     }
 

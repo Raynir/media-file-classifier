@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Views.Libraries;
 using MediaFileClassifier.UseCases.Rescan.GetRescanSummary;
 using MediaFileClassifier.UseCases.Rescan.StartRescan;
@@ -67,7 +68,7 @@ public sealed class RescanRunner(ISender sender, Localizer localizer, ILibrarySe
     {
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
         {
-            await new LibraryMessageWindow(message, localizer.Get("Folders_Close"), null).ShowDialog<bool>(owner);
+            await new LibraryMessageWindow(message, localizer.Get("Folders_Close"), null).ShowDialogOnceVisibleAsync<bool>(owner);
         }
     }
 

@@ -140,6 +140,12 @@ public sealed class TrayStatus(
             return (TrayBadge.Working, localizer["Tray_BackingUp"]);
         }
 
+        if (pause.IsPaused)
+        {
+            // The status bar says it a moment later.
+            return (TrayBadge.Paused, localizer["Processing_PausedStatus"]);
+        }
+
         if (processing.Text is { } waiting)
         {
             return (TrayBadge.Paused, waiting);
@@ -158,7 +164,10 @@ public sealed class TrayStatus(
     private void OnJobFinished(object? sender, JobFinishedEventArgs e)
     {
         hadWork = true;
-        Interlocked.Add(ref failedItems, e.Progress.Failed);
+
+        // An item can fail in several stages, and counts once, as in the notification.
+        var items = e.Progress.Stages.Where(stage => !stage.IsWholeTarget).Select(stage => stage.Total).DefaultIfEmpty(e.Progress.Failed).Max();
+        Interlocked.Add(ref failedItems, Math.Min(items, e.Progress.Failed));
     }
 
     private void OnNotification(object? sender, Notification notification)

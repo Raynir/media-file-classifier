@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -87,7 +88,10 @@ public sealed partial class WindowTray(
         icon.PauseRequested += (_, _) =>
         {
             pause.Toggle();
-            Refresh();
+            Update();
+
+            // The status bar's text, which the icon says too, follows in a moment.
+            Dispatcher.UIThread.Post(Update, DispatcherPriority.Background);
         };
     }
 
@@ -133,7 +137,7 @@ public sealed partial class WindowTray(
         HiddenSince = clock.GetUtcNow();
         window.Hide();
         timer = new UiTimer(clock, RefreshInterval);
-        timer.Tick += (_, _) => Refresh();
+        timer.Tick += (_, _) => Update();
         timer.Start();
         return HideResult.Hidden;
     }
@@ -179,6 +183,16 @@ public sealed partial class WindowTray(
         HiddenSince = null;
         status.End();
         icon?.Hide();
+    }
+
+    private void Update()
+    {
+        if (HiddenSince is not null && !Refresh())
+        {
+            // An icon that no longer works must not be the only way back.
+            LogNoIcon();
+            Show();
+        }
     }
 
     private bool Refresh()

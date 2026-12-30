@@ -47,7 +47,7 @@ public sealed class ProcessingStatusSegment(
     public string? Text => segment is { IsVisible: true } ? segment.Text : null;
 
     /// <summary>
-    /// Gets a value indicating whether all the work left waits for the schedule or another limit, so nothing runs now.
+    /// Gets a value indicating whether all the work left waits for the schedule or another limit, or is paused, so nothing runs now.
     /// </summary>
     public bool IsWaiting { get; private set; }
 
@@ -121,6 +121,7 @@ public sealed class ProcessingStatusSegment(
         var blocked = scheduler is not null && (scheduler.IsPoolPaused(ResourcePool.Ai) || scheduler.IsPoolHeld(ResourcePool.Ai));
         if (blocked && summary.Jobs.All(ProcessingWork.IsOnlyAi))
         {
+            IsWaiting = true;
             ForgetInUse();
             return (all, null, null);
         }

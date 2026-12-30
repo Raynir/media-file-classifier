@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.Ui.Views.Libraries;
 using MediaFileClassifier.UseCases.Rescan.RemoveMissingItems;
@@ -89,6 +90,6 @@ public sealed class RescanCommands(ISender sender, RescanRunner runner, Localize
             return false;
         }
 
-        return await new LibraryMessageWindow(message, primary, secondary).ShowDialog<bool>(owner);
+        return await new LibraryMessageWindow(message, primary, secondary).ShowDialogOnceVisibleAsync<bool>(owner);
     }
 }

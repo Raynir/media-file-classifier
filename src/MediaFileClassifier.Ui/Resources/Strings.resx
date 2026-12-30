@@ -595,6 +595,27 @@
   <data name="QuitUndo_Reason" xml:space="preserve">
     <value>Finishing an undo</value>
   </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Open Media File Classifier</value>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="Tray_BackingUp" xml:space="preserve">
+    <value>Backing up the library</value>
+  </data>
+  <data name="Tray_Done" xml:space="preserve">
+    <value>All work is done</value>
+  </data>
+  <data name="Tray_DoneFailed" xml:space="preserve">
+    <value>Done. {0} items failed.</value>
+  </data>
+  <data name="Tray_DoneFailedOne" xml:space="preserve">
+    <value>Done. 1 item failed.</value>
+  </data>
+  <data name="Tray_Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
   <data name="QuitConfirmation_Title" xml:space="preserve">
     <value>Quit while processing?</value>
   </data>

@@ -55,6 +55,7 @@ internal static partial class Program
         if (smokeOptions is not null)
         {
             services.AddSingleton<TimeProvider, SmokeTimeProvider>();
+            services.AddSingleton<MediaFileClassifier.Ui.Shell.Tray.ITrayIcon, NoTrayIcon>();
         }
     }
 

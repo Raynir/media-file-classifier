@@ -41,6 +41,16 @@ public sealed class ProcessingStatusSegment(
     private DateTimeOffset inUseShownAt;
     private ITimer? timer;
 
+    /// <summary>
+    /// Gets the text that shows, without the reason after it, or <see langword="null"/> when no work is left.
+    /// </summary>
+    public string? Text => segment is { IsVisible: true } ? segment.Text : null;
+
+    /// <summary>
+    /// Gets a value indicating whether all the work left waits for the schedule or another limit, so nothing runs now.
+    /// </summary>
+    public bool IsWaiting { get; private set; }
+
     public void Register(StatusBarViewModel statusBar)
     {
         ArgumentNullException.ThrowIfNull(statusBar);
@@ -69,6 +79,8 @@ public sealed class ProcessingStatusSegment(
         {
             return;
         }
+
+        IsWaiting = false;
 
         // Processing that waits for Resume counts its unfinished jobs, but nothing runs: say why it's idle.
         if (jobs?.Current?.IsPaused == true)
@@ -122,6 +134,7 @@ public sealed class ProcessingStatusSegment(
             var others = summary.Jobs.Where(job => RunsNow(job) || !ProcessingWork.IsOnlyAi(job)).ToList();
             if (others.Count == 0)
             {
+                IsWaiting = true;
                 var items = localizer.Format(aiPending == 1 ? "Limit_Status_Items_One" : "Limit_Status_Items_Other", Format.Number(aiPending));
                 return (localizer.Format("Limit_Status_Join", held, items), null, sentence);
             }

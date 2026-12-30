@@ -17,30 +17,29 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace MediaFileClassifier.Ui.Tests.Shell;
 
 /// <summary>
-/// Tests for <see cref="QuitGuard"/> and <see cref="QuitConfirmationViewModel"/> (D027, E05-S01-T07).
+/// Tests for <see cref="QuitGuard"/> without a system tray (D027, E05-S01-T07).
 /// </summary>
 public sealed class QuitGuardTests
 {
     private readonly FakeJobSystem jobs = new();
     private readonly InMemorySettingsStore settings = new();
-    private readonly ProcessingSettings processing = new(2);
 
     [Fact]
     public async Task ConfirmAndStopAsync_PendingWork_AsksAndStopsOnQuit()
     {
         jobs.Pending = 340;
-        QuitConfirmationViewModel? shown = null;
+        CloseQuestionViewModel? shown = null;
 
         var quit = await Guard().ConfirmAndStopAsync(confirmation =>
         {
             shown = confirmation;
-            return Task.FromResult(true);
+            return Task.FromResult(CloseAnswer.Quit);
         });
 
         Assert.True(quit);
         Assert.True(jobs.Stopped);
-        Assert.Equal("340 items are still processing. They will continue the next time you open this library.", shown!.Message);
-        Assert.True(settings.Get(processing.ConfirmQuitWhileProcessing));
+        Assert.Equal("340 items are still processing.", shown!.Message);
+        Assert.Equal(CloseWindowBehavior.Ask, settings.Get(KnownSettings.CloseWindow));
     }
 
     [Fact]
@@ -54,7 +53,7 @@ public sealed class QuitGuardTests
         var quit = await guard.ConfirmAndStopAsync(_ =>
         {
             asked = true;
-            return Task.FromResult(false);
+            return Task.FromResult(CloseAnswer.Cancel);
         });
 
         Assert.True(quit);
@@ -73,7 +72,7 @@ public sealed class QuitGuardTests
         await guard.ConfirmAndStopAsync(_ =>
         {
             asked = true;
-            return Task.FromResult(false);
+            return Task.FromResult(CloseAnswer.Cancel);
         });
 
         Assert.False(quitting);
@@ -98,30 +97,30 @@ public sealed class QuitGuardTests
     {
         jobs.Pending = 1;
 
-        var quit = await Guard().ConfirmAndStopAsync(_ => Task.FromResult(false));
+        var quit = await Guard().ConfirmAndStopAsync(_ => Task.FromResult(CloseAnswer.Cancel));
 
         Assert.False(quit);
         Assert.False(jobs.Stopped);
     }
 
     [Fact]
-    public async Task ConfirmAndStopAsync_DontAskAgain_IsSaved_AndThenNotAsked()
+    public async Task ConfirmAndStopAsync_RememberedQuit_IsSaved_AndThenNotAsked()
     {
         jobs.Pending = 5;
         await Guard().ConfirmAndStopAsync(confirmation =>
         {
-            confirmation.DontAskAgain = true;
-            return Task.FromResult(true);
+            confirmation.RememberChoice = true;
+            return Task.FromResult(CloseAnswer.Quit);
         });
         var asked = false;
 
         var quit = await Guard().ConfirmAndStopAsync(_ =>
         {
             asked = true;
-            return Task.FromResult(false);
+            return Task.FromResult(CloseAnswer.Cancel);
         });
 
-        Assert.False(settings.Get(processing.ConfirmQuitWhileProcessing));
+        Assert.Equal(CloseWindowBehavior.Quit, settings.Get(KnownSettings.CloseWindow));
         Assert.False(asked);
         Assert.True(quit);
     }
@@ -141,6 +140,7 @@ public sealed class QuitGuardTests
         var bed = new BackupBed();
         var run = bed.Runner.StartAsync("Photos", BackupBed.Folder, false);
         var guard = Guard(bed.Runner);
+        settings.SetValue(KnownSettings.CloseWindow, CloseWindowBehavior.Quit);
 
         var stayed = await guard.ConfirmAndStopAsync(Never, askAboutBackup: () => Task.FromResult(false));
         Assert.False(stayed);
@@ -171,7 +171,7 @@ public sealed class QuitGuardTests
 
             var quit = await guard.ConfirmAndStopAsync(
                 Never,
-                shuttingDown: shuttingDown,
+                reason: shuttingDown ? CloseReason.SystemShutdown : CloseReason.Window,
                 askAboutBackup: () => throw new InvalidOperationException("Shouldn't ask."));
 
             Assert.True(quit);
@@ -196,6 +196,7 @@ public sealed class QuitGuardTests
         var bed = new BackupBed();
         await bed.OpenAsync();
         _ = bed.Runner.StartAutomaticAsync();
+        settings.SetValue(KnownSettings.CloseWindow, CloseWindowBehavior.Quit);
         var asked = 0;
 
         await Guard(bed.Runner).ConfirmAndStopAsync(Never, askAboutBackup: () =>
@@ -217,6 +218,7 @@ public sealed class QuitGuardTests
         var window = new Window();
         var closed = false;
         window.Closed += (_, _) => closed = true;
+        settings.SetValue(KnownSettings.CloseWindow, CloseWindowBehavior.Quit);
         Guard(restores: restores, blocker: blocker).Attach(window);
         window.Show();
         var running = restores.Begin();
@@ -316,21 +318,7 @@ public sealed class QuitGuardTests
         return true;
     }
 
-    [Fact]
-    public void Confirmation_Commands_Answer()
-    {
-        var confirmation = new QuitConfirmationViewModel(1, TestLocalizer.EnUs());
-        var answers = new List<bool>();
-        confirmation.Answered += (_, quit) => answers.Add(quit);
-
-        confirmation.QuitCommand.Execute(null);
-        confirmation.CancelCommand.Execute(null);
-
-        Assert.Equal([true, false], answers);
-        Assert.Equal("1 item is still processing. It will continue the next time you open this library.", confirmation.Message);
-    }
-
-    private static Task<bool> Never(QuitConfirmationViewModel confirmation) => throw new InvalidOperationException("Shouldn't ask.");
+    private static Task<CloseAnswer> Never(CloseQuestionViewModel confirmation) => throw new InvalidOperationException("Shouldn't ask.");
 
     private QuitGuard Guard(LibraryBackupRunner? backups = null, RestoreActivity? restores = null, IShutdownBlocker? blocker = null, LibraryWorkRegistry? work = null)
     {
@@ -338,7 +326,6 @@ public sealed class QuitGuardTests
         return new QuitGuard(
             jobs,
             settings,
-            processing,
             TestLocalizer.EnUs(),
             NullLogger<QuitGuard>.Instance,
             work: work,

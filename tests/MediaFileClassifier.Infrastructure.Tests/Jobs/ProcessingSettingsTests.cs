@@ -22,7 +22,6 @@ public sealed class ProcessingSettingsTests
         Assert.Equal(6, store.Get(processing.CpuConcurrency));
         Assert.Equal(1, store.Get(processing.AiConcurrency));
         Assert.Equal(ResumeMode.Automatic, store.Get(processing.ResumeOnOpen));
-        Assert.True(store.Get(processing.ConfirmQuitWhileProcessing));
     }
 
     [Theory]

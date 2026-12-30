@@ -1,9 +1,8 @@
 namespace MediaFileClassifier.Infrastructure.Abstractions.Settings;
 
 /// <summary>
-/// The processing settings (E17-S03, E05-S01): the concurrency limit of each resource pool, what happens to
-/// unfinished work when a library opens, and whether quitting while work is pending asks first. They're app settings,
-/// so each computer keeps its own. The CPU default comes from the hardware (E01-S07-T04), so the definitions are made
+/// The processing settings (E17-S03, E05-S01): the concurrency limit of each resource pool and what happens to
+/// unfinished work when a library opens. They're app settings, so each computer keeps its own. The CPU default comes from the hardware (E01-S07-T04), so the definitions are made
 /// once at startup from the recommended value.
 /// </summary>
 public sealed class ProcessingSettings
@@ -21,7 +20,7 @@ public sealed class ProcessingSettings
     /// <summary>
     /// The number of settings in <see cref="All"/>.
     /// </summary>
-    public const int SettingCount = 6;
+    public const int SettingCount = 5;
 
     /// <summary>
     /// The largest concurrency limit of the I/O pool.
@@ -80,12 +79,6 @@ public sealed class ProcessingSettings
             HelpKey = "Setting_KeepPaused_Help",
             Order = 205,
         };
-        ConfirmQuitWhileProcessing = new BooleanSetting(
-            "processing.confirmQuitWhileProcessing", SettingScope.App, SettingCategories.Processing, "Setting_ConfirmQuit", defaultValue: true)
-        {
-            HelpKey = "Setting_ConfirmQuit_Help",
-            Order = 210,
-        };
     }
 
     /// <summary>
@@ -115,12 +108,7 @@ public sealed class ProcessingSettings
     public BooleanSetting KeepPausedAfterRestart { get; }
 
     /// <summary>
-    /// Gets whether closing the app while work is pending asks first (D027). "Don't ask again" turns it off.
-    /// </summary>
-    public BooleanSetting ConfirmQuitWhileProcessing { get; }
-
-    /// <summary>
     /// Gets every setting, for registering them.
     /// </summary>
-    public IReadOnlyList<SettingDefinition> All => [IoConcurrency, CpuConcurrency, AiConcurrency, ResumeOnOpen, KeepPausedAfterRestart, ConfirmQuitWhileProcessing];
+    public IReadOnlyList<SettingDefinition> All => [IoConcurrency, CpuConcurrency, AiConcurrency, ResumeOnOpen, KeepPausedAfterRestart];
 }

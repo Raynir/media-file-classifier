@@ -138,6 +138,19 @@ internal static unsafe partial class NativeMethods
     internal static partial bool IsWindowVisible(nint window);
 
     /// <summary>
+    /// Finds a top-level window by its class.
+    /// </summary>
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial nint FindWindow(string className, string? title);
+
+    /// <summary>
+    /// Lets another process bring its window to the front, which only the process the user works with may do.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool AllowSetForegroundWindow(int processId);
+
+    /// <summary>
     /// Gets whether a window is minimized.
     /// </summary>
     [LibraryImport("user32.dll")]

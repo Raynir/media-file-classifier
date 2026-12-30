@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Views.Libraries;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediatR;
@@ -130,7 +131,7 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
         }
 
         return await new LibraryMessageWindow(message, Localizer.Current.Get("MigrationFailed_Restore"), Localizer.Current.Get("MigrationFailed_Keep"))
-            .ShowDialog<bool>(owner);
+            .ShowDialogOnceVisibleAsync<bool>(owner);
     }
 
     private async Task HandleAsync(OpenLibraryResult result)
@@ -165,7 +166,7 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
 
         public void Report(LibraryOpenStage value) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (window is null && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
+            if (window is null && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { IsVisible: true } owner })
             {
                 window = new LibraryProgressWindow();
                 _ = window.ShowDialog(owner);

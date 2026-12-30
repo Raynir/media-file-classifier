@@ -4,6 +4,12 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Keep processing in the system tray (MFC-195): closing the window while work remains asks whether to keep running, quit or stay. A hidden app has an icon in the notification area with its progress, Open, Pause or Resume, and Quit, and starting the app again brings its window back.
+- Settings ▸ General ▸ When I close the window: Ask, Quit, Keep running while work remains, or Always keep running. It replaces "Ask before quitting while processing", whose off value becomes Quit (MFC-610).
+- The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
+
 ### Fixed
 
 - Closing the app while an import is being undone could leave it open, with processing stopped, when the undo ended just before the window closed (MFC-1241).

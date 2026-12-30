@@ -22,9 +22,17 @@ internal sealed class PausedJobSystem : IJobSystem, IJobScheduler
 
     public Task<IJobScheduler> StartAsync(IOpenLibrary library, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task StopAsync() => Task.CompletedTask;
+    public bool Stopped { get; private set; }
 
-    public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+    public Task StopAsync()
+    {
+        Stopped = true;
+        return Task.CompletedTask;
+    }
+
+    public int Pending { get; set; }
+
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) => Task.FromResult(Pending);
 
     public event EventHandler? PauseChanged;
 

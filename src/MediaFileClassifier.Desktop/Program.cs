@@ -65,6 +65,14 @@ internal static partial class Program
             return usageError;
         }
 
+        // Starting the app again brings back a copy that is hidden in the system tray, and this process ends (D1341).
+        // Before the log and the unclean-exit marker, which this process then doesn't need. A smoke or benchmark run is its own.
+        var isSmoke = !ReferenceEquals(appPaths, defaultPaths);
+        if (!isSmoke && !args.Contains("--benchmark") && RunningCopies.TryShowHiddenWindow(appPaths.DataDirectory))
+        {
+            return 0;
+        }
+
         var logConfiguration = new LoggerConfiguration()
             .MinimumLevel.Information()
             .Enrich.FromLogContext()
@@ -192,6 +200,11 @@ internal static partial class Program
                     // Before the power status: both hear of a wake-up, and the time asleep must not count as idle by then.
                     host.Services.GetRequiredService<WindowsUserActivityMonitor>().Attach(lifetime);
                     host.Services.GetRequiredService<WindowsPowerStatus>().Attach(lifetime);
+                    if (!isSmoke)
+                    {
+                        host.Services.GetRequiredService<CopyRequestServer>().Attach(lifetime);
+                    }
+
                     AttachSmoke(lifetime, host.Services);
                 });
 

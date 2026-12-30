@@ -2,10 +2,12 @@ using Avalonia.Controls;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Shell;
+using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
@@ -39,6 +41,7 @@ public sealed class QuitDuringUndoImportTests : IAsyncDisposable
         app = TestServices.Build(fullStack: true, configure: services =>
         {
             services.AddSingleton<IShutdownBlocker>(blocker);
+            services.AddSingleton<ITrayIcon>(new FakeTrayIcon());
 
             // Can hold the dialog in Restoring before the undo has registered, or after it has ended (MFC-1241).
             services.AddSingleton<IPipelineBehavior<UndoPackageImportCommand, UndoPackageImportResult>>(new HeldResult(
@@ -84,6 +87,7 @@ public sealed class QuitDuringUndoImportTests : IAsyncDisposable
     public Task Close_DuringAnUndoImport_WaitsForIt_AndSaysWhy() => TestApp.RunAsync(async () =>
     {
         var (window, dialog, viewModel, shown) = await OpenDialogAsync();
+        CloseWindowSetting(CloseWindowBehavior.Quit);
         var closed = false;
         window.Closed += (_, _) => closed = true;
 
@@ -110,6 +114,7 @@ public sealed class QuitDuringUndoImportTests : IAsyncDisposable
     {
         holdResult = true;
         var (window, _, viewModel, shown) = await OpenDialogAsync();
+        CloseWindowSetting(CloseWindowBehavior.Quit);
         var closed = false;
         window.Closed += (_, _) => closed = true;
         var undoing = viewModel.UndoCommand.ExecuteAsync(null);
@@ -121,6 +126,84 @@ public sealed class QuitDuringUndoImportTests : IAsyncDisposable
         await ended.Task.WaitAsync(TestWait.DefaultTimeout, Token);
         await TestWait.UntilAsync(() => closed, () => $"the window didn't close: {viewModel.State}");
 
+        Assert.True(viewModel.IsRestoring);
+        released.SetResult();
+        await undoing.WaitAsync(TestWait.DefaultTimeout, Token);
+        await shown.WaitAsync(TestWait.DefaultTimeout, Token);
+    });
+
+    [Fact]
+    public Task Close_DuringAnUndoImport_WithAsk_AndQuit_WaitsForIt() => TestApp.RunAsync(async () =>
+    {
+        var (window, dialog, viewModel, shown) = await OpenDialogAsync();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        var undoing = viewModel.UndoCommand.ExecuteAsync(null);
+        await TestWait.UntilAsync(() => reached.Task.IsCompleted, () => $"the undo didn't get to replacing the database: {viewModel.State}");
+        window.Close();
+        var question = await QuestionAsync(window);
+        Assert.Contains("An undo is running.", question.Message, StringComparison.Ordinal);
+
+        question.Answer(CloseAnswer.Quit);
+
+        await TestWait.UntilAsync(() => window.OwnedWindows.Any(owned => owned.Content is QuitUndoViewModel), () => "the waiting dialog didn't open");
+        Assert.True(dialog.IsVisible);
+        Assert.False(closed);
+        gate.Set();
+        await undoing.WaitAsync(TestWait.DefaultTimeout, Token);
+        await TestWait.UntilAsync(() => closed, () => "the window didn't close");
+        await shown.WaitAsync(TestWait.DefaultTimeout, Token);
+    });
+
+    // The Undo import window can't be closed half-way, so the main window can't hide either.
+    [Theory]
+    [InlineData(CloseAnswer.KeepRunning)]
+    [InlineData(CloseAnswer.Cancel)]
+    public Task Close_DuringAnUndoImport_WithAsk_AndAnotherAnswer_KeepsBothWindows(CloseAnswer answer) => TestApp.RunAsync(async () =>
+    {
+        var (window, dialog, viewModel, shown) = await OpenDialogAsync();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        var undoing = viewModel.UndoCommand.ExecuteAsync(null);
+        await TestWait.UntilAsync(() => reached.Task.IsCompleted, () => $"the undo didn't get to replacing the database: {viewModel.State}");
+        window.Close();
+
+        (await QuestionAsync(window)).Answer(answer);
+
+        await TestWait.UntilAsync(() => window.OwnedWindows.Count == 1, () => "the question didn't close");
+        Assert.True(window.IsVisible);
+        Assert.True(dialog.IsVisible);
+        gate.Set();
+        await undoing.WaitAsync(TestWait.DefaultTimeout, Token);
+        Assert.False(viewModel.IsRestoring);
+        Assert.True(window.IsVisible);
+        Assert.False(closed);
+        dialog.Close();
+        await shown.WaitAsync(TestWait.DefaultTimeout, Token);
+
+        // The refused hiding left nothing behind: the app still closes.
+        window.Close();
+        await TestWait.UntilAsync(() => closed, () => "the window didn't close");
+    });
+
+    [Fact]
+    public Task Close_WithAsk_WhenTheUndoEndsBeforeTheAnswer_AndTheDialogHasNotSeenIt_ClosesTheApp() => TestApp.RunAsync(async () =>
+    {
+        holdResult = true;
+        var (window, _, viewModel, shown) = await OpenDialogAsync();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        var undoing = viewModel.UndoCommand.ExecuteAsync(null);
+        await TestWait.UntilAsync(() => reached.Task.IsCompleted, () => $"the undo didn't get to replacing the database: {viewModel.State}");
+        window.Close();
+        var question = await QuestionAsync(window);
+        gate.Set();
+        await ended.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+        Assert.False(closed);
+
+        question.Answer(CloseAnswer.Quit);
+
+        await TestWait.UntilAsync(() => closed, () => $"the window didn't close: {viewModel.State}");
         Assert.True(viewModel.IsRestoring);
         released.SetResult();
         await undoing.WaitAsync(TestWait.DefaultTimeout, Token);
@@ -200,6 +283,16 @@ public sealed class QuitDuringUndoImportTests : IAsyncDisposable
         await app.DisposeAsync();
         gate.Dispose();
     }
+
+    private static async Task<CloseQuestionViewModel> QuestionAsync(Window owner)
+    {
+        CloseQuestionViewModel? Question() => owner.OwnedWindows.Select(owned => owned.Content).OfType<CloseQuestionViewModel>().FirstOrDefault();
+        await TestWait.UntilAsync(() => Question() is not null, () => "the question didn't open");
+        return Question()!;
+    }
+
+    private void CloseWindowSetting(CloseWindowBehavior behavior) =>
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(KnownSettings.CloseWindow, behavior);
 
     private async Task<(Window Window, Window Dialog, UndoImportViewModel ViewModel, Task Shown)> OpenDialogAsync()
     {

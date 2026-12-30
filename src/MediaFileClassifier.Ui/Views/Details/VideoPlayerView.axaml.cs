@@ -46,7 +46,9 @@ public partial class VideoPlayerView : UserControl
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Window.WindowStateProperty && window?.WindowState == WindowState.Minimized)
+        // Hidden to the system tray (E05-S07) counts too.
+        if ((e.Property == Window.WindowStateProperty && window?.WindowState == WindowState.Minimized)
+            || (e.Property == IsVisibleProperty && window is { IsVisible: false }))
         {
             (DataContext as VideoPlayerViewModel)?.Pause();
         }

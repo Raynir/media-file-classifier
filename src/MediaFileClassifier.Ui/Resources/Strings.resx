@@ -595,24 +595,79 @@
   <data name="QuitUndo_Reason" xml:space="preserve">
     <value>Finishing an undo</value>
   </data>
-  <data name="QuitConfirmation_Title" xml:space="preserve">
-    <value>Quit while processing?</value>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Open Media File Classifier</value>
   </data>
-  <data name="QuitConfirmation_Message" xml:space="preserve">
-    <value>{0} items are still processing. They will continue the next time you open this library.</value>
-    <comment>{0} is a number of work items, formatted for the current culture. Shown when it isn't 1.</comment>
-  </data>
-  <data name="QuitConfirmation_MessageOne" xml:space="preserve">
-    <value>1 item is still processing. It will continue the next time you open this library.</value>
-  </data>
-  <data name="QuitConfirmation_DontAskAgain" xml:space="preserve">
-    <value>Don't ask again</value>
-  </data>
-  <data name="QuitConfirmation_Quit" xml:space="preserve">
+  <data name="Tray_Quit" xml:space="preserve">
     <value>Quit</value>
   </data>
-  <data name="QuitConfirmation_Cancel" xml:space="preserve">
+  <data name="Tray_BackingUp" xml:space="preserve">
+    <value>Backing up the library</value>
+  </data>
+  <data name="Tray_Done" xml:space="preserve">
+    <value>All work is done</value>
+  </data>
+  <data name="Tray_DoneFailed" xml:space="preserve">
+    <value>Done. {0} items failed.</value>
+  </data>
+  <data name="Tray_DoneFailedOne" xml:space="preserve">
+    <value>Done. 1 item failed.</value>
+  </data>
+  <data name="Tray_Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="CloseQuestion_Title" xml:space="preserve">
+    <value>Keep working in the background?</value>
+  </data>
+  <data name="CloseQuestion_Processing" xml:space="preserve">
+    <value>{0} items are still processing.</value>
+    <comment>{0}: the number of unfinished items.</comment>
+  </data>
+  <data name="CloseQuestion_ProcessingOne" xml:space="preserve">
+    <value>1 item is still processing.</value>
+  </data>
+  <data name="CloseQuestion_Paused" xml:space="preserve">
+    <value>{0} items are paused.</value>
+    <comment>{0}: the number of unfinished items.</comment>
+  </data>
+  <data name="CloseQuestion_PausedOne" xml:space="preserve">
+    <value>1 item is paused.</value>
+  </data>
+  <data name="CloseQuestion_Backup" xml:space="preserve">
+    <value>A backup is running.</value>
+  </data>
+  <data name="CloseQuestion_Restore" xml:space="preserve">
+    <value>A restore is running.</value>
+  </data>
+  <data name="CloseQuestion_Undo" xml:space="preserve">
+    <value>An undo is running.</value>
+  </data>
+  <data name="CloseQuestion_KeepRunningHelp" xml:space="preserve">
+    <value>Keep running: the window closes and the app goes on working. You'll find it in the notification area of the taskbar.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelp" xml:space="preserve">
+    <value>Quit: the items continue the next time you open this library.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelpBackup" xml:space="preserve">
+    <value>Quit: the backup is cancelled.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelpBackupItems" xml:space="preserve">
+    <value>Quit: the backup is cancelled. The items continue the next time you open this library.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelpWaits" xml:space="preserve">
+    <value>Quit: the app closes when it's done.</value>
+  </data>
+  <data name="CloseQuestion_Remember" xml:space="preserve">
+    <value>Remember my choice</value>
+  </data>
+  <data name="CloseQuestion_Cancel" xml:space="preserve">
     <value>Cancel</value>
+  </data>
+  <data name="CloseQuestion_Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="CloseQuestion_KeepRunning" xml:space="preserve">
+    <value>Keep running</value>
   </data>
   <data name="Editor_Notice_Changed" xml:space="preserve">
     <value>{0} changed elsewhere. Your edit is kept; saving replaces the new value.</value>
@@ -2459,11 +2514,23 @@
   <data name="Setting_KeepPaused_Help" xml:space="preserve">
     <value>When on, processing, pools and jobs you paused stay paused the next time the library opens. When off, everything starts again.</value>
   </data>
-  <data name="Setting_ConfirmQuit" xml:space="preserve">
-    <value>Ask before quitting while processing</value>
+  <data name="Setting_CloseWindow" xml:space="preserve">
+    <value>When I close the window</value>
   </data>
-  <data name="Setting_ConfirmQuit_Help" xml:space="preserve">
-    <value>When on, closing the app while work is pending asks first. The work continues the next time the library opens.</value>
+  <data name="Setting_CloseWindow_Help" xml:space="preserve">
+    <value>What to do while the app still has work. Unfinished items always continue the next time you open the library.</value>
+  </data>
+  <data name="Setting_CloseWindow_Ask" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="Setting_CloseWindow_Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="Setting_CloseWindow_KeepRunningWhileWorkRemains" xml:space="preserve">
+    <value>Keep running while work remains</value>
+  </data>
+  <data name="Setting_CloseWindow_AlwaysKeepRunning" xml:space="preserve">
+    <value>Always keep running</value>
   </data>
   <data name="Setting_DetectScenes" xml:space="preserve">
     <value>Choose video keyframes by scene</value>

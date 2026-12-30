@@ -97,7 +97,7 @@ public static class UiModule
     {
         services.AddSingleton(new ViewLocator()
             .Register<SettingsViewModel, SettingsView>()
-            .Register<QuitConfirmationViewModel, QuitConfirmationView>()
+            .Register<CloseQuestionViewModel, CloseQuestionView>()
             .Register<QuitUndoViewModel, QuitUndoView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
@@ -193,6 +193,10 @@ public static class UiModule
         services.AddSingleton<MainMenuViewModel>();
 
         services.AddSingleton<QuitGuard>();
+        services.AddSingleton<Shell.Tray.TrayStatus>();
+        services.AddSingleton<Shell.Tray.WindowTray>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Shell.Tray.ICopyRequestHandler, Shell.Tray.HiddenSinceRequest>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Shell.Tray.ICopyRequestHandler, Shell.Tray.ShowHiddenWindowRequest>());
         // Settings window (E17-S01).
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsWindowPresenter>();
@@ -581,6 +585,7 @@ public static class UiModule
         // Processing indicator (E05-S02).
         services.AddSingleton<ProgressFeed>();
         services.AddSingleton<ProcessingPause>();
+        services.AddSingleton<ProcessingStatusSegment>();
         services.AddSingleton<ProcessingPanelViewModel>();
         services.AddSingleton<ProcessingPanelPresenter>();
 
@@ -629,7 +634,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, NavigationCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionItemCommands>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, ProcessingStatusSegment>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, ProcessingStatusSegment>(provider => provider.GetRequiredService<ProcessingStatusSegment>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, SelectionStatusSegment>());
 
         // Library statistics (E02-S05).

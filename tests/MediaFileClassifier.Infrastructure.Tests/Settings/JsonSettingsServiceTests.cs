@@ -126,10 +126,30 @@ public sealed class JsonSettingsServiceTests : IDisposable
         var settings = service.Current;
         service.Save(settings);
 
-        Assert.False(settings.Values["processing.confirmQuitWhileProcessing"].GetBoolean());
+        Assert.Equal("quit", settings.Values["general.closeWindow"].GetString());
         Assert.Equal("ask", settings.Values["processing.resumeOnOpen"].GetString());
         Assert.Equal(5, settings.Values["processing.cpuConcurrency"].GetInt32());
         Assert.DoesNotContain("\"processing\":", File.ReadAllText(appPaths.SettingsFile), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""{ "processing.confirmQuitWhileProcessing": false }""", CloseWindowBehavior.Quit)]
+    [InlineData("""{ "processing.confirmQuitWhileProcessing": true }""", CloseWindowBehavior.Ask)]
+    [InlineData("""{ "processing.confirmQuitWhileProcessing": "off" }""", CloseWindowBehavior.Ask)]
+    [InlineData("""{ }""", CloseWindowBehavior.Ask)]
+    [InlineData("""{ "processing.confirmQuitWhileProcessing": false, "general.closeWindow": "alwaysKeepRunning" }""", CloseWindowBehavior.AlwaysKeepRunning)]
+    public void Current_AskBeforeQuitting_BecomesWhatClosingTheWindowDoes(string values, CloseWindowBehavior expected)
+    {
+        Directory.CreateDirectory(dataDirectory);
+        File.WriteAllText(appPaths.SettingsFile, $$"""{ "schemaVersion": 2, "values": {{values}} }""");
+        var service = CreateService();
+
+        service.Save(service.Current);
+        var settings = CreateService().Current;
+
+        var stored = settings.Values.TryGetValue(KnownSettings.CloseWindow.Key, out var value) ? value.GetString() : "ask";
+        Assert.Equal(expected, Enum.Parse<CloseWindowBehavior>(stored!, ignoreCase: true));
+        Assert.DoesNotContain("confirmQuitWhileProcessing", File.ReadAllText(appPaths.SettingsFile), StringComparison.Ordinal);
     }
 
     [Fact]

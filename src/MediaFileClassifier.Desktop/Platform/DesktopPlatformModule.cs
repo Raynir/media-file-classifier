@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
 using MediaFileClassifier.Infrastructure.Files;
 using MediaFileClassifier.Ui.Platform;
+using MediaFileClassifier.Ui.Shell.Tray;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -47,6 +48,8 @@ internal static class DesktopPlatformModule
         services.TryAddSingleton<IUserActivityMonitor>(provider => provider.GetRequiredService<WindowsUserActivityMonitor>());
         services.TryAddSingleton<IFullScreenMonitor, WindowsFullScreenMonitor>();
         services.TryAddSingleton<IShutdownBlocker, WindowsShutdownBlocker>();
+        services.TryAddSingleton<ITrayIcon, WindowsTrayIcon>();
+        services.TryAddSingleton<CopyRequestServer>();
         return services;
     }
 }

@@ -6,6 +6,8 @@
     <TargetFramework>net10.0-windows10.0.22000.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Also the icon of every window: Avalonia takes it from here. Drawn by tools/app-icon, provisional (MFC-694). -->
+    <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <!-- DXGI adapter detection (Platform/WindowsHardwareDetector). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Microsoft.AI.DirectML copies DirectML.dll only for an x64 PlatformTarget; this AnyCPU app runs as x64, so take
@@ -45,6 +47,10 @@
     <!-- The installer's hooks and, later, updates (D830). -->
     <PackageReference Include="Velopack" />
     <InternalsVisibleTo Include="MediaFileClassifier.Desktop.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/tray*.ico" />
   </ItemGroup>
 
   <!-- The native LibVLC, trimmed to win-x64 and the playback plugins (D070). -->

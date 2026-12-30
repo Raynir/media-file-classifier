@@ -29,8 +29,8 @@ public sealed class DialogFocusTests
         });
 
     [Fact]
-    public Task QuitConfirmation_FocusesTheDefaultButton() => RunAsync(
-        () => new QuitConfirmationView { DataContext = new QuitConfirmationViewModel(1, TestLocalizer.EnUs()) },
+    public Task CloseQuestion_FocusesTheDefaultButton() => RunAsync(
+        () => new CloseQuestionView { DataContext = new CloseQuestionViewModel(new CloseState(1), TestLocalizer.EnUs()) },
         focused => Assert.True(Assert.IsType<Button>(focused).IsDefault));
 
     [Fact]

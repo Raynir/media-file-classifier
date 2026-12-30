@@ -28,6 +28,17 @@ public static class KnownSettings
     };
 
     /// <summary>
+    /// What closing the main window does (D1339). It replaced "processing.confirmQuitWhileProcessing", which the
+    /// settings file's migration reads.
+    /// </summary>
+    public static readonly ChoiceSetting<CloseWindowBehavior> CloseWindow = new(
+        "general.closeWindow", SettingScope.App, SettingCategories.General, "Setting_CloseWindow", CloseWindowBehavior.Ask)
+    {
+        HelpKey = "Setting_CloseWindow_Help",
+        Order = 110,
+    };
+
+    /// <summary>
     /// Whether new items are analysed automatically after import (spec 1.4). Mirrors
     /// <c>LibrarySettings.AnalyzeAutomatically</c>.
     /// </summary>

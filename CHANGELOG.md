@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- Notification history, without a panel yet (MFC-213, MFC-822): results of background work, every warning and error, and update news are kept for 30 days, at most 200 per library and 200 for the app, also while informational notifications are off. They are stored in the app data folder, not in the library.
+
 ### Fixed
 
 - Closing the app while an import is being undone could leave it open, with processing stopped, when the undo ended just before the window closed (MFC-1241).

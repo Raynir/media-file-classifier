@@ -24,6 +24,7 @@ using MediaFileClassifier.Ui;
 using MediaFileClassifier.Ui.About;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.UseCases;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Embeddings;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Monitoring;
@@ -139,6 +140,9 @@ internal static partial class Program
             // Tells how a tag operation ended, also one that a restart goes on with (MFC-500).
             host.Services.GetRequiredService<MediaFileClassifier.Ui.Tags.TagOperationMonitor>();
 
+            // Results and problems are kept in the notification history, and old ones are removed (E15-S02).
+            _ = host.Services.GetRequiredService<NotificationHistory>().StartAsync();
+
             // Finished imports, rescans and analysis jobs are recorded in the activity log (E15-S04).
             host.Services.GetRequiredService<MediaFileClassifier.UseCases.Activity.ActivityJobRecorder>().Start();
 
@@ -199,6 +203,9 @@ internal static partial class Program
             // stopped the jobs already, but a shutdown that skips its confirmation hasn't. Not on this thread, which would wait for itself.
             Task.Run(() => host.Services.GetRequiredService<IJobSystem>().StopAsync()).GetAwaiter().GetResult();
             host.StopAsync().GetAwaiter().GetResult();
+
+            // The result of a job that ended just now is still saved; this takes two seconds at most.
+            Task.Run(() => host.Services.GetRequiredService<NotificationHistory>().FlushAsync()).GetAwaiter().GetResult();
 
             // A clean exit: the next start offers no crash report. The update restart (E19-S05) is one too (D851). A
             // downloaded update is then applied by the installer once this process has exited, and Restart now starts

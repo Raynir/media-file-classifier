@@ -49,22 +49,22 @@ public sealed partial class UpdatePresenter(UpdateService service, INotification
                 notifications.Notify(new Notification(
                     localizer.Format("Update_Error_Apply", current),
                     NotificationSeverity.Error,
-                    new NotificationAction(localizer.Get("Update_Details"), ShellCommands.OpenLogFolder)));
+                    new NotificationAction(localizer.Get("Update_Details"), ShellCommands.OpenLogFolder) { IsLasting = true }) { IsAboutApp = true });
             }
             else if (service.TakeUpdatedTo() is { } version)
             {
                 notifications.Notify(new Notification(
                     localizer.Format("Update_Done_Toast", version),
                     NotificationSeverity.Success,
-                    new NotificationAction(localizer.Get("Update_WhatsNew"), UpdateCommands.WhatsNew)));
+                    new NotificationAction(localizer.Get("Update_WhatsNew"), UpdateCommands.WhatsNew) { IsLasting = true }) { Kept = true, IsAboutApp = true });
             }
 
             service.Announced += (_, update) => notifications.Notify(new Notification(
                 localizer.Format("Update_Toast_Available", update.Version),
                 NotificationSeverity.Info,
-                new NotificationAction(localizer.Get("Update_Toast_View"), UpdateCommands.View),
+                new NotificationAction(localizer.Get("Update_Toast_View"), UpdateCommands.View) { IsLasting = true },
                 Key: AvailableKey,
-                Sticky: true));
+                Sticky: true) { Kept = true, IsAboutApp = true });
             service.Start();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)

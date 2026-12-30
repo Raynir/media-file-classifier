@@ -570,7 +570,11 @@ public sealed partial class RestoreLibraryViewModel(
         var action = undoId is null && !result.OtherIsOpen && result.Kept is { } kept && Undo is { } undo
             ? new NotificationAction(localizer["Restore_Undo"], () => session.Current?.Library.Id == id ? undo(kept.Id) : Task.CompletedTask)
             : null;
-        notifications.Notify(new Notification(message, NotificationSeverity.Success, action, ToastKey, AlwaysShow: true, Sticky: true));
+        notifications.Notify(new Notification(message, NotificationSeverity.Success, action, ToastKey, AlwaysShow: true, Sticky: true)
+        {
+            Kept = true,
+            Library = NotificationLibrary.From(library),
+        });
         State = RestoreDialogState.List;
         Close();
     }

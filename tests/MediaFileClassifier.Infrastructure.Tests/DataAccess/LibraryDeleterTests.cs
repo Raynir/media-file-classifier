@@ -33,6 +33,7 @@ public sealed class LibraryDeleterTests
         var result = await NewDeleter().DeleteAsync(layout.RootDirectory, Token);
 
         Assert.True(result.FolderRemoved);
+        Assert.Equal(bed.Library.Library.Id, result.LibraryId);
         Assert.Empty(result.KeptEntries);
         Assert.False(Directory.Exists(layout.RootDirectory));
         Assert.True(Directory.Exists(bed.Temporary.ParentDirectory));

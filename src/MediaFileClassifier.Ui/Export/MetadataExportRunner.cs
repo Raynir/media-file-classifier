@@ -332,11 +332,11 @@ public sealed partial class MetadataExportRunner(
         post(() =>
         {
             RaiseChanged();
-            NotifyFinished();
+            NotifyFinished(NotificationLibrary.From(e.Library));
         });
     }
 
-    private void NotifyFinished()
+    private void NotifyFinished(NotificationLibrary? library)
     {
         if (IsDialogOpen)
         {
@@ -349,15 +349,15 @@ public sealed partial class MetadataExportRunner(
                 notifications.Notify(new Notification(
                     localizer.Format("Export_Done_Toast", Format.Number(result.ItemCount), Format.FileSize(result.SizeBytes)),
                     NotificationSeverity.Success,
-                    new NotificationAction(localizer.Get("Export_ShowInFolder"), ExportMetadataCommands.RevealFile),
-                    AlwaysShow: true));
+                    NotificationAction.ShowFile(localizer.Get("Export_ShowInFolder"), Run!.DestinationPath),
+                    AlwaysShow: true) { Kept = true, Library = library });
                 break;
             case ExportRunState.Failed:
                 notifications.Notify(new Notification(
                     localizer.Format("Export_Failed_Toast", localizer.Get(ExportFailures.Key(Failure ?? ExportFailure.Other))),
                     NotificationSeverity.Error,
                     new NotificationAction(localizer.Get("Export_Failed_Details"), ExportMetadataCommands.ShowDetails),
-                    Sticky: true));
+                    Sticky: true) { Library = library });
                 break;
         }
     }

@@ -173,6 +173,9 @@ public static class UiModule
         services.AddSetting(ThemeService.ThemeSetting);
         services.AddSetting(BrowserSettings.ShowFileNames);
         // Notifications (E15-S01): anything can raise a toast through INotificationService.
+        services.AddSingleton<NotificationHistory>();
+        services.AddSingleton<INotificationHistory>(provider => provider.GetRequiredService<NotificationHistory>());
+        services.AddSingleton<NotificationActionRunner>();
         services.AddSingleton<NotificationService>();
         services.AddSingleton<INotificationService>(provider => provider.GetRequiredService<NotificationService>());
         services.AddSingleton<JobNotifications>();

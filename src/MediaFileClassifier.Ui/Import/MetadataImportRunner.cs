@@ -366,9 +366,9 @@ public sealed partial class MetadataImportRunner(
                         localizer.Counted("Report_Summary_Review", result.NeedsReviewCount))
                     : localizer.Format("Import_Done_Toast", localizer.Counted("Import_Done_Matched", result.MatchedCount)),
                 review ? NotificationSeverity.Warning : NotificationSeverity.Success,
-                OpenReport is null ? null : new NotificationAction(localizer.Get("Import_OpenReport"), ImportMetadataCommands.OpenReportFromToast),
+                OpenReport is null ? null : new NotificationAction(localizer.Get("Import_OpenReport"), ImportMetadataCommands.OpenReportFromToast) { IsLasting = true },
                 AlwaysShow: true,
-                Sticky: review));
+                Sticky: review) { Kept = true });
         }
         else if (State == ImportRunState.Failed)
         {

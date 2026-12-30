@@ -63,7 +63,7 @@ public sealed partial class DiagnosticsCommands(
             notifications.Notify(new Notification(
                 localizer.Get("Diagnostics_Failed"),
                 NotificationSeverity.Error,
-                new NotificationAction(localizer.Get("Command_OpenLogFolder"), ShellCommands.OpenLogFolder)));
+                new NotificationAction(localizer.Get("Command_OpenLogFolder"), ShellCommands.OpenLogFolder) { IsLasting = true }) { IsAboutApp = true });
             return;
         }
 

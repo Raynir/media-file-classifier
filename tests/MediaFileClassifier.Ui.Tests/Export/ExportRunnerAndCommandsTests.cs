@@ -49,7 +49,8 @@ public sealed class ExportRunnerAndCommandsTests
         Assert.Equal($"Metadata exported: 42 items, {Format.FileSize(1_500_000)}", toast.Message);
         Assert.Equal(NotificationSeverity.Success, toast.Severity);
         Assert.True(toast.AlwaysShow);
-        Assert.Equal(new NotificationAction("Show in folder", ExportMetadataCommands.RevealFile), toast.Action);
+        Assert.Equal(NotificationAction.ShowFile("Show in folder", bed.Runner.Run!.DestinationPath), toast.Action);
+        Assert.True(toast.IsKept);
     }
 
     [Fact]
@@ -196,12 +197,11 @@ public sealed class ExportRunnerAndCommandsTests
     }
 
     [Fact]
-    public async Task ShowDetails_OpensTheDialog_AndRevealFileShowsTheExportedFile()
+    public async Task ShowDetails_OpensTheDialog()
     {
         var test = new CommandBed();
 
         await test.Registry[ExportMetadataCommands.ShowDetails].ExecuteAsync();
-        await test.Registry[ExportMetadataCommands.RevealFile].ExecuteAsync();
 
         Assert.Single(test.Dialog.Opened);
     }

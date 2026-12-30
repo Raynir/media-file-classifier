@@ -213,6 +213,7 @@ public partial class ThumbnailGridView : UserControl
     private void ApplyViewMode()
     {
         var list = viewModel?.IsListView == true;
+        RowsControl.Classes.Set("List", list);
         RowsControl.TileTemplate = (IDataTemplate)Resources[list ? "ListRowTemplate" : "ThumbnailTileTemplate"]!;
         Scroller.HorizontalScrollBarVisibility = list ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         if (!list)

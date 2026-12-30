@@ -295,6 +295,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `scroll-to <control>` | Scrolls the control with that `x:Name` or type name into view in its scroll viewer, e.g. `scroll-to TagInput` for a panel longer than the window. |
 | `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. When the control has a matching key binding (`KeyBindings`), the step runs its command instead, because Avalonia runs bindings only for real input. Bindings of its parents are not run. When Windows has taken the keyboard focus off the window (another one was activated), the control that had it gets it back first. |
 | `type <text>` | Types text into the focused control. |
+| `pointer down\|move\|up <control> <x> <y> [Ctrl\|Shift]` | Presses, moves or releases the left mouse button at that point from the control's top left corner, without moving the real pointer, e.g. a selection rectangle: `pointer down Scroller 6 30`, `pointer move Scroller 420 260`, `shot dragging`, `pointer up Scroller 420 260` (MFC-212). |
 | `wait <duration>` | Waits, e.g. `wait 500ms`, `wait 2s`. |
 | `wait-for <condition> [timeout]` | Waits for `idle` (no pending jobs), `items <n>`, `visible <control>` or `hidden <control>` (by `x:Name` or type name), `dialog-visible <control>` (in the newest dialog, e.g. a confirmation opened from the settings window), `dialog`, `no-dialog`, `popup` or `no-popup`; default 30 s. |
 | `shot <name>` | Saves `<name>.png`. |

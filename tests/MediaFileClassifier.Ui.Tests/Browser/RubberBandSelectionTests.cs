@@ -77,6 +77,18 @@ public sealed class RubberBandSelectionTests
     });
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Rows_AreAsFarApartOnScreen_AsTheGridCounts(bool list) => TestApp.RunAsync(() =>
+    {
+        var h = new Harness(100, list);
+
+        var tops = h.ItemViews().Select(view => view.Bounds.Y).Distinct().Order().Take(3).ToList();
+
+        Assert.Equal([h.Grid.RowHeight, h.Grid.RowHeight], [tops[1] - tops[0], tops[2] - tops[1]]);
+    });
+
+    [Theory]
     [InlineData(false, RawInputModifiers.None)]
     [InlineData(false, RawInputModifiers.Control)]
     [InlineData(false, RawInputModifiers.Shift)]

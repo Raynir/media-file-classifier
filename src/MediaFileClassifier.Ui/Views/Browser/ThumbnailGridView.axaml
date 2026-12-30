@@ -20,6 +20,10 @@
       <Setter Property="Spacing" Value="{DynamicResource Space.L}" />
       <Setter Property="Margin" Value="{DynamicResource Padding.TileRow}" />
     </Style>
+    <!-- List rows touch, so each takes ListRowHeight, which scrolling, dropping and selecting count with (DNEW-900). -->
+    <Style Selector="ItemsControl.List views|ThumbnailRowPanel">
+      <Setter Property="Margin" Value="0" />
+    </Style>
     <Style Selector="Border.ThumbnailTile">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Tile}" />
       <Setter Property="CornerRadius" Value="{DynamicResource Radius.Tile}" />

@@ -3,9 +3,11 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Ui.Shell.Tray;
+using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Backups;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Common.Notifications;
+using MediaFileClassifier.Ui.Views.Browser;
 
 namespace MediaFileClassifier.Ui.Tests.Shell;
 
@@ -34,6 +36,30 @@ public sealed class WindowTrayTests
         Assert.True(second.IsFocused);
         Assert.Null(bed.Tray.HiddenSince);
         Assert.Null(bed.Icon.Shown);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Open_WhenTheFocusedControlIsGone_FocusesTheList_ButOnlyThen(bool hadFocus) => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        var (grid, _) = ListViewTests.Create(3);
+        grid.ActivateAsync().GetAwaiter().GetResult();
+        var list = new ThumbnailGridView { DataContext = grid };
+        var panel = (StackPanel)bed.Window.Content!;
+        panel.Children.Add(list);
+        ListViewTests.Settle();
+        if (hadFocus)
+        {
+            panel.Children[0].Focus();
+        }
+
+        Assert.Equal(HideResult.Hidden, bed.Tray.TryHide());
+        panel.Children.RemoveAt(0);
+        bed.Icon.Open();
+
+        Assert.Equal(hadFocus, ListViewTests.Scroller(list).IsFocused);
     });
 
     [Fact]

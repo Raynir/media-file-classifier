@@ -1,6 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.Processing;
+using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.Views.Browser;
 using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.Shell.Tray;
@@ -154,6 +157,12 @@ public sealed partial class WindowTray(
         if (focused is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } control && TopLevel.GetTopLevel(control) == window)
         {
             control.Focus();
+        }
+        else if (focused is not null)
+        {
+            // What had the focus is gone, such as a row of a finished job: the list takes it (E05-S07).
+            var list = window.GetVisualDescendants().OfType<ThumbnailGridView>().FirstOrDefault(view => view.IsEffectivelyVisible);
+            (list?.DataContext as ThumbnailGridViewModel)?.RequestFocus();
         }
 
         focused = null;

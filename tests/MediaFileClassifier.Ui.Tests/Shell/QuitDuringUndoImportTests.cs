@@ -10,6 +10,7 @@ using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Libraries.CreateLibraryBackup;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.LibraryPackages.UndoImport;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -165,6 +166,27 @@ public sealed class QuitDuringUndoImportTests : IAsyncDisposable
 
         Assert.True(dialog.IsVisible);
         Assert.False(closed);
+        registering.SetResult();
+        await undoing.WaitAsync(TestWait.DefaultTimeout, Token);
+        await shown.WaitAsync(TestWait.DefaultTimeout, Token);
+    });
+
+    [Fact]
+    public Task CloseTheApp_ForAnUndoAskedForWhileQuitting_ClosesIt() => TestApp.RunAsync(async () =>
+    {
+        holdStart = true;
+        var (window, _, viewModel, shown) = await OpenDialogAsync();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+
+        // What the quit guard does once a quit is confirmed; its jobs can still be stopping when Undo is pressed.
+        await app.Services.GetRequiredService<LibraryWorkRegistry>().FinishUndosAsync();
+        var undoing = viewModel.UndoCommand.ExecuteAsync(null);
+        await TestWait.UntilAsync(() => started.Task.IsCompleted, () => $"the undo didn't start: {viewModel.State}");
+        window.Close();
+
+        await TestWait.UntilAsync(() => closed, () => $"the window didn't close: {viewModel.State}");
+        Assert.True(viewModel.IsRestoring);
         registering.SetResult();
         await undoing.WaitAsync(TestWait.DefaultTimeout, Token);
         await shown.WaitAsync(TestWait.DefaultTimeout, Token);

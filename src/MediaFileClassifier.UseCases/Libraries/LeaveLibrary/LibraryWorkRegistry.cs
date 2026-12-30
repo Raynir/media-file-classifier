@@ -30,6 +30,20 @@ public sealed class LibraryWorkRegistry
     }
 
     /// <summary>
+    /// Gets whether quitting has begun to wait for the undos: from then on, none starts anymore.
+    /// </summary>
+    public bool IsQuitting
+    {
+        get
+        {
+            lock (gate)
+            {
+                return quitting;
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets how many undos that reopen their library have registered so far, the ended ones too. A caller that noted it
     /// before starting one can tell "not registered yet" from "already ended" (MFC-1241).
     /// </summary>

@@ -59,17 +59,17 @@ public sealed class CustomFieldPerformanceTests : IAsyncLifetime
         using var cores = FastCores.Use();
 
         await MeasureAsync("rating to number", 2.5, count, operation => UpdateAsync(stars, "Stars", CustomFieldType.Number, operation));
-        var toChoice = await MeasureAsync("text to choice", 4.5, count, operation => UpdateAsync(place, "Place", CustomFieldType.Choice, operation));
+        var toChoice = await MeasureAsync("text to choice", 4.0, count, operation => UpdateAsync(place, "Place", CustomFieldType.Choice, operation));
         var choices = (await Fields.GetAllAsync(cancellationToken: Token)).Single(field => field.Field.Id == place).Choices;
-        await MeasureAsync("rename all choices", 2.2, 0, operation => Fields.UpdateAsync(
+        await MeasureAsync("rename all choices", 2.1, 0, operation => Fields.UpdateAsync(
             new CustomFieldUpdate(place, "Place", CustomFieldType.Choice, null, [.. choices.Select(choice => new CustomFieldChoiceUpdate(choice.Id, choice.Name + " x"))]),
             operation,
             CultureInfo.InvariantCulture,
             cancellationToken: Token));
         var deletion = await MeasureAsync(
-            "delete the field", 3.7, count, operation => Fields.DeleteAsync(place, operation, cancellationToken: Token), MetadataOperationKind.CustomFieldDelete);
-        await MeasureAsync("undo the deletion", 4.5, count, _ => Fields.UndoAsync(deletion, CultureInfo.InvariantCulture, cancellationToken: Token));
-        await MeasureAsync("undo text to choice", 4.5, count, _ => Fields.UndoAsync(toChoice, CultureInfo.InvariantCulture, cancellationToken: Token));
+            "delete the field", 3.5, count, operation => Fields.DeleteAsync(place, operation, cancellationToken: Token), MetadataOperationKind.CustomFieldDelete);
+        await MeasureAsync("undo the deletion", 3.8, count, _ => Fields.UndoAsync(deletion, CultureInfo.InvariantCulture, cancellationToken: Token));
+        await MeasureAsync("undo text to choice", 3.8, count, _ => Fields.UndoAsync(toChoice, CultureInfo.InvariantCulture, cancellationToken: Token));
     }
 
     private Task<CustomFieldChangeResult> UpdateAsync(Id<CustomField> field, string name, CustomFieldType type, MetadataOperation operation) =>

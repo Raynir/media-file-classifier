@@ -340,9 +340,13 @@ public sealed class NotificationHistoryTests : IDisposable
                 }
             },
             Token)));
-        await TestWait.UntilAsync(
-            () => copies.All(copy => copy.History.FlushAsync().IsCompleted),
-            () => "the copies are still saving");
+
+        // On a slow disk a save can give up on the other copy's lock and wait for the next one. One at a time, nothing
+        // holds the lock against it; the first is flushed again in case the second still held it.
+        foreach (var copy in new[] { copies[0], copies[1], copies[0] })
+        {
+            await copy.History.FlushAsync();
+        }
 
         Assert.Equal(40, (await StoredAsync(null, real)).Select(entry => entry.Message).Distinct().Count());
     }

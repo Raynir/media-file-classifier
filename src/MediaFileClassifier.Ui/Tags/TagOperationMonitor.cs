@@ -309,13 +309,14 @@ public sealed partial class TagOperationMonitor : IDisposable
     private void Tell(TagOperation operation)
     {
         var ran = library;
+        var about = NotificationLibrary.From(ran);
         Func<Task> InItsLibrary(Func<Task> action) => () => ReferenceEquals(session.Current, ran) ? action() : Task.CompletedTask;
         var undo = new NotificationAction(localizer.Get("Tags_Undo"), InItsLibrary(() => UndoAsync(operation, alwaysAsk: false)));
         if (operation.State == TagOperationState.Failed)
         {
             var message = localizer.Format("Tags_Done_Failed", Format.Number(operation.ChangedItems), Format.Number(operation.TotalItems));
             var again = new NotificationAction(localizer.Get("Tags_TryAgain"), InItsLibrary(() => StartAsync(new ContinueTagOperationCommand(operation.OperationId))));
-            notifications.Notify(new Notification(message, NotificationSeverity.Error, again) { SecondAction = undo });
+            notifications.Notify(new Notification(message, NotificationSeverity.Error, again) { SecondAction = undo, Library = about });
         }
         else if (operation.State == TagOperationState.Completed)
         {
@@ -324,7 +325,7 @@ public sealed partial class TagOperationMonitor : IDisposable
                 pages.ShowChanges();
                 return Task.CompletedTask;
             }));
-            notifications.Notify(new Notification(Describe(operation), NotificationSeverity.Info, undo) { SecondAction = show });
+            notifications.Notify(new Notification(Describe(operation), NotificationSeverity.Info, undo) { SecondAction = show, Kept = true, Library = about });
         }
     }
 

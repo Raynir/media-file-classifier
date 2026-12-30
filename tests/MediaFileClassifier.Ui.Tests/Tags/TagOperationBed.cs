@@ -37,12 +37,19 @@ internal sealed class TagOperationBed : IDisposable
     public TagOperationBed(params TagUsage[] tags)
     {
         Sender = new OperationSender { Tags = tags };
+        var identity = MediaFileClassifier.Domain.Libraries.Library.Create("Photos", DateTimeOffset.UnixEpoch);
         var library = DispatchProxy.Create<IOpenLibrary, Proxy>();
         var items = DispatchProxy.Create<IMediaItemRepository, TagsTestBed.ItemsProxy>();
         var jobs = DispatchProxy.Create<IJobRepository, Proxy>();
         var scheduler = DispatchProxy.Create<IJobScheduler, Proxy>();
         var jobSystem = DispatchProxy.Create<IJobSystem, Proxy>();
-        ((Proxy)(object)library).Answer = name => name == "get_Items" ? items : throw new NotSupportedException(name);
+        ((Proxy)(object)library).Answer = name => name switch
+        {
+            "get_Items" => items,
+            "get_Library" => identity,
+            "get_Layout" => LibraryLayout.FromDirectory(@"D:\Photos.mfc"),
+            _ => throw new NotSupportedException(name),
+        };
         ((Proxy)(object)jobs).Answer = _ => ReadJobsAsync();
         var jobLibrary = DispatchProxy.Create<IOpenLibrary, Proxy>();
         ((Proxy)(object)jobLibrary).Answer = name => name == "get_Jobs" ? jobs : throw new NotSupportedException(name);

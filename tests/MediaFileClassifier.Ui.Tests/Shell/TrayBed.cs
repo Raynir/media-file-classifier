@@ -17,6 +17,7 @@ using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.StatusBar;
 using MediaFileClassifier.Ui.Tests.Processing;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -30,7 +31,7 @@ internal sealed class TrayBed : IDisposable
 {
     public static readonly DateTimeOffset Start = new(2026, 12, 30, 18, 0, 0, TimeSpan.Zero);
 
-    public TrayBed(LibraryBackupRunner? backups = null, UnsavedChangesGuard? unsaved = null, IShutdownBlocker? blocker = null, ILibrarySession? session = null)
+    public TrayBed(LibraryBackupRunner? backups = null, UnsavedChangesGuard? unsaved = null, IShutdownBlocker? blocker = null, ILibrarySession? session = null, INotificationHistory? history = null)
     {
         Jobs.Resume();
         Feed = new ProgressFeed(Progress, Clock, action => action());
@@ -38,7 +39,7 @@ internal sealed class TrayBed : IDisposable
         LimitStatus = new ProcessingLimitStatus(Limits, Jobs, Feed, Clock, action => action());
         var segment = new ProcessingStatusSegment(Feed, TestLocalizer.EnUs(), jobs: Jobs, pause: Pause, limits: LimitStatus, post: action => action());
         _ = new StatusBarViewModel([segment]);
-        Notifications = new NotificationService(Settings, action => action());
+        Notifications = new NotificationService(Settings, action => action(), history);
         Status = new TrayStatus(TestLocalizer.EnUs(), segment, Pause, Feed, Progress, session, Notifications, backups, Restores, Work);
         Tray = new WindowTray(Status, Pause, Clock, NullLogger<WindowTray>.Instance, Icon);
         Guard = new QuitGuard(

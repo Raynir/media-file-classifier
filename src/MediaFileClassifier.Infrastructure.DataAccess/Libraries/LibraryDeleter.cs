@@ -1,4 +1,6 @@
 using System.Globalization;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -46,15 +48,9 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
             throw new LibraryOpenException(LibraryOpenError.NotFound, layout.RootDirectory);
         }
 
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = layout.DatabasePath,
-            Mode = SqliteOpenMode.ReadWrite,
-            Pooling = false,
-        }.ToString();
         try
         {
-            using var connection = new SqliteConnection(connectionString);
+            using var connection = new SqliteConnection(ConnectionString(layout));
             connection.Open();
             using var nameCommand = connection.CreateCommand();
             nameCommand.CommandText = "SELECT name FROM library LIMIT 1";
@@ -129,13 +125,40 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
         }
     }
 
+    // Only the notification history needs it (D1346), so a library that doesn't tell it is deleted all the same.
+    private static Id<Library>? ReadId(LibraryLayout layout)
+    {
+        try
+        {
+            using var connection = new SqliteConnection(ConnectionString(layout));
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT id FROM library LIMIT 1";
+            using var reader = command.ExecuteReader();
+            return reader.Read() && !reader.IsDBNull(0) ? new Id<Library>(reader.GetGuid(0)) : null;
+        }
+        catch (Exception exception) when (exception is SqliteException or FormatException or ArgumentException or InvalidCastException)
+        {
+            return null;
+        }
+    }
+
+    private static string ConnectionString(LibraryLayout layout) => new SqliteConnectionStringBuilder
+    {
+        DataSource = layout.DatabasePath,
+        Mode = SqliteOpenMode.ReadWrite,
+        Pooling = false,
+    }.ToString();
+
     private async Task<LibraryDeletionResult> DeleteCoreAsync(LibraryLayout layout)
     {
         await EndReplacementAsync(layout).ConfigureAwait(false);
         var partial = IsPartlyDeleted(layout);
+        Id<Library>? id = null;
         if (!partial)
         {
             Read(layout);
+            id = ReadId(layout);
         }
 
         var failed = 0;
@@ -183,7 +206,7 @@ internal sealed partial class LibraryDeleter(TimeProvider timeProvider, ILogger<
         }
 
         LogDeleted(layout.RootDirectory, removed, kept?.Count ?? -1);
-        return new LibraryDeletionResult(removed, removed ? [] : kept ?? []);
+        return new LibraryDeletionResult(removed, removed ? [] : kept ?? []) { LibraryId = id };
     }
 
     private int DeleteThumbnails(string thumbnails)

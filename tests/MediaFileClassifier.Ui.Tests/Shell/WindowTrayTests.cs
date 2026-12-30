@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Notifications;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shell.Tray;
@@ -10,6 +11,7 @@ using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Backups;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Common.Notifications;
+using Microsoft.Extensions.Logging.Abstractions;
 using MediaFileClassifier.Ui.Views.Browser;
 
 namespace MediaFileClassifier.Ui.Tests.Shell;
@@ -77,6 +79,21 @@ public sealed class WindowTrayTests
         bed.Icon.Open();
 
         Assert.Equal(hadFocus, ListViewTests.Scroller(list).IsFocused);
+    });
+
+    [Fact]
+    public Task WhileHidden_ResultsStillGoIntoTheHistory_Unread() => TestApp.RunAsync(() =>
+    {
+        var history = new NotificationHistory(
+            new InMemoryNotificationHistoryStore(), new FakeBrowserSession(open: false), new ManualClock(TrayBed.Start), NullLogger<NotificationHistory>.Instance);
+        using var bed = new TrayBed(history: history);
+        Assert.Equal(HideResult.Hidden, bed.Tray.TryHide());
+
+        bed.Notifications.Notify(new Notification("Backed up", NotificationSeverity.Success) { Kept = true });
+        bed.Notifications.Notify(new Notification("Export failed", NotificationSeverity.Error));
+
+        Assert.Equal(["Export failed", "Backed up"], history.Entries.Select(entry => entry.Message));
+        Assert.Equal(2, history.UnreadCount);
     });
 
     [Fact]

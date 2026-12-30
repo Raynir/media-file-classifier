@@ -1,9 +1,10 @@
 #if DEBUG
-using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using Avalonia.Input;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 
 namespace MediaFileClassifier.Desktop.Smoke;
 
@@ -42,7 +43,7 @@ internal static class SmokeScript
     {
         "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-review", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-type", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates", "seed-custom-fields",
-        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "seed-history", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy",
+        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "seed-history", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy", "notify", "hide-window", "show-window",
     };
 
     /// <summary>
@@ -131,6 +132,11 @@ internal static class SmokeScript
                     ? null
                     : "expected 'library sample', 'library open <folder>', 'library import <n>' or 'library switch <name>'";
                 break;
+            case "notify":
+                error = TryParseNotification(step.Argument, out _)
+                    ? null
+                    : "expected 'info|success|warning|error <text>', with an optional ' | <command> <button>'";
+                break;
             case "window":
             case "dialog-size":
                 error = TryParseSize(step.Argument, out _, out _) ? null : "expected a size such as 1400x900";
@@ -208,7 +214,7 @@ internal static class SmokeScript
             case "key" or "dialog-key" or "popup-key":
                 error = TryParseKey(step.Argument, out _) ? null : "expected a key such as Space, Right, Ctrl+2 or Ctrl+Shift+F";
                 break;
-            case "damage-library" or "unplug-folder" or "plug-folder" or "seed-activity" or "seed-crash" or "seed-duplicates" or "seed-visual-duplicates" or "seed-custom-fields" or "swap-drive" or "activate-search-model" or "block-backups":
+            case "damage-library" or "unplug-folder" or "plug-folder" or "seed-activity" or "seed-crash" or "seed-duplicates" or "seed-visual-duplicates" or "seed-custom-fields" or "swap-drive" or "activate-search-model" or "block-backups" or "hide-window" or "show-window":
                 error = step.Argument.Length == 0 ? null : "expected no argument";
                 break;
             case "shot" or "dialog-shot":
@@ -222,6 +228,39 @@ internal static class SmokeScript
         }
 
         return error is null ? step : throw new FormatException($"Line {step.Line}: '{step.Text}': {error}.");
+    }
+
+    /// <summary>
+    /// Parses the argument of <c>notify</c>, e.g. <c>error Import failed | view.toggle-status-bar Show</c>. An
+    /// informational one is a direct answer; the others are kept in the notification history.
+    /// </summary>
+    /// <param name="text">The argument.</param>
+    /// <param name="notification">The notification.</param>
+    /// <returns>Whether the argument is one.</returns>
+    public static bool TryParseNotification(string text, out Notification? notification)
+    {
+        notification = null;
+        var parts = text.Split(" | ", 2);
+        var words = parts[0].Split(' ', 2);
+        if (words.Length < 2 || !Enum.TryParse<NotificationSeverity>(words[0], ignoreCase: true, out var severity))
+        {
+            return false;
+        }
+
+        NotificationAction? action = null;
+        if (parts.Length == 2)
+        {
+            var button = parts[1].Split(' ', 2);
+            if (button.Length < 2)
+            {
+                return false;
+            }
+
+            action = new NotificationAction(button[1], button[0]) { IsLasting = true };
+        }
+
+        notification = new Notification(words[1], severity, action) { Kept = severity != NotificationSeverity.Info };
+        return true;
     }
 
     /// <summary>

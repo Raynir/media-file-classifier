@@ -1,19 +1,14 @@
 #pragma warning disable RS0030 // real-time UI automation of the Debug-only --smoke runner, not shipped logic
 #if DEBUG
-using System.Diagnostics;
 using ActivityEvent = MediaFileClassifier.Domain.Activity.ActivityEvent;
-using System.Globalization;
-using System.Reflection;
-using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using MediaFileClassifier.Infrastructure.Libraries;
-using MediaFileClassifier.Ui.Backups;
+using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
@@ -22,8 +17,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
-using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
-using MediaFileClassifier.UseCases.Metadata.EditMetadata;
+using MediaFileClassifier.Domain.Metadata.History;
 using MediaFileClassifier.Domain.Transcripts;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
@@ -31,13 +25,15 @@ using MediaFileClassifier.Infrastructure.Abstractions.Diagnostics;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
-using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
-using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Libraries;
 using MediaFileClassifier.Infrastructure.NativeDependencies;
+using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
@@ -49,24 +45,29 @@ using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.CustomFields.CreateCustomField;
 using MediaFileClassifier.UseCases.CustomFields.DeleteCustomField;
 using MediaFileClassifier.UseCases.Diagnostics;
 using MediaFileClassifier.UseCases.Duplicates.Visual;
-using MediaFileClassifier.Desktop.Platform;
-using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Libraries;
-using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
-using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
+using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.UseCases.Monitoring.ChangeMonitoringMode;
 using MediaFileClassifier.UseCases.Settings;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Text.Json;
 
 namespace MediaFileClassifier.Desktop.Smoke;
 
@@ -225,6 +226,16 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return null;
             case "select":
                 return await SelectAsync(step.Argument);
+            case "notify":
+                SmokeScript.TryParseNotification(step.Argument, out var notification);
+                services.GetRequiredService<INotificationService>().Notify(notification!);
+                return null;
+            case "hide-window":
+                window.Hide();
+                return null;
+            case "show-window":
+                window.Show();
+                return null;
             case "seed-crash":
                 return await SeedCrashAsync();
             case "seed-activity":

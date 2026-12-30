@@ -3,8 +3,9 @@ using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Libraries;
-using MediaFileClassifier.Ui.Review;
+using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Settings;
 using MediaFileClassifier.Ui.Shell;
@@ -37,6 +38,7 @@ public static class DefaultKeymap
         Bind(ShellCommands.ToggleDetails, PhysicalKey.Digit2, KeyModifiers.Control),
         Bind(ShellCommands.CollapseNavigation, PhysicalKey.Digit1, KeyModifiers.Control | KeyModifiers.Shift),
         Bind(ShellCommands.CollapseDetails, PhysicalKey.Digit2, KeyModifiers.Control | KeyModifiers.Shift),
+        Bind(NotificationCommands.Toggle, PhysicalKey.N, KeyModifiers.Control | KeyModifiers.Shift),
 
         // Media browser (E14-S01): thumbnail size while the grid has focus (D046), and opening the focused item.
         Bind(BrowserCommands.LargerThumbnails, PhysicalKey.Equal, scope: ShortcutScopes.Browser),

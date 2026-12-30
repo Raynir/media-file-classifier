@@ -1,11 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.Ui.Views.Notifications;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using System.ComponentModel;
 
@@ -17,12 +19,22 @@ namespace MediaFileClassifier.Ui.Views;
 /// </summary>
 public partial class MainView : UserControl
 {
+    private const double PanelWidth = 400;
+    private const double NarrowPanelBelow = 480;
+    private const double PanelMaxHeightShare = 0.7;
+    private const double PanelGap = 8;
+    private const double ToastWidth = 360;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="MainView"/> class.
     /// </summary>
     public MainView()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => PlaceNotificationPanel();
+        StatusBarHost.SizeChanged += (_, _) => PlaceNotificationPanel();
+        StatusBarHost.PropertyChanged += (_, e) => PlaceAgainWhenShown(e);
+        NotificationPanel.PropertyChanged += (_, e) => PlaceAgainWhenShown(e);
 
         // Commands are enabled by context (selection, library, undo history): refresh when a menu opens.
         this.FindControl<Menu>("MainMenu")?.AddHandler(
@@ -83,6 +95,11 @@ public partial class MainView : UserControl
         windowWithHandler = TopLevel.GetTopLevel(this);
         windowWithHandler?.AddHandler(KeyDownEvent, OnWindowKeyDown);
         windowWithHandler?.AddHandler(GotFocusEvent, OnWindowGotFocus);
+        windowWithHandler?.AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel);
+        if (windowWithHandler is not null)
+        {
+            windowWithHandler.PropertyChanged += OnWindowPropertyChanged;
+        }
         ObserveLayout(Layout);
     }
 
@@ -91,6 +108,11 @@ public partial class MainView : UserControl
     {
         windowWithHandler?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
         windowWithHandler?.RemoveHandler(GotFocusEvent, OnWindowGotFocus);
+        windowWithHandler?.RemoveHandler(PointerPressedEvent, OnWindowPointerPressed);
+        if (windowWithHandler is not null)
+        {
+            windowWithHandler.PropertyChanged -= OnWindowPropertyChanged;
+        }
         ObserveLayout(null);
         windowWithHandler = null;
         base.OnDetachedFromVisualTree(e);
@@ -106,12 +128,67 @@ public partial class MainView : UserControl
             return;
         }
 
+        // Escape closes the notification panel (E15-S02) when the focus isn't in it.
+        if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None
+            && (DataContext as MainWindowViewModel)?.NotificationPanel?.State is { IsOpen: true } panel)
+        {
+            panel.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+
         // Escape closes an open drawer (E13-S07), unless something inside, such as a menu or the search box, took it.
         if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && Layout is { IsAnyDrawerOpen: true } layout)
         {
             layout.CloseDrawers();
             e.Handled = true;
         }
+    }
+
+    // A click outside the notification panel closes it and still does its own work. The toasts beside it and the
+    // bell, which toggles it, count as the panel's.
+    private void OnWindowPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (NotificationPanel.IsVisible && e.Source is Visual source
+            && !source.GetSelfAndVisualAncestors().Any(node => node == NotificationPanel || node == ToastHost || node is NotificationBellView))
+        {
+            NotificationPanel.CloseByClick();
+        }
+    }
+
+    // Hidden in the tray or minimized, nobody sees the panel: what arrives then stays unread (E15-S02).
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        var gone = (e.Property == IsVisibleProperty && e.NewValue is false)
+            || (e.Property == Window.WindowStateProperty && e.NewValue is WindowState.Minimized);
+        if (gone && (DataContext as MainWindowViewModel)?.NotificationPanel?.State is { } panel)
+        {
+            panel.IsOpen = false;
+        }
+    }
+
+    // Sizes the notification panel by the window, and moves the toasts to its left while it is open.
+    private void PlaceNotificationPanel()
+    {
+        var width = Bounds.Width;
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var isNarrow = width < NarrowPanelBelow;
+        var panelWidth = isNarrow ? width : PanelWidth;
+        var edge = isNarrow ? 0 : PanelGap;
+        var statusBar = StatusBarHost.IsVisible ? StatusBarHost.Bounds.Height : 0;
+        NotificationPanel.Width = panelWidth;
+        NotificationPanel.MaxHeight = Bounds.Height * PanelMaxHeightShare;
+        NotificationPanel.Margin = new Thickness(0, 0, edge, statusBar + (statusBar > 0 ? PanelGap / 2 : PanelGap));
+
+        var open = NotificationPanel.IsVisible;
+        ToastArea.Margin = new Thickness(0, 0, open ? panelWidth + edge : 0, 0);
+
+        // The toasts' own right margin stays between them and the panel.
+        ToastHost.Width = open ? Math.Clamp(width - panelWidth - edge - (2 * PanelGap) - ToastHost.Margin.Right, 0, ToastWidth) : ToastWidth;
     }
 
     private void OnScrimPressed(object? sender, PointerPressedEventArgs e)
@@ -171,6 +248,14 @@ public partial class MainView : UserControl
 
         // After the drop completes: a modal dialog inside the drop callback would block the app the items came from.
         Dispatcher.UIThread.Post(() => _ = drops.DropAsync(paths));
+    }
+
+    private void PlaceAgainWhenShown(AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty)
+        {
+            PlaceNotificationPanel();
+        }
     }
 
     private static bool CanFocus(InputElement element)

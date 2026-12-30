@@ -33,6 +33,7 @@ How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (M
 | `FakeFileTrash` | `Testing` | `IFileTrash` that touches no file: reports every path as moved unless a result is set for it, and records the calls |
 | `TemporaryFolder`, `TemporaryLibrary` | `Testing` | Disposable temp folder, and a library in one |
 | `TestPerformance` | `Testing` | Whether performance bounds are asserted (`MFC_PERF_TESTS=1`), see [Timing tests](#timing-tests-and-parallelism) |
+| `FastCores` | `Testing` | Keeps a speed test on the CPU's fast cores with `MFC_PERF_TESTS=1`; the same work takes about twice as long on a slow core (MFC-1237) |
 | `TestWait`, `ManualClock` | `Testing` | Waiting for a condition, and the one fake `TimeProvider`; see [Waiting in tests](#waiting-in-tests) |
 | `UnloggedWriteExtensions` | `Testing` | The metadata writes without a `MetadataOperation`, for tests that only set values up. They are logged as edits; production code has to say what it does |
 | `HistoryCheck` | `Infrastructure.Tests` | Finds values that differ from what the edit history says. `LibraryTestBed` runs it on dispose; set `ChecksHistory = false` when a test writes rows straight into the tables |

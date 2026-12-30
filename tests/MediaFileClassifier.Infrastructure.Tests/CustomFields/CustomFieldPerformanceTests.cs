@@ -56,19 +56,20 @@ public sealed class CustomFieldPerformanceTests : IAsyncLifetime
             : TestPerformance.Enabled ? FullCount : SmallCount;
         itemCount = count;
         await SeedAsync(count);
+        using var cores = FastCores.Use();
 
-        await MeasureAsync("rating to number", count, operation => UpdateAsync(stars, "Stars", CustomFieldType.Number, operation));
-        var toChoice = await MeasureAsync("text to choice", count, operation => UpdateAsync(place, "Place", CustomFieldType.Choice, operation));
+        await MeasureAsync("rating to number", 2.5, count, operation => UpdateAsync(stars, "Stars", CustomFieldType.Number, operation));
+        var toChoice = await MeasureAsync("text to choice", 4.5, count, operation => UpdateAsync(place, "Place", CustomFieldType.Choice, operation));
         var choices = (await Fields.GetAllAsync(cancellationToken: Token)).Single(field => field.Field.Id == place).Choices;
-        await MeasureAsync("rename all choices", 0, operation => Fields.UpdateAsync(
+        await MeasureAsync("rename all choices", 2.2, 0, operation => Fields.UpdateAsync(
             new CustomFieldUpdate(place, "Place", CustomFieldType.Choice, null, [.. choices.Select(choice => new CustomFieldChoiceUpdate(choice.Id, choice.Name + " x"))]),
             operation,
             CultureInfo.InvariantCulture,
             cancellationToken: Token));
         var deletion = await MeasureAsync(
-            "delete the field", count, operation => Fields.DeleteAsync(place, operation, cancellationToken: Token), MetadataOperationKind.CustomFieldDelete);
-        await MeasureAsync("undo the deletion", count, _ => Fields.UndoAsync(deletion, CultureInfo.InvariantCulture, cancellationToken: Token));
-        await MeasureAsync("undo text to choice", count, _ => Fields.UndoAsync(toChoice, CultureInfo.InvariantCulture, cancellationToken: Token));
+            "delete the field", 3.7, count, operation => Fields.DeleteAsync(place, operation, cancellationToken: Token), MetadataOperationKind.CustomFieldDelete);
+        await MeasureAsync("undo the deletion", 4.5, count, _ => Fields.UndoAsync(deletion, CultureInfo.InvariantCulture, cancellationToken: Token));
+        await MeasureAsync("undo text to choice", 4.5, count, _ => Fields.UndoAsync(toChoice, CultureInfo.InvariantCulture, cancellationToken: Token));
     }
 
     private Task<CustomFieldChangeResult> UpdateAsync(Id<CustomField> field, string name, CustomFieldType type, MetadataOperation operation) =>
@@ -76,6 +77,7 @@ public sealed class CustomFieldPerformanceTests : IAsyncLifetime
 
     private async Task<Id<MetadataOperation>> MeasureAsync(
         string name,
+        double limitSeconds,
         int changed,
         Func<MetadataOperation, Task<CustomFieldChangeResult>> change,
         MetadataOperationKind kind = MetadataOperationKind.CustomFieldChange)
@@ -94,9 +96,13 @@ public sealed class CustomFieldPerformanceTests : IAsyncLifetime
 
         if (TestPerformance.Enabled)
         {
-            // 2 to 3 s for 10,000 items in Release on a developer machine, up to 8 s in Debug.
-            var share = Math.Max(1, itemCount / (double)FullCount);
-            Assert.True(elapsed < TimeSpan.FromSeconds(25) * share, $"{name} took {elapsed.TotalSeconds:0.0} s.");
+            // The limits are for 10,000 items in Release on the fast cores of the developer machine. They are below twice
+            // the usual time, so a change that doubles it fails (MFC-1237). Debug takes up to four times as long.
+#if DEBUG
+            limitSeconds = 25;
+#endif
+            var limit = TimeSpan.FromSeconds(limitSeconds * Math.Max(1, itemCount / (double)FullCount));
+            Assert.True(elapsed < limit, $"{name} took {elapsed.TotalSeconds:0.0} s; the limit is {limit.TotalSeconds:0.0} s.");
         }
 
         return operation.Id;

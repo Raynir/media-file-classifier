@@ -1757,9 +1757,6 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         .OfType<Control>()
         .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name) && control.IsEffectivelyVisible);
 
-    /// <summary>
-    /// Finds a shown control by its <c>x:Name</c> or its type name.
-    /// </summary>
     // Feeds the window the input a mouse would, at a point of a control, so a drag can be driven without moving the
     // user's pointer. The left button stays down between "down" and "up". The input types are Avalonia's private API,
     // reached by reflection, as this is Debug-only test tooling.
@@ -1789,6 +1786,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return null;
     }
 
+    /// <summary>
+    /// Finds a shown control by its <c>x:Name</c> or its type name.
+    /// </summary>
     private Control? FindVisible(string name) => window.GetVisualDescendants()
         .OfType<Control>()
         .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name)

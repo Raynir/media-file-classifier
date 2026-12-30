@@ -207,10 +207,27 @@ public sealed partial class SelectionModel(Func<IMediaResultSource> results) : O
     {
         block = block.Within(ResultCount);
         var stamp = ++version;
-        IReadOnlyList<Id<MediaItem>> span = block.IsEmpty
-            ? []
-            : await IdsAsync(block.First, Math.Min(block.Last, ResultCount - 1) - block.First + 1);
-        if (stamp != version)
+        var source = results();
+        var of = source.ResultsKey;
+        IReadOnlyList<Id<MediaItem>> span = [];
+        if (!block.IsEmpty)
+        {
+            var count = Math.Min(block.Last, ResultCount - 1) - block.First + 1;
+            span = await IdsAsync(block.First, count);
+
+            // A search that starts over while its items are read, e.g. during an import, answers with none: ask again.
+            if (span.Count == 0 && stamp == version)
+            {
+                span = await IdsAsync(block.First, count);
+                if (span.Count == 0 && stamp == version)
+                {
+                    throw new InvalidOperationException("The results under the rectangle couldn't be read.");
+                }
+            }
+        }
+
+        // Positions read from other results than the rectangle was drawn over would be other items.
+        if (stamp != version || !Equals(of, source.ResultsKey))
         {
             return false;
         }

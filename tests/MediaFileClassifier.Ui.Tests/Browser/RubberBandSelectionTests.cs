@@ -433,6 +433,27 @@ public sealed class RubberBandSelectionTests
     });
 
     [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public Task AnEmptyAnswer_IsAskedForAgain_AndTwiceIsAFailure(int empty, bool selects) => TestApp.RunAsync(() =>
+    {
+        var h = new Harness(10_000);
+        h.Await(h.Selection.ApplyAsync(7, SelectionGesture.Replace));
+        h.Press(h.PointInContent(-10, 4));
+        h.Move(h.PointAt(1, 0.5));
+        h.Scroller.Offset = new Vector(0, h.Scroller.Extent.Height);
+        h.Settle();
+        var end = h.WindowPoint(new Point(500, 500), h.Scroller);
+        h.Move(end);
+        h.Source.EmptyIdAnswers = empty;
+
+        h.Release(end);
+
+        Assert.Equal(selects, h.Selection.Count > 1);
+        Assert.Equal(selects ? 0 : 1, h.Notifications.Sent.Count);
+    });
+
+    [Theory]
     [InlineData(false, RawInputModifiers.None, 0)]
     [InlineData(true, RawInputModifiers.None, 0)]
     [InlineData(false, RawInputModifiers.Control, 1)]

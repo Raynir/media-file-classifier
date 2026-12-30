@@ -190,7 +190,16 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         this.selection = selection;
         this.contextMenu = contextMenu;
         selection.KnownId = index => pages.Get(index)?.Id;
-        selection.Changed += (_, _) => UpdateTileStates();
+        selection.Changed += (_, _) =>
+        {
+            // Once a rectangle is released, any change to the selection ends its highlight.
+            if (band is null)
+            {
+                highlight = null;
+            }
+
+            UpdateTileStates();
+        };
         Rows = new ThumbnailRowList(CreateRow);
         ListColumns = new ListColumnsViewModel(settings, clock);
         refreshTimer = new UiTimer(clock, RefreshDelay);

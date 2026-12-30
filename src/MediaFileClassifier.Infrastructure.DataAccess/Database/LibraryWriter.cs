@@ -28,6 +28,7 @@ internal sealed class LibraryWriter : IAsyncDisposable
         this.connection = connection;
         this.checkpointer = checkpointer;
         loop = Task.Run(RunAsync);
+        checkpointer.Start(ExecuteWithoutTransactionAsync);
     }
 
     /// <summary>
@@ -37,7 +38,7 @@ internal sealed class LibraryWriter : IAsyncDisposable
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The writer. The caller disposes it.</returns>
     public static Task<LibraryWriter> StartAsync(LibraryConnectionFactory connections, CancellationToken cancellationToken) =>
-        StartAsync(connections, TimeProvider.System, cancellationToken);
+        StartAsync(connections, TimeProvider.System, WalCheckpointer.LogSizeLimit, cancellationToken);
 
     /// <summary>
     /// Opens the write connection, turns off its automatic checkpoint, and starts the writer and its checkpointer.
@@ -47,9 +48,14 @@ internal sealed class LibraryWriter : IAsyncDisposable
     /// Times the checkpointer's interval. Real time in the app: it paces disk work, so it doesn't follow the library's
     /// clock, which tests replace with a fake one (MFC-1130).
     /// </param>
+    /// <param name="logSizeLimit">The size in bytes past which the WAL is emptied between two writes.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The writer. The caller disposes it.</returns>
-    public static async Task<LibraryWriter> StartAsync(LibraryConnectionFactory connections, TimeProvider pacing, CancellationToken cancellationToken)
+    public static async Task<LibraryWriter> StartAsync(
+        LibraryConnectionFactory connections,
+        TimeProvider pacing,
+        long logSizeLimit,
+        CancellationToken cancellationToken)
     {
         var connection = await connections.OpenAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -60,7 +66,7 @@ internal sealed class LibraryWriter : IAsyncDisposable
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            var checkpointer = await WalCheckpointer.StartAsync(connections, pacing, cancellationToken).ConfigureAwait(false);
+            var checkpointer = await WalCheckpointer.OpenAsync(connections, pacing, logSizeLimit, cancellationToken).ConfigureAwait(false);
             return new LibraryWriter(connection, checkpointer);
         }
         catch

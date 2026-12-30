@@ -135,6 +135,10 @@ SQLite allows one writer at a time, so all writes go through one `LibraryWriter`
   | Edit wait, max | 237–2082 ms | 110–315 ms |
 
   Throughput was about the same.
+- **Log size limit (MFC-1236):** background checkpoints alone never make `library.db-wal` smaller. SQLite starts the file over only when a write begins while everything in it is copied and no reader uses it, and under steady writes there is always a newer commit. Three bulk tags on 100,000 items made it 3 GB beside a library of 230 MB. So past 128 MB (`WalCheckpointer.LogSizeLimit`) the checkpointer copies once more and queues a job on the writer that runs `PRAGMA wal_checkpoint(TRUNCATE)` between two writes. It has almost nothing left to copy: writes waited 9 to 51 ms for it on the developer machine. If a large write came in between and more than 4,000 pages (16 MB) are left, it leaves them to the next background checkpoint and tries again, so writes never wait for a large copy.
+  - A read that is still using the log holds it up. The job gives up after 50 ms, so writes go on, and tries again after 0.5 s, then up to every 8 s, also when no write follows.
+  - **One large transaction** goes past the limit, because nothing can be emptied before it commits. Changing a custom field of 100,000 items makes about 230 MB. The log is emptied after the commit.
+  - `DatabaseLogSizeTests` measures it; `MFC_LOG_SIZE_BENCHMARK_ITEMS=100000` for the full size.
 
 - **Rule for callers:** code running inside a write (e.g. the change passed to `IItemMetadataRepository.UpdateAsync`) must not wait for another library write. The writer rejects such a write with `InvalidOperationException` instead of deadlocking.
 - **Cancellation:** a queued write is dropped as soon as its token is cancelled. A started write is rolled back if it stops on the token.

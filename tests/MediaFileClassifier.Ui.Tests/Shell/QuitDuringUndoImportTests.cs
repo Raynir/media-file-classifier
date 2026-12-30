@@ -176,6 +176,7 @@ public sealed class QuitDuringUndoImportTests : IAsyncDisposable
         gate.Set();
         await undoing.WaitAsync(TestWait.DefaultTimeout, Token);
         Assert.False(viewModel.IsRestoring);
+        Assert.True(window.IsVisible);
         Assert.False(closed);
         dialog.Close();
         await shown.WaitAsync(TestWait.DefaultTimeout, Token);

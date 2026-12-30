@@ -1,11 +1,19 @@
 using Avalonia.Controls;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Tests.Backups;
+using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
+using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Ui.Tests.Shell;
 
@@ -98,6 +106,20 @@ public sealed class QuitGuardTrayTests
     });
 
     [Fact]
+    public Task HiddenApp_WhenWindowsShutsDown_ShowsItsWindowWhileItStops() => TestApp.RunAsync(async () =>
+    {
+        // Windows ends an app that refuses the shutdown without a visible window.
+        using var bed = await HiddenBedAsync();
+        var shown = false;
+        bed.Window.PropertyChanged += (_, e) => shown |= e.Property == Avalonia.Visual.IsVisibleProperty && bed.Window.IsVisible;
+
+        bed.Close(WindowCloseReason.OSShutdown);
+
+        Assert.True(shown);
+        await ClosedAsync(bed);
+    });
+
+    [Fact]
     public Task WindowsShutdown_WhileTheQuestionIsOpen_Quits() => TestApp.RunAsync(async () =>
     {
         using var bed = Bed(CloseWindowBehavior.Ask, pending: 3);
@@ -122,6 +144,79 @@ public sealed class QuitGuardTrayTests
 
         await HiddenAsync(bed);
         Assert.Equal(CloseWindowBehavior.KeepRunningWhileWorkRemains, bed.Settings.Get(KnownSettings.CloseWindow));
+    });
+
+    [Fact]
+    public Task Question_KeepRunning_WhenTheSettingCannotBeSaved_StillHides() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed(CloseWindowBehavior.Ask, pending: 3);
+        bed.Settings.WriteFailure = new IOException("The disk is full.");
+        bed.Window.Close();
+        var question = await QuestionAsync(bed);
+
+        question.RememberChoice = true;
+        question.Answer(CloseAnswer.KeepRunning);
+
+        await HiddenAsync(bed);
+        Assert.False(bed.IsClosed);
+        Assert.False(bed.Jobs.Stopped);
+    });
+
+    [Fact]
+    public Task Question_WhenTheHiddenWindowIsClosedFromOutside_ComesWithTheWindow() => TestApp.RunAsync(async () =>
+    {
+        using var bed = Bed(CloseWindowBehavior.Ask, pending: 3);
+        bed.Window.Close();
+        (await QuestionAsync(bed)).Answer(CloseAnswer.KeepRunning);
+        await HiddenAsync(bed);
+
+        bed.Window.Close();
+
+        var question = await QuestionAsync(bed);
+        Assert.True(bed.Window.IsVisible);
+        question.Answer(CloseAnswer.Cancel);
+        await TestWait.UntilAsync(() => bed.Window.OwnedWindows.Count == 0, () => "the question didn't close");
+        Assert.False(bed.IsClosed);
+    });
+
+    [Fact]
+    public Task ItemsHeldForAMomentBeforeTheirJob_CountAsWork() => TestApp.RunAsync(async () =>
+    {
+        await using var app = TestServices.Build(fullStack: true);
+        await app.Services.GetRequiredService<ISender>().Send(new CreateLibraryCommand("Family", app.Root), TestContext.Current.CancellationToken);
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(KnownSettings.AnalyzeAutomatically, true);
+        var window = new Window();
+        app.Services.GetRequiredService<QuitGuard>().Attach(window);
+        window.Show();
+        app.Services.GetRequiredService<AutoAnalyzeBatcher>().Add(app.Services.GetRequiredService<IJobSystem>().Current!, Id<MediaItem>.New());
+
+        window.Close();
+
+        await TestWait.UntilAsync(() => window.OwnedWindows.Count == 1, () => "no question");
+        var question = Assert.IsType<CloseQuestionViewModel>(window.OwnedWindows[0].Content);
+        Assert.Equal("1 item is still processing.", question.Message);
+        question.Answer(CloseAnswer.Quit);
+        await TestWait.UntilAsync(() => !window.IsVisible, () => "the window didn't close");
+    });
+
+    [Fact]
+    public Task Question_Quit_AsksAgainAboutABackupThatBeganMeanwhile() => TestApp.RunAsync(async () =>
+    {
+        var backup = new BackupBed();
+        using var bed = Bed(CloseWindowBehavior.Ask, pending: 3, backups: backup.Runner);
+        bed.Window.Close();
+        var question = await QuestionAsync(bed);
+        _ = backup.Runner.StartAsync("Photos", BackupBed.Folder, false);
+
+        question.Answer(CloseAnswer.Quit);
+
+        await TestWait.UntilAsync(
+            () => bed.Window.OwnedWindows is [{ Content: not CloseQuestionViewModel }], () => "no question about the backup");
+        Assert.Equal(BackupRunState.Running, backup.Runner.State);
+        bed.Window.OwnedWindows[0].Close(true);
+        await TestWait.UntilAsync(() => bed.Window.OwnedWindows.Count == 0, () => "the question didn't close");
+        Assert.False(bed.IsClosed);
+        Assert.Equal(BackupRunState.Running, backup.Runner.State);
     });
 
     [Fact]

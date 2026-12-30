@@ -7,6 +7,7 @@ using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using Microsoft.Extensions.Logging;
 
@@ -29,6 +30,7 @@ namespace MediaFileClassifier.Ui.Shell;
 /// <param name="backups">The running backup, manual or automatic, which quitting cancels after asking.</param>
 /// <param name="restores">A running restore, which the app waits for.</param>
 /// <param name="tray">Hides the window, or <see langword="null"/> where there is no tray.</param>
+/// <param name="batcher">Holds imported items for a moment before they become a job.</param>
 public sealed partial class QuitGuard(
     IJobSystem jobs,
     ISettingsStore settings,
@@ -40,7 +42,8 @@ public sealed partial class QuitGuard(
     TimeProvider? clock = null,
     LibraryBackupRunner? backups = null,
     RestoreActivity? restores = null,
-    WindowTray? tray = null)
+    WindowTray? tray = null,
+    AutoAnalyzeBatcher? batcher = null)
 {
     // A shorter undo closes the app without a dialog flashing up.
     private static readonly TimeSpan UndoDialogDelay = TimeSpan.FromMilliseconds(500);
@@ -94,9 +97,9 @@ public sealed partial class QuitGuard(
             var undoing = work is { HasRunningUndo: true };
             var restoring = restores is { Finished.IsCompleted: false };
             var backingUp = backups is { State: BackupRunState.Running };
-            if (systemShutdown && (undoing || restoring))
+            if (systemShutdown && (closing || undoing || restoring || backingUp || jobs.Current is not null))
             {
-                // Windows lets only a visible window hold its shutdown.
+                // Windows ends an app that refuses the shutdown without a visible window, also while it stops its jobs.
                 tray?.Show();
             }
 
@@ -203,9 +206,13 @@ public sealed partial class QuitGuard(
     {
         ArgumentNullException.ThrowIfNull(ask);
 
-        var pending = await jobs.CountPendingAsync().ConfigureAwait(true);
+        // Before the wait for the count: a second start must not bring back a window that closes a moment later.
+        tray?.IsQuitting = reason == CloseReason.TrayQuit;
+        var pending = await jobs.CountPendingAsync().ConfigureAwait(true)
+            + (jobs.Current is { } scheduler ? batcher?.CountHeld(scheduler.Library) ?? 0 : 0);
         if (!await DecideToQuitAsync(ask, reason, pending, askAboutBackup).ConfigureAwait(true))
         {
+            tray?.IsQuitting = false;
             return false;
         }
 
@@ -280,10 +287,12 @@ public sealed partial class QuitGuard(
                 {
                     if (asked.RememberChoice)
                     {
-                        settings.SetValue(KnownSettings.CloseWindow, CloseWindowBehavior.Quit);
+                        Remember(CloseWindowBehavior.Quit);
                     }
 
-                    return true;
+                    // One that began behind the question wasn't in it.
+                    return state.IsBackupRunning || backups is not { State: BackupRunState.Running }
+                        || askAboutBackup is null || await askAboutBackup().ConfigureAwait(true) || systemShutdown;
                 }
 
                 remember = asked.RememberChoice;
@@ -291,9 +300,9 @@ public sealed partial class QuitGuard(
 
             if (tray?.TryHide() is HideResult.Hidden or HideResult.Refused)
             {
-                if (remember)
+                if (remember && tray.HiddenSince is not null)
                 {
-                    settings.SetValue(KnownSettings.CloseWindow, CloseWindowBehavior.KeepRunningWhileWorkRemains);
+                    Remember(CloseWindowBehavior.KeepRunningWhileWorkRemains);
                 }
 
                 return false;
@@ -304,8 +313,23 @@ public sealed partial class QuitGuard(
         }
     }
 
+    // The answer holds this time also when the settings file can't be written.
+    private void Remember(CloseWindowBehavior behavior)
+    {
+        try
+        {
+            settings.SetValue(KnownSettings.CloseWindow, behavior);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogNotRemembered(exception);
+        }
+    }
+
     private async Task<CloseAnswer> ShowQuestionAsync(Window owner, CloseQuestionViewModel asked)
     {
+        // Another program can close the hidden window, and a question needs its owner.
+        tray?.Show();
         var dialog = new Window
         {
             Title = localizer["CloseQuestion_Title"],
@@ -502,6 +526,9 @@ public sealed partial class QuitGuard(
             ongoing = null;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The answer to the closing question couldn't be saved as the setting")]
+    private partial void LogNotRemembered(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The jobs couldn't be stopped before quitting")]
     private partial void LogStopFailed(Exception exception);

@@ -1,9 +1,8 @@
 namespace MediaFileClassifier.Infrastructure.Abstractions.Settings;
 
 /// <summary>
-/// The processing settings (E17-S03, E05-S01): the concurrency limit of each resource pool, what happens to
-/// unfinished work when a library opens, and whether quitting while work is pending asks first. They're app settings,
-/// so each computer keeps its own. The CPU default comes from the hardware (E01-S07-T04), so the definitions are made
+/// The processing settings (E17-S03, E05-S01): the concurrency limit of each resource pool and what happens to
+/// unfinished work when a library opens. They're app settings, so each computer keeps its own. The CPU default comes from the hardware (E01-S07-T04), so the definitions are made
 /// once at startup from the recommended value.
 /// </summary>
 public sealed class ProcessingSettings

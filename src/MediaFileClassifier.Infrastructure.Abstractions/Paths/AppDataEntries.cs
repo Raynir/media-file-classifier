@@ -25,6 +25,9 @@ public static class AppDataEntries
     /// <summary>The folder with the markers of the running app windows, for unclean-exit detection (D851).</summary>
     public const string RunMarkersFolderName = "running";
 
+    /// <summary>The folder with the notification history (D1346).</summary>
+    public const string NotificationsFolderName = "notifications";
+
     /// <summary>
     /// The folder where the user puts FFmpeg so that updates don't touch it (MFC-1166). It is the user's, not the app's:
     /// it isn't in <see cref="All"/>, so "Remove app data" keeps it.
@@ -46,6 +49,7 @@ public static class AppDataEntries
         new(CacheFolderName, IsFolder: true),
         new(ModelsFolderName, IsFolder: true),
         new(RunMarkersFolderName, IsFolder: true),
+        new(NotificationsFolderName, IsFolder: true),
     ];
 }
 

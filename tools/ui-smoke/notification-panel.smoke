@@ -1,0 +1,67 @@
+# The notification bell and panel (E15-S02-T02): entries, a toast beside the open panel, empty, dark and light,
+# a narrow window, and a result that arrives while the window is hidden. Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/notification-panel.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-dark
+library sample
+
+# The import of the sample is already in it. Cleared and reopened, it is empty.
+command view.notifications
+wait-for visible Entries
+shot 00-import-entry-dark
+focus ClearAllButton
+key Enter
+key Escape
+command view.notifications
+wait-for visible EmptyHint
+shot 01-empty-dark
+command view.notifications
+
+# Entries, with the bell counting them.
+notify success Analysis finished: 1,204 items
+notify warning Import finished: 1,204 imported, 12 failed | view.toggle-status-bar View failed items
+notify error Analysis failed: no item could be analysed (32 failed)
+shot 02-bell-and-toasts
+
+# Opening it takes the kept toasts; a direct answer stands beside it.
+notify info Search saved
+command view.notifications
+wait-for visible NotificationPanel
+wait 500ms
+shot 03-panel-dark
+key Down
+shot 04-panel-focus-dark
+key Delete
+shot 05-panel-removed-dark
+focus ClearAllButton
+key Enter
+shot 06-panel-cleared-dark
+focus UndoButton
+key Enter
+key Escape
+
+command view.theme-light
+command view.notifications
+notify info Search saved
+wait 500ms
+shot 07-panel-light
+
+# The smallest window: the toasts narrow.
+window 720x480
+wait 500ms
+shot 08-panel-narrow-window
+command view.notifications
+window 1400x900
+
+# The window hidden: the panel closes, and the result counts.
+command view.notifications
+hide-window
+wait 500ms
+notify error Backup failed: the drive is not connected
+wait 500ms
+show-window
+wait 500ms
+shot 09-after-hidden
+command view.notifications
+shot 10-panel-after-hidden-light

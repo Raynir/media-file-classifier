@@ -33,6 +33,7 @@ How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (M
 | `FakeFileTrash` | `Testing` | `IFileTrash` that touches no file: reports every path as moved unless a result is set for it, and records the calls |
 | `TemporaryFolder`, `TemporaryLibrary` | `Testing` | Disposable temp folder, and a library in one |
 | `TestPerformance` | `Testing` | Whether performance bounds are asserted (`MFC_PERF_TESTS=1`), see [Timing tests](#timing-tests-and-parallelism) |
+| `FastCores` | `Testing` | Keeps a speed test on the CPU's fast cores with `MFC_PERF_TESTS=1`; the same work takes about twice as long on a slow core (MFC-1237) |
 | `TestWait`, `ManualClock` | `Testing` | Waiting for a condition, and the one fake `TimeProvider`; see [Waiting in tests](#waiting-in-tests) |
 | `UnloggedWriteExtensions` | `Testing` | The metadata writes without a `MetadataOperation`, for tests that only set values up. They are logged as edits; production code has to say what it does |
 | `HistoryCheck` | `Infrastructure.Tests` | Finds values that differ from what the edit history says. `LibraryTestBed` runs it on dispose; set `ChecksHistory = false` when a test writes rows straight into the tables |
@@ -300,6 +301,8 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `wait <duration>` | Waits, e.g. `wait 500ms`, `wait 2s`. |
 | `wait-for <condition> [timeout]` | Waits for `idle` (no pending jobs), `items <n>`, `visible <control>` or `hidden <control>` (by `x:Name` or type name), `dialog-visible <control>` (in the newest dialog, e.g. a confirmation opened from the settings window), `dialog`, `no-dialog`, `popup` or `no-popup`; default 30 s. |
 | `shot <name>` | Saves `<name>.png`. |
+| `notify <severity> <text> [\| <command> <button>]` | Raises a notification (`info`, `success`, `warning` or `error`), with an optional lasting button. All but `info` are kept in the notification history, e.g. `notify warning Import failed \| view.toggle-status-bar Show`. |
+| `hide-window`, `show-window` | Hides the main window as closing to the tray does (a script run has no tray icon), and shows it again. |
 | `seed-duplicates` | Gives the first four items two shared content hashes and groups them, so the library has two Open duplicate groups (E12-S05): the library information window shows them, and the Has duplicates filter keeps those four items. |
 | `nav <key or label>` | Picks a navigation entry by its key (or its label, e.g. a collection's name), as a click does, e.g. `nav duplicates` or `nav favorites` (E12-S05-T03). Fails for an unknown key. |
 | `seed-visual-duplicates` | Gives the first two images perceptual hashes two bits apart and checks them, so the library has a visual near-duplicate group (E12-S02) for the Duplicates view. |

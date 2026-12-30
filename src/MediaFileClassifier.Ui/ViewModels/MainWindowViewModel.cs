@@ -35,6 +35,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <param name="crashReport">The "didn't close properly" card (E19-S08), or <c>null</c> for none.</param>
     /// <param name="update">The update card (E19-S05), or <c>null</c> for none.</param>
     /// <param name="switcher">The library switcher, or <see langword="null"/> where there's none.</param>
+    /// <param name="notificationPanel">The notification panel, or <see langword="null"/> for none.</param>
     /// <param name="shortcuts">The shortcut reference. Taking it also builds the keymap, which gives the
     /// commands their shortcuts.</param>
     /// <param name="about">The About overlay (MFC-1023).</param>
@@ -51,8 +52,10 @@ public sealed class MainWindowViewModel : ViewModelBase
         Libraries.DropImportViewModel? drops = null,
         Diagnostics.CrashReportViewModel? crashReport = null,
         Updates.UpdateViewModel? update = null,
-        Libraries.LibrarySwitcherViewModel? switcher = null)
+        Libraries.LibrarySwitcherViewModel? switcher = null,
+        Notifications.NotificationPanelViewModel? notificationPanel = null)
     {
+        NotificationPanel = notificationPanel;
         Switcher = switcher;
         if (switcher is not null)
         {
@@ -133,6 +136,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// Gets the toasts (E15-S01).
     /// </summary>
     public Notifications.ToastHostViewModel Toasts { get; }
+
+    /// <summary>
+    /// Gets the notification panel, or <see langword="null"/> without one.
+    /// </summary>
+    public Notifications.NotificationPanelViewModel? NotificationPanel { get; }
 
     /// <summary>
     /// Gets the shortcut reference overlay.

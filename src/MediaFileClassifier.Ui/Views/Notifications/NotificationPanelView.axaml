@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:n="using:MediaFileClassifier.Ui.Notifications"
+             x:Class="MediaFileClassifier.Ui.Views.Notifications.NotificationPanelView"
+             x:DataType="n:NotificationPanelViewModel"
+             HorizontalAlignment="Right"
+             VerticalAlignment="Bottom">
+  <!--
+    The notification panel (E15-S02-T02, D1349): over the content, above the right end of the status bar. MainView
+    sizes and places it. There is no Figma mockup; the design is E15-S02-notification-history.md.
+  -->
+  <UserControl.Styles>
+    <Style Selector="Border.Entry">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    </Style>
+    <Style Selector="Border.Entry:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <!-- × shows on hover and focus; it stays in the tab order while hidden. -->
+    <Style Selector="Button.Remove">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.Entry:pointerover Button.Remove, Border.Entry:focus-within Button.Remove">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="HyperlinkButton.EntryAction">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="PathIcon.Warning">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Missing.Foreground}" />
+    </Style>
+    <Style Selector="PathIcon.Error">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border x:Name="Card"
+          Background="{DynamicResource Brush.Surface.Control}"
+          BorderBrush="{DynamicResource Brush.Border.Control}"
+          BorderThickness="1"
+          CornerRadius="{DynamicResource Radius.Control}"
+          Padding="{DynamicResource Padding.NotificationCard}"
+          AutomationProperties.Name="{l:Loc Notifications_Title}">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Margin.NotificationHeader}">
+        <!-- In the order Tab takes: Clear all, then ×. -->
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="ClearAllButton" Content="{l:Loc Notifications_ClearAll}" Command="{Binding ClearAllCommand}" />
+          <Button x:Name="CloseButton"
+                  Classes="Icon"
+                  Command="{Binding CloseCommand}"
+                  ToolTip.Tip="{l:Loc Notifications_Close}"
+                  AutomationProperties.Name="{l:Loc Notifications_Close}">
+            <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+          </Button>
+        </StackPanel>
+        <TextBlock Classes="Title" Text="{l:Loc Notifications_Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </DockPanel>
+
+      <WrapPanel x:Name="RemovedLine" DockPanel.Dock="Top" Margin="{DynamicResource Margin.NotificationRemovedLine}" IsVisible="{Binding HasRemovedText}">
+        <TextBlock Classes="Secondary"
+                   Text="{Binding RemovedText}"
+                   VerticalAlignment="Center"
+                   Margin="{DynamicResource Margin.NotificationRemovedText}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <HyperlinkButton x:Name="UndoButton" Classes="EntryAction" Content="{l:Loc Notifications_Undo}" Command="{Binding UndoCommand}" />
+      </WrapPanel>
+
+      <Panel>
+        <StackPanel x:Name="EmptyState" Margin="{DynamicResource Margin.NotificationEmpty}" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsEmpty}">
+          <TextBlock Classes="Subtitle" Text="{l:Loc Notifications_Empty}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock x:Name="EmptyHint"
+                     Classes="Secondary"
+                     Text="{l:Loc Notifications_EmptyHint}"
+                     IsVisible="{Binding ShowsHint}"
+                     TextAlignment="Center"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="Entries" ItemsSource="{Binding Rows}" AutomationProperties.Name="{l:Loc Notifications_Title}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="n:NotificationRowViewModel">
+                <StackPanel>
+                  <TextBlock Classes="Caption Secondary"
+                             Margin="{DynamicResource Margin.NotificationDay}"
+                             Text="{Binding DayHeader}"
+                             IsVisible="{Binding HasDayHeader}"
+                             AutomationProperties.HeadingLevel="2" />
+                  <Border Classes="Entry"
+                          GotFocus="OnEntryGotFocus"
+                          Focusable="True"
+                          IsTabStop="{Binding IsCurrent}"
+                          AutomationProperties.ControlTypeOverride="ListItem"
+                          AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="12,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto">
+                      <TextBlock Grid.Column="0"
+                                 x:Name="UnreadMark"
+                                 Text="●"
+                                 Classes="Caption"
+                                 Foreground="{DynamicResource SystemControlHighlightAccentBrush}"
+                                 IsVisible="{Binding IsMarked}"
+                                 VerticalAlignment="Top"
+                                 AutomationProperties.AccessibilityView="Raw" />
+                      <PathIcon Grid.Column="1"
+                                Classes="Small"
+                                Classes.Warning="{Binding IsWarning}"
+                                Classes.Error="{Binding IsError}"
+                                Margin="{DynamicResource Margin.NotificationIcon}"
+                                VerticalAlignment="Top"
+                                Data="{Binding Icon}" />
+                      <TextBlock Grid.Column="2" Text="{Binding Message}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Column="3"
+                                 Classes="Caption Secondary"
+                                 Margin="{DynamicResource Margin.NotificationTime}"
+                                 VerticalAlignment="Top"
+                                 Text="{Binding Time}"
+                                 ToolTip.Tip="{Binding FullTime}" />
+                      <ItemsControl Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" ItemsSource="{Binding Actions}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="n:NotificationRowActionViewModel">
+                            <!-- The panel keeps the reason readable while the link is off. -->
+                            <Panel Background="Transparent" ToolTip.Tip="{Binding DisabledReason}" HorizontalAlignment="Left">
+                              <HyperlinkButton Classes="EntryAction"
+                                               Content="{Binding Label}"
+                                               IsTabStop="{Binding IsTabStop}"
+                                               Command="{Binding RunCommand}"
+                                               AutomationProperties.HelpText="{Binding DisabledReason}" />
+                            </Panel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Grid.Column="4"
+                              x:Name="RemoveButton"
+                              Classes="Icon Remove"
+                              VerticalAlignment="Top"
+                              Margin="{DynamicResource Margin.NotificationRemove}"
+                              IsTabStop="{Binding IsCurrent}"
+                              Click="OnRemoveClick"
+                              ToolTip.Tip="{l:Loc Notifications_Remove}"
+                              AutomationProperties.Name="{l:Loc Notifications_Remove}">
+                        <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+  </Border>
+</UserControl>

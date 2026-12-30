@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Fixed
 
 - Large bulk edits no longer let the database log file (`library.db-wal`) grow to several GB: it is emptied past 128 MB. A single very large change can still take it further until it is saved (MFC-1236).
+- Closing the app while an import is being undone could leave it open, with processing stopped, when the undo ended just before the window closed (MFC-1241).
 
 ## 1.10.0 — 2026-12-29
 

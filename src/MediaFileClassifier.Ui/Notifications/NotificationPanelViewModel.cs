@@ -218,7 +218,7 @@ public sealed partial class NotificationPanelViewModel : ViewModelBase
         }
 
         Show(history.Entries);
-        FileCheck = CheckFilesAsync();
+        FileCheck = Task.WhenAll(FileCheck, CheckFilesAsync());
     }
 
     // The rows are kept and moved rather than made again, so the focus stays where it is.

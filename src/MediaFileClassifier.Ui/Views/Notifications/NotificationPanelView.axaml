@@ -42,10 +42,10 @@
           BorderBrush="{DynamicResource Brush.Border.Control}"
           BorderThickness="1"
           CornerRadius="{DynamicResource Radius.Control}"
-          Padding="4"
+          Padding="{DynamicResource Padding.NotificationCard}"
           AutomationProperties.Name="{l:Loc Notifications_Title}">
     <DockPanel>
-      <DockPanel DockPanel.Dock="Top" Margin="8,4,4,4">
+      <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Margin.NotificationHeader}">
         <!-- In the order Tab takes: Clear all, then ×. -->
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="ClearAllButton" Content="{l:Loc Notifications_ClearAll}" Command="{Binding ClearAllCommand}" />
@@ -60,17 +60,17 @@
         <TextBlock Classes="Title" Text="{l:Loc Notifications_Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
       </DockPanel>
 
-      <WrapPanel x:Name="RemovedLine" DockPanel.Dock="Top" Margin="8,0,8,4" IsVisible="{Binding HasRemovedText}">
+      <WrapPanel x:Name="RemovedLine" DockPanel.Dock="Top" Margin="{DynamicResource Margin.NotificationRemovedLine}" IsVisible="{Binding HasRemovedText}">
         <TextBlock Classes="Secondary"
                    Text="{Binding RemovedText}"
                    VerticalAlignment="Center"
-                   Margin="0,0,8,0"
+                   Margin="{DynamicResource Margin.NotificationRemovedText}"
                    AutomationProperties.LiveSetting="Polite" />
         <HyperlinkButton x:Name="UndoButton" Classes="EntryAction" Content="{l:Loc Notifications_Undo}" Command="{Binding UndoCommand}" />
       </WrapPanel>
 
       <Panel>
-        <StackPanel x:Name="EmptyState" Margin="8,16,8,24" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsEmpty}">
+        <StackPanel x:Name="EmptyState" Margin="{DynamicResource Margin.NotificationEmpty}" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsEmpty}">
           <TextBlock Classes="Subtitle" Text="{l:Loc Notifications_Empty}" HorizontalAlignment="Center" TextWrapping="Wrap" />
           <TextBlock x:Name="EmptyHint"
                      Classes="Secondary"
@@ -86,7 +86,7 @@
               <DataTemplate x:DataType="n:NotificationRowViewModel">
                 <StackPanel>
                   <TextBlock Classes="Caption Secondary"
-                             Margin="8,8,8,2"
+                             Margin="{DynamicResource Margin.NotificationDay}"
                              Text="{Binding DayHeader}"
                              IsVisible="{Binding HasDayHeader}"
                              AutomationProperties.HeadingLevel="2" />
@@ -109,13 +109,13 @@
                                 Classes="Small"
                                 Classes.Warning="{Binding IsWarning}"
                                 Classes.Error="{Binding IsError}"
-                                Margin="0,2,8,0"
+                                Margin="{DynamicResource Margin.NotificationIcon}"
                                 VerticalAlignment="Top"
                                 Data="{Binding Icon}" />
                       <TextBlock Grid.Column="2" Text="{Binding Message}" TextWrapping="Wrap" />
                       <TextBlock Grid.Column="3"
                                  Classes="Caption Secondary"
-                                 Margin="8,0,4,0"
+                                 Margin="{DynamicResource Margin.NotificationTime}"
                                  VerticalAlignment="Top"
                                  Text="{Binding Time}"
                                  ToolTip.Tip="{Binding FullTime}" />
@@ -137,7 +137,7 @@
                               x:Name="RemoveButton"
                               Classes="Icon Remove"
                               VerticalAlignment="Top"
-                              Margin="0,-6,-4,-6"
+                              Margin="{DynamicResource Margin.NotificationRemove}"
                               IsTabStop="{Binding IsCurrent}"
                               Click="OnRemoveClick"
                               ToolTip.Tip="{l:Loc Notifications_Remove}"

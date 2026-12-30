@@ -30,6 +30,12 @@ internal sealed class WalCheckpointer : IAsyncDisposable
     public const int ReaderWaitMilliseconds = 50;
 
     /// <summary>
+    /// The most pages, of 4 KB, that emptying the WAL copies while writes wait. More are left when a large write was
+    /// committed since the last checkpoint; the next checkpoint copies them in the background first.
+    /// </summary>
+    public const int MaxPagesLeft = 4000;
+
+    /// <summary>
     /// The shortest time between two checkpoints. Requests in between are merged into one checkpoint, so the WAL holds
     /// at most about this much of the writes.
     /// </summary>
@@ -103,18 +109,30 @@ internal sealed class WalCheckpointer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Copies what is left in the WAL and empties the file, unless a read holds it for longer than
-    /// <see cref="ReaderWaitMilliseconds"/>.
+    /// Copies what is left in the WAL and empties the file, unless more than <see cref="MaxPagesLeft"/> are left or a
+    /// read holds it for longer than <see cref="ReaderWaitMilliseconds"/>.
     /// </summary>
     /// <param name="connection">The write connection, with no write running.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Whether the file was emptied.</returns>
-    private static async Task<bool> EmptyLogAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    /// <returns>What came of it.</returns>
+    private static async Task<EmptyLogResult> EmptyLogAsync(SqliteConnection connection, CancellationToken cancellationToken)
     {
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "PRAGMA wal_checkpoint(NOOP);"; // Copies nothing: it only tells the pages in the WAL and those copied.
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && reader.GetInt64(1) - reader.GetInt64(2) > MaxPagesLeft)
+            {
+                return EmptyLogResult.TooMuchLeft;
+            }
+        }
+
         await SetBusyTimeoutAsync(connection, ReaderWaitMilliseconds).ConfigureAwait(false);
         try
         {
-            return await LibraryMaintenance.TruncateWalAsync(connection, 1, (_, _) => Task.CompletedTask, cancellationToken).ConfigureAwait(false);
+            return await LibraryMaintenance.TruncateWalAsync(connection, 1, (_, _) => Task.CompletedTask, cancellationToken).ConfigureAwait(false)
+                ? EmptyLogResult.Emptied
+                : EmptyLogResult.HeldByRead;
         }
         finally
         {
@@ -133,9 +151,8 @@ internal sealed class WalCheckpointer : IAsyncDisposable
 
     private async Task RunAsync(Func<Func<SqliteConnection, CancellationToken, Task>, CancellationToken, Task> runBetweenWrites)
     {
-        var retryDelay = Interval;
-        var lastFailure = 0L;
-        var failed = false;
+        var retryDelay = TimeSpan.Zero;
+        var lastTry = 0L;
         try
         {
             await foreach (var request in requests.Reader.ReadAllAsync(stopping.Token).ConfigureAwait(false))
@@ -143,22 +160,27 @@ internal sealed class WalCheckpointer : IAsyncDisposable
                 try
                 {
                     await CopyAsync().ConfigureAwait(false);
-                    if (IsOverLimit())
+                    if (!IsOverLimit())
                     {
-                        if (!failed || pacing.GetElapsedTime(lastFailure) >= retryDelay)
-                        {
-                            // Once more, so almost nothing is left to copy while the writes wait.
-                            await CopyAsync().ConfigureAwait(false);
-                            var emptied = false;
-                            await runBetweenWrites(
-                                async (writeConnection, token) => emptied = await EmptyLogAsync(writeConnection, token).ConfigureAwait(false),
-                                stopping.Token).ConfigureAwait(false);
-                            retryDelay = !emptied && failed ? TimeSpan.FromTicks(Math.Min(retryDelay.Ticks * 2, MaxRetryDelay.Ticks)) : Interval;
-                            failed = !emptied;
-                            lastFailure = pacing.GetTimestamp();
-                        }
-
-                        if (failed)
+                        retryDelay = TimeSpan.Zero;
+                    }
+                    else if (retryDelay > TimeSpan.Zero && pacing.GetElapsedTime(lastTry) < retryDelay)
+                    {
+                        Request();
+                    }
+                    else
+                    {
+                        // Once more, so almost nothing is left to copy while the writes wait.
+                        await CopyAsync().ConfigureAwait(false);
+                        var result = EmptyLogResult.TooMuchLeft;
+                        await runBetweenWrites(
+                            async (writeConnection, token) => result = await EmptyLogAsync(writeConnection, token).ConfigureAwait(false),
+                            stopping.Token).ConfigureAwait(false);
+                        lastTry = pacing.GetTimestamp();
+                        retryDelay = result == EmptyLogResult.HeldByRead
+                            ? TimeSpan.FromTicks(Math.Clamp(retryDelay.Ticks * 2, Interval.Ticks, MaxRetryDelay.Ticks))
+                            : TimeSpan.Zero;
+                        if (result != EmptyLogResult.Emptied)
                         {
                             // Also when no write follows: the read that holds the WAL ends some time.
                             Request();
@@ -190,5 +212,12 @@ internal sealed class WalCheckpointer : IAsyncDisposable
     {
         log.Refresh();
         return log.Exists && log.Length > logSizeLimit;
+    }
+
+    private enum EmptyLogResult
+    {
+        Emptied,
+        TooMuchLeft,
+        HeldByRead,
     }
 }

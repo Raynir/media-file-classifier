@@ -76,9 +76,11 @@ public sealed class UndoImportDialog(Func<UndoImportViewModel> create, Localizer
 
         // Closing it half-way would leave a closed library with nothing to say why. When the whole app closes, the main
         // window has to be asked instead: the quit guard waits for the undo and says so (MFC-1214).
-        // Until the undo has registered, the guard can't see it, so the window stays then.
+        // Until the undo has registered, the guard can't see it, so the window stays then. Once it has, the app may close
+        // also when the undo has already ended and the view model hasn't said so yet (MFC-1241).
+        var undosBefore = work?.ReopeningUndosBegun;
         dialog.Closing += (_, e) => e.Cancel = viewModel.IsRestoring
-            && (work is not { HasRunningUndo: true } || e.CloseReason is not
+            && (work?.ReopeningUndosBegun == undosBefore || e.CloseReason is not
                 (WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown));
 
         // Over the main window even when the activity log asked: the main one must not open another library meanwhile.

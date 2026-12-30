@@ -30,6 +30,23 @@ public sealed class LibraryWorkRegistry
     }
 
     /// <summary>
+    /// Gets how many undos that reopen their library have registered so far, the ended ones too. A caller that noted it
+    /// before starting one can tell "not registered yet" from "already ended" (MFC-1241).
+    /// </summary>
+    public int ReopeningUndosBegun
+    {
+        get
+        {
+            lock (gate)
+            {
+                return field;
+            }
+        }
+
+        private set;
+    }
+
+    /// <summary>
     /// Registers work that starts now. Dispose the result when the work has ended, also when it was stopped.
     /// </summary>
     /// <param name="library">The library it works on.</param>
@@ -113,6 +130,7 @@ public sealed class LibraryWorkRegistry
             }
 
             reopening.Add(ended);
+            ReopeningUndosBegun++;
         }
 
         return new ReopeningUndo(this, ended);

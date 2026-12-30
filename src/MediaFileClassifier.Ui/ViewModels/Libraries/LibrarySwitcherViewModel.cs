@@ -189,7 +189,13 @@ public sealed partial class LibrarySwitcherViewModel : ViewModelBase, IDisposabl
         Announcement = failed;
         if (!IsListOpen)
         {
-            notifications.Warning(failed, new NotificationAction(localizer.Get("Switcher_ShowLibraries"), LibrarySwitcherCommands.Switch));
+            notifications.Notify(new Notification(
+                failed,
+                NotificationSeverity.Warning,
+                new NotificationAction(localizer.Get("Switcher_ShowLibraries"), LibrarySwitcherCommands.Switch) { IsLasting = true })
+            {
+                IsAboutApp = true,
+            });
         }
     }
 

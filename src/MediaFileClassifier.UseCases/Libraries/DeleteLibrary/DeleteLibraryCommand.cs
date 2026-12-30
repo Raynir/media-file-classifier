@@ -1,6 +1,7 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -35,12 +36,14 @@ public sealed record DeleteLibraryResult(LibraryOpenError? Error, bool FolderRem
 /// <param name="deleter">Deletes the library's files.</param>
 /// <param name="settings">App settings, with the recent list.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="notifications">Keeps the library's notification history, or <see langword="null"/> for none.</param>
 public sealed class DeleteLibraryCommandHandler(
     ILibrarySession session,
     LibrarySwitcher switcher,
     ILibraryDeleter deleter,
     ISettingsService settings,
-    ILogger<DeleteLibraryCommandHandler> logger) : IRequestHandler<DeleteLibraryCommand, DeleteLibraryResult>
+    ILogger<DeleteLibraryCommandHandler> logger,
+    INotificationHistory? notifications = null) : IRequestHandler<DeleteLibraryCommand, DeleteLibraryResult>
 {
     /// <inheritdoc />
     public async Task<DeleteLibraryResult> Handle(DeleteLibraryCommand request, CancellationToken cancellationToken)
@@ -65,6 +68,11 @@ public sealed class DeleteLibraryCommandHandler(
         }
 
         RecentLibraries.Remove(settings, Path.GetFullPath(request.LibraryDirectory));
+        if (notifications is not null && result.LibraryId is { } id)
+        {
+            await notifications.ForgetLibraryAsync(id).ConfigureAwait(false);
+        }
+
         return new DeleteLibraryResult(Error: null, result.FolderRemoved, result.KeptEntries);
     }
 

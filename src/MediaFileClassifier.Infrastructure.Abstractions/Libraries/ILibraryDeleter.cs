@@ -1,3 +1,6 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
+
 namespace MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 
 /// <summary>
@@ -53,4 +56,10 @@ public sealed record LibraryDeletionPreview(string Name, int ItemCount)
 /// <param name="FolderRemoved">Whether the library folder itself was removed, because nothing else was in it.</param>
 /// <param name="KeptEntries">The entries left in the library folder, relative to it: files that aren't the library's,
 /// and library files that couldn't be deleted. Empty when the folder was removed.</param>
-public sealed record LibraryDeletionResult(bool FolderRemoved, IReadOnlyList<string> KeptEntries);
+public sealed record LibraryDeletionResult(bool FolderRemoved, IReadOnlyList<string> KeptEntries)
+{
+    /// <summary>
+    /// Gets the ID the library had, or <see langword="null"/> when its database was gone before.
+    /// </summary>
+    public Id<Library>? LibraryId { get; init; }
+}

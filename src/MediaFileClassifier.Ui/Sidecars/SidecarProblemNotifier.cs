@@ -43,7 +43,11 @@ public sealed class SidecarProblemNotifier(INotificationService notifications, L
 
         foreach (var (folder, problem) in news)
         {
-            notifications.Notify(new Notification(localizer.Format(problem, folder.DisplayPath), NotificationSeverity.Warning));
+            notifications.Notify(new Notification(localizer.Format(problem, folder.DisplayPath), NotificationSeverity.Warning)
+            {
+                // Another library may be opening by now.
+                Library = NotificationLibrary.From(notification.Library),
+            });
         }
 
         return Task.CompletedTask;

@@ -42,6 +42,7 @@ public static class InfrastructureModule
         services.TryAddSingleton<IRunMarker, FileRunMarker>();
         services.TryAddSingleton<ILogReader, LogFileReader>();
         services.TryAddSingleton<ICrashReportStore, CrashReportStore>();
+        services.TryAddSingleton<Abstractions.Notifications.INotificationHistoryStore, Notifications.FileNotificationHistoryStore>();
         services.TryAddSingleton<ILibrarySettingValues, NoLibrarySettingValues>();
         services.TryAddSingleton<ISettingsStore, SettingsStore>();
         services.TryAddSingleton<IHardwareOverrides>(provider => new SettingsHardwareOverrides(provider));

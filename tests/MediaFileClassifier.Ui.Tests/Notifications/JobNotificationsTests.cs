@@ -6,6 +6,7 @@ using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Processing;
+using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Import;
@@ -40,7 +41,21 @@ public sealed class JobNotificationsTests
         var notification = Assert.Single(raised);
         Assert.Equal($"Imported {Format.Number(1_000)} files", notification.Message);
         Assert.Equal(NotificationSeverity.Success, notification.Severity);
-        Assert.Equal(new NotificationAction("Show imported items", JobNotifications.ImportedItemsCommand), notification.Action);
+        Assert.Equal(new NotificationAction("Show imported items", JobNotifications.ImportedItemsCommand) { IsLasting = true }, notification.Action);
+    }
+
+    [Theory]
+    [InlineData(ProcessingJobState.Completed, 0)]
+    [InlineData(ProcessingJobState.Failed, 5)]
+    public void TheEndOfAJob_IsKept_WithTheLibraryItRanIn(ProcessingJobState state, int failed)
+    {
+        var library = new FakeBrowserSession().Current!;
+
+        progress.Finish(Finished(ImportStages.ImportJob, state, Stage("fingerprint", 5, 5 - failed, failed)) with { Library = library });
+
+        var notification = Assert.Single(raised);
+        Assert.True(notification.IsKept);
+        Assert.Equal(new NotificationLibrary(library.Library.Id, library.Layout.RootDirectory), notification.Library);
     }
 
     [Fact]
@@ -59,7 +74,7 @@ public sealed class JobNotificationsTests
         var notification = Assert.Single(raised);
         Assert.Equal($"Import finished: {Format.Number(1_237)} imported, 3 failed", notification.Message);
         Assert.Equal(NotificationSeverity.Warning, notification.Severity);
-        Assert.Equal(new NotificationAction("View failed items", ProcessingCommands.OpenQueue), notification.Action);
+        Assert.Equal(new NotificationAction("View failed items", ProcessingCommands.OpenQueue) { IsLasting = true }, notification.Action);
     }
 
     [Fact]
@@ -81,7 +96,7 @@ public sealed class JobNotificationsTests
 
         var notification = Assert.Single(raised);
         Assert.Equal($"{Format.Number(1_240)} staged results are ready to review", notification.Message);
-        Assert.Equal(new NotificationAction("Open New suggestions", NavigationCommands.ShowNewSuggestions), notification.Action);
+        Assert.Equal(new NotificationAction("Open New suggestions", NavigationCommands.ShowNewSuggestions) { IsLasting = true }, notification.Action);
     }
 
     [Fact]
@@ -93,7 +108,7 @@ public sealed class JobNotificationsTests
 
         var notification = Assert.Single(raised);
         Assert.Equal(("7 results staged, 3 failed. They wait in New suggestions.", NotificationSeverity.Warning), (notification.Message, notification.Severity));
-        Assert.Equal(new NotificationAction("Open New suggestions", NavigationCommands.ShowNewSuggestions), notification.Action);
+        Assert.Equal(new NotificationAction("Open New suggestions", NavigationCommands.ShowNewSuggestions) { IsLasting = true }, notification.Action);
     }
 
     [Fact]

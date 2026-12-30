@@ -52,7 +52,7 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
 
         if (!IsSticky)
         {
-            timer = clock.CreateTimer(_ => post(Dismiss), null, AutoDismissAfter, Timeout.InfiniteTimeSpan);
+            timer = clock.CreateTimer(_ => post(() => dismiss(this)), null, AutoDismissAfter, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -99,6 +99,12 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     internal NotificationAction? ChosenAction { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether the user closed the toast or used a button of it. One that goes away by itself
+    /// hasn't been read (D1347).
+    /// </summary>
+    internal bool IsRead { get; private set; }
+
+    /// <summary>
     /// Gets a value indicating whether the toast stays until it's dismissed.
     /// </summary>
     public bool IsSticky => !Notification.IsInformational || Notification.Sticky;
@@ -134,12 +140,14 @@ public sealed partial class ToastViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Removes the toast.
+    /// Removes the toast for the user (× or Esc). Its timer removes it without this.
     /// </summary>
     [RelayCommand]
     public void Dismiss()
     {
-        // Closed by the user (× or Esc), not by its action or its timer: tell the sender once.
+        IsRead = true;
+
+        // Closed by the user (× or Esc), not by its action: tell the sender once.
         if (!actionRan && !closed && IsSticky)
         {
             closed = true;

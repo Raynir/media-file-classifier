@@ -88,6 +88,7 @@ Everything lives under `%LOCALAPPDATA%\MediaFileClassifier` (D061):
 |------|----------|
 | `logs\mfc-<date>.log` | Daily log files. The last 14 days are kept. |
 | `settings.json` | App settings, such as window placement. Delete it to reset. A corrupt file is kept as `settings.json.corrupt`, and the app starts with defaults. |
+| `notifications\` | The notification history (D1346): `app.json`, and `<library ID>.json` per library. A damaged file is kept with `.bad` added to its name. |
 | `models\` | The AI model store (from E06-S12). |
 
 ### Native crash dumps (optional)

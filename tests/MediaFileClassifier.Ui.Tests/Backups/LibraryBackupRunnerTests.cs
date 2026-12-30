@@ -1,8 +1,10 @@
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryBackups;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Ui.Backups;
+using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Notifications;
+using MediaFileClassifier.Ui.Tests.Commands;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.BackUpLibrary;
 
@@ -95,7 +97,8 @@ public sealed class LibraryBackupRunnerTests
 
         var toast = Assert.Single(bed.Notifications.Sent);
         Assert.Equal((NotificationSeverity.Success, "Photos was backed up."), (toast.Severity, toast.Message));
-        await toast.Action!.Run!();
+        Assert.True(toast.IsKept);
+        await new NotificationActionRunner(new CommandRegistry([], TestLocalizer.EnUs(), new FakeCapabilityGate()), bed.Platform).RunAsync(toast.Action!);
         var shown = Assert.Single(bed.Platform.Revealed);
         Assert.Equal((BackupBed.Folder, "Photos.mfcbackup"), (shown.Folder.Id, shown.RelativePath));
     }
@@ -119,7 +122,7 @@ public sealed class LibraryBackupRunnerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void End_WithTheWindowOpen_ShowsNoToast(bool succeeds)
+    public void End_WithTheWindowOpen_IsAlreadySeen(bool succeeds)
     {
         Runner.IsDialogOpen = true;
         _ = Runner.StartAsync("Photos", BackupBed.Folder, false);
@@ -133,7 +136,7 @@ public sealed class LibraryBackupRunnerTests
             bed.Sender.Last.Fail(BackUpLibraryFailure.Other);
         }
 
-        Assert.Empty(bed.Notifications.Sent);
+        Assert.True(Assert.Single(bed.Notifications.Sent).IsSeen);
     }
 
     [Fact]

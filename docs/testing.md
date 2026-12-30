@@ -29,6 +29,7 @@ How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (M
 | `FakeHardwareInfo` | `Testing` | `IHardwareInfo` with a preferred provider, optional GPU, cores, memory and parallelism |
 | `InMemoryModelStore`, `SingleEntryModelCatalog` | `Testing` | `IModelStore` and `IModelCatalog` without files |
 | `InMemorySettingsStore`, the fake AI providers, `SampleMedia` | `Testing` | Settings, AI providers and the sample media |
+| `InMemoryNotificationHistoryStore` | `Testing` | `INotificationHistoryStore` without files, for a container that calls `AddUi` without `AddInfrastructure` |
 | `FakeFileTrash` | `Testing` | `IFileTrash` that touches no file: reports every path as moved unless a result is set for it, and records the calls |
 | `TemporaryFolder`, `TemporaryLibrary` | `Testing` | Disposable temp folder, and a library in one |
 | `TestPerformance` | `Testing` | Whether performance bounds are asserted (`MFC_PERF_TESTS=1`), see [Timing tests](#timing-tests-and-parallelism) |

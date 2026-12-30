@@ -25,6 +25,7 @@ public sealed class SettingsViewModelTests : IDisposable
             .AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress())
             .AddUseCases()
             .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
+            .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
             .AddUi()
             .AddSingleton(new CustomSettingsSection(SettingCategories.AiModels, "Setting_Theme", () => new FakeSectionViewModel()) { Order = 50 })
             .BuildServiceProvider();

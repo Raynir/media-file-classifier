@@ -192,7 +192,7 @@ public sealed partial class UndoImportViewModel : ViewModelBase
         switch (result.Outcome)
         {
             case UndoImportOutcome.Done:
-                notifications?.Notify(new Notification(localizer["Undo_Done"], NotificationSeverity.Success));
+                notifications?.Notify(new Notification(localizer["Undo_Done"], NotificationSeverity.Success) { Kept = true });
                 State = UndoDialogState.Loading;
                 CloseRequested?.Invoke(this, EventArgs.Empty);
                 break;

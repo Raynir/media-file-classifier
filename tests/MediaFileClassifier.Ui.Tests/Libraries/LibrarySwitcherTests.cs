@@ -46,6 +46,7 @@ public sealed class LibrarySwitcherTests
         await family.RemoveCommand.ExecuteAsync(null);
         await context.WaitForRowsAsync("Third", "Archive");
         var removed = Assert.Single(context.Toasts, toast => toast.Action?.CommandId == LibrarySwitcherCommands.UndoRemove);
+        Assert.False(removed.IsKept);
         Assert.Contains("Family", removed.Message, StringComparison.Ordinal);
 
         await context.Notices.UndoRemoveAsync();
@@ -180,6 +181,9 @@ public sealed class LibrarySwitcherTests
         var toast = Assert.Single(context.Toasts, toast => toast.Severity == NotificationSeverity.Warning);
         Assert.Equal(LibrarySwitcherCommands.Switch, toast.Action!.CommandId);
         Assert.Contains("Family couldn't be opened", toast.Message, StringComparison.Ordinal);
+        Assert.True(toast.IsKept);
+        Assert.True(toast.IsAboutApp);
+        Assert.True(toast.Action.CanBeSaved);
         Assert.EndsWith("Archive.mfc", context.Session.Current!.Layout.RootDirectory, StringComparison.Ordinal);
     });
 

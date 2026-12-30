@@ -20,7 +20,8 @@ public sealed class ToastHostViewModel : ViewModelBase
 
     private readonly ObservableCollection<ToastViewModel> toasts = [];
     private readonly List<Notification> waiting = [];
-    private readonly CommandRegistry commands;
+    private readonly NotificationService service;
+    private readonly NotificationActionRunner actions;
     private readonly TimeProvider clock;
     private readonly Action<Action> post;
 
@@ -32,17 +33,20 @@ public sealed class ToastHostViewModel : ViewModelBase
     /// <param name="clock">Clock, for the toasts' timers.</param>
     /// <param name="jobs">Raises the notifications for finished jobs; started here, so they exist once the window does.</param>
     /// <param name="post">Runs an action on the UI thread, or <see langword="null"/> for the Avalonia dispatcher.</param>
+    /// <param name="actions">Runs the toasts' buttons, or <see langword="null"/> for commands only.</param>
     public ToastHostViewModel(
         NotificationService service,
         CommandRegistry commands,
         TimeProvider clock,
         JobNotifications jobs,
-        Action<Action>? post = null)
+        Action<Action>? post = null,
+        NotificationActionRunner? actions = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(jobs);
 
-        this.commands = commands;
+        this.service = service;
+        this.actions = actions ?? new NotificationActionRunner(commands);
         this.clock = clock;
         this.post = post ?? (action => Dispatcher.UIThread.Post(action));
         Toasts = new ReadOnlyObservableCollection<ToastViewModel>(toasts);
@@ -98,6 +102,11 @@ public sealed class ToastHostViewModel : ViewModelBase
     private void OnDismissed(ToastViewModel toast)
     {
         Remove(toast);
+        if (toast.IsRead)
+        {
+            service.MarkRead(toast.Notification);
+        }
+
         if (waiting.Count > 0 && toasts.Count < MaxVisible)
         {
             var next = waiting[0];
@@ -115,20 +124,10 @@ public sealed class ToastHostViewModel : ViewModelBase
         }
     }
 
-    private async Task RunActionAsync(ToastViewModel toast)
+    private Task RunActionAsync(ToastViewModel toast)
     {
-        if (toast.ChosenAction is not { } action)
-        {
-            return;
-        }
-
-        if (action.Run is { } run)
-        {
-            await run();
-        }
-        else if (commands.TryGet(action.CommandId, out var command))
-        {
-            await command.ExecuteAsync();
-        }
+        // Before the action runs: it may close the app.
+        service.MarkRead(toast.Notification);
+        return toast.ChosenAction is { } action ? actions.RunAsync(action) : Task.CompletedTask;
     }
 }

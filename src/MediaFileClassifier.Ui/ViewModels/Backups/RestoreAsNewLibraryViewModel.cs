@@ -400,7 +400,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
             {
                 EndSetupWizard();
                 notices?.Opened(result.Left, null);
-                notifications.Notify(new Notification(localizer.Format("RestoreNew_Done_Toast", name), NotificationSeverity.Success, Key: ToastKey, AlwaysShow: true));
+                notifications.Notify(new Notification(localizer.Format("RestoreNew_Done_Toast", name), NotificationSeverity.Success, Key: ToastKey, AlwaysShow: true) { Kept = true });
                 State = RestoreAsNewState.Form;
                 Close();
             }

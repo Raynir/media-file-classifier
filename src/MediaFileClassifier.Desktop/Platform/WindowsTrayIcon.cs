@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.Input;
@@ -106,6 +107,9 @@ internal sealed partial class WindowsTrayIcon : ITrayIcon, IDisposable
             Menu = [library, status, new NativeMenuItemSeparator(), open, pause, new NativeMenuItemSeparator(), quit],
         };
         created.Clicked += (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty);
+
+        // An icon that isn't attached to the application never reaches Windows, and Avalonia doesn't say so.
+        TrayIcon.SetIcons(Application.Current ?? throw new InvalidOperationException("The app hasn't started."), [created]);
         return created;
     }
 

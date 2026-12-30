@@ -38,6 +38,20 @@ public sealed class WindowTrayTests
         Assert.Null(bed.Icon.Shown);
     });
 
+    [Fact]
+    public Task Open_AfterTheUserMaximizedTheWindow_IsMaximizedAgain() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Window.WindowState = WindowState.Maximized;
+        Assert.Equal(HideResult.Hidden, bed.Tray.TryHide());
+
+        // What Avalonia does on Windows when it shows a window the user maximized.
+        bed.Window.Opened += (_, _) => bed.Window.WindowState = WindowState.Normal;
+        bed.Icon.Open();
+
+        Assert.Equal(WindowState.Maximized, bed.Window.WindowState);
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

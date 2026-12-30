@@ -16,6 +16,7 @@ using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.StatusBar;
 using MediaFileClassifier.Ui.Tests.Processing;
+using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -157,4 +158,17 @@ internal sealed class FakeTrayIcon : ITrayIcon
     public void TogglePause() => PauseRequested?.Invoke(this, EventArgs.Empty);
 
     public void Quit() => QuitRequested?.Invoke(this, EventArgs.Empty);
+}
+
+/// <summary>
+/// Answers the question about closing the window.
+/// </summary>
+internal static class CloseQuestionAnswers
+{
+    public static void Answer(this CloseQuestionViewModel question, CloseAnswer answer) => (answer switch
+    {
+        CloseAnswer.Quit => question.QuitCommand,
+        CloseAnswer.KeepRunning => question.KeepRunningCommand,
+        _ => question.CancelCommand,
+    }).Execute(null);
 }

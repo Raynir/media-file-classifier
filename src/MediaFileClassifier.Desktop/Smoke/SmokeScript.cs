@@ -43,7 +43,7 @@ internal static class SmokeScript
     {
         "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-transcript", "details-tab", "seed-match", "seed-review", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-type", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates", "seed-custom-fields",
-        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "seed-history", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy", "notify", "hide-window", "show-window",
+        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "seed-history", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy", "pointer", "notify", "hide-window", "show-window",
     };
 
     /// <summary>
@@ -213,6 +213,13 @@ internal static class SmokeScript
                 break;
             case "key" or "dialog-key" or "popup-key":
                 error = TryParseKey(step.Argument, out _) ? null : "expected a key such as Space, Right, Ctrl+2 or Ctrl+Shift+F";
+                break;
+            case "pointer":
+                error = step.Argument.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["down" or "move" or "up", _, var x, var y, ..] parts && parts.Length <= 5
+                    && double.TryParse(x, CultureInfo.InvariantCulture, out _) && double.TryParse(y, CultureInfo.InvariantCulture, out _)
+                    && (parts.Length == 4 || parts[4] is "Ctrl" or "Shift")
+                    ? null
+                    : "expected down, move or up, a control, x and y from its top left corner, and Ctrl or Shift, e.g. 'down Scroller 4 4 Ctrl'";
                 break;
             case "damage-library" or "unplug-folder" or "plug-folder" or "seed-activity" or "seed-crash" or "seed-duplicates" or "seed-visual-duplicates" or "seed-custom-fields" or "swap-drive" or "activate-search-model" or "block-backups" or "hide-window" or "show-window":
                 error = step.Argument.Length == 0 ? null : "expected no argument";

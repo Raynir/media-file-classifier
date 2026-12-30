@@ -10,9 +10,16 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Keep processing in the system tray (MFC-195): closing the window while work remains asks whether to keep running, quit or stay. A hidden app has an icon in the notification area with its progress, Open, Pause or Resume, and Quit, and starting the app again brings its window back.
 - Settings ▸ General ▸ When I close the window: Ask, Quit, Keep running while work remains, or Always keep running. It replaces "Ask before quitting while processing", whose off value becomes Quit (MFC-610).
 - The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
+- Select items by dragging a rectangle from empty space in the grid or the list (MFC-212): Ctrl or Shift adds to the selection, Esc cancels, and the view scrolls at its edges.
+
+### Changed
+
+- A click on empty space in the browser deselects when the button is released, not when it is pressed (MFC-212).
+- Rows of the browser's list touch, without the gap between them (MFC-212).
 
 ### Fixed
 
+- Scrolling to the focused row and dropping items between rows in the list view counted rows closer together than they were drawn (MFC-212).
 - Large bulk edits no longer let the database log file (`library.db-wal`) grow to several GB: it is emptied past 128 MB. A single very large change can still take it further until it is saved (MFC-1236).
 - Closing the app while an import is being undone could leave it open, with processing stopped, when the undo ended just before the window closed (MFC-1241).
 

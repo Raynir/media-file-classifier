@@ -7,7 +7,9 @@ using System.Reflection;
 using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -80,6 +82,8 @@ namespace MediaFileClassifier.Desktop.Smoke;
 /// <param name="log">Collects log entries that fail the run.</param>
 internal sealed class SmokeRunner(IServiceProvider services, Window window, SmokeOptions options, SmokeLogWatch log)
 {
+    private object? pointerDevice;
+
     /// <summary>
     /// The files <c>library sample</c> copies from <c>tests/SampleMedia</c>: still images, an animated GIF and WebP,
     /// and videos.
@@ -491,6 +495,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 // Scrolls the control into view in its scroll viewer, for a panel longer than the window (E08-S05).
                 (FindVisible(step.Argument) ?? throw new SmokeStepException($"no visible control '{step.Argument}'")).BringIntoView();
                 return null;
+            case "pointer":
+                return DrivePointer(step.Argument);
             case "key":
                 return PressKey(step.Argument, FocusedOrWindow());
             case "dialog-key":
@@ -1761,6 +1767,35 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     private Control? FindVisibleInDialog(string name) => Dialog()?.GetVisualDescendants()
         .OfType<Control>()
         .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name) && control.IsEffectivelyVisible);
+
+    // Feeds the window the input a mouse would, at a point of a control, so a drag can be driven without moving the
+    // user's pointer. The left button stays down between "down" and "up". The input types are Avalonia's private API,
+    // reached by reflection, as this is Debug-only test tooling.
+    private string? DrivePointer(string argument)
+    {
+        var parts = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var control = FindVisible(parts[1]) ?? throw new SmokeStepException($"no visible control '{parts[1]}'");
+        var local = new Point(double.Parse(parts[2], CultureInfo.InvariantCulture), double.Parse(parts[3], CultureInfo.InvariantCulture));
+        var position = control.TranslatePoint(local, window) ?? throw new SmokeStepException($"'{parts[1]}' isn't in the window");
+        var modifiers = parts.Length < 5 ? RawInputModifiers.None : parts[4] == "Ctrl" ? RawInputModifiers.Control : RawInputModifiers.Shift;
+        var (type, held) = parts[0] switch
+        {
+            "down" => (RawPointerEventType.LeftButtonDown, RawInputModifiers.LeftMouseButton),
+            "up" => (RawPointerEventType.LeftButtonUp, RawInputModifiers.None),
+            _ => (RawPointerEventType.Move, RawInputModifiers.LeftMouseButton),
+        };
+
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var platform = typeof(TopLevel).GetProperty("PlatformImpl", Any)!.GetValue(window)!;
+        var input = (Delegate)platform.GetType().GetProperty("Input", Any)!.GetValue(platform)!;
+        var device = typeof(MouseDevice).GetConstructors(Any).OrderBy(candidate => candidate.GetParameters().Length).First();
+        pointerDevice ??= device.Invoke([.. device.GetParameters().Select(parameter => parameter.HasDefaultValue ? parameter.DefaultValue : null)]);
+        var root = typeof(TopLevel).GetProperty("InputRoot", Any)?.GetValue(window) ?? window;
+        var constructor = typeof(RawPointerEventArgs).GetConstructors(Any)
+            .Single(candidate => candidate.GetParameters() is { Length: 6 } all && all[4].ParameterType == typeof(Point));
+        input.DynamicInvoke(constructor.Invoke([pointerDevice, (ulong)Environment.TickCount64, root, type, position, modifiers | held]));
+        return null;
+    }
 
     /// <summary>
     /// Finds a shown control by its <c>x:Name</c> or its type name.

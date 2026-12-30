@@ -52,6 +52,12 @@ internal sealed class FakeResultSource : IMediaResultSource, IResultAnnotations
 
     public Func<int, MediaItemSummary>? Override { get; set; }
 
+    public Exception? IdsFailure { get; set; }
+
+    public object ResultsKey { get; set; } = new();
+
+    public int EmptyIdAnswers { get; set; }
+
     public IReadOnlyList<Id<MediaItem>> Ids => ids;
 
     public static MediaItemSummary Summary(Id<MediaItem> id, int index, MediaItemStatus status = MediaItemStatus.Indexed) =>
@@ -105,6 +111,17 @@ internal sealed class FakeResultSource : IMediaResultSource, IResultAnnotations
     public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(int offset, int limit, Id<MediaItem>? newest, CancellationToken cancellationToken)
     {
         IdRequests++;
+        if (IdsFailure is { } failure)
+        {
+            return Task.FromException<IReadOnlyList<Id<MediaItem>>>(failure);
+        }
+
+        if (EmptyIdAnswers > 0)
+        {
+            EmptyIdAnswers--;
+            return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([]);
+        }
+
         var start = newest is { } boundary ? ids.FindIndex(id => id.Value.CompareTo(boundary.Value) <= 0) : 0;
         return Task.FromResult<IReadOnlyList<Id<MediaItem>>>(start < 0 ? [] : [.. ids.Skip(start + offset).Take(limit)]);
     }

@@ -5,6 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.Views.Notifications;
@@ -31,6 +33,7 @@ public partial class MainView : UserControl
     public MainView()
     {
         InitializeComponent();
+        MainMenu.AddHandler(MenuItem.ClickEvent, OnMainMenuClick, handledEventsToo: true);
         SizeChanged += (_, _) => PlaceNotificationPanel();
         StatusBarHost.SizeChanged += (_, _) => PlaceNotificationPanel();
         StatusBarHost.PropertyChanged += (_, e) => PlaceAgainWhenShown(e);
@@ -145,14 +148,24 @@ public partial class MainView : UserControl
         }
     }
 
-    // A click outside the notification panel closes it and still does its own work. The toasts beside it and the
-    // bell, which toggles it, count as the panel's.
+    // A click outside the notification panel closes it and still does its own work. The toasts beside it, the bell,
+    // and the main menu, which toggle it too, count as the panel's.
     private void OnWindowPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (NotificationPanel.IsVisible && e.Source is Visual source
-            && !source.GetSelfAndVisualAncestors().Any(node => node == NotificationPanel || node == ToastHost || node is NotificationBellView))
+            && !source.GetSelfAndVisualAncestors().Any(node => node == NotificationPanel || node == ToastHost || node == MainMenu || node is NotificationBellView))
         {
             NotificationPanel.CloseByClick();
+        }
+    }
+
+    // Any other command of the main menu is a click elsewhere.
+    private void OnMainMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is MenuItem { ItemCount: 0, DataContext: not AppCommand { Id: NotificationCommands.Toggle } }
+            && (DataContext as MainWindowViewModel)?.NotificationPanel?.State is { } panel)
+        {
+            panel.IsOpen = false;
         }
     }
 

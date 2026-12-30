@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
@@ -12,6 +14,8 @@ using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Notifications;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Ui.Platform;
+using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Shortcuts;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Commands;
@@ -153,6 +157,14 @@ public sealed class NotificationPanelViewTests
     });
 
     [Fact]
+    public async Task TheViewMenu_ClosesThePanelWithItsOwnItem_AndAnotherCommandClosesItToo()
+    {
+        // Opening a menu refreshes every command, which takes the full services.
+        await using var app = TestServices.Build(fullStack: true);
+        await TestApp.RunAsync(() => ShowWindow(app.Services, CheckViewMenu));
+    }
+
+    [Fact]
     public Task TheToasts_StandLeftOfThePanel_AndAreNarrowerInASmallWindow() => RunAsync(test =>
     {
         test.Services.GetRequiredService<INotificationService>().Info("Search saved");
@@ -227,6 +239,29 @@ public sealed class NotificationPanelViewTests
         Assert.Equal("while away", test.FocusedMessage);
     });
 
+    private static void CheckViewMenu(Running test)
+    {
+        var view = test.Window.GetVisualDescendants().OfType<MenuItem>()
+            .First(item => (item.DataContext as MenuGroupViewModel)?.Group == CommandGroups.View);
+
+        foreach (var id in new[] { NotificationCommands.Toggle, "view.toggle-status-bar" })
+        {
+            test.ToggleByShortcut();
+            test.Click(view);
+            Assert.True(test.State.IsOpen);
+
+            view.IsSubMenuOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            var item = view.GetLogicalDescendants().OfType<MenuItem>().First(entry => (entry.DataContext as AppCommand)?.Id == id);
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            view.IsSubMenuOpen = false;
+
+            // Its own item closes it by its command, which the press on "View" mustn't have done first.
+            Assert.False(test.State.IsOpen);
+        }
+    }
+
     private static void AssertLeftOfPanel(Running test, Control host, Control panel)
     {
         var toastsRight = host.TranslatePoint(new Point(host.Bounds.Width, 0), test.Window)!.Value.X;
@@ -249,6 +284,11 @@ public sealed class NotificationPanelViewTests
             .AddSingleton<ISettingsService>(new Shell.FakeSettingsService())
             .AddUi()
             .BuildServiceProvider();
+        ShowWindow(services, test);
+    });
+
+    private static void ShowWindow(IServiceProvider services, Action<Running> test)
+    {
         var model = services.GetRequiredService<MainWindowViewModel>();
         var window = new MainWindow { DataContext = model, Width = 1280, Height = 800 };
         window.DataTemplates.Add(services.GetRequiredService<ViewLocator>());
@@ -263,7 +303,7 @@ public sealed class NotificationPanelViewTests
         {
             window.Close();
         }
-    });
+    }
 
     private sealed record Running(IServiceProvider Services, MainWindow Window, MainWindowViewModel Model)
     {

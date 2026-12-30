@@ -1,10 +1,10 @@
 #if DEBUG
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Avalonia.Input;
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
-using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 
 namespace MediaFileClassifier.Desktop.Smoke;
 

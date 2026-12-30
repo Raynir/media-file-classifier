@@ -518,7 +518,7 @@
             BorderBrush="{DynamicResource Brush.Border.Divider}">
       <views:ListHeaderView x:Name="ListHeader" DataContext="{Binding ListColumns}" HorizontalAlignment="Left" />
     </Border>
-    <Panel x:Name="GridHost">
+    <Panel x:Name="GridHost" ClipToBounds="True">
       <ScrollViewer x:Name="Scroller"
                     HorizontalScrollBarVisibility="Disabled"
                     Focusable="True"
@@ -539,6 +539,23 @@
           </views:ThumbnailRowsControl.ItemsPanel>
         </views:ThumbnailRowsControl>
       </ScrollViewer>
+
+      <!-- The selection rectangle (E14-S11), over the tiles; decoration only. -->
+      <Canvas IsHitTestVisible="False">
+        <Border x:Name="RubberBandBox"
+                IsVisible="False"
+                BorderThickness="1"
+                Background="{DynamicResource Brush.Selection.Rectangle.Fill}"
+                BorderBrush="{DynamicResource Brush.Selection.Rectangle.Border}"
+                AutomationProperties.AccessibilityView="Raw" />
+      </Canvas>
+
+      <!-- Tells a screen reader how many items a rectangle selected, once. -->
+      <TextBlock x:Name="SelectionAnnouncement"
+                 Height="0"
+                 VerticalAlignment="Bottom"
+                 Text="{Binding Announcement}"
+                 AutomationProperties.LiveSetting="Polite" />
 
       <!-- The insertion line of a drag in the manual order (D702): 2 px, in the selection border colour. -->
       <Border x:Name="InsertionLine"

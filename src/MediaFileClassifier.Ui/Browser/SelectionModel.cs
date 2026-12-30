@@ -45,6 +45,13 @@ public sealed partial class SelectionModel(Func<IMediaResultSource> results) : O
     private int resets;
 
     /// <summary>
+    /// Gets or sets how many items a selection rectangle covers while it's being drawn (E14-S11), or
+    /// <see langword="null"/> when none is. The selection itself changes only when it's released.
+    /// </summary>
+    [ObservableProperty]
+    public partial int? PendingCount { get; set; }
+
+    /// <summary>
     /// Raised when the selection or the focus changes.
     /// </summary>
     public event EventHandler? Changed;
@@ -185,6 +192,56 @@ public sealed partial class SelectionModel(Func<IMediaResultSource> results) : O
         AnchorIndex = index;
         anchorId = focused;
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Selects the results under a selection rectangle (E14-S11), instead of the selection or added to it. Their IDs
+    /// are read with at most one query. A change that leaves the selection as it was asks nothing.
+    /// </summary>
+    /// <param name="block">The positions under the rectangle.</param>
+    /// <param name="add">Whether to keep what is selected and add to it.</param>
+    /// <param name="focusIndex">The position that gets the focus, or -1 to leave the focus and anchor.</param>
+    /// <param name="anchorIndex">The position ranges start from afterwards.</param>
+    /// <returns>Whether the selection now is what the rectangle asked for.</returns>
+    public async Task<bool> SelectBlockAsync(PositionBlock block, bool add, int focusIndex, int anchorIndex)
+    {
+        block = block.Within(ResultCount);
+        var stamp = ++version;
+        IReadOnlyList<Id<MediaItem>> span = block.IsEmpty
+            ? []
+            : await IdsAsync(block.First, Math.Min(block.Last, ResultCount - 1) - block.First + 1);
+        if (stamp != version)
+        {
+            return false;
+        }
+
+        var picked = span.Where((_, offset) => block.Contains(block.First + offset)).ToList();
+        var unchanged = (add || Count == picked.Count) && picked.TrueForAll(IsSelected);
+        if (!unchanged && !await AllowAsync(stamp))
+        {
+            return false;
+        }
+
+        if (!add)
+        {
+            ClearIds();
+        }
+
+        foreach (var id in picked)
+        {
+            Set(id, selected: true);
+        }
+
+        Id<MediaItem>? At(int index) => index - block.First is var offset && offset >= 0 && offset < span.Count ? span[offset] : null;
+        if (!block.IsEmpty && focusIndex >= 0)
+        {
+            SetFocus(focusIndex, At(focusIndex));
+            AnchorIndex = anchorIndex;
+            anchorId = At(anchorIndex);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     /// <summary>

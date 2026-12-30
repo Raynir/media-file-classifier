@@ -1352,6 +1352,15 @@
   <data name="StatusBar_Selected_Other" xml:space="preserve">
     <value>{0} selected</value>
   </data>
+  <data name="StatusBar_Selecting_One" xml:space="preserve">
+    <value>Selecting 1 item</value>
+  </data>
+  <data name="StatusBar_Selecting_Other" xml:space="preserve">
+    <value>Selecting {0} items</value>
+  </data>
+  <data name="Browser_SelectFailed" xml:space="preserve">
+    <value>Couldn't select the items.</value>
+  </data>
   <data name="StatusBar_Selected_ToolTip" xml:space="preserve">
     <value>Selected items. Esc deselects them.</value>
   </data>

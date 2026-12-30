@@ -67,6 +67,9 @@ public sealed class LibraryItemsSource : IMediaResultSource
 
     = BrowseScope.All;
 
+    /// <inheritdoc />
+    public object ResultsKey => Subject;
+
     /// <summary>
     /// Gets the filter of the selected <see cref="Scope"/>, as of now.
     /// </summary>

@@ -155,6 +155,19 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
     /// <inheritdoc />
     public event EventHandler? Changed;
 
+    /// <inheritdoc />
+    public object ResultsKey
+    {
+        get
+        {
+            // The turn is replaced exactly when the results are new ones, not when items change.
+            lock (syncRoot)
+            {
+                return turn;
+            }
+        }
+    }
+
     /// <summary>
     /// Raised, on any thread, when <see cref="Summary"/> changes.
     /// </summary>

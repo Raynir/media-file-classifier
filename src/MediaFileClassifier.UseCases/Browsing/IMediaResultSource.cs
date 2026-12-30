@@ -18,6 +18,12 @@ public interface IMediaResultSource
     event EventHandler? Changed;
 
     /// <summary>
+    /// Gets what the results are of, e.g. the scope, search, filters and sort. It stays equal while only items change,
+    /// so the browser can tell new results, which cancel a selection rectangle (E14-S11), from items arriving.
+    /// </summary>
+    object ResultsKey => this;
+
+    /// <summary>
     /// Counts the results.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>

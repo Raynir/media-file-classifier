@@ -10,11 +10,13 @@ using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Search.Filters;
 using MediaFileClassifier.Ui.ViewModels.Collections;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.ThumbnailTileSize;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Favorites.ToggleFavorite;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -115,6 +117,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// <param name="header">The collection header above the results while a collection is open (E11-S03), or <see langword="null"/>.</param>
     /// <param name="ordering">Reorders the open collection (E11-S03), or <see langword="null"/> for no reordering.</param>
     /// <param name="clock">Times the refresh, boost and size-save delays, or <see langword="null"/> for the system clock.</param>
+    /// <param name="notifications">Tells that a selection rectangle's items couldn't be selected (E14-S11).</param>
+    /// <param name="localizer">UI strings for that and for the announced count.</param>
     public ThumbnailGridViewModel(
         IMediaResultSource source,
         ThumbnailLoader loader,
@@ -130,10 +134,15 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         ISettingsStore? settings = null,
         CollectionHeaderViewModel? header = null,
         CollectionOrdering? ordering = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        INotificationService? notifications = null,
+        Localizer? localizer = null)
     {
         Ordering = ordering;
         clock ??= TimeProvider.System;
+        Clock = clock;
+        this.notifications = notifications;
+        this.localizer = localizer;
         this.logger = logger ?? NullLogger<ThumbnailGridViewModel>.Instance;
         Header = header;
         if (header is not null)
@@ -445,6 +454,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         isActive = false;
         refreshTimer.Stop();
         boostTimer.Stop();
+        CancelRubberBand();
         if (saveTimer.IsEnabled)
         {
             saveTimer.Stop();
@@ -686,7 +696,11 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         }
     }
 
-    partial void OnIsListViewChanging(bool value) => toggleAnchor = FirstVisibleIndex();
+    partial void OnIsListViewChanging(bool value)
+    {
+        CancelRubberBand();
+        toggleAnchor = FirstVisibleIndex();
+    }
 
     partial void OnIsListViewChanged(bool value)
     {
@@ -752,7 +766,8 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     private void UpdateTileState(ThumbnailTileViewModel tile)
     {
         tile.ShowFileName = showFileNames;
-        tile.IsSelected = tile.Item is { } item && selection.IsSelected(item.Id);
+        var selected = tile.Item is { } item && selection.IsSelected(item.Id);
+        tile.IsSelected = highlight is { } band ? band.Block.Contains(tile.Index) || (band.Add && selected) : selected;
         tile.IsFocused = IsFocusVisible && tile.Index == selection.FocusIndex;
     }
 
@@ -796,6 +811,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         Columns = columns;
         ThumbnailSize = size;
         Rows.Reset(RowCount());
+        UpdateRubberBandBlock();
         if (anchorIndex > 0)
         {
             var offset = anchorIndex / Columns * RowHeight;
@@ -977,6 +993,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     private void OnSourceChanged()
     {
         OnPropertyChanged(nameof(ReorderHint));
+        CancelRubberBandIfResultsAreNew();
         if (isActive && !refreshTimer.IsEnabled)
         {
             refreshTimer.Start();
@@ -1047,6 +1064,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
             Count = count;
             var withinRow = resetScroll ? 0 : viewportOffset - (Math.Floor(viewportOffset / RowHeight) * RowHeight);
             Rows.Reset(RowCount());
+            UpdateRubberBandBlock();
             var offset = resetScroll ? 0 : (newAnchor / Columns * RowHeight) + (anchorIndex > 0 ? withinRow : 0);
             if (resetScroll || anchor is not null)
             {
@@ -1061,6 +1079,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         // changed item states, e.g. thumbnails arriving, leaves it alone.
         if (resetScroll)
         {
+            CancelRubberBand();
             selection.Reset(count);
         }
         else if (moved)

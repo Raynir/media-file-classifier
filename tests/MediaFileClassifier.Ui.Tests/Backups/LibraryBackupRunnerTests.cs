@@ -122,7 +122,7 @@ public sealed class LibraryBackupRunnerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void End_WithTheWindowOpen_ShowsNoToast(bool succeeds)
+    public void End_WithTheWindowOpen_IsAlreadySeen(bool succeeds)
     {
         Runner.IsDialogOpen = true;
         _ = Runner.StartAsync("Photos", BackupBed.Folder, false);
@@ -136,7 +136,7 @@ public sealed class LibraryBackupRunnerTests
             bed.Sender.Last.Fail(BackUpLibraryFailure.Other);
         }
 
-        Assert.Empty(bed.Notifications.Sent);
+        Assert.True(Assert.Single(bed.Notifications.Sent).IsSeen);
     }
 
     [Fact]

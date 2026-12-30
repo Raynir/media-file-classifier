@@ -116,6 +116,7 @@ public sealed partial class NotificationHistory(
                 button.FilePath))])
         {
             Key = notification.Key,
+            IsRead = notification.IsSeen,
             LibraryDirectory = library?.Directory,
         };
         NotificationEntry entry;
@@ -123,7 +124,12 @@ public sealed partial class NotificationHistory(
         {
             var history = HistoryOf(library?.Id);
             actions[stored.Id] = buttons;
-            Change(history, entries => entries.RemoveAll(other => IsReplacedBy(other, stored)).Insert(0, stored));
+
+            // A save that is made again later must not replace what another running copy added after this one.
+            var known = history.Entries.Select(other => other.Id).ToHashSet();
+            Change(history, entries => entries.Exists(other => IsReplacedBy(other, stored) && other.At > stored.At && !known.Contains(other.Id))
+                ? entries
+                : entries.RemoveAll(other => IsReplacedBy(other, stored)).Insert(0, stored));
             entry = ToEntry(history, stored);
         }
 
@@ -149,12 +155,15 @@ public sealed partial class NotificationHistory(
         foreach (var library in await store.ListLibrariesAsync(cancellationToken).ConfigureAwait(false))
         {
             var stored = await store.UpdateAsync(library, entries => entries, cancellationToken).ConfigureAwait(false);
-            if (stored.Entries?.FirstOrDefault(entry => entry.Id == id) is { } entry)
+            if (stored.Entries?.Any(entry => entry.Id == id) is true)
             {
                 lock (gate)
                 {
-                    // What this run changed in it isn't saved yet.
-                    return libraries.ContainsKey(library.Value) ? null : ToEntry(new History(library), entry);
+                    // Another running copy may have added it since this one last read the file. What this run changed
+                    // and hasn't saved yet still counts.
+                    var held = libraries.GetValueOrDefault(library.Value);
+                    var entries = (held?.Pending ?? []).Aggregate(stored.Entries.ToImmutableList(), (all, step) => step(all));
+                    return entries.Find(entry => entry.Id == id) is { } entry ? ToEntry(held ?? new History(library), entry) : null;
                 }
             }
         }
@@ -241,22 +250,12 @@ public sealed partial class NotificationHistory(
         ArgumentNullException.ThrowIfNull(key);
         lock (gate)
         {
-            // Entries still being loaded aren't known yet, so the step is made there without looking.
-            foreach (var history in libraries.Values.Append(app))
+            // Only buttons of this run can stop applying: the saved ones all open the current state, so they stay.
+            foreach (var entry in libraries.Values.Append(app).SelectMany(history => history.Entries).Where(entry => entry.Key == key))
             {
-                var matches = history.Entries.Where(entry => entry.Key == key).ToList();
-                foreach (var entry in matches)
+                if (actions.TryGetValue(entry.Id, out var buttons))
                 {
-                    actions.Remove(entry.Id);
-                }
-
-                if (!history.IsLoaded || matches.Any(entry => entry.Buttons.Count > 0))
-                {
-                    // Only what is there now: a later notification with the key keeps its buttons.
-                    var now = clock.GetUtcNow();
-                    var known = matches.Select(entry => entry.Id).ToHashSet();
-                    Change(history, entries => entries.ConvertAll(entry =>
-                        entry.Key == key && entry.Buttons.Count > 0 && (known.Contains(entry.Id) || entry.At < now) ? entry with { Buttons = [] } : entry));
+                    actions[entry.Id] = buttons.Where(button => button.CanBeSaved).ToList();
                 }
             }
         }

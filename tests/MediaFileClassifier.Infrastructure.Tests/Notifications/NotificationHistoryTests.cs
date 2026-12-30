@@ -145,18 +145,20 @@ public sealed class NotificationHistoryTests : IDisposable
     }
 
     [Fact]
-    public async Task Withdraw_KeepsTheEntry_WithoutItsButtons_AlsoAfterARestart()
+    public async Task Withdraw_TakesOnlyTheButtonsThatDoNotLast_AlsoAfterARestart()
     {
         var first = await StartAsync();
         var button = new NotificationAction("Show libraries", "library.switch") { IsLasting = true };
-        first.History.Add(Error("a", button) with { Key = "x" });
-        first.History.Add(Error("b", button) with { Key = "y" });
+        var passing = new NotificationAction("Try again", "backup.retry");
+        first.History.Add(Error("a", button) with { Key = "x", SecondAction = passing });
+        first.History.Add(Error("b", passing) with { Key = "y" });
 
         first.History.Withdraw("x");
 
-        Assert.Equal([("b", 1), ("a", 0)], first.ButtonCounts);
+        Assert.Equal([("b", 1), ("a", 1)], first.ButtonCounts);
+        Assert.Equal("Show libraries", Assert.Single(first.History.Entries[1].Actions).Label);
         await first.History.FlushAsync();
-        Assert.Equal([("b", 1), ("a", 0)], (await StartAsync()).ButtonCounts);
+        Assert.Equal([("b", 0), ("a", 1)], (await StartAsync()).ButtonCounts);
     }
 
     [Fact]
@@ -256,6 +258,46 @@ public sealed class NotificationHistoryTests : IDisposable
         second.History.MarkAllRead();
         await second.History.FlushAsync();
         Assert.Equal([("new", true), ("stored", true)], (await StoredAsync(null)).Select(entry => (entry.Message, entry.IsRead)));
+    }
+
+    [Fact]
+    public async Task AKeyedEntrySavedLate_LeavesANewerOneOfTheOtherCopy()
+    {
+        var first = await StartAsync();
+        var second = await StartAsync();
+
+        // The first copy can't save for now.
+        Directory.CreateDirectory(AppFile + ".tmp");
+        first.History.Add(Error("older") with { Key = "x" });
+        await first.History.FlushAsync();
+        TemporaryFolder.Delete(AppFile + ".tmp");
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        second.History.Add(Error("newer") with { Key = "x" });
+        await second.History.FlushAsync();
+        first.History.MarkAllRead();
+        await first.History.FlushAsync();
+
+        Assert.Equal("newer", Assert.Single(await StoredAsync(null)).Message);
+    }
+
+    [Fact]
+    public async Task Find_FindsWhatAnotherCopyAddedToALibraryOpenedEarlier()
+    {
+        var library = LibraryProxy.Open("Family");
+        var first = await StartAsync(library);
+        first.History.Add(Error("a"));
+        await first.History.FlushAsync();
+        first.Session.Switch(null);
+
+        // The switch saves in the background; the copies must not wait for each other's lock on a clock that stands still.
+        await first.History.FlushAsync();
+
+        var second = await StartAsync(library);
+        var id = second.History.Add(Error("b")).Entry!.Id;
+        await second.History.FlushAsync();
+
+        Assert.Equal("b", (await first.History.FindAsync(id, Token))?.Message);
     }
 
     [Fact]

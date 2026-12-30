@@ -338,11 +338,7 @@ public sealed partial class MetadataExportRunner(
 
     private void NotifyFinished(NotificationLibrary? library)
     {
-        if (IsDialogOpen)
-        {
-            return;
-        }
-
+        // With the dialog open the result is only kept in the history (D1345).
         switch (State)
         {
             case ExportRunState.Done when Result is { } result:
@@ -350,14 +346,14 @@ public sealed partial class MetadataExportRunner(
                     localizer.Format("Export_Done_Toast", Format.Number(result.ItemCount), Format.FileSize(result.SizeBytes)),
                     NotificationSeverity.Success,
                     NotificationAction.ShowFile(localizer.Get("Export_ShowInFolder"), Run!.DestinationPath),
-                    AlwaysShow: true) { Kept = true, Library = library });
+                    AlwaysShow: true) { Kept = true, Library = library, IsSeen = IsDialogOpen });
                 break;
             case ExportRunState.Failed:
                 notifications.Notify(new Notification(
                     localizer.Format("Export_Failed_Toast", localizer.Get(ExportFailures.Key(Failure ?? ExportFailure.Other))),
                     NotificationSeverity.Error,
                     new NotificationAction(localizer.Get("Export_Failed_Details"), ExportMetadataCommands.ShowDetails),
-                    Sticky: true) { Library = library });
+                    Sticky: true) { Library = library, IsSeen = IsDialogOpen });
                 break;
         }
     }

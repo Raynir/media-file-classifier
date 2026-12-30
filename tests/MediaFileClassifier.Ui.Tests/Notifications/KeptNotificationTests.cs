@@ -116,18 +116,33 @@ public sealed class KeptNotificationTests
         Assert.Equal(1 + ToastHostViewModel.MaxVisible, history.UnreadCount);
     }
 
-    [Fact]
-    public void Dismiss_TakesTheToastBack_AndLeavesTheEntryUnreadWithoutItsButton()
+    [Theory]
+    [InlineData(NotificationSeverity.Success)]
+    [InlineData(NotificationSeverity.Error)]
+    public void AResultSeenInItsDialog_IsKeptAsRead_WithoutAToast(NotificationSeverity severity)
     {
-        service.Notify(new Notification("a", NotificationSeverity.Warning, new NotificationAction("Resume", "x.resume"), "key"));
-        Assert.Single(Assert.Single(history.Entries).Actions);
+        service.Notify(new Notification("Exported", severity, AlwaysShow: true) { Kept = true, IsSeen = true });
+
+        Assert.Empty(host.Toasts);
+        Assert.True(Assert.Single(history.Entries).IsRead);
+        Assert.Equal(0, history.UnreadCount);
+    }
+
+    [Fact]
+    public void Dismiss_TakesTheToastBack_AndLeavesTheEntryUnreadWithOnlyItsLastingButton()
+    {
+        service.Notify(new Notification("a", NotificationSeverity.Warning, new NotificationAction("Resume", "x.resume"), "key")
+        {
+            SecondAction = NotificationAction.ShowFile("Show in folder", "backup.zip"),
+        });
+        Assert.Equal(2, Assert.Single(history.Entries).Actions.Count);
 
         service.Dismiss("key");
 
         Assert.Empty(host.Toasts);
         var entry = Assert.Single(history.Entries);
         Assert.False(entry.IsRead);
-        Assert.Empty(entry.Actions);
+        Assert.Equal("Show in folder", Assert.Single(entry.Actions).Label);
     }
 
     [Fact]

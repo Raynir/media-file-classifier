@@ -382,11 +382,7 @@ public sealed partial class LibraryBackupRunner(
         }
 
         RaiseChanged();
-        if (IsDialogOpen)
-        {
-            return;
-        }
-
+        // With the dialog open the result is only kept in the history (D1345).
         if (IsAutomatic && state == BackupRunState.Done)
         {
             // Silent, but an earlier "couldn't back up" isn't true any more.
@@ -403,7 +399,7 @@ public sealed partial class LibraryBackupRunner(
                 NotificationSeverity.Success,
                 NotificationAction.ShowFile(localizer.Get("Backup_ShowInFolder"), Backup!.Path),
                 KeyFor(library),
-                AlwaysShow: true) { Kept = true, Library = NotificationLibrary.From(library) });
+                AlwaysShow: true) { Kept = true, Library = NotificationLibrary.From(library), IsSeen = IsDialogOpen });
         }
         else if (state == BackupRunState.Failed)
         {
@@ -451,7 +447,7 @@ public sealed partial class LibraryBackupRunner(
         NotificationSeverity.Warning,
         new NotificationAction(localizer.Get("Backup_TryAgain"), () => RetryAsync(attempt)),
         attempt.Key,
-        Sticky: true) { Library = attempt.About });
+        Sticky: true) { Library = attempt.About, IsSeen = IsDialogOpen });
 
     private void OnBlockerChanged(object? sender, EventArgs e) => post(RaiseChanged);
 

@@ -116,6 +116,12 @@ public sealed record Notification(
     public bool IsKept => Kept ?? !IsInformational;
 
     /// <summary>
+    /// Gets a value indicating whether the user has seen the result already, in the dialog that shows it. A kept one goes
+    /// into the history as read, and no toast shows.
+    /// </summary>
+    public bool IsSeen { get; init; }
+
+    /// <summary>
     /// Gets the library the notification is about, or <see langword="null"/> for the open one.
     /// </summary>
     public NotificationLibrary? Library { get; init; }

@@ -70,7 +70,7 @@ public sealed class ExportRunnerAndCommandsTests
     }
 
     [Fact]
-    public async Task Finish_WithTheDialogOpen_ShowsNoToast_AndCancelIsSilent()
+    public async Task Finish_WithTheDialogOpen_IsAlreadySeen_AndCancelIsSilent()
     {
         var bed = new ExportBed();
         bed.Runner.IsDialogOpen = true;
@@ -82,7 +82,9 @@ public sealed class ExportRunnerAndCommandsTests
 
         bed.Jobs.Finish(new JobFinishedEventArgs(new JobProgress(bed.Sender.JobId, PackageExportJobs.Job, "x", [], null), ProcessingJobState.Cancelled));
 
-        Assert.Empty(bed.Notifications.Sent);
+        var seen = Assert.Single(bed.Notifications.Sent);
+        Assert.True(seen.IsSeen);
+        Assert.True(seen.IsKept);
         Assert.Equal(ExportRunState.Cancelled, bed.Runner.State);
     }
 

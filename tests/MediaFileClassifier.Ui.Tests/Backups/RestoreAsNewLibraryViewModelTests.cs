@@ -72,7 +72,9 @@ public sealed class RestoreAsNewLibraryViewModelTests
 
         Assert.True(closed);
         Assert.True(activity.Finished.IsCompleted);
-        Assert.Equal("Work archive was restored and is open.", Assert.Single(bed.Notifications.Sent).Message);
+        var toast = Assert.Single(bed.Notifications.Sent);
+        Assert.Equal("Work archive was restored and is open.", toast.Message);
+        Assert.True(toast.IsKept);
     });
 
     [Fact]

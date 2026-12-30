@@ -71,7 +71,8 @@ public interface INotificationHistory
     void Restore(RemovedNotifications removed);
 
     /// <summary>
-    /// Takes the buttons off the entries with a key, since what they offer no longer applies. The entries stay.
+    /// Takes back the buttons that no longer apply from the entries with a key. The entries stay, and so do their
+    /// lasting buttons, which open the current state.
     /// </summary>
     /// <param name="key">The key.</param>
     void Withdraw(string key);

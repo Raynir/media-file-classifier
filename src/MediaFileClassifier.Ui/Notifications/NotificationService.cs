@@ -71,6 +71,12 @@ public sealed class NotificationService(ISettingsStore settings, Action<Action>?
             notification = history.Add(notification);
         }
 
+        // The dialog on screen has told it.
+        if (notification.IsSeen)
+        {
+            return;
+        }
+
         if (notification.IsInformational && !notification.AlwaysShow && !settings.Get(KnownSettings.InformationalNotifications))
         {
             return;

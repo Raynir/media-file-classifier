@@ -1,0 +1,209 @@
+using Avalonia.Controls;
+using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
+using MediaFileClassifier.Ui.Shell.Tray;
+using MediaFileClassifier.Ui.Tests.Backups;
+using MediaFileClassifier.UseCases.Analysis.Pipeline;
+using MediaFileClassifier.UseCases.Common.Notifications;
+
+namespace MediaFileClassifier.Ui.Tests.Shell;
+
+/// <summary>
+/// Tests for hiding the window to the system tray and back, and for what the icon says (E05-S07-T01).
+/// </summary>
+public sealed class WindowTrayTests
+{
+    [Fact]
+    public Task Open_BringsTheWindowBackAsItWas_AndTakesTheIconAway() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        var second = (TextBox)((StackPanel)bed.Window.Content!).Children[1];
+        second.Focus();
+        bed.Window.WindowState = WindowState.Minimized;
+
+        Assert.Equal(HideResult.Hidden, bed.Tray.TryHide());
+        Assert.False(bed.Window.IsVisible);
+        Assert.Equal(TrayBed.Start, bed.Tray.HiddenSince);
+
+        bed.Icon.Open();
+
+        Assert.True(bed.Window.IsVisible);
+        Assert.Equal(WindowState.Normal, bed.Window.WindowState);
+        Assert.Equal((400, 300), (bed.Window.Width, bed.Window.Height));
+        Assert.True(second.IsFocused);
+        Assert.Null(bed.Tray.HiddenSince);
+        Assert.Null(bed.Icon.Shown);
+    });
+
+    [Fact]
+    public Task Hide_ClosesTheOtherWindows_AndStaysWhenOneRefuses() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        var refuses = true;
+        var settings = new Window();
+        settings.Closing += (_, e) => e.Cancel = refuses;
+        settings.Show(bed.Window);
+
+        Assert.Equal(HideResult.Refused, bed.Tray.TryHide());
+        Assert.True(bed.Window.IsVisible);
+        Assert.Null(bed.Icon.Shown);
+
+        refuses = false;
+        Assert.Equal(HideResult.Hidden, bed.Tray.TryHide());
+        Assert.False(settings.IsVisible);
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public Task Hide_WithoutAnIcon_KeepsTheWindow(bool available, bool showFails) => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Icon.IsAvailable = available;
+        bed.Icon.ShowFails = showFails;
+
+        Assert.Equal(HideResult.Unavailable, bed.Tray.TryHide());
+
+        Assert.True(bed.Window.IsVisible);
+        Assert.Null(bed.Tray.HiddenSince);
+    });
+
+    [Fact]
+    public Task Icon_FollowsTheWork_AtMostOnceASecond() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Show(TrayBed.Job("import", TrayBed.Stage(done: 2)));
+        bed.Tray.TryHide();
+        Assert.Equal(TrayBadge.Working, bed.Icon.Shown!.Badge);
+        Assert.Equal("Media File Classifier\nFingerprinting: 2 of 10", bed.Icon.Shown.ToolTip);
+        Assert.Equal(1, bed.Icon.Changes);
+
+        bed.Show(TrayBed.Job("import", TrayBed.Stage(done: 5)));
+        Assert.Equal(1, bed.Icon.Changes);
+        bed.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal("Fingerprinting: 5 of 10", bed.Icon.Shown!.Status);
+        Assert.Equal(2, bed.Icon.Changes);
+    });
+
+    [Fact]
+    public Task Pause_FromTheMenu_ShowsAtOnce_AndResumes() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Show(TrayBed.Job("import", TrayBed.Stage()));
+        bed.Tray.TryHide();
+        Assert.True(bed.Icon.Shown!.CanPause);
+        Assert.Equal("Pause all processing", bed.Icon.Shown.PauseLabel);
+
+        bed.Icon.TogglePause();
+        Assert.True(bed.Jobs.IsPaused);
+        Assert.Equal((TrayBadge.Paused, "Processing paused", "Resume processing"), (bed.Icon.Shown.Badge, bed.Icon.Shown.Status, bed.Icon.Shown.PauseLabel));
+
+        bed.Icon.TogglePause();
+        Assert.False(bed.Jobs.IsPaused);
+        Assert.Equal(TrayBadge.Working, bed.Icon.Shown.Badge);
+    });
+
+    [Fact]
+    public Task WorkThatWaitsForTheSchedule_HasThePausedBadge() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Show(TrayBed.Job(AnalysisStages.AnalysisJob, new StageProgress(AnalysisStages.Item, 148, 0, 0, false)));
+        bed.Limits.Set(ProcessingLevel.PauseAi, ProcessingLimitReason.Battery);
+        bed.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        bed.Tray.TryHide();
+
+        Assert.Equal(TrayBadge.Paused, bed.Icon.Shown!.Badge);
+        Assert.Contains("148 items", bed.Icon.Shown.Status, StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData(null, "Ready")]
+    [InlineData(0, "All work is done")]
+    [InlineData(1, "Done. 1 item failed.")]
+    [InlineData(12, "Done. 12 items failed.")]
+    public Task NothingLeft_SaysHowItEnded(int? failed, string expected) => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Tray.TryHide();
+        if (failed is { } count)
+        {
+            bed.Progress.Finish(new JobFinishedEventArgs(TrayBed.Job("import", TrayBed.Stage(done: 20 - count, failed: count, total: 20)), ProcessingJobState.Completed));
+        }
+
+        bed.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal((TrayBadge.None, expected), (bed.Icon.Shown!.Badge, bed.Icon.Shown.Status));
+        Assert.False(bed.Icon.Shown.CanPause);
+    });
+
+    [Fact]
+    public Task Backup_ShowsAsWork() => TestApp.RunAsync(() =>
+    {
+        var backup = new BackupBed();
+        using var bed = new TrayBed(backup.Runner);
+        _ = backup.Runner.StartAsync("Photos", BackupBed.Folder, false);
+
+        bed.Tray.TryHide();
+
+        Assert.Equal((TrayBadge.Working, "Backing up the library"), (bed.Icon.Shown!.Badge, bed.Icon.Shown.Status));
+    });
+
+    [Theory]
+    [InlineData(NotificationSeverity.Error, true)]
+    [InlineData(NotificationSeverity.Warning, true)]
+    [InlineData(NotificationSeverity.Success, false)]
+    public Task Attention_ShowsForErrorsThatCameWhileHidden_AndClearsWhenOpened(NotificationSeverity severity, bool expected) => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Notifications.Notify(new Notification("Before", severity));
+        bed.Tray.TryHide();
+        Assert.Equal(TrayBadge.None, bed.Icon.Shown!.Badge);
+
+        bed.Notifications.Notify(new Notification("While hidden", severity));
+        bed.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(expected ? TrayBadge.Attention : TrayBadge.None, bed.Icon.Shown!.Badge);
+
+        bed.Icon.Open();
+        bed.Tray.TryHide();
+        Assert.Equal(TrayBadge.None, bed.Icon.Shown!.Badge);
+    });
+
+    [Fact]
+    public Task ToolTip_IsCutToTheSystemsLimit() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Show(new JobProgress(Id<ProcessingJob>.New(), "import", new string('x', 200), [], null));
+
+        bed.Tray.TryHide();
+
+        Assert.Equal(TrayStatus.MaxToolTipLength, bed.Icon.Shown!.ToolTip.Length);
+        Assert.EndsWith("…", bed.Icon.Shown.ToolTip, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task SecondStart_BringsOnlyAHiddenWindowBack() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        var since = new HiddenSinceRequest(bed.Tray);
+        var show = new ShowHiddenWindowRequest(bed.Tray);
+
+        // A visible window: the second copy opens as before.
+        Assert.Null(since.Handle(null));
+        Assert.Null(show.Handle(null));
+
+        bed.Tray.TryHide();
+        Assert.Equal(TrayBed.Start.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture), since.Handle(null));
+        Assert.NotNull(show.Handle(null));
+        Assert.True(bed.Window.IsVisible);
+
+        // An app that quits can't take the user back.
+        bed.Tray.TryHide();
+        bed.Tray.IsQuitting = true;
+        Assert.Null(since.Handle(null));
+        Assert.Null(show.Handle(null));
+        Assert.False(bed.Window.IsVisible);
+    });
+}

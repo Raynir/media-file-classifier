@@ -97,7 +97,7 @@ public static class UiModule
     {
         services.AddSingleton(new ViewLocator()
             .Register<SettingsViewModel, SettingsView>()
-            .Register<QuitConfirmationViewModel, QuitConfirmationView>()
+            .Register<CloseQuestionViewModel, CloseQuestionView>()
             .Register<QuitUndoViewModel, QuitUndoView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<Diagnostics.CrashReportViewModel, CrashReportView>()

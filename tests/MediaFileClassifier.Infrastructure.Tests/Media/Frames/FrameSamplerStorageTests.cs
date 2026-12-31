@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Media.Metadata;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using static MediaFileClassifier.Infrastructure.Tests.Media.Thumbnails.ThumbnailTestSupport;
 
@@ -106,6 +107,25 @@ public sealed class FrameSamplerStorageTests : IDisposable
         Assert.Equal((FrameSamplingWarnings.FrameSamplingStorageFailed, "There is not enough space on the disk."), (warning.Code, warning.Detail));
     }
 
+    [Fact]
+    public async Task SampleAsync_AVideoClaimingYears_StopsAfterTheLastReadableFrame_AndKeepsWhatItRead()
+    {
+        RequireFfmpeg();
+        var content = Content(SampleMedia.ActionVideo);
+        var (format, metadata) = await InspectAsync(services, content, Path.GetFileName(SampleMedia.ActionVideo));
+        var logger = new CountingLogger();
+        var sampler = new FrameSampler(
+            services.GetRequiredService<ICapabilityService>(), services.GetRequiredService<FfprobeLocator>(), services.GetRequiredService<IPerceptualHasher>(), logger);
+        var options = FrameSamplingOptions.Default with { MaxFrames = int.MaxValue, Interval = TimeSpan.FromSeconds(1) };
+
+        // 100,000 positions, of which the few real seconds have a frame.
+        using var sample = await sampler.SampleAsync(content, format, metadata with { Duration = TimeSpan.FromSeconds(100_000) }, options, Token);
+
+        Assert.NotEmpty(sample.Frames);
+        Assert.InRange(sample.FramesRead, 1, (int)metadata.Duration!.Value.TotalSeconds + 1);
+        Assert.Equal(1, logger.Warnings);
+    }
+
     private static object Facts(SampledFrame frame) => (frame.Index, frame.Timestamp, frame.FrameNumber, frame.PerceptualHash, frame.Width, frame.Height);
 
     private string[] Files() => Directory.GetFiles(folder.Path);
@@ -126,6 +146,19 @@ public sealed class FrameSamplerStorageTests : IDisposable
         var content = Content(path);
         var (format, metadata) = await InspectAsync(services, content, Path.GetFileName(path));
         return await sampler.SampleAsync(content, format, metadata, FrameSamplingOptions.Default, cancellationToken);
+    }
+
+    private sealed class CountingLogger : ILogger<FrameSampler>
+    {
+        public int Warnings { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Warnings += logLevel == LogLevel.Warning ? 1 : 0;
     }
 
     private sealed class CallbackHasher(IPerceptualHasher inner, Action<int> onCall) : IPerceptualHasher

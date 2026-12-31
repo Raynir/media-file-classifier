@@ -34,6 +34,19 @@ public sealed class AnalysisPayloadTests
     }
 
     [Fact]
+    public void Serialize_RoundTripsTheFrameLimit_WhichIsLeftOutWithoutOne()
+    {
+        var payload = AnalysisPayload.Serialize(null, maxFrames: 16);
+
+        Assert.Equal("""{"maxFrames":16}""", payload);
+        Assert.Equal(16, AnalysisPayload.ReadMaxFrames(payload));
+        Assert.Null(AnalysisPayload.ReadAnalyzers(payload));
+        Assert.Equal("""{"analyzers":["ocr"]}""", AnalysisPayload.Serialize(["ocr"]));
+        Assert.Null(AnalysisPayload.ReadMaxFrames("""{"analyzers":["ocr"]}"""));
+        Assert.Null(AnalysisPayload.ReadMaxFrames(null));
+    }
+
+    [Fact]
     public void Read_APayloadFromBeforeStaging_IsNotStaged()
     {
         const string Old = """{"analyzers":["ocr"]}""";

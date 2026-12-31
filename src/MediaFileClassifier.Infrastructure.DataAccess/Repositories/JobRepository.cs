@@ -258,6 +258,34 @@ internal sealed class JobRepository(LibraryConnectionFactory connections, Librar
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Id<MediaItem>, string>> GetLatestPayloadsAsync(
+        IReadOnlyCollection<Id<MediaItem>> itemIds, string stage, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        ArgumentException.ThrowIfNullOrEmpty(stage);
+
+        var ids = itemIds.Select(id => (Id<MediaItem>?)id).ToList();
+        return connections.ReadAsync<IReadOnlyDictionary<Id<MediaItem>, string>>(
+            async (db, token) =>
+            {
+                var payloads = new Dictionary<Id<MediaItem>, string?>();
+                var rows = db.WorkItems
+                    .Where(item => item.Stage == stage && ids.Contains(item.ItemId))
+                    .OrderBy(item => item.CreatedAt)
+                    .ThenBy(item => item.Id)
+                    .Select(item => new { item.ItemId, item.Payload })
+                    .AsAsyncEnumerable();
+                await foreach (var row in rows.WithCancellation(token).ConfigureAwait(false))
+                {
+                    payloads[row.ItemId!.Value] = row.Payload;
+                }
+
+                return payloads.Where(pair => pair.Value is not null).ToDictionary(pair => pair.Key, pair => pair.Value!);
+            },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<WorkItem>> GetWorkItemsAsync(Id<ProcessingJob> jobId, CancellationToken cancellationToken = default) =>
         connections.ReadAsync<IReadOnlyList<WorkItem>>(
             async (db, token) => await db.WorkItems

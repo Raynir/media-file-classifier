@@ -46,7 +46,7 @@ public sealed partial class WindowTray(
     private UiTimer? timer;
     private TrayContent? shown;
     private IInputElement? focused;
-    private bool wasMaximized;
+    private WindowState stateBeforeHiding;
 
     /// <summary>
     /// Raised when the user chooses Quit in the icon's menu.
@@ -133,7 +133,8 @@ public sealed partial class WindowTray(
         // Showing it again must not center it.
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         focused = window.FocusManager?.GetFocusedElement();
-        wasMaximized = window.WindowState == WindowState.Maximized;
+        // The full-screen viewer (D1369) comes back full screen.
+        stateBeforeHiding = window.WindowState is WindowState.Maximized or WindowState.FullScreen ? window.WindowState : WindowState.Normal;
         HiddenSince = clock.GetUtcNow();
         window.Hide();
         timer = new UiTimer(clock, RefreshInterval);
@@ -156,7 +157,7 @@ public sealed partial class WindowTray(
         Leave();
 
         // Avalonia shows a window again in the state the app last set, so one the user maximized comes back at its normal size.
-        window.WindowState = wasMaximized ? WindowState.Maximized : WindowState.Normal;
+        window.WindowState = stateBeforeHiding;
         window.Activate();
         if (focused is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } control && TopLevel.GetTopLevel(control) == window)
         {

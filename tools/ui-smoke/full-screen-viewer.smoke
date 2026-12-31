@@ -68,3 +68,58 @@ key Escape
 wait-for hidden ViewerHost
 wait 800ms
 shot 11-back-light
+
+# Navigation and overlay (MFC-487): arrows in result order with the counter, the metadata panel, zoom, the hidden
+# controls, the end notice, and the browser at the last item afterwards. Dark, then light.
+command view.theme-dark
+select jpeg-exif.jpg
+command viewer.open
+wait-for visible ViewerHost
+wait 1500ms
+pointer move ViewerHost 300 300
+wait 300ms
+shot 12-overlay-dark
+key Right
+wait 1500ms
+key I
+wait 800ms
+pointer move ViewerHost 320 300
+wait 300ms
+shot 13-next-with-metadata
+key OemPlus
+key OemPlus
+wait 800ms
+shot 14-zoomed
+wait 4s
+shot 15-controls-hidden
+key I
+key End
+wait 1500ms
+key Right
+wait 300ms
+shot 16-last-item
+key Home
+wait 1500ms
+key Left
+wait 300ms
+shot 17-first-item
+key Right
+key Right
+key Right
+wait 1500ms
+key Escape
+wait-for hidden ViewerHost
+wait 1500ms
+shot 18-back-at-last-item
+
+command view.theme-light
+command viewer.open
+wait-for visible ViewerHost
+key I
+wait 1500ms
+pointer move ViewerHost 300 320
+wait 300ms
+shot 19-overlay-light
+key I
+key Escape
+wait-for hidden ViewerHost

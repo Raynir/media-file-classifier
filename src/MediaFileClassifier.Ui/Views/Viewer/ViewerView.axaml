@@ -19,6 +19,17 @@
       <Setter Property="Opacity" Value="0" />
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
+    <!-- The viewer says why a video doesn't play, with the default app next to it. -->
+    <Style Selector="Panel#Stage v|VideoPlayerView Border.PlayerFailure">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Panel#Stage Border#BottomBar">
+      <Setter Property="Margin" Value="8" />
+    </Style>
+    <!-- Above the video's player bar. -->
+    <Style Selector="Panel#Stage Border#BottomBar.video">
+      <Setter Property="Margin" Value="8,8,8,64" />
+    </Style>
     <!-- On near black in both themes. -->
     <Style Selector="Panel#Stage Button.Icon PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Overlay.Foreground}" />
@@ -183,7 +194,7 @@
         </StackPanel>
         <StackPanel>
           <TextBlock x:Name="TitleText" Classes="Viewer" Text="{Binding PictureName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
-          <TextBlock x:Name="FileText" Classes="Viewer" Text="{Binding Item.FileName}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
+          <TextBlock x:Name="FileText" Classes="Viewer" Text="{Binding FileName}" IsVisible="{Binding ShowsFileName}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
         </StackPanel>
       </DockPanel>
     </Border>
@@ -191,14 +202,14 @@
     <Border x:Name="BottomBar"
             VerticalAlignment="Bottom"
             HorizontalAlignment="Center"
+            Classes.video="{Binding !CanZoom}"
             IsVisible="{Binding ControlsVisible}"
             Background="{DynamicResource Brush.Viewer.Bar}"
             CornerRadius="{DynamicResource Radius.Control}"
-            Margin="8"
             Padding="{DynamicResource Padding.Compact}">
       <StackPanel Orientation="Horizontal" Spacing="12">
         <TextBlock x:Name="Counter" Classes="Viewer" Text="{Binding CounterText}" />
-        <StackPanel x:Name="ZoomControls" Orientation="Horizontal" Spacing="4">
+        <StackPanel x:Name="ZoomControls" Orientation="Horizontal" Spacing="4" IsVisible="{Binding CanZoom}">
           <Button x:Name="ZoomOutButton" Classes="Viewer" Content="−" ToolTip.Tip="{l:Loc Viewer_ZoomOut}" AutomationProperties.Name="{l:Loc Viewer_ZoomOut}" />
           <TextBlock x:Name="ZoomText" Classes="Viewer" MinWidth="44" TextAlignment="Center" />
           <Button x:Name="ZoomInButton" Classes="Viewer" Content="+" ToolTip.Tip="{l:Loc Viewer_ZoomIn}" AutomationProperties.Name="{l:Loc Viewer_ZoomIn}" />
@@ -222,7 +233,7 @@
       <ScrollViewer x:Name="MetadataScroll" Focusable="True">
         <StackPanel Spacing="8">
           <TextBlock Classes="Viewer" Text="{Binding PictureName}" TextWrapping="Wrap" FontWeight="SemiBold" />
-          <TextBlock Classes="Viewer" Text="{Binding Item.FileName}" TextWrapping="Wrap" />
+          <TextBlock Classes="Viewer" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding ShowsFileName}" />
           <ItemsControl x:Name="MetadataList" ItemsSource="{Binding MetadataRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="d:DetailRow">

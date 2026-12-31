@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
@@ -97,6 +98,16 @@ public sealed partial class ViewerViewModel
     /// Gets the name of the button that switches between full screen and the app window.
     /// </summary>
     public string SizeLabel => localizer.Get(regions.IsViewerFullScreen ? "Viewer_FillWindow" : "Viewer_FullScreen");
+
+    /// <summary>
+    /// Gets a value indicating whether the file name says more than the name above it.
+    /// </summary>
+    public bool ShowsFileName => PictureName != FileName;
+
+    /// <summary>
+    /// Gets a value indicating whether there's a picture to zoom; a video fills the screen as it is.
+    /// </summary>
+    public bool CanZoom => Item?.MediaType != MediaType.Video;
 
     /// <summary>
     /// Gets "{title}, {n} of {total}", read out for each new item.
@@ -253,7 +264,12 @@ public sealed partial class ViewerViewModel
     {
         if (e.PropertyName == nameof(Details.VideoPlayerViewModel.FailureText))
         {
-            OffersDefaultApp = Video?.FailureText is not null || (Problem is not null && OffersDefaultApp);
+            // Said here, with the default app next to it, instead of in the player.
+            if (Video?.FailureText is { } failure && Item?.Location.Availability == ItemAvailability.Available)
+            {
+                Problem = failure;
+                OffersDefaultApp = true;
+            }
         }
     }
 

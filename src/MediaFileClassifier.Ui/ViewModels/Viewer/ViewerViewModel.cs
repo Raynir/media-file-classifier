@@ -156,7 +156,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// Gets the shown item.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PictureName), nameof(PictureHelp))]
+    [NotifyPropertyChangedFor(nameof(PictureName), nameof(PictureHelp), nameof(FileName), nameof(ShowsFileName), nameof(CanZoom))]
     public partial ItemDetails? Item { get; private set; }
 
     /// <summary>
@@ -206,6 +206,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// Gets the accessible name of the picture: the title, or the file name.
     /// </summary>
     public string PictureName => string.IsNullOrWhiteSpace(Item?.Title) ? Item?.FileName ?? string.Empty : Item.Title;
+
+    /// <summary>
+    /// Gets the file name under the title.
+    /// </summary>
+    public string FileName => Item?.FileName ?? string.Empty;
 
     /// <summary>
     /// Gets the description, read after <see cref="PictureName"/>.

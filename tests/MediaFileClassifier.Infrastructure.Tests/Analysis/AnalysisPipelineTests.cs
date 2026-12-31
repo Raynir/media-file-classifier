@@ -978,6 +978,45 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnimationWithoutFrames_BecauseTheDiskIsFull_FailsTheWorkItem_AndSaysSo()
+    {
+        var sampler = new NoFramesSampler(FrameSamplingWarnings.FrameSamplingDiskFull);
+        var items = await ImportAsync(
+            [new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider()],
+            services => services.AddSingleton<IFrameSampler>(sampler),
+            SampleMedia.AnimatedGif);
+
+        var jobId = await AnalyzeAsync(items);
+
+        var embedding = await StateAsync(items[0], AnalyzerKeys.Embedding);
+        Assert.Equal(FrameSamplingWarnings.FrameSamplingDiskFull, embedding.ReasonCode);
+        Assert.True(embedding.IsRetryable);
+        var workItem = Assert.Single(await bed!.Library.Jobs.GetWorkItemsAsync(jobId, Token));
+        Assert.Equal(WorkItemState.Failed, workItem.State);
+        Assert.Contains("disk space", workItem.LastError, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Animation_ReleasesItsFramesAfterTheLastAnalyzer_AlsoWhenOneFails(bool embeddingFails)
+    {
+        // The frames are read from the storage, so an analyzer that ran after the release would fail.
+        var storage = new FakeFrameStorage();
+        var ocr = new FakeOcrProvider();
+        var items = await ImportAsync(
+            embeddingFails ? [ocr] : [new FakeEmbeddingProvider(), ocr],
+            services => services.AddSingleton<IFrameSampler>(provider => new StorageSampler(ActivatorUtilities.CreateInstance<FrameSampler>(provider), storage)),
+            SampleMedia.AnimatedGif);
+
+        await AnalyzeAsync(items);
+
+        Assert.True(ocr.Calls > 0);
+        Assert.Equal(AnalyzerStatus.Done, (await StateAsync(items[0], AnalyzerKeys.Ocr)).Status);
+        Assert.True(storage.IsDisposed);
+    }
+
+    [Fact]
     public async Task Analysis_AnnouncesEachAnalyzedItemOnce_AndAReRunToo()
     {
         var published = new List<ItemsMetadataChanged>();
@@ -1119,6 +1158,15 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         {
             Interlocked.Increment(ref calls);
             return inner.SampleAsync(content, format, metadata, options, cancellationToken);
+        }
+    }
+
+    private sealed class StorageSampler(IFrameSampler inner, FakeFrameStorage storage) : IFrameSampler
+    {
+        public async Task<FrameSample> SampleAsync(MediaContent content, MediaFormatDetection format, TechnicalMetadata metadata, FrameSamplingOptions options, CancellationToken cancellationToken)
+        {
+            var sample = await inner.SampleAsync(content, format, metadata, options, cancellationToken);
+            return sample with { Storage = storage, Frames = [.. sample.Frames.Select(frame => frame with { Pixels = storage.Hold(frame.Pixels) })] };
         }
     }
 

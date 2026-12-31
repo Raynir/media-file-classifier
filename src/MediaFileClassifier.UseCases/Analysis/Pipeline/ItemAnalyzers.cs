@@ -251,7 +251,10 @@ internal sealed class EmbeddingItemAnalyzer(ItemEmbeddingAnalyzer embedder, IAiP
             return new AnalyzerResult(state);
         }
 
-        var failure = new MediaFileException($"No frames could be read from the file: {warning}.") { IsPermanent = true };
+        // A full disk isn't retried by itself: each try would read the whole video again. The user retries it.
+        var failure = new MediaFileException(warning.Code == FrameSamplingWarnings.FrameSamplingDiskFull
+            ? $"There isn't enough free disk space in the temporary folder for the frames of this video: {warning.Detail}"
+            : $"No frames could be read from the file: {warning}.") { IsPermanent = true };
         return new AnalyzerResult(state, Failure: failure);
     }
 }
@@ -325,7 +328,7 @@ internal sealed class DescriberItemAnalyzer(IAiProviderRegistry registry, IProvi
             }
 
             startedAt = clock.GetUtcNow();
-            output = await DescribeClipAsync(provider, context.Inputs, [.. frames.Frames.Select(frame => frame.Image)], options, cancellationToken)
+            output = await DescribeClipAsync(provider, context.Inputs, frames.Frames, options, cancellationToken)
                 .ConfigureAwait(false);
         }
         else
@@ -366,10 +369,11 @@ internal sealed class DescriberItemAnalyzer(IAiProviderRegistry registry, IProvi
     /// <summary>
     /// Picks up to <paramref name="count"/> frames spread evenly over the clip, the first and last included.
     /// </summary>
+    /// <typeparam name="T">The frame.</typeparam>
     /// <param name="frames">The keyframes, in time order.</param>
     /// <param name="count">The most to pick, at least 1.</param>
     /// <returns>The picked frames, in time order.</returns>
-    internal static IReadOnlyList<AiImage> Spread(IReadOnlyList<AiImage> frames, int count)
+    internal static IReadOnlyList<T> Spread<T>(IReadOnlyList<T> frames, int count)
     {
         if (frames.Count <= count)
         {
@@ -425,19 +429,19 @@ internal sealed class DescriberItemAnalyzer(IAiProviderRegistry registry, IProvi
     private async Task<AiOutput<ImageDescription>> DescribeClipAsync(
         IImageDescriber provider,
         AnalysisInputs inputs,
-        IReadOnlyList<AiImage> frames,
+        IReadOnlyList<KeyframeImage> frames,
         ImageDescriptionOptions options,
         CancellationToken cancellationToken)
     {
         if (frames.Count == 1)
         {
-            return await provider.DescribeAsync(frames[0], options, cancellationToken).ConfigureAwait(false);
+            return await provider.DescribeAsync(frames[0].ReadImage(), options, cancellationToken).ConfigureAwait(false);
         }
 
         if (provider is IMultiImageDescriber { MaxImages: >= 2 } multi)
         {
             // The prompt template introduces the frames as one clip; the caller's context stays.
-            var picked = Spread(frames, Math.Min(multi.MaxImages, MaxClipFrames)).Select(frame => inputs.ShrinkFrame(frame, ClipFrameLongestEdge)).ToList();
+            var picked = Spread(frames, Math.Min(multi.MaxImages, MaxClipFrames)).Select(frame => inputs.ShrinkFrame(frame.ReadImage(), ClipFrameLongestEdge)).ToList();
             return await multi.DescribeFramesAsync(picked, options with { FrameCount = picked.Count }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -450,7 +454,7 @@ internal sealed class DescriberItemAnalyzer(IAiProviderRegistry registry, IProvi
         {
             try
             {
-                outputs.Add(await provider.DescribeAsync(inputs.ShrinkFrame(frame, FrameLongestEdge), options, cancellationToken).ConfigureAwait(false));
+                outputs.Add(await provider.DescribeAsync(inputs.ShrinkFrame(frame.ReadImage(), FrameLongestEdge), options, cancellationToken).ConfigureAwait(false));
             }
             catch (AiProviderException ex) when (ex.Kind is AiFailureKind.InvalidOutput or AiFailureKind.InvalidInput)
             {
@@ -538,7 +542,7 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
             identity = provider.Model;
             foreach (var frame in frames.Frames)
             {
-                var output = await RecognizeAsync(provider, frame.Image, gate, cancellationToken).ConfigureAwait(false);
+                var output = await RecognizeAsync(provider, frame.ReadImage(), gate, cancellationToken).ConfigureAwait(false);
                 if (output is null)
                 {
                     texts.Add(null);

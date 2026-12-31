@@ -184,7 +184,7 @@ public sealed class ItemEmbeddingAnalyzerTests : IAsyncLifetime
                 PerceptualHash = (ulong)index,
                 Width = 4,
                 Height = 2,
-                Pixels = Enumerable.Repeat((byte)(index * 40), 4 * 2 * 4).ToArray(),
+                Pixels = FramePixels.InMemory(Enumerable.Repeat((byte)(index * 40), 4 * 2 * 4).ToArray()),
             }).ToList();
             return Task.FromResult(new FrameSample { Frames = frames, FramesRead = Frames });
         }

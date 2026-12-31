@@ -1,5 +1,4 @@
 using MediaFileClassifier.Domain.Metadata;
-using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -14,7 +13,7 @@ namespace MediaFileClassifier.UseCases.Analysis.Keyframes;
 /// <summary>
 /// The one place that samples a video's or animated image's keyframes for analysis (E06-S02) and stores them: their
 /// rows replace the item's keyframes, their pictures replace the item's keyframe pictures (E14-S13, D227), and their
-/// pixels come back ready for the analyzers. Each call samples the media once, so a caller that needs the frames more
+/// frames come back ready for the analyzers, to be disposed after use. Each call samples the media once, so a caller that needs the frames more
 /// than once keeps the result (<see cref="AnalysisInputs"/> does, for all of an item's analyzers).
 /// </summary>
 /// <param name="frameSampler">Samples the keyframes.</param>
@@ -33,7 +32,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
     /// <param name="format">The detected format.</param>
     /// <param name="metadata">The item's technical metadata (duration, orientation).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The stored keyframes with their pixels, in time order, and the sampling warnings.</returns>
+    /// <returns>The stored keyframes, in time order, whose pixels are readable until it is disposed, and the sampling warnings.</returns>
     public async Task<FrameInputs> SampleAndStoreAsync(
         IOpenLibrary library,
         MediaContent content,
@@ -49,19 +48,25 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
         var sample = await frameSampler.SampleAsync(content, format, metadata, Options(), cancellationToken).ConfigureAwait(false);
         if (sample.Frames.Count == 0)
         {
-            return new FrameInputs([], sample.Warnings);
+            return new FrameInputs([], sample.Warnings, sample);
         }
 
-        var keyframes = sample.Frames.Select(frame => frame.ToKeyframe(content.ItemId)).ToList();
-        await library.Keyframes.ReplaceAsync(content.ItemId, keyframes, cancellationToken).ConfigureAwait(false);
-        if (keyframeThumbnails is not null)
+        try
         {
-            await keyframeThumbnails.StoreAsync(library.Layout, content.ItemId, sample.Frames, cancellationToken).ConfigureAwait(false);
-        }
+            var keyframes = sample.Frames.Select(frame => frame.ToKeyframe(content.ItemId)).ToList();
+            await library.Keyframes.ReplaceAsync(content.ItemId, keyframes, cancellationToken).ConfigureAwait(false);
+            if (keyframeThumbnails is not null)
+            {
+                await keyframeThumbnails.StoreAsync(library.Layout, content.ItemId, sample.Frames, cancellationToken).ConfigureAwait(false);
+            }
 
-        return new FrameInputs(
-            [.. keyframes.Zip(sample.Frames, (keyframe, frame) => new KeyframeImage(keyframe, AiImage.FromRgba(frame.Pixels, frame.Width, frame.Height, $"frame {frame.Index}")))],
-            sample.Warnings);
+            return new FrameInputs([.. keyframes.Zip(sample.Frames, (keyframe, frame) => new KeyframeImage(keyframe, frame))], sample.Warnings, sample);
+        }
+        catch
+        {
+            sample.Dispose();
+            throw;
+        }
     }
 
     // Read for each item, so a changed setting applies to the next one.

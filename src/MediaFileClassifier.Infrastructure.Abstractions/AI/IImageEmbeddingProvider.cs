@@ -14,7 +14,9 @@ public interface IImageEmbeddingProvider : IAiProvider
     /// <summary>
     /// Embeds a batch of images. Batching lets GPU providers run faster; a provider may split the batch.
     /// </summary>
-    /// <param name="images">The images.</param>
+    /// <param name="images">
+    /// The images. Reading one may load it from a file, so take each once and keep only the current batch (MFC-1244).
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>One L2-normalized vector of <see cref="Dimension"/> values per image, in the same order.</returns>
     /// <exception cref="AiProviderException">The call failed.</exception>

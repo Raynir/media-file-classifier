@@ -14,4 +14,9 @@ public static class FrameSamplingWarnings
     /// FFmpeg isn't available, so a video has no frames (D068). Sampling again after FFmpeg is installed reads them.
     /// </summary>
     public const string FrameSamplingFfmpegUnavailable = nameof(FrameSamplingFfmpegUnavailable);
+
+    /// <summary>
+    /// The temporary folder has no room for the frames of a long video (MFC-1244). Detail: the error.
+    /// </summary>
+    public const string FrameSamplingDiskFull = nameof(FrameSamplingDiskFull);
 }

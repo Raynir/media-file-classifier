@@ -27,7 +27,7 @@ public sealed class GetAnalysisEstimateQueryHandler(IThroughputHints? hints = nu
     /// How long reading one video frame takes: about what a 1-hour 1080p video needs, since long videos are where it
     /// matters. A short one needs 0.15 to 0.24 s.
     /// </summary>
-    internal static readonly TimeSpan FrameReadTime = TimeSpan.FromSeconds(0.3);
+    public static readonly TimeSpan FrameReadTime = TimeSpan.FromSeconds(0.3);
 
     /// <inheritdoc />
     public Task<TimeSpan?> Handle(GetAnalysisEstimateQuery request, CancellationToken cancellationToken)

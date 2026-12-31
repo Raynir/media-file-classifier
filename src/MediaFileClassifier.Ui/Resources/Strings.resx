@@ -2545,7 +2545,39 @@
     <value>Choose video keyframes by scene</value>
   </data>
   <data name="Setting_DetectScenes_Help" xml:space="preserve">
-    <value>Analysis looks at every scene it finds in a video, up to 16, instead of evenly spaced moments. Finding scenes takes extra time. Videos already analyzed keep their keyframes until you analyze them again.</value>
+    <value>Analysis looks at every scene it finds in a video, up to the number of frames below, instead of evenly spaced moments. Finding scenes takes extra time. Videos already analyzed keep their keyframes until you analyze them again.</value>
+  </data>
+  <data name="Setting_MaxVideoFrames" xml:space="preserve">
+    <value>Most frames per video</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_Help" xml:space="preserve">
+    <value>Analysis looks at every scene it finds, up to this number. More frames help search and text recognition find more moments. Descriptions don't change.</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_NoLimit" xml:space="preserve">
+    <value>No limit</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_NoLimit_Name" xml:space="preserve">
+    <value>No limit on frames per video</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_Range" xml:space="preserve">
+    <value>Enter a number from {0} to {1}.</value>
+    <comment>{0} and {1} are the smallest and largest allowed numbers.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Note" xml:space="preserve">
+    <value>Long videos take longer to analyze: about {0} to read {1} frames, before the AI steps.</value>
+    <comment>{0} is a duration such as "1 min"; {1} is a number of frames.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Warning" xml:space="preserve">
+    <value>Long videos can take very long. A 2-hour film has at least {0} frames, about {1} to read before the AI steps. Videos analyzed after an import don't ask first.</value>
+    <comment>{0} is a number of frames; {1} is a duration such as "7 min".</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Seconds" xml:space="preserve">
+    <value>{0} s</value>
+    <comment>{0} is a number of seconds.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>{0} is a number of minutes.</comment>
   </data>
   <data name="Setting_FullSceneDetectionMinutes" xml:space="preserve">
     <value>Check every frame for scenes in videos up to (minutes)</value>

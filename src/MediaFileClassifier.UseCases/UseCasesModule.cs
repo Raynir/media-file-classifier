@@ -103,6 +103,7 @@ public static class UseCasesModule
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Analysis.AutoAnalyze.AutoAnalyzeBatcher>());
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(KeyframeSettings.DetectScenes);
+        services.AddSetting(KeyframeSettings.MaxVideoFrames);
         services.AddSetting(KeyframeSettings.FullDetectionMinutes);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 

@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.MaxVideoFramesSettingView"
+             x:DataType="vm:MaxVideoFramesSettingViewModel">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.S}">
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.L}">
+      <NumericUpDown x:Name="MaxVideoFramesBox"
+                     Width="{DynamicResource Size.SettingControl}"
+                     Value="{Binding Number}"
+                     Increment="1"
+                     FormatString="0"
+                     ParsingNumberStyle="Integer"
+                     IsEnabled="{Binding HasLimit}"
+                     AutomationProperties.Name="{l:Loc Setting_MaxVideoFrames}"
+                     AutomationProperties.HelpText="{l:Loc Setting_MaxVideoFrames_Help}" />
+      <CheckBox x:Name="MaxVideoFramesNoLimit"
+                IsChecked="{Binding NoLimit}"
+                Content="{l:Loc Setting_MaxVideoFrames_NoLimit}"
+                AutomationProperties.Name="{l:Loc Setting_MaxVideoFrames_NoLimit_Name}" />
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal"
+                Spacing="{DynamicResource Space.XS}"
+                IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock x:Name="MaxVideoFramesError" Classes="Error" Text="{Binding Error}" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+
+    <TextBlock Classes="Tertiary Caption" Text="{l:Loc Setting_MaxVideoFrames_Help}" TextWrapping="Wrap" />
+
+    <Border Classes="Note" IsVisible="{Binding ShowsNote}">
+      <DockPanel>
+        <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{StaticResource Icon.Info}" VerticalAlignment="Top"
+                  Margin="{DynamicResource Padding.Compact}" AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="MaxVideoFramesNote" Text="{Binding Note}" VerticalAlignment="Center" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" />
+      </DockPanel>
+    </Border>
+
+    <Border IsVisible="{Binding ShowsWarning}"
+            Background="{DynamicResource Brush.Status.Missing.Background}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            Padding="{DynamicResource Padding.Compact}">
+      <DockPanel>
+        <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{StaticResource Icon.Warning}"
+                  Foreground="{DynamicResource Brush.Status.Missing.Foreground}" VerticalAlignment="Top" Margin="{DynamicResource Margin.CardIconTop}"
+                  AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="MaxVideoFramesWarning" Text="{Binding Warning}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Brush.Status.Missing.Foreground}" AutomationProperties.LiveSetting="Polite" />
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

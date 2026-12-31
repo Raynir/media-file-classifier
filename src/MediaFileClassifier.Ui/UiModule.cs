@@ -168,7 +168,8 @@ public static class UiModule
             .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
-            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>());
+            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>()
+            .Register<MaxVideoFramesSettingViewModel, MaxVideoFramesSettingView>());
         services.AddSingleton(Localizer.Current);
         services.AddSingleton<ThemeService>();
         services.AddSetting(ThemeService.ThemeSetting);
@@ -235,6 +236,15 @@ public static class UiModule
         {
             Order = ThrottlingSettings.OnBattery.Order,
             Settings = throttling,
+        });
+
+        // Most frames per video (MFC-1246): a number with "No limit" and notes, so it is drawn by hand.
+        services.AddSingleton<MaxVideoFramesSettingViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.Processing, "Setting_MaxVideoFrames", provider.GetRequiredService<MaxVideoFramesSettingViewModel>)
+        {
+            Order = KeyframeSettings.MaxVideoFrames.Order,
+            Settings = [KeyframeSettings.MaxVideoFrames],
         });
 
         // App data (MFC-865, D832): the last section of General, after every generated setting.

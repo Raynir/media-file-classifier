@@ -49,7 +49,6 @@ public static class KeyframeSettings
     /// <summary>
     /// The most frames read of a video or animated image for analysis (D1382, D1384):
     /// <see cref="SmallestMaxVideoFrames"/> to <see cref="LargestMaxVideoFrames"/>, or <see cref="NoVideoFrameLimit"/>.
-    /// Not registered with <c>AddSetting</c> until its editor exists (MFC-1246), so Settings doesn't show it.
     /// </summary>
     public static readonly IntegerSetting MaxVideoFrames = new(
         "processing.maxVideoFrames",

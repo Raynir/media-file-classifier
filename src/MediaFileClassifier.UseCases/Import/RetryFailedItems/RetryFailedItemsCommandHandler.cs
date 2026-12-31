@@ -137,6 +137,7 @@ public sealed class RetryFailedItemsCommandHandler(
     }
 
     // The whole analysis runs again: a failed embedding fails the item, and the analyzers that worked are cheap to redo.
+    // Fewer frames chosen for a long video still count: the retry finishes that analysis (D1386).
     private static async Task EnqueueAnalysisAsync(
         IJobScheduler scheduler,
         ProcessingJob? job,
@@ -148,7 +149,11 @@ public sealed class RetryFailedItemsCommandHandler(
             return;
         }
 
-        var work = itemIds.Select(itemId => new WorkItemRequest(AnalysisStages.Item, itemId)).ToList();
+        var payloads = await scheduler.Library.Jobs.GetLatestPayloadsAsync(itemIds, AnalysisStages.Item, cancellationToken).ConfigureAwait(false);
+        var work = itemIds.Select(itemId => new WorkItemRequest(
+            AnalysisStages.Item,
+            itemId,
+            AnalysisPayload.Serialize(null, maxFrames: AnalysisPayload.ReadMaxFrames(payloads.GetValueOrDefault(itemId))))).ToList();
         if (job?.Type == AnalysisStages.AnalysisJob && await scheduler.EnqueueWorkAsync(job.Id, work, cancellationToken).ConfigureAwait(false))
         {
             return;

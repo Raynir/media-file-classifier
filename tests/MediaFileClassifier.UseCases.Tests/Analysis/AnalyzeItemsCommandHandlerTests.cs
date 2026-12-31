@@ -34,6 +34,30 @@ public sealed class AnalyzeItemsCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ItemMaxFrames_LimitsOnlyThoseItems_AndKeepsTheirAnalyzers()
+    {
+        var scheduler = new RecordingScheduler();
+        var handler = new AnalyzeItemsCommandHandler(new FakeJobSystem(scheduler), NullLogger<AnalyzeItemsCommandHandler>.Instance);
+        Id<MediaItem> plain = Id<MediaItem>.New(), limited = Id<MediaItem>.New(), limitedOwn = Id<MediaItem>.New();
+        var command = new AnalyzeItemsCommand([plain, limited, limitedOwn], ["ocr"])
+        {
+            Staged = true,
+            ItemAnalyzers = new Dictionary<Id<MediaItem>, IReadOnlyList<string>> { [limitedOwn] = ["embedding"] },
+            ItemMaxFrames = new Dictionary<Id<MediaItem>, int> { [limited] = 16, [limitedOwn] = 16 },
+        };
+
+        await handler.Handle(command, Token);
+
+        Assert.Equal(
+            [
+                "{\"analyzers\":[\"ocr\"],\"staged\":true}",
+                "{\"analyzers\":[\"ocr\"],\"staged\":true,\"maxFrames\":16}",
+                "{\"analyzers\":[\"embedding\"],\"staged\":true,\"maxFrames\":16}",
+            ],
+            Assert.Single(scheduler.Requests).WorkItems.Select(work => work.Payload));
+    }
+
+    [Fact]
     public async Task Handle_ItemAnalyzers_GiveEachItemItsOwnPayload_AndLeaveOutItemsWithNone()
     {
         var scheduler = new RecordingScheduler();

@@ -68,6 +68,52 @@ public sealed class FramePixelStoreTests
     }
 
     [Fact]
+    public void Add_KeepsTheReservedSpaceFree_AndStopsAtTheFrameThatWouldTakeIt()
+    {
+        using var folder = new TemporaryFolder();
+        long? free = FramePixelStore.ReservedSpace + 4;
+        using var store = new FramePixelStore(0, () => FramePixelStore.OpenFile(folder.Path), () => free);
+
+        // Exactly the reserve stays free.
+        var kept = store.Add([1, 2, 3, 4]);
+        free = FramePixelStore.ReservedSpace + 3;
+        var error = Assert.Throws<FrameStorageException>(() => store.Add([5, 6, 7, 8]));
+
+        Assert.Contains("1 GB", error.Message, StringComparison.Ordinal);
+        Assert.Equal([1, 2, 3, 4], kept.Read().ToArray());
+        Assert.Equal(4, new FileInfo(Assert.Single(Directory.GetFiles(folder.Path))).Length);
+    }
+
+    [Fact]
+    public void Add_WithinTheMemoryLimit_DoesntAskForFreeSpace()
+    {
+        using var store = new FramePixelStore(4, freeSpace: () => throw new InvalidOperationException("No file is needed."));
+
+        Assert.Equal([1, 2, 3, 4], store.Add([1, 2, 3, 4]).Read().ToArray());
+    }
+
+    [Fact]
+    public void Add_TheFreeSpaceIsUnknown_WritesTheFrame()
+    {
+        using var folder = new TemporaryFolder();
+        using var store = new FramePixelStore(0, () => FramePixelStore.OpenFile(folder.Path), () => null);
+
+        Assert.Equal([1, 2], store.Add([1, 2]).Read().ToArray());
+    }
+
+    [Fact]
+    public void FreeSpace_IsKnownForALocalFolder_AndUnknownForAShare()
+    {
+        using var folder = new TemporaryFolder();
+
+        Assert.True(FramePixelStore.FreeSpace(folder.Path) > 0);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Null(FramePixelStore.FreeSpace(@"\\server\share\temp"));
+        }
+    }
+
+    [Fact]
     public void Dispose_DeletesTheFile_AndItsPixelsCantBeReadAnyMore()
     {
         using var folder = new TemporaryFolder();

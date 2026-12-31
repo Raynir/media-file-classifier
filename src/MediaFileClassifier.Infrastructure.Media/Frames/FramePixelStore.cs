@@ -10,7 +10,12 @@ namespace MediaFileClassifier.Infrastructure.Media.Frames;
 /// </summary>
 /// <param name="memoryLimit">The most bytes to keep in memory.</param>
 /// <param name="openFile">Opens the temporary file, or <c>null</c> for one in the system's temporary folder.</param>
-internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.DefaultMemoryLimit, Func<SafeFileHandle>? openFile = null) : IDisposable
+/// <param name="freeSpace">
+/// Gets the free bytes on the file's drive, or <c>null</c> when they can't be told; <c>null</c> to ask the drive of the
+/// system's temporary folder.
+/// </param>
+internal sealed class FramePixelStore(
+    long memoryLimit = FramePixelStore.DefaultMemoryLimit, Func<SafeFileHandle>? openFile = null, Func<long?>? freeSpace = null) : IDisposable
 {
     /// <summary>
     /// The most bytes kept in memory. The 16 frames of the default limit fit at any shape (1024 x 1024 takes 4.2 MB), so
@@ -18,6 +23,13 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
     /// </summary>
     public const long DefaultMemoryLimit = 80_000_000;
 
+    /// <summary>
+    /// The bytes that always stay free on the file's drive, often the system's: a frame that would take them isn't
+    /// written.
+    /// </summary>
+    public const long ReservedSpace = 1_000_000_000;
+
+    private readonly Func<long?> freeSpace = freeSpace ?? (() => FreeSpace(Path.GetTempPath()));
     private readonly Func<SafeFileHandle> openFile = openFile ?? (() => OpenFile(Path.GetTempPath()));
     private readonly List<StoredPixels> inMemory = [];
     private SafeFileHandle? file;
@@ -47,11 +59,28 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
         FileOptions.DeleteOnClose);
 
     /// <summary>
+    /// Gets the free bytes on a folder's drive: the drive in its path, also when the folder is a link to another one.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>The bytes, or <c>null</c> when they can't be told, e.g. for a network share.</returns>
+    public static long? FreeSpace(string folder)
+    {
+        try
+        {
+            return new DriveInfo(folder).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Stores a frame's pixels.
     /// </summary>
     /// <param name="pixels">The pixels, copied.</param>
     /// <returns>The stored pixels, readable until the store is disposed.</returns>
-    /// <exception cref="FrameStorageException">The temporary file can't be written, e.g. the disk is full.</exception>
+    /// <exception cref="FrameStorageException">The temporary file can't be written, or its drive would have less than <see cref="ReservedSpace"/> left.</exception>
     public FramePixels Add(ReadOnlySpan<byte> pixels)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -104,6 +133,12 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
 
     private long Write(SafeFileHandle target, ReadOnlySpan<byte> pixels)
     {
+        // Asked for every frame: other videos and programs write to the drive too.
+        if (freeSpace() is { } free && free - pixels.Length < ReservedSpace)
+        {
+            throw new IOException($"Less than 1 GB would stay free on the drive of {Path.GetTempPath()}");
+        }
+
         var offset = bytesInFile;
         RandomAccess.Write(target, pixels, offset);
         bytesInFile += pixels.Length;

@@ -36,6 +36,12 @@ public sealed partial class FrameSampler(
     internal const int MaxConsecutiveTimeouts = 2;
 
     /// <summary>
+    /// After this many positions in a row without a readable frame, the remaining ones are skipped: a damaged file can
+    /// claim a duration of years. More than the default 16 frames, so it never applies to those.
+    /// </summary>
+    internal const int MaxConsecutiveMisses = 20;
+
+    /// <summary>
     /// Gets what creates the store of an item's pixels; tests replace it.
     /// </summary>
     internal Func<FramePixelStore> CreateStore { get; init; } = () => new FramePixelStore();
@@ -103,9 +109,18 @@ public sealed partial class FrameSampler(
         var selector = new FrameSelector<Candidate>(options);
         Exception? lastError = null;
         var timeouts = 0;
+        var misses = 0;
         var buffer = new MemoryStream();
         foreach (var position in await PositionsAsync(content, folder, file.Path, metadata.Duration, options, cancellationToken).ConfigureAwait(false))
         {
+            if (misses >= MaxConsecutiveMisses)
+            {
+                LogStoppedReading(logger, content.ItemId.Value, misses, position);
+                break;
+            }
+
+            // Until this position gives a frame.
+            misses++;
             SKBitmap? frame;
             try
             {
@@ -128,6 +143,7 @@ public sealed partial class FrameSampler(
 
             if (frame is not null)
             {
+                misses = 0;
                 using (frame)
                 {
                     Offer(selector, store, frame, position, frameNumber: null);
@@ -245,6 +261,9 @@ public sealed partial class FrameSampler(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't detect the scenes of item {ItemId}; its keyframes are spread evenly")]
     private static partial void LogSceneDetectionFailed(ILogger logger, Guid itemId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stopped reading item {ItemId} before {Position}: {Misses} positions in a row had no frame")]
+    private static partial void LogStoppedReading(ILogger logger, Guid itemId, int misses, TimeSpan position);
 
     private sealed record Candidate(TimeSpan Timestamp, int? FrameNumber, ulong Hash, int Width, int Height)
     {

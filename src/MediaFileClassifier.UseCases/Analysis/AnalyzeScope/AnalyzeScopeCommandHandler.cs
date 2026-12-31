@@ -1,4 +1,5 @@
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
@@ -22,7 +23,12 @@ public sealed class AnalyzeScopeCommandHandler(ISender sender) : IRequestHandler
         }
 
         var description = request.Description ?? Describe(request.Scope, items.Count);
-        var command = new AnalyzeItemsCommand(items.ItemIds, request.Analyzers, description) { ItemAnalyzers = items.ItemAnalyzers, Staged = request.Staged };
+        var command = new AnalyzeItemsCommand(items.ItemIds, request.Analyzers, description)
+        {
+            ItemAnalyzers = items.ItemAnalyzers,
+            Staged = request.Staged,
+            ItemMaxFrames = request.ReduceLongVideos ? items.LongVideos.ToDictionary(video => video.ItemId, _ => VideoFrameLimit.ReducedFrames) : null,
+        };
         var jobId = await sender.Send(command, cancellationToken).ConfigureAwait(false);
         return new AnalyzeScopeResult(jobId, items.Count);
     }

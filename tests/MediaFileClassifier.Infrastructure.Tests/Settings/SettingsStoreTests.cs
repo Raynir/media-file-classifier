@@ -43,6 +43,45 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Contains("\"test.day\": \"friday\"", File.ReadAllText(appPaths.SettingsFile), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(256)]
+    public void MaxVideoFrames_AllowedValue_IsReadBackAfterARestart(int value)
+    {
+        CreateStore().SetValue(KeyframeSettings.MaxVideoFrames, value);
+
+        Assert.Equal(value, CreateStore().Get(KeyframeSettings.MaxVideoFrames));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(257)]
+    public void MaxVideoFrames_OutOfRange_CantBeSet(int value)
+    {
+        var error = KeyframeSettings.MaxVideoFrames.Validate(value);
+
+        Assert.Equal("SettingError_Range", error?.MessageKey);
+        Assert.Throws<ArgumentException>(() => CreateStore().SetValue(KeyframeSettings.MaxVideoFrames, value));
+    }
+
+    [Theory]
+    [InlineData("3")]
+    [InlineData("257")]
+    [InlineData("-1")]
+    [InlineData("16.5")]
+    [InlineData("\"many\"")]
+    public void MaxVideoFrames_InvalidStoredValue_IsTheDefault(string stored)
+    {
+        using var json = JsonDocument.Parse(stored);
+        var service = CreateService();
+        service.Update(settings => settings with { Values = settings.Values.With(KeyframeSettings.MaxVideoFrames.Key, json.RootElement.Clone()) });
+
+        Assert.Equal(16, CreateStore().Get(KeyframeSettings.MaxVideoFrames));
+    }
+
     [Fact]
     public void SetValue_KeepsOtherAppSettings()
     {

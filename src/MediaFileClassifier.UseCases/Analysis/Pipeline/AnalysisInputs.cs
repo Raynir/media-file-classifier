@@ -66,6 +66,12 @@ public sealed class AnalysisInputs : IDisposable
     }
 
     /// <summary>
+    /// Gets the most frames of this one analysis, which only ever lowers the setting's limit; <see langword="null"/>
+    /// for none (D1386).
+    /// </summary>
+    public int? MaxFrames { get; init; }
+
+    /// <summary>
     /// Gets the item's content.
     /// </summary>
     public MediaContent Content { get; }
@@ -164,7 +170,7 @@ public sealed class AnalysisInputs : IDisposable
             return frames;
         }
 
-        frames = await keyframeSampler.SampleAndStoreAsync(library, Content, Format, Metadata, cancellationToken).ConfigureAwait(false);
+        frames = await keyframeSampler.SampleAndStoreAsync(library, Content, Format, Metadata, MaxFrames, cancellationToken).ConfigureAwait(false);
         return frames;
     }
 

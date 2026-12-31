@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediatR;
@@ -43,7 +44,7 @@ public sealed partial class AnalyzeItemsCommandHandler(IJobSystem jobs, ILogger<
         var work = itemIds.Select(itemId => new WorkItemRequest(
             AnalysisStages.Item,
             itemId,
-            perItem is not null && perItem.TryGetValue(itemId, out var analyzers) ? AnalysisPayload.Serialize(analyzers, request.Staged, request.ReturnToReview) : payload)).ToList();
+            PayloadOf(itemId))).ToList();
         var description = request.Description ?? (itemIds.Count == 1 ? "Analyze 1 item" : $"Analyze {itemIds.Count} items");
         if (request.Staged)
         {
@@ -53,6 +54,17 @@ public sealed partial class AnalyzeItemsCommandHandler(IJobSystem jobs, ILogger<
         return await scheduler.EnqueueJobAsync(
             new JobRequest(AnalysisStages.AnalysisJob, description, request.Priority, work) { ItemIds = itemIds },
             cancellationToken).ConfigureAwait(false);
+
+        // Most items share one payload; only those with analyzers or a frame limit of their own get another.
+        string? PayloadOf(Id<MediaItem> itemId)
+        {
+            IReadOnlyList<string>? own = null;
+            var hasOwn = perItem is not null && perItem.TryGetValue(itemId, out own);
+            int? maxFrames = request.ItemMaxFrames is { } limits && limits.TryGetValue(itemId, out var limit) ? limit : null;
+            return hasOwn || maxFrames is not null
+                ? AnalysisPayload.Serialize(hasOwn ? own : request.Analyzers, request.Staged, request.ReturnToReview, maxFrames)
+                : payload;
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Background processing isn't running, so {Count} items aren't analyzed")]

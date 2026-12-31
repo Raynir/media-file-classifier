@@ -42,6 +42,12 @@ public sealed record AnalyzeItemsCommand(
     public bool ReturnToReview { get; init; }
 
     /// <summary>
+    /// Gets the most frames to read of single videos this time, e.g. of the long ones when the user chose fewer for them
+    /// (D1386). It only ever lowers the setting's limit. Videos left out follow the setting.
+    /// </summary>
+    public IReadOnlyDictionary<Id<MediaItem>, int>? ItemMaxFrames { get; init; }
+
+    /// <summary>
     /// Gets the scheduler to queue the job in, for a job, whose library may be closing; <see langword="null"/> for the
     /// open library's.
     /// </summary>

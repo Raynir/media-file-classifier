@@ -173,6 +173,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
 
         var staged = AnalysisPayload.ReadStaged(context.WorkItem.Payload);
         var returnToReview = AnalysisPayload.ReadReturnToReview(context.WorkItem.Payload);
+        var maxFrames = AnalysisPayload.ReadMaxFrames(context.WorkItem.Payload);
         var analyzed = false;
         AnalysisInputs? inputs = null;
         var previous = (await library.AnalyzerStates.GetForItemAsync(itemId, cancellationToken).ConfigureAwait(false))
@@ -202,7 +203,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
 
                 // Prepared only when an analyzer runs, so a retry with nothing left to do doesn't touch the file. A file
                 // that can't be opened fails the whole item, not one analyzer.
-                inputs ??= await PrepareAsync(library, item, requested, cancellationToken).ConfigureAwait(false);
+                inputs ??= await PrepareAsync(library, item, requested, maxFrames, cancellationToken).ConfigureAwait(false);
                 try
                 {
                     var result = await analyzers[key].RunAsync(new AnalyzerContext(library, item, inputs, settings) { Staged = staged, JobId = context.WorkItem.JobId }, cancellationToken).ConfigureAwait(false);
@@ -410,7 +411,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         return AnalyzerState.Failed(itemId, analyzer, reason, exception.Message, kind, isRetryable, now);
     }
 
-    private async Task<AnalysisInputs> PrepareAsync(IOpenLibrary library, MediaItem item, List<AnalyzerSettings> requested, CancellationToken cancellationToken)
+    private async Task<AnalysisInputs> PrepareAsync(IOpenLibrary library, MediaItem item, List<AnalyzerSettings> requested, int? maxFrames, CancellationToken cancellationToken)
     {
         var folder = await library.Folders.GetAsync(item.FolderId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The item's folder isn't in the library.");
@@ -447,7 +448,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         };
         var size = requested.Where(settings => settings.Enabled)
             .Aggregate(new InputSize(0, 0), (union, settings) => union.Union(analyzers[settings.Analyzer].InputSize));
-        return new AnalysisInputs(decoder, keyframeSampler, library, content, format, metadata, size);
+        return new AnalysisInputs(decoder, keyframeSampler, library, content, format, metadata, size) { MaxFrames = maxFrames };
     }
 
     private async Task UpdateItemStatusAsync(

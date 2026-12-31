@@ -18,7 +18,7 @@ namespace MediaFileClassifier.UseCases.Analysis.Keyframes;
 /// </summary>
 /// <param name="frameSampler">Samples the keyframes.</param>
 /// <param name="keyframeThumbnails">Stores the keyframes' pictures for the preview's strip, or <see langword="null"/> for none.</param>
-/// <param name="settings">Gets the settings that tell how to detect scenes (<see cref="KeyframeSettings"/>), or <see langword="null"/> for the defaults.</param>
+/// <param name="settings">Gets the settings that tell how many frames to read and how to detect scenes (<see cref="KeyframeSettings"/>), or <see langword="null"/> for the defaults.</param>
 public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThumbnails? keyframeThumbnails = null, Func<ISettingsStore>? settings = null)
 {
     private readonly IFrameSampler frameSampler = frameSampler ?? throw new ArgumentNullException(nameof(frameSampler));
@@ -31,6 +31,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
     /// <param name="content">The item's content.</param>
     /// <param name="format">The detected format.</param>
     /// <param name="metadata">The item's technical metadata (duration, orientation).</param>
+    /// <param name="maxFrames">The most frames of this one analysis, which only ever lowers the setting's limit; <see langword="null"/> for none.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The stored keyframes, in time order, whose pixels are readable until it is disposed, and the sampling warnings.</returns>
     public async Task<FrameInputs> SampleAndStoreAsync(
@@ -38,6 +39,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
         MediaContent content,
         MediaFormatDetection format,
         TechnicalMetadata metadata,
+        int? maxFrames,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(library);
@@ -45,7 +47,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
         ArgumentNullException.ThrowIfNull(format);
         ArgumentNullException.ThrowIfNull(metadata);
 
-        var sample = await frameSampler.SampleAsync(content, format, metadata, Options(), cancellationToken).ConfigureAwait(false);
+        var sample = await frameSampler.SampleAsync(content, format, metadata, Options(maxFrames), cancellationToken).ConfigureAwait(false);
         if (sample.Frames.Count == 0)
         {
             return new FrameInputs([], sample.Warnings, sample);
@@ -70,11 +72,12 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
     }
 
     // Read for each item, so a changed setting applies to the next one.
-    private FrameSamplingOptions Options()
+    private FrameSamplingOptions Options(int? maxFrames)
     {
         var store = settings?.Invoke();
         return FrameSamplingOptions.Default with
         {
+            MaxFrames = VideoFrameLimit.Resolve(store, maxFrames),
             DetectScenes = store?.Get(KeyframeSettings.DetectScenes) ?? true,
             FullSceneDetectionLimit = TimeSpan.FromMinutes(store?.Get(KeyframeSettings.FullDetectionMinutes) ?? KeyframeSettings.DefaultFullDetectionMinutes),
         };

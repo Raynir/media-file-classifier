@@ -6,6 +6,8 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Added
 
+- Settings ▸ Processing ▸ Most frames per video (MFC-1240): 4 to 256, or No limit; 16 by default. Long videos are warned about, and an analysis you start that would read more than 256 frames of a video asks first and offers 16 for this time (MFC-1246).
+- After the frame limit is raised, Settings shows how many analysed videos may get more frames and can analyse their search index and text again (MFC-1246).
 - Notification history (MFC-213): results of background work, every warning and error, and update news are kept for 30 days, at most 200 per library and 200 for the app, also while informational notifications are off. They are stored in the app data folder, not in the library. A bell at the right end of the status bar counts the unread ones; it, View ▸ Notifications or Ctrl+Shift+N opens a panel with their buttons, removing, and Clear all with Undo.
 - Keep processing in the system tray (MFC-195): closing the window while work remains asks whether to keep running, quit or stay. A hidden app has an icon in the notification area with its progress, Open, Pause or Resume, and Quit, and starting the app again brings its window back.
 - Settings ▸ General ▸ When I close the window: Ask, Quit, Keep running while work remains, or Always keep running. It replaces "Ask before quitting while processing", whose off value becomes Quit (MFC-610).

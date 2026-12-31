@@ -728,6 +728,18 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
             return newest;
         }
 
+        // The scope is read as of now, so Recently imported can be empty while an earlier search still shows its hits.
+        if (newest is null)
+        {
+            foreach (var id in await AllIdsAsync(search, cancellationToken).ConfigureAwait(false))
+            {
+                if (newest is not { } latest || !ItemSelection.IsUpTo(id, latest))
+                {
+                    newest = id;
+                }
+            }
+        }
+
         // Every result is in the browse scope, whose newest item is first in the item list; the pinned source of a
         // "find similar" search may come from outside it.
         if (search.PinnedSource is { } similar && (newest is not { } scopeNewest || !ItemSelection.IsUpTo(similar.ItemId, scopeNewest)))

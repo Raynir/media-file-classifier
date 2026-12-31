@@ -89,6 +89,11 @@ public sealed partial class ViewerViewModel
     internal Task Stepping { get; private set; } = Task.CompletedTask;
 
     /// <summary>
+    /// Gets a value indicating whether the shown item's time is running, for tests.
+    /// </summary>
+    internal bool IsTiming { get; private set; }
+
+    /// <summary>
     /// Starts the slideshow, or stops it.
     /// </summary>
     /// <returns>A task that completes when it started or stopped.</returns>
@@ -254,8 +259,16 @@ public sealed partial class ViewerViewModel
         IntervalSeconds = IntervalChoices.Contains(seconds) ? seconds : DefaultInterval;
     }
 
+    private Task StayAsync(TimeSpan time, CancellationToken token)
+    {
+        var stay = Task.Delay(time, clock, token);
+        IsTiming = true;
+        return stay;
+    }
+
     private void StopStep()
     {
+        IsTiming = false;
         step?.Cancel();
         step?.Dispose();
         step = null;
@@ -288,7 +301,7 @@ public sealed partial class ViewerViewModel
 
             if (itemFailed)
             {
-                await Task.Delay(TimeSpan.FromSeconds(IntervalSeconds), clock, token);
+                await StayAsync(TimeSpan.FromSeconds(IntervalSeconds), token);
             }
             else if (item.MediaType == MediaType.Video && Video is { } video)
             {
@@ -296,7 +309,7 @@ public sealed partial class ViewerViewModel
             }
             else
             {
-                await Task.Delay(StayTime(TimeSpan.FromSeconds(IntervalSeconds), Animation?.LoopDuration ?? TimeSpan.Zero), clock, token);
+                await StayAsync(StayTime(TimeSpan.FromSeconds(IntervalSeconds), Animation?.LoopDuration ?? TimeSpan.Zero), token);
             }
 
             token.ThrowIfCancellationRequested();
@@ -305,6 +318,13 @@ public sealed partial class ViewerViewModel
             failures = itemFailed ? failures + 1 : 0;
             if (sequence is not { } items)
             {
+                return;
+            }
+
+            // The others were removed meanwhile: one item is no slideshow.
+            if (items.Count < 2)
+            {
+                StopSlideshow();
                 return;
             }
 
@@ -348,16 +368,20 @@ public sealed partial class ViewerViewModel
     private async Task PlayToEndAsync(Details.VideoPlayerViewModel video, CancellationToken token)
     {
         var asked = false;
+
+        // Ended before its turn, e.g. watched and then the slideshow started: play it again.
+        var again = video.State == PlaybackState.Ended;
         while (true)
         {
             var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             videoChanged = changed;
-            if (itemFailed || video.State is PlaybackState.Failed or PlaybackState.Ended)
+            again &= video.State == PlaybackState.Ended;
+            if (itemFailed || video.State == PlaybackState.Failed || (video.State == PlaybackState.Ended && !again))
             {
                 break;
             }
 
-            if (!asked && video.State == PlaybackState.Paused && video.TogglePlayCommand.CanExecute(null))
+            if (!asked && (again || video.State == PlaybackState.Paused) && video.TogglePlayCommand.CanExecute(null))
             {
                 asked = true;
                 video.TogglePlayCommand.Execute(null);
@@ -372,7 +396,7 @@ public sealed partial class ViewerViewModel
         if (itemFailed || video.State == PlaybackState.Failed)
         {
             itemFailed = true;
-            await Task.Delay(TimeSpan.FromSeconds(IntervalSeconds), clock, token);
+            await StayAsync(TimeSpan.FromSeconds(IntervalSeconds), token);
         }
     }
 

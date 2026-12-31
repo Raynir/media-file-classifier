@@ -51,6 +51,7 @@ public sealed partial class ViewerViewModelTests
 
         bed.Viewer.SetInterval(10);
         bed.Viewer.SetInterval(7);
+        await TimingAsync(bed);
 
         Assert.Equal(10, bed.Viewer.IntervalSeconds);
         Assert.Equal(10, bed.Settings.Current.ViewerSlideshowSeconds);
@@ -74,6 +75,7 @@ public sealed partial class ViewerViewModelTests
 
         bed.Viewer.TogglePlay();
         Assert.Equal(1, bed.Screen.Held);
+        await TimingAsync(bed);
         await MovedOnAsync(bed, Interval, "1");
     });
 
@@ -209,7 +211,7 @@ public sealed partial class ViewerViewModelTests
         var player = await StartVideoSlideshowAsync(bed);
 
         player.SetState(PlaybackState.Failed, error: "No video frame");
-        await TestWait.UntilAsync(() => bed.Viewer.HasProblem, () => "the failure to show");
+        await TestWait.UntilAsync(() => bed.Viewer.IsTiming, () => "the failed video's time to start");
 
         await MovedOnAsync(bed, Interval, "1");
     });
@@ -323,6 +325,51 @@ public sealed partial class ViewerViewModelTests
         Assert.Single(bed.ViewerPlayers.Players);
     });
 
+    [Fact]
+    public Task Slideshow_Paused_AnAnimationArrivesPaused() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this) { File = "gif-variable-delays.gif", Type = MediaType.AnimatedImage };
+        await StartSlideshowAsync(bed);
+        bed.Viewer.ToggleSlideshowPause();
+
+        await bed.Viewer.NextAsync();
+        await LoadedAsync(bed);
+
+        Assert.False(bed.Viewer.Animation!.IsPlaying);
+    });
+
+    [Fact]
+    public Task Slideshow_OnAnEndedVideo_PlaysItAgain() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this) { File = "video.mp4", Type = MediaType.Video };
+        await bed.ShowAsync();
+        var player = await OpenedPlayerAsync(bed);
+        player.SetState(PlaybackState.Ended, TimeSpan.FromMinutes(1));
+        await TestWait.UntilAsync(() => bed.Viewer.Video!.State == PlaybackState.Ended, () => "the video to end");
+        await bed.Viewer.Sequencing;
+
+        await bed.Viewer.StartSlideshowAsync();
+
+        await TestWait.UntilAsync(() => player.Requests.Contains("Play"), () => "the video to be played again");
+        Assert.Equal("0", bed.Shown);
+    });
+
+    [Fact]
+    public Task Slideshow_TheOtherResultsRemoved_Stops() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await StartSlideshowAsync(bed);
+        bed.Removed.Add(bed.Source.Ids[1]);
+        bed.Removed.Add(bed.Source.Ids[2]);
+
+        Elapse(bed, Interval);
+        await TimingAsync(bed);
+        Elapse(bed, Interval);
+
+        await TestWait.UntilAsync(() => !bed.Viewer.IsSlideshow, () => "the slideshow to stop");
+        Assert.Equal("0", bed.Shown);
+    });
+
     [Theory]
     [InlineData(5, 0, 5)]
     [InlineData(5, 2, 5)]
@@ -346,9 +393,14 @@ public sealed partial class ViewerViewModelTests
             },
             () => "the item to load");
 
-        // The slideshow starts the item's time now.
-        Dispatcher.UIThread.RunJobs();
+        await TimingAsync(bed);
     }
+
+    // The slideshow starts the item's time a few continuations after it's shown.
+    private static Task TimingAsync(Bed bed) => TestWait.UntilAsync(
+        () => !bed.Viewer.IsSlideshow || bed.Viewer.IsSlideshowPaused || bed.Viewer.Video is { IsPlaying: true } || bed.Viewer.IsTiming
+            || (bed.Viewer.Item?.MediaType == MediaType.Video && !bed.Viewer.HasProblem),
+        () => "the item's time to start");
 
     private static void Elapse(Bed bed, TimeSpan time)
     {
@@ -367,7 +419,7 @@ public sealed partial class ViewerViewModelTests
     {
         await bed.ShowAsync();
         await bed.Viewer.StartSlideshowAsync();
-        Dispatcher.UIThread.RunJobs();
+        await TimingAsync(bed);
     }
 
     private static async Task<Testing.Media.FakePreviewPlayer> OpenedPlayerAsync(Bed bed)

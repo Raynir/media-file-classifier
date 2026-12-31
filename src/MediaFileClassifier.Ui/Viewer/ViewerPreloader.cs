@@ -69,8 +69,9 @@ internal sealed partial class ViewerPreloader(
     /// Hands over an item's picture, loaded or on its way; the caller then owns it.
     /// </summary>
     /// <param name="item">The item, as it is now.</param>
+    /// <param name="cancellationToken">Cancels a load still on its way.</param>
     /// <returns>The load, or <see langword="null"/> if it hasn't started.</returns>
-    public Task<PreviewImage?>? Take(ItemDetails item)
+    public Task<PreviewImage?>? Take(ItemDetails item, CancellationToken cancellationToken)
     {
         if (!entries.Remove(item.Id, out var entry))
         {
@@ -84,8 +85,15 @@ internal sealed partial class ViewerPreloader(
             return null;
         }
 
+        cancellationToken.Register(entry.Cancel.Cancel);
         return entry.Load;
     }
+
+    /// <summary>
+    /// Disposes a picture that was taken and then not shown.
+    /// </summary>
+    /// <param name="load">What <see cref="Take"/> handed over.</param>
+    public static void Discard(Task<PreviewImage?> load) => _ = DisposeLoadedAsync(load);
 
     /// <summary>
     /// Drops everything.

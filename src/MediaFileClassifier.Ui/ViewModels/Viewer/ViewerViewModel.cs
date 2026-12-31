@@ -775,10 +775,13 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         IsBusy = false;
         var spinning = CancellationTokenSource.CreateLinkedTokenSource(token);
         _ = ShowBusyAsync(spinning.Token);
+
+        // Loaded ahead and not yet shown: whoever leaves without showing it disposes it.
+        Task<PreviewImage?>? early = null;
         try
         {
             var canShowOriginal = PreviewLoader.CanShowOriginal(item);
-            var early = canShowOriginal ? ahead.Take(item) : null;
+            early = canShowOriginal ? ahead.Take(item, token) : null;
             if (!canShowOriginal)
             {
                 // Only the thumbnail will show, so it fits and zooms in its own pixels.
@@ -812,11 +815,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
             {
                 if (token.IsCancellationRequested)
                 {
-                    picture.Dispose();
                     return;
                 }
 
                 SetPreview(picture);
+                early = null;
                 loaded = true;
             }
 
@@ -853,6 +856,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         }
         finally
         {
+            if (early is not null)
+            {
+                ViewerPreloader.Discard(early);
+            }
+
             await spinning.CancelAsync();
             spinning.Dispose();
             if (ReferenceEquals(loading, load))
@@ -906,6 +914,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         }
 
         Animation = new AnimatedPreviewViewModel(animation, clock, localizer);
+        if (IsSlideshowPaused)
+        {
+            Animation.Pause();
+        }
+
         return true;
     }
 

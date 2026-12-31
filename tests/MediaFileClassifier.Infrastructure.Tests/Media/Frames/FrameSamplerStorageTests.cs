@@ -97,13 +97,13 @@ public sealed class FrameSamplerStorageTests : IDisposable
     [Fact]
     public async Task SampleAsync_TheTemporaryFolderIsFull_GivesItsOwnWarning()
     {
-        var hresult = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;
-        var sampler = Sampler(() => new FramePixelStore(0, () => throw new IOException("There is not enough space on the disk.", hresult)));
+        var sampler = Sampler(() => new FramePixelStore(0, () => throw new IOException("There is not enough space on the disk.")));
 
         using var sample = await SampleAsync(sampler, SampleMedia.AnimatedGif, Token);
 
         Assert.Empty(sample.Frames);
-        Assert.Equal(FrameSamplingWarnings.FrameSamplingDiskFull, Assert.Single(sample.Warnings).Code);
+        var warning = Assert.Single(sample.Warnings);
+        Assert.Equal((FrameSamplingWarnings.FrameSamplingStorageFailed, "There is not enough space on the disk."), (warning.Code, warning.Detail));
     }
 
     private static object Facts(SampledFrame frame) => (frame.Index, frame.Timestamp, frame.FrameNumber, frame.PerceptualHash, frame.Width, frame.Height);

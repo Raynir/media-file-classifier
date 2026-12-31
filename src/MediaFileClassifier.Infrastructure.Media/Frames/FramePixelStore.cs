@@ -4,9 +4,9 @@ using Microsoft.Win32.SafeHandles;
 namespace MediaFileClassifier.Infrastructure.Media.Frames;
 
 /// <summary>
-/// Holds the pixels of one item's kept frames within a fixed amount of memory, however many there are (MFC-1244): the
-/// first ones in memory, and once <see cref="DefaultMemoryLimit"/> is reached the rest, uncompressed, in one temporary
-/// file. The system deletes the file when it's closed, on Windows also after a crash.
+/// Holds the pixels of one item's kept frames within a fixed amount of memory, however many there are (MFC-1244). Up to
+/// <see cref="DefaultMemoryLimit"/> they stay in memory. Past it all of them move to one temporary file, uncompressed,
+/// so the memory is free for the analyzers. The system deletes the file when it's closed, on Windows also after a crash.
 /// </summary>
 /// <param name="memoryLimit">The most bytes to keep in memory.</param>
 /// <param name="openFile">Opens the temporary file, or <c>null</c> for one in the system's temporary folder.</param>
@@ -19,6 +19,7 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
     public const long DefaultMemoryLimit = 80_000_000;
 
     private readonly Func<SafeFileHandle> openFile = openFile ?? (() => OpenFile(Path.GetTempPath()));
+    private readonly List<StoredPixels> inMemory = [];
     private SafeFileHandle? file;
     private long bytesInFile;
     private bool disposed;
@@ -27,6 +28,11 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
     /// Gets how many bytes are kept in memory.
     /// </summary>
     public long BytesInMemory { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether no frame was added.
+    /// </summary>
+    public bool IsEmpty => file is null && inMemory.Count == 0;
 
     /// <summary>
     /// Creates a temporary file that is deleted when its handle is closed.
@@ -45,22 +51,33 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
     /// </summary>
     /// <param name="pixels">The pixels, copied.</param>
     /// <returns>The stored pixels, readable until the store is disposed.</returns>
-    /// <exception cref="IOException">The temporary file can't be written, e.g. the disk is full.</exception>
+    /// <exception cref="FrameStorageException">The temporary file can't be written, e.g. the disk is full.</exception>
     public FramePixels Add(ReadOnlySpan<byte> pixels)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
 
-        if (BytesInMemory + pixels.Length <= memoryLimit)
+        if (file is null && BytesInMemory + pixels.Length <= memoryLimit)
         {
+            var kept = new StoredPixels(pixels.ToArray());
+            inMemory.Add(kept);
             BytesInMemory += pixels.Length;
-            return FramePixels.InMemory(pixels.ToArray());
+            return kept;
         }
 
-        file ??= openFile();
-        var offset = bytesInFile;
-        RandomAccess.Write(file, pixels, offset);
-        bytesInFile += pixels.Length;
-        return new FilePixels(file, offset, pixels.Length);
+        try
+        {
+            if (file is null)
+            {
+                file = openFile();
+                MoveToFile(file);
+            }
+
+            return new StoredPixels(file, Write(file, pixels), pixels.Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new FrameStorageException(ex.Message, ex);
+        }
     }
 
     /// <inheritdoc />
@@ -70,16 +87,80 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
         file?.Dispose();
     }
 
-    private sealed class FilePixels(SafeFileHandle file, long offset, int length) : FramePixels
+    private void MoveToFile(SafeFileHandle target)
     {
-        public override int Length => length;
+        foreach (var pixels in inMemory)
+        {
+            pixels.MoveTo(target, Write(target, pixels.Read().Span));
+        }
+
+        inMemory.Clear();
+        BytesInMemory = 0;
+
+        // The arrays just dropped are large objects, which the runtime may keep until the analyzers have allocated as
+        // much again. One collection in the background, once per long video, keeps them from adding up.
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false);
+    }
+
+    private long Write(SafeFileHandle target, ReadOnlySpan<byte> pixels)
+    {
+        var offset = bytesInFile;
+        RandomAccess.Write(target, pixels, offset);
+        bytesInFile += pixels.Length;
+        return offset;
+    }
+
+    // In memory while there's an array, else in the file.
+    private sealed class StoredPixels : FramePixels
+    {
+        private byte[]? array;
+        private SafeFileHandle? file;
+        private long offset;
+
+        public StoredPixels(byte[] array)
+        {
+            this.array = array;
+            Length = array.Length;
+        }
+
+        public StoredPixels(SafeFileHandle file, long offset, int length)
+        {
+            Length = length;
+            MoveTo(file, offset);
+        }
+
+        public override int Length { get; }
+
+        public void MoveTo(SafeFileHandle newFile, long newOffset)
+        {
+            file = newFile;
+            offset = newOffset;
+            array = null;
+        }
 
         public override ReadOnlyMemory<byte> Read()
         {
-            var pixels = GC.AllocateUninitializedArray<byte>(length);
-            for (var read = 0; read < length;)
+            if (array is not null)
             {
-                var count = RandomAccess.Read(file, pixels.AsSpan(read), offset + read);
+                return array;
+            }
+
+            var pixels = GC.AllocateUninitializedArray<byte>(Length);
+            CopyTo(pixels);
+            return pixels;
+        }
+
+        public override void CopyTo(Span<byte> destination)
+        {
+            if (array is not null)
+            {
+                array.CopyTo(destination);
+                return;
+            }
+
+            for (var read = 0; read < Length;)
+            {
+                var count = RandomAccess.Read(file!, destination[read..Length], offset + read);
                 if (count == 0)
                 {
                     throw new EndOfStreamException("The temporary file of the frames is shorter than expected.");
@@ -87,8 +168,6 @@ internal sealed class FramePixelStore(long memoryLimit = FramePixelStore.Default
 
                 read += count;
             }
-
-            return pixels;
         }
     }
 }

@@ -85,6 +85,34 @@ internal sealed record AnalyzerContext(IOpenLibrary Library, MediaItem Item, Ana
 internal sealed record AnalyzerResult(AnalyzerState State, bool IsStored = false, Exception? Failure = null);
 
 /// <summary>
+/// The failure of an analyzer because a long video's frames couldn't be written to the temporary folder (MFC-1244).
+/// </summary>
+internal static class FrameStorage
+{
+    /// <summary>
+    /// Fails the analyzer if that is why there are no frames. It isn't retried by itself, since each try would read the
+    /// whole video again; the user retries it once there is room.
+    /// </summary>
+    /// <param name="context">The analyzer's context.</param>
+    /// <param name="key">The analyzer.</param>
+    /// <param name="warnings">The sampling warnings.</param>
+    /// <param name="clock">The clock.</param>
+    /// <returns>The failure, or <see langword="null"/> when the frames are missing for another reason.</returns>
+    public static AnalyzerResult? Failure(AnalyzerContext context, string key, IReadOnlyList<ExtractionWarning> warnings, TimeProvider clock)
+    {
+        if (warnings.FirstOrDefault(warning => warning.Code == FrameSamplingWarnings.FrameSamplingStorageFailed) is not { } warning)
+        {
+            return null;
+        }
+
+        var message = $"The temporary folder has no room for the frames of this video, or can't be written: {warning.Detail}";
+        return new AnalyzerResult(
+            AnalyzerState.Failed(context.Item.Id, key, warning.Code, message, null, isRetryable: true, clock.GetUtcNow()),
+            Failure: new MediaFileException(message) { IsPermanent = false, NeedsConfiguration = true });
+    }
+}
+
+/// <summary>
 /// Picks the provider an analyzer uses: the one its settings name, or the first one that runs on this platform.
 /// </summary>
 internal static class ProviderSelection
@@ -223,7 +251,7 @@ internal sealed class EmbeddingItemAnalyzer(ItemEmbeddingAnalyzer embedder, IAiP
             var frames = await context.Inputs.GetFramesAsync(cancellationToken).ConfigureAwait(false);
             if (frames.Frames.Count == 0)
             {
-                return NoFrames(context, frames.Warnings);
+                return FrameStorage.Failure(context, Key, frames.Warnings, clock) ?? NoFrames(context, frames.Warnings);
             }
 
             await embedder.EmbedKeyframesAsync(context.Library, itemId, frames.Frames, provider, cancellationToken).ConfigureAwait(false);
@@ -251,10 +279,7 @@ internal sealed class EmbeddingItemAnalyzer(ItemEmbeddingAnalyzer embedder, IAiP
             return new AnalyzerResult(state);
         }
 
-        // A full disk isn't retried by itself: each try would read the whole video again. The user retries it.
-        var failure = new MediaFileException(warning.Code == FrameSamplingWarnings.FrameSamplingDiskFull
-            ? $"There isn't enough free disk space in the temporary folder for the frames of this video: {warning.Detail}"
-            : $"No frames could be read from the file: {warning}.") { IsPermanent = true };
+        var failure = new MediaFileException($"No frames could be read from the file: {warning}.") { IsPermanent = true };
         return new AnalyzerResult(state, Failure: failure);
     }
 }
@@ -324,7 +349,8 @@ internal sealed class DescriberItemAnalyzer(IAiProviderRegistry registry, IProvi
             var frames = await context.Inputs.GetFramesAsync(cancellationToken).ConfigureAwait(false);
             if (frames.Frames.Count == 0)
             {
-                return ProviderSelection.Skip(context, Key, AnalyzerReasons.NoFrames, clock.GetUtcNow());
+                return FrameStorage.Failure(context, Key, frames.Warnings, clock)
+                    ?? ProviderSelection.Skip(context, Key, AnalyzerReasons.NoFrames, clock.GetUtcNow());
             }
 
             startedAt = clock.GetUtcNow();
@@ -534,7 +560,8 @@ internal sealed class OcrItemAnalyzer(IAiProviderRegistry registry, IProviderCir
             var frames = await context.Inputs.GetFramesAsync(cancellationToken).ConfigureAwait(false);
             if (frames.Frames.Count == 0)
             {
-                return ProviderSelection.Skip(context, Key, AnalyzerReasons.NoFrames, clock.GetUtcNow());
+                return FrameStorage.Failure(context, Key, frames.Warnings, clock)
+                    ?? ProviderSelection.Skip(context, Key, AnalyzerReasons.NoFrames, clock.GetUtcNow());
             }
 
             var texts = new List<string?>(frames.Frames.Count);

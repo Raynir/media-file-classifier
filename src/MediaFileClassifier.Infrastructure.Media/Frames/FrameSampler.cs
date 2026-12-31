@@ -35,11 +35,6 @@ public sealed partial class FrameSampler(
     /// </summary>
     internal const int MaxConsecutiveTimeouts = 2;
 
-    // Windows ERROR_HANDLE_DISK_FULL and ERROR_DISK_FULL, as HResults; ENOSPC elsewhere.
-    private const int HandleDiskFull = unchecked((int)0x80070027);
-    private const int DiskFull = unchecked((int)0x80070070);
-    private const int NoSpace = 28;
-
     /// <summary>
     /// Gets what creates the store of an item's pixels; tests replace it.
     /// </summary>
@@ -72,12 +67,9 @@ public sealed partial class FrameSampler(
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             LogFailed(logger, content.ItemId.Value, ex);
-            return FrameSample.Failed(new(IsDiskFull(ex) ? FrameSamplingWarnings.FrameSamplingDiskFull : FrameSamplingWarnings.FrameSamplingFailed, ex.Message));
+            return FrameSample.Failed(new(ex is FrameStorageException ? FrameSamplingWarnings.FrameSamplingStorageFailed : FrameSamplingWarnings.FrameSamplingFailed, ex.Message));
         }
     }
-
-    private static bool IsDiskFull(Exception exception) =>
-        exception is IOException && (OperatingSystem.IsWindows() ? exception.HResult is HandleDiskFull or DiskFull : exception.HResult == NoSpace);
 
     // The store goes to the caller with the frames, or is released here when there are none: a failure or a cancellation
     // leaves no temporary file.
@@ -225,9 +217,9 @@ public sealed partial class FrameSampler(
         {
             candidate.Pixels = store.Add(pixels);
         }
-        else if (statistics.IsBlankVideoFrame)
+        else if (statistics.IsBlankVideoFrame && store.IsEmpty)
         {
-            // Kept if every frame is blank. The selector holds at most one of these.
+            // Kept if every frame is blank, so not once another frame is kept. The selector holds at most one of these.
             candidate.Pixels = FramePixels.InMemory(pixels.ToArray());
         }
     }

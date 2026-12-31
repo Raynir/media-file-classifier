@@ -16,7 +16,8 @@ public static class FrameSamplingWarnings
     public const string FrameSamplingFfmpegUnavailable = nameof(FrameSamplingFfmpegUnavailable);
 
     /// <summary>
-    /// The temporary folder has no room for the frames of a long video (MFC-1244). Detail: the error.
+    /// The frames of a long video couldn't be written to the temporary folder, e.g. because its disk is full (MFC-1244).
+    /// Detail: the error.
     /// </summary>
-    public const string FrameSamplingDiskFull = nameof(FrameSamplingDiskFull);
+    public const string FrameSamplingStorageFailed = nameof(FrameSamplingStorageFailed);
 }

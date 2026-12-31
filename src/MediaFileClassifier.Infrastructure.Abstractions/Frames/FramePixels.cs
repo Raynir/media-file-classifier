@@ -26,6 +26,14 @@ public abstract class FramePixels
     /// <exception cref="IOException">The temporary file can't be read.</exception>
     public abstract ReadOnlyMemory<byte> Read();
 
+    /// <summary>
+    /// Copies the pixels without memory of their own in between.
+    /// </summary>
+    /// <param name="destination">Where to, at least <see cref="Length"/> bytes.</param>
+    /// <exception cref="ObjectDisposedException">The pixels were in the temporary file of a disposed <see cref="FrameSample"/>.</exception>
+    /// <exception cref="IOException">The temporary file can't be read.</exception>
+    public virtual void CopyTo(Span<byte> destination) => Read().Span.CopyTo(destination);
+
     private sealed class MemoryPixels(ReadOnlyMemory<byte> pixels) : FramePixels
     {
         public override int Length => pixels.Length;

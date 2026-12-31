@@ -11,6 +11,14 @@ public sealed class ImportExceptionClassifier : IExceptionClassifier
     /// <inheritdoc />
     public ClassifiedError? TryClassify(Exception exception) =>
         exception is MediaFileException file
-            ? new ClassifiedError(file.IsPermanent ? ErrorCategory.Permanent : ErrorCategory.Transient, file.Message, file)
+            ? new ClassifiedError(
+                file switch
+                {
+                    { NeedsConfiguration: true } => ErrorCategory.Configuration,
+                    { IsPermanent: true } => ErrorCategory.Permanent,
+                    _ => ErrorCategory.Transient,
+                },
+                file.Message,
+                file)
             : null;
 }

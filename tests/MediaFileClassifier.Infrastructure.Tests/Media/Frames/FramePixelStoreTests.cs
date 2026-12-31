@@ -12,6 +12,7 @@ public sealed class FramePixelStoreTests
 {
     [Theory]
     [InlineData(5)]
+    [InlineData(11)]
     [InlineData(500)]
     [InlineData(5000)]
     public void Add_AnyNumberOfFrames_KeepsWithinTheMemoryLimit_AndReadsTheSamePixels(int count)
@@ -21,15 +22,25 @@ public sealed class FramePixelStoreTests
         using var folder = new TemporaryFolder();
         using var store = new FramePixelStore(Limit, () => FramePixelStore.OpenFile(folder.Path));
 
-        var frames = Enumerable.Range(0, count).Select(index => store.Add(Pixels(index, Size))).ToList();
+        var frames = new List<FramePixels>();
+        for (var index = 0; index < count; index++)
+        {
+            frames.Add(store.Add(Pixels(index, Size)));
+            Assert.InRange(store.BytesInMemory, 0, Limit);
+        }
 
-        Assert.Equal(Math.Min(count, 10) * Size, store.BytesInMemory);
+        // Within the limit all in memory without a file, past it all in the file.
+        Assert.Equal(count <= 10 ? count * Size : 0, store.BytesInMemory);
+        Assert.Equal(count <= 10 ? 0 : 1, Directory.GetFiles(folder.Path).Length);
         Assert.All(frames, frame => Assert.Equal(Size, frame.Length));
 
         // Backwards, so the reads don't depend on the order.
         for (var index = count - 1; index >= 0; index--)
         {
             Assert.Equal(Pixels(index, Size), frames[index].Read().ToArray());
+            var copy = new byte[Size + 1];
+            frames[index].CopyTo(copy);
+            Assert.Equal(Pixels(index, Size), copy[..Size]);
         }
     }
 
@@ -45,6 +56,15 @@ public sealed class FramePixelStoreTests
         }
 
         Assert.True(store.BytesInMemory <= FramePixelStore.DefaultMemoryLimit);
+    }
+
+    [Fact]
+    public void Add_TheFolderIsMissing_ThrowsAStorageError()
+    {
+        using var folder = new TemporaryFolder();
+        using var store = new FramePixelStore(0, () => FramePixelStore.OpenFile(Path.Combine(folder.Path, "missing")));
+
+        Assert.IsType<DirectoryNotFoundException>(Assert.Throws<FrameStorageException>(() => store.Add([1])).InnerException);
     }
 
     [Fact]

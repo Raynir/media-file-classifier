@@ -59,7 +59,7 @@ internal sealed class FramePixelStore(
         FileOptions.DeleteOnClose);
 
     /// <summary>
-    /// Gets the free bytes on a folder's drive.
+    /// Gets the free bytes on a folder's drive: the drive in its path, also when the folder is a link to another one.
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <returns>The bytes, or <c>null</c> when they can't be told, e.g. for a network share.</returns>

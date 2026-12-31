@@ -71,6 +71,10 @@ public sealed class KeyframeRepositoryTests : IAsyncLifetime
             [AnalyzerState.Done(item.Id, AnalyzerKeys.Embedding, null, indexed), AnalyzerState.Done(item.Id, AnalyzerKeys.Ocr, null, read)],
             Token);
 
+        await bed.Library.AnalyzerStates.SetAsync(
+            [AnalyzerState.Skipped(unanalyzed.Id, AnalyzerKeys.Embedding, "disabled", false, bed.Clock.Tick())],
+            Token);
+
         var analyzed = Assert.Single(await bed.Library.Keyframes.GetAnalyzedAsync(Token));
 
         Assert.Equal(new AnalyzedKeyframes(item.Id, 2, read), analyzed);

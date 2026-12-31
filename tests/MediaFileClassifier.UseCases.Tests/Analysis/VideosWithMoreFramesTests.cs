@@ -37,6 +37,17 @@ public sealed class VideosWithMoreFramesTests
     }
 
     [Fact]
+    public void History_KeepsTheNumberChosenBeforeNoLimit()
+    {
+        var history = new VideoFrameLimitHistory(store, clock);
+
+        Change(128);
+        Change(KeyframeSettings.NoVideoFrameLimit);
+
+        Assert.Equal(128, history.LastNumber);
+    }
+
+    [Fact]
     public async Task RaisedLimit_CountsVideosThatMayGain_UntilItGoesBack()
     {
         var history = new VideoFrameLimitHistory(store, clock);

@@ -48,6 +48,14 @@ public sealed class VideoFrameLimitHistory
     public bool IsEmpty => Read().Count == 0;
 
     /// <summary>
+    /// Gets the last number chosen as the limit, or <see langword="null"/> when none was.
+    /// </summary>
+    public int? LastNumber => Read()
+        .Where(change => change.Limit != KeyframeSettings.NoVideoFrameLimit)
+        .Select(change => (int?)change.Limit)
+        .LastOrDefault();
+
+    /// <summary>
     /// Gets the limit that applied at a time.
     /// </summary>
     /// <param name="time">The time.</param>
@@ -66,13 +74,16 @@ public sealed class VideoFrameLimitHistory
     private void Record()
     {
         var changes = Read();
+        var limit = store.Get(KeyframeSettings.MaxVideoFrames);
         var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
-        if (changes.Count > 0 && now - changes[^1].At < TypingWindow.TotalMilliseconds)
+        // Ticking "No limit" isn't typing, so the number before it is kept.
+        if (changes.Count > 0 && now - changes[^1].At < TypingWindow.TotalMilliseconds
+            && limit != KeyframeSettings.NoVideoFrameLimit && changes[^1].Limit != KeyframeSettings.NoVideoFrameLimit)
         {
             changes.RemoveAt(changes.Count - 1);
         }
 
-        changes.Add((now, store.Get(KeyframeSettings.MaxVideoFrames)));
+        changes.Add((now, limit));
         store.SetValue(Changes, string.Join(';', changes.TakeLast(MostChanges).Select(change => FormattableString.Invariant($"{change.At}:{change.Limit}"))));
     }
 

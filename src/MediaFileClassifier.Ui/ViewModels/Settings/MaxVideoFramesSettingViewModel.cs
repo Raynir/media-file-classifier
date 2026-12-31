@@ -8,6 +8,7 @@ using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Settings.SetSettingValue;
 using MediatR;
 
@@ -43,7 +44,8 @@ public sealed partial class MaxVideoFramesSettingViewModel : ViewModelBase
     /// <param name="sender">Saves changes.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="runner">Starts the analysis of the videos that may get more frames.</param>
-    public MaxVideoFramesSettingViewModel(ISettingsStore store, ISender sender, Localizer localizer, AnalysisRunner? runner = null)
+    /// <param name="history">Remembers the number chosen before "No limit".</param>
+    public MaxVideoFramesSettingViewModel(ISettingsStore store, ISender sender, Localizer localizer, AnalysisRunner? runner = null, VideoFrameLimitHistory? history = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(localizer);
@@ -52,6 +54,7 @@ public sealed partial class MaxVideoFramesSettingViewModel : ViewModelBase
         this.sender = sender;
         this.localizer = localizer;
         this.runner = runner;
+        lastNumber = history?.LastNumber ?? lastNumber;
 
         store.Changed += (_, e) =>
         {

@@ -1145,8 +1145,6 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         throw new SmokeStepException("the visual duplicate queue didn't empty");
     }
 
-    // Keyframes exist only after AI analysis, which needs the model. This does what the analysis does for them: it
-    // samples the real video, stores the keyframes and writes their pictures (E14-S13), so the strip shows.
     // Marks an item as indexed for search now, as an analysis does, which otherwise needs the AI model (MFC-1246).
     private async Task<string> SeedAnalyzedAsync(string fileName)
     {
@@ -1160,6 +1158,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"marked {fileName} as analyzed";
     }
 
+    // Keyframes exist only after AI analysis, which needs the model. This does what the analysis does for them: it
+    // samples the real video, stores the keyframes and writes their pictures (E14-S13), so the strip shows.
     private async Task<string> SeedKeyframesAsync(string fileName)
     {
         var source = services.GetRequiredService<IMediaResultSource>();

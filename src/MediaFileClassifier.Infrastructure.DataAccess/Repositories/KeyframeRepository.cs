@@ -30,7 +30,9 @@ internal sealed class KeyframeRepository(LibraryConnectionFactory connections, L
                     .Select(group => new { ItemId = group.Key, Count = group.Count() })
                     .ToDictionaryAsync(group => group.ItemId, group => group.Count, token).ConfigureAwait(false);
                 var states = await db.AnalyzerStates
-                    .Where(state => state.Analyzer == AnalyzerKeys.Embedding || state.Analyzer == AnalyzerKeys.Ocr)
+                    // A failed or skipped run reads no frames worth counting.
+                    .Where(state => state.Status == AnalyzerStatus.Done
+                        && (state.Analyzer == AnalyzerKeys.Embedding || state.Analyzer == AnalyzerKeys.Ocr))
                     .Select(state => new { state.ItemId, state.UpdatedAt })
                     .ToListAsync(token).ConfigureAwait(false);
                 return

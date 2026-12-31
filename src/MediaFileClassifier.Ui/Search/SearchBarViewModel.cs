@@ -371,7 +371,17 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var answer = longVideos is null ? null : await longVideos.AskForItemsAsync([itemId]);
+        LongVideoAnswer? answer;
+        try
+        {
+            answer = longVideos is null ? null : await longVideos.AskForItemsAsync([itemId]);
+        }
+        catch (InvalidOperationException)
+        {
+            // The library closed meanwhile.
+            return;
+        }
+
         if (answer is not { Confirmed: false })
         {
             await analyzeNow.AnalyzeAsync(answer?.Reduce ?? false);

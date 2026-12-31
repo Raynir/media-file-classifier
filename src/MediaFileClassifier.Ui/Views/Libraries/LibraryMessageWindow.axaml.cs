@@ -39,9 +39,6 @@ public partial class LibraryMessageWindow : Window
     }
 
     /// <summary>
-    /// Gets a value indicating whether the optional choice is ticked.
-    /// </summary>
-    /// <summary>
     /// Gets a value indicating whether the user chose to read fewer frames of the long videos.
     /// </summary>
     public bool IsReduceChecked => ReduceCheck.IsChecked == true;
@@ -64,6 +61,9 @@ public partial class LibraryMessageWindow : Window
         return this;
     }
 
+    /// <summary>
+    /// Gets a value indicating whether the optional choice is ticked.
+    /// </summary>
     public bool IsOptionChecked => OptionCheck.IsChecked == true;
 
     /// <summary>

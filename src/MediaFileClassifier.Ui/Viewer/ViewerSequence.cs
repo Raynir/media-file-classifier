@@ -34,6 +34,26 @@ internal sealed class ViewerSequence
     public Id<MediaItem> Current => ids[Index];
 
     /// <summary>
+    /// The items worth loading ahead (E14-S08): the next two and the previous one.
+    /// </summary>
+    /// <param name="wraps">Whether the first follows the last, as in a slideshow.</param>
+    /// <returns>Their IDs, the nearest first, without the current one.</returns>
+    public IReadOnlyList<Id<MediaItem>> Neighbours(bool wraps)
+    {
+        List<Id<MediaItem>> near = [];
+        foreach (var offset in (int[])[1, 2, -1])
+        {
+            var index = wraps ? ((Index + offset) % Count + Count) % Count : Index + offset;
+            if (index >= 0 && index < Count && index != Index && !near.Contains(ids[index]))
+            {
+                near.Add(ids[index]);
+            }
+        }
+
+        return near;
+    }
+
+    /// <summary>
     /// Reads the sequence.
     /// </summary>
     /// <param name="source">The results.</param>

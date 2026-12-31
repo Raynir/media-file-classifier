@@ -67,6 +67,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     private readonly SelectionModel? selection;
     private readonly Func<IMediaResultSource>? results;
     private readonly Func<Id<MediaItem>, bool, Task>? reveal;
+    private readonly ViewerPreloader ahead;
     private ViewerSequence? sequence;
     private CancellationTokenSource? session;
     private CancellationTokenSource? noticing;
@@ -139,6 +140,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         {
             video.PropertyChanged += OnVideoChanged;
         }
+        ahead = new ViewerPreloader((id, token) => sender.Send(new GetItemDetailsQuery(id), token)!, previews, this.logger);
         regions.PropertyChanged += OnRegionsChanged;
     }
 
@@ -237,6 +239,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// Gets a task for going back to the browser after leaving, for tests.
     /// </summary>
     internal Task Returning { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Gets what is loaded ahead, for tests.
+    /// </summary>
+    internal ViewerPreloader Ahead => ahead;
 
     private int LongestEdge => Math.Max(ScreenPixels.Width, ScreenPixels.Height);
 
@@ -561,6 +568,10 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
             sequence = loaded;
             UpdatePosition();
             Announce();
+            if (Loading.IsCompleted)
+            {
+                LoadAhead();
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -600,6 +611,9 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         var move = ++moves;
         ClearNotice();
         UpdatePosition();
+
+        // Loads that no longer matter stop before the new item's starts.
+        ahead.Keep([items.Current, .. items.Neighbours(IsSlideshow)]);
         try
         {
             while (true)
@@ -710,6 +724,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         session?.Dispose();
         session = null;
         sequence = null;
+        ahead.Clear();
         ClearNotice();
         UpdatePosition();
     }
@@ -763,27 +778,54 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         try
         {
             var canShowOriginal = PreviewLoader.CanShowOriginal(item);
+            var early = canShowOriginal ? ahead.Take(item) : null;
             if (!canShowOriginal)
             {
                 // Only the thumbnail will show, so it fits and zooms in its own pixels.
                 PreviewImageSize = default;
             }
 
-            var thumbnail = await previews.LoadThumbnailAsync(item, token);
-            if (token.IsCancellationRequested)
+            // With the picture already there, the thumbnail would only flash.
+            if (early is not { IsCompletedSuccessfully: true, Result: not null })
             {
-                thumbnail?.Dispose();
-                return;
+                var thumbnail = await previews.LoadThumbnailAsync(item, token);
+                if (token.IsCancellationRequested)
+                {
+                    thumbnail?.Dispose();
+                    return;
+                }
+
+                SetPreview(thumbnail);
             }
 
-            SetPreview(thumbnail);
             if (!canShowOriginal)
             {
                 return;
             }
 
-            await Task.Delay(DetailsPanelViewModel.OriginalDelay, clock, token);
+            var loaded = false;
+            if (early is null)
+            {
+                await Task.Delay(DetailsPanelViewModel.OriginalDelay, clock, token);
+            }
+            else if (await early is { } picture)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    picture.Dispose();
+                    return;
+                }
+
+                SetPreview(picture);
+                loaded = true;
+            }
+
             if (item.MediaType == MediaType.AnimatedImage && await TryPlayAnimationAsync(item, token))
+            {
+                return;
+            }
+
+            if (loaded)
             {
                 return;
             }
@@ -816,7 +858,19 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
             if (ReferenceEquals(loading, load))
             {
                 IsBusy = false;
+                if (!token.IsCancellationRequested)
+                {
+                    LoadAhead();
+                }
             }
+        }
+    }
+
+    private void LoadAhead()
+    {
+        if (IsOpen && sequence is { Count: > 0 } items)
+        {
+            ahead.Load(items.Neighbours(IsSlideshow), LongestEdge);
         }
     }
 
@@ -943,6 +997,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     {
         PauseSlideshow();
         ReleaseMedia();
+        ahead.Clear();
     }
 
     private void OnEjectCancelled(object? sender, EventArgs e)

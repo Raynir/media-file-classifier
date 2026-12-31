@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -271,6 +272,55 @@ public sealed partial class ViewerViewModelTests
         Assert.True(top.IsVisible);
         Assert.False(bar.IsVisible);
         window.Close();
+    });
+
+    [Fact]
+    public Task Neighbours_AreLoadedAhead_AndShownWithoutTheDelay() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.ShowAsync();
+        await bed.Viewer.Sequencing;
+        await bed.Viewer.Ahead.Loading;
+        Assert.Equivalent(new[] { bed.Source.Ids[1], bed.Source.Ids[2] }, bed.Viewer.Ahead.Ids, strict: true);
+
+        await bed.Viewer.NextAsync();
+        await bed.Viewer.Loading;
+
+        Assert.Equal("1", bed.Shown);
+        Assert.Equal(new Size(400, 300), bed.Viewer.PreviewImageSize);
+        Assert.Equivalent(new[] { bed.Source.Ids[0], bed.Source.Ids[2] }, bed.Viewer.Ahead.Ids, strict: true);
+    });
+
+    [Fact]
+    public Task Neighbours_OnlyTheNextTwoAndThePreviousOneAreHeld_AndNothingAfterClosing() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this, count: 10);
+        await bed.ShowAsync();
+        await bed.Viewer.Sequencing;
+
+        await bed.Viewer.LastAsync();
+        await LoadedAsync(bed);
+        await bed.Viewer.PreviousAsync();
+        await LoadedAsync(bed);
+
+        var ids = bed.Source.Ids;
+        Assert.Equivalent(new[] { ids[7], ids[9] }, bed.Viewer.Ahead.Ids, strict: true);
+
+        bed.Viewer.Close();
+        Assert.Empty(bed.Viewer.Ahead.Ids);
+    });
+
+    [Fact]
+    public Task Neighbours_Videos_GetNoPlayerOfTheirOwn() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this) { File = "video.mp4", Type = MediaType.Video };
+        await bed.ShowAsync();
+        await bed.Viewer.Sequencing;
+        await OpenedPlayerAsync(bed);
+
+        await bed.Viewer.Ahead.Loading;
+
+        Assert.Single(bed.ViewerPlayers.Players);
     });
 
     [Theory]

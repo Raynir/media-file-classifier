@@ -252,6 +252,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
                 return await SeedKeyframesAsync(step.Argument);
+            case "seed-analyzed":
+                return await SeedAnalyzedAsync(step.Argument);
             case "seed-match":
                 return await SeedMatchAsync(step.Argument);
             case "seed-review":
@@ -1145,6 +1147,19 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
     // Keyframes exist only after AI analysis, which needs the model. This does what the analysis does for them: it
     // samples the real video, stores the keyframes and writes their pictures (E14-S13), so the strip shows.
+    // Marks an item as indexed for search now, as an analysis does, which otherwise needs the AI model (MFC-1246).
+    private async Task<string> SeedAnalyzedAsync(string fileName)
+    {
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{fileName}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await library.AnalyzerStates.SetAsync([AnalyzerState.Done(summary.Id, AnalyzerKeys.Embedding, null, now)]);
+        return $"marked {fileName} as analyzed";
+    }
+
     private async Task<string> SeedKeyframesAsync(string fileName)
     {
         var source = services.GetRequiredService<IMediaResultSource>();

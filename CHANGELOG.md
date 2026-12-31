@@ -23,6 +23,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Scrolling to the focused row and dropping items between rows in the list view counted rows closer together than they were drawn (MFC-212).
 - Large bulk edits no longer let the database log file (`library.db-wal`) grow to several GB: it is emptied past 128 MB. A single very large change can still take it further until it is saved (MFC-1236).
 - Closing the app while an import is being undone could leave it open, with processing stopped, when the undo ended just before the window closed (MFC-1241).
+- Shift+click ranges, Select all and rectangle selection could pick items outside the shown folder, collection, Favorites or Recently imported when sorted by Date imported without filters, so that Remove and other bulk commands acted on them. Excluded items and the hidden RAW file of a pair could be picked the same way, also in the whole library (MFC-1247).
 
 ## 1.10.0 — 2026-12-29
 

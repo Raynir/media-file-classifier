@@ -398,21 +398,21 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(MediaItemFilter filter, int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(filter);
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
         // Raw SQL for the same reason as CountNewerAsync: IDs compare as UUIDv7 text.
-        var upTo = newest?.Value.ToString() ?? "ffffffff-ffff-ffff-ffff-ffffffffffff";
+        var upTo = newest?.Value.ToString();
         return connections.ReadAsync<IReadOnlyList<Id<MediaItem>>>(
-            async (db, token) =>
-            {
-                var ids = await db.Database
-                    .SqlQuery<string>($"SELECT id AS \"Value\" FROM media_item WHERE id <= {upTo} ORDER BY id DESC LIMIT {limit} OFFSET {offset}")
-                    .ToListAsync(token).ConfigureAwait(false);
-                return [.. ids.Select(Id<MediaItem>.Parse)];
-            },
+            async (db, token) => await Filter(db, filter, upTo is null ? null : db.MediaItems.FromSql($"SELECT * FROM media_item WHERE id <= {upTo}"))
+                .OrderByDescending(item => item.Id)
+                .Skip(offset)
+                .Take(limit)
+                .Select(item => item.Id)
+                .ToListAsync(token).ConfigureAwait(false),
             cancellationToken);
     }
 

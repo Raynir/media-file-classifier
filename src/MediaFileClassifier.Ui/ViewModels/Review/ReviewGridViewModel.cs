@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
@@ -38,6 +39,7 @@ public sealed partial class ReviewGridViewModel : ViewModelBase
     /// </summary>
     public const int TileSizeStep = 10;
 
+    private readonly LongVideoQuestion? longVideos;
     private readonly ISender sender;
     private readonly ThumbnailLoader loader;
     private readonly Localizer localizer;
@@ -61,7 +63,8 @@ public sealed partial class ReviewGridViewModel : ViewModelBase
     /// <param name="logger">Logs what could not be loaded.</param>
     /// <param name="undo">The review undo stack shared with Single review, or <see langword="null"/> for none.</param>
     /// <param name="dialog">Asks the confirmation of Accept all on this page, or <see langword="null"/> for none (the action then does nothing).</param>
-    public ReviewGridViewModel(ISender sender, ThumbnailLoader loader, Localizer localizer, ILogger<ReviewGridViewModel>? logger = null, ReviewUndoStack? undo = null, IReviewGridDialog? dialog = null)
+    /// <param name="longVideos">Asks about long videos before a re-analysis.</param>
+    public ReviewGridViewModel(ISender sender, ThumbnailLoader loader, Localizer localizer, ILogger<ReviewGridViewModel>? logger = null, ReviewUndoStack? undo = null, IReviewGridDialog? dialog = null, LongVideoQuestion? longVideos = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
@@ -70,6 +73,7 @@ public sealed partial class ReviewGridViewModel : ViewModelBase
         this.localizer = localizer;
         this.undo = undo;
         this.dialog = dialog;
+        this.longVideos = longVideos;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
         Tiles = [];
     }

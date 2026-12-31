@@ -28,6 +28,16 @@ public static class KnownSettings
     };
 
     /// <summary>
+    /// Whether the operating system shows notifications while the app isn't in front (E15-S03, D1353).
+    /// </summary>
+    public static readonly BooleanSetting WindowsNotifications = new(
+        "general.windowsNotifications", SettingScope.App, SettingCategories.General, "Setting_WindowsNotifications", defaultValue: true)
+    {
+        HelpKey = "Setting_WindowsNotifications_Help",
+        Order = 121,
+    };
+
+    /// <summary>
     /// What closing the main window does (D1339). It replaced "processing.confirmQuitWhileProcessing", which the
     /// settings file's migration reads.
     /// </summary>

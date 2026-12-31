@@ -96,6 +96,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Search.FindSimilar.AnalyzeNow>();
         services.TryAddSingleton<Search.History.SearchHistoryRecorder>();
         services.AddSetting(KnownSettings.InformationalNotifications);
+        services.AddSetting(KnownSettings.WindowsNotifications);
         services.AddSetting(KnownSettings.CloseWindow);
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);
@@ -103,6 +104,8 @@ public static class UseCasesModule
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Analysis.AutoAnalyze.AutoAnalyzeBatcher>());
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(KeyframeSettings.DetectScenes);
+        services.AddSetting(KeyframeSettings.MaxVideoFrames);
+        services.TryAddSingleton<Analysis.Keyframes.VideoFrameLimitHistory>();
         services.AddSetting(KeyframeSettings.FullDetectionMinutes);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 

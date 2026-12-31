@@ -216,6 +216,9 @@ internal static partial class Program
             host.Services.GetRequiredService<MediaFileClassifier.Infrastructure.AI.Models.ModelCatalogUpdater>().Start();
 
             _ = host.Services.GetRequiredService<WindowsNotifications>().RegisterAsync();
+#if DEBUG
+            NotificationDemo.Start(args, host.Services);
+#endif
 
             UiCommandLine.Apply(args, host.Services);
 

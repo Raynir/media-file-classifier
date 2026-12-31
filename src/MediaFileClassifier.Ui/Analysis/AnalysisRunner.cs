@@ -1,6 +1,5 @@
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
-using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediatR;
 
@@ -16,6 +15,8 @@ namespace MediaFileClassifier.Ui.Analysis;
     /// <param name="held">Says when the analysis will run, when a limit holds it.</param>
 public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Localizer localizer, HeldAnalysisNotifier? held = null)
 {
+    private readonly LongVideoQuestion longVideos = new(sender, dialogs, localizer);
+
     /// <summary>
     /// The number of items from which a run asks first.
     /// </summary>
@@ -27,8 +28,9 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
     /// <param name="scope">The scope.</param>
     /// <param name="analyzers">Analyzer keys to run, or <see langword="null"/> for the whole profile.</param>
     /// <param name="alreadyConfirmed">Whether the user already agreed, so no question is asked.</param>
+    /// <param name="askAlways">Whether to ask however few items there are.</param>
     /// <returns>The result, or <see langword="null"/> when nothing was queued.</returns>
-    public async Task<AnalyzeScopeResult?> StartAsync(AnalysisScope scope, IReadOnlyCollection<string>? analyzers = null, bool alreadyConfirmed = false)
+    public async Task<AnalyzeScopeResult?> StartAsync(AnalysisScope scope, IReadOnlyCollection<string>? analyzers = null, bool alreadyConfirmed = false, bool askAlways = false)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
@@ -40,18 +42,31 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
         }
 
         // A re-analysis may be staged (DNEW-B5); analysing pending items for the first time has nothing to compare with.
+        var stageable = !ReferenceEquals(scope, AnalysisScope.Pending);
         var staged = false;
-        if (!alreadyConfirmed && items.Count >= ConfirmFrom)
+        var reduce = false;
+
+        // Long videos are asked about whatever the number of items, and also when the user already agreed to the run (D1386).
+        if (await longVideos.AskAsync(items, analyzers, stageable && !alreadyConfirmed) is { } answer)
         {
-            var text = await ConfirmTextAsync(items);
-            bool confirmed;
-            if (ReferenceEquals(scope, AnalysisScope.Pending))
+            if (!answer.Confirmed)
             {
-                confirmed = await dialogs.ConfirmAsync(text, localizer.Get("Analyze_Start"), localizer.Get("Analyze_Cancel"));
+                return null;
+            }
+
+            (staged, reduce) = (answer.Staged, answer.Reduce);
+        }
+        else if (!alreadyConfirmed && (askAlways || items.Count >= ConfirmFrom))
+        {
+            var text = await longVideos.MessageAsync(items.Count, items.Images, items.VideoFrames);
+            bool confirmed;
+            if (stageable)
+            {
+                (confirmed, staged) = await dialogs.ConfirmStageableAsync(text, localizer.Get("Analyze_Start"), localizer.Get("Analyze_Cancel"));
             }
             else
             {
-                (confirmed, staged) = await dialogs.ConfirmStageableAsync(text, localizer.Get("Analyze_Start"), localizer.Get("Analyze_Cancel"));
+                confirmed = await dialogs.ConfirmAsync(text, localizer.Get("Analyze_Start"), localizer.Get("Analyze_Cancel"));
             }
 
             if (!confirmed)
@@ -61,7 +76,10 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
         }
 
         var description = AnalyzeScopeCommandHandler.Describe(scope, items.Count);
-        var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Items(items.ItemIds), analyzers, description, staged));
+        var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Items(items.ItemIds), analyzers, description, staged)
+        {
+            ReduceLongVideos = reduce,
+        });
         if (result.JobId is null)
         {
             await dialogs.ShowAsync(localizer.Get("Analyze_NotRunning"));
@@ -70,14 +88,5 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
 
         held?.Queued(result.JobId.Value, result.ItemCount);
         return result;
-    }
-
-    private async Task<string> ConfirmTextAsync(AnalysisScopeItems items)
-    {
-        var count = IndexedFolderViewModel.ItemCountText(localizer, items.Count);
-        var estimate = await sender.Send(new GetAnalysisEstimateQuery(items.Images, items.VideoFrames));
-        return estimate is { } time
-            ? localizer.Format("Analyze_ConfirmEstimate", count, new ProgressText(localizer).TimeLeft(time))
-            : localizer.Format("Analyze_Confirm", count);
     }
 }

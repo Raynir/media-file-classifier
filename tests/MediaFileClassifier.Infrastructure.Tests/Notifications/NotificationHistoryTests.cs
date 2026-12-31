@@ -411,6 +411,22 @@ public sealed class NotificationHistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task MarkRead_WithTheLibraryOfAClosedOne_ReadsItsEntry()
+    {
+        var library = LibraryProxy.Open("Family");
+        var first = await StartAsync(library);
+        var id = first.History.Add(Error("a")).Entry!.Id;
+        await first.History.FlushAsync();
+        var second = await StartAsync();
+
+        second.History.MarkRead(id, NotificationLibrary.From(library));
+        await second.History.FlushAsync();
+
+        var third = await StartAsync();
+        Assert.True((await third.History.FindAsync(id, Token))!.IsRead);
+    }
+
+    [Fact]
     public async Task Find_AfterARestart_FindsTheEntryOfAClosedLibrary_AndItCanBeReadOnceThatOpens()
     {
         var library = LibraryProxy.Open("Family");

@@ -64,6 +64,7 @@ using MediaFileClassifier.Ui.Views.SavedSearches;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.Ui.Views.Settings;
 using MediaFileClassifier.Ui.Views.Toolbar;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Settings;
@@ -74,6 +75,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
@@ -169,7 +171,8 @@ public static class UiModule
             .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
-            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>());
+            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>()
+            .Register<MaxVideoFramesSettingViewModel, MaxVideoFramesSettingView>());
         services.AddSingleton(Localizer.Current);
         services.AddSingleton<ThemeService>();
         services.AddSetting(ThemeService.ThemeSetting);
@@ -179,6 +182,14 @@ public static class UiModule
         services.AddSingleton<INotificationHistory>(provider => provider.GetRequiredService<NotificationHistory>());
         services.AddSingleton<NotificationActionRunner>();
         services.AddSingleton<NotificationService>();
+
+        // Notifications of the operating system (E15-S03-T02). The desktop head registers the real service before this.
+        services.TryAddSingleton<ISystemNotifications, NoSystemNotifications>();
+        services.AddSingleton<WindowPresence>();
+        services.TryAddSingleton<IAppPresence>(provider => provider.GetRequiredService<WindowPresence>());
+        services.AddSingleton<SystemNotificationRouter>();
+        services.AddSingleton<SystemNotificationClicks>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISettingStatus, WindowsNotificationsStatus>());
         services.AddSingleton<INotificationService>(provider => provider.GetRequiredService<NotificationService>());
         services.AddSingleton<JobNotifications>();
 
@@ -236,6 +247,20 @@ public static class UiModule
         {
             Order = ThrottlingSettings.OnBattery.Order,
             Settings = throttling,
+        });
+
+        // Most frames per video (MFC-1246): a number with "No limit" and notes, so it is drawn by hand.
+        services.AddSingleton<MaxVideoFramesSettingViewModel>();
+        services.AddSingleton(provider =>
+        {
+            // Created with the settings window, so a reset of all settings is recorded too.
+            provider.GetService<VideoFrameLimitHistory>();
+            return new CustomSettingsSection(
+                SettingCategories.Processing, "Setting_MaxVideoFrames", provider.GetRequiredService<MaxVideoFramesSettingViewModel>)
+            {
+                Order = KeyframeSettings.MaxVideoFrames.Order,
+                Settings = [KeyframeSettings.MaxVideoFrames],
+            };
         });
 
         // App data (MFC-865, D832): the last section of General, after every generated setting.
@@ -386,6 +411,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RetryCommands>());
         services.TryAddSingleton<IAnalysisDialogs, AnalysisDialogs>();
         services.TryAddSingleton<AnalysisRunner>();
+        services.TryAddSingleton<LongVideoQuestion>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, AnalysisCommands>());
 
         // Media browser (E14-S01).
@@ -553,6 +579,7 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
+            longVideos: provider.GetService<LongVideoQuestion>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
             clock: provider.GetRequiredService<TimeProvider>(),
             suggestions: provider.GetRequiredService<SearchPopupViewModel>(),

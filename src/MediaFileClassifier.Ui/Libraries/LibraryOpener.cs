@@ -22,6 +22,9 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="notices">Says what continues later and what waits after a switch, or <see langword="null"/> for no toasts.</param>
 public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Localizer localizer, LeaveLibraryGuard? guard = null, LibrarySwitchNotices? notices = null)
 {
+    private int attempts;
+    private TaskCompletionSource? attemptsEnded;
+
     /// <summary>
     /// Raised with a message when a library couldn't be opened; the welcome screen shows it.
     /// </summary>
@@ -66,6 +69,40 @@ public sealed class LibraryOpener(ISender sender, IPlatformServices platform, Lo
     /// <param name="libraryDirectory">The <c>&lt;name&gt;.mfc</c> folder.</param>
     /// <returns>A task that completes when the library is open, or the attempt failed.</returns>
     public async Task<OpenLibraryResult?> OpenAsync(string libraryDirectory)
+    {
+        if (attempts++ == 0)
+        {
+            attemptsEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        try
+        {
+            return await LeaveAndOpenAsync(libraryDirectory);
+        }
+        finally
+        {
+            if (--attempts == 0)
+            {
+                attemptsEnded?.SetResult();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Waits for the calls of <see cref="OpenAsync"/> under way. <see cref="IsOpening"/> isn't set yet while one asks
+    /// whether the open library may be left, and the answer may still replace it.
+    /// </summary>
+    /// <returns>A task that completes when none is left.</returns>
+    public async Task WhenAttemptsEndAsync()
+    {
+        // Another one can start before this resumes.
+        while (attempts > 0)
+        {
+            await attemptsEnded!.Task;
+        }
+    }
+
+    private async Task<OpenLibraryResult?> LeaveAndOpenAsync(string libraryDirectory)
     {
         if (IsOpening || !await CanLeaveAsync() || IsOpening)
         {

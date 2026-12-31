@@ -79,6 +79,21 @@ public sealed class JobProgressTrackerTests
     }
 
     [Fact]
+    public void AFinishedJob_TellsHowLongAgoItWasAdded()
+    {
+        JobFinishedEventArgs? finished = null;
+        tracker.JobFinished += (_, e) => finished = e;
+        var job = NewJob();
+        var items = Items(job, "fingerprint", 1);
+        tracker.AddWork(job, items);
+        clock.Advance(TimeSpan.FromSeconds(12));
+
+        Finish(job with { State = ProcessingJobState.Completed }, items[0], WorkItemState.Completed);
+
+        Assert.Equal(TimeSpan.FromSeconds(12), finished?.Elapsed);
+    }
+
+    [Fact]
     public void AThousandItemJob_ReportsFinishedExactlyOnce_WithItsFinalCounters()
     {
         var finished = new List<JobFinishedEventArgs>();

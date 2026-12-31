@@ -309,6 +309,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `seed-custom-fields` | Creates the fields Event (choice), Rating, Source (text) and Distance (number, km) with values on the first four items, and a deleted field Remarks, for the Custom fields dialog (`start library.customFields`; E07-S06). One Source value isn't a number, so changing Source to Number doesn't fit. |
 | `seed-history <edits> <days> <file name>` | Gives the item that many title edits dated that many days ago, so the History tab has older pages and a shorter history period has entries to delete. |
 | `seed-runs differ\|agree\|staged <file name>` | Applies two completed describer runs to the item, as the analysis does (that otherwise needs the AI model), keeping the first as its previous run, so Details offers Compare AI runs (E08-S06). `differ` changes the title, description, objects and tags between the runs and gives the title a user edit; `agree` gives both runs the same results; `staged` is `differ` with the second run staged (E08-S06-T03). The item is marked Indexed, so it is in the review and New suggestions queues. Seed before selecting the item. |
+| `seed-analyzed <file name>` | Marks the item as indexed for search now, as an analysis does (that otherwise needs the AI model), so a raised frame limit can offer to analyze it again (MFC-1246). |
 | `seed-keyframes <file name>` | Samples the item's video or animation and stores its keyframes and their pictures, as the analysis does (keyframes otherwise need the AI model). The item's details must be reloaded to show them: select another item, then this one. |
 | `details-tab overview\|technical\|transcript\|history` | Opens that tab of the details panel for the shown item (the tab strip can't take the focus); fails when the tab isn't offered for the item, e.g. Transcript for an image (E06-S09-T06). |
 | `seed-transcript speech\|nospeech\|noaudio <file name>` | Stores what the transcript analyzer stores for the video: an English transcript of six lines, or the no-speech or no-audio result, as the analysis does (that otherwise needs FFmpeg and a Whisper model; E06-S09-T06). Reload the details (select another item, then this one) to show the Transcript tab. |
@@ -367,10 +368,12 @@ Windows shows notifications only for an app it knows, so a Debug build registers
 $app = 'src/MediaFileClassifier.Desktop/bin/Debug/net10.0-windows10.0.22000.0/MediaFileClassifier.Desktop.exe'
 & $app --windows-notifications test --data-dir D:\Throwaway    # sends a sample after 8 seconds; a click opens the app on that folder
 & $app --windows-notifications --data-dir D:\Throwaway         # the app sends its own
+& $app --windows-notifications demo --data-dir D:\Throwaway    # every 15 seconds a made-up result, then a made-up problem
 & $app --windows-notifications remove                          # removes the shortcut, the registration and the notifications
 ```
 
 - Always give `--data-dir`: without it a click opens your own settings.
+- With `demo`, put the window in front, behind another one or in the tray to see where each kind appears (E15-S03-T02). Results made while the window is hidden only go into the history.
 - Use a PowerShell opened from the Start menu. Below a packaged app, such as the Claude desktop app, the registry and new AppData folders are private to that app, and Windows doesn't find the registration (MFC-1243).
 
 ## Pull requests

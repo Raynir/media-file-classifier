@@ -11,7 +11,12 @@ namespace MediaFileClassifier.Ui.Notifications;
 /// <param name="settings">Holds the <see cref="KnownSettings.InformationalNotifications"/> setting.</param>
 /// <param name="post">Runs an action on the UI thread, or <see langword="null"/> for the Avalonia dispatcher.</param>
 /// <param name="history">Keeps the results and problems, or <see langword="null"/> for none.</param>
-public sealed class NotificationService(ISettingsStore settings, Action<Action>? post = null, INotificationHistory? history = null)
+/// <param name="router">Sends notifications to the operating system while the app isn't in front, or <see langword="null"/> to only show toasts.</param>
+public sealed class NotificationService(
+    ISettingsStore settings,
+    Action<Action>? post = null,
+    INotificationHistory? history = null,
+    SystemNotificationRouter? router = null)
     : INotificationService
 {
     private readonly Action<Action> post = post ?? (action =>
@@ -43,7 +48,11 @@ public sealed class NotificationService(ISettingsStore settings, Action<Action>?
     public void Dismiss(string key)
     {
         history?.Withdraw(key);
-        post(() => Dismissed?.Invoke(this, key));
+        post(() =>
+        {
+            router?.TakeBack(key);
+            Dismissed?.Invoke(this, key);
+        });
     }
 
     /// <summary>
@@ -65,6 +74,19 @@ public sealed class NotificationService(ISettingsStore settings, Action<Action>?
     {
         ArgumentNullException.ThrowIfNull(notification);
 
+        if (notification.IsSeen && router is not null)
+        {
+            // A dialog tells it only to a user who looks at the app, which the UI thread knows.
+            post(() => Deliver(notification with { IsSeen = router.IsAppInFront }));
+        }
+        else
+        {
+            Deliver(notification);
+        }
+    }
+
+    private void Deliver(Notification notification)
+    {
         // Before the setting is looked at: a result that makes no toast is still in the history.
         if (notification.IsKept && history is not null)
         {
@@ -82,6 +104,17 @@ public sealed class NotificationService(ISettingsStore settings, Action<Action>?
             return;
         }
 
-        post(() => Raised?.Invoke(this, notification));
+        post(() =>
+        {
+            if (router is null || router.Send(notification))
+            {
+                Raised?.Invoke(this, notification);
+            }
+            else if (notification.Key is { } key)
+            {
+                // No toast shows it, but what an earlier one said doesn't apply any more.
+                Dismissed?.Invoke(this, key);
+            }
+        });
     }
 }

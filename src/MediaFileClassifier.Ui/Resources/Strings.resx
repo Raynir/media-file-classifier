@@ -2545,7 +2545,54 @@
     <value>Choose video keyframes by scene</value>
   </data>
   <data name="Setting_DetectScenes_Help" xml:space="preserve">
-    <value>Analysis looks at every scene it finds in a video, up to 16, instead of evenly spaced moments. Finding scenes takes extra time. Videos already analyzed keep their keyframes until you analyze them again.</value>
+    <value>Analysis looks at every scene it finds in a video, up to the number of frames below, instead of evenly spaced moments. Finding scenes takes extra time. Videos already analyzed keep their keyframes until you analyze them again.</value>
+  </data>
+  <data name="Setting_MaxVideoFrames" xml:space="preserve">
+    <value>Most frames per video</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_Help" xml:space="preserve">
+    <value>Analysis looks at every scene it finds, up to this number. More frames help search and text recognition find more moments. Descriptions don't change.</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_NoLimit" xml:space="preserve">
+    <value>No limit</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_NoLimit_Name" xml:space="preserve">
+    <value>No limit on frames per video</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_Range" xml:space="preserve">
+    <value>Enter a number from {0} to {1}.</value>
+    <comment>{0} and {1} are the smallest and largest allowed numbers.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Note" xml:space="preserve">
+    <value>Long videos take longer to analyze: about {0} to read {1} frames, before the AI steps.</value>
+    <comment>{0} is a duration such as "1 min"; {1} is a number of frames.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Warning" xml:space="preserve">
+    <value>Long videos can take very long. A 2-hour film has at least {0} frames, about {1} to read before the AI steps. Videos analyzed after an import don't ask first.</value>
+    <comment>{0} is a number of frames; {1} is a duration such as "7 min".</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Seconds" xml:space="preserve">
+    <value>{0} s</value>
+    <comment>{0} is a number of seconds.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>{0} is a number of minutes.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_MoreOne" xml:space="preserve">
+    <value>{0} video may get more frames.</value>
+    <comment>{0} is 1.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_More" xml:space="preserve">
+    <value>{0} videos may get more frames.</value>
+    <comment>{0} is a number of videos.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Analyze" xml:space="preserve">
+    <value>Analyze again…</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_AnalyzeName" xml:space="preserve">
+    <value>Analyze {0} videos again with more frames</value>
+    <comment>{0} is a number of videos.</comment>
   </data>
   <data name="Setting_FullSceneDetectionMinutes" xml:space="preserve">
     <value>Check every frame for scenes in videos up to (minutes)</value>
@@ -2558,6 +2605,72 @@
   </data>
   <data name="Setting_ShowFileNames_Help" xml:space="preserve">
     <value>When off, tiles show only the type and size under the thumbnail.</value>
+  </data>
+  <data name="Setting_WindowsNotifications" xml:space="preserve">
+    <value>Show Windows notifications</value>
+  </data>
+  <data name="Setting_WindowsNotifications_Help" xml:space="preserve">
+    <value>When the app isn't in front or runs in the notification area.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_NotInstalled" xml:space="preserve">
+    <value>Windows notifications work only in the installed app.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_TurnedOff" xml:space="preserve">
+    <value>They are turned off in Windows.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_Open" xml:space="preserve">
+    <value>Open Windows settings</value>
+  </data>
+  <data name="SystemNotification_ImportDone" xml:space="preserve">
+    <value>Import finished</value>
+  </data>
+  <data name="SystemNotification_ImportFailed" xml:space="preserve">
+    <value>Import failed</value>
+  </data>
+  <data name="SystemNotification_AnalysisDone" xml:space="preserve">
+    <value>Analysis finished</value>
+  </data>
+  <data name="SystemNotification_AnalysisFailed" xml:space="preserve">
+    <value>Analysis failed</value>
+  </data>
+  <data name="SystemNotification_StagedReady" xml:space="preserve">
+    <value>Results ready to review</value>
+  </data>
+  <data name="SystemNotification_LibraryUpdated" xml:space="preserve">
+    <value>Library updated</value>
+  </data>
+  <data name="SystemNotification_MonitoringNew" xml:space="preserve">
+    <value>New items imported</value>
+  </data>
+  <data name="SystemNotification_BackupDone" xml:space="preserve">
+    <value>Backup finished</value>
+  </data>
+  <data name="SystemNotification_BackupFailed" xml:space="preserve">
+    <value>Backup failed</value>
+  </data>
+  <data name="SystemNotification_ExportDone" xml:space="preserve">
+    <value>Export finished</value>
+  </data>
+  <data name="SystemNotification_ExportFailed" xml:space="preserve">
+    <value>Export failed</value>
+  </data>
+  <data name="SystemNotification_UpdateAvailable" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="SystemNotification_Part_Import" xml:space="preserve">
+    <value>{0} imported</value>
+  </data>
+  <data name="SystemNotification_Part_Analysis" xml:space="preserve">
+    <value>{0} analysed</value>
+  </data>
+  <data name="SystemNotification_Part_Failed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="SystemNotification_QuickSync" xml:space="preserve">
+    <value>{0} new, {1} moved, {2} missing, {3} changed</value>
+  </data>
+  <data name="SystemNotification_Export" xml:space="preserve">
+    <value>{0} items, {1}</value>
   </data>
   <data name="Setting_InformationalNotifications" xml:space="preserve">
     <value>Show informational notifications</value>
@@ -3231,6 +3344,26 @@
   </data>
   <data name="Analyze_Cancel" xml:space="preserve">
     <value>Cancel</value>
+  </data>
+  <data name="Analyze_LongVideo" xml:space="preserve">
+    <value>{0} long video may need about {1} frames.</value>
+    <comment>{0} is 1; {1} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_LongVideos" xml:space="preserve">
+    <value>{0} long videos may need about {1} frames.</value>
+    <comment>{0} is a number of videos; {1} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_LongVideosMore" xml:space="preserve">
+    <value>and {0} more</value>
+    <comment>{0} is a number of videos.</comment>
+  </data>
+  <data name="Analyze_ReduceLongVideo" xml:space="preserve">
+    <value>Use at most {0} frames for it this time</value>
+    <comment>{0} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_ReduceLongVideos" xml:space="preserve">
+    <value>Use at most {0} frames for these this time</value>
+    <comment>{0} is a number of frames.</comment>
   </data>
   <data name="Analyze_Stage" xml:space="preserve">
     <value>Stage results for review</value>

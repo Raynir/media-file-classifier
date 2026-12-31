@@ -9,6 +9,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Notification history (MFC-213): results of background work, every warning and error, and update news are kept for 30 days, at most 200 per library and 200 for the app, also while informational notifications are off. They are stored in the app data folder, not in the library. A bell at the right end of the status bar counts the unread ones; it, View ▸ Notifications or Ctrl+Shift+N opens a panel with their buttons, removing, and Clear all with Undo.
 - Keep processing in the system tray (MFC-195): closing the window while work remains asks whether to keep running, quit or stay. A hidden app has an icon in the notification area with its progress, Open, Pause or Resume, and Quit, and starting the app again brings its window back.
 - Settings ▸ General ▸ When I close the window: Ask, Quit, Keep running while work remains, or Always keep running. It replaces "Ask before quitting while processing", whose off value becomes Quit (MFC-610).
+- Groundwork for Windows notifications (MFC-852): the installed app registers with Windows, so a click on a notification can start it or reach the running copy. The app doesn't send any yet.
 - The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
 - Select items by dragging a rectangle from empty space in the grid or the list (MFC-212): Ctrl or Shift adds to the selection, Esc cancels, and the view scrolls at its edges.
 

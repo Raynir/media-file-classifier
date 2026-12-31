@@ -215,6 +215,64 @@ internal static unsafe partial class NativeMethods
         public uint BatteryFullLifeTime;
     }
 
+    /// <summary>The current thread's ID.</summary>
+    [LibraryImport("kernel32.dll")]
+    internal static partial uint GetCurrentThreadId();
+
+    /// <summary>Creates a window.</summary>
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial nint CreateWindowExW(
+        uint extendedStyle, string className, string? name, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+
+    /// <summary>Destroys a window of this thread.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DestroyWindow(nint window);
+
+    /// <summary>Brings a window to the front, if Windows lets this process.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetForegroundWindow(nint window);
+
+    /// <summary>Waits for the thread's next message; 0 for the last one.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial int GetMessageW(out Message message, nint window, uint first, uint last);
+
+    /// <summary>Passes a message to its window.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial nint DispatchMessageW(in Message message);
+
+    /// <summary>Sends a message to a thread.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostThreadMessageW(uint threadId, uint message, nint wordParameter, nint longParameter);
+
+    /// <summary>
+    /// Offers a COM class of this process to Windows.
+    /// </summary>
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoRegisterClassObject(in Guid classId, nint factory, uint context, uint flags, out uint cookie);
+
+    /// <summary>
+    /// Takes back what <see cref="CoRegisterClassObject"/> offered.
+    /// </summary>
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoRevokeClassObject(uint cookie);
+
+    /// <summary><c>MSG</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Message
+    {
+        public nint Window;
+        public uint Id;
+        public nint WordParameter;
+        public nint LongParameter;
+        public uint Time;
+        public int X;
+        public int Y;
+        public uint Private;
+    }
+
     /// <summary>
     /// <c>LASTINPUTINFO</c>.
     /// </summary>

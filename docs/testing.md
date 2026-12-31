@@ -359,6 +359,20 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 
 `tools/ui-smoke/sample.smoke` covers browsing, the details panel, an animated GIF and WebP, and a video; `tools/ui-smoke/keyframe-strip.smoke` the keyframe strip and the fallback (it opens the sample video in the default app); `tools/ui-smoke/library-maintenance.smoke` the regenerate thumbnails dialog, the integrity report and a backup restore; `tools/ui-smoke/offline-items.smoke` offline items in the grid, the list and the details panel, and a reconnected drive; `tools/ui-smoke/activity-log.smoke` the activity log window in both themes, with keyboard filtering. Write a short script of your own for the screen you changed, keep screenshots to the few that show it, and view them scaled down.
 
+### Windows notifications
+
+Windows shows notifications only for an app it knows, so a Debug build registers a test identity of its own, "Media File Classifier (dev)" (D1352):
+
+```powershell
+$app = 'src/MediaFileClassifier.Desktop/bin/Debug/net10.0-windows10.0.22000.0/MediaFileClassifier.Desktop.exe'
+& $app --windows-notifications test --data-dir D:\Throwaway    # sends a sample after 8 seconds; a click opens the app on that folder
+& $app --windows-notifications --data-dir D:\Throwaway         # the app sends its own
+& $app --windows-notifications remove                          # removes the shortcut, the registration and the notifications
+```
+
+- Always give `--data-dir`: without it a click opens your own settings.
+- Use a PowerShell opened from the Start menu. Below a packaged app, such as the Claude desktop app, the registry and new AppData folders are private to that app, and Windows doesn't find the registration (MFC-1243).
+
 ## Pull requests
 
 The PR body has a concise **Tests added** table: *Test class / test*, *What it covers*, *Case* (happy path, edge, failure). Group parameterised cases in one row. A refactor with no new tests says "none; refactor only" and lists what moved in a *Moved helpers* table.

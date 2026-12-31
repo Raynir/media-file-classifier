@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Logging;
 using MediaFileClassifier.Desktop.Diagnostics;
+using MediaFileClassifier.Desktop.Notifications;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.Infrastructure;
 using MediaFileClassifier.Infrastructure.AI;
@@ -51,7 +52,25 @@ internal static partial class Program
     {
         // First, before anything else runs (D830): the installer starts the app with --veloapp-* hook arguments during
         // install, update and uninstall, and Run() handles those and exits. A normal start returns at once.
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => NotificationStart.RemoveInstalled())
+
+            // Not for a click on a notification: installing a downloaded update would end the copy that is running.
+            .SetAutoApplyOnStartup(!args.Contains(NotificationIdentity.ClickArgument))
+            .Run();
+
+        // Windows starts the app for a click on one of its notifications (D1351), in its system folder and without --data-dir.
+        var notificationStart = NotificationStart.Read(args);
+        if (notificationStart.ExitCode is { } notificationExitCode)
+        {
+            return notificationExitCode;
+        }
+
+        args = notificationStart.Arguments;
+        if (notificationStart.Launch is not null)
+        {
+            Environment.CurrentDirectory = AppContext.BaseDirectory;
+        }
 
         var appPaths = DataDirectoryArgument(args) is { } dataDirectory ? new AppPaths(dataDirectory) : new AppPaths();
         var defaultPaths = appPaths;
@@ -69,9 +88,17 @@ internal static partial class Program
         // Starting the app again brings back a copy that is hidden in the system tray, and this process ends (D1341).
         // Before the log and the unclean-exit marker, which this process then doesn't need. A smoke or benchmark run is its own.
         var isSmoke = !ReferenceEquals(appPaths, defaultPaths);
-        if (!isSmoke && !args.Contains("--benchmark") && RunningCopies.TryShowHiddenWindow(appPaths.DataDirectory))
+        // A click on a notification goes to a running copy, or one that is starting. If none takes it, this process opens it.
+        EventWaitHandle? starting = null;
+        if (!isSmoke && !args.Contains("--benchmark"))
         {
-            return 0;
+            starting = RunningCopies.AnnounceStart(appPaths.DataDirectory, out var otherStarting);
+            if (notificationStart.Launch is { } launch
+                ? RunningCopies.TryOpenNotification(appPaths.DataDirectory, launch, otherStarting ? starting : null)
+                : RunningCopies.TryShowHiddenWindow(appPaths.DataDirectory))
+            {
+                return 0;
+            }
         }
 
         var logConfiguration = new LoggerConfiguration()
@@ -103,6 +130,7 @@ internal static partial class Program
                     appPaths, dataDirectoryChosen, provider.GetRequiredService<ILogger<WindowsAppDataRemover>>()))
                 .AddSingleton<IAppDataRemover>(provider => provider.GetRequiredService<WindowsAppDataRemover>())
                 .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Updates.IAppUpdater>(provider => CreateUpdater(args, provider))
+                .AddSingleton(notificationStart)
                 .AddDesktopPlatform()
                 .AddInfrastructure()
                 .AddAi()
@@ -187,6 +215,8 @@ internal static partial class Program
             // The published model catalogue is fetched in the background and applies from the next start (E19-S03-T01).
             host.Services.GetRequiredService<MediaFileClassifier.Infrastructure.AI.Models.ModelCatalogUpdater>().Start();
 
+            _ = host.Services.GetRequiredService<WindowsNotifications>().RegisterAsync();
+
             UiCommandLine.Apply(args, host.Services);
 
             host.Start();
@@ -207,7 +237,10 @@ internal static partial class Program
                     if (!isSmoke)
                     {
                         host.Services.GetRequiredService<CopyRequestServer>().Attach(lifetime);
+                        lifetime.Startup += (_, _) => starting?.Set();
                     }
+
+                    notificationStart.Foreground?.HandOverTo(lifetime);
 
                     AttachSmoke(lifetime, host.Services);
                 });
@@ -293,7 +326,7 @@ internal static partial class Program
     /// The folder given with <c>--data-dir &lt;folder&gt;</c>, used for the app's data (settings, logs, cache, models) instead of
     /// <c>%LOCALAPPDATA%\MediaFileClassifier</c>, so a published build can run on a throwaway folder (MFC-1024).
     /// </summary>
-    private static string? DataDirectoryArgument(string[] args)
+    internal static string? DataDirectoryArgument(string[] args)
     {
         var index = Array.IndexOf(args, "--data-dir");
         return index >= 0 && index + 1 < args.Length ? Path.GetFullPath(args[index + 1]) : null;

@@ -1,3 +1,5 @@
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Embeddings;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
@@ -51,6 +53,27 @@ public sealed class KeyframeRepositoryTests : IAsyncLifetime
         Assert.Equal([kept], await bed.Library.Keyframes.GetForItemAsync(other.Id, Token));
         await using var db = await CreateContextAsync();
         Assert.Empty(await db.Embeddings.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task GetAnalyzedAsync_GivesItemsWithKeyframesAndASearchIndexOrTextRun()
+    {
+        var item = await AddItemAsync(1);
+        var unanalyzed = await AddItemAsync(2);
+        await bed.Library.Keyframes.ReplaceAsync(
+            item.Id,
+            [new Keyframe(Id<Keyframe>.New(), item.Id, 0, TimeSpan.Zero, 0), new Keyframe(Id<Keyframe>.New(), item.Id, 1, TimeSpan.FromSeconds(1), 30)],
+            Token);
+        await bed.Library.Keyframes.ReplaceAsync(unanalyzed.Id, [new Keyframe(Id<Keyframe>.New(), unanalyzed.Id, 0, TimeSpan.Zero, 0)], Token);
+        var indexed = bed.Clock.Tick();
+        var read = bed.Clock.Tick();
+        await bed.Library.AnalyzerStates.SetAsync(
+            [AnalyzerState.Done(item.Id, AnalyzerKeys.Embedding, null, indexed), AnalyzerState.Done(item.Id, AnalyzerKeys.Ocr, null, read)],
+            Token);
+
+        var analyzed = Assert.Single(await bed.Library.Keyframes.GetAnalyzedAsync(Token));
+
+        Assert.Equal(new AnalyzedKeyframes(item.Id, 2, read), analyzed);
     }
 
     [Fact]

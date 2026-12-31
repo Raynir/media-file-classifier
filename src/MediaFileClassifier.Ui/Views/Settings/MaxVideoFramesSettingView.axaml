@@ -31,6 +31,15 @@
 
     <TextBlock Classes="Tertiary Caption" Text="{l:Loc Setting_MaxVideoFrames_Help}" TextWrapping="Wrap" />
 
+    <StackPanel x:Name="MaxVideoFramesMore" Orientation="Horizontal" Spacing="{DynamicResource Space.M}"
+                IsVisible="{Binding ShowsMoreFrames}">
+      <TextBlock Text="{Binding MoreFramesText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+      <Button x:Name="MaxVideoFramesAnalyze"
+              Content="{l:Loc Setting_MaxVideoFrames_Analyze}"
+              Command="{Binding AnalyzeAgainCommand}"
+              AutomationProperties.Name="{Binding AnalyzeAgainName}" />
+    </StackPanel>
+
     <Border Classes="Note" IsVisible="{Binding ShowsNote}">
       <DockPanel>
         <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{StaticResource Icon.Info}" VerticalAlignment="Top"

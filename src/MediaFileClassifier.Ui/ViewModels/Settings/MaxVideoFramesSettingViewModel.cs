@@ -1,4 +1,10 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
@@ -24,6 +30,9 @@ public sealed partial class MaxVideoFramesSettingViewModel : ViewModelBase
     private readonly ISettingsStore store;
     private readonly ISender sender;
     private readonly Localizer localizer;
+    private readonly AnalysisRunner? runner;
+    private IReadOnlyList<Id<MediaItem>> moreFrames = [];
+    private int generation;
     private int lastNumber = KeyframeSettings.DefaultMaxVideoFrames;
     private bool isLoading;
 
@@ -33,7 +42,8 @@ public sealed partial class MaxVideoFramesSettingViewModel : ViewModelBase
     /// <param name="store">The settings.</param>
     /// <param name="sender">Saves changes.</param>
     /// <param name="localizer">UI strings.</param>
-    public MaxVideoFramesSettingViewModel(ISettingsStore store, ISender sender, Localizer localizer)
+    /// <param name="runner">Starts the analysis of the videos that may get more frames.</param>
+    public MaxVideoFramesSettingViewModel(ISettingsStore store, ISender sender, Localizer localizer, AnalysisRunner? runner = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(localizer);
@@ -41,14 +51,19 @@ public sealed partial class MaxVideoFramesSettingViewModel : ViewModelBase
         this.store = store;
         this.sender = sender;
         this.localizer = localizer;
+        this.runner = runner;
 
         store.Changed += (_, e) =>
         {
             if (e.Setting == KeyframeSettings.MaxVideoFrames)
             {
                 Load();
+                _ = RefreshMoreFramesAsync();
             }
         };
+
+        // Libraries open and close on background threads.
+        store.AvailabilityChanged += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshMoreFramesAsync());
         localizer.Changed += (_, _) => OnPropertyChanged(string.Empty);
         Load();
     }
@@ -101,6 +116,23 @@ public sealed partial class MaxVideoFramesSettingViewModel : ViewModelBase
         ? localizer.Format("Setting_MaxVideoFrames_Warning", Format.Number(FilmFrames), ReadingTime(FilmFrames))
         : null;
 
+    /// <summary>
+    /// Gets a value indicating whether analyzed videos may get more frames.
+    /// </summary>
+    public bool ShowsMoreFrames => moreFrames.Count > 0;
+
+    /// <summary>
+    /// Gets how many analyzed videos may get more frames.
+    /// </summary>
+    public string? MoreFramesText => ShowsMoreFrames
+        ? localizer.Format(moreFrames.Count == 1 ? "Setting_MaxVideoFrames_MoreOne" : "Setting_MaxVideoFrames_More", Format.Number(moreFrames.Count))
+        : null;
+
+    /// <summary>
+    /// Gets the name of the button that analyzes them again.
+    /// </summary>
+    public string AnalyzeAgainName => localizer.Format("Setting_MaxVideoFrames_AnalyzeName", Format.Number(moreFrames.Count));
+
     private int Stored => store.Get(KeyframeSettings.MaxVideoFrames);
 
     private string ReadingTime(int frames)
@@ -109,6 +141,55 @@ public sealed partial class MaxVideoFramesSettingViewModel : ViewModelBase
         return time < TimeSpan.FromMinutes(1)
             ? localizer.Format("Setting_MaxVideoFrames_Seconds", Format.Number((int)Math.Round(time.TotalSeconds / 5) * 5))
             : localizer.Format("Setting_MaxVideoFrames_Minutes", Format.Number((int)Math.Round(time.TotalMinutes)));
+    }
+
+    /// <summary>
+    /// Counts the videos again.
+    /// </summary>
+    /// <returns>A task that completes when the count is shown.</returns>
+    public async Task RefreshMoreFramesAsync()
+    {
+        var current = ++generation;
+        IReadOnlyList<Id<MediaItem>> found = [];
+        try
+        {
+            found = await sender.Send(new GetVideosWithMoreFramesQuery()) ?? [];
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
+        {
+            // The library closed meanwhile.
+        }
+
+        if (current == generation)
+        {
+            Show(found);
+        }
+    }
+
+    // Redoes what uses every frame, except descriptions (D1387).
+    [RelayCommand]
+    private async Task AnalyzeAgainAsync()
+    {
+        if (runner is null || moreFrames.Count == 0)
+        {
+            return;
+        }
+
+        var result = await runner.StartAsync(
+            AnalysisScope.Items(moreFrames), [AnalyzerKeys.Embedding, AnalyzerKeys.Ocr], askAlways: true);
+        if (result is not null)
+        {
+            generation++;
+            Show([]);
+        }
+    }
+
+    private void Show(IReadOnlyList<Id<MediaItem>> found)
+    {
+        moreFrames = found;
+        OnPropertyChanged(nameof(ShowsMoreFrames));
+        OnPropertyChanged(nameof(MoreFramesText));
+        OnPropertyChanged(nameof(AnalyzeAgainName));
     }
 
     private void Load()

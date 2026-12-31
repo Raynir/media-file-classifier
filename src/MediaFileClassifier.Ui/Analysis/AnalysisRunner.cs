@@ -28,8 +28,9 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
     /// <param name="scope">The scope.</param>
     /// <param name="analyzers">Analyzer keys to run, or <see langword="null"/> for the whole profile.</param>
     /// <param name="alreadyConfirmed">Whether the user already agreed, so no question is asked.</param>
+    /// <param name="askAlways">Whether to ask however few items there are.</param>
     /// <returns>The result, or <see langword="null"/> when nothing was queued.</returns>
-    public async Task<AnalyzeScopeResult?> StartAsync(AnalysisScope scope, IReadOnlyCollection<string>? analyzers = null, bool alreadyConfirmed = false)
+    public async Task<AnalyzeScopeResult?> StartAsync(AnalysisScope scope, IReadOnlyCollection<string>? analyzers = null, bool alreadyConfirmed = false, bool askAlways = false)
     {
         ArgumentNullException.ThrowIfNull(scope);
 
@@ -55,7 +56,7 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
 
             (staged, reduce) = (answer.Staged, answer.Reduce);
         }
-        else if (!alreadyConfirmed && items.Count >= ConfirmFrom)
+        else if (!alreadyConfirmed && (askAlways || items.Count >= ConfirmFrom))
         {
             var text = await longVideos.MessageAsync(items.Count, items.Images, items.VideoFrames);
             bool confirmed;

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using MediaFileClassifier.Ui.ViewModels.Settings;
 
 namespace MediaFileClassifier.Ui.Views.Settings;
 
@@ -13,5 +14,8 @@ public partial class MaxVideoFramesSettingView : UserControl
     public MaxVideoFramesSettingView()
     {
         InitializeComponent();
+
+        // Analyses that ran while the page was away change the count.
+        Loaded += (_, _) => _ = (DataContext as MaxVideoFramesSettingViewModel)?.RefreshMoreFramesAsync();
     }
 }

@@ -1,7 +1,10 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Settings;
+using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Settings.SetSettingValue;
 using MediatR;
 
@@ -91,12 +94,34 @@ public sealed class MaxVideoFramesSettingViewModelTests
         Assert.Equal(16, viewModel.Number);
     }
 
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "1 video may get more frames.")]
+    [InlineData(212, "212 videos may get more frames.")]
+    public async Task VideosThatMayGetMoreFrames_AreCounted(int count, string? expected)
+    {
+        var sender = new StoreSender(store) { Found = [.. Enumerable.Range(0, count).Select(_ => Id<MediaItem>.New())] };
+        var viewModel = new MaxVideoFramesSettingViewModel(store, sender, Localizer.Current);
+
+        await viewModel.RefreshMoreFramesAsync();
+
+        Assert.Equal(expected, viewModel.MoreFramesText);
+        Assert.Equal(count > 0, viewModel.ShowsMoreFrames);
+    }
+
     private MaxVideoFramesSettingViewModel Create() => new(store, new StoreSender(store), Localizer.Current);
 
     private sealed class StoreSender(ISettingsStore store) : ISender
     {
+        public IReadOnlyList<Id<MediaItem>> Found { get; set; } = [];
+
         public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
+            if (request is GetVideosWithMoreFramesQuery)
+            {
+                return Task.FromResult((TResponse)(object)Found);
+            }
+
             var command = Assert.IsType<SetSettingValueCommand>(request);
             store.SetValue(command.Setting, command.Value);
             return Task.FromResult<TResponse>(default!);

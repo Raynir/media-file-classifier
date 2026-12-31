@@ -64,6 +64,7 @@ using MediaFileClassifier.Ui.Views.SavedSearches;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.Ui.Views.Settings;
 using MediaFileClassifier.Ui.Views.Toolbar;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Settings;
@@ -240,11 +241,16 @@ public static class UiModule
 
         // Most frames per video (MFC-1246): a number with "No limit" and notes, so it is drawn by hand.
         services.AddSingleton<MaxVideoFramesSettingViewModel>();
-        services.AddSingleton(provider => new CustomSettingsSection(
-            SettingCategories.Processing, "Setting_MaxVideoFrames", provider.GetRequiredService<MaxVideoFramesSettingViewModel>)
+        services.AddSingleton(provider =>
         {
-            Order = KeyframeSettings.MaxVideoFrames.Order,
-            Settings = [KeyframeSettings.MaxVideoFrames],
+            // Created with the settings window, so a reset of all settings is recorded too.
+            provider.GetService<VideoFrameLimitHistory>();
+            return new CustomSettingsSection(
+                SettingCategories.Processing, "Setting_MaxVideoFrames", provider.GetRequiredService<MaxVideoFramesSettingViewModel>)
+            {
+                Order = KeyframeSettings.MaxVideoFrames.Order,
+                Settings = [KeyframeSettings.MaxVideoFrames],
+            };
         });
 
         // App data (MFC-865, D832): the last section of General, after every generated setting.

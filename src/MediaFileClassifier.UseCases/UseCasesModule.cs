@@ -104,6 +104,7 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(KeyframeSettings.DetectScenes);
         services.AddSetting(KeyframeSettings.MaxVideoFrames);
+        services.TryAddSingleton<Analysis.Keyframes.VideoFrameLimitHistory>();
         services.AddSetting(KeyframeSettings.FullDetectionMinutes);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
 

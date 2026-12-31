@@ -1,3 +1,4 @@
+using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -18,6 +19,27 @@ internal sealed class KeyframeRepository(LibraryConnectionFactory connections, L
         connections.ReadAsync<IReadOnlyList<Keyframe>>(
             async (db, token) => await db.Keyframes.Where(keyframe => keyframe.ItemId == itemId).OrderBy(keyframe => keyframe.Index)
                 .ToListAsync(token).ConfigureAwait(false),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<AnalyzedKeyframes>> GetAnalyzedAsync(CancellationToken cancellationToken = default) =>
+        connections.ReadAsync<IReadOnlyList<AnalyzedKeyframes>>(
+            async (db, token) =>
+            {
+                var frames = await db.Keyframes.GroupBy(keyframe => keyframe.ItemId)
+                    .Select(group => new { ItemId = group.Key, Count = group.Count() })
+                    .ToDictionaryAsync(group => group.ItemId, group => group.Count, token).ConfigureAwait(false);
+                var states = await db.AnalyzerStates
+                    .Where(state => state.Analyzer == AnalyzerKeys.Embedding || state.Analyzer == AnalyzerKeys.Ocr)
+                    .Select(state => new { state.ItemId, state.UpdatedAt })
+                    .ToListAsync(token).ConfigureAwait(false);
+                return
+                [
+                    .. states.Where(state => frames.ContainsKey(state.ItemId))
+                        .GroupBy(state => state.ItemId)
+                        .Select(group => new AnalyzedKeyframes(group.Key, frames[group.Key], group.Max(state => state.UpdatedAt))),
+                ];
+            },
             cancellationToken);
 
     /// <inheritdoc />

@@ -16,6 +16,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 - A click on empty space in the browser deselects when the button is released, not when it is pressed (MFC-212).
 - Rows of the browser's list touch, without the gap between them (MFC-212).
+- Analysing a video keeps at most 80 MB of its frames in memory; more go to a temporary file that is deleted afterwards. Prepares the choice of more frames per video (MFC-1244).
 
 ### Fixed
 

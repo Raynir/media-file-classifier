@@ -51,6 +51,7 @@ public enum ImportRunState
 /// <param name="post">Runs work on the UI thread; <see langword="null"/> for the UI dispatcher.</param>
 /// <param name="logger">Logger.</param>
 /// <param name="unfinished">Lists the unfinished jobs; <see langword="null"/> for the open library's. For tests.</param>
+/// <param name="clock">Times the work, or <see langword="null"/> for the system clock.</param>
 public sealed partial class MetadataImportRunner(
     ISender sender,
     PackageImports imports,
@@ -61,10 +62,13 @@ public sealed partial class MetadataImportRunner(
     ILibrarySession? session = null,
     Action<Action>? post = null,
     ILogger<MetadataImportRunner>? logger = null,
-    Func<Task<IReadOnlyList<(Id<ProcessingJob> Id, string Type)>>>? unfinished = null)
+    Func<Task<IReadOnlyList<(Id<ProcessingJob> Id, string Type)>>>? unfinished = null,
+    TimeProvider? clock = null)
 {
     private readonly Action<Action> post = post ?? (action => UiDispatch.Post(action));
     private readonly ILogger log = logger ?? NullLogger<MetadataImportRunner>.Instance;
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
+    private long startedAt;
     private PackageImportOutcome? before;
     private Id<ProcessingJob>? jobId;
     private int runs;
@@ -243,6 +247,7 @@ public sealed partial class MetadataImportRunner(
         PackagePath = packagePath;
         Outcome = null;
         IsCancelling = false;
+        startedAt = this.clock.GetTimestamp();
         State = ImportRunState.Running;
         RaiseChanged();
     }
@@ -367,7 +372,7 @@ public sealed partial class MetadataImportRunner(
                 review ? NotificationSeverity.Warning : NotificationSeverity.Success,
                 OpenReport is null ? null : new NotificationAction(localizer.Get("Import_OpenReport"), ImportMetadataCommands.OpenReportFromToast) { IsLasting = true },
                 AlwaysShow: true,
-                Sticky: review) { Kept = true, IsSeen = IsDialogOpen });
+                Sticky: review) { Kept = true, IsSeen = IsDialogOpen, Duration = this.clock.GetElapsedTime(startedAt) });
         }
         else if (State == ImportRunState.Failed)
         {

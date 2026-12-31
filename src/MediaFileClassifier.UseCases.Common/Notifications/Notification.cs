@@ -117,7 +117,7 @@ public sealed record Notification(
 
     /// <summary>
     /// Gets a value indicating whether the user has seen the result already, in the dialog that shows it. A kept one goes
-    /// into the history as read, and no toast shows.
+    /// into the history as read, and no toast shows. While the app isn't in front, the notification service doesn't count it as seen.
     /// </summary>
     public bool IsSeen { get; init; }
 
@@ -136,6 +136,23 @@ public sealed record Notification(
     /// it isn't kept. The notification service sets it.
     /// </summary>
     public NotificationEntry? Entry { get; init; }
+
+    /// <summary>
+    /// Gets the first line of the notification when the operating system shows it (E15-S03), or <see langword="null"/> to
+    /// put <see cref="Message"/> there. Toasts and the history show only the message.
+    /// </summary>
+    public string? Title { get; init; }
+
+    /// <summary>
+    /// Gets the text below <see cref="Title"/>, or <see langword="null"/> for <see cref="Message"/>.
+    /// </summary>
+    public string? Details { get; init; }
+
+    /// <summary>
+    /// Gets how long the work took that the notification tells the end of, or <see langword="null"/> when it isn't known.
+    /// Results of short work stay in the app (D1350).
+    /// </summary>
+    public TimeSpan? Duration { get; init; }
 
     /// <summary>Gets a second button beside <see cref="Action"/>, e.g. Undo next to Try again (MFC-500).</summary>
     public NotificationAction? SecondAction { get; init; }

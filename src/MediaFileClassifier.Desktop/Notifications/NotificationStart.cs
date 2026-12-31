@@ -87,7 +87,7 @@ internal sealed record NotificationStart(NotificationIdentity? Identity, Notific
 #if DEBUG
     /// <summary>
     /// <c>--windows-notifications test</c> sends a sample notification (with <c>--data-dir</c>, a click opens that folder), and <c>--windows-notifications remove</c> removes the
-    /// test identity. Alone, the switch lets the app send its own (D1352).
+    /// test identity. Alone, the switch lets the app send its own (D1352), and with <c>demo</c> it makes some up (<see cref="NotificationDemo"/>).
     /// </summary>
     private static int? RunTestSwitch(string[] args)
     {

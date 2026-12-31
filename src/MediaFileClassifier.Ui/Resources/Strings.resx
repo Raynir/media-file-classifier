@@ -2559,6 +2559,72 @@
   <data name="Setting_ShowFileNames_Help" xml:space="preserve">
     <value>When off, tiles show only the type and size under the thumbnail.</value>
   </data>
+  <data name="Setting_WindowsNotifications" xml:space="preserve">
+    <value>Show Windows notifications</value>
+  </data>
+  <data name="Setting_WindowsNotifications_Help" xml:space="preserve">
+    <value>When the app isn't in front or runs in the notification area.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_NotInstalled" xml:space="preserve">
+    <value>Windows notifications work only in the installed app.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_TurnedOff" xml:space="preserve">
+    <value>They are turned off in Windows.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_Open" xml:space="preserve">
+    <value>Open Windows settings</value>
+  </data>
+  <data name="SystemNotification_ImportDone" xml:space="preserve">
+    <value>Import finished</value>
+  </data>
+  <data name="SystemNotification_ImportFailed" xml:space="preserve">
+    <value>Import failed</value>
+  </data>
+  <data name="SystemNotification_AnalysisDone" xml:space="preserve">
+    <value>Analysis finished</value>
+  </data>
+  <data name="SystemNotification_AnalysisFailed" xml:space="preserve">
+    <value>Analysis failed</value>
+  </data>
+  <data name="SystemNotification_StagedReady" xml:space="preserve">
+    <value>Results ready to review</value>
+  </data>
+  <data name="SystemNotification_LibraryUpdated" xml:space="preserve">
+    <value>Library updated</value>
+  </data>
+  <data name="SystemNotification_MonitoringNew" xml:space="preserve">
+    <value>New items imported</value>
+  </data>
+  <data name="SystemNotification_BackupDone" xml:space="preserve">
+    <value>Backup finished</value>
+  </data>
+  <data name="SystemNotification_BackupFailed" xml:space="preserve">
+    <value>Backup failed</value>
+  </data>
+  <data name="SystemNotification_ExportDone" xml:space="preserve">
+    <value>Export finished</value>
+  </data>
+  <data name="SystemNotification_ExportFailed" xml:space="preserve">
+    <value>Export failed</value>
+  </data>
+  <data name="SystemNotification_UpdateAvailable" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="SystemNotification_Part_Import" xml:space="preserve">
+    <value>{0} imported</value>
+  </data>
+  <data name="SystemNotification_Part_Analysis" xml:space="preserve">
+    <value>{0} analysed</value>
+  </data>
+  <data name="SystemNotification_Part_Failed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="SystemNotification_QuickSync" xml:space="preserve">
+    <value>{0} new, {1} moved, {2} missing, {3} changed</value>
+  </data>
+  <data name="SystemNotification_Export" xml:space="preserve">
+    <value>{0} items, {1}</value>
+  </data>
   <data name="Setting_InformationalNotifications" xml:space="preserve">
     <value>Show informational notifications</value>
   </data>

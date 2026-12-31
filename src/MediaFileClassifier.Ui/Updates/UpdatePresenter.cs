@@ -64,7 +64,7 @@ public sealed partial class UpdatePresenter(UpdateService service, INotification
                 NotificationSeverity.Info,
                 new NotificationAction(localizer.Get("Update_Toast_View"), UpdateCommands.View) { IsLasting = true },
                 Key: AvailableKey,
-                Sticky: true) { Kept = true, IsAboutApp = true });
+                Sticky: true) { Kept = true, IsAboutApp = true, Title = localizer.Get("SystemNotification_UpdateAvailable") });
             service.Start();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)

@@ -73,6 +73,7 @@ public sealed partial class LibraryBackupRunner(
     private CancellationTokenSource? cancellation;
     private Task running = Task.CompletedTask;
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
+    private long startedAt;
 
     // The failures of automatic backups already told in this app session; a success of the library takes them out.
     private readonly HashSet<(Id<Library> Library, BackUpLibraryFailure Failure)> told = [];
@@ -230,6 +231,7 @@ public sealed partial class LibraryBackupRunner(
         Fraction = null;
         Backup = null;
         MissingBytes = null;
+        startedAt = clock.GetTimestamp();
         State = BackupRunState.Running;
         cancellation = new CancellationTokenSource();
         RaiseChanged();
@@ -399,7 +401,7 @@ public sealed partial class LibraryBackupRunner(
                 NotificationSeverity.Success,
                 NotificationAction.ShowFile(localizer.Get("Backup_ShowInFolder"), Backup!.Path),
                 KeyFor(library),
-                AlwaysShow: true) { Kept = true, Library = NotificationLibrary.From(library), IsSeen = IsDialogOpen });
+                AlwaysShow: true) { Kept = true, Library = NotificationLibrary.From(library), IsSeen = IsDialogOpen, Title = localizer.Get("SystemNotification_BackupDone"), Duration = clock.GetElapsedTime(startedAt) });
         }
         else if (state == BackupRunState.Failed)
         {
@@ -447,7 +449,7 @@ public sealed partial class LibraryBackupRunner(
         NotificationSeverity.Warning,
         new NotificationAction(localizer.Get("Backup_TryAgain"), () => RetryAsync(attempt)),
         attempt.Key,
-        Sticky: true) { Library = attempt.About, IsSeen = IsDialogOpen });
+        Sticky: true) { Library = attempt.About, IsSeen = IsDialogOpen, Title = localizer.Get("SystemNotification_BackupFailed"), Details = reason });
 
     private void OnBlockerChanged(object? sender, EventArgs e) => post(RaiseChanged);
 

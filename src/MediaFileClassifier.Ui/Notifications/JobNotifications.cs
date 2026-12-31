@@ -91,7 +91,10 @@ public sealed class JobNotifications(
             return new Notification(
                 localizer.Format(done == 1 ? "Notification_StagedReady_One" : "Notification_StagedReady_Other", Format.Number(done)),
                 NotificationSeverity.Success,
-                new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions) { IsLasting = true });
+                new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions) { IsLasting = true })
+            {
+                Title = localizer.Get("SystemNotification_StagedReady"),
+            };
         }
 
         if (done > 0 && !isImport && AnalysisStages.IsStaged(job.Description))
@@ -100,7 +103,10 @@ public sealed class JobNotifications(
             return new Notification(
                 localizer.Format("Notification_StagedPartial", Format.Number(done), Format.Number(failed)),
                 NotificationSeverity.Warning,
-                new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions) { IsLasting = true });
+                new NotificationAction(localizer.Get("Notification_OpenNewSuggestions"), NavigationCommands.ShowNewSuggestions) { IsLasting = true })
+            {
+                Title = localizer.Get("SystemNotification_StagedReady"),
+            };
         }
 
         if (failed == 0)
@@ -111,14 +117,30 @@ public sealed class JobNotifications(
             return new Notification(
                 localizer.Format(done == 1 ? $"Notification_{kind}Done_One" : $"Notification_{kind}Done_Other", Format.Number(done)),
                 NotificationSeverity.Success,
-                action);
+                action)
+            {
+                Title = localizer.Get($"SystemNotification_{kind}Done"),
+                Details = Counts(kind, done, failed),
+            };
         }
 
         var viewFailed = new NotificationAction(localizer.Get("Notification_ViewFailed"), ProcessingCommands.OpenQueue) { IsLasting = true };
-        return done == 0
+        var ended = done == 0
             ? new Notification(localizer.Format($"Notification_{kind}Failed", Format.Number(failed)), NotificationSeverity.Error, viewFailed)
             : new Notification(localizer.Format($"Notification_{kind}Partial", Format.Number(done), Format.Number(failed)), NotificationSeverity.Warning, viewFailed);
+        return ended with
+        {
+            Title = localizer.Get(done == 0 ? $"SystemNotification_{kind}Failed" : $"SystemNotification_{kind}Done"),
+            Details = Counts(kind, done, failed),
+        };
     }
+
+    // The parts above zero, e.g. "1,204 imported, 12 failed".
+    private string Counts(string kind, int done, int failed) => string.Join(
+        ", ",
+        new[] { (done, $"SystemNotification_Part_{kind}"), (failed, "SystemNotification_Part_Failed") }
+            .Where(part => part.Item1 > 0)
+            .Select(part => localizer.Format(part.Item2, Format.Number(part.Item1))));
 
     /// <summary>
     /// Makes the notification for a finished monitoring job (E04-S06-T03): what the changes of a watched folder did, or
@@ -137,15 +159,16 @@ public sealed class JobNotifications(
         var text = changes is { Modified: 0, Moved: 0, Missing: 0 }
             ? localizer.Format(changes.Added == 1 ? "Notification_MonitoringNew_One" : "Notification_MonitoringNew_Other", Format.Number(changes.Added), folder)
             : localizer.Format("Notification_MonitoringMixed", Format.Number(changes.Total), folder, MonitoringDetails(changes));
+        var title = localizer.Get(changes.Added > 0 ? "SystemNotification_MonitoringNew" : "SystemNotification_LibraryUpdated");
         if (failed == 0)
         {
-            return new Notification(text, NotificationSeverity.Info, new NotificationAction(localizer.Get("Notification_ShowImported"), ImportedItemsCommand) { IsLasting = true });
+            return new Notification(text, NotificationSeverity.Info, new NotificationAction(localizer.Get("Notification_ShowImported"), ImportedItemsCommand) { IsLasting = true }) { Title = title };
         }
 
         return new Notification(
             text + " " + localizer.Format("Notification_MonitoringFailed", Format.Number(failed)),
             NotificationSeverity.Warning,
-            new NotificationAction(localizer.Get("Notification_ViewFailed"), ProcessingCommands.OpenQueue) { IsLasting = true });
+            new NotificationAction(localizer.Get("Notification_ViewFailed"), ProcessingCommands.OpenQueue) { IsLasting = true }) { Title = title };
     }
 
     private string MonitoringDetails(MonitoringCounts changes) => string.Join(
@@ -197,7 +220,12 @@ public sealed class JobNotifications(
 
         return new Notification(
             localizer.Format("Notification_QuickSyncDone", Format.Number(counts.New), Format.Number(counts.Moved), Format.Number(counts.Missing), Format.Number(counts.Modified)),
-            NotificationSeverity.Info);
+            NotificationSeverity.Info,
+            counts.New > 0 ? new NotificationAction(localizer.Get("Notification_ShowImported"), ImportedItemsCommand) { IsLasting = true } : null)
+        {
+            Title = localizer.Get("SystemNotification_LibraryUpdated"),
+            Details = localizer.Format("SystemNotification_QuickSync", Format.Number(counts.New), Format.Number(counts.Moved), Format.Number(counts.Missing), Format.Number(counts.Modified)),
+        };
     }
 
     private async Task NotifyQuickSyncAsync(JobFinishedEventArgs finished)
@@ -218,7 +246,7 @@ public sealed class JobNotifications(
 
     // The history keeps the end of every job (D1345), with the library it ran in: while that one closes, the next is open already.
     private void Notify(Notification notification, JobFinishedEventArgs finished) =>
-        notifications.Notify(notification with { Kept = true, Library = NotificationLibrary.From(finished.Library) });
+        notifications.Notify(notification with { Kept = true, Library = NotificationLibrary.From(finished.Library), Duration = finished.Elapsed });
 
     private void OnJobFinished(object? sender, JobFinishedEventArgs e)
     {

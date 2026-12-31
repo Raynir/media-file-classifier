@@ -56,7 +56,7 @@ public partial class NotificationPanelView : UserControl
         if (IsVisible)
         {
             focusBeforeOpening = focused;
-            Dispatcher.UIThread.Post(() => FocusFirst(), DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(FocusAsked, DispatcherPriority.Input);
         }
         else
         {
@@ -144,6 +144,17 @@ public partial class NotificationPanelView : UserControl
             .OfType<Border>()
             .FirstOrDefault(border => border.Classes.Contains("Entry") && border.DataContext == row)
             ?.Focus(NavigationMethod.Directional) == true;
+    }
+
+    // The entry a Windows notification was about, or the first one.
+    private void FocusAsked()
+    {
+        var asked = Model?.State.FocusedEntry;
+        var index = Model?.Rows.ToList().FindIndex(row => row.Id == asked) ?? -1;
+        if (!IsVisible || index < 0 || !Focus(index))
+        {
+            FocusFirst();
+        }
     }
 
     // The first entry, or the header's button while there is none.

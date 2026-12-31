@@ -57,6 +57,27 @@ public sealed class NotificationPanelViewTests
     });
 
     [Fact]
+    public Task OpenedAtAnEntry_ItHasTheFocus_AlsoWhenThePanelIsOpen_AndLaterTheFirstOneAgain() => RunAsync(test =>
+    {
+        test.Notify("oldest");
+        test.Notify("older");
+        test.Notify("newer");
+        var history = test.Services.GetRequiredService<INotificationHistory>();
+
+        test.State.OpenAt(history.Entries.Single(entry => entry.Message == "older").Id);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("older", test.FocusedMessage);
+
+        test.State.OpenAt(history.Entries.Single(entry => entry.Message == "oldest").Id);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("oldest", test.FocusedMessage);
+
+        test.State.IsOpen = false;
+        test.ToggleByShortcut();
+        Assert.Equal("newer", test.FocusedMessage);
+    });
+
+    [Fact]
     public Task Arrows_HomeAndEnd_MoveBetweenEntries_AndDeleteMovesOn() => RunAsync(test =>
     {
         test.Notify("a");

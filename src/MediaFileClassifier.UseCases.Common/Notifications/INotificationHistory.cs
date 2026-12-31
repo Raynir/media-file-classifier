@@ -44,7 +44,8 @@ public interface INotificationHistory
     /// Marks an entry as read.
     /// </summary>
     /// <param name="id">The entry's ID.</param>
-    void MarkRead(Guid id);
+    /// <param name="library">Its library, when that may not have been open in this run, or <see langword="null"/>.</param>
+    void MarkRead(Guid id, NotificationLibrary? library = null);
 
     /// <summary>
     /// Marks all <see cref="Entries"/> as read.

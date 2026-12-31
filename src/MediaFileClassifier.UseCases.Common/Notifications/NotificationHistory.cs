@@ -172,11 +172,16 @@ public sealed partial class NotificationHistory(
     }
 
     /// <inheritdoc />
-    public void MarkRead(Guid id)
+    public void MarkRead(Guid id, NotificationLibrary? library = null)
     {
         HashSet<Guid> ids = [id];
         lock (gate)
         {
+            if (library is not null)
+            {
+                HistoryOf(library.Id);
+            }
+
             // An entry can be read before its history is loaded: a Windows notification opened its library.
             foreach (var history in Shown().Concat(libraries.Values).Distinct().ToList())
             {

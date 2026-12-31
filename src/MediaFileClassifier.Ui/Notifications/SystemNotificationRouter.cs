@@ -64,6 +64,11 @@ public sealed class SystemNotificationRouter
     }
 
     /// <summary>
+    /// Gets a value indicating whether the user is looking at the app.
+    /// </summary>
+    public bool IsAppInFront => presence.State == AppPresenceState.InFront;
+
+    /// <summary>
     /// Gets the buttons of an entry that a notification of the operating system has: those that still work after a restart,
     /// because the notification outlives the app. A click carries the index.
     /// </summary>

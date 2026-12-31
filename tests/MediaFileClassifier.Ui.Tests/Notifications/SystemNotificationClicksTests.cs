@@ -123,6 +123,23 @@ public sealed class SystemNotificationClicksTests : IAsyncDisposable
     });
 
     [Fact]
+    public Task AClickWhileAnotherLibraryOpens_WaitsAndSwitchesBack() => TestApp.RunAsync(async () =>
+    {
+        await CreateAsync("Second");
+        var second = Session.Current!.Layout.RootDirectory;
+        var clicks = await StartAsync("First");
+        var entry = Add("Imported", Show);
+        var opening = app.Services.GetRequiredService<LibraryOpener>().OpenAsync(second);
+
+        system.Click(new(entry.Id, entry.Library!.Directory, null));
+        await FollowedAsync(clicks);
+        await opening;
+
+        Assert.Equal(entry.Library.Id, Session.Current!.Library.Id);
+        Assert.Equal([NavigationCommands.ShowRecentlyImported], ran);
+    });
+
+    [Fact]
     public Task ALibraryThatIsGone_SaysSo_AndOpensNoView() => TestApp.RunAsync(async () =>
     {
         var clicks = await StartAsync("Family");

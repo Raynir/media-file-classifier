@@ -177,5 +177,20 @@ public sealed class SystemNotificationRouterTests
         Assert.Empty(system.Shown);
     }
 
+    [Theory]
+    [InlineData(AppPresenceState.InFront, 0, 0)]
+    [InlineData(AppPresenceState.InBackground, 1, 1)]
+    public void AResultItsDialogShows_IsSeenOnlyInFront(AppPresenceState state, int inWindows, int unread)
+    {
+        presence.Set(state);
+
+        service.Notify(Result("Backup finished") with { IsSeen = true });
+
+        Assert.Equal(inWindows, system.Shown.Count);
+        Assert.Equal(unread, history.UnreadCount);
+        Assert.Single(history.Entries);
+        Assert.Empty(toasts.Toasts);
+    }
+
     private static Notification Result(string message, string? key = null) => new(message, NotificationSeverity.Success, Key: key) { Kept = true };
 }

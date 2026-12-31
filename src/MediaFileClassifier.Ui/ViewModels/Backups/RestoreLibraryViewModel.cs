@@ -58,6 +58,7 @@ public enum RestoreDialogState
 /// <param name="localizer">UI strings.</param>
 /// <param name="post">Posts to the UI thread; tests replace it.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="clock">Times the work, or <see langword="null"/> for the system clock.</param>
 public sealed partial class RestoreLibraryViewModel(
     ISender sender,
     ILibrarySession session,
@@ -70,12 +71,15 @@ public sealed partial class RestoreLibraryViewModel(
     ITextClipboard clipboard,
     Localizer localizer,
     Action<Action>? post = null,
-    ILogger<RestoreLibraryViewModel>? logger = null) : ViewModelBase
+    ILogger<RestoreLibraryViewModel>? logger = null,
+    TimeProvider? clock = null) : ViewModelBase
 {
     private const string ToastKey = "restore";
 
     private readonly Action<Action> post = post ?? (action => UiDispatch.Post(action));
     private readonly ILogger log = logger ?? NullLogger<RestoreLibraryViewModel>.Instance;
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
+    private long startedAt;
     private CancellationTokenSource? cancellation;
     private IOpenLibrary? library;
     private RestoreBackupRow? target;
@@ -520,6 +524,7 @@ public sealed partial class RestoreLibraryViewModel(
 
         stage = undoId is null ? RestoreLibraryStage.Unpacking : RestoreLibraryStage.Closing;
         fraction = null;
+        startedAt = this.clock.GetTimestamp();
         State = RestoreDialogState.Running;
         RaiseProgress();
         using var source = new CancellationTokenSource();
@@ -574,6 +579,7 @@ public sealed partial class RestoreLibraryViewModel(
         {
             Kept = true,
             Library = NotificationLibrary.From(library),
+            Duration = this.clock.GetElapsedTime(startedAt),
         });
         State = RestoreDialogState.List;
         Close();

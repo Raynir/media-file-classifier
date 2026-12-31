@@ -74,6 +74,19 @@ public sealed class NotificationService(
     {
         ArgumentNullException.ThrowIfNull(notification);
 
+        if (notification.IsSeen && router is not null)
+        {
+            // A dialog tells it only to a user who looks at the app, which the UI thread knows.
+            post(() => Deliver(notification with { IsSeen = router.IsAppInFront }));
+        }
+        else
+        {
+            Deliver(notification);
+        }
+    }
+
+    private void Deliver(Notification notification)
+    {
         // Before the setting is looked at: a result that makes no toast is still in the history.
         if (notification.IsKept && history is not null)
         {

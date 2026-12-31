@@ -117,7 +117,7 @@ public sealed record Notification(
 
     /// <summary>
     /// Gets a value indicating whether the user has seen the result already, in the dialog that shows it. A kept one goes
-    /// into the history as read, and no toast shows.
+    /// into the history as read, and no toast shows. While the app isn't in front, the notification service doesn't count it as seen.
     /// </summary>
     public bool IsSeen { get; init; }
 

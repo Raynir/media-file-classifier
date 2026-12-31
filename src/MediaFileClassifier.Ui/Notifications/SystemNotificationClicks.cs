@@ -88,7 +88,7 @@ public sealed partial class SystemNotificationClicks
     /// </summary>
     /// <returns>Its folder, or <see langword="null"/> when no click started the app or its entry is gone or about the app.</returns>
     public async Task<string?> FindStartupLibraryAsync() =>
-        system.StartupClick is { } click && await FindAsync(click) is { } entry ? entry.Library?.Directory : null;
+        system.StartupClick is { } click && await FindAsync(click) is { } entry && entry.Library is { Directory.Length: > 0 } library ? library.Directory : null;
 
     /// <summary>
     /// Follows the click that started the app, if one did, once the app has started. Later clicks wait for that too.
@@ -125,7 +125,7 @@ public sealed partial class SystemNotificationClicks
             if (entry is not null && button?.FilePath is not null)
             {
                 // The file manager comes to the front, not the app.
-                history.MarkRead(entry.Id);
+                history.MarkRead(entry.Id, entry.Library);
                 await actions.RunAsync(button);
                 return;
             }
@@ -146,6 +146,11 @@ public sealed partial class SystemNotificationClicks
             }
 
             await WhenEntryShowsAsync(entry.Id);
+            if (number != latest || !IsShown(entry.Library))
+            {
+                return;
+            }
+
             history.MarkRead(entry.Id);
             if ((button ?? buttons.FirstOrDefault(one => Views.Contains(one.CommandId))) is { } view)
             {
@@ -191,28 +196,25 @@ public sealed partial class SystemNotificationClicks
 
     private async Task<bool> OpenLibraryAsync(NotificationLibrary? library, bool mayOpen)
     {
-        if (library is null || session.Current?.Library.Id == library.Id)
+        if (library is null)
         {
             return true;
         }
 
-        if (!mayOpen)
-        {
-            return false;
-        }
-
+        // While another library opens, the session can still hold the one it replaces.
         await WhenNotOpeningAsync();
-        if (session.Current?.Library.Id != library.Id)
+        if (!IsShown(library) && mayOpen && library.Directory.Length > 0)
         {
             // It asks about unsaved edits and running work, and says why a library can't be opened.
             await opener.OpenAsync(library.Directory);
-
-            // The shell shows the new library's browser first, which would replace the view.
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         }
 
-        return session.Current?.Library.Id == library.Id;
+        // The shell shows a new library's browser first, which would replace the view.
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        return IsShown(library);
     }
+
+    private bool IsShown(NotificationLibrary? library) => library is null || session.Current?.Library.Id == library.Id;
 
     private async Task WhenNotOpeningAsync()
     {

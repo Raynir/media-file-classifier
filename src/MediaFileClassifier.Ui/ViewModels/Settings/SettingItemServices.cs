@@ -10,4 +10,5 @@ namespace MediaFileClassifier.Ui.ViewModels.Settings;
 /// <param name="Store">The setting values.</param>
 /// <param name="Sender">Sends the change commands.</param>
 /// <param name="Localizer">UI strings.</param>
-public sealed record SettingItemServices(ISettingsStore Store, ISender Sender, Localizer Localizer);
+/// <param name="Statuses">What some settings depend on, or <c>null</c> for nothing.</param>
+public sealed record SettingItemServices(ISettingsStore Store, ISender Sender, Localizer Localizer, IReadOnlyList<ISettingStatus>? Statuses = null);

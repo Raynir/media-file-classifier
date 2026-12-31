@@ -75,6 +75,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
@@ -180,6 +181,14 @@ public static class UiModule
         services.AddSingleton<INotificationHistory>(provider => provider.GetRequiredService<NotificationHistory>());
         services.AddSingleton<NotificationActionRunner>();
         services.AddSingleton<NotificationService>();
+
+        // Notifications of the operating system (E15-S03-T02). The desktop head registers the real service before this.
+        services.TryAddSingleton<ISystemNotifications, NoSystemNotifications>();
+        services.AddSingleton<WindowPresence>();
+        services.TryAddSingleton<IAppPresence>(provider => provider.GetRequiredService<WindowPresence>());
+        services.AddSingleton<SystemNotificationRouter>();
+        services.AddSingleton<SystemNotificationClicks>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISettingStatus, WindowsNotificationsStatus>());
         services.AddSingleton<INotificationService>(provider => provider.GetRequiredService<NotificationService>());
         services.AddSingleton<JobNotifications>();
 

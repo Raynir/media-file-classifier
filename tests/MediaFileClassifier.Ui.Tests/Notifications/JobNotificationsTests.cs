@@ -58,6 +58,23 @@ public sealed class JobNotificationsTests
         Assert.Equal(new NotificationLibrary(library.Library.Id, library.Layout.RootDirectory), notification.Library);
     }
 
+    [Theory]
+    [InlineData(ImportStages.ImportJob, 5, 0, "Import finished", "5 imported")]
+    [InlineData(ImportStages.ImportJob, 3, 2, "Import finished", "3 imported, 2 failed")]
+    [InlineData(ImportStages.ImportJob, 0, 5, "Import failed", "5 failed")]
+    [InlineData(AnalysisStages.AnalysisJob, 5, 0, "Analysis finished", "5 analysed")]
+    [InlineData(AnalysisStages.AnalysisJob, 0, 5, "Analysis failed", "5 failed")]
+    public void WindowsGetsATitleAndTheParts_AndHowLongItTook(string type, int done, int failed, string title, string details)
+    {
+        var state = done == 0 ? ProcessingJobState.Failed : ProcessingJobState.Completed;
+
+        progress.Finish(Finished(type, state, Stage("fingerprint", 5, done, failed)) with { Elapsed = TimeSpan.FromSeconds(42) });
+
+        var notification = Assert.Single(raised);
+        Assert.Equal((title, details), (notification.Title, notification.Details));
+        Assert.Equal(TimeSpan.FromSeconds(42), notification.Duration);
+    }
+
     [Fact]
     public void ASingleItem_UsesTheSingularText()
     {

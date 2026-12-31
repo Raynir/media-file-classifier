@@ -368,10 +368,12 @@ Windows shows notifications only for an app it knows, so a Debug build registers
 $app = 'src/MediaFileClassifier.Desktop/bin/Debug/net10.0-windows10.0.22000.0/MediaFileClassifier.Desktop.exe'
 & $app --windows-notifications test --data-dir D:\Throwaway    # sends a sample after 8 seconds; a click opens the app on that folder
 & $app --windows-notifications --data-dir D:\Throwaway         # the app sends its own
+& $app --windows-notifications demo --data-dir D:\Throwaway    # every 15 seconds a made-up result, then a made-up problem
 & $app --windows-notifications remove                          # removes the shortcut, the registration and the notifications
 ```
 
 - Always give `--data-dir`: without it a click opens your own settings.
+- With `demo`, put the window in front, behind another one or in the tray to see where each kind appears (E15-S03-T02). Results made while the window is hidden only go into the history.
 - Use a PowerShell opened from the Start menu. Below a packaged app, such as the Claude desktop app, the registry and new AppData folders are private to that app, and Windows doesn't find the registration (MFC-1243).
 
 ## Pull requests

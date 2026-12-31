@@ -331,7 +331,8 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         jobs.Remove(counters);
 
         // A cancelled job too: its last work can end before RemoveJob, which then finds nothing to report (MFC-1194).
-        return new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), counters.FinalState) { Library = Library };
+        var now = clock.GetUtcNow();
+        return new JobFinishedEventArgs(counters.ToProgress(now, () => null), counters.FinalState) { Library = Library, Elapsed = now - counters.Since };
     }
 
     private void RaiseChanges(JobFinishedEventArgs? finished)
@@ -411,6 +412,8 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         public ProcessingJob Job { get; } = job;
 
         public Throughput Throughput { get; } = new(since);
+
+        public DateTimeOffset Since { get; } = since;
 
         /// <summary>
         /// Gets or sets whether a finished work item reported the job finished since work was last added to it.

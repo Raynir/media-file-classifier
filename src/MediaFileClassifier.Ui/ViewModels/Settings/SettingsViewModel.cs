@@ -29,17 +29,19 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// <param name="sender">Sends the change commands.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="sections">Hand-built sections of categories.</param>
+    /// <param name="statuses">What some settings depend on, or <c>null</c> for none.</param>
     public SettingsViewModel(
         SettingRegistry registry,
         ISettingsStore store,
         ISender sender,
         Localizer localizer,
-        IEnumerable<CustomSettingsSection> sections)
+        IEnumerable<CustomSettingsSection> sections,
+        IEnumerable<ISettingStatus>? statuses = null)
     {
         this.store = store;
         this.sender = sender;
         this.localizer = localizer;
-        var services = new SettingItemServices(store, sender, localizer);
+        var services = new SettingItemServices(store, sender, localizer, [.. statuses ?? []]);
         var sectionList = sections.ToList();
         var drawnBySections = sectionList.SelectMany(section => section.Settings).ToHashSet();
         Categories = [.. SettingCategories.All.Select(category => new SettingsCategoryViewModel(

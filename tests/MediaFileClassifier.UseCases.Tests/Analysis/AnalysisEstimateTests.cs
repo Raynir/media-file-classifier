@@ -1,12 +1,13 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 
 namespace MediaFileClassifier.UseCases.Tests.Analysis;
 
 /// <summary>
 /// Tests for <see cref="GetAnalysisEstimateQueryHandler"/> (E06-S06-T03): the estimate is the image count plus the
-/// sampled video frames, over the benchmark's image rate.
+/// sampled video frames, over the benchmark's image rate, plus the time to read those frames (MFC-1245).
 /// </summary>
 public sealed class AnalysisEstimateTests
 {
@@ -27,7 +28,7 @@ public sealed class AnalysisEstimateTests
     }
 
     [Fact]
-    public async Task Estimate_CountsAVideoAsItsFrames()
+    public async Task Estimate_CountsAVideoAsItsFrames_AndTheTimeToReadThem()
     {
         var handler = new GetAnalysisEstimateQueryHandler(new FixedHints(29));
         var frames = 20 * FrameSamplingOptions.Default.FrameCount(TimeSpan.FromMinutes(2));
@@ -35,7 +36,7 @@ public sealed class AnalysisEstimateTests
         var estimate = await handler.Handle(new GetAnalysisEstimateQuery(290, frames), Token);
 
         Assert.Equal(20 * 16, frames);
-        Assert.Equal((290 + frames) / 29.0, estimate!.Value.TotalSeconds, 3);
+        Assert.Equal(((290 + frames) / 29.0) + (frames * 0.3), estimate!.Value.TotalSeconds, 3);
     }
 
     [Theory]
@@ -45,6 +46,18 @@ public sealed class AnalysisEstimateTests
     [InlineData(600, 16)]
     public void FrameCount_IsOnePerInterval_BetweenTheMinimumAndMaximum(int seconds, int expected) =>
         Assert.Equal(expected, FrameSamplingOptions.Default.FrameCount(TimeSpan.FromSeconds(seconds)));
+
+    [Theory]
+    [InlineData(null, 16, 1)]
+    [InlineData(0, 16, 1)]
+    [InlineData(3, 16, 4)]
+    [InlineData(3600, 4, 4)]
+    [InlineData(3600, 16, 16)]
+    [InlineData(3600, 256, 256)]
+    [InlineData(3600, VideoFrameLimit.Unlimited, 720)]
+    [InlineData(40, VideoFrameLimit.Unlimited, 8)]
+    public void Count_IsOnePerInterval_UpToTheLimit(int? seconds, int limit, int expected) =>
+        Assert.Equal(expected, VideoFrameLimit.Count(seconds is { } value ? TimeSpan.FromSeconds(value) : null, limit));
 
     [Theory]
     [InlineData(null)]

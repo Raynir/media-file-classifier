@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
+using MediaFileClassifier.Desktop.Notifications;
 using MediaFileClassifier.Ui.Shell.Tray;
 
 namespace MediaFileClassifier.Desktop.Platform;
@@ -30,6 +31,22 @@ internal static class RunningCopies
             .Select(answer => (answer.Pipe, Since: long.TryParse(answer.Answer, NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) ? ticks : 0))
             .OrderByDescending(copy => copy.Since);
         return hidden.Any(copy => Ask(copy.Pipe, ShowHiddenWindowRequest.RequestName, argument: null, timeout) is not null);
+    }
+
+    /// <summary>
+    /// Hands a clicked Windows notification to a running copy: to one that has its library open if there is one, else to any.
+    /// </summary>
+    /// <param name="dataDirectory">The data folder.</param>
+    /// <param name="launch">The click.</param>
+    /// <param name="timeout">How long to wait for each answer.</param>
+    /// <returns><see langword="true"/> when a copy took it, so this process has nothing left to do.</returns>
+    public static bool TryOpenNotification(string dataDirectory, NotificationLaunch launch, TimeSpan? timeout = null)
+    {
+        // One after the other, so that only one of them takes it.
+        var copies = Find(dataDirectory);
+        var argument = launch.ToString();
+        return (launch.Library is not null && copies.Any(copy => Ask(copy, OpenNotificationHereRequest.RequestName, argument, timeout) is not null))
+            || copies.Any(copy => Ask(copy, OpenNotificationRequest.RequestName, argument, timeout) is not null);
     }
 
     /// <summary>

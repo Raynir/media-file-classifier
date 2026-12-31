@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Logging;
 using MediaFileClassifier.Desktop.Diagnostics;
+using MediaFileClassifier.Desktop.Notifications;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.Infrastructure;
 using MediaFileClassifier.Infrastructure.AI;
@@ -51,7 +52,22 @@ internal static partial class Program
     {
         // First, before anything else runs (D830): the installer starts the app with --veloapp-* hook arguments during
         // install, update and uninstall, and Run() handles those and exits. A normal start returns at once.
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => NotificationStart.RemoveInstalled())
+            .Run();
+
+        // Windows starts the app for a click on one of its notifications (D1351), in its system folder and without --data-dir.
+        var notificationStart = NotificationStart.Read(args);
+        if (notificationStart.ExitCode is { } notificationExitCode)
+        {
+            return notificationExitCode;
+        }
+
+        args = notificationStart.Arguments;
+        if (notificationStart.Launch is not null)
+        {
+            Environment.CurrentDirectory = AppContext.BaseDirectory;
+        }
 
         var appPaths = DataDirectoryArgument(args) is { } dataDirectory ? new AppPaths(dataDirectory) : new AppPaths();
         var defaultPaths = appPaths;
@@ -64,6 +80,12 @@ internal static partial class Program
         if (smokeExitCode is { } usageError)
         {
             return usageError;
+        }
+
+        // A click goes to the copy that runs already. If none takes it, this process becomes the app.
+        if (notificationStart.Launch is { } launch && RunningCopies.TryOpenNotification(appPaths.DataDirectory, launch))
+        {
+            return 0;
         }
 
         // Starting the app again brings back a copy that is hidden in the system tray, and this process ends (D1341).
@@ -103,6 +125,7 @@ internal static partial class Program
                     appPaths, dataDirectoryChosen, provider.GetRequiredService<ILogger<WindowsAppDataRemover>>()))
                 .AddSingleton<IAppDataRemover>(provider => provider.GetRequiredService<WindowsAppDataRemover>())
                 .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Updates.IAppUpdater>(provider => CreateUpdater(args, provider))
+                .AddSingleton(notificationStart)
                 .AddDesktopPlatform()
                 .AddInfrastructure()
                 .AddAi()
@@ -186,6 +209,8 @@ internal static partial class Program
 
             // The published model catalogue is fetched in the background and applies from the next start (E19-S03-T01).
             host.Services.GetRequiredService<MediaFileClassifier.Infrastructure.AI.Models.ModelCatalogUpdater>().Start();
+
+            _ = host.Services.GetRequiredService<WindowsNotifications>().RegisterAsync();
 
             UiCommandLine.Apply(args, host.Services);
 
@@ -293,7 +318,7 @@ internal static partial class Program
     /// The folder given with <c>--data-dir &lt;folder&gt;</c>, used for the app's data (settings, logs, cache, models) instead of
     /// <c>%LOCALAPPDATA%\MediaFileClassifier</c>, so a published build can run on a throwaway folder (MFC-1024).
     /// </summary>
-    private static string? DataDirectoryArgument(string[] args)
+    internal static string? DataDirectoryArgument(string[] args)
     {
         var index = Array.IndexOf(args, "--data-dir");
         return index >= 0 && index + 1 < args.Length ? Path.GetFullPath(args[index + 1]) : null;

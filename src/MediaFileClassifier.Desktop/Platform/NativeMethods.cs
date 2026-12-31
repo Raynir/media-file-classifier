@@ -216,6 +216,18 @@ internal static unsafe partial class NativeMethods
     }
 
     /// <summary>
+    /// Offers a COM class of this process to Windows.
+    /// </summary>
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoRegisterClassObject(in Guid classId, nint factory, uint context, uint flags, out uint cookie);
+
+    /// <summary>
+    /// Takes back what <see cref="CoRegisterClassObject"/> offered.
+    /// </summary>
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoRevokeClassObject(uint cookie);
+
+    /// <summary>
     /// <c>LASTINPUTINFO</c>.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]

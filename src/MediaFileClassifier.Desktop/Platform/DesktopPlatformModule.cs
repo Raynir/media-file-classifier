@@ -1,7 +1,9 @@
+using MediaFileClassifier.Desktop.Notifications;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.NativeDependencies;
+using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
 using MediaFileClassifier.Infrastructure.Files;
@@ -50,6 +52,10 @@ internal static class DesktopPlatformModule
         services.TryAddSingleton<IShutdownBlocker, WindowsShutdownBlocker>();
         services.TryAddSingleton<ITrayIcon, WindowsTrayIcon>();
         services.TryAddSingleton<CopyRequestServer>();
+        services.TryAddSingleton<WindowsNotifications>();
+        services.TryAddSingleton<ISystemNotifications>(provider => provider.GetRequiredService<WindowsNotifications>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICopyRequestHandler, OpenNotificationHereRequest>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICopyRequestHandler, OpenNotificationRequest>());
         return services;
     }
 }

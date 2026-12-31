@@ -55,8 +55,8 @@ internal static partial class Program
         VelopackApp.Build()
             .OnBeforeUninstallFastCallback(_ => NotificationStart.RemoveInstalled())
 
-            // Not for a click on a notification: installing a downloaded update would end the copy that is running.
-            .SetAutoApplyOnStartup(!args.Contains(NotificationIdentity.ClickArgument))
+            // Installing a downloaded update ends every running copy, so it waits until there is none (MFC-1249).
+            .SetAutoApplyOnStartup(Updates.UpdateAtStart.IsAllowed(args, new Updates.WindowsRunningAppCopies()))
             .Run();
 
         // Windows starts the app for a click on one of its notifications (D1351), in its system folder and without --data-dir.
@@ -130,6 +130,7 @@ internal static partial class Program
                     appPaths, dataDirectoryChosen, provider.GetRequiredService<ILogger<WindowsAppDataRemover>>()))
                 .AddSingleton<IAppDataRemover>(provider => provider.GetRequiredService<WindowsAppDataRemover>())
                 .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Updates.IAppUpdater>(provider => CreateUpdater(args, provider))
+                .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Updates.IRunningAppCopies>(new Updates.WindowsRunningAppCopies())
                 .AddSingleton(notificationStart)
                 .AddDesktopPlatform()
                 .AddInfrastructure()

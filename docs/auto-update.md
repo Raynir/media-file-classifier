@@ -83,6 +83,10 @@ hidden (`AppCommand.ShownWhen`).
 - **Any clean exit applies a pending update**, also a plain quit (silently, no restart), including a quit while jobs ran:
   the quit already stopped them, and they resume at the next start. Velopack also applies a pending package at the
   next start by itself. The exit is never delayed by the user's work.
+- **Not while another copy runs (MFC-1249):** `Update.exe` ends every process that runs from the install folder, whatever
+  its data folder. So `IRunningAppCopies` (Desktop: `WindowsRunningAppCopies`, by the program file's path) is asked at a
+  start (`UpdateAtStart`), at an exit (`UpdateService.ApplyAfterExit`) and by Restart now, which shows a message instead.
+  The update waits for the last copy to quit or a later start.
 - **Failure at the next start (D841):** the version handed over is stored in `updates.applyingVersion`. If the app still
   runs an older one, a warning toast says the update wasn't applied.
 - **"Updated to 1.7.0" (D842):** `updates.lastRunVersion` differs from the running version on the first start after an

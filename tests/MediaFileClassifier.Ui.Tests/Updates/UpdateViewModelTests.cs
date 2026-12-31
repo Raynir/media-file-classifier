@@ -14,13 +14,14 @@ public sealed class UpdateViewModelTests : IDisposable
     private readonly ManualClock clock = new(new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero));
     private readonly CountingJobs jobs = new();
     private readonly RecordingExit exit = new();
+    private readonly FakeRunningAppCopies copies = new();
     private readonly UpdateService service;
     private readonly UpdateRestart restart;
     private readonly UpdateViewModel card;
 
     public UpdateViewModelTests()
     {
-        service = new UpdateService(updater, settings, clock);
+        service = new UpdateService(updater, settings, clock, copies);
         restart = new UpdateRestart(service, () => exit, new RecordingNotifications(), TestLocalizer.EnUs(), clock, action => action(), jobs);
         card = new UpdateViewModel(service, restart, settings, TestLocalizer.EnUs(), post: action => action());
     }
@@ -168,6 +169,21 @@ public sealed class UpdateViewModelTests : IDisposable
 
         Assert.Equal(1, exit.Exits);
         Assert.True(service.IsRestartRequested);
+    }
+
+    [Fact]
+    public async Task RestartNow_WhileAnotherCopyRuns_ClosesTheCardSoThatTheReasonIsSeen()
+    {
+        await MakeReadyAsync();
+        await card.ShowAsync();
+        Assert.True(card.IsOpen);
+        copies.AnotherRuns = true;
+
+        await card.RestartNowCommand.ExecuteAsync(null);
+
+        Assert.False(card.IsOpen);
+        Assert.Equal(0, exit.Exits);
+        Assert.Equal(UpdateState.Ready, service.State);
     }
 
     [Fact]

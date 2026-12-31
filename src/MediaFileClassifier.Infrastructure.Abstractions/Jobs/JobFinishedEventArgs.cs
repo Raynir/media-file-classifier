@@ -16,4 +16,10 @@ public sealed record JobFinishedEventArgs(JobProgress Progress, ProcessingJobSta
     /// when it isn't known.
     /// </summary>
     public IOpenLibrary? Library { get; init; }
+
+    /// <summary>
+    /// Gets how long ago this run of the app got to know the job, so waiting and pauses count too. <see langword="null"/>
+    /// when it isn't known.
+    /// </summary>
+    public TimeSpan? Elapsed { get; init; }
 }

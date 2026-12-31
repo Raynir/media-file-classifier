@@ -436,6 +436,8 @@ public sealed class SuggestionQueueTests
         public Task<(bool Confirmed, bool Staged)> ConfirmStageableAsync(string message, string confirmLabel, string cancelLabel) =>
             Task.FromResult((Answer, false));
 
+        public Task<LongVideoAnswer> ConfirmLongVideosAsync(LongVideoPrompt prompt) => throw new NotSupportedException();
+
         public Task ShowAsync(string message) => Task.CompletedTask;
     }
 }

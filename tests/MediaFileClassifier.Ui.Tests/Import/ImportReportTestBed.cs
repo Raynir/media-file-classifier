@@ -372,6 +372,8 @@ internal sealed class ImportReportTestBed : IAsyncDisposable
         public Task<(bool Confirmed, bool Staged)> ConfirmStageableAsync(string message, string confirmLabel, string cancelLabel) =>
             throw new NotSupportedException();
 
+        public Task<LongVideoAnswer> ConfirmLongVideosAsync(LongVideoPrompt prompt) => throw new NotSupportedException();
+
         public Task ShowAsync(string message) => throw new NotSupportedException();
     }
 }

@@ -395,6 +395,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RetryCommands>());
         services.TryAddSingleton<IAnalysisDialogs, AnalysisDialogs>();
         services.TryAddSingleton<AnalysisRunner>();
+        services.TryAddSingleton<LongVideoQuestion>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, AnalysisCommands>());
 
         // Media browser (E14-S01).
@@ -561,6 +562,7 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
+            longVideos: provider.GetService<LongVideoQuestion>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
             clock: provider.GetRequiredService<TimeProvider>(),
             suggestions: provider.GetRequiredService<SearchPopupViewModel>(),

@@ -219,6 +219,80 @@ public sealed class AnalysisCommandsTests
     private static AnalysisScopeItems Items(int count) =>
         new([.. Enumerable.Range(0, count).Select(_ => Id<MediaItem>.New())], count, 0);
 
+    [Theory]
+    [InlineData(false, false, 0)]
+    [InlineData(true, false, 1)]
+    [InlineData(true, true, 1)]
+    public async Task Analyze_LongVideos_AreAskedAboutBelowTheThreshold(bool confirm, bool reduce, int queued)
+    {
+        var bed = new Bed { Resolved = LongItems(1) };
+        bed.Dialogs.Answer = confirm;
+        bed.Dialogs.Reduce = reduce;
+        await bed.RunAsync(AnalysisCommands.AnalyzeResults);
+
+        var prompt = Assert.Single(bed.Dialogs.LongPrompts);
+        Assert.StartsWith("1 long video may need about", prompt.Warning, StringComparison.Ordinal);
+        Assert.Equal(["video0.mp4 · 1:00:00"], prompt.Videos);
+        Assert.Equal("Use at most 16 frames for it this time", prompt.ReduceLabel);
+        Assert.True(prompt.Stageable);
+        Assert.Empty(bed.Dialogs.Questions);
+        Assert.Equal(queued, bed.Queued.Count);
+        if (queued > 0)
+        {
+            Assert.Equal(reduce, bed.Queued[0].ReduceLongVideos);
+        }
+    }
+
+    [Fact]
+    public async Task Analyze_ManyLongVideos_NamesFive_AndShowsBothEstimates()
+    {
+        var bed = new Bed { Resolved = LongItems(7), Rate = 1 };
+
+        await bed.RunAsync(AnalysisCommands.AnalyzeResults);
+
+        var prompt = Assert.Single(bed.Dialogs.LongPrompts);
+        Assert.Equal(6, prompt.Videos.Count);
+        Assert.Equal("and 2 more", prompt.Videos[^1]);
+        Assert.StartsWith("7 long videos may need about", prompt.Warning, StringComparison.Ordinal);
+        Assert.NotEqual(prompt.Message, prompt.ReducedMessage);
+    }
+
+    [Fact]
+    public async Task OfferPending_WithALongVideo_StillAsksAboutIt()
+    {
+        var bed = new Bed { Resolved = LongItems(1), PendingCount = 1 };
+
+        await bed.Commands.OfferPendingAsync();
+
+        Assert.False(Assert.Single(bed.Dialogs.LongPrompts).Stageable);
+        Assert.Single(bed.Queued);
+    }
+
+    [Fact]
+    public async Task AnalyzeOnlyTranscript_DoesNotAskAboutLongVideos()
+    {
+        var bed = new Bed();
+        var question = new LongVideoQuestion(new FakeEstimateSender(), bed.Dialogs, Localizer.Current);
+
+        Assert.Null(await question.AskAsync(LongItems(1), [AnalyzerKeys.Transcript]));
+        Assert.Null(await question.AskAsync(Items(3)));
+        Assert.Empty(bed.Dialogs.LongPrompts);
+    }
+
+    private static AnalysisScopeItems LongItems(int videos)
+    {
+        var ids = Enumerable.Range(0, videos).Select(_ => Id<MediaItem>.New()).ToList();
+        return new AnalysisScopeItems(ids, 0, videos, videos * 720L)
+        {
+            LongVideos = [.. ids.Select((id, index) => new LongVideo(id, $"video{index}.mp4", TimeSpan.FromHours(1), 720))],
+        };
+    }
+
+    private sealed class FakeEstimateSender : FakeSender
+    {
+        protected override object? Handle(object request) => null;
+    }
+
     private sealed class Bed
     {
         public Bed()
@@ -301,6 +375,16 @@ public sealed class AnalysisCommandsTests
         public List<string> StageableQuestions { get; } = [];
 
         public List<string> Notices { get; } = [];
+
+        public bool Reduce { get; set; }
+
+        public List<LongVideoPrompt> LongPrompts { get; } = [];
+
+        public Task<LongVideoAnswer> ConfirmLongVideosAsync(LongVideoPrompt prompt)
+        {
+            LongPrompts.Add(prompt);
+            return Task.FromResult(new LongVideoAnswer(Answer, Answer && Stage, Answer && Reduce));
+        }
 
         public Task<(bool Confirmed, bool Staged)> ConfirmStageableAsync(string message, string confirmLabel, string cancelLabel)
         {

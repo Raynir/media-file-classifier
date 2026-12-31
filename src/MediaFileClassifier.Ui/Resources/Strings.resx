@@ -3264,6 +3264,26 @@
   <data name="Analyze_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Analyze_LongVideo" xml:space="preserve">
+    <value>{0} long video may need about {1} frames.</value>
+    <comment>{0} is 1; {1} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_LongVideos" xml:space="preserve">
+    <value>{0} long videos may need about {1} frames.</value>
+    <comment>{0} is a number of videos; {1} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_LongVideosMore" xml:space="preserve">
+    <value>and {0} more</value>
+    <comment>{0} is a number of videos.</comment>
+  </data>
+  <data name="Analyze_ReduceLongVideo" xml:space="preserve">
+    <value>Use at most {0} frames for it this time</value>
+    <comment>{0} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_ReduceLongVideos" xml:space="preserve">
+    <value>Use at most {0} frames for these this time</value>
+    <comment>{0} is a number of frames.</comment>
+  </data>
   <data name="Analyze_Stage" xml:space="preserve">
     <value>Stage results for review</value>
   </data>

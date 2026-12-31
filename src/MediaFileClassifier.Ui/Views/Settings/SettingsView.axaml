@@ -224,6 +224,15 @@
                                  IsVisible="{Binding Help, Converter={x:Static ObjectConverters.IsNotNull}}"
                                  Margin="{DynamicResource Padding.Compact}"
                                  TextWrapping="Wrap" />
+                      <WrapPanel IsVisible="{Binding StatusText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Text="{Binding StatusText}"
+                                   VerticalAlignment="Center"
+                                   Margin="{DynamicResource Padding.Compact}"
+                                   TextWrapping="Wrap" />
+                        <HyperlinkButton Content="{Binding StatusLink}"
+                                         IsVisible="{Binding StatusLink, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                         Command="{Binding OpenStatusLinkCommand}" />
+                      </WrapPanel>
                       <TextBlock Classes="Error"
                                  Text="{Binding Error}"
                                  IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"

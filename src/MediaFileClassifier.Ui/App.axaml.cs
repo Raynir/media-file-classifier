@@ -42,7 +42,10 @@ public partial class App : Application
             DataTemplates.Add(services.GetRequiredService<ViewLocator>());
             services.GetRequiredService<ThemeService>().Apply();
             var shell = services.GetRequiredService<LibraryShell>();
+            var clicks = services.GetRequiredService<Notifications.SystemNotificationClicks>();
+            shell.StartupLibrary = clicks.FindStartupLibraryAsync;
             shell.Start();
+            _ = clicks.StartAfterAsync(shell.Started);
 
             // The crash report (E19-S08) is offered once the last library opened, never before.
             _ = services.GetRequiredService<Diagnostics.CrashReportPresenter>().ShowAfterAsync(shell.Started);
@@ -61,6 +64,7 @@ public partial class App : Application
             var mainWindow = services.GetRequiredService<MainWindow>();
             mainWindow.DataContext = services.GetRequiredService<MainWindowViewModel>();
             desktop.MainWindow = mainWindow;
+            services.GetRequiredService<WindowPresence>().Attach(mainWindow, services.GetRequiredService<Shell.Tray.WindowTray>());
         }
         else if (services is not null && ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {

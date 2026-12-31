@@ -83,13 +83,27 @@ public sealed class LibraryShell
     public Task Started => started.Task;
 
     /// <summary>
+    /// Gets or sets what finds the folder of the library to open at startup instead of the last one, such as that of a
+    /// clicked notification (D1351). It gives <see langword="null"/> for the last one.
+    /// </summary>
+    public Func<Task<string?>>? StartupLibrary { get; set; }
+
+    /// <summary>
     /// Reopens the last library, if the setting allows, once the main window is up.
     /// </summary>
     public void Start() => Dispatcher.UIThread.Post(async () =>
     {
         try
         {
-            await opener.OpenLastAsync();
+            if (StartupLibrary is not null && await StartupLibrary() is { } directory)
+            {
+                await opener.OpenAsync(directory);
+            }
+            else
+            {
+                await opener.OpenLastAsync();
+            }
+
             started.TrySetResult();
         }
         catch (Exception ex)

@@ -118,6 +118,20 @@ public sealed class AnalyzeNowTests : IAsyncDisposable
         await WaitForStateAsync(AnalyzeNowState.Failed);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnalyzeNow_ReadsFewerFrames_OnlyWhenAsked(bool reduce)
+    {
+        await FindSimilarToUnanalyzedAsync();
+        var itemId = Assert.NotNull(analyzeNow.CandidateItemId);
+
+        await analyzeNow.AnalyzeAsync(reduce, Token);
+
+        var limits = Assert.Single(sender.Analyses).ItemMaxFrames;
+        Assert.Equal(reduce ? 16 : null, limits?[itemId]);
+    }
+
     [Fact]
     public async Task AnalyzeAgainWhileAnalyzing_QueuesOnce()
     {

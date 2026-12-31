@@ -16,6 +16,8 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public List<MediaItem> Items { get; } = [];
 
+    public Dictionary<Id<MediaItem>, TimeSpan> Durations { get; } = [];
+
     public int ChangedHandlerCount => Changed?.GetInvocationList().Length ?? 0;
 
     public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
@@ -31,7 +33,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
     public Task<IReadOnlyList<MediaItemSummary>> GetSummariesByIdsAsync(IReadOnlyCollection<Id<MediaItem>> ids, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<MediaItemSummary>>(
             [.. Items.Where(item => ids.Contains(item.Id)).Select(item => new MediaItemSummary(
-                item.Id, item.FileName, item.FileFormat, item.MediaType, item.SizeBytes, item.FileModifiedAt, item.Status, item.StatusReason, null, false, item.IsFavorite))]);
+                item.Id, item.FileName, item.FileFormat, item.MediaType, item.SizeBytes, item.FileModifiedAt, item.Status, item.StatusReason, Durations.TryGetValue(item.Id, out var length) ? length : null, false, item.IsFavorite))]);
 
     public Task<IReadOnlyList<Id<MediaItem>>> GetFilteredIdsAsync(MediaItemFilter filter, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. Enumerable.Reverse(Items).Select(item => item.Id)]);

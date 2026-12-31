@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using MediaFileClassifier.Ui.Analysis;
 
 namespace MediaFileClassifier.Ui.Views.Libraries;
 
@@ -8,6 +9,8 @@ namespace MediaFileClassifier.Ui.Views.Libraries;
 /// </summary>
 public partial class LibraryMessageWindow : Window
 {
+    private LongVideoPrompt? longVideos;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="LibraryMessageWindow"/> class. Used by the XAML designer only.
     /// </summary>
@@ -33,6 +36,29 @@ public partial class LibraryMessageWindow : Window
             SecondaryButton.IsVisible = false;
             PrimaryButton.IsCancel = true;
         }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the user chose to read fewer frames of the long videos.
+    /// </summary>
+    public bool IsReduceChecked => ReduceCheck.IsChecked == true;
+
+    /// <summary>
+    /// Shows the long videos of an analysis and the choice to read fewer frames of them, which changes the message.
+    /// The focus starts on the primary button.
+    /// </summary>
+    /// <param name="prompt">The words.</param>
+    /// <returns>This window.</returns>
+    public LibraryMessageWindow WithLongVideos(LongVideoPrompt prompt)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+        longVideos = prompt;
+        LongVideosText.Text = prompt.Warning;
+        LongVideosList.ItemsSource = prompt.Videos;
+        ReduceCheck.Content = prompt.ReduceLabel;
+        LongVideosPanel.IsVisible = true;
+        Opened += (_, _) => PrimaryButton.Focus();
+        return this;
     }
 
     /// <summary>
@@ -63,6 +89,14 @@ public partial class LibraryMessageWindow : Window
     {
         FfmpegLink.IsVisible = true;
         return this;
+    }
+
+    private void OnReduceChanged(object? sender, RoutedEventArgs e)
+    {
+        if (longVideos is { } prompt)
+        {
+            MessageText.Text = IsReduceChecked ? prompt.ReducedMessage : prompt.Message;
+        }
     }
 
     private void OnPrimary(object? sender, RoutedEventArgs e) => Close(true);

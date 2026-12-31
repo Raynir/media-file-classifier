@@ -1,3 +1,4 @@
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
@@ -133,12 +134,26 @@ public sealed partial class AnalyzeNow
     }
 
     /// <summary>
+    /// Gets the item "Analyze now" would queue, or <see langword="null"/> when there is none.
+    /// </summary>
+    public Id<MediaItem>? CandidateItemId => source.SimilarTo is { IsSingle: true } similar ? similar.ItemId : null;
+
+    /// <summary>
     /// Queues the item of the "find similar" search for analysis, unless it's already queued. A failure to queue it
     /// is logged and shown as <see cref="AnalyzeNowState.Failed"/>.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when the item is queued.</returns>
-    public async Task AnalyzeAsync(CancellationToken cancellationToken = default)
+    public Task AnalyzeAsync(CancellationToken cancellationToken = default) => AnalyzeAsync(reduceFrames: false, cancellationToken);
+
+    /// <summary>
+    /// Queues the item of the "find similar" search for analysis, unless it's already queued. A failure to queue it
+    /// is logged and shown as <see cref="AnalyzeNowState.Failed"/>.
+    /// </summary>
+    /// <param name="reduceFrames">Whether to read at most 16 frames of a long video this time (D1386).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A task that completes when the item is queued.</returns>
+    public async Task AnalyzeAsync(bool reduceFrames, CancellationToken cancellationToken = default)
     {
         Watch started;
         lock (gate)
@@ -158,7 +173,10 @@ public sealed partial class AnalyzeNow
         try
         {
             jobId = await sender.Send(
-                new AnalyzeItemsCommand([started.ItemId], Analyzers: null, Description: null, Priority: JobPriority.UserAction),
+                new AnalyzeItemsCommand([started.ItemId], Analyzers: null, Description: null, Priority: JobPriority.UserAction)
+                {
+                    ItemMaxFrames = reduceFrames ? new Dictionary<Id<MediaItem>, int> { [started.ItemId] = VideoFrameLimit.ReducedFrames } : null,
+                },
                 cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)

@@ -627,6 +627,11 @@ internal sealed class FakeFolderSource : IMediaFileSource
 /// </summary>
 internal sealed class FakeKeyframeRepository : IKeyframeRepository
 {
+    public List<AnalyzedKeyframes> Analyzed { get; } = [];
+
+    public Task<IReadOnlyList<AnalyzedKeyframes>> GetAnalyzedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AnalyzedKeyframes>>([.. Analyzed]);
+
     public Dictionary<Id<MediaItem>, IReadOnlyList<Keyframe>> Keyframes { get; } = [];
 
     public Task<IReadOnlyList<Keyframe>> GetForItemAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>

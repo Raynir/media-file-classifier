@@ -1,3 +1,5 @@
+using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
@@ -17,7 +19,13 @@ namespace MediaFileClassifier.UseCases.Review.ReanalyzeItems;
 /// (E08-S03-T04), and into the activity log.
 /// </summary>
 /// <param name="ItemIds">The items. Items that don't exist or can't be analysed are skipped by the job.</param>
-public sealed record ReanalyzeItemsCommand(IReadOnlyCollection<Id<MediaItem>> ItemIds) : IRequest<ReanalyzeItemsResult>;
+public sealed record ReanalyzeItemsCommand(IReadOnlyCollection<Id<MediaItem>> ItemIds) : IRequest<ReanalyzeItemsResult>
+{
+    /// <summary>
+    /// Gets a value indicating whether to read at most 16 frames of the long videos this time (D1386).
+    /// </summary>
+    public bool ReduceLongVideos { get; init; }
+}
 
 /// <summary>
 /// What <see cref="ReanalyzeItemsCommand"/> queued.
@@ -50,8 +58,20 @@ public sealed class ReanalyzeItemsCommandHandler(ISender sender, ReviewUndoStack
         // Kept, because the library may be replaced while the job is stored.
         var scheduler = jobs?.Current;
         var description = itemIds.Count == 1 ? "Re-analyze 1 item for review" : $"Re-analyze {itemIds.Count} items for review";
+        Dictionary<Id<MediaItem>, int>? maxFrames = null;
+        if (request.ReduceLongVideos)
+        {
+            var scope = await sender.Send(new ResolveAnalysisScopeQuery(AnalysisScope.Items(itemIds)), cancellationToken).ConfigureAwait(false);
+            maxFrames = scope.LongVideos.ToDictionary(video => video.ItemId, _ => VideoFrameLimit.ReducedFrames);
+        }
+
         var jobId = await sender.Send(
-            new AnalyzeItemsCommand(itemIds, Description: description, Priority: JobPriority.UserAction) { ReturnToReview = true, Scheduler = scheduler },
+            new AnalyzeItemsCommand(itemIds, Description: description, Priority: JobPriority.UserAction)
+            {
+                ReturnToReview = true,
+                Scheduler = scheduler,
+                ItemMaxFrames = maxFrames,
+            },
             cancellationToken).ConfigureAwait(false);
         if (jobId is null)
         {

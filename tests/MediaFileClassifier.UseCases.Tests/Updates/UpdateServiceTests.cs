@@ -13,12 +13,13 @@ public sealed class UpdateServiceTests : IDisposable
     private readonly FakeAppUpdater updater = new() { Next = Release("1.7.0") };
     private readonly InMemorySettingsStore settings = new();
     private readonly ManualClock clock = new(Start);
+    private readonly FakeRunningAppCopies copies = new();
     private readonly UpdateService service;
     private readonly List<AvailableUpdate> announced = [];
 
     public UpdateServiceTests()
     {
-        service = new UpdateService(updater, settings, clock);
+        service = new UpdateService(updater, settings, clock, copies);
         service.Announced += (_, update) =>
         {
             lock (announced)
@@ -412,6 +413,37 @@ public sealed class UpdateServiceTests : IDisposable
 
         Assert.Empty(updater.Applied);
         Assert.Equal(string.Empty, settings.Get(UpdateSettings.ApplyingVersion));
+    }
+
+    [Fact]
+    public void ApplyAfterExit_WhileAnotherCopyRuns_LeavesTheUpdateForTheLastCopyToQuit()
+    {
+        updater.Downloaded = Release("1.7.0");
+        copies.AnotherRuns = true;
+
+        service.ApplyAfterExit();
+
+        // No marker either: the next start would say the update failed.
+        Assert.Empty(updater.Applied);
+        Assert.Equal(string.Empty, settings.Get(UpdateSettings.ApplyingVersion));
+
+        copies.AnotherRuns = false;
+        service.ApplyAfterExit();
+
+        Assert.Equal([false], updater.Applied);
+    }
+
+    [Fact]
+    public void ApplyAfterExit_WhenACopyStartedAfterRestartNow_DoesNotCloseIt()
+    {
+        updater.Downloaded = Release("1.7.0");
+        service.Start();
+        Assert.True(service.RequestRestart());
+        copies.AnotherRuns = true;
+
+        service.ApplyAfterExit();
+
+        Assert.Empty(updater.Applied);
     }
 
     [Fact]

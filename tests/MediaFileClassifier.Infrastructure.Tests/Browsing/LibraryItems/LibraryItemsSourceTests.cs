@@ -10,12 +10,12 @@ using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Browsing.Selection;
 using DomainCollection = MediaFileClassifier.Domain.Collections.Collection;
 
-namespace MediaFileClassifier.Infrastructure.Tests.Browsing;
+namespace MediaFileClassifier.Infrastructure.Tests.Browsing.LibraryItems;
 
 /// <summary>
 /// Reading result IDs by position stays inside the shown scope, like the counts and pages (MFC-1247).
 /// </summary>
-public sealed class LibraryItemsSourceScopeTests : IAsyncLifetime
+public sealed class LibraryItemsSourceTests : IAsyncLifetime
 {
     private readonly List<MediaItem> items = [];
     private ImportTestBed bed = null!;

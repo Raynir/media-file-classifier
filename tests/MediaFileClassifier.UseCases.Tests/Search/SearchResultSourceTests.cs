@@ -164,6 +164,20 @@ public sealed class SearchResultSourceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SelectAll_OfASearchWhoseScopeHasEmptiedSince_StillCoversItsHits()
+    {
+        await OpenLibraryAsync(0);
+        var older = Id<MediaItem>.Parse("01900000-0000-7000-8000-000000000001");
+        var newer = Id<MediaItem>.Parse("01900000-0000-7000-8000-000000000002");
+        var fresh = new SearchResultSource(browse, sender);
+        sender.Hits = [.. new[] { newer, older }.Select(id => new SearchHit(id, 0, null, null, SearchFields.None))];
+        fresh.SetText("beach");
+        IMediaResultSource results = fresh;
+
+        Assert.Equal(newer, await results.GetNewestIdAsync(Token));
+    }
+
+    [Fact]
     public async Task Sort_AppliesToFindSimilar()
     {
         await OpenLibraryAsync(2);

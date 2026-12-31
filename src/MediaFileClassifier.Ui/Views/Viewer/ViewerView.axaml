@@ -41,7 +41,7 @@
     <Style Selector="Panel#Stage Button">
       <Setter Property="FocusAdorner">
         <FocusAdornerTemplate>
-          <Border Margin="-2" BorderThickness="1" BorderBrush="{DynamicResource Brush.Viewer.Background}">
+          <Border Margin="{DynamicResource Margin.ViewerFocusOutline}" BorderThickness="1" BorderBrush="{DynamicResource Brush.Viewer.Background}">
             <Border BorderThickness="2" BorderBrush="{DynamicResource Brush.Overlay.Foreground}" />
           </Border>
         </FocusAdornerTemplate>
@@ -104,7 +104,7 @@
             Background="{DynamicResource Brush.Viewer.Panel}"
             CornerRadius="{DynamicResource Radius.Control}"
             Padding="{DynamicResource Padding.Compact}">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="{DynamicResource Space.S}">
         <TextBlock x:Name="ProblemText" Classes="Viewer" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button x:Name="ProblemOpen"
                 HorizontalAlignment="Center"
@@ -119,7 +119,7 @@
             TabIndex="1"
             Classes="Viewer"
             Width="64"
-            Margin="0,72"
+            Margin="{DynamicResource Margin.ViewerArrow}"
             HorizontalAlignment="Left"
             VerticalAlignment="Stretch"
             HorizontalContentAlignment="Center"
@@ -129,12 +129,12 @@
             ToolTip.Tip="{l:Loc Viewer_Previous}"
             AutomationProperties.Name="{l:Loc Viewer_Previous}"
             Content="‹"
-            FontSize="36" />
+            FontSize="{DynamicResource FontSize.ViewerArrow}" />
     <Button x:Name="NextButton"
             TabIndex="2"
             Classes="Viewer"
             Width="64"
-            Margin="0,72"
+            Margin="{DynamicResource Margin.ViewerArrow}"
             HorizontalAlignment="Right"
             VerticalAlignment="Stretch"
             HorizontalContentAlignment="Center"
@@ -144,7 +144,7 @@
             ToolTip.Tip="{l:Loc Viewer_Next}"
             AutomationProperties.Name="{l:Loc Viewer_Next}"
             Content="›"
-            FontSize="36" />
+            FontSize="{DynamicResource FontSize.ViewerArrow}" />
 
     <Border x:Name="TopBar"
             TabIndex="3"
@@ -153,7 +153,7 @@
             Background="{DynamicResource Brush.Viewer.Bar}"
             Padding="{DynamicResource Padding.Compact}">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Top">
           <Button x:Name="FavoriteButton"
                   Classes="Icon"
                   Command="{Binding ToggleFavoriteCommand}"
@@ -208,7 +208,7 @@
           </Button>
         </StackPanel>
         <StackPanel>
-          <TextBlock x:Name="TitleText" Classes="Viewer" Text="{Binding PictureName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+          <TextBlock x:Name="TitleText" Classes="Viewer" Text="{Binding PictureName}" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource FontWeight.Label}" />
           <TextBlock x:Name="FileText" Classes="Viewer" Text="{Binding FileName}" IsVisible="{Binding ShowsFileName}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
         </StackPanel>
       </DockPanel>
@@ -223,9 +223,9 @@
             Background="{DynamicResource Brush.Viewer.Bar}"
             CornerRadius="{DynamicResource Radius.Control}"
             Padding="{DynamicResource Padding.Compact}">
-      <StackPanel Orientation="Horizontal" Spacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
         <TextBlock x:Name="Counter" Classes="Viewer" Text="{Binding CounterText}" />
-        <StackPanel x:Name="ZoomControls" Orientation="Horizontal" Spacing="4" IsVisible="{Binding CanZoom}">
+        <StackPanel x:Name="ZoomControls" Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding CanZoom}">
           <Button x:Name="ZoomOutButton" Classes="Viewer" Content="−" ToolTip.Tip="{l:Loc Viewer_ZoomOut}" AutomationProperties.Name="{l:Loc Viewer_ZoomOut}" />
           <TextBlock x:Name="ZoomText" Classes="Viewer" MinWidth="44" TextAlignment="Center" />
           <Button x:Name="ZoomInButton" Classes="Viewer" Content="+" ToolTip.Tip="{l:Loc Viewer_ZoomIn}" AutomationProperties.Name="{l:Loc Viewer_ZoomIn}" />
@@ -240,13 +240,13 @@
             TabIndex="3"
             VerticalAlignment="Bottom"
             HorizontalAlignment="Stretch"
-            Margin="8"
+            Margin="{DynamicResource Padding.Bar}"
             IsVisible="{Binding ShowsSlideshowBar}"
             Background="{DynamicResource Brush.Viewer.Bar}"
             CornerRadius="{DynamicResource Radius.Control}"
             Padding="{DynamicResource Padding.Compact}">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
           <TextBlock x:Name="SlideshowCounter" Classes="Viewer" Text="{Binding CounterText}" />
           <Button x:Name="SlideshowStopButton"
                   Classes="Icon"
@@ -256,7 +256,7 @@
             <PathIcon Data="{StaticResource Icon.Stop}" />
           </Button>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
           <Button x:Name="SlideshowPauseButton"
                   Classes="Viewer"
                   Command="{Binding ToggleSlideshowPauseCommand}"
@@ -281,19 +281,19 @@
             HorizontalAlignment="Right"
             VerticalAlignment="Stretch"
             Width="360"
-            Margin="0,72,72,72"
+            Margin="{DynamicResource Margin.ViewerMetadata}"
             Background="{DynamicResource Brush.Viewer.Panel}"
             CornerRadius="{DynamicResource Radius.Control}"
             Padding="{DynamicResource Padding.Compact}"
             AutomationProperties.Name="{l:Loc Viewer_Metadata}">
       <ScrollViewer x:Name="MetadataScroll" sc:Shortcuts.OwnKeys="Home End PageUp PageDown" Focusable="True">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="Viewer" Text="{Binding PictureName}" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <StackPanel Spacing="{DynamicResource Space.S}">
+          <TextBlock Classes="Viewer" Text="{Binding PictureName}" TextWrapping="Wrap" FontWeight="{DynamicResource FontWeight.Label}" />
           <TextBlock Classes="Viewer" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding ShowsFileName}" />
           <ItemsControl x:Name="MetadataList" ItemsSource="{Binding MetadataRows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="d:DetailRow">
-                <StackPanel Margin="0,0,0,8">
+                <StackPanel Margin="{DynamicResource Margin.CardNote}">
                   <TextBlock Classes="Viewer" Text="{Binding Label}" Opacity="0.7" />
                   <TextBlock Classes="Viewer" Text="{Binding Value}" TextWrapping="Wrap" />
                 </StackPanel>
@@ -308,7 +308,7 @@
             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
             HorizontalAlignment="Center"
             VerticalAlignment="Bottom"
-            Margin="0,0,0,72"
+            Margin="{DynamicResource Margin.ViewerNotice}"
             Background="{DynamicResource Brush.Viewer.Panel}"
             CornerRadius="{DynamicResource Radius.Control}"
             Padding="{DynamicResource Padding.Compact}">

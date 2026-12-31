@@ -52,8 +52,9 @@ public sealed class FacetCountsTests
         Assert.Equal($"Image, {Number(3400)} items", Options(Types.FilterId)[0].AccessibleName);
         Assert.Equal("Video, no items", Options(Types.FilterId)[1].AccessibleName);
 
-        bar.Groups.Single(group => group.Group == FilterGroup.Content).IsExpanded = true;
+        // The answer is set first: opening the group asks for the count on the thread pool.
         sender.Counts[Located.FilterId] = new() { ["true"] = 610, ["false"] = 1 };
+        bar.Groups.Single(group => group.Group == FilterGroup.Content).IsExpanded = true;
         await CountedAsync(2);
 
         Assert.Equal([FilterGroup.Content], sender.Requests[^1].Groups);

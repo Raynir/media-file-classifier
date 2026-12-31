@@ -11,6 +11,8 @@ using MediaFileClassifier.Ui.ViewModels.Viewer;
 using MediaFileClassifier.Ui.Views;
 using MediaFileClassifier.Ui.Views.Details;
 using MediaFileClassifier.Ui.Views.Viewer;
+using MediaFileClassifier.Ui.Diagnostics;
+using MediaFileClassifier.UseCases.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Ui.Tests.Viewer;
@@ -71,6 +73,30 @@ public sealed class ViewerViewTests
             Assert.Equal(new Size(1000, 700), new Size(window.Width, window.Height));
         }
 
+        window.Close();
+    });
+
+    [Fact]
+    public Task Escape_WithACardAboveTheViewer_ClosesTheCardFirst() => TestApp.RunAsync(async () =>
+    {
+        await using var app = TestServices.Build(fullStack: true);
+        var window = Show(app);
+        var regions = app.Services.GetRequiredService<ShellRegions>();
+        var card = app.Services.GetRequiredService<CrashReportViewModel>();
+        regions.Viewer = app.Services.GetRequiredService<ViewerViewModel>();
+        Dispatcher.UIThread.RunJobs();
+
+        card.Show(new CrashReport(DateTimeOffset.UnixEpoch, "1.0.0", new DiagnosticsReport("text", false), null));
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(card.IsOpen);
+        Assert.NotNull(regions.Viewer);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(regions.Viewer);
         window.Close();
     });
 

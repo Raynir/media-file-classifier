@@ -78,8 +78,10 @@ public sealed class ToastContentTests
     public void CutTitle_KeepsNoHalfOfAPair() =>
         Assert.Equal(new string('x', 148) + "…", Parse(new SystemNotification("a", new string('x', 148) + "😀😀")).Descendants("text").Single().Value);
 
-    [Fact]
-    public void LongestTextsAndPaths_StayBelowTheLimitOfWindows()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LongestTextsAndPaths_StayBelowTheLimitOfWindows(bool hasChosenDataFolder)
     {
         var folder = @"D:\" + new string('Ж', 250);
         var xml = ToastContent.ToXml(
@@ -91,7 +93,7 @@ public sealed class ToastContentTests
                 LibraryName = new string('Ж', 250),
                 Buttons = [new string('Ж', 100), new string('Ж', 100)],
             },
-            chosenDataDirectory: null);
+            hasChosenDataFolder ? folder : null);
 
         Assert.InRange(Encoding.UTF8.GetByteCount(xml), 1, 5 * 1024);
     }

@@ -8,7 +8,7 @@ public enum SystemNotificationAvailability
     /// <summary>They are shown.</summary>
     Available,
 
-    /// <summary>This copy of the app isn't installed, so the system doesn't know it.</summary>
+    /// <summary>The system doesn't know this copy of the app: it isn't installed, or its shortcut was deleted.</summary>
     NotInstalled,
 
     /// <summary>They are turned off in the system's settings, for this app or for all.</summary>

@@ -20,7 +20,9 @@ internal sealed partial class WindowsNotifications : ISystemNotifications, IDisp
     private readonly NotificationIdentity? identity;
     private readonly ILogger<WindowsNotifications> logger;
     private readonly Lazy<ToastNotifier>? notifier;
+    private readonly bool? hasForeground;
     private int hasLoggedRefusal;
+    private volatile bool hasNoShortcut;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WindowsNotifications"/> class.
@@ -33,6 +35,7 @@ internal sealed partial class WindowsNotifications : ISystemNotifications, IDisp
         dataDirectory = paths.DataDirectory;
         chosenDataDirectory = string.Equals(dataDirectory, new AppPaths().DataDirectory, StringComparison.OrdinalIgnoreCase) ? null : dataDirectory;
         identity = start.Identity;
+        hasForeground = start.Foreground?.IsHeld;
         this.logger = logger;
         StartupClick = start.Launch?.ToClick();
 
@@ -53,7 +56,7 @@ internal sealed partial class WindowsNotifications : ISystemNotifications, IDisp
     {
         get
         {
-            if (notifier is null)
+            if (notifier is null || hasNoShortcut)
             {
                 return SystemNotificationAvailability.NotInstalled;
             }
@@ -90,13 +93,14 @@ internal sealed partial class WindowsNotifications : ISystemNotifications, IDisp
 
         if (StartupClick is { } click)
         {
-            LogStartedByClick(click.EntryId, click.Button);
+            LogStartedByClick(click.EntryId, click.Button, hasForeground);
         }
 
         try
         {
             if (!new NotificationRegistration(identity).Register(executable, createShortcut: identity == NotificationIdentity.Test))
             {
+                hasNoShortcut = true;
                 LogNoShortcut();
             }
         }
@@ -194,9 +198,9 @@ internal sealed partial class WindowsNotifications : ISystemNotifications, IDisp
     [LoggerMessage(Level = LogLevel.Warning, Message = "Clicking a Windows notification can't start the app: registering it failed")]
     private partial void LogNotRegistered(Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The app has no Start menu shortcut, so Windows may not show its notifications")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "The app has no Start menu shortcut, so its notifications stay in the app")]
     private partial void LogNoShortcut();
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Started by a click on a Windows notification (entry {Entry}, button {Button})")]
-    private partial void LogStartedByClick(Guid? entry, int? button);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Started by a click on a Windows notification (entry {Entry}, button {Button}, in front {Foreground})")]
+    private partial void LogStartedByClick(Guid? entry, int? button, bool? foreground);
 }

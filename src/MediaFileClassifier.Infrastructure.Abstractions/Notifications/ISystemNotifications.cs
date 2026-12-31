@@ -8,6 +8,7 @@ public interface ISystemNotifications
 {
     /// <summary>
     /// A notification was clicked while this copy of the app runs. Raised on the UI thread; the app may take the foreground.
+    /// Say at once whether this copy takes it and open things afterwards: after five seconds another copy is asked.
     /// </summary>
     event EventHandler<SystemNotificationClickedEventArgs>? Clicked;
 

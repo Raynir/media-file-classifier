@@ -19,7 +19,7 @@ internal static partial class NotificationActivator
     /// </summary>
     /// <param name="classId">The COM class of the app's identity.</param>
     /// <param name="timeout">How long to wait.</param>
-    /// <returns>The clicked text, or <see langword="null"/> when no click came.</returns>
+    /// <returns>The clicked text, or <see langword="null"/> when no click came. Empty when Windows can't pass it on, so that the app opens anyway.</returns>
     public static string? WaitForClick(Guid classId, TimeSpan timeout)
     {
         // Not on the main thread: that one belongs to the UI and would have to pump messages for the call to arrive.
@@ -43,7 +43,12 @@ internal static partial class NotificationActivator
         thread.SetApartmentState(ApartmentState.MTA);
         thread.Start();
         thread.Join();
-        return failure is null or COMException ? clicked : throw failure;
+        return failure switch
+        {
+            null => clicked,
+            _ when NotificationRegistration.IsExpected(failure) => string.Empty,
+            _ => throw failure,
+        };
     }
 
     private static string? Listen(Guid classId, TimeSpan timeout)

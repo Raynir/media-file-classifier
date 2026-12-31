@@ -20,6 +20,11 @@ internal sealed record NotificationStart(NotificationIdentity? Identity, Notific
     private static readonly TimeSpan ClickTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
+    /// Gets what keeps the right to come to the front, for a start by a click.
+    /// </summary>
+    public ForegroundHolder? Foreground { get; init; }
+
+    /// <summary>
     /// Reads the start.
     /// </summary>
     /// <param name="args">The process's arguments.</param>
@@ -38,7 +43,8 @@ internal sealed record NotificationStart(NotificationIdentity? Identity, Notific
             identity = NotificationIdentity.Test;
         }
 #endif
-        return Read(args, identity, classId => NotificationActivator.WaitForClick(classId, ClickTimeout));
+        var start = Read(args, identity, classId => NotificationActivator.WaitForClick(classId, ClickTimeout));
+        return start.Launch is null ? start : start with { Foreground = new ForegroundHolder() };
     }
 
     /// <summary>

@@ -14,6 +14,7 @@ internal static class ToastContent
     private const int MaxButtons = 2;
 
     // Windows shows about four lines and refuses a notification over 5 KB.
+    private const int MaxBytes = 5000;
     private const int MaxTitle = 150;
     private const int MaxDetails = 400;
     private const int MaxLabel = 60;
@@ -25,6 +26,13 @@ internal static class ToastContent
     /// <param name="chosenDataDirectory">The app's data folder when it isn't the usual one.</param>
     /// <returns>The XML.</returns>
     public static string ToXml(SystemNotification notification, string? chosenDataDirectory)
+    {
+        // Folders can't be cut, so the details give way.
+        var xml = Write(notification, chosenDataDirectory);
+        return Encoding.UTF8.GetByteCount(xml) <= MaxBytes ? xml : Write(notification with { Details = null }, chosenDataDirectory);
+    }
+
+    private static string Write(SystemNotification notification, string? chosenDataDirectory)
     {
         var launch = new NotificationLaunch(notification.EntryId, notification.LibraryDirectory, Button: null, chosenDataDirectory);
         var binding = new XElement("binding", new XAttribute("template", "ToastGeneric"), new XElement("text", Clean(notification.Title, MaxTitle)));

@@ -1,4 +1,5 @@
 using Avalonia;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Media.Images;
@@ -19,6 +20,9 @@ using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Viewer;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
+using MediaFileClassifier.UseCases.Collections.GetItemCollections;
+using MediaFileClassifier.UseCases.Favorites.GetFavoriteState;
+using MediaFileClassifier.UseCases.Favorites.ToggleFavorite;
 using MediatR;
 using SkiaSharp;
 
@@ -197,6 +201,174 @@ public sealed class ViewerViewModelTests : IDisposable
     public void VideoLimit_IsTheScreenUpTo1080p(int width, int height, int expectedWidth, int expectedHeight) =>
         Assert.Equal(new PixelSize(expectedWidth, expectedHeight), ViewerViewModel.VideoLimit(new PixelSize(width, height)));
 
+    [Fact]
+    public Task NextAndPrevious_FollowTheResultOrder_WithACounter() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+
+        await bed.Viewer.NextAsync();
+        Assert.Equal(("1", "2 of 3"), (bed.Shown, bed.Viewer.CounterText));
+
+        await bed.Viewer.LastAsync();
+        await bed.Viewer.PreviousAsync();
+        Assert.Equal(("1", "2 of 3"), (bed.Shown, bed.Viewer.CounterText));
+
+        await bed.Viewer.FirstAsync();
+        Assert.Equal(("0", "1 of 3"), (bed.Shown, bed.Viewer.CounterText));
+    });
+
+    [Fact]
+    public Task Arrows_AtTheEnds_StayWithAShortNotice() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+
+        await bed.Viewer.PreviousAsync();
+        Assert.Equal(("0", "First item"), (bed.Shown, bed.Viewer.Notice));
+
+        bed.Clock.Advance(ViewerViewModel.NoticeTime);
+        await TestWait.UntilAsync(() => bed.Viewer.Notice is null, () => "the notice to go");
+
+        await bed.Viewer.LastAsync();
+        await bed.Viewer.NextAsync();
+        Assert.Equal(("2", "Last item"), (bed.Shown, bed.Viewer.Notice));
+    });
+
+    [Fact]
+    public Task Next_AfterTheResultsChanged_KeepsTheOrderFromOpening() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+        var second = bed.Source.Ids[1];
+
+        bed.Source.Resize(5);
+        await bed.Viewer.NextAsync();
+
+        Assert.Equal(second, bed.Viewer.Item!.Id);
+        Assert.Equal("2 of 3", bed.Viewer.CounterText);
+    });
+
+    [Theory]
+    [InlineData(2, "2 of 2 selected")]
+    [InlineData(1, "1 of 2 selected")]
+    public Task OpenAsync_WithSeveralSelected_GoesThroughOnlyThose(int opened, string counter) => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.Selection.ApplyAsync(0, SelectionGesture.Replace);
+        await bed.Selection.ApplyAsync(2, SelectionGesture.Toggle);
+
+        // Opening the second, which isn't selected, starts at the first selected one.
+        await bed.OpenAsync(opened);
+
+        Assert.Equal(counter, bed.Viewer.CounterText);
+        Assert.Equal(opened == 2 ? "2" : "0", bed.Shown);
+    });
+
+    [Fact]
+    public Task Next_OverARemovedItem_ShowsTheOneAfterIt_AndClosesWhenNoneIsLeft() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+        bed.Removed.Add(bed.Source.Ids[1]);
+
+        await bed.Viewer.NextAsync();
+        Assert.Equal(("2", "2 of 2"), (bed.Shown, bed.Viewer.CounterText));
+
+        bed.Removed.UnionWith(bed.Source.Ids);
+        await bed.Viewer.PreviousAsync();
+        Assert.False(bed.Viewer.IsOpen);
+    });
+
+    [Fact]
+    public Task Next_PressedAgainBeforeTheItemIsRead_ShowsOnlyTheLastOne() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+        var gate = new TaskCompletionSource();
+        bed.DetailsGate = gate.Task;
+
+        var first = bed.Viewer.NextAsync();
+        var second = bed.Viewer.NextAsync();
+        Assert.Equal("3 of 3", bed.Viewer.CounterText);
+        gate.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal("2", bed.Shown);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Close_AfterMoving_FocusesTheLastItemInTheBrowser(bool picked) => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        if (picked)
+        {
+            await bed.Selection.SelectAllAsync();
+        }
+
+        await bed.OpenAsync(0);
+        await bed.Viewer.NextAsync();
+        bed.Viewer.Close();
+        await bed.Viewer.Returning;
+
+        Assert.Equal((bed.Source.Ids[1], picked), Assert.Single(bed.Revealed));
+        Assert.Equal(1, bed.BrowserFocused);
+    });
+
+    [Fact]
+    public Task Close_WithoutMoving_LeavesTheBrowserAsItWas() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+
+        bed.Viewer.Close();
+
+        Assert.Empty(bed.Revealed);
+        Assert.Equal(1, bed.BrowserFocused);
+    });
+
+    [Fact]
+    public Task Controls_HideAfterAWhile_UnlessHeld() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+        bed.Viewer.HoldControls = true;
+        bed.Clock.Advance(ViewerViewModel.ControlsTime);
+        Assert.True(bed.Viewer.ControlsVisible);
+
+        bed.Viewer.HoldControls = false;
+        await TestWait.UntilAsync(
+            () =>
+            {
+                bed.Clock.Advance(ViewerViewModel.ControlsTime);
+                return !bed.Viewer.ControlsVisible;
+            },
+            () => "the controls to hide");
+
+        bed.Viewer.ShowControls();
+        Assert.True(bed.Viewer.ControlsVisible);
+    });
+
+    [Fact]
+    public Task MetadataAndFavorite_FollowTheItem_AndThePanelIsRemembered() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+        Assert.False(bed.Viewer.IsMetadataOpen);
+
+        bed.Viewer.ToggleMetadata();
+        await bed.Viewer.ToggleFavoriteAsync();
+        Assert.True(bed.Settings.Current.ViewerMetadata);
+        Assert.True(bed.Viewer.IsFavorite);
+        Assert.Contains(bed.Viewer.MetadataRows, row => row.Value.Contains("PNG", StringComparison.Ordinal));
+
+        await bed.Viewer.NextAsync();
+        Assert.True(bed.Viewer.IsMetadataOpen);
+        Assert.False(bed.Viewer.IsFavorite);
+    });
+
     private sealed class Bed : ISender, IDisposable
     {
         private readonly ViewerViewModelTests test;
@@ -245,7 +417,14 @@ public sealed class ViewerViewModelTests : IDisposable
                 Localizer.Current,
                 new VideoPlayerViewModel(ViewerPlayers, null, null, null, Localizer.Current, clock: Clock),
                 Clock,
-                ejects: Ejects);
+                ejects: Ejects,
+                selection: Selection,
+                results: () => Source,
+                reveal: (id, keepSelection) =>
+                {
+                    Revealed.Add((id, keepSelection));
+                    return Task.CompletedTask;
+                });
         }
 
         public FakeResultSource Source { get; }
@@ -272,6 +451,14 @@ public sealed class ViewerViewModelTests : IDisposable
 
         public int BrowserFocused { get; private set; }
 
+        public List<(Id<MediaItem> Id, bool KeepSelection)> Revealed { get; } = [];
+
+        public HashSet<Id<MediaItem>> Removed { get; } = [];
+
+        public Task DetailsGate { get; set; } = Task.CompletedTask;
+
+        public string Shown => Viewer.Item!.Id == Source.Ids[0] ? "0" : Viewer.Item.Id == Source.Ids[1] ? "1" : "2";
+
         public string? File { get; init; }
 
         public MediaType Type { get; init; } = MediaType.Image;
@@ -279,6 +466,12 @@ public sealed class ViewerViewModelTests : IDisposable
         public bool Gone { get; init; }
 
         public void Select(int index) => _ = Selection.ApplyAsync(index, SelectionGesture.Replace);
+
+        public async Task OpenAsync(int index)
+        {
+            Assert.True(await Viewer.OpenAsync(Source.Ids[index]));
+            await Viewer.Sequencing;
+        }
 
         // Opens the first item and lets its original or animation load.
         public async Task ShowAsync()
@@ -302,12 +495,23 @@ public sealed class ViewerViewModelTests : IDisposable
             PanelVideo.Dispose();
         }
 
-        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        public async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
-            var query = Assert.IsType<GetItemDetailsQuery>(request);
-            if (Gone)
+            switch ((object)request)
             {
-                return Task.FromResult(default(TResponse)!);
+                case GetFavoriteStateQuery:
+                    return (TResponse)(object)false;
+                case ToggleFavoriteCommand:
+                    return (TResponse)(object)(bool?)true;
+                case GetItemCollectionsQuery:
+                    return (TResponse)(object)Array.Empty<ItemCollection>();
+            }
+
+            var query = Assert.IsType<GetItemDetailsQuery>((object)request);
+            await DetailsGate;
+            if (Gone || Removed.Contains(query.ItemId))
+            {
+                return default!;
             }
 
             var index = Source.Ids.ToList().IndexOf(query.ItemId);
@@ -330,7 +534,7 @@ public sealed class ViewerViewModelTests : IDisposable
                 query.ItemId, new FileLocation(new FolderHandle(test.temp.Path, "Photos"), Path.GetFileName(path)), path, "Photos", ItemAvailability.Available, null);
             var details = new ItemDetails(
                 query.ItemId, $"IMG_{index}.png", "png", Type, 1000, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, MediaItemStatus.Indexed, null, location, null, null, null, []);
-            return Task.FromResult((TResponse)(object)details);
+            return (TResponse)(object)details;
         }
 
         public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)

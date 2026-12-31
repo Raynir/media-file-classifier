@@ -9,10 +9,12 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Shell;
+using MediaFileClassifier.Ui.Viewer;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
@@ -42,6 +44,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// </summary>
     internal const int MaxVideoShortSide = 1080;
 
+    /// <summary>
+    /// How long "First item" and "Last item" stay.
+    /// </summary>
+    internal static readonly TimeSpan NoticeTime = TimeSpan.FromSeconds(2);
+
     private static readonly TimeSpan SkipStep = TimeSpan.FromSeconds(5);
 
     private readonly ISender sender;
@@ -56,6 +63,15 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     private readonly UnsavedChangesGuard? guard;
     private readonly IResultAnnotations? annotations;
     private readonly IEjectNotifications? ejects;
+    private readonly IPlatformServices? platform;
+    private readonly SelectionModel? selection;
+    private readonly Func<IMediaResultSource>? results;
+    private readonly Func<Id<MediaItem>, bool, Task>? reveal;
+    private ViewerSequence? sequence;
+    private CancellationTokenSource? session;
+    private CancellationTokenSource? noticing;
+    private Id<MediaItem> openedId;
+    private int moves;
     private CancellationTokenSource? loading;
     private PreviewImage? preview;
     private IEjectRegistration? ejectRegistration;
@@ -79,6 +95,10 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// <param name="annotations">The search matches: a video opens at its matched moment (D886).</param>
     /// <param name="ejects">Lets a drive be ejected while its video is open.</param>
     /// <param name="logger">Logs files that couldn't be shown.</param>
+    /// <param name="selection">The selection, which can narrow what the viewer goes through.</param>
+    /// <param name="results">The results to go through; without them only the opened item shows.</param>
+    /// <param name="reveal">Focuses an item in the browser on leaving; the flag keeps the selection.</param>
+    /// <param name="platform">Opens a file in its default app.</param>
     public ViewerViewModel(
         ISender sender,
         PreviewLoader previews,
@@ -92,8 +112,16 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         UnsavedChangesGuard? guard = null,
         IResultAnnotations? annotations = null,
         IEjectNotifications? ejects = null,
-        ILogger<ViewerViewModel>? logger = null)
+        ILogger<ViewerViewModel>? logger = null,
+        SelectionModel? selection = null,
+        Func<IMediaResultSource>? results = null,
+        Func<Id<MediaItem>, bool, Task>? reveal = null,
+        IPlatformServices? platform = null)
     {
+        this.platform = platform;
+        this.selection = selection;
+        this.results = results;
+        this.reveal = reveal;
         this.sender = sender;
         this.previews = previews;
         this.regions = regions;
@@ -107,6 +135,10 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         this.ejects = ejects;
         this.logger = logger ?? NullLogger<ViewerViewModel>.Instance;
         Video = video;
+        if (video is not null)
+        {
+            video.PropertyChanged += OnVideoChanged;
+        }
         regions.PropertyChanged += OnRegionsChanged;
     }
 
@@ -152,6 +184,25 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     public partial AnimatedPreviewViewModel? Animation { get; private set; }
 
     /// <summary>
+    /// Gets "24 of 1,204", or "3 of 12 selected"; empty until the results are read.
+    /// </summary>
+    [ObservableProperty]
+    public partial string CounterText { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether there's more than one item to go through.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PreviousCommand), nameof(NextCommand))]
+    public partial bool CanNavigate { get; private set; }
+
+    /// <summary>
+    /// Gets "First item" or "Last item" shortly after an arrow that can't go on, or else <see langword="null"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
+
+    /// <summary>
     /// Gets the accessible name of the picture: the title, or the file name.
     /// </summary>
     public string PictureName => string.IsNullOrWhiteSpace(Item?.Title) ? Item?.FileName ?? string.Empty : Item.Title;
@@ -170,6 +221,18 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// Gets a task for the latest load, for tests.
     /// </summary>
     internal Task Loading { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Gets a task for reading the result order, for tests.
+    /// </summary>
+    internal Task Sequencing { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Gets a task for going back to the browser after leaving, for tests.
+    /// </summary>
+    internal Task Returning { get; private set; } = Task.CompletedTask;
+
+    private int LongestEdge => Math.Max(ScreenPixels.Width, ScreenPixels.Height);
 
     /// <summary>
     /// The largest video frame on a screen: the screen's size, up to 1080p in the screen's orientation.
@@ -211,7 +274,25 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
                 return false;
             }
 
+            // F11 or the menu with several selected and the focus elsewhere: only the selected ones are shown.
+            ViewerSequence? picked = null;
+            if (selection is { Count: > 1 } && !selection.IsSelected(itemId))
+            {
+                picked = await LoadSequenceAsync(itemId, CancellationToken.None);
+                if (picked is not null)
+                {
+                    item = await sender.Send(new GetItemDetailsQuery(picked.Current)) ?? item;
+                }
+            }
+
+            if (disposed)
+            {
+                return false;
+            }
+
             Show(item);
+            session = new CancellationTokenSource();
+            Sequencing = ReadSequenceAsync(picked, session.Token);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -229,13 +310,46 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// Leaves the viewer: the window is as it was, and the grid has the focus.
     /// </summary>
     [RelayCommand]
-    public void Close()
+    public void Close() => Close(returnToBrowser: true);
+
+    /// <summary>
+    /// Shows the item before this one in the results.
+    /// </summary>
+    /// <returns>A task that completes when the item changed.</returns>
+    [RelayCommand(CanExecute = nameof(CanNavigate), AllowConcurrentExecutions = true)]
+    public Task PreviousAsync() => GoToAsync((sequence?.Index ?? 0) - 1);
+
+    /// <summary>
+    /// Shows the next item in the results.
+    /// </summary>
+    /// <returns>A task that completes when the item changed.</returns>
+    [RelayCommand(CanExecute = nameof(CanNavigate), AllowConcurrentExecutions = true)]
+    public Task NextAsync() => GoToAsync((sequence?.Index ?? 0) + 1);
+
+    /// <summary>
+    /// Shows the first item.
+    /// </summary>
+    /// <returns>A task that completes when the item changed.</returns>
+    public Task FirstAsync() => sequence is { Index: > 0 } ? GoToAsync(0) : Task.CompletedTask;
+
+    /// <summary>
+    /// Shows the last item.
+    /// </summary>
+    /// <returns>A task that completes when the item changed.</returns>
+    public Task LastAsync() => sequence is { } items && items.Index < items.Count - 1 ? GoToAsync(items.Count - 1) : Task.CompletedTask;
+
+    private void Close(bool returnToBrowser, bool showItem = false)
     {
         if (!IsOpen)
         {
             return;
         }
 
+        var last = Item?.Id;
+        var moved = returnToBrowser && last is { } shown && (showItem || shown != openedId);
+        var picked = !showItem && (sequence?.IsPicked ?? false);
+        EndSession();
+        StopHiding();
         StopListeningForEject();
         ReleaseMedia();
         SetPreview(null);
@@ -249,13 +363,21 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         Item = null;
         regions.IsViewerFullScreen = false;
         regions.Viewer = null;
-        details.Resume();
-        focusBrowser();
+        if (moved && reveal is not null)
+        {
+            Returning = ReturnAsync(last!.Value, picked);
+        }
+        else
+        {
+            details.Resume();
+            focusBrowser();
+        }
     }
 
     /// <summary>
     /// Switches between the whole screen and the app window, and remembers the choice.
     /// </summary>
+    [RelayCommand]
     public void ToggleFullScreen()
     {
         if (!IsOpen)
@@ -357,10 +479,16 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
 
         disposed = true;
         regions.PropertyChanged -= OnRegionsChanged;
+        EndSession();
+        StopHiding();
         StopListeningForEject();
         ReleaseMedia();
         SetPreview(null);
-        Video?.Dispose();
+        if (Video is not null)
+        {
+            Video.PropertyChanged -= OnVideoChanged;
+            Video.Dispose();
+        }
     }
 
     private void Show(ItemDetails item)
@@ -372,12 +500,202 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
             Video.IsMuted = shared.IsMuted;
         }
 
-        Item = item;
-        PreviewImageSize = TechnicalRowBuilder.ShownSize(item.Technical) is { } size ? new Size(size.Width, size.Height) : default;
+        openedId = item.Id;
+        SetItem(item);
         regions.Viewer = this;
         regions.IsViewerFullScreen = !settings.Current.ViewerInWindow;
+        IsMetadataOpen = settings.Current.ViewerMetadata;
+        HoldControls = false;
+        ShowControls();
         ListenForEject(item);
         Loading = LoadAsync(item);
+    }
+
+    private void SetItem(ItemDetails item)
+    {
+        PreviewImageSize = TechnicalRowBuilder.ShownSize(item.Technical) is { } size ? new Size(size.Width, size.Height) : default;
+        Item = item;
+        _ = ReadExtrasAsync(item);
+    }
+
+    private void ChangeItem(ItemDetails item)
+    {
+        StopListeningForEject();
+        ReleaseMedia();
+        SetPreview(null);
+        SetItem(item);
+        ListenForEject(item);
+        Loading = LoadAsync(item);
+    }
+
+    private async Task<ViewerSequence?> LoadSequenceAsync(Id<MediaItem> start, CancellationToken token) =>
+        selection is not null && results is not null
+            ? await ViewerSequence.LoadAsync(results(), selection, start, token)
+            : null;
+
+    private async Task ReadSequenceAsync(ViewerSequence? loaded, CancellationToken token)
+    {
+        try
+        {
+            loaded ??= await LoadSequenceAsync(openedId, token);
+            if (token.IsCancellationRequested || loaded is null)
+            {
+                return;
+            }
+
+            sequence = loaded;
+            UpdatePosition();
+            Announce();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The viewer closed.
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The item still shows; only moving on isn't possible.
+            LogLoadFailed(logger, ex);
+        }
+    }
+
+    // The position and counter change at once, so held arrow keys move on while items are still being read; only
+    // the last one asked for is shown.
+    private async Task GoToAsync(int index)
+    {
+        if (!IsOpen || sequence is not { } items || session is not { Token: var token })
+        {
+            return;
+        }
+
+        if (index < 0 || index >= items.Count)
+        {
+            ShowNotice(index < 0 ? "Viewer_FirstItem" : "Viewer_LastItem");
+            return;
+        }
+
+        items.Index = index;
+        var move = ++moves;
+        ClearNotice();
+        UpdatePosition();
+        try
+        {
+            while (true)
+            {
+                var id = items.Current;
+                var item = await sender.Send(new GetItemDetailsQuery(id), token);
+                if (move != moves || token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (item is not null)
+                {
+                    if (Item?.Id != item.Id)
+                    {
+                        ChangeItem(item);
+                        Announce();
+                    }
+
+                    return;
+                }
+
+                // Removed since the viewer opened: the next one takes its place.
+                items.RemoveCurrent();
+                if (items.Count == 0)
+                {
+                    Close();
+                    return;
+                }
+
+                UpdatePosition();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The viewer closed.
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLoadFailed(logger, ex);
+        }
+    }
+
+    private void UpdatePosition()
+    {
+        if (sequence is not { } items)
+        {
+            CounterText = string.Empty;
+            CanNavigate = false;
+            return;
+        }
+
+        CounterText = localizer.Format(items.IsPicked ? "Viewer_CounterSelected" : "Viewer_Counter", items.Index + 1, items.Count);
+        CanNavigate = items.Count > 1;
+    }
+
+    private void Announce() => Announcement = CounterText.Length == 0
+        ? PictureName
+        : localizer.Format("Viewer_Announcement", PictureName, CounterText);
+
+    private void ShowNotice(string key)
+    {
+        ClearNotice();
+        var cancel = noticing = new CancellationTokenSource();
+        Notice = localizer.Get(key);
+        _ = ExpireNoticeAsync(cancel.Token);
+    }
+
+    private async Task ExpireNoticeAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(NoticeTime, clock, token);
+            Notice = null;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Another notice, another item or the viewer closed.
+        }
+    }
+
+    private void ClearNotice()
+    {
+        noticing?.Cancel();
+        noticing?.Dispose();
+        noticing = null;
+        Notice = null;
+    }
+
+    private void EndSession()
+    {
+        moves++;
+        session?.Cancel();
+        session?.Dispose();
+        session = null;
+        sequence = null;
+        ClearNotice();
+        UpdatePosition();
+    }
+
+    private async Task ReturnAsync(Id<MediaItem> last, bool keepSelection)
+    {
+        try
+        {
+            await reveal!(last, keepSelection);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogRevealFailed(logger, ex);
+        }
+        finally
+        {
+            // The details panel prepares for the new selection, unless the viewer has opened again.
+            if (!disposed && !IsOpen)
+            {
+                details.Resume();
+                focusBrowser();
+            }
+        }
     }
 
     private async Task LoadAsync(ItemDetails item)
@@ -395,6 +713,16 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
 
         var load = loading = new CancellationTokenSource();
         var token = load.Token;
+        IsBusy = false;
+        SetProblem(
+            item.Location.Availability switch
+            {
+                ItemAvailability.Available => null,
+                ItemAvailability.Offline => "Viewer_FolderOffline",
+                _ => "Viewer_FileMissing",
+            });
+        var spinning = CancellationTokenSource.CreateLinkedTokenSource(token);
+        _ = ShowBusyAsync(spinning.Token);
         try
         {
             var canShowOriginal = PreviewLoader.CanShowOriginal(item);
@@ -439,10 +767,21 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ImageDecoderUnavailableException)
         {
             LogShowFailed(logger, item.FileName, ex);
+            if (!token.IsCancellationRequested)
+            {
+                SetProblem("Viewer_CantShow", offersDefaultApp: true);
+            }
+        }
+        finally
+        {
+            await spinning.CancelAsync();
+            spinning.Dispose();
+            if (ReferenceEquals(loading, load))
+            {
+                IsBusy = false;
+            }
         }
     }
-
-    private int LongestEdge => Math.Max(ScreenPixels.Width, ScreenPixels.Height);
 
     private async Task<bool> TryPlayAnimationAsync(ItemDetails item, CancellationToken token)
     {
@@ -467,6 +806,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         if (loaded?.Animation is not { } animation)
         {
             // One frame, or too large to play (D422): show the first frame.
+            if (loaded is { DecodedBytes: > 0 })
+            {
+                SetProblem("Details_Preview_Animation_TooLarge");
+            }
+
             return false;
         }
 
@@ -571,14 +915,22 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     // Something else took the browser's place, e.g. a notification opened the review queue: show it.
     private void OnRegionsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ShellRegions.IsViewerFullScreen))
+        {
+            OnPropertyChanged(nameof(SizeLabel));
+        }
+
         if (e.PropertyName == nameof(ShellRegions.Browser))
         {
-            Close();
+            Close(returnToBrowser: false);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't load the item for the full-screen viewer")]
     private static partial void LogLoadFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't show the last viewed item in the browser")]
+    private static partial void LogRevealFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't show {FileName} in the full-screen viewer")]
     private static partial void LogShowFailed(ILogger logger, string fileName, Exception exception);

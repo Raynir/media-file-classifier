@@ -585,6 +585,26 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Focuses an item and scrolls it into view, e.g. the last one seen in the full-screen viewer (MFC-487). If it's
+    /// gone, the item that took its place gets the focus.
+    /// </summary>
+    /// <param name="id">The item.</param>
+    /// <param name="keepSelection">Whether only the focus moves; otherwise the item becomes the selection.</param>
+    /// <returns>A task that completes when the item has the focus.</returns>
+    public async Task RevealAsync(Id<MediaItem> id, bool keepSelection)
+    {
+        var index = Math.Min(await source.PositionOfAsync(id, CancellationToken.None), Count - 1);
+        if (index < 0)
+        {
+            return;
+        }
+
+        IsFocusVisible = true;
+        BringIntoView(index);
+        await selection.ApplyAsync(index, keepSelection ? SelectionGesture.FocusOnly : SelectionGesture.Replace);
+    }
+
+    /// <summary>
     /// Selects the focused item with Space, or toggles it with Ctrl+Space.
     /// </summary>
     /// <param name="toggle">Whether Ctrl is down.</param>

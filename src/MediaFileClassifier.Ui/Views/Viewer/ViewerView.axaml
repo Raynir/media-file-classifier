@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Viewer"
              xmlns:dvm="using:MediaFileClassifier.Ui.ViewModels.Details"
+             xmlns:d="using:MediaFileClassifier.Ui.Details"
              xmlns:al="using:Avalonia.Labs.AnimatedImage"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:v="using:MediaFileClassifier.Ui.Views.Details"
@@ -9,11 +10,40 @@
              x:Class="MediaFileClassifier.Ui.Views.Viewer.ViewerView"
              x:DataType="vm:ViewerViewModel"
              sc:Shortcuts.Scope="fullscreen"
+             KeyboardNavigation.TabNavigation="Cycle"
              Focusable="True"
              AutomationProperties.Name="{l:Loc Viewer_Name}">
+  <UserControl.Styles>
+    <!-- The video's own player bar goes with the rest of the controls. -->
+    <Style Selector="Panel#Stage.quiet v|VideoPlayerView Border.PlayerBar">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <!-- On near black in both themes. -->
+    <Style Selector="Panel#Stage Button.Icon PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Overlay.Foreground}" />
+    </Style>
+    <Style Selector="Panel#Stage Button.Viewer">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Overlay.Foreground}" />
+    </Style>
+    <Style Selector="Panel#Stage Button">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border Margin="-2" BorderThickness="1" BorderBrush="{DynamicResource Brush.Viewer.Background}">
+            <Border BorderThickness="2" BorderBrush="{DynamicResource Brush.Overlay.Foreground}" />
+          </Border>
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Panel#Stage TextBlock.Viewer">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Overlay.Foreground}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
   <!--
-    The full-screen viewer (E14-S08-T01). The picture is the bottom layer; an animation or video covers it. The bars,
-    their hiding, navigation and the metadata panel are MFC-487's: they are further layers of this panel.
+    The full-screen viewer (E14-S08). The picture is the bottom layer; an animation or video covers it. Above them: the
+    side arrows, the bars, the metadata panel, notices and problems.
   -->
   <Panel x:Name="Stage" Background="{DynamicResource Brush.Viewer.Background}">
     <v:ZoomImage x:Name="Picture"
@@ -44,19 +74,181 @@
     </Panel>
     <!-- Video, over the thumbnail, which shows until the first frame. -->
     <v:VideoPlayerView x:Name="Player" DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
+
+    <ProgressBar x:Name="Spinner"
+                 IsIndeterminate="True"
+                 IsVisible="{Binding IsBusy}"
+                 Width="160"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 AutomationProperties.Name="{l:Loc Viewer_Loading}" />
+    <Border x:Name="ProblemCard"
+            IsVisible="{Binding HasProblem}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            MaxWidth="480"
+            Background="{DynamicResource Brush.Viewer.Panel}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            Padding="{DynamicResource Padding.Compact}">
+      <StackPanel Spacing="8">
+        <TextBlock x:Name="ProblemText" Classes="Viewer" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="ProblemOpen"
+                HorizontalAlignment="Center"
+                IsVisible="{Binding OffersDefaultApp}"
+                Command="{Binding OpenInDefaultAppCommand}"
+                Content="{l:Loc Command_OpenInDefaultApp}" />
+      </StackPanel>
+    </Border>
+
+    <!-- The arrows take the whole height between the bars. -->
+    <Button x:Name="PreviousButton"
+            Classes="Viewer"
+            Width="64"
+            Margin="0,72"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            IsVisible="{Binding ControlsVisible}"
+            Command="{Binding PreviousCommand}"
+            ToolTip.Tip="{l:Loc Viewer_Previous}"
+            AutomationProperties.Name="{l:Loc Viewer_Previous}"
+            Content="‹"
+            FontSize="36" />
+    <Button x:Name="NextButton"
+            Classes="Viewer"
+            Width="64"
+            Margin="0,72"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Stretch"
+            HorizontalContentAlignment="Center"
+            VerticalContentAlignment="Center"
+            IsVisible="{Binding ControlsVisible}"
+            Command="{Binding NextCommand}"
+            ToolTip.Tip="{l:Loc Viewer_Next}"
+            AutomationProperties.Name="{l:Loc Viewer_Next}"
+            Content="›"
+            FontSize="36" />
+
     <Border x:Name="TopBar"
             VerticalAlignment="Top"
-            HorizontalAlignment="Right"
+            IsVisible="{Binding ControlsVisible}"
+            Background="{DynamicResource Brush.Viewer.Bar}"
+            Padding="{DynamicResource Padding.Compact}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+          <Button x:Name="FavoriteButton"
+                  Classes="Icon"
+                  Command="{Binding ToggleFavoriteCommand}"
+                  ToolTip.Tip="{Binding FavoriteLabel}"
+                  AutomationProperties.Name="{Binding FavoriteLabel}">
+            <Panel>
+              <PathIcon Data="{StaticResource Icon.Star}" IsVisible="{Binding !IsFavorite}" />
+              <PathIcon Data="{StaticResource Icon.StarFilled}" IsVisible="{Binding IsFavorite}" />
+            </Panel>
+          </Button>
+          <Button x:Name="MetadataButton"
+                  Classes="Icon"
+                  Command="{Binding ToggleMetadataCommand}"
+                  ToolTip.Tip="{Binding MetadataLabel}"
+                  AutomationProperties.Name="{Binding MetadataLabel}">
+            <PathIcon Data="{StaticResource Icon.Info}" />
+          </Button>
+          <Button x:Name="MoreButton"
+                  Classes="Icon"
+                  ToolTip.Tip="{l:Loc Viewer_More}"
+                  AutomationProperties.Name="{l:Loc Viewer_More}">
+            <PathIcon Data="{StaticResource Icon.More}" />
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem x:Name="MoreOpen" Header="{l:Loc Command_OpenInDefaultApp}" Command="{Binding OpenInDefaultAppCommand}" />
+                <MenuItem x:Name="MoreShow" Header="{l:Loc Viewer_ShowInBrowser}" Command="{Binding ShowInBrowserCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button x:Name="SizeButton"
+                  Classes="Icon"
+                  Command="{Binding ToggleFullScreenCommand}"
+                  ToolTip.Tip="{Binding SizeLabel}"
+                  AutomationProperties.Name="{Binding SizeLabel}">
+            <PathIcon Data="{StaticResource Icon.FullScreen}" />
+          </Button>
+          <Button x:Name="CloseButton"
+                  Classes="Icon"
+                  Command="{Binding CloseCommand}"
+                  ToolTip.Tip="{l:Loc Viewer_Close}"
+                  AutomationProperties.Name="{l:Loc Viewer_Close}">
+            <PathIcon Data="{StaticResource Icon.Close}" />
+          </Button>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock x:Name="TitleText" Classes="Viewer" Text="{Binding PictureName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+          <TextBlock x:Name="FileText" Classes="Viewer" Text="{Binding Item.FileName}" TextTrimming="CharacterEllipsis" Opacity="0.8" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border x:Name="BottomBar"
+            VerticalAlignment="Bottom"
+            HorizontalAlignment="Center"
+            IsVisible="{Binding ControlsVisible}"
             Background="{DynamicResource Brush.Viewer.Bar}"
             CornerRadius="{DynamicResource Radius.Control}"
-            Margin="{DynamicResource Padding.Compact}">
-      <Button x:Name="CloseButton"
-              Classes="Icon"
-              Command="{Binding CloseCommand}"
-              ToolTip.Tip="{l:Loc Viewer_Close}"
-              AutomationProperties.Name="{l:Loc Viewer_Close}">
-        <PathIcon Data="{StaticResource Icon.Close}" Foreground="{DynamicResource Brush.Overlay.Foreground}" />
-      </Button>
+            Margin="8"
+            Padding="{DynamicResource Padding.Compact}">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock x:Name="Counter" Classes="Viewer" Text="{Binding CounterText}" />
+        <StackPanel x:Name="ZoomControls" Orientation="Horizontal" Spacing="4">
+          <Button x:Name="ZoomOutButton" Classes="Viewer" Content="−" ToolTip.Tip="{l:Loc Viewer_ZoomOut}" AutomationProperties.Name="{l:Loc Viewer_ZoomOut}" />
+          <TextBlock x:Name="ZoomText" Classes="Viewer" MinWidth="44" TextAlignment="Center" />
+          <Button x:Name="ZoomInButton" Classes="Viewer" Content="+" ToolTip.Tip="{l:Loc Viewer_ZoomIn}" AutomationProperties.Name="{l:Loc Viewer_ZoomIn}" />
+          <Button x:Name="FitButton" Classes="Viewer" Content="{l:Loc Viewer_Fit}" />
+          <Button x:Name="ActualButton" Classes="Viewer" Content="1:1" AutomationProperties.Name="{l:Loc Viewer_ActualSize}" />
+        </StackPanel>
+      </StackPanel>
     </Border>
+
+    <!-- Stays when the controls hide. -->
+    <Border x:Name="MetadataPanel"
+            IsVisible="{Binding IsMetadataOpen}"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Stretch"
+            Width="360"
+            Margin="0,72,72,72"
+            Background="{DynamicResource Brush.Viewer.Panel}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            Padding="{DynamicResource Padding.Compact}"
+            AutomationProperties.Name="{l:Loc Viewer_Metadata}">
+      <ScrollViewer x:Name="MetadataScroll" Focusable="True">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="Viewer" Text="{Binding PictureName}" TextWrapping="Wrap" FontWeight="SemiBold" />
+          <TextBlock Classes="Viewer" Text="{Binding Item.FileName}" TextWrapping="Wrap" />
+          <ItemsControl x:Name="MetadataList" ItemsSource="{Binding MetadataRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="d:DetailRow">
+                <StackPanel Margin="0,0,0,8">
+                  <TextBlock Classes="Viewer" Text="{Binding Label}" Opacity="0.7" />
+                  <TextBlock Classes="Viewer" Text="{Binding Value}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Border x:Name="NoticeCard"
+            IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Margin="0,0,0,72"
+            Background="{DynamicResource Brush.Viewer.Panel}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            Padding="{DynamicResource Padding.Compact}">
+      <TextBlock x:Name="NoticeText" Classes="Viewer" Text="{Binding Notice}" AutomationProperties.LiveSetting="Polite" />
+    </Border>
+    <!-- Read out for each new item; never seen. -->
+    <TextBlock x:Name="Announcer" Text="{Binding Announcement}" Opacity="0" IsHitTestVisible="False"
+               HorizontalAlignment="Left" VerticalAlignment="Top" AutomationProperties.LiveSetting="Polite" />
   </Panel>
 </UserControl>

@@ -51,6 +51,36 @@ public sealed class ViewerCommands(
     public const string SkipForward = "viewer.skip-forward";
 
     /// <inheritdoc />
+    public const string Previous = "viewer.previous";
+
+    public const string Next = "viewer.next";
+
+    public const string First = "viewer.first";
+
+    public const string Last = "viewer.last";
+
+    public const string ZoomIn = "viewer.zoom-in";
+
+    public const string ZoomOut = "viewer.zoom-out";
+
+    public const string Fit = "viewer.fit";
+
+    public const string ActualSize = "viewer.actual-size";
+
+    public const string MoveLeft = "viewer.move-left";
+
+    public const string MoveRight = "viewer.move-right";
+
+    public const string MoveUp = "viewer.move-up";
+
+    public const string MoveDown = "viewer.move-down";
+
+    public const string Metadata = "viewer.metadata";
+
+    public const string Favorite = "viewer.favorite";
+
+    public const string OpenDefaultApp = "viewer.open-default-app";
+
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
@@ -72,6 +102,21 @@ public sealed class ViewerCommands(
         Add(NextFrame, 60, "Command_ViewerNextFrame", () => viewer().StepFrame(forward: true));
         Add(SkipBack, 70, "Command_ViewerSkipBack", () => viewer().Skip(forward: false));
         Add(SkipForward, 80, "Command_ViewerSkipForward", () => viewer().Skip(forward: true));
+        Add(Previous, 90, "Viewer_Previous", () => _ = viewer().PreviousAsync());
+        Add(Next, 100, "Viewer_Next", () => _ = viewer().NextAsync());
+        Add(First, 110, "Command_ViewerFirst", () => _ = viewer().FirstAsync());
+        Add(Last, 120, "Command_ViewerLast", () => _ = viewer().LastAsync());
+        Add(ZoomIn, 130, "Viewer_ZoomIn", () => viewer().Zoom(ViewerZoom.In));
+        Add(ZoomOut, 140, "Viewer_ZoomOut", () => viewer().Zoom(ViewerZoom.Out));
+        Add(Fit, 150, "Viewer_Fit", () => viewer().Zoom(ViewerZoom.Fit));
+        Add(ActualSize, 160, "Viewer_ActualSize", () => viewer().Zoom(ViewerZoom.ActualSize));
+        Add(MoveLeft, 170, "Command_ViewerMoveLeft", () => viewer().Zoom(ViewerZoom.MoveLeft));
+        Add(MoveRight, 180, "Command_ViewerMoveRight", () => viewer().Zoom(ViewerZoom.MoveRight));
+        Add(MoveUp, 190, "Command_ViewerMoveUp", () => viewer().Zoom(ViewerZoom.MoveUp));
+        Add(MoveDown, 200, "Command_ViewerMoveDown", () => viewer().Zoom(ViewerZoom.MoveDown));
+        Add(Metadata, 210, "Viewer_Metadata", () => viewer().ToggleMetadata());
+        Add(Favorite, 220, "Command_ViewerFavorite", () => _ = viewer().ToggleFavoriteAsync());
+        Add(OpenDefaultApp, 230, "Command_OpenInDefaultApp", () => _ = viewer().OpenInDefaultAppAsync());
 
         void Add(string id, int order, string label, Action execute) => registry.Add(
             new AppCommand(id, CommandGroups.ShortcutOnly, order, label, execute)

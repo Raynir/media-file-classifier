@@ -84,4 +84,10 @@ public sealed record AppSettings
     /// Added without a schema bump: a file without it reads as full screen.
     /// </summary>
     public bool ViewerInWindow { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the full-screen viewer's metadata panel is open (E14-S08). Added without a
+    /// schema bump: a file without it reads as closed.
+    /// </summary>
+    public bool ViewerMetadata { get; init; }
 }

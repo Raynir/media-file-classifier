@@ -703,7 +703,11 @@ public static class UiModule
                 provider.GetService<UnsavedChangesGuard>(),
                 provider.GetService<IMediaResultSource>() as IResultAnnotations,
                 provider.GetService<IEjectNotifications>(),
-                provider.GetService<ILogger<ViewModels.Viewer.ViewerViewModel>>());
+                provider.GetService<ILogger<ViewModels.Viewer.ViewerViewModel>>(),
+                provider.GetRequiredService<SelectionModel>(),
+                provider.GetService<IMediaResultSource>() is null ? null : provider.GetRequiredService<IMediaResultSource>,
+                (id, keepSelection) => provider.GetRequiredService<Func<ThumbnailGridViewModel>>()().RevealAsync(id, keepSelection),
+                provider.GetService<IPlatformServices>());
         });
     }
 

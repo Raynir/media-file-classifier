@@ -10160,6 +10160,102 @@ Destination: {2}</value>
   <data name="Viewer_Name" xml:space="preserve">
     <value>Full-screen viewer</value>
   </data>
+  <data name="Viewer_Counter" xml:space="preserve">
+    <value>{0:N0} of {1:N0}</value>
+  </data>
+  <data name="Viewer_CounterSelected" xml:space="preserve">
+    <value>{0:N0} of {1:N0} selected</value>
+  </data>
+  <data name="Viewer_FirstItem" xml:space="preserve">
+    <value>First item</value>
+  </data>
+  <data name="Viewer_LastItem" xml:space="preserve">
+    <value>Last item</value>
+  </data>
+  <data name="Viewer_ShowMetadata" xml:space="preserve">
+    <value>Show metadata</value>
+  </data>
+  <data name="Viewer_HideMetadata" xml:space="preserve">
+    <value>Hide metadata</value>
+  </data>
+  <data name="Viewer_Metadata" xml:space="preserve">
+    <value>Metadata</value>
+  </data>
+  <data name="Viewer_AddFavorite" xml:space="preserve">
+    <value>Add to favorites</value>
+  </data>
+  <data name="Viewer_RemoveFavorite" xml:space="preserve">
+    <value>Remove from favorites</value>
+  </data>
+  <data name="Viewer_Previous" xml:space="preserve">
+    <value>Previous item</value>
+  </data>
+  <data name="Viewer_Next" xml:space="preserve">
+    <value>Next item</value>
+  </data>
+  <data name="Viewer_More" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="Viewer_ShowInBrowser" xml:space="preserve">
+    <value>Show in browser</value>
+  </data>
+  <data name="Viewer_Fit" xml:space="preserve">
+    <value>Fit</value>
+  </data>
+  <data name="Viewer_ActualSize" xml:space="preserve">
+    <value>Actual size</value>
+  </data>
+  <data name="Viewer_ZoomIn" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="Viewer_ZoomOut" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="Viewer_FolderOffline" xml:space="preserve">
+    <value>The folder is offline.</value>
+  </data>
+  <data name="Viewer_FileMissing" xml:space="preserve">
+    <value>The file is missing.</value>
+  </data>
+  <data name="Viewer_CantShow" xml:space="preserve">
+    <value>This file can't be shown.</value>
+  </data>
+  <data name="Viewer_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Viewer_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Viewer_Dimensions_Value" xml:space="preserve">
+    <value>{0} × {1}</value>
+  </data>
+  <data name="Viewer_Loading" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="Viewer_Announcement" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Command_ViewerFirst" xml:space="preserve">
+    <value>First item</value>
+  </data>
+  <data name="Command_ViewerLast" xml:space="preserve">
+    <value>Last item</value>
+  </data>
+  <data name="Command_ViewerMoveLeft" xml:space="preserve">
+    <value>Move picture left</value>
+  </data>
+  <data name="Command_ViewerMoveRight" xml:space="preserve">
+    <value>Move picture right</value>
+  </data>
+  <data name="Command_ViewerMoveUp" xml:space="preserve">
+    <value>Move picture up</value>
+  </data>
+  <data name="Command_ViewerMoveDown" xml:space="preserve">
+    <value>Move picture down</value>
+  </data>
+  <data name="Command_ViewerFavorite" xml:space="preserve">
+    <value>Favorite</value>
+  </data>
   <data name="Viewer_Close" xml:space="preserve">
     <value>Close viewer</value>
   </data>

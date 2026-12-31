@@ -26,6 +26,7 @@
       <!-- The full-screen viewer (E14-S08): pictures need a near-black ground, the same in both themes. -->
       <SolidColorBrush x:Key="Brush.Viewer.Background" Color="#0B0B0B" />
       <SolidColorBrush x:Key="Brush.Viewer.Bar" Color="#B3000000" />
+      <SolidColorBrush x:Key="Brush.Viewer.Panel" Color="#D9000000" />
       <!-- Borders -->
       <SolidColorBrush x:Key="Brush.Border.Divider" Color="#404040" />
       <SolidColorBrush x:Key="Brush.Border.Control" Color="#606060" />
@@ -86,6 +87,7 @@
       <!-- The full-screen viewer (E14-S08): pictures need a near-black ground, the same in both themes. -->
       <SolidColorBrush x:Key="Brush.Viewer.Background" Color="#0B0B0B" />
       <SolidColorBrush x:Key="Brush.Viewer.Bar" Color="#B3000000" />
+      <SolidColorBrush x:Key="Brush.Viewer.Panel" Color="#D9000000" />
       <SolidColorBrush x:Key="Brush.Border.Divider" Color="#E0E0E0" />
       <SolidColorBrush x:Key="Brush.Border.Control" Color="#C4C4C4" />
       <SolidColorBrush x:Key="Brush.Border.Selected" Color="#8A8A8A" />

@@ -95,6 +95,26 @@ public sealed class ZoomImage : Control
     }
 
     /// <summary>
+    /// Zooms one wheel step in or out around the middle.
+    /// </summary>
+    /// <param name="zoomIn">Whether to zoom in.</param>
+    public void Step(bool zoomIn)
+    {
+        state.ZoomAt(new Point(Bounds.Width / 2, Bounds.Height / 2), zoomIn ? ZoomState.WheelStep : 1 / ZoomState.WheelStep);
+        Changed();
+    }
+
+    /// <summary>
+    /// Moves a zoomed picture.
+    /// </summary>
+    /// <param name="by">How far, in control pixels.</param>
+    public void Pan(Vector by)
+    {
+        state.PanBy(by);
+        Changed();
+    }
+
+    /// <summary>
     /// Gets the image's size, orientation applied: <see cref="ImageSize"/>, or the bitmap's.
     /// </summary>
     /// <returns>The size, or empty without an image.</returns>

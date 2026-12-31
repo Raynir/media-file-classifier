@@ -37,6 +37,7 @@ public sealed partial class ViewerView : UserControl, IDisposable
     private CancellationTokenSource? fading;
     private bool fadeNext;
     private Point lastPointer;
+    private Window? window;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ViewerView"/> class.
@@ -65,6 +66,28 @@ public sealed partial class ViewerView : UserControl, IDisposable
     public void Dispose()
     {
         CancelFade();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        window = TopLevel.GetTopLevel(this) as Window;
+        if (window is not null)
+        {
+            window.PropertyChanged += OnWindowPropertyChanged;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (window is not null)
+        {
+            window.PropertyChanged -= OnWindowPropertyChanged;
+            window = null;
+        }
     }
 
     /// <inheritdoc/>
@@ -103,6 +126,25 @@ public sealed partial class ViewerView : UserControl, IDisposable
 
         ShowControlsState();
         Stage.Classes.Set("slideshow", viewModel?.IsSlideshow == true);
+        PauseSlideshowIfUnseen();
+    }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty || e.Property == IsVisibleProperty)
+        {
+            PauseSlideshowIfUnseen();
+        }
+    }
+
+    // Minimized or hidden to the tray, nobody sees the slideshow: it pauses, so the screen may turn off, and stays
+    // paused when the window comes back.
+    private void PauseSlideshowIfUnseen()
+    {
+        if (window is { WindowState: WindowState.Minimized } or { IsVisible: false })
+        {
+            attached?.PauseSlideshow();
+        }
     }
 
     private async Task FadeInAsync()
@@ -152,6 +194,9 @@ public sealed partial class ViewerView : UserControl, IDisposable
         else if (e.PropertyName == nameof(ViewerViewModel.IsSlideshow))
         {
             Stage.Classes.Set("slideshow", attached?.IsSlideshow == true);
+
+            // It can start after the window went, while the results were still being read.
+            PauseSlideshowIfUnseen();
         }
         else if (e.PropertyName == nameof(ViewerViewModel.ControlsVisible))
         {

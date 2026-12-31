@@ -371,6 +371,60 @@ public sealed partial class ViewerViewModelTests
     });
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Slideshow_WindowMinimizedOrInTheTray_PausesAndStaysPaused(bool tray) => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await StartSlideshowAsync(bed);
+        using var view = new ViewerView { DataContext = bed.Viewer };
+        var window = new Window { Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        if (tray)
+        {
+            window.Hide();
+        }
+        else
+        {
+            window.WindowState = WindowState.Minimized;
+        }
+
+        Assert.True(bed.Viewer.IsSlideshowPaused);
+        Assert.Equal(0, bed.Screen.Held);
+        Elapse(bed, Interval * 3);
+        Assert.Equal("0", bed.Shown);
+
+        window.Show();
+        window.WindowState = WindowState.Normal;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(bed.Viewer.IsSlideshowPaused);
+        Assert.Equal(0, bed.Screen.Held);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Slideshow_StartedWhileTheWindowIsMinimized_StartsPaused() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.ShowAsync();
+        await LoadedAsync(bed);
+        using var view = new ViewerView { DataContext = bed.Viewer };
+        var window = new Window { Content = view };
+        window.Show();
+        window.WindowState = WindowState.Minimized;
+        Dispatcher.UIThread.RunJobs();
+
+        await bed.Viewer.StartSlideshowAsync();
+
+        Assert.True(bed.Viewer.IsSlideshowPaused);
+        Assert.Equal(0, bed.Screen.Held);
+        window.Close();
+    });
+
+    [Theory]
     [InlineData(5, 0, 5)]
     [InlineData(5, 2, 5)]
     [InlineData(5, 12, 12)]

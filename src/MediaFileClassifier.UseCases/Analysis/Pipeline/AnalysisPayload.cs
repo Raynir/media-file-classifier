@@ -12,10 +12,12 @@ namespace MediaFileClassifier.UseCases.Analysis.Pipeline;
 /// <param name="Staged">Whether the describer and OCR results are stored as staged runs instead of applied.</param>
 /// <param name="ReturnToReview">Whether the item goes back to the review queue once analysed (Re-analyze from review,
 /// E08-S03-T03), also when the results didn't change.</param>
+/// <param name="MaxFrames">The most frames read of the video this time, or <c>null</c> for the setting's limit only (D1386).</param>
 public sealed record AnalysisPayload(
     [property: JsonPropertyName("analyzers")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Analyzers,
     [property: JsonPropertyName("staged")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Staged = false,
-    [property: JsonPropertyName("review")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ReturnToReview = false)
+    [property: JsonPropertyName("review")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ReturnToReview = false,
+    [property: JsonPropertyName("maxFrames")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MaxFrames = null)
 {
     /// <summary>
     /// Writes a payload, or none for every analyzer with the results applied.
@@ -23,11 +25,12 @@ public sealed record AnalysisPayload(
     /// <param name="analyzers">Analyzer keys, or <c>null</c> for every analyzer.</param>
     /// <param name="staged">Whether the results are staged for review.</param>
     /// <param name="returnToReview">Whether the item goes back to the review queue once analysed.</param>
+    /// <param name="maxFrames">The most frames read of the video this time, or <c>null</c> for the setting's limit only.</param>
     /// <returns>The JSON, or <c>null</c>.</returns>
-    public static string? Serialize(IReadOnlyCollection<string>? analyzers, bool staged = false, bool returnToReview = false) =>
-        analyzers is null && !staged && !returnToReview
+    public static string? Serialize(IReadOnlyCollection<string>? analyzers, bool staged = false, bool returnToReview = false, int? maxFrames = null) =>
+        analyzers is null && !staged && !returnToReview && maxFrames is null
             ? null
-            : JsonSerializer.Serialize(new AnalysisPayload(analyzers is null ? null : [.. analyzers.Distinct(StringComparer.Ordinal)], staged, returnToReview));
+            : JsonSerializer.Serialize(new AnalysisPayload(analyzers is null ? null : [.. analyzers.Distinct(StringComparer.Ordinal)], staged, returnToReview, maxFrames));
 
     /// <summary>
     /// Reads the analyzer keys from a payload.
@@ -52,6 +55,14 @@ public sealed record AnalysisPayload(
     /// <returns>Whether the item returns to review.</returns>
     /// <exception cref="JsonException">The payload isn't an analysis payload.</exception>
     public static bool ReadReturnToReview(string? payload) => Read(payload)?.ReturnToReview ?? false;
+
+    /// <summary>
+    /// Reads the most frames of the video this time.
+    /// </summary>
+    /// <param name="payload">The work item's payload.</param>
+    /// <returns>The limit, or <c>null</c> for the setting's limit only.</returns>
+    /// <exception cref="JsonException">The payload isn't an analysis payload.</exception>
+    public static int? ReadMaxFrames(string? payload) => Read(payload)?.MaxFrames;
 
     private static AnalysisPayload? Read(string? payload) =>
         string.IsNullOrWhiteSpace(payload) ? null : JsonSerializer.Deserialize<AnalysisPayload>(payload);

@@ -193,6 +193,15 @@ public interface IJobRepository
     Task<IReadOnlyList<WorkItem>> GetQueuedForItemsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the payload each media item had in its newest work item of a stage, e.g. to retry it the same way.
+    /// </summary>
+    /// <param name="itemIds">The media items.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The payloads. Items without a work item of the stage, or whose newest one has no payload, are left out.</returns>
+    Task<IReadOnlyDictionary<Id<MediaItem>, string>> GetLatestPayloadsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, string stage, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets a job's work items.
     /// </summary>
     /// <param name="jobId">The job.</param>

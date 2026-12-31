@@ -33,7 +33,7 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         var item = await AddItemAsync();
 
-        var frames = await Create().SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        var frames = await Create().SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
 
         Assert.Equal(1, sampler.Calls);
         Assert.Equal(3, frames.Frames.Count);
@@ -49,10 +49,10 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         var item = await AddItemAsync();
         var keyframeSampler = Create();
-        var earlier = await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        var earlier = await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
         sampler.Fail = true;
 
-        var frames = await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        var frames = await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
 
         Assert.Empty(frames.Frames);
         Assert.Equal(FrameSamplingWarnings.FrameSamplingFailed, Assert.Single(frames.Warnings).Code);
@@ -69,7 +69,7 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
 
         // The item isn't in the library, so its keyframes can't be stored.
         await Assert.ThrowsAnyAsync<Exception>(
-            () => Create().SampleAndStoreAsync(bed.Library, Content(unknown), Format, Metadata(unknown), Token));
+            () => Create().SampleAndStoreAsync(bed.Library, Content(unknown), Format, Metadata(unknown), null, Token));
 
         Assert.Equal(1, sampler.Calls);
         Assert.True(sampler.Storage.IsDisposed);
@@ -80,11 +80,11 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         var item = await AddItemAsync();
         var keyframeSampler = Create();
-        var earlier = await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        var earlier = await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
         sampler.Cancel = true;
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token));
+            () => keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token));
 
         Assert.Equal(
             earlier.Frames.Select(frame => frame.Keyframe.Id),
@@ -97,7 +97,7 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         var item = await AddItemAsync();
 
-        var frames = await new ItemKeyframeSampler(sampler).SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        var frames = await new ItemKeyframeSampler(sampler).SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
 
         Assert.Equal(3, (await bed.Library.Keyframes.GetForItemAsync(item.Id, Token)).Count);
         Assert.Equal(3, frames.Frames.Count);
@@ -109,7 +109,7 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         var item = await AddItemAsync();
 
-        await Create().SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        await Create().SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
 
         Assert.True(sampler.Options!.DetectScenes);
         Assert.Equal(TimeSpan.FromMinutes(10), sampler.Options.FullSceneDetectionLimit);
@@ -121,15 +121,40 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
         var item = await AddItemAsync();
         var settings = new InMemorySettingsStore();
         var keyframeSampler = new ItemKeyframeSampler(sampler, settings: () => settings);
-        await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
         Assert.True(sampler.Options!.DetectScenes);
         settings.SetValue(KeyframeSettings.DetectScenes, false);
         settings.SetValue(KeyframeSettings.FullDetectionMinutes, 45);
 
-        await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), Token);
+        await keyframeSampler.SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), null, Token);
 
         Assert.False(sampler.Options.DetectScenes);
         Assert.Equal(TimeSpan.FromMinutes(45), sampler.Options.FullSceneDetectionLimit);
+    }
+
+    [Theory]
+    [InlineData(null, null, 16)]
+    [InlineData(4, null, 4)]
+    [InlineData(256, null, 256)]
+    [InlineData(KeyframeSettings.NoVideoFrameLimit, null, VideoFrameLimit.Unlimited)]
+    [InlineData(KeyframeSettings.NoVideoFrameLimit, 16, 16)]
+    [InlineData(8, 16, 8)]
+    [InlineData(64, 1, 4)]
+    [InlineData(64, 0, 64)]
+    [InlineData(64, -5, 64)]
+    public async Task SampleAndStore_ReadsUpToTheSettingsLimit_WhichTheItemsLimitOnlyLowers(int? setting, int? itemLimit, int expected)
+    {
+        var item = await AddItemAsync();
+        var settings = new InMemorySettingsStore();
+        if (setting is { } value)
+        {
+            settings.SetValue(KeyframeSettings.MaxVideoFrames, value);
+        }
+
+        await new ItemKeyframeSampler(sampler, settings: () => settings)
+            .SampleAndStoreAsync(bed.Library, Content(item), Format, Metadata(item), itemLimit, Token);
+
+        Assert.Equal(expected, sampler.Options!.MaxFrames);
     }
 
     private static MediaFormatDetection Format => new() { MediaType = MediaType.Video };

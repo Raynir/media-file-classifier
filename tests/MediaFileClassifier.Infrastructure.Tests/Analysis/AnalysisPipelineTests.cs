@@ -6,21 +6,23 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.History;
+using MediaFileClassifier.Infrastructure.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
+using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
 using MediaFileClassifier.Infrastructure.Abstractions.Errors;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
-using MediaFileClassifier.Infrastructure.AI;
-using MediaFileClassifier.Infrastructure.Abstractions.Capabilities;
-using MediaFileClassifier.Infrastructure.Abstractions.Images;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Media.Frames;
 using MediaFileClassifier.Infrastructure.Tests.Import;
 using MediaFileClassifier.Infrastructure.Tests.Media;
 using MediaFileClassifier.Testing.AI;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.GetAnalysisProfile;
@@ -324,6 +326,52 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
 
         Assert.Equal(expectedCalls, describer.Calls);
         Assert.Equal(AnalyzerStatus.Done, (await StateAsync(items[0], AnalyzerKeys.Describer)).Status);
+    }
+
+    [Theory]
+    [InlineData(null, null, 16)]
+    [InlineData(40, null, 40)]
+    [InlineData(KeyframeSettings.NoVideoFrameLimit, null, ManyFramesSampler.Available)]
+    [InlineData(KeyframeSettings.NoVideoFrameLimit, 16, 16)]
+    public async Task ManyFrames_AreAllIndexed_ButTheDescriptionUsesAtMostSix(int? setting, int? itemLimit, int expected)
+    {
+        var describer = new FakeMultiImageDescriber(maxImages: 100);
+        var items = await ImportWithFrameLimitAsync(describer, setting);
+
+        await AnalyzeAsync(items, [AnalyzerKeys.Embedding, AnalyzerKeys.Describer], itemLimit);
+
+        Assert.Equal(expected, (await bed!.Library.Keyframes.GetForItemAsync(items[0].Id, Token)).Count);
+        Assert.Equal(AnalyzerStatus.Done, (await StateAsync(items[0], AnalyzerKeys.Embedding)).Status);
+        Assert.Equal(6, Assert.Single(describer.Requests).Images.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RetryFailedItems_KeepsTheFrameLimitOfTheFailedAnalysis(bool inTheSameJob)
+    {
+        var items = await ImportWithFrameLimitAsync(new FakeImageDescriber(), KeyframeSettings.NoVideoFrameLimit, FakeProviderBehavior.AlwaysFailing(AiFailureKind.Unreachable));
+        var jobId = await AnalyzeAsync(items, [AnalyzerKeys.Embedding], maxFrames: 16);
+        Assert.Equal(MediaItemStatus.Error, (await bed!.Library.Items.GetAsync(items[0].Id, Token))!.Status);
+
+        var result = await bed.Sender.Send(new RetryFailedItemsCommand(inTheSameJob ? jobId : null), Token);
+        await bed.WaitUntilIdleAsync();
+
+        Assert.Equal(1, result.Retried);
+        var payload = (await bed.Library.Jobs.GetLatestPayloadsAsync([items[0].Id], AnalysisStages.Item, Token))[items[0].Id];
+        Assert.Equal("""{"maxFrames":16}""", payload);
+        Assert.Equal(16, (await bed.Library.Keyframes.GetForItemAsync(items[0].Id, Token)).Count);
+    }
+
+    [Fact]
+    public async Task ManyFrames_WithASingleImageDescriber_DescribeAtMostFour()
+    {
+        var describer = new FakeImageDescriber();
+        var items = await ImportWithFrameLimitAsync(describer, KeyframeSettings.NoVideoFrameLimit);
+
+        await AnalyzeAsync(items, [AnalyzerKeys.Describer]);
+
+        Assert.Equal(4, describer.Calls);
     }
 
     [Fact]
@@ -1134,9 +1182,27 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         return items;
     }
 
-    private async Task<Id<ProcessingJob>> AnalyzeAsync(IReadOnlyList<MediaItem> items, IReadOnlyCollection<string>? analyzers = null)
+    private Task<IReadOnlyList<MediaItem>> ImportWithFrameLimitAsync(IAiProvider describer, int? limit, FakeProviderBehavior? embedding = null)
     {
-        var jobId = await bed!.Sender.Send(new AnalyzeItemsCommand([.. items.Select(item => item.Id)], analyzers), Token);
+        var settings = new InMemorySettingsStore();
+        if (limit is { } value)
+        {
+            settings.SetValue(KeyframeSettings.MaxVideoFrames, value);
+        }
+
+        return ImportAsync(
+            [new FakeEmbeddingProvider(embedding), describer],
+            services => services.AddSingleton<ISettingsStore>(settings).AddSingleton<IFrameSampler>(new ManyFramesSampler()).AddSingleton<IProviderCircuitBreaker>(new OpenBreaker(null)),
+            SampleMedia.AnimatedGif);
+    }
+
+    private async Task<Id<ProcessingJob>> AnalyzeAsync(IReadOnlyList<MediaItem> items, IReadOnlyCollection<string>? analyzers = null, int? maxFrames = null)
+    {
+        var command = new AnalyzeItemsCommand([.. items.Select(item => item.Id)], analyzers)
+        {
+            ItemMaxFrames = maxFrames is { } limit ? items.ToDictionary(item => item.Id, _ => limit) : null,
+        };
+        var jobId = await bed!.Sender.Send(command, Token);
         await bed.WaitUntilIdleAsync();
         return Assert.NotNull(jobId);
     }
@@ -1177,6 +1243,26 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         {
             var sample = await inner.SampleAsync(content, format, metadata, options, cancellationToken);
             return sample with { Frames = [.. sample.Frames.Take(count)] };
+        }
+    }
+
+    // A long video: it has more frames than any limit but none.
+    private sealed class ManyFramesSampler : IFrameSampler
+    {
+        public const int Available = 300;
+
+        public Task<FrameSample> SampleAsync(MediaContent content, MediaFormatDetection format, TechnicalMetadata metadata, FrameSamplingOptions options, CancellationToken cancellationToken)
+        {
+            var frames = Enumerable.Range(0, Math.Min(Available, options.MaxFrames)).Select(index => new SampledFrame
+            {
+                Index = index,
+                Timestamp = TimeSpan.FromSeconds(index * 5),
+                PerceptualHash = (ulong)index,
+                Width = 4,
+                Height = 2,
+                Pixels = FramePixels.InMemory(Enumerable.Repeat((byte)index, 4 * 2 * 4).ToArray()),
+            }).ToList();
+            return Task.FromResult(new FrameSample { Frames = frames, FramesRead = frames.Count, Storage = new FakeFrameStorage() });
         }
     }
 

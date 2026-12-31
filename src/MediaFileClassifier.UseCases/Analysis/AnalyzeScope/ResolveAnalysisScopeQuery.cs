@@ -1,9 +1,10 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
-using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Analysis.Outdated;
 using MediaFileClassifier.UseCases.Browsing;
 using MediatR;
@@ -27,7 +28,9 @@ public sealed record ResolveAnalysisScopeQuery(AnalysisScope Scope, IReadOnlyCol
 /// <param name="session">The open library.</param>
 /// <param name="view">The items of the current view: the search results when searching.</param>
 /// <param name="registry">The provider registry, for the outdated scope; without one nothing is outdated.</param>
-public sealed class ResolveAnalysisScopeQueryHandler(ILibrarySession session, IMediaResultSource view, IAiProviderRegistry? registry = null)
+/// <param name="settings">The settings, for the most frames per video; the default without them.</param>
+public sealed class ResolveAnalysisScopeQueryHandler(
+    ILibrarySession session, IMediaResultSource view, IAiProviderRegistry? registry = null, ISettingsStore? settings = null)
     : IRequestHandler<ResolveAnalysisScopeQuery, AnalysisScopeItems>
 {
     /// <summary>
@@ -79,12 +82,24 @@ public sealed class ResolveAnalysisScopeQueryHandler(ILibrarySession session, IM
             .Where(summary => summary.Status != MediaItemStatus.Missing
                 && (request.Scope is not AnalysisScope.PendingScope || summary.Status == MediaItemStatus.Pending))
             .ToList();
+        var limit = VideoFrameLimit.Resolve(settings);
+        var videos = present
+            .Where(summary => summary.MediaType == MediaType.Video)
+            .Select(summary => (Summary: summary, Frames: VideoFrameLimit.Count(summary.Duration, limit)))
+            .ToList();
         return new AnalysisScopeItems(
             present.ConvertAll(summary => summary.Id),
-            present.Count(summary => summary.MediaType != MediaType.Video),
-            present.Count(summary => summary.MediaType == MediaType.Video),
-            present.Where(summary => summary.MediaType == MediaType.Video).Sum(VideoFrames))
+            present.Count - videos.Count,
+            videos.Count,
+            videos.Sum(video => (long)video.Frames))
         {
+            LongVideos =
+            [
+                .. videos
+                    .Where(video => video.Frames > VideoFrameLimit.LongVideoFrames)
+                    .Select(video => new LongVideo(video.Summary.Id, video.Summary.FileName, video.Summary.Duration!.Value, video.Frames))
+                    .OrderByDescending(video => video.Duration),
+            ],
             ItemAnalyzers = outdated,
         };
     }
@@ -108,10 +123,6 @@ public sealed class ResolveAnalysisScopeQueryHandler(ILibrarySession session, IM
         var order = profile.Analyzers.Select(settings => settings.Analyzer).ToList();
         return outdated.ItemIds.ToDictionary(itemId => itemId, itemId => outdated.AnalyzersOf(itemId, order));
     }
-
-    // A video with an unknown duration is read at its start only, as the frame sampler does.
-    private static int VideoFrames(MediaItemSummary video) =>
-        video.Duration is { } duration && duration > TimeSpan.Zero ? FrameSamplingOptions.Default.FrameCount(duration) : 1;
 
     // The summaries of the given items, in the order of the ids (the repository answers in no particular order).
     // Items that were deleted since the ids were read are left out.

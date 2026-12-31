@@ -19,6 +19,9 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - A click on empty space in the browser deselects when the button is released, not when it is pressed (MFC-212).
 - Rows of the browser's list touch, without the gap between them (MFC-212).
 - Analysing a video keeps at most 80 MB of its frames in memory. A video with more has them in a temporary file, deleted afterwards. Prepares the choice of more frames per video (MFC-1244).
+- The time estimate before a large analysis includes the time to read the frames of videos, 0.3 s each, so it is longer than before for libraries with videos (MFC-1245).
+- Analysing a very long video stops with an error before its temporary file leaves less than 1 GB free on the drive, instead of filling it (MFC-1245).
+- Reading a damaged video that claims a far too long duration stops after 20 positions in a row without a frame; the frames read so far are used (MFC-1245).
 
 ### Fixed
 

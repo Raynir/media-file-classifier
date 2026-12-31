@@ -536,6 +536,8 @@ internal sealed class FakeJobRepository : IJobRepository
 
     public Task<IReadOnlyList<WorkItem>> GetQueuedForItemsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+    public Task<IReadOnlyDictionary<Id<MediaItem>, string>> GetLatestPayloadsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, string stage, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>
     /// Gets the work items <see cref="GetWorkItemsAsync"/> returns, by job.
     /// </summary>

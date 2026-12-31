@@ -78,7 +78,7 @@ public sealed partial class VideoThumbnailer(ICapabilityService capabilities, Ff
             SKBitmap? frame;
             try
             {
-                frame = await FfmpegFrameReader.ReadFrameAsync(folder, file.Path, position, ThumbnailEncoder.SourceLongestEdge, cancellationToken).ConfigureAwait(false);
+                frame = await FfmpegFrameReader.ReadFrameAsync(folder, file.Path, position, ThumbnailEncoder.SourceLongestEdge, new MemoryStream(), cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {

@@ -978,6 +978,77 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Animation_WhoseFramesDontFitTheDisk_FailsWithTheReason_KeepsItsResults_AndIsRetriedByTheUser()
+    {
+        FullDiskSampler? sampler = null;
+        var items = await ImportAsync(
+            [new FakeEmbeddingProvider(), new FakeImageDescriber(), new FakeOcrProvider()],
+            services => services.AddSingleton<IFrameSampler>(provider => sampler = new FullDiskSampler(ActivatorUtilities.CreateInstance<FrameSampler>(provider))),
+            SampleMedia.AnimatedGif);
+        await AnalyzeAsync(items);
+        var keyframes = await bed!.Library.Keyframes.GetForItemAsync(items[0].Id, Token);
+        var title = (await bed.Library.Metadata.GetAsync(items[0].Id, Token)).GetEffectiveValue(DescriptiveField.Title)?.Value.Text;
+        sampler!.IsFull = true;
+
+        var jobId = await AnalyzeAsync(items);
+
+        var workItem = Assert.Single(await bed.Library.Jobs.GetWorkItemsAsync(jobId, Token));
+        Assert.Equal((WorkItemState.Failed, 0), (workItem.State, workItem.RetryCount));
+        Assert.Contains("temporary folder has no room", workItem.LastError, StringComparison.Ordinal);
+        foreach (var analyzer in new[] { AnalyzerKeys.Embedding, AnalyzerKeys.Describer, AnalyzerKeys.Ocr })
+        {
+            var state = await StateAsync(items[0], analyzer);
+            Assert.Equal((AnalyzerStatus.Failed, FrameSamplingWarnings.FrameSamplingStorageFailed, true), (state.Status, state.ReasonCode, state.IsRetryable));
+        }
+
+        Assert.NotNull(title);
+        Assert.Equal(title, (await bed.Library.Metadata.GetAsync(items[0].Id, Token)).GetEffectiveValue(DescriptiveField.Title)?.Value.Text);
+        Assert.Equal(keyframes.Select(keyframe => keyframe.Id), (await bed.Library.Keyframes.GetForItemAsync(items[0].Id, Token)).Select(keyframe => keyframe.Id));
+
+        sampler.IsFull = false;
+        var result = await bed.Sender.Send(new RetryFailedItemsCommand(), Token);
+        await bed.WaitUntilIdleAsync();
+
+        Assert.Equal((1, 0), (result.Retried, result.Unchanged));
+        Assert.Equal(MediaItemStatus.Indexed, (await bed.Library.Items.GetAsync(items[0].Id, Token))!.Status);
+        Assert.Equal(AnalyzerStatus.Done, (await StateAsync(items[0], AnalyzerKeys.Embedding)).Status);
+    }
+
+    [Fact]
+    public async Task Animation_WhoseFramesDontFitTheDisk_FailsAlsoWhenOnlyItsTextIsRead()
+    {
+        var items = await ImportAsync(
+            [new FakeEmbeddingProvider(), new FakeOcrProvider()],
+            services => services.AddSingleton<IFrameSampler>(new NoFramesSampler(FrameSamplingWarnings.FrameSamplingStorageFailed)),
+            SampleMedia.AnimatedGif);
+
+        var jobId = await AnalyzeAsync(items, [AnalyzerKeys.Ocr]);
+
+        Assert.Equal(AnalyzerStatus.Failed, (await StateAsync(items[0], AnalyzerKeys.Ocr)).Status);
+        Assert.Equal(WorkItemState.Failed, Assert.Single(await bed!.Library.Jobs.GetWorkItemsAsync(jobId, Token)).State);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Animation_ReleasesItsFramesAfterTheLastAnalyzer_AlsoWhenOneFails(bool embeddingFails)
+    {
+        // The frames are read from the storage, so an analyzer that ran after the release would fail.
+        var storage = new FakeFrameStorage();
+        var ocr = new FakeOcrProvider();
+        var items = await ImportAsync(
+            embeddingFails ? [ocr] : [new FakeEmbeddingProvider(), ocr],
+            services => services.AddSingleton<IFrameSampler>(provider => new StorageSampler(ActivatorUtilities.CreateInstance<FrameSampler>(provider), storage)),
+            SampleMedia.AnimatedGif);
+
+        await AnalyzeAsync(items);
+
+        Assert.True(ocr.Calls > 0);
+        Assert.Equal(AnalyzerStatus.Done, (await StateAsync(items[0], AnalyzerKeys.Ocr)).Status);
+        Assert.True(storage.IsDisposed);
+    }
+
+    [Fact]
     public async Task Analysis_AnnouncesEachAnalyzedItemOnce_AndAReRunToo()
     {
         var published = new List<ItemsMetadataChanged>();
@@ -1120,6 +1191,25 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
             Interlocked.Increment(ref calls);
             return inner.SampleAsync(content, format, metadata, options, cancellationToken);
         }
+    }
+
+    private sealed class StorageSampler(IFrameSampler inner, FakeFrameStorage storage) : IFrameSampler
+    {
+        public async Task<FrameSample> SampleAsync(MediaContent content, MediaFormatDetection format, TechnicalMetadata metadata, FrameSamplingOptions options, CancellationToken cancellationToken)
+        {
+            var sample = await inner.SampleAsync(content, format, metadata, options, cancellationToken);
+            return sample with { Storage = storage, Frames = [.. sample.Frames.Select(frame => frame with { Pixels = storage.Hold(frame.Pixels) })] };
+        }
+    }
+
+    private sealed class FullDiskSampler(IFrameSampler inner) : IFrameSampler
+    {
+        public bool IsFull { get; set; }
+
+        public Task<FrameSample> SampleAsync(MediaContent content, MediaFormatDetection format, TechnicalMetadata metadata, FrameSamplingOptions options, CancellationToken cancellationToken) =>
+            IsFull
+                ? Task.FromResult(FrameSample.Failed(new ExtractionWarning(FrameSamplingWarnings.FrameSamplingStorageFailed, "There is not enough space on the disk.")))
+                : inner.SampleAsync(content, format, metadata, options, cancellationToken);
     }
 
     private sealed class NoFramesSampler(string code) : IFrameSampler

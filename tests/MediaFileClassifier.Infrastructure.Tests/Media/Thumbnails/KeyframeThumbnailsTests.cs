@@ -99,7 +99,7 @@ public sealed class KeyframeThumbnailsTests : IDisposable
     {
         var item = Id<MediaItem>.New();
         await pictures.StoreAsync(Library, item, [Frame(0, 64, 64)], Token);
-        var broken = Frame(1, 64, 64) with { Pixels = new byte[10] };
+        var broken = Frame(1, 64, 64) with { Pixels = FramePixels.InMemory(new byte[10]) };
 
         await pictures.StoreAsync(Library, item, [Frame(0, 64, 64), broken], Token);
 
@@ -168,7 +168,7 @@ public sealed class KeyframeThumbnailsTests : IDisposable
             PerceptualHash = 0,
             Width = width,
             Height = height,
-            Pixels = pixels,
+            Pixels = FramePixels.InMemory(pixels),
         };
     }
 }

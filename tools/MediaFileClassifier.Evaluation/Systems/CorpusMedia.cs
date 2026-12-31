@@ -65,8 +65,8 @@ internal sealed class CorpusMedia : IDisposable
         if (format.MediaType is MediaType.Video or MediaType.AnimatedImage)
         {
             var metadata = await format.Handler!.MetadataExtractor.ExtractAsync(content, format, cancellationToken).ConfigureAwait(false);
-            var sample = await services.GetRequiredService<IFrameSampler>().SampleAsync(content, format, metadata, FrameSamplingOptions.Default, cancellationToken).ConfigureAwait(false);
-            return new CorpusMediaFile([.. sample.Frames.Select(frame => AiImage.FromRgba(frame.Pixels, frame.Width, frame.Height, $"frame {frame.Index}"))], null);
+            using var sample = await services.GetRequiredService<IFrameSampler>().SampleAsync(content, format, metadata, FrameSamplingOptions.Default, cancellationToken).ConfigureAwait(false);
+            return new CorpusMediaFile([.. sample.Frames.Select(frame => frame.ReadImage())], null);
         }
 
         return new CorpusMediaFile(null, await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false));

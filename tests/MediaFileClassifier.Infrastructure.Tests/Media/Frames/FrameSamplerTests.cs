@@ -204,7 +204,7 @@ public sealed class FrameSamplerTests
         var sample = await SampleAsync(SampleMedia.AnimatedGif);
 
         var hasher = new SkiaPerceptualHasher(TestImages.Converter);
-        Assert.All(sample.Frames, frame => Assert.Equal(hasher.ComputeFromPixels(frame.Pixels.Span, frame.Width, frame.Height), frame.PerceptualHash));
+        Assert.All(sample.Frames, frame => Assert.Equal(hasher.ComputeFromPixels(frame.Pixels.Read().Span, frame.Width, frame.Height), frame.PerceptualHash));
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class FrameSamplerTests
             PerceptualHash = 0xABCD,
             Width = 1,
             Height = 1,
-            Pixels = new byte[4],
+            Pixels = FramePixels.InMemory(new byte[4]),
         };
 
         var keyframe = frame.ToKeyframe(itemId);
@@ -296,7 +296,7 @@ public sealed class FrameSamplerTests
 
     private static IEnumerable<byte> Alphas(SampledFrame frame)
     {
-        var pixels = frame.Pixels.ToArray();
+        var pixels = frame.Pixels.Read().ToArray();
         for (var offset = 3; offset < pixels.Length; offset += 4)
         {
             yield return pixels[offset];

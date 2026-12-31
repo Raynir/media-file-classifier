@@ -200,6 +200,22 @@ public sealed class UpdateRestartTests : IDisposable
     }
 
     [Fact]
+    public void WaitForJobs_WhenAnotherCopyRunsAtTheEndOfTheCountdown_ReplacesTheCountdownWithTheReason()
+    {
+        restart.WaitForJobs();
+        clock.Advance(0);
+        copies.AnotherRuns = true;
+
+        clock.Advance(UpdateRestart.Countdown);
+
+        Assert.Equal(0, exit.Exits);
+        Assert.False(service.IsWaitingForJobs);
+        Assert.Equal(2, notifications.Sent.Count);
+        Assert.NotNull(notifications.Sent[0].Key);
+        Assert.Equal(notifications.Sent[0].Key, notifications.Sent[1].Key);
+    }
+
+    [Fact]
     public void WaitForJobs_ClosingTheCountdownToast_CancelsTheRestart()
     {
         restart.WaitForJobs();

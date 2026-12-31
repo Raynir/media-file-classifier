@@ -30,7 +30,6 @@ public sealed partial class UpdateRestart : IDisposable
     public static readonly TimeSpan JobPoll = TimeSpan.FromSeconds(5);
 
     private const string CountdownKey = "update.countdown";
-    private const string OtherCopyKey = "update.otherCopy";
 
     private readonly UpdateService service;
     private readonly IJobSystem? jobs;
@@ -126,12 +125,12 @@ public sealed partial class UpdateRestart : IDisposable
         StopWaiting();
         if (service.IsAnotherCopyRunning())
         {
-            // An answer to the user's own click, so also shown while informational notifications are off.
+            // With the countdown's key: it takes the place of a countdown that just ended, which would stay at "1 s".
             notifications.Notify(new Notification(
                 localizer.Get("Update_OtherCopyRunning"),
                 NotificationSeverity.Warning,
                 new NotificationAction(localizer.Get("Update_RestartNow"), UpdateCommands.RestartNow),
-                Key: OtherCopyKey,
+                Key: CountdownKey,
                 AlwaysShow: true));
             return;
         }

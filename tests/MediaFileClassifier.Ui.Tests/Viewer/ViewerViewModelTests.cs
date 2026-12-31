@@ -28,7 +28,7 @@ using SkiaSharp;
 
 namespace MediaFileClassifier.Ui.Tests.Viewer;
 
-public sealed class ViewerViewModelTests : IDisposable
+public sealed partial class ViewerViewModelTests : IDisposable
 {
     private readonly TemporaryFolder temp = new();
 
@@ -401,15 +401,15 @@ public sealed class ViewerViewModelTests : IDisposable
         private readonly ViewerViewModelTests test;
         private readonly string original;
 
-        public Bed(ViewerViewModelTests test)
+        public Bed(ViewerViewModelTests test, int count = 3)
         {
             this.test = test;
             original = test.temp.Combine("original.png");
             WritePng(original, 400, 300);
-            Source = new FakeResultSource(3);
+            Source = new FakeResultSource(count);
             Selection = new SelectionModel(() => Source);
             Selection.KnownId = index => index >= 0 && index < Source.Ids.Count ? Source.Ids[index] : null;
-            Selection.Reset(3);
+            Selection.Reset(count);
             var thumbnails = new FakeThumbnailCache();
             var thumbnail = test.temp.Combine("thumbnail.png");
             WritePng(thumbnail, 64, 48);
@@ -446,6 +446,7 @@ public sealed class ViewerViewModelTests : IDisposable
                 Clock,
                 ejects: Ejects,
                 selection: Selection,
+                platform: Screen,
                 results: () => Source,
                 reveal: (id, keepSelection) =>
                 {
@@ -455,6 +456,8 @@ public sealed class ViewerViewModelTests : IDisposable
         }
 
         public FakeResultSource Source { get; }
+
+        public ScreenPlatform Screen { get; } = new();
 
         public SelectionModel Selection { get; }
 

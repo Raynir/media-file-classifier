@@ -16,6 +16,8 @@ namespace MediaFileClassifier.Desktop.Platform;
 /// <param name="paths">Per-user app folders.</param>
 internal sealed class WindowsPlatformServices(IAppPaths paths) : IPlatformServices
 {
+    private readonly ScreenKeeper screen = new(state => NativeMethods.SetThreadExecutionState(state));
+
     /// <inheritdoc />
     public IAppPaths Paths { get; } = paths;
 
@@ -74,6 +76,9 @@ internal sealed class WindowsPlatformServices(IAppPaths paths) : IPlatformServic
         StartAndForget(new ProcessStartInfo(path) { UseShellExecute = true });
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public IDisposable KeepScreenOn() => screen.Hold();
 
     /// <summary>
     /// Builds the Explorer command line: <c>/select,"file"</c> for a file, or the quoted folder path.

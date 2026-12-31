@@ -77,6 +77,11 @@ public sealed class ZoomImage : Control
     }
 
     /// <summary>
+    /// Gets a value indicating whether the picture fits, as opposed to zoomed by the user.
+    /// </summary>
+    internal bool IsFit => state.IsFit;
+
+    /// <summary>
     /// Fits the whole image.
     /// </summary>
     public void Fit()

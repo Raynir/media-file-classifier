@@ -15,7 +15,7 @@
              AutomationProperties.Name="{l:Loc Viewer_Name}">
   <UserControl.Styles>
     <!-- The video's own player bar goes with the rest of the controls. -->
-    <Style Selector="Panel#Stage.quiet v|VideoPlayerView Border.PlayerBar">
+    <Style Selector="Panel#Stage.quiet v|VideoPlayerView Border.PlayerBar, Panel#Stage.slideshow v|VideoPlayerView Border.PlayerBar">
       <Setter Property="Opacity" Value="0" />
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
@@ -57,6 +57,8 @@
     side arrows, the bars, the metadata panel, notices and problems.
   -->
   <Panel x:Name="Stage" Background="{DynamicResource Brush.Viewer.Background}">
+    <!-- What a slideshow fades in. -->
+    <Panel x:Name="Media">
     <v:ZoomImage x:Name="Picture"
                  Focusable="True"
                  Source="{Binding PreviewBitmap}"
@@ -85,6 +87,7 @@
     </Panel>
     <!-- Video, over the thumbnail, which shows until the first frame. -->
     <v:VideoPlayerView x:Name="Player" sc:Shortcuts.OwnKeys="Left Right Home End PageUp PageDown" TabIndex="4" DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
+    </Panel>
 
     <ProgressBar x:Name="Spinner"
                  IsIndeterminate="True"
@@ -121,7 +124,7 @@
             VerticalAlignment="Stretch"
             HorizontalContentAlignment="Center"
             VerticalContentAlignment="Center"
-            IsVisible="{Binding ControlsVisible}"
+            IsVisible="{Binding ShowsBars}"
             Command="{Binding PreviousCommand}"
             ToolTip.Tip="{l:Loc Viewer_Previous}"
             AutomationProperties.Name="{l:Loc Viewer_Previous}"
@@ -136,7 +139,7 @@
             VerticalAlignment="Stretch"
             HorizontalContentAlignment="Center"
             VerticalContentAlignment="Center"
-            IsVisible="{Binding ControlsVisible}"
+            IsVisible="{Binding ShowsBars}"
             Command="{Binding NextCommand}"
             ToolTip.Tip="{l:Loc Viewer_Next}"
             AutomationProperties.Name="{l:Loc Viewer_Next}"
@@ -146,7 +149,7 @@
     <Border x:Name="TopBar"
             TabIndex="3"
             VerticalAlignment="Top"
-            IsVisible="{Binding ControlsVisible}"
+            IsVisible="{Binding ShowsBars}"
             Background="{DynamicResource Brush.Viewer.Bar}"
             Padding="{DynamicResource Padding.Compact}">
       <DockPanel>
@@ -168,6 +171,14 @@
                   AutomationProperties.Name="{Binding MetadataLabel}">
             <PathIcon Data="{StaticResource Icon.Info}" />
           </Button>
+          <Button x:Name="SlideshowButton"
+                  Classes="Icon"
+                  Command="{Binding ToggleSlideshowCommand}"
+                  IsEnabled="{Binding CanNavigate}"
+                  ToolTip.Tip="{l:Loc Viewer_StartSlideshow}"
+                  AutomationProperties.Name="{l:Loc Viewer_StartSlideshow}">
+            <PathIcon Data="{StaticResource Icon.Play}" />
+          </Button>
           <Button x:Name="MoreButton"
                   Classes="Icon"
                   ToolTip.Tip="{l:Loc Viewer_More}"
@@ -177,6 +188,7 @@
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem x:Name="MoreOpen" Header="{l:Loc Command_OpenInDefaultApp}" Command="{Binding OpenInDefaultAppCommand}" />
                 <MenuItem x:Name="MoreShow" Header="{l:Loc Viewer_ShowInBrowser}" Command="{Binding ShowInBrowserCommand}" />
+                <MenuItem x:Name="MoreInterval" Header="{l:Loc Viewer_SlideshowInterval}" />
               </MenuFlyout>
             </Button.Flyout>
           </Button>
@@ -207,7 +219,7 @@
             VerticalAlignment="Bottom"
             HorizontalAlignment="Center"
             Classes.video="{Binding !CanZoom}"
-            IsVisible="{Binding ControlsVisible}"
+            IsVisible="{Binding ShowsBars}"
             Background="{DynamicResource Brush.Viewer.Bar}"
             CornerRadius="{DynamicResource Radius.Control}"
             Padding="{DynamicResource Padding.Compact}">
@@ -221,6 +233,45 @@
           <Button x:Name="ActualButton" Classes="Viewer" Content="1:1" AutomationProperties.Name="{l:Loc Viewer_ActualSize}" />
         </StackPanel>
       </StackPanel>
+    </Border>
+
+    <!-- Instead of the other bars while a slideshow is on; shown on a mouse move. -->
+    <Border x:Name="SlideshowBar"
+            TabIndex="3"
+            VerticalAlignment="Bottom"
+            HorizontalAlignment="Stretch"
+            Margin="8"
+            IsVisible="{Binding ShowsSlideshowBar}"
+            Background="{DynamicResource Brush.Viewer.Bar}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            Padding="{DynamicResource Padding.Compact}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+          <TextBlock x:Name="SlideshowCounter" Classes="Viewer" Text="{Binding CounterText}" />
+          <Button x:Name="SlideshowStopButton"
+                  Classes="Icon"
+                  Command="{Binding ToggleSlideshowCommand}"
+                  ToolTip.Tip="{l:Loc Viewer_StopSlideshow}"
+                  AutomationProperties.Name="{l:Loc Viewer_StopSlideshow}">
+            <PathIcon Data="{StaticResource Icon.Stop}" />
+          </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button x:Name="SlideshowPauseButton"
+                  Classes="Viewer"
+                  Command="{Binding ToggleSlideshowPauseCommand}"
+                  Content="{Binding SlideshowPauseText}"
+                  AutomationProperties.Name="{Binding SlideshowPauseLabel}" />
+          <Button x:Name="IntervalButton"
+                  Classes="Viewer"
+                  Content="{Binding IntervalText}"
+                  AutomationProperties.Name="{l:Loc Viewer_SlideshowInterval}">
+            <Button.Flyout>
+              <MenuFlyout Placement="TopEdgeAlignedLeft" />
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </DockPanel>
     </Border>
 
     <!-- Stays when the controls hide. -->

@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.ViewModels.Viewer;
@@ -15,13 +17,25 @@ namespace MediaFileClassifier.Ui.Views.Viewer;
 /// Shows <see cref="ViewerViewModel"/>. What depends on the controls themselves is here: zoom, the pointer and focus
 /// that keep the controls, and the narrow window's metadata panel.
 /// </summary>
-public partial class ViewerView : UserControl
+public sealed partial class ViewerView : UserControl, IDisposable
 {
     private const double PanStep = 64;
     private const double NarrowWidth = 720;
     private const double PanelWidth = 360;
 
+    private static readonly Animation Fade = new()
+    {
+        Duration = TimeSpan.FromMilliseconds(300),
+        Children =
+        {
+            new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0d) } },
+            new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1d) } },
+        },
+    };
+
     private ViewerViewModel? attached;
+    private CancellationTokenSource? fading;
+    private bool fadeNext;
     private Point lastPointer;
 
     /// <summary>
@@ -39,7 +53,18 @@ public partial class ViewerView : UserControl
         AddHandler(KeyDownEvent, OnAnyKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(GotFocusEvent, (_, _) => UpdateHold(), RoutingStrategies.Bubble, handledEventsToo: true);
         SizeChanged += (_, e) => MetadataPanel.Width = e.NewSize.Width < NarrowWidth ? e.NewSize.Width / 2 : PanelWidth;
+        MoreInterval.ItemsSource = IntervalItems();
+        MoreButton.Flyout!.Opened += (_, _) => MoreInterval.ItemsSource = IntervalItems();
+        var intervals = (MenuFlyout)IntervalButton.Flyout!;
+        intervals.Opening += (_, _) => intervals.ItemsSource = IntervalItems();
+        intervals.Closed += (_, _) => UpdateHold();
         ShowZoom();
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        CancelFade();
     }
 
     /// <inheritdoc/>
@@ -58,6 +83,7 @@ public partial class ViewerView : UserControl
     {
         base.OnUnloaded(e);
         Attach(null);
+        CancelFade();
     }
 
     private void Attach(ViewerViewModel? viewModel)
@@ -76,7 +102,35 @@ public partial class ViewerView : UserControl
         }
 
         ShowControlsState();
+        Stage.Classes.Set("slideshow", viewModel?.IsSlideshow == true);
     }
+
+    private async Task FadeInAsync()
+    {
+        CancelFade();
+        var cancel = fading = new CancellationTokenSource();
+        await Fade.RunAsync(Media, cancel.Token);
+    }
+
+    private void CancelFade()
+    {
+        fading?.Cancel();
+        fading?.Dispose();
+        fading = null;
+    }
+
+    private List<MenuItem> IntervalItems() =>
+        [.. ViewerViewModel.Intervals.Select(seconds =>
+        {
+            var item = new MenuItem
+            {
+                Header = attached is null ? seconds.ToString(CultureInfo.CurrentCulture) : attached.IntervalName(seconds),
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = attached?.IntervalSeconds == seconds,
+            };
+            item.Click += (_, _) => attached?.SetInterval(seconds);
+            return item;
+        })];
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -84,6 +138,20 @@ public partial class ViewerView : UserControl
         {
             // Zoom goes back to Fit for each item.
             Picture.Fit();
+            fadeNext = attached?.IsSlideshow == true && attached.Item is not null;
+        }
+        else if (e.PropertyName == nameof(ViewerViewModel.PreviewBitmap))
+        {
+            // When the new item's picture is there, not while the old one goes.
+            if (fadeNext && attached?.PreviewBitmap is not null)
+            {
+                fadeNext = false;
+                _ = FadeInAsync();
+            }
+        }
+        else if (e.PropertyName == nameof(ViewerViewModel.IsSlideshow))
+        {
+            Stage.Classes.Set("slideshow", attached?.IsSlideshow == true);
         }
         else if (e.PropertyName == nameof(ViewerViewModel.ControlsVisible))
         {
@@ -169,6 +237,8 @@ public partial class ViewerView : UserControl
 
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
         attached.HoldControls = MoreButton.Flyout?.IsOpen == true
+            || IntervalButton.Flyout?.IsOpen == true
+            || SlideshowBar.IsPointerOver
             || IsControl(under)
             || TopBar.IsPointerOver || BottomBar.IsPointerOver || PreviousButton.IsPointerOver || NextButton.IsPointerOver
             || (focused is Button && focused.Classes.Contains(":focus-visible") && IsControl(focused));
@@ -176,7 +246,7 @@ public partial class ViewerView : UserControl
 
     private bool IsControl(Visual? visual) =>
         visual is not null && visual.GetSelfAndVisualAncestors().Any(
-            part => part is Button || ReferenceEquals(part, TopBar) || ReferenceEquals(part, BottomBar) || part.Classes.Contains("PlayerBar"));
+            part => part is Button || ReferenceEquals(part, TopBar) || ReferenceEquals(part, SlideshowBar) || ReferenceEquals(part, BottomBar) || part.Classes.Contains("PlayerBar"));
 
     private void ShowZoom() => ZoomText.Text = Picture.Zoom.ToString("P0", CultureInfo.CurrentCulture);
 
@@ -187,6 +257,11 @@ public partial class ViewerView : UserControl
             ShowZoom();
             if (DataContext is ViewerViewModel viewModel)
             {
+                if (!Picture.IsFit)
+                {
+                    viewModel.PauseSlideshow();
+                }
+
                 _ = viewModel.OnZoomChangedAsync(Picture.Zoom);
             }
         }

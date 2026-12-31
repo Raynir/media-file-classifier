@@ -207,7 +207,11 @@ public sealed partial class ViewerViewModel
             regions.IsViewerFullScreen = false;
         }
 
-        if (Video is { IsPlaying: true } || Animation is { IsPlaying: true })
+        if (IsSlideshow)
+        {
+            PauseSlideshow();
+        }
+        else if (Video is { IsPlaying: true } || Animation is { IsPlaying: true })
         {
             TogglePlay();
         }
@@ -268,6 +272,8 @@ public sealed partial class ViewerViewModel
 
     private void SetProblem(string? key, bool offersDefaultApp = false)
     {
+        // An animation too large to play still shows its first frame.
+        itemFailed = key is not null && key != "Details_Preview_Animation_TooLarge";
         Problem = key is null ? null : localizer.Get(key);
         OffersDefaultApp = offersDefaultApp;
     }
@@ -282,7 +288,13 @@ public sealed partial class ViewerViewModel
             {
                 Problem = failure;
                 OffersDefaultApp = true;
+                itemFailed = true;
+                videoChanged?.TrySetResult();
             }
+        }
+        else if (e.PropertyName == nameof(Details.VideoPlayerViewModel.State))
+        {
+            OnVideoStateChanged();
         }
     }
 

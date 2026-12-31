@@ -504,6 +504,8 @@ public sealed class ProcessingPanelViewModelTests : IDisposable
         }
 
         public Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public IDisposable KeepScreenOn() => new MemoryStream();
     }
 
     private sealed class QueueSender : FakeSender

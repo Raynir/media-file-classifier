@@ -33,6 +33,7 @@ public sealed class DefaultKeymapTests
         (ViewerCommands.Close, ShortcutScopes.FullScreenViewer, PhysicalKey.Escape, KeyModifiers.None),
         (ViewerCommands.Play, ShortcutScopes.FullScreenViewer, PhysicalKey.Space, KeyModifiers.None),
         (ViewerCommands.Mute, ShortcutScopes.FullScreenViewer, PhysicalKey.M, KeyModifiers.None),
+        (ViewerCommands.Slideshow, ShortcutScopes.FullScreenViewer, PhysicalKey.S, KeyModifiers.None),
         (ViewerCommands.PreviousFrame, ShortcutScopes.FullScreenViewer, PhysicalKey.Comma, KeyModifiers.None),
         (ViewerCommands.NextFrame, ShortcutScopes.FullScreenViewer, PhysicalKey.Period, KeyModifiers.None),
         (ViewerCommands.SkipBack, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowLeft, Ctrl),

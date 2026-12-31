@@ -91,6 +91,13 @@ internal static unsafe partial class NativeMethods
     internal static partial bool AttachConsole(uint processId);
 
     /// <summary>
+    /// Says what the calling thread needs to stay on; with <c>ES_CONTINUOUS</c> until the thread says otherwise.
+    /// Returns the previous state, or 0 if it failed.
+    /// </summary>
+    [LibraryImport("kernel32.dll")]
+    internal static partial uint SetThreadExecutionState(uint state);
+
+    /// <summary>
     /// Gets the power source and the battery's state.
     /// </summary>
     [LibraryImport("kernel32.dll")]

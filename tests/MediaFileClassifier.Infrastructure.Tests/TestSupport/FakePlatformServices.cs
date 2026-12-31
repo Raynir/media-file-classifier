@@ -25,4 +25,6 @@ internal sealed class FakePlatformServices : IPlatformServices
 
     public Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    public IDisposable KeepScreenOn() => new MemoryStream();
 }

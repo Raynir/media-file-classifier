@@ -323,14 +323,14 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// </summary>
     /// <returns>A task that completes when the item changed.</returns>
     [RelayCommand(CanExecute = nameof(CanNavigate), AllowConcurrentExecutions = true)]
-    public Task PreviousAsync() => GoToAsync((sequence?.Index ?? 0) - 1);
+    public Task PreviousAsync() => GoToAsync(Wrapped((sequence?.Index ?? 0) - 1));
 
     /// <summary>
     /// Shows the next item in the results.
     /// </summary>
     /// <returns>A task that completes when the item changed.</returns>
     [RelayCommand(CanExecute = nameof(CanNavigate), AllowConcurrentExecutions = true)]
-    public Task NextAsync() => GoToAsync((sequence?.Index ?? 0) + 1);
+    public Task NextAsync() => GoToAsync(Wrapped((sequence?.Index ?? 0) + 1));
 
     /// <summary>
     /// Shows the first item.
@@ -351,6 +351,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        StopSlideshow();
         var last = Item?.Id;
         var moved = returnToBrowser && last is { } shown && (showItem || shown != openedId);
         var picked = !showItem && (sequence?.IsPicked ?? false);
@@ -369,6 +370,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         Item = null;
         regions.IsViewerFullScreen = false;
         regions.Viewer = null;
+        ReleaseScreenHold();
         if (moved && reveal is not null)
         {
             Returning = ReturnAsync(last!.Value, picked);
@@ -401,7 +403,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// </summary>
     public void TogglePlay()
     {
-        if (Animation is { } animation)
+        if (IsSlideshow)
+        {
+            ToggleSlideshowPause();
+        }
+        else if (Animation is { } animation)
         {
             animation.TogglePlay();
         }
@@ -485,11 +491,13 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
 
         disposed = true;
         regions.PropertyChanged -= OnRegionsChanged;
+        StopStep();
         EndSession();
         StopHiding();
         StopListeningForEject();
         ReleaseMedia();
         SetPreview(null);
+        ReleaseScreenHold();
         if (Video is not null)
         {
             Video.PropertyChanged -= OnVideoChanged;
@@ -511,6 +519,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         regions.Viewer = this;
         regions.IsViewerFullScreen = !settings.Current.ViewerInWindow;
         IsMetadataOpen = settings.Current.ViewerMetadata;
+        ReadInterval();
         HoldControls = false;
         ShowControls();
         ListenForEject(item);
@@ -566,7 +575,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
 
     // The position and counter change at once, so held arrow keys move on while items are still being read; only
     // the last one asked for is shown.
-    private async Task GoToAsync(int index)
+    private async Task GoToAsync(int index, bool fromSlideshow = false)
     {
         if (!IsOpen || sequence is not { } items || session is not { Token: var token })
         {
@@ -579,7 +588,14 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var back = index < items.Index;
+        // By hand, the slideshow's time starts over with the item asked for.
+        StopStep();
+        if (!fromSlideshow)
+        {
+            failures = 0;
+        }
+
+        var back = !fromSlideshow && index < items.Index;
         items.Index = index;
         var move = ++moves;
         ClearNotice();
@@ -600,9 +616,13 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
                     if (Item?.Id != item.Id)
                     {
                         ChangeItem(item);
-                        Announce();
+                        if (!IsSlideshow)
+                        {
+                            Announce();
+                        }
                     }
 
+                    ArmSlideshow();
                     return;
                 }
 
@@ -630,8 +650,12 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogLoadFailed(logger, ex);
+            StopSlideshow();
         }
     }
+
+    // A slideshow starts over at the end, also by hand.
+    private int Wrapped(int index) => IsSlideshow && sequence is { Count: > 0 } items ? (index + items.Count) % items.Count : index;
 
     private void UpdatePosition()
     {
@@ -915,7 +939,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     }
 
     // Raised on the UI thread by the window's message hook: the file must be closed before it returns.
-    private void OnEjectRequested(object? sender, EventArgs e) => ReleaseMedia();
+    private void OnEjectRequested(object? sender, EventArgs e)
+    {
+        PauseSlideshow();
+        ReleaseMedia();
+    }
 
     private void OnEjectCancelled(object? sender, EventArgs e)
     {

@@ -26,6 +26,9 @@ public sealed class ViewerCommands(
     /// <summary>Command ID: view the focused item full screen.</summary>
     public const string Open = "viewer.open";
 
+    /// <summary>Command ID: start or stop the slideshow, opening the viewer for it.</summary>
+    public const string Slideshow = "viewer.slideshow";
+
     /// <summary>Command ID: switch the viewer between the screen and the app window.</summary>
     public const string ToggleFullScreen = "viewer.toggle-full-screen";
 
@@ -91,11 +94,23 @@ public sealed class ViewerCommands(
             AppliesTo = () => selection.Count > 0 && selection.FocusedId is not null
                 && regions is { Browser: ThumbnailGridViewModel, IsFullWindow: false, Viewer: null },
         });
-        selection.Changed += (_, _) => open.Refresh();
-        regions.PropertyChanged += (_, _) => open.Refresh();
+        var slideshow = registry.Add(new AppCommand(Slideshow, CommandGroups.Item, 11, "Viewer_StartSlideshow", ToggleSlideshowAsync)
+        {
+            IconKey = "Icon.Play",
+            AppliesTo = () => regions.Viewer is not null || open.AppliesTo!(),
+            DynamicLabel = () => regions.Viewer is ViewerViewModel shown ? shown.SlideshowLabel : localizer.Get("Viewer_StartSlideshow"),
+        });
+        selection.Changed += (_, _) => Refresh();
+        regions.PropertyChanged += (_, _) => Refresh();
+
+        void Refresh()
+        {
+            open.Refresh();
+            slideshow.Refresh();
+        }
 
         Add(ToggleFullScreen, 10, "Command_ViewerFillWindow", () => viewer().ToggleFullScreen());
-        Add(Close, 20, "Command_ViewerClose", () => viewer().Close());
+        Add(Close, 20, "Command_ViewerClose", () => viewer().Escape());
         Add(Play, 30, "Command_ViewerPlay", () => viewer().TogglePlay());
         Add(Mute, 40, "Command_ViewerMute", () => viewer().ToggleMute());
         Add(PreviousFrame, 50, "Command_ViewerPreviousFrame", () => viewer().StepFrame(forward: false));
@@ -128,6 +143,22 @@ public sealed class ViewerCommands(
 
     private string FullScreenLabel() =>
         localizer.Get(regions.IsViewerFullScreen ? "Viewer_FillWindow" : "Viewer_FullScreen");
+
+    private async Task ToggleSlideshowAsync()
+    {
+        if (regions.Viewer is null)
+        {
+            await OpenFocusedAsync();
+            if (regions.Viewer is not null)
+            {
+                await viewer().StartSlideshowAsync();
+            }
+        }
+        else
+        {
+            await viewer().ToggleSlideshowAsync();
+        }
+    }
 
     private Task OpenFocusedAsync() => selection.FocusedId is { } id ? opener().ViewAsync(id) : Task.CompletedTask;
 }

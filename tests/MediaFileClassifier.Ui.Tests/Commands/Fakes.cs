@@ -88,4 +88,6 @@ internal sealed class FakePlatformServices(IAppPaths paths) : IPlatformServices
     public Task RevealInFileExplorerAsync(FileLocation location, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public IDisposable KeepScreenOn() => new MemoryStream();
 }

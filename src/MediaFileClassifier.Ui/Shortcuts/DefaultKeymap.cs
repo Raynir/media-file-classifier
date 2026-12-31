@@ -119,6 +119,7 @@ public static class DefaultKeymap
         Bind(ViewerCommands.Close, PhysicalKey.Escape, scope: ShortcutScopes.FullScreenViewer),
         Bind(ViewerCommands.Play, PhysicalKey.Space, scope: ShortcutScopes.FullScreenViewer),
         Bind(ViewerCommands.Mute, PhysicalKey.M, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Slideshow, PhysicalKey.S, scope: ShortcutScopes.FullScreenViewer),
         Bind(ViewerCommands.PreviousFrame, PhysicalKey.Comma, scope: ShortcutScopes.FullScreenViewer),
         Bind(ViewerCommands.NextFrame, PhysicalKey.Period, scope: ShortcutScopes.FullScreenViewer),
         Bind(ViewerCommands.SkipBack, PhysicalKey.ArrowLeft, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),

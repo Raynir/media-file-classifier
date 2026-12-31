@@ -90,4 +90,9 @@ public sealed record AppSettings
     /// schema bump: a file without it reads as closed.
     /// </summary>
     public bool ViewerMetadata { get; init; }
+
+    /// <summary>
+    /// Gets how long a picture stays in the full-screen viewer's slideshow, in seconds; 0 until chosen, which means 5.
+    /// </summary>
+    public int ViewerSlideshowSeconds { get; init; }
 }

@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Timing;
@@ -202,7 +203,7 @@ public sealed class QuitDuringUndoTests : IAsyncDisposable
             await library.Items.AddRangeAsync(copies, Token);
         }
 
-        var ids = (await library.Items.GetIdsAsync(0, int.MaxValue, cancellationToken: Token)).ToList();
+        var ids = (await library.Items.GetIdsAsync(MediaItemFilter.All, 0, int.MaxValue, cancellationToken: Token)).ToList();
         switch (kind)
         {
             case Undo.BulkEdit:

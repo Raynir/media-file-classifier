@@ -172,15 +172,17 @@ public interface IMediaItemRepository
     Task<IReadOnlyList<MediaItemSummary>> GetSummariesAsync(int offset, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets item IDs in the newest-first order of <see cref="GetSummariesAsync(int, int, CancellationToken)"/>, without loading the items
-    /// (E14-S03): for range selection and for resolving Select all.
+    /// Gets the IDs of the items a filter shows, in the order of
+    /// <see cref="GetSummariesAsync(MediaItemFilter, int, int, CancellationToken)"/>, without loading the items (E14-S03):
+    /// for range selection and for resolving Select all.
     /// </summary>
+    /// <param name="filter">The items to read, the same as for the counts and pages.</param>
     /// <param name="offset">Number of IDs to skip, counted from <paramref name="newest"/> when it's given.</param>
     /// <param name="limit">Maximum number of IDs to return.</param>
     /// <param name="newest">If given, only this item and older ones, so items added later are left out.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The IDs.</returns>
-    Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(MediaItemFilter filter, int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Marks or unmarks items as favorites (E11-S01), in batches of one transaction each and without loading the items,

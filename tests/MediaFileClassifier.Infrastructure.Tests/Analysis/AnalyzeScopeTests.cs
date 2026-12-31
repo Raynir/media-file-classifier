@@ -363,7 +363,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         {
             // A fixed list, in the order shown, as the search keeps its hits for the length of a search.
             var page = shown is null
-                ? await bed.Library.Library.Items.GetIdsAsync(offset, limit, newest, cancellationToken)
+                ? await bed.Library.Library.Items.GetIdsAsync(MediaItemFilter.All, offset, limit, newest, cancellationToken)
                 : [.. shown.Skip(offset).Take(limit)];
             if (AfterIdPage is { } after)
             {

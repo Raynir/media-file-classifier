@@ -39,7 +39,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
     public Task<int> CountNewerAsync(Id<MediaItem> id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items.Count - 1 - Items.FindIndex(item => item.Id == id));
 
-    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(MediaItemFilter filter, int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default)
     {
         var start = newest is { } id ? Items.Count - 1 - Items.FindIndex(item => item.Id == id) : 0;
         return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. Enumerable.Reverse(Items).Skip(start + offset).Take(limit).Select(item => item.Id)]);

@@ -27,6 +27,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- Starting the app again, or quitting one of two open copies, no longer installs a downloaded update while another copy runs, which closed that copy. The update waits for the last copy to quit or a later start, and Restart now says so (MFC-1249).
 - Scrolling to the focused row and dropping items between rows in the list view counted rows closer together than they were drawn (MFC-212).
 - Large bulk edits no longer let the database log file (`library.db-wal`) grow to several GB: it is emptied past 128 MB. A single very large change can still take it further until it is saved (MFC-1236).
 - Closing the app while an import is being undone could leave it open, with processing stopped, when the undo ended just before the window closed (MFC-1241).

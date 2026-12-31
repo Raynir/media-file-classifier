@@ -111,11 +111,6 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Raised when the viewer opened, so the view takes the keyboard.
-    /// </summary>
-    public event EventHandler? Opened;
-
-    /// <summary>
     /// Gets the video player, or <see langword="null"/> without in-app playback.
     /// </summary>
     public VideoPlayerViewModel? Video { get; }
@@ -381,7 +376,6 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         PreviewImageSize = TechnicalRowBuilder.ShownSize(item.Technical) is { } size ? new Size(size.Width, size.Height) : default;
         regions.Viewer = this;
         regions.IsViewerFullScreen = !settings.Current.ViewerInWindow;
-        Opened?.Invoke(this, EventArgs.Empty);
         ListenForEject(item);
         Loading = LoadAsync(item);
     }

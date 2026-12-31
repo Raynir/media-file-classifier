@@ -201,7 +201,8 @@ public sealed partial class SystemNotificationClicks
             return true;
         }
 
-        // While another library opens, the session can still hold the one it replaces.
+        // While another library opens, or may still open, the session can hold the one it replaces.
+        await opener.WhenAttemptsEndAsync();
         await WhenNotOpeningAsync();
         if (!IsShown(library) && mayOpen && library.Directory.Length > 0)
         {

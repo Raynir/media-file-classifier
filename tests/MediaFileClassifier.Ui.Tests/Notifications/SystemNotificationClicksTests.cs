@@ -3,6 +3,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.Testing.Notifications;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Notifications;
@@ -132,6 +133,32 @@ public sealed class SystemNotificationClicksTests : IAsyncDisposable
         var opening = app.Services.GetRequiredService<LibraryOpener>().OpenAsync(second);
 
         system.Click(new(entry.Id, entry.Library!.Directory, null));
+        await FollowedAsync(clicks);
+        await opening;
+
+        Assert.Equal(entry.Library.Id, Session.Current!.Library.Id);
+        Assert.Equal([NavigationCommands.ShowRecentlyImported], ran);
+    });
+
+    [Fact]
+    public Task AClickWhileLeavingIsAsked_WaitsForTheAnswerAndTheSwitch() => TestApp.RunAsync(async () =>
+    {
+        await CreateAsync("Second");
+        var second = Session.Current!.Layout.RootDirectory;
+        var clicks = await StartAsync("First");
+        var entry = Add("Imported", Show);
+        var answer = new TaskCompletionSource<UnsavedChangesChoice>();
+        var guard = app.Services.GetRequiredService<UnsavedChangesGuard>();
+        guard.Ask = _ => answer.Task;
+        using var editor = guard.Register(new DirtyEditor());
+        var opening = app.Services.GetRequiredService<LibraryOpener>().OpenAsync(second);
+
+        system.Click(new(entry.Id, entry.Library!.Directory, null));
+        await TestWait.UntilAsync(() => presence.BroughtToFront == 1, () => "the app didn't come to the front");
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+        Assert.Empty(ran);
+
+        answer.SetResult(UnsavedChangesChoice.Discard);
         await FollowedAsync(clicks);
         await opening;
 
@@ -291,5 +318,16 @@ public sealed class SystemNotificationClicksTests : IAsyncDisposable
             new NotificationActionRunner(commands),
             new ManualClock(),
             NullLogger<SystemNotificationClicks>.Instance);
+    }
+
+    private sealed class DirtyEditor : IStagedEditor
+    {
+        public bool HasUnsavedChanges { get; private set; } = true;
+
+        public string Description => "Tags";
+
+        public Task<bool> SaveAsync() => Task.FromResult(true);
+
+        public void Discard() => HasUnsavedChanges = false;
     }
 }

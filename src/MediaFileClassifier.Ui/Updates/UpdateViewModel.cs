@@ -385,6 +385,11 @@ public sealed partial class UpdateViewModel : ViewModelBase, IDisposable
         {
             ShowJobs(running);
         }
+        else if (!service.IsRestartRequested && service.IsAnotherCopyRunning())
+        {
+            // The message that says so would be dimmed behind the card.
+            IsOpen = false;
+        }
     }
 
     [RelayCommand]

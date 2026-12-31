@@ -272,6 +272,47 @@ internal static unsafe partial class NativeMethods
     [LibraryImport("ole32.dll")]
     internal static partial int CoRevokeClassObject(uint cookie);
 
+    /// <summary>
+    /// Finds the program file of a process, also of one with more rights than this one.
+    /// </summary>
+    /// <param name="processId">The process.</param>
+    /// <returns>The full path, or <see langword="null"/> when the process is gone or Windows refuses.</returns>
+    internal static string? ProcessImagePath(int processId)
+    {
+        const uint queryLimitedInformation = 0x1000;
+        const int longestPath = 32767;
+        var process = OpenProcess(queryLimitedInformation, false, (uint)processId);
+        if (process == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var buffer = new char[longestPath];
+            var length = (uint)buffer.Length;
+            fixed (char* path = buffer)
+            {
+                return QueryFullProcessImageNameW(process, 0, path, ref length) ? new string(path, 0, (int)length) : null;
+            }
+        }
+        finally
+        {
+            _ = CloseHandle(process);
+        }
+    }
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint processId);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryFullProcessImageNameW(nint process, uint flags, char* path, ref uint length);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
+
     /// <summary><c>MSG</c>.</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct Message

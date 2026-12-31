@@ -345,6 +345,24 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         Assert.Equal(6, Assert.Single(describer.Requests).Images.Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RetryFailedItems_KeepsTheFrameLimitOfTheFailedAnalysis(bool inTheSameJob)
+    {
+        var items = await ImportWithFrameLimitAsync(new FakeImageDescriber(), KeyframeSettings.NoVideoFrameLimit, FakeProviderBehavior.AlwaysFailing(AiFailureKind.Unreachable));
+        var jobId = await AnalyzeAsync(items, [AnalyzerKeys.Embedding], maxFrames: 16);
+        Assert.Equal(MediaItemStatus.Error, (await bed!.Library.Items.GetAsync(items[0].Id, Token))!.Status);
+
+        var result = await bed.Sender.Send(new RetryFailedItemsCommand(inTheSameJob ? jobId : null), Token);
+        await bed.WaitUntilIdleAsync();
+
+        Assert.Equal(1, result.Retried);
+        var payload = (await bed.Library.Jobs.GetLatestPayloadsAsync([items[0].Id], AnalysisStages.Item, Token))[items[0].Id];
+        Assert.Equal("""{"maxFrames":16}""", payload);
+        Assert.Equal(16, (await bed.Library.Keyframes.GetForItemAsync(items[0].Id, Token)).Count);
+    }
+
     [Fact]
     public async Task ManyFrames_WithASingleImageDescriber_DescribeAtMostFour()
     {
@@ -1164,7 +1182,7 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         return items;
     }
 
-    private Task<IReadOnlyList<MediaItem>> ImportWithFrameLimitAsync(IAiProvider describer, int? limit)
+    private Task<IReadOnlyList<MediaItem>> ImportWithFrameLimitAsync(IAiProvider describer, int? limit, FakeProviderBehavior? embedding = null)
     {
         var settings = new InMemorySettingsStore();
         if (limit is { } value)
@@ -1173,8 +1191,8 @@ public sealed class AnalysisPipelineTests : IAsyncDisposable
         }
 
         return ImportAsync(
-            [new FakeEmbeddingProvider(), describer],
-            services => services.AddSingleton<ISettingsStore>(settings).AddSingleton<IFrameSampler>(new ManyFramesSampler()),
+            [new FakeEmbeddingProvider(embedding), describer],
+            services => services.AddSingleton<ISettingsStore>(settings).AddSingleton<IFrameSampler>(new ManyFramesSampler()).AddSingleton<IProviderCircuitBreaker>(new OpenBreaker(null)),
             SampleMedia.AnimatedGif);
     }
 

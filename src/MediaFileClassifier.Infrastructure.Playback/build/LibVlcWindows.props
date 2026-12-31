@@ -20,6 +20,8 @@
     <VlcWindowsX64IncludeFiles Include="plugins\access\libfilesystem_plugin.dll" />
     <VlcWindowsX64IncludeFiles Include="plugins\demux\libmp4_plugin.dll;plugins\demux\libmkv_plugin.dll;plugins\demux\libavi_plugin.dll;plugins\demux\libogg_plugin.dll;plugins\demux\libts_plugin.dll;plugins\demux\libps_plugin.dll;plugins\demux\libes_plugin.dll;plugins\demux\libwav_plugin.dll" />
     <VlcWindowsX64IncludeFiles Include="plugins\packetizer\%2A;plugins\video_chroma\%2A;plugins\audio_mixer\%2A;plugins\stream_filter\%2A" />
+    <!-- Turns rotated videos, e.g. a phone held upright; without it LibVLC shows no frame. LGPL, as the rest. -->
+    <VlcWindowsX64IncludeFiles Include="plugins\video_filter\libtransform_plugin.dll" />
     <!-- Format conversion, resampling and downmixing only: dolby_surround_decoder and headphone_channel_mixer are GPL. -->
     <VlcWindowsX64IncludeFiles Include="plugins\audio_filter\libaudio_format_plugin.dll;plugins\audio_filter\libremap_plugin.dll;plugins\audio_filter\libscaletempo_plugin.dll;plugins\audio_filter\libsimple_channel_mixer_plugin.dll;plugins\audio_filter\libtrivial_channel_mixer_plugin.dll;plugins\audio_filter\libspeex_resampler_plugin.dll;plugins\audio_filter\libugly_resampler_plugin.dll" />
     <VlcWindowsX64IncludeFiles Include="plugins\codec\libavcodec_plugin.dll;plugins\codec\libdav1d_plugin.dll;plugins\codec\libd3d11va_plugin.dll;plugins\codec\libdxva2_plugin.dll;plugins\codec\libopus_plugin.dll;plugins\codec\libvorbis_plugin.dll;plugins\codec\libflac_plugin.dll;plugins\codec\libmpg123_plugin.dll;plugins\codec\liblpcm_plugin.dll;plugins\codec\libaraw_plugin.dll" />

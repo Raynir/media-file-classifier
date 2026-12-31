@@ -47,6 +47,7 @@ public sealed class LibVlcPreviewPlayerTests : IDisposable
     [InlineData("video-mkv.mkv", 176, 144, 3.0)]
     [InlineData("video-webm.webm", 160, 90, 3.0)]
     [InlineData("video-avi.avi", 128, 96, 3.0)]
+    [InlineData("video-portrait.mp4", 90, 160, 1.0)] // Stored landscape: needs the transform filter.
     public async Task Open_EveryContainer_PausesOnTheFirstFrame_ThenPlaysToTheEnd_AndPlaysAgainFromTheStart(string file, int width, int height, double seconds)
     {
         using var player = CreatePlayer();

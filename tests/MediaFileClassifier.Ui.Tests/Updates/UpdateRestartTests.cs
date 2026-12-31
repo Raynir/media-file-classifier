@@ -16,12 +16,13 @@ public sealed class UpdateRestartTests : IDisposable
     private readonly RecordingExit exit = new();
     private readonly RecordingNotifications notifications = new();
     private readonly ModelDownloadActivity downloads = new();
+    private readonly FakeRunningAppCopies copies = new();
     private readonly UpdateService service;
     private readonly UpdateRestart restart;
 
     public UpdateRestartTests()
     {
-        service = new UpdateService(updater, new InMemorySettingsStore(), clock);
+        service = new UpdateService(updater, new InMemorySettingsStore(), clock, copies);
 
         // The update is downloaded already: Start() finds it Ready and checks nothing.
         service.Start();
@@ -104,6 +105,25 @@ public sealed class UpdateRestartTests : IDisposable
         await restart.RestartAsync();
 
         Assert.False(service.IsRestartRequested);
+    }
+
+    [Fact]
+    public async Task Restart_WhileAnotherCopyRuns_StaysOpenAndSaysWhy_UntilThatCopyQuits()
+    {
+        copies.AnotherRuns = true;
+
+        await restart.TryRestartNowAsync();
+
+        Assert.Equal(0, exit.Exits);
+        Assert.False(service.IsRestartRequested);
+        Assert.Equal(UpdateState.Ready, service.State);
+        Assert.StartsWith("Another copy of Media File Classifier is running", Assert.Single(notifications.Sent).Message, StringComparison.Ordinal);
+
+        copies.AnotherRuns = false;
+        await restart.TryRestartNowAsync();
+
+        Assert.Equal(1, exit.Exits);
+        Assert.True(service.IsRestartRequested);
     }
 
     [Fact]

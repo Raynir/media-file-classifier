@@ -6205,6 +6205,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Update_Countdown" xml:space="preserve">
     <value>Restarting to update in {0} s</value>
   </data>
+  <data name="Update_OtherCopyRunning" xml:space="preserve">
+    <value>Another copy of Media File Classifier is running, maybe hidden in the system tray. Quit it, then restart to update.</value>
+  </data>
   <data name="Update_UpToDate" xml:space="preserve">
     <value>You're up to date.</value>
   </data>

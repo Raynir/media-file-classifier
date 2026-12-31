@@ -30,6 +30,7 @@ public sealed partial class UpdateRestart : IDisposable
     public static readonly TimeSpan JobPoll = TimeSpan.FromSeconds(5);
 
     private const string CountdownKey = "update.countdown";
+    private const string OtherCopyKey = "update.otherCopy";
 
     private readonly UpdateService service;
     private readonly IJobSystem? jobs;
@@ -102,7 +103,7 @@ public sealed partial class UpdateRestart : IDisposable
     /// <summary>
     /// Restarts now when nothing runs.
     /// </summary>
-    /// <returns>The number of running jobs, so the caller can ask how to go on; 0 when the restart has begun.</returns>
+    /// <returns>The number of running jobs, so the caller can ask how to go on; 0 when the restart has begun, or another copy prevents it.</returns>
     public async Task<int> TryRestartNowAsync()
     {
         var running = await CountRunningAsync().ConfigureAwait(true);
@@ -116,12 +117,25 @@ public sealed partial class UpdateRestart : IDisposable
 
     /// <summary>
     /// Pause jobs and restart now: quits the normal way, which stops the jobs and queues their work again, and starts
-    /// the new version, where the work resumes.
+    /// the new version, where the work resumes. While another copy runs, which the update would close, a message says so
+    /// instead and the update stays ready (MFC-1249).
     /// </summary>
     /// <returns>A task that completes when the app is closing, or the exit was cancelled.</returns>
     public async Task RestartAsync()
     {
         StopWaiting();
+        if (service.IsAnotherCopyRunning())
+        {
+            // An answer to the user's own click, so also shown while informational notifications are off.
+            notifications.Notify(new Notification(
+                localizer.Get("Update_OtherCopyRunning"),
+                NotificationSeverity.Warning,
+                new NotificationAction(localizer.Get("Update_RestartNow"), UpdateCommands.RestartNow),
+                Key: OtherCopyKey,
+                AlwaysShow: true));
+            return;
+        }
+
         if (!service.RequestRestart())
         {
             return;

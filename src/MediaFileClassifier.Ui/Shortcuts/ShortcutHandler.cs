@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Ui.Controls;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Shell;
 
@@ -86,6 +87,12 @@ public sealed class ShortcutHandler
 
     private void Run(KeyChord chord, Control? focused, KeyEventArgs e)
     {
+        // A card above the full-screen viewer has the keys: Esc closes the card, not the viewer (MFC-487).
+        if (regions?.Viewer is not null && focused?.FindAncestorOfType<OverlayCardHost>(includeSelf: true) is not null)
+        {
+            return;
+        }
+
         var found = regions?.Viewer is not null
             ? keymap.FindOnly(chord, ShortcutScopes.FullScreenViewer)
             : keymap.Find(chord, ScopesAround(focused));

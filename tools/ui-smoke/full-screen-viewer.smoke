@@ -123,3 +123,41 @@ shot 19-overlay-light
 key I
 key Escape
 wait-for hidden ViewerHost
+
+# Slideshow (MFC-490): starts from the browser, shows its own bar on a mouse move, goes on by itself, stops with Esc and
+# leaves with the second one. Light, then dark from the viewer's button.
+select jpeg-exif.jpg
+command viewer.slideshow
+wait-for visible ViewerHost
+wait 1500ms
+shot 20-slideshow-quiet-light
+pointer move ViewerHost 300 320
+wait 300ms
+shot 21-slideshow-bar-light
+wait 6s
+shot 22-slideshow-moved-on
+key Space
+pointer move ViewerHost 320 320
+wait 300ms
+shot 23-slideshow-paused
+key Escape
+wait 500ms
+wait-for visible ViewerHost
+key Escape
+wait-for hidden ViewerHost
+
+command view.theme-dark
+select jpeg-exif.jpg
+command viewer.open
+wait-for visible ViewerHost
+wait 1500ms
+key S
+wait 500ms
+pointer move ViewerHost 300 300
+wait 300ms
+shot 24-slideshow-bar-dark
+key S
+wait 500ms
+shot 25-slideshow-stopped
+key Escape
+wait-for hidden ViewerHost

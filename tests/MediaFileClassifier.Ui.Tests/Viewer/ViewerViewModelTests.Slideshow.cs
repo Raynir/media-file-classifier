@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using MediaFileClassifier.Domain.Media;
@@ -247,9 +249,12 @@ public sealed partial class ViewerViewModelTests
         Assert.False(top.IsVisible);
         Assert.True(bar.IsVisible);
 
-        var intervals = (MenuFlyout)view.FindControl<Button>("IntervalButton")!.Flyout!;
-        intervals.ShowAt(view.FindControl<Button>("IntervalButton")!);
+        var button = view.FindControl<Button>("IntervalButton")!;
+        var intervals = (MenuFlyout)button.Flyout!;
+        button.Focus(NavigationMethod.Tab);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
+        Assert.True(intervals.IsOpen);
         var items = intervals.ItemsSource!.Cast<MenuItem>().ToList();
         Assert.Equal(["Every 3 s", "Every 5 s", "Every 10 s", "Every 20 s", "Every 30 s"], items.Select(item => (string)item.Header!));
         Assert.True(items[1].IsChecked);

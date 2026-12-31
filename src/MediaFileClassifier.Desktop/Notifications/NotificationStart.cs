@@ -1,5 +1,7 @@
+#if DEBUG
 using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.Infrastructure.Paths;
+#endif
 using Velopack.Locators;
 
 namespace MediaFileClassifier.Desktop.Notifications;

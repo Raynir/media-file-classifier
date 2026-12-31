@@ -10124,4 +10124,46 @@ Destination: {2}</value>
   <data name="Notifications_Close" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="Command_ViewFullScreen" xml:space="preserve">
+    <value>View f_ull screen</value>
+  </data>
+  <data name="Command_ViewerFillWindow" xml:space="preserve">
+    <value>Fill the window or full screen</value>
+  </data>
+  <data name="Command_ViewerClose" xml:space="preserve">
+    <value>Close viewer</value>
+  </data>
+  <data name="Command_ViewerPlay" xml:space="preserve">
+    <value>Play or pause</value>
+  </data>
+  <data name="Command_ViewerMute" xml:space="preserve">
+    <value>Mute or unmute</value>
+  </data>
+  <data name="Command_ViewerPreviousFrame" xml:space="preserve">
+    <value>Previous frame</value>
+  </data>
+  <data name="Command_ViewerNextFrame" xml:space="preserve">
+    <value>Next frame</value>
+  </data>
+  <data name="Command_ViewerSkipBack" xml:space="preserve">
+    <value>Back 5 seconds</value>
+  </data>
+  <data name="Command_ViewerSkipForward" xml:space="preserve">
+    <value>Forward 5 seconds</value>
+  </data>
+  <data name="Viewer_FillWindow" xml:space="preserve">
+    <value>Fill the window</value>
+  </data>
+  <data name="Viewer_FullScreen" xml:space="preserve">
+    <value>Full screen</value>
+  </data>
+  <data name="Viewer_Name" xml:space="preserve">
+    <value>Full-screen viewer</value>
+  </data>
+  <data name="Viewer_Close" xml:space="preserve">
+    <value>Close viewer</value>
+  </data>
+  <data name="Shortcuts_Scope_Fullscreen" xml:space="preserve">
+    <value>Full-screen viewer</value>
+  </data>
 </root>

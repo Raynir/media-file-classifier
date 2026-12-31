@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Viewer"
+             xmlns:dvm="using:MediaFileClassifier.Ui.ViewModels.Details"
+             xmlns:al="using:Avalonia.Labs.AnimatedImage"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:v="using:MediaFileClassifier.Ui.Views.Details"
+             xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
+             x:Class="MediaFileClassifier.Ui.Views.Viewer.ViewerView"
+             x:DataType="vm:ViewerViewModel"
+             sc:Shortcuts.Scope="fullscreen"
+             Focusable="True"
+             AutomationProperties.Name="{l:Loc Viewer_Name}">
+  <!--
+    The full-screen viewer (E14-S08-T01). The picture is the bottom layer; an animation or video covers it. The bars,
+    their hiding, navigation and the metadata panel are MFC-487's: they are further layers of this panel.
+  -->
+  <Panel x:Name="Stage" Background="{DynamicResource Brush.Viewer.Background}">
+    <v:ZoomImage x:Name="Picture"
+                 Focusable="True"
+                 Source="{Binding PreviewBitmap}"
+                 Orientation="{Binding PreviewOrientation}"
+                 ImageSize="{Binding PreviewImageSize}"
+                 RenderOptions.BitmapInterpolationMode="HighQuality"
+                 AutomationProperties.Name="{Binding PictureName}"
+                 AutomationProperties.HelpText="{Binding PictureHelp}" />
+    <!-- Animated GIF and WebP: the control plays; paused or stepped, the frame shows as a plain image. -->
+    <Panel x:Name="AnimationHost"
+           IsVisible="{Binding Animation, Converter={x:Static ObjectConverters.IsNotNull}}"
+           Background="{DynamicResource Brush.Viewer.Background}">
+      <Panel DataContext="{Binding Animation}" x:DataType="dvm:AnimatedPreviewViewModel">
+        <al:AnimatedImage x:Name="AnimationPlayer"
+                          Source="{Binding PlaybackSource}"
+                          IsPlaying="{Binding IsPlaying}"
+                          IsVisible="{Binding IsPlaying}"
+                          Stretch="Uniform"
+                          StretchDirection="DownOnly" />
+        <Image Source="{Binding CurrentFrame}"
+               IsVisible="{Binding IsPaused}"
+               Stretch="Uniform"
+               StretchDirection="DownOnly"
+               RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Panel>
+    </Panel>
+    <!-- Video, over the thumbnail, which shows until the first frame. -->
+    <v:VideoPlayerView x:Name="Player" DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
+    <Border x:Name="TopBar"
+            VerticalAlignment="Top"
+            HorizontalAlignment="Right"
+            Background="{DynamicResource Brush.Viewer.Bar}"
+            CornerRadius="{DynamicResource Radius.Control}"
+            Margin="{DynamicResource Padding.Compact}">
+      <Button x:Name="CloseButton"
+              Classes="Icon"
+              Command="{Binding CloseCommand}"
+              ToolTip.Tip="{l:Loc Viewer_Close}"
+              AutomationProperties.Name="{l:Loc Viewer_Close}">
+        <PathIcon Data="{StaticResource Icon.Close}" Foreground="{DynamicResource Brush.Overlay.Foreground}" />
+      </Button>
+    </Border>
+  </Panel>
+</UserControl>

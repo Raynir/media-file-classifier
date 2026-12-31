@@ -34,7 +34,8 @@ internal sealed unsafe class WindowsFullScreenMonitor : IFullScreenMonitor
     /// <param name="Bounds">Its bounds, in pixels.</param>
     /// <param name="Style">Its style.</param>
     /// <param name="ExtendedStyle">Its extended style.</param>
-    internal readonly record struct WindowInfo(MonitorInfo Monitor, PixelBounds Bounds, uint Style, uint ExtendedStyle);
+    /// <param name="IsOwn">A window of this app, which covers what's behind it but never counts.</param>
+    internal readonly record struct WindowInfo(MonitorInfo Monitor, PixelBounds Bounds, uint Style, uint ExtendedStyle, bool IsOwn = false);
 
     /// <summary>
     /// A monitor.
@@ -85,11 +86,12 @@ internal sealed unsafe class WindowsFullScreenMonitor : IFullScreenMonitor
             return notificationState == ExclusiveFullScreen;
         }
 
+        // This app in full screen (its viewer, E14-S08) is the user's own activity, not another app's.
         // A full-screen window behind a maximized one isn't seen, so the user isn't watching it.
         return readWindows()
             .Where(window => (window.ExtendedStyle & NotAnApp) == 0 && window.Bounds.Cover(window.Monitor.WorkArea))
             .DistinctBy(window => window.Monitor)
-            .Any(FillsItsMonitor);
+            .Any(window => !window.IsOwn && FillsItsMonitor(window));
     }
 
     // A browser that was maximized keeps that style in full screen, but it loses its caption and fits the monitor. A
@@ -129,6 +131,7 @@ internal sealed unsafe class WindowsFullScreenMonitor : IFullScreenMonitor
             && NativeMethods.GetWindowRect(window, out var bounds))
         {
             var monitor = new NativeMethods.MonitorInfoData { Size = (uint)sizeof(NativeMethods.MonitorInfoData) };
+            _ = NativeMethods.GetWindowThreadProcessId(window, out var processId);
             if (NativeMethods.GetMonitorInfoW(NativeMethods.MonitorFromWindow(window, NativeMethods.NearestMonitor), ref monitor)
                 && GCHandle.FromIntPtr(parameter).Target is List<WindowInfo> windows)
             {
@@ -136,7 +139,8 @@ internal sealed unsafe class WindowsFullScreenMonitor : IFullScreenMonitor
                     new MonitorInfo(monitor.Monitor, monitor.WorkArea),
                     bounds,
                     (uint)NativeMethods.GetWindowLongW(window, NativeMethods.WindowStyle),
-                    (uint)NativeMethods.GetWindowLongW(window, NativeMethods.WindowExtendedStyle)));
+                    (uint)NativeMethods.GetWindowLongW(window, NativeMethods.WindowExtendedStyle),
+                    processId == (uint)Environment.ProcessId));
             }
         }
 

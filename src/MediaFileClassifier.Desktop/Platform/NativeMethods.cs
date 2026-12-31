@@ -171,6 +171,12 @@ internal static unsafe partial class NativeMethods
     internal static partial int GetWindowLongW(nint window, int index);
 
     /// <summary>
+    /// Gets the thread and process that made a window.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    internal static partial uint GetWindowThreadProcessId(nint window, out uint processId);
+
+    /// <summary>
     /// Gets the monitor a window is on.
     /// </summary>
     [LibraryImport("user32.dll")]

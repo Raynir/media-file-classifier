@@ -10,6 +10,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - Keep processing in the system tray (MFC-195): closing the window while work remains asks whether to keep running, quit or stay. A hidden app has an icon in the notification area with its progress, Open, Pause or Resume, and Quit, and starting the app again brings its window back.
 - Settings ▸ General ▸ When I close the window: Ask, Quit, Keep running while work remains, or Always keep running. It replaces "Ask before quitting while processing", whose off value becomes Quit (MFC-610).
 - The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
+- Full-screen viewer (MFC-209): double-click an item, or press F11, to see a picture, video or animation over the whole screen; F11 switches between the screen and the app window, and Esc leaves. A double-click no longer only shows the details preview; Enter still does.
 - Select items by dragging a rectangle from empty space in the grid or the list (MFC-212): Ctrl or Shift adds to the selection, Esc cancels, and the view scrolls at its edges.
 
 ### Changed

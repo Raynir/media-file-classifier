@@ -43,7 +43,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Details;
 /// details region only then. Enter or a double-click in the grid shows the panel and moves keyboard focus to the
 /// preview, where the arrow keys move through the results.
 /// </summary>
-public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, IDisposable
+public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
 {
     /// <summary>
     /// How long the focused item must stay before its original is decoded, so holding an arrow key doesn't decode
@@ -68,6 +68,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     private CancellationTokenSource? previewLoading;
     private bool disposed;
     private ItemDetails? previewFor;
+    private bool isSuspended;
     private PreviewImage? preview;
     private bool loadingFullResolution;
     private int loads;
@@ -245,6 +246,37 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Gets the Transcript tab, or <see langword="null"/> when the panel has none.
     /// </summary>
     public TranscriptTabViewModel? Transcript { get; }
+
+    /// <summary>
+    /// Lets the video and animation of the preview go while the full-screen viewer shows items itself (only one player
+    /// runs, E14-S08). Nothing loads here until <see cref="Resume"/>.
+    /// </summary>
+    internal void Suspend()
+    {
+        isSuspended = true;
+        CancelPreview();
+        ++previewLoads;
+        SetAnimation(null);
+        Video?.Release();
+        UpdateFallback();
+    }
+
+    /// <summary>
+    /// Prepares the preview again after <see cref="Suspend"/>.
+    /// </summary>
+    internal void Resume()
+    {
+        if (!isSuspended)
+        {
+            return;
+        }
+
+        isSuspended = false;
+        if (!disposed && previewFor is { } item)
+        {
+            Loading = LoadPreviewAsync(item);
+        }
+    }
 
     /// <summary>
     /// Gets a value indicating whether the Transcript tab shows: for every video, also one with no transcript, so the
@@ -1154,6 +1186,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     private async Task LoadPreviewAsync(ItemDetails item)
     {
         CancelPreview();
+        if (isSuspended)
+        {
+            previewFor = item;
+            return;
+        }
+
         ListenForEject(item);
         var match = MatchOf(item);
         Video?.Show(item);

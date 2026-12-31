@@ -54,7 +54,7 @@
   </UserControl.Styles>
 
   <Panel>
-  <DockPanel>
+  <DockPanel x:Name="Shell" IsVisible="{Binding Regions.IsViewerClosed}">
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" Classes="Commands" ItemsSource="{Binding Menu.Groups}" IsEnabled="{Binding !IsSwitching}" />
 
     <!-- The "no model" banner (E06-S12-T04), while search has no embedding model. -->
@@ -302,6 +302,11 @@
       </StackPanel>
     </Panel>
   </Panel>
+
+  <!-- The full-screen viewer (E14-S08), over the window's content and the toasts; the cards below still show. -->
+  <ContentControl x:Name="ViewerHost"
+                  Content="{Binding Regions.Viewer}"
+                  IsVisible="{Binding Regions.Viewer, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
   <!-- Shortcut reference (E16-S01-T03), over everything. -->
   <v:ShortcutReferenceView x:Name="ShortcutReference"

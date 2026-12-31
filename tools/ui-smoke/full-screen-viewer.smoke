@@ -1,0 +1,70 @@
+# The full-screen viewer (MFC-209): an image, a video and an animation, in the window and full screen, and the window
+# afterwards. Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/full-screen-viewer.smoke --out artifacts/ui-smoke
+
+window 1200x800
+command view.theme-dark
+library sample
+# A first launch also opens the setup wizard over the library; leave it.
+wait 2s
+focus SkipSetup
+key Enter
+wait 1s
+
+select jpeg-exif.jpg
+command view.details-expanded
+wait 2s
+shot 01-details-button
+
+command viewer.open
+wait-for visible ViewerHost
+wait 1500ms
+shot 02-image-full-screen
+key F11
+wait 800ms
+shot 03-image-in-window
+key Escape
+wait-for hidden ViewerHost
+wait 800ms
+shot 04-back-window-mode
+
+# The choice is remembered; switch back to full screen.
+command viewer.open
+wait-for visible ViewerHost
+key F11
+wait 800ms
+key Escape
+wait-for hidden ViewerHost
+wait 800ms
+shot 05-back-after-full-screen
+
+select video-short.mp4
+wait-for visible VideoPlayerView
+command viewer.open
+wait-for visible Player
+wait 2s
+shot 06-video-paused
+key Space
+wait 1500ms
+shot 07-video-playing
+key Escape
+wait-for hidden ViewerHost
+wait 1500ms
+shot 08-back-video-in-details
+
+command view.theme-light
+select gif-animated.gif
+wait-for visible AnimationPlayer
+command viewer.open
+wait-for visible ViewerHost
+wait 1500ms
+shot 09-animation-light
+key Space
+wait 300ms
+key OemPeriod
+wait 300ms
+shot 10-animation-stepped
+key Escape
+wait-for hidden ViewerHost
+wait 800ms
+shot 11-back-light

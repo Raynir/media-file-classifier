@@ -151,6 +151,7 @@ public static class UiModule
             .Register<AcceptPageConfirmationViewModel, AcceptPageConfirmationView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
+            .Register<ViewModels.Viewer.ViewerViewModel, Views.Viewer.ViewerView>()
             .Register<ToolbarViewModel, ToolbarView>()
             .Register<ThumbnailSizeViewModel, ThumbnailSizeView>()
             .Register<SearchBarViewModel, SearchBarView>()
@@ -475,8 +476,9 @@ public static class UiModule
         services.AddSingleton<PairedFilesViewModel>();
         services.AddSingleton<HistoryTabViewModel>();
         services.AddSingleton<DetailsPanelViewModel>();
+        AddViewer(services);
         services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
-            provider.GetRequiredService<DetailsPanelViewModel>(),
+            new Viewer.ItemOpener(provider.GetRequiredService<DetailsPanelViewModel>(), provider.GetRequiredService<ViewModels.Viewer.ViewerViewModel>),
             provider.GetRequiredService<UseCases.Search.History.SearchHistoryRecorder>()));
 
         // Shortcuts (E16-S01): one keymap, bound to physical keys.
@@ -664,6 +666,45 @@ public static class UiModule
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
         return services;
+    }
+
+    // The full-screen viewer (E14-S08). Its player is its own, as large as the screen up to 1080p; the details panel
+    // lets its player go while the viewer is open.
+    private static void AddViewer(IServiceCollection services)
+    {
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Viewer.ViewerCommands>());
+        services.TryAddSingleton<Func<ViewModels.Viewer.ViewerViewModel>>(
+            provider => () => provider.GetRequiredService<ViewModels.Viewer.ViewerViewModel>());
+        services.TryAddSingleton<Func<IItemOpener>>(provider => () => provider.GetRequiredService<IItemOpener>());
+        services.AddSingleton(provider =>
+        {
+            ViewModels.Viewer.ViewerViewModel? viewer = null;
+            var video = provider.GetService<IMediaPreviewPlayerFactory>() is null ? null : new VideoPlayerViewModel(
+                provider.GetService<IMediaPreviewPlayerFactory>(),
+                provider.GetService<ISender>(),
+                provider.GetService<ICapabilityGate>(),
+                layout: null,
+                provider.GetRequiredService<Localizer>(),
+                provider.GetService<ILogger<VideoPlayerViewModel>>(),
+                provider.GetRequiredService<TimeProvider>())
+            {
+                FrameLimit = () => ViewModels.Viewer.ViewerViewModel.VideoLimit(viewer!.ScreenPixels),
+            };
+            return viewer = new ViewModels.Viewer.ViewerViewModel(
+                provider.GetRequiredService<ISender>(),
+                provider.GetRequiredService<PreviewLoader>(),
+                provider.GetRequiredService<ShellRegions>(),
+                provider.GetRequiredService<ISettingsService>(),
+                provider.GetRequiredService<DetailsPanelViewModel>(),
+                () => provider.GetRequiredService<Func<ThumbnailGridViewModel>>()().RequestFocus(),
+                provider.GetRequiredService<Localizer>(),
+                video,
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<UnsavedChangesGuard>(),
+                provider.GetService<IMediaResultSource>() as IResultAnnotations,
+                provider.GetService<IEjectNotifications>(),
+                provider.GetService<ILogger<ViewModels.Viewer.ViewerViewModel>>());
+        });
     }
 
     private static void AddBackups(IServiceCollection services)

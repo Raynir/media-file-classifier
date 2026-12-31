@@ -516,6 +516,19 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Shows a tile's item in the full-screen viewer (E14-S08), on double-click.
+    /// </summary>
+    /// <param name="tile">The tile.</param>
+    /// <returns>A task that completes when the viewer opened.</returns>
+    public async Task ViewAsync(ThumbnailTileViewModel tile)
+    {
+        if ((tile.Item?.Id ?? selection.FocusedId) is { } id)
+        {
+            await opener.ViewAsync(id);
+        }
+    }
+
+    /// <summary>
     /// Selects with the mouse (E14-S03-T02): a click, Ctrl+click or Shift+click on a tile.
     /// </summary>
     /// <param name="index">The tile's result position.</param>

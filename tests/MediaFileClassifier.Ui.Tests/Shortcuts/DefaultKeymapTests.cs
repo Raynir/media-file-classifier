@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using MediaFileClassifier.Ui.Viewer;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Details;
@@ -27,6 +28,15 @@ public sealed class DefaultKeymapTests
         (MediaFileClassifier.Ui.Review.ReviewCommands.ReviewPending, ShortcutScopes.Global, PhysicalKey.R, Ctrl | KeyModifiers.Alt),
 
         // Single review (E08-S02-T02).
+        (ViewerCommands.Open, ShortcutScopes.Global, PhysicalKey.F11, KeyModifiers.None),
+        (ViewerCommands.ToggleFullScreen, ShortcutScopes.FullScreenViewer, PhysicalKey.F11, KeyModifiers.None),
+        (ViewerCommands.Close, ShortcutScopes.FullScreenViewer, PhysicalKey.Escape, KeyModifiers.None),
+        (ViewerCommands.Play, ShortcutScopes.FullScreenViewer, PhysicalKey.Space, KeyModifiers.None),
+        (ViewerCommands.Mute, ShortcutScopes.FullScreenViewer, PhysicalKey.M, KeyModifiers.None),
+        (ViewerCommands.PreviousFrame, ShortcutScopes.FullScreenViewer, PhysicalKey.Comma, KeyModifiers.None),
+        (ViewerCommands.NextFrame, ShortcutScopes.FullScreenViewer, PhysicalKey.Period, KeyModifiers.None),
+        (ViewerCommands.SkipBack, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowLeft, Ctrl),
+        (ViewerCommands.SkipForward, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowRight, Ctrl),
         (SingleReviewCommands.Accept, ShortcutScopes.Review, PhysicalKey.A, KeyModifiers.None),
         (SingleReviewCommands.Edit, ShortcutScopes.Review, PhysicalKey.E, KeyModifiers.None),
         (SingleReviewCommands.Skip, ShortcutScopes.Review, PhysicalKey.S, KeyModifiers.None),

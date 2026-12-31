@@ -93,6 +93,20 @@
                      VerticalAlignment="Center" />
           <!-- Video (E14-S06): over the thumbnail, which shows until the first frame. -->
           <v:VideoPlayerView DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
+          <!-- The full-screen viewer (E14-S08), also from here. -->
+          <Border Classes="PreviewOverlay"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Top"
+                  Margin="{DynamicResource Padding.Compact}"
+                  IsVisible="{Binding Commands[viewer.open].IsEnabled}">
+            <Button x:Name="ViewFullScreenButton"
+                    Classes="Icon"
+                    Command="{Binding Commands[viewer.open]}"
+                    ToolTip.Tip="{Binding Commands[viewer.open].ToolTip}"
+                    AutomationProperties.Name="{Binding Commands[viewer.open].PlainLabel}">
+              <PathIcon Data="{StaticResource Icon.FullScreen}" />
+            </Button>
+          </Border>
           <!-- Zoom: the level, then Fit and 100%. Hidden while a video plays here. -->
           <Border Classes="PreviewOverlay"
                   HorizontalAlignment="Right"

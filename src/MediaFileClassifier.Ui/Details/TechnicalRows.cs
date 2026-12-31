@@ -114,7 +114,7 @@ public static class TechnicalRows
         _ => localizer.Get($"Details_Status_{item.Status}"),
     };
 
-    private static string? DateTaken(TechnicalMetadata technical, Localizer localizer)
+    internal static string? DateTaken(TechnicalMetadata technical, Localizer localizer)
     {
         if (technical.DateTaken is not { } taken)
         {

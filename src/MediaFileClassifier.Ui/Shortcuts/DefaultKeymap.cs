@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Viewer;
 using Avalonia.Input;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
@@ -112,6 +113,40 @@ public static class DefaultKeymap
         // Help (E16-S01): F1, or ? on a US keyboard.
         Bind(ShortcutCommands.ShowReference, PhysicalKey.F1),
         Bind(ShortcutCommands.ShowReference, PhysicalKey.Slash, KeyModifiers.Shift),
+        // The full-screen viewer (E14-S08).
+        Bind(ViewerCommands.Open, PhysicalKey.F11),
+        Bind(ViewerCommands.ToggleFullScreen, PhysicalKey.F11, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Close, PhysicalKey.Escape, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Play, PhysicalKey.Space, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Mute, PhysicalKey.M, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Slideshow, PhysicalKey.S, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.PreviousFrame, PhysicalKey.Comma, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.NextFrame, PhysicalKey.Period, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.SkipBack, PhysicalKey.ArrowLeft, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.SkipForward, PhysicalKey.ArrowRight, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Previous, PhysicalKey.ArrowLeft, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Previous, PhysicalKey.PageUp, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Next, PhysicalKey.ArrowRight, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Next, PhysicalKey.PageDown, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.First, PhysicalKey.Home, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Last, PhysicalKey.End, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomIn, PhysicalKey.Equal, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomIn, PhysicalKey.Equal, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomIn, PhysicalKey.NumPadAdd, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomOut, PhysicalKey.Minus, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomOut, PhysicalKey.NumPadSubtract, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Fit, PhysicalKey.Digit0, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Fit, PhysicalKey.NumPad0, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ActualSize, PhysicalKey.Digit1, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ActualSize, PhysicalKey.NumPad1, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveLeft, PhysicalKey.ArrowLeft, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveRight, PhysicalKey.ArrowRight, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveUp, PhysicalKey.ArrowUp, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveDown, PhysicalKey.ArrowDown, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Metadata, PhysicalKey.I, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Favorite, PhysicalKey.F, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Favorite, PhysicalKey.D, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.OpenDefaultApp, PhysicalKey.O, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
     ];
 
     private static ShortcutBinding Bind(

@@ -83,5 +83,15 @@ public sealed class WindowsFullScreenMonitorTests
         _ = new WindowsFullScreenMonitor().IsAnyAppFullScreen();
     }
 
+    [Fact]
+    public void AWindowOfThisApp_NeverCounts_AndHidesWhatIsBehindIt()
+    {
+        var own = new WindowInfo(Main, Main.Bounds, Popup, 0, IsOwn: true);
+
+        Assert.False(Check(own));
+        Assert.False(Check(own, new WindowInfo(Main, Main.Bounds, Popup, 0)));
+        Assert.True(Check(own, new WindowInfo(Second, Second.Bounds, Popup, 0)));
+    }
+
     private static bool Check(params WindowInfo[] windows) => IsAnyAppFullScreen(AcceptsNotifications, () => windows);
 }

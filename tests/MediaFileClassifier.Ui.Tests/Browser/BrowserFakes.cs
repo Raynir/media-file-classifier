@@ -371,9 +371,17 @@ internal sealed class FakeItemOpener : IItemOpener
 {
     public List<Id<MediaItem>> Opened { get; } = [];
 
+    public List<Id<MediaItem>> Viewed { get; } = [];
+
     public Task<bool> OpenAsync(Id<MediaItem> itemId)
     {
         Opened.Add(itemId);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> ViewAsync(Id<MediaItem> itemId)
+    {
+        Viewed.Add(itemId);
         return Task.FromResult(true);
     }
 }

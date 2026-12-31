@@ -71,4 +71,11 @@ internal sealed class AndroidPlatformServices(IAppPaths paths, ContentResolver c
             && TopLevel.GetTopLevel(view) is { } topLevel
             ? topLevel.StorageProvider
             : throw new InvalidOperationException("The pickers need the main view to be shown.");
+
+    /// <inheritdoc />
+    public IDisposable KeepScreenOn()
+    {
+        // The Android head has no viewer yet: nothing to hold.
+        return new MemoryStream();
+    }
 }

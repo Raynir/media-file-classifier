@@ -14,9 +14,14 @@ namespace MediaFileClassifier.Ui.Search.History;
 public sealed class RecordingItemOpener(IItemOpener inner, SearchHistoryRecorder recorder) : IItemOpener
 {
     /// <inheritdoc />
-    public async Task<bool> OpenAsync(Id<MediaItem> itemId)
+    public Task<bool> OpenAsync(Id<MediaItem> itemId) => RecordAsync(inner.OpenAsync(itemId));
+
+    /// <inheritdoc />
+    public Task<bool> ViewAsync(Id<MediaItem> itemId) => RecordAsync(inner.ViewAsync(itemId));
+
+    private async Task<bool> RecordAsync(Task<bool> opening)
     {
-        var opened = await inner.OpenAsync(itemId).ConfigureAwait(true);
+        var opened = await opening.ConfigureAwait(true);
         if (opened)
         {
             recorder.NoteItemOpened();

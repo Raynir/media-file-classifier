@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using MediaFileClassifier.Ui.Viewer;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Details;
@@ -27,6 +28,39 @@ public sealed class DefaultKeymapTests
         (MediaFileClassifier.Ui.Review.ReviewCommands.ReviewPending, ShortcutScopes.Global, PhysicalKey.R, Ctrl | KeyModifiers.Alt),
 
         // Single review (E08-S02-T02).
+        (ViewerCommands.Open, ShortcutScopes.Global, PhysicalKey.F11, KeyModifiers.None),
+        (ViewerCommands.ToggleFullScreen, ShortcutScopes.FullScreenViewer, PhysicalKey.F11, KeyModifiers.None),
+        (ViewerCommands.Close, ShortcutScopes.FullScreenViewer, PhysicalKey.Escape, KeyModifiers.None),
+        (ViewerCommands.Play, ShortcutScopes.FullScreenViewer, PhysicalKey.Space, KeyModifiers.None),
+        (ViewerCommands.Mute, ShortcutScopes.FullScreenViewer, PhysicalKey.M, KeyModifiers.None),
+        (ViewerCommands.Slideshow, ShortcutScopes.FullScreenViewer, PhysicalKey.S, KeyModifiers.None),
+        (ViewerCommands.PreviousFrame, ShortcutScopes.FullScreenViewer, PhysicalKey.Comma, KeyModifiers.None),
+        (ViewerCommands.NextFrame, ShortcutScopes.FullScreenViewer, PhysicalKey.Period, KeyModifiers.None),
+        (ViewerCommands.SkipBack, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowLeft, Ctrl),
+        (ViewerCommands.SkipForward, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowRight, Ctrl),
+        (ViewerCommands.Previous, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowLeft, KeyModifiers.None),
+        (ViewerCommands.Previous, ShortcutScopes.FullScreenViewer, PhysicalKey.PageUp, KeyModifiers.None),
+        (ViewerCommands.Next, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowRight, KeyModifiers.None),
+        (ViewerCommands.Next, ShortcutScopes.FullScreenViewer, PhysicalKey.PageDown, KeyModifiers.None),
+        (ViewerCommands.First, ShortcutScopes.FullScreenViewer, PhysicalKey.Home, KeyModifiers.None),
+        (ViewerCommands.Last, ShortcutScopes.FullScreenViewer, PhysicalKey.End, KeyModifiers.None),
+        (ViewerCommands.ZoomIn, ShortcutScopes.FullScreenViewer, PhysicalKey.Equal, KeyModifiers.None),
+        (ViewerCommands.ZoomIn, ShortcutScopes.FullScreenViewer, PhysicalKey.Equal, KeyModifiers.Shift),
+        (ViewerCommands.ZoomIn, ShortcutScopes.FullScreenViewer, PhysicalKey.NumPadAdd, KeyModifiers.None),
+        (ViewerCommands.ZoomOut, ShortcutScopes.FullScreenViewer, PhysicalKey.Minus, KeyModifiers.None),
+        (ViewerCommands.ZoomOut, ShortcutScopes.FullScreenViewer, PhysicalKey.NumPadSubtract, KeyModifiers.None),
+        (ViewerCommands.Fit, ShortcutScopes.FullScreenViewer, PhysicalKey.Digit0, KeyModifiers.None),
+        (ViewerCommands.Fit, ShortcutScopes.FullScreenViewer, PhysicalKey.NumPad0, KeyModifiers.None),
+        (ViewerCommands.ActualSize, ShortcutScopes.FullScreenViewer, PhysicalKey.Digit1, KeyModifiers.None),
+        (ViewerCommands.ActualSize, ShortcutScopes.FullScreenViewer, PhysicalKey.NumPad1, KeyModifiers.None),
+        (ViewerCommands.MoveLeft, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowLeft, KeyModifiers.Shift),
+        (ViewerCommands.MoveRight, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowRight, KeyModifiers.Shift),
+        (ViewerCommands.MoveUp, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowUp, KeyModifiers.Shift),
+        (ViewerCommands.MoveDown, ShortcutScopes.FullScreenViewer, PhysicalKey.ArrowDown, KeyModifiers.Shift),
+        (ViewerCommands.Metadata, ShortcutScopes.FullScreenViewer, PhysicalKey.I, KeyModifiers.None),
+        (ViewerCommands.Favorite, ShortcutScopes.FullScreenViewer, PhysicalKey.F, KeyModifiers.None),
+        (ViewerCommands.Favorite, ShortcutScopes.FullScreenViewer, PhysicalKey.D, Ctrl),
+        (ViewerCommands.OpenDefaultApp, ShortcutScopes.FullScreenViewer, PhysicalKey.O, Ctrl),
         (SingleReviewCommands.Accept, ShortcutScopes.Review, PhysicalKey.A, KeyModifiers.None),
         (SingleReviewCommands.Edit, ShortcutScopes.Review, PhysicalKey.E, KeyModifiers.None),
         (SingleReviewCommands.Skip, ShortcutScopes.Review, PhysicalKey.S, KeyModifiers.None),

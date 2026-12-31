@@ -53,4 +53,11 @@ public interface IPlatformServices
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes once the app was started.</returns>
     Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Keeps the screen on, and the computer awake, while the user watches without touching it (E14-S08). Call it, and
+    /// dispose the result, on the UI thread.
+    /// </summary>
+    /// <returns>Disposing it lets the screen turn off again.</returns>
+    IDisposable KeepScreenOn();
 }

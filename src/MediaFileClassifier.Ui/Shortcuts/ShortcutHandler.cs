@@ -2,7 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Ui.Controls;
 using MediaFileClassifier.Ui.Libraries;
+using MediaFileClassifier.Ui.Shell;
 
 namespace MediaFileClassifier.Ui.Shortcuts;
 
@@ -17,6 +19,7 @@ public sealed class ShortcutHandler
     private readonly Keymap keymap;
     private readonly ShortcutReferenceState reference;
     private readonly LibraryOpener? opener;
+    private readonly ShellRegions? regions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ShortcutHandler"/> class.
@@ -24,8 +27,11 @@ public sealed class ShortcutHandler
     /// <param name="keymap">The keymap.</param>
     /// <param name="reference">Whether the shortcut reference is open; while it is, only its own shortcut works.</param>
     /// <param name="opener">No shortcut runs while it opens a library, or <see langword="null"/> for none.</param>
-    public ShortcutHandler(Keymap keymap, ShortcutReferenceState reference, LibraryOpener? opener = null)
+    /// <param name="regions">While the full-screen viewer is open, only its shortcuts run, or <see langword="null"/>
+    /// without a viewer.</param>
+    public ShortcutHandler(Keymap keymap, ShortcutReferenceState reference, LibraryOpener? opener = null, ShellRegions? regions = null)
     {
+        this.regions = regions;
         this.opener = opener;
         this.keymap = keymap;
         this.reference = reference;
@@ -81,7 +87,16 @@ public sealed class ShortcutHandler
 
     private void Run(KeyChord chord, Control? focused, KeyEventArgs e)
     {
-        if (chord.Key == PhysicalKey.None || keymap.Find(chord, ScopesAround(focused)) is not { } command)
+        // A card above the full-screen viewer has the keys: Esc closes the card, not the viewer (MFC-487).
+        if (regions?.Viewer is not null && focused?.FindAncestorOfType<OverlayCardHost>(includeSelf: true) is not null)
+        {
+            return;
+        }
+
+        var found = regions?.Viewer is not null
+            ? keymap.FindOnly(chord, ShortcutScopes.FullScreenViewer)
+            : keymap.Find(chord, ScopesAround(focused));
+        if (chord.Key == PhysicalKey.None || found is not { } command)
         {
             return;
         }

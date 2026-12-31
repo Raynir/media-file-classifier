@@ -186,6 +186,8 @@ internal sealed class RecordingPlatform : IPlatformServices
     }
 
     public Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public IDisposable KeepScreenOn() => new MemoryStream();
 }
 
 internal sealed class RecordingNotifications : INotificationService

@@ -91,6 +91,13 @@ internal static unsafe partial class NativeMethods
     internal static partial bool AttachConsole(uint processId);
 
     /// <summary>
+    /// Says what the calling thread needs to stay on; with <c>ES_CONTINUOUS</c> until the thread says otherwise.
+    /// Returns the previous state, or 0 if it failed.
+    /// </summary>
+    [LibraryImport("kernel32.dll")]
+    internal static partial uint SetThreadExecutionState(uint state);
+
+    /// <summary>
     /// Gets the power source and the battery's state.
     /// </summary>
     [LibraryImport("kernel32.dll")]
@@ -169,6 +176,12 @@ internal static unsafe partial class NativeMethods
     /// </summary>
     [LibraryImport("user32.dll")]
     internal static partial int GetWindowLongW(nint window, int index);
+
+    /// <summary>
+    /// Gets the thread and process that made a window.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    internal static partial uint GetWindowThreadProcessId(nint window, out uint processId);
 
     /// <summary>
     /// Gets the monitor a window is on.

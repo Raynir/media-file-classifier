@@ -77,6 +77,11 @@ public sealed class ZoomImage : Control
     }
 
     /// <summary>
+    /// Gets a value indicating whether the picture fits, as opposed to zoomed by the user.
+    /// </summary>
+    internal bool IsFit => state.IsFit;
+
+    /// <summary>
     /// Fits the whole image.
     /// </summary>
     public void Fit()
@@ -91,6 +96,26 @@ public sealed class ZoomImage : Control
     public void ActualSize()
     {
         state.ActualSize();
+        Changed();
+    }
+
+    /// <summary>
+    /// Zooms one wheel step in or out around the middle.
+    /// </summary>
+    /// <param name="zoomIn">Whether to zoom in.</param>
+    public void Step(bool zoomIn)
+    {
+        state.ZoomAt(new Point(Bounds.Width / 2, Bounds.Height / 2), zoomIn ? ZoomState.WheelStep : 1 / ZoomState.WheelStep);
+        Changed();
+    }
+
+    /// <summary>
+    /// Moves a zoomed picture.
+    /// </summary>
+    /// <param name="by">How far, in control pixels.</param>
+    public void Pan(Vector by)
+    {
+        state.PanBy(by);
         Changed();
     }
 

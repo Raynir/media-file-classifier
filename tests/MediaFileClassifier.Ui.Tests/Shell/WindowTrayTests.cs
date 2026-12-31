@@ -82,6 +82,20 @@ public sealed class WindowTrayTests
     });
 
     [Fact]
+    public Task Open_AfterHidingAFullScreenWindow_IsFullScreenAgain() => TestApp.RunAsync(() =>
+    {
+        using var bed = new TrayBed();
+        bed.Window.WindowState = WindowState.FullScreen;
+        Assert.Equal(HideResult.Hidden, bed.Tray.TryHide());
+
+        // What Avalonia does on Windows when it shows a window a window it shows again: the state is lost.
+        bed.Window.Opened += (_, _) => bed.Window.WindowState = WindowState.Normal;
+        bed.Icon.Open();
+
+        Assert.Equal(WindowState.FullScreen, bed.Window.WindowState);
+    });
+
+    [Fact]
     public Task WhileHidden_ResultsStillGoIntoTheHistory_Unread() => TestApp.RunAsync(() =>
     {
         var history = new NotificationHistory(

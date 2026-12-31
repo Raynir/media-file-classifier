@@ -44,6 +44,25 @@ public sealed partial class ShellRegions : ObservableObject
     public partial bool IsFullWindow { get; set; }
 
     /// <summary>
+    /// Gets or sets the full-screen viewer (E14-S08): a layer over the whole window while set. The rest of the window
+    /// stays loaded behind it, hidden and out of reach of the keyboard.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsViewerClosed))]
+    public partial ViewModelBase? Viewer { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the window covers its screen for the viewer. The window applies it.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsViewerFullScreen { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether no viewer is open, so the window's own content shows.
+    /// </summary>
+    public bool IsViewerClosed => Viewer is null;
+
+    /// <summary>
     /// Gets a value indicating whether the side panels and the toolbar may show.
     /// </summary>
     public bool IsChromeVisible => !IsFullWindow;

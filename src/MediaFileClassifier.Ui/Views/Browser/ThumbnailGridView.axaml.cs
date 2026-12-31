@@ -285,7 +285,7 @@ public partial class ThumbnailGridView : UserControl
     {
         if (viewModel is not null && TileOf(e.Source) is { } tile)
         {
-            _ = viewModel.OpenAsync(tile);
+            _ = viewModel.ViewAsync(tile);
         }
     }
 

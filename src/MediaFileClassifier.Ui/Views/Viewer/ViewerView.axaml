@@ -84,7 +84,7 @@
       </Panel>
     </Panel>
     <!-- Video, over the thumbnail, which shows until the first frame. -->
-    <v:VideoPlayerView x:Name="Player" DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
+    <v:VideoPlayerView x:Name="Player" sc:Shortcuts.OwnKeys="Left Right Home End PageUp PageDown" TabIndex="4" DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
 
     <ProgressBar x:Name="Spinner"
                  IsIndeterminate="True"
@@ -113,6 +113,7 @@
 
     <!-- The arrows take the whole height between the bars. -->
     <Button x:Name="PreviousButton"
+            TabIndex="1"
             Classes="Viewer"
             Width="64"
             Margin="0,72"
@@ -127,6 +128,7 @@
             Content="‹"
             FontSize="36" />
     <Button x:Name="NextButton"
+            TabIndex="2"
             Classes="Viewer"
             Width="64"
             Margin="0,72"
@@ -142,6 +144,7 @@
             FontSize="36" />
 
     <Border x:Name="TopBar"
+            TabIndex="3"
             VerticalAlignment="Top"
             IsVisible="{Binding ControlsVisible}"
             Background="{DynamicResource Brush.Viewer.Bar}"
@@ -200,6 +203,7 @@
     </Border>
 
     <Border x:Name="BottomBar"
+            TabIndex="5"
             VerticalAlignment="Bottom"
             HorizontalAlignment="Center"
             Classes.video="{Binding !CanZoom}"
@@ -221,6 +225,7 @@
 
     <!-- Stays when the controls hide. -->
     <Border x:Name="MetadataPanel"
+            TabIndex="6"
             IsVisible="{Binding IsMetadataOpen}"
             HorizontalAlignment="Right"
             VerticalAlignment="Stretch"
@@ -230,7 +235,7 @@
             CornerRadius="{DynamicResource Radius.Control}"
             Padding="{DynamicResource Padding.Compact}"
             AutomationProperties.Name="{l:Loc Viewer_Metadata}">
-      <ScrollViewer x:Name="MetadataScroll" Focusable="True">
+      <ScrollViewer x:Name="MetadataScroll" sc:Shortcuts.OwnKeys="Home End PageUp PageDown" Focusable="True">
         <StackPanel Spacing="8">
           <TextBlock Classes="Viewer" Text="{Binding PictureName}" TextWrapping="Wrap" FontWeight="SemiBold" />
           <TextBlock Classes="Viewer" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding ShowsFileName}" />

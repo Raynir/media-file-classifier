@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -181,6 +181,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// Gets the animated GIF or WebP, or <see langword="null"/>.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanZoom))]
     public partial AnimatedPreviewViewModel? Animation { get; private set; }
 
     /// <summary>
@@ -578,6 +579,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        var back = index < items.Index;
         items.Index = index;
         var move = ++moves;
         ClearNotice();
@@ -605,11 +607,17 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
                 }
 
                 // Removed since the viewer opened: the next one takes its place.
+                var removed = items.Index;
                 items.RemoveCurrent();
                 if (items.Count == 0)
                 {
                     Close();
                     return;
+                }
+
+                if (back && removed > 0)
+                {
+                    items.Index = removed - 1;
                 }
 
                 UpdatePosition();
@@ -706,6 +714,13 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     private async Task LoadAsync(ItemDetails item)
     {
         ReleaseMedia();
+        SetProblem(
+            item.Location.Availability switch
+            {
+                ItemAvailability.Available => null,
+                ItemAvailability.Offline => "Viewer_FolderOffline",
+                _ => "Viewer_FileMissing",
+            });
         if (Video is { } video)
         {
             video.Show(item);
@@ -719,13 +734,6 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         var load = loading = new CancellationTokenSource();
         var token = load.Token;
         IsBusy = false;
-        SetProblem(
-            item.Location.Availability switch
-            {
-                ItemAvailability.Available => null,
-                ItemAvailability.Offline => "Viewer_FolderOffline",
-                _ => "Viewer_FileMissing",
-            });
         var spinning = CancellationTokenSource.CreateLinkedTokenSource(token);
         _ = ShowBusyAsync(spinning.Token);
         try

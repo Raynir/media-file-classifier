@@ -32,6 +32,7 @@ public sealed partial class ViewerViewModel
     internal static readonly TimeSpan SpinnerDelay = TimeSpan.FromMilliseconds(500);
 
     private CancellationTokenSource? hiding;
+    private int favoriteToggles;
 
     /// <summary>
     /// Raised to zoom or move the picture, which the view does.
@@ -107,7 +108,7 @@ public sealed partial class ViewerViewModel
     /// <summary>
     /// Gets a value indicating whether there's a picture to zoom; a video fills the screen as it is.
     /// </summary>
-    public bool CanZoom => Item?.MediaType != MediaType.Video;
+    public bool CanZoom => Item?.MediaType != MediaType.Video && Animation is null;
 
     /// <summary>
     /// Gets "{title}, {n} of {total}", read out for each new item.
@@ -143,7 +144,13 @@ public sealed partial class ViewerViewModel
     /// Zooms or moves the picture.
     /// </summary>
     /// <param name="zoom">What to do.</param>
-    public void Zoom(ViewerZoom zoom) => ZoomRequested?.Invoke(this, zoom);
+    public void Zoom(ViewerZoom zoom)
+    {
+        if (CanZoom)
+        {
+            ZoomRequested?.Invoke(this, zoom);
+        }
+    }
 
     /// <summary>
     /// Opens or closes the metadata panel.
@@ -168,6 +175,7 @@ public sealed partial class ViewerViewModel
             return;
         }
 
+        favoriteToggles++;
         try
         {
             if (await sender.Send(new ToggleFavoriteCommand([item.Id])) is { } marked && Item?.Id == item.Id)
@@ -197,6 +205,11 @@ public sealed partial class ViewerViewModel
         {
             // Not remembered: the next opening is as the user left it with F11.
             regions.IsViewerFullScreen = false;
+        }
+
+        if (Video is { IsPlaying: true } || Animation is { IsPlaying: true })
+        {
+            TogglePlay();
         }
 
         try
@@ -278,13 +291,19 @@ public sealed partial class ViewerViewModel
     {
         MetadataRows = BuildRows(item, collections: null);
         IsFavorite = false;
+        var toggles = favoriteToggles;
         try
         {
             var favorite = await sender.Send(new GetFavoriteStateQuery([item.Id]));
             var collections = await sender.Send(new GetItemCollectionsQuery([item.Id]));
             if (ReferenceEquals(Item, item))
             {
-                IsFavorite = favorite;
+                // A mark made while this was read is newer than what was read.
+                if (toggles == favoriteToggles)
+                {
+                    IsFavorite = favorite;
+                }
+
                 MetadataRows = BuildRows(item, string.Join(" · ", collections.Select(entry => entry.Collection.Name)));
             }
         }

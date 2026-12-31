@@ -209,6 +209,7 @@ public sealed class ViewerViewModelTests : IDisposable
 
         await bed.Viewer.NextAsync();
         Assert.Equal(("1", "2 of 3"), (bed.Shown, bed.Viewer.CounterText));
+        Assert.Equal("IMG_1.png, 2 of 3", bed.Viewer.Announcement);
 
         await bed.Viewer.LastAsync();
         await bed.Viewer.PreviousAsync();
@@ -278,6 +279,19 @@ public sealed class ViewerViewModelTests : IDisposable
         bed.Removed.UnionWith(bed.Source.Ids);
         await bed.Viewer.PreviousAsync();
         Assert.False(bed.Viewer.IsOpen);
+    });
+
+    [Fact]
+    public Task Previous_OverARemovedItem_ShowsTheOneBeforeIt() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.OpenAsync(0);
+        await bed.Viewer.LastAsync();
+        bed.Removed.Add(bed.Source.Ids[1]);
+
+        await bed.Viewer.PreviousAsync();
+
+        Assert.Equal(("0", "1 of 2"), (bed.Shown, bed.Viewer.CounterText));
     });
 
     [Fact]
@@ -367,6 +381,19 @@ public sealed class ViewerViewModelTests : IDisposable
         await bed.Viewer.NextAsync();
         Assert.True(bed.Viewer.IsMetadataOpen);
         Assert.False(bed.Viewer.IsFavorite);
+    });
+
+    [Theory]
+    [InlineData(ItemAvailability.Offline, "The folder is offline.")]
+    [InlineData(ItemAvailability.Missing, "The file is missing.")]
+    public Task OpenAsync_AFileThatIsNotThere_SaysSo(ItemAvailability availability, string problem) => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this) { Availability = availability };
+
+        await bed.OpenAsync(0);
+
+        Assert.Equal(problem, bed.Viewer.Problem);
+        Assert.False(bed.Viewer.OffersDefaultApp);
     });
 
     private sealed class Bed : ISender, IDisposable
@@ -465,6 +492,8 @@ public sealed class ViewerViewModelTests : IDisposable
 
         public bool Gone { get; init; }
 
+        public ItemAvailability Availability { get; init; } = ItemAvailability.Available;
+
         public void Select(int index) => _ = Selection.ApplyAsync(index, SelectionGesture.Replace);
 
         public async Task OpenAsync(int index)
@@ -531,7 +560,7 @@ public sealed class ViewerViewModelTests : IDisposable
             }
 
             var location = new ItemLocation(
-                query.ItemId, new FileLocation(new FolderHandle(test.temp.Path, "Photos"), Path.GetFileName(path)), path, "Photos", ItemAvailability.Available, null);
+                query.ItemId, new FileLocation(new FolderHandle(test.temp.Path, "Photos"), Path.GetFileName(path)), path, "Photos", Availability, null);
             var details = new ItemDetails(
                 query.ItemId, $"IMG_{index}.png", "png", Type, 1000, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, MediaItemStatus.Indexed, null, location, null, null, null, []);
             return (TResponse)(object)details;

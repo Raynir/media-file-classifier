@@ -99,7 +99,8 @@ public partial class ViewerView : UserControl
         Stage.Cursor = shown ? Cursor.Default : new Cursor(StandardCursorType.None);
 
         // Hidden controls can't keep the focus.
-        if (!shown && !Picture.IsFocused && !MetadataPanel.IsKeyboardFocusWithin)
+        if (!shown && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused
+            && this.IsVisualAncestorOf(focused) && !MetadataPanel.IsKeyboardFocusWithin)
         {
             Picture.Focus();
         }
@@ -169,6 +170,7 @@ public partial class ViewerView : UserControl
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
         attached.HoldControls = MoreButton.Flyout?.IsOpen == true
             || IsControl(under)
+            || TopBar.IsPointerOver || BottomBar.IsPointerOver || PreviousButton.IsPointerOver || NextButton.IsPointerOver
             || (focused is Button && focused.Classes.Contains(":focus-visible") && IsControl(focused));
     }
 

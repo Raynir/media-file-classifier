@@ -1,4 +1,4 @@
-using MediaFileClassifier.Ui.Browser;
+﻿using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Shell;
@@ -50,7 +50,6 @@ public sealed class ViewerCommands(
     /// <summary>Command ID: 5 seconds forward in a video.</summary>
     public const string SkipForward = "viewer.skip-forward";
 
-    /// <inheritdoc />
     public const string Previous = "viewer.previous";
 
     public const string Next = "viewer.next";
@@ -81,6 +80,7 @@ public sealed class ViewerCommands(
 
     public const string OpenDefaultApp = "viewer.open-default-app";
 
+    /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);

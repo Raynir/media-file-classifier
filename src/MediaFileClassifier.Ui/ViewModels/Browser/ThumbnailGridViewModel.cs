@@ -585,14 +585,20 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Focuses an item and scrolls it into view, e.g. the last one seen in the full-screen viewer (MFC-487). If it's
-    /// gone, the item that took its place gets the focus.
+    /// Focuses an item and scrolls it into view, e.g. the last one seen in the full-screen viewer (MFC-487). Does nothing
+    /// if it's no longer a result.
     /// </summary>
     /// <param name="id">The item.</param>
     /// <param name="keepSelection">Whether only the focus moves; otherwise the item becomes the selection.</param>
     /// <returns>A task that completes when the item has the focus.</returns>
     public async Task RevealAsync(Id<MediaItem> id, bool keepSelection)
     {
+        // One that dropped out of the results has no place to go back to.
+        if (!(await source.GetExistingIdsAsync([id], CancellationToken.None)).Contains(id))
+        {
+            return;
+        }
+
         var index = Math.Min(await source.PositionOfAsync(id, CancellationToken.None), Count - 1);
         if (index < 0)
         {

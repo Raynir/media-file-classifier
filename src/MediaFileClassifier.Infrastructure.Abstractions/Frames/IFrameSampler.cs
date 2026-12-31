@@ -23,7 +23,7 @@ public interface IFrameSampler
     /// <param name="metadata">The item's technical metadata, for the duration and orientation.</param>
     /// <param name="options">How to sample.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The frames, or none and a warning. Doesn't throw for an unreadable file.</returns>
+    /// <returns>The frames, or none and a warning; dispose it after use. Doesn't throw for an unreadable file.</returns>
     /// <exception cref="ArgumentException">The media type is a still image.</exception>
     Task<FrameSample> SampleAsync(
         MediaContent content,

@@ -40,7 +40,7 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
         Assert.Equal(
             frames.Frames.Select(frame => frame.Keyframe.Id),
             (await bed.Library.Keyframes.GetForItemAsync(item.Id, Token)).Select(keyframe => keyframe.Id));
-        Assert.All(frames.Frames, frame => Assert.Equal(4 * 2 * 4, frame.Image.Data.Length));
+        Assert.All(frames.Frames, frame => Assert.Equal(4 * 2 * 4, frame.ReadImage().Data.Length));
         Assert.Equal(3, Pictures(item).Length);
     }
 
@@ -60,6 +60,19 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
             earlier.Frames.Select(frame => frame.Keyframe.Id),
             (await bed.Library.Keyframes.GetForItemAsync(item.Id, Token)).Select(keyframe => keyframe.Id));
         Assert.Equal(3, Pictures(item).Length);
+    }
+
+    [Fact]
+    public async Task SampleAndStore_FailsWhileStoring_ReleasesTheFramesPixels()
+    {
+        var unknown = bed.NewItem(2);
+
+        // The item isn't in the library, so its keyframes can't be stored.
+        await Assert.ThrowsAnyAsync<Exception>(
+            () => Create().SampleAndStoreAsync(bed.Library, Content(unknown), Format, Metadata(unknown), Token));
+
+        Assert.Equal(1, sampler.Calls);
+        Assert.True(sampler.Storage.IsDisposed);
     }
 
     [Fact]
@@ -145,6 +158,8 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
     {
         public int Calls { get; private set; }
 
+        public FakeFrameStorage Storage { get; } = new();
+
         public FrameSamplingOptions? Options { get; private set; }
 
         public bool Fail { get; set; }
@@ -172,9 +187,9 @@ public sealed class ItemKeyframeSamplerTests : IAsyncLifetime
                 PerceptualHash = (ulong)index,
                 Width = 4,
                 Height = 2,
-                Pixels = Enumerable.Repeat((byte)(index * 40), 4 * 2 * 4).ToArray(),
+                Pixels = FramePixels.InMemory(Enumerable.Repeat((byte)(index * 40), 4 * 2 * 4).ToArray()),
             }).ToList();
-            return Task.FromResult(new FrameSample { Frames = frames, FramesRead = 3 });
+            return Task.FromResult(new FrameSample { Frames = frames, FramesRead = 3, Storage = Storage });
         }
     }
 }

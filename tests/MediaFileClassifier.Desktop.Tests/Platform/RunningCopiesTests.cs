@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.IO.Pipes;
+using MediaFileClassifier.Desktop.Notifications;
 using MediaFileClassifier.Desktop.Platform;
 using MediaFileClassifier.Infrastructure.Paths;
 using MediaFileClassifier.Testing.Timing;
@@ -76,6 +78,57 @@ public sealed class RunningCopiesTests : IDisposable
         Assert.False(await Task.Run(() => RunningCopies.TryShowHiddenWindow(folder, TimeSpan.FromMilliseconds(200))));
     }
 
+    [Theory]
+    [InlineData(true, @"D:\Library", "second here")]
+    [InlineData(false, @"D:\Library", "first any")]
+    [InlineData(true, null, "first any")]
+    public async Task Click_GoesToTheCopyWithItsLibrary_ElseToAny(bool isLibraryOpen, string? library, string expected)
+    {
+        var taken = new ConcurrentQueue<string>();
+        var launch = new NotificationLaunch(Guid.NewGuid(), library, 1, Data: null);
+        Listen(Taker("first any", OpenNotificationRequest.RequestName), new Handler(OpenNotificationHereRequest.RequestName, _ => null));
+        Listen(new Handler(OpenNotificationRequest.RequestName, _ => null), isLibraryOpen
+            ? Taker("second here", OpenNotificationHereRequest.RequestName)
+            : new Handler(OpenNotificationHereRequest.RequestName, _ => null));
+
+        Assert.True(await OpenAsync(launch));
+
+        Assert.Equal([expected], taken);
+
+        Handler Taker(string name, string request) => new(request, argument =>
+        {
+            Assert.Equal(launch, NotificationLaunch.Parse(argument));
+            taken.Enqueue(name);
+            return "opened";
+        });
+    }
+
+    [Fact]
+    public async Task Click_ThatNoCopyTakes_IsLeftToThisProcess()
+    {
+        var launch = new NotificationLaunch(null, @"D:\Library", null, Data: null);
+        Assert.False(await OpenAsync(launch));
+
+        Copy(hiddenSince: null);
+
+        Assert.False(await OpenAsync(launch));
+    }
+
+    [Fact]
+    public async Task SecondClick_WaitsForTheCopyThatIsStarting()
+    {
+        using var first = RunningCopies.AnnounceStart(folder, out var isSecondStart);
+        using var second = RunningCopies.AnnounceStart(folder, out var isFirstStarting);
+        Assert.Equal((false, true), (isSecondStart, isFirstStarting));
+        var click = Task.Run(() => RunningCopies.TryOpenNotification(
+            folder, new NotificationLaunch(null, null, null, Data: null), second, TestWait.DefaultTimeout));
+
+        Listen(new Handler(OpenNotificationRequest.RequestName, _ => "opened"));
+        first!.Set();
+
+        Assert.True(await click);
+    }
+
     [Fact]
     public async Task Request_CarriesItsArgument_AndAnUnknownOneIsDeclined()
     {
@@ -120,6 +173,9 @@ public sealed class RunningCopiesTests : IDisposable
 
     private static Task<bool> StartAsync(string dataDirectory) =>
         Task.Run(() => RunningCopies.TryShowHiddenWindow(dataDirectory, TestWait.DefaultTimeout));
+
+    private Task<bool> OpenAsync(NotificationLaunch launch) =>
+        Task.Run(() => RunningCopies.TryOpenNotification(folder, launch, timeout: TestWait.DefaultTimeout));
 
     private FakeCopy Copy(long? hiddenSince)
     {

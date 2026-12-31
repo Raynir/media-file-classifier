@@ -99,7 +99,7 @@ public sealed partial class ItemEmbeddingAnalyzer
         _ = GetProvider();
         if (format.MediaType is MediaType.Video or MediaType.AnimatedImage)
         {
-            var sampled = await keyframeSampler.SampleAndStoreAsync(library, content, format, metadata, cancellationToken).ConfigureAwait(false);
+            using var sampled = await keyframeSampler.SampleAndStoreAsync(library, content, format, metadata, cancellationToken).ConfigureAwait(false);
             if (sampled.Frames.Count == 0)
             {
                 return new ItemEmbeddingResult(null, 0, sampled.Warnings);
@@ -190,7 +190,7 @@ public sealed partial class ItemEmbeddingAnalyzer
             throw new ArgumentException("There are no keyframes to embed.", nameof(frames));
         }
 
-        var output = await (provider ?? GetProvider()).EmbedImagesAsync([.. frames.Select(frame => frame.Image)], cancellationToken).ConfigureAwait(false);
+        var output = await (provider ?? GetProvider()).EmbedImagesAsync(new KeyframePictures(frames), cancellationToken).ConfigureAwait(false);
         var model = await RegisterAsync(library, output.Model, cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         var embeddings = new List<Embedding>(frames.Count + 1)

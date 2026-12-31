@@ -104,7 +104,7 @@ public sealed partial class KeyframeThumbnails(ILogger<KeyframeThumbnails> logge
         }
 
         using var bitmap = new SKBitmap(new SKImageInfo(frame.Width, frame.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
-        frame.Pixels.Span.CopyTo(bitmap.GetPixelSpan());
+        frame.Pixels.CopyTo(bitmap.GetPixelSpan());
         using var scaled = ThumbnailEncoder.ScaleDown(bitmap, IKeyframeThumbnails.LongestEdge);
         using var data = (scaled ?? bitmap).Encode(SKEncodedImageFormat.Webp, ThumbnailEncoder.Quality)
             ?? throw new IOException("The keyframe picture couldn't be encoded.");

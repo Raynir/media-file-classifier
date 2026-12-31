@@ -35,4 +35,11 @@ public sealed class MediaFileException : Exception
     /// Gets a value indicating whether the file itself is the problem, so a retry waits until the file changes.
     /// </summary>
     public bool IsPermanent { get; init; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether the user has to change something on the computer first, e.g. free disk space. It
+    /// isn't retried by itself, but the user can retry it with the same file, so set <see cref="IsPermanent"/> to
+    /// <see langword="false"/> with it.
+    /// </summary>
+    public bool NeedsConfiguration { get; init; }
 }

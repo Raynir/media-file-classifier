@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Frames;
 
@@ -43,9 +44,15 @@ public sealed record SampledFrame
     public required int Height { get; init; }
 
     /// <summary>
-    /// Gets the pixels, RGBA, row-major.
+    /// Gets the pixels, RGBA, row-major. They may be in a temporary file, so they're read when needed.
     /// </summary>
-    public required ReadOnlyMemory<byte> Pixels { get; init; }
+    public required FramePixels Pixels { get; init; }
+
+    /// <summary>
+    /// Reads the frame as a picture for a provider. Each call may read a file, so don't keep the pictures of many frames.
+    /// </summary>
+    /// <returns>The picture, named after the frame.</returns>
+    public AiImage ReadImage() => AiImage.FromRgba(Pixels.Read(), Width, Height, $"frame {Index}");
 
     /// <summary>
     /// Makes the keyframe to store for this frame, with a new ID.

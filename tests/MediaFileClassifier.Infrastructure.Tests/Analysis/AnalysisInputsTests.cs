@@ -65,6 +65,19 @@ public sealed class AnalysisInputsTests : IAsyncLifetime
         await Assert.ThrowsAsync<InvalidOperationException>(() => inputs.GetStillAsync(null, Token));
     }
 
+    [Fact]
+    public async Task Dispose_ReleasesTheFramesPixels()
+    {
+        var item = await AddItemAsync();
+        var inputs = Inputs(item, SampleMedia.ActionVideo, MediaType.Video, new InputSize(512, 0));
+        await inputs.GetFramesAsync(Token);
+        Assert.False(sampler.Storage.IsDisposed);
+
+        inputs.Dispose();
+
+        Assert.True(sampler.Storage.IsDisposed);
+    }
+
     [Theory]
     [InlineData(0, 0, 240)]
     [InlineData(512, 0, 960)]
@@ -123,6 +136,8 @@ public sealed class AnalysisInputsTests : IAsyncLifetime
     {
         public List<Id<MediaItem>> Calls { get; } = [];
 
+        public FakeFrameStorage Storage { get; } = new();
+
         public Task<FrameSample> SampleAsync(MediaContent content, MediaFormatDetection format, TechnicalMetadata metadata, FrameSamplingOptions options, CancellationToken cancellationToken)
         {
             Calls.Add(content.ItemId);
@@ -133,9 +148,9 @@ public sealed class AnalysisInputsTests : IAsyncLifetime
                 PerceptualHash = (ulong)index,
                 Width = 4,
                 Height = 2,
-                Pixels = Enumerable.Repeat((byte)(index * 40), 4 * 2 * 4).ToArray(),
+                Pixels = FramePixels.InMemory(Enumerable.Repeat((byte)(index * 40), 4 * 2 * 4).ToArray()),
             }).ToList();
-            return Task.FromResult(new FrameSample { Frames = frames, FramesRead = 3 });
+            return Task.FromResult(new FrameSample { Frames = frames, FramesRead = 3, Storage = Storage });
         }
     }
 }

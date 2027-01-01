@@ -158,8 +158,10 @@ public sealed class DuplicatesViewModelTests
     public async Task FindDuplicates_TheRunEndsBeforeTheStartAnswers_NoTextIsShown()
     {
         var jobs = new FakeJobProgress();
-        var sender = new ListSender { OnDetect = () => End(jobs, ProcessingJobState.Completed) };
+        var sender = new ListSender(Group(2, 10)) { OnDetect = () => End(jobs, ProcessingJobState.Completed) };
         var model = Create(sender, jobs);
+        await model.RefreshAsync();
+        await model.IgnoreSelectedCommand.ExecuteAsync(null);
 
         await model.FindDuplicatesCommand.ExecuteAsync(null);
 

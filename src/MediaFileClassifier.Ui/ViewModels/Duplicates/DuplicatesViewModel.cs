@@ -291,8 +291,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
             // A short run can end before this line: then there is nothing left to say.
             if (Volatile.Read(ref endedRuns) != endedBefore)
             {
-                ClearRunningText();
-                return;
+                text = string.Empty;
             }
         }
 
